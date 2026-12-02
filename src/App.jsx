@@ -42,6 +42,8 @@ import {
   Phone,
   MessageCircle,
   ExternalLink,
+  Instagram,
+  Mail,
 } from 'lucide-react';
 
 /**
@@ -61,6 +63,7 @@ const HOTEL_INFO = {
   contactEmail: 'iletisim@modasuitehotel.com',
   mapsUrl: 'https://maps.app.goo.gl/J3jHNhoiA5jxTE1U7',
   airbnbUrl: 'https://www.airbnb.com.tr/users/show/1779634924903614075',
+  instagramUrl: 'https://www.instagram.com/moda.suit34/',
   websiteUrl: 'https://www.modasuitehotel.com/',
 };
 
@@ -740,11 +743,11 @@ const KADIKOY_STOPS = [
     id: 'vapur',
     time: '4–6 Dakika',
     distance: '480 Metre',
-    title: 'Kadıköy İskelesi & Vapur',
-    subtitle: 'Karaköy, Eminönü ve Beşiktaş Hattı',
-    desc: 'Boğaz esintisi eşliğinde Tarihi Yarımada’ya ve Avrupa yakasına trafiksiz, keyifli deniz yolculuğu.',
+    title: 'Kadıköy Rıhtım & Vapur İskelesi',
+    subtitle: 'Karaköy, Eminönü, Beşiktaş & Rıhtım Meydanı',
+    desc: 'Kadıköy Rıhtım ve Boğaz esintisi eşliğinde Tarihi Yarımada’ya ve Avrupa yakasına trafiksiz, keyifli deniz yolculuğu.',
     icon: Ship,
-    tag: 'DENİZ BAĞLANTISI',
+    tag: 'RIHTIM & DENİZ',
     coords: '40.9904° N, 29.0227° E',
   },
   {
@@ -1116,10 +1119,12 @@ export default function App() {
             onClick={() => scrollToSection('hero')}
             className="flex items-center gap-2.5 sm:gap-3 text-left group"
           >
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-amber-600 p-[1px] shadow-lg shadow-amber-500/20">
-              <div className="w-full h-full rounded-[11px] bg-[#090d18]/90 flex items-center justify-center font-serif text-amber-400 font-bold text-base sm:text-lg group-hover:scale-105 transition-transform">
-                M
-              </div>
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-amber-300 via-orange-400 to-emerald-400 p-[1.5px] shadow-lg shadow-amber-500/25 shrink-0">
+              <img
+                src="assets/brand-logo-square.jpg"
+                alt="Moda Suite Kadıköy Logo"
+                className="w-full h-full rounded-[10px] object-cover group-hover:scale-105 transition-transform"
+              />
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -1832,12 +1837,34 @@ export default function App() {
                   <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white/[0.03] border border-white/5">
                     <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
                     <div>
-                      <h4 className="text-sm font-semibold text-white">7/24 Resepsiyon & WhatsApp</h4>
-                      <p className="text-xs sm:text-sm text-stone-300 mt-1">
-                        <a href={HOTEL_INFO.phoneHref} className="text-amber-300 hover:underline">
-                          {HOTEL_INFO.phoneDisplay}
-                        </a>{' '}
-                        • {HOTEL_INFO.email}
+                      <h4 className="text-sm font-semibold text-white">7/24 Resepsiyon, Mail & Instagram</h4>
+                      <p className="text-xs sm:text-sm text-stone-300 mt-1 space-y-1">
+                        <span className="block">
+                          <a href={HOTEL_INFO.phoneHref} className="text-amber-300 hover:underline">
+                            {HOTEL_INFO.phoneDisplay}
+                          </a>{' '}
+                          •{' '}
+                          <a
+                            href={HOTEL_INFO.instagramUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-pink-300 hover:underline"
+                          >
+                            @moda.suit34
+                          </a>
+                        </span>
+                        <span className="block text-xs text-stone-400">
+                          <a href={`mailto:${HOTEL_INFO.email}`} className="hover:text-amber-300">
+                            {HOTEL_INFO.email}
+                          </a>{' '}
+                          •{' '}
+                          <a
+                            href={`mailto:${HOTEL_INFO.contactEmail}`}
+                            className="hover:text-amber-300"
+                          >
+                            {HOTEL_INFO.contactEmail}
+                          </a>
+                        </span>
                       </p>
                     </div>
                   </div>
@@ -2009,7 +2036,12 @@ export default function App() {
       {/* --- FOOTER --- */}
       <footer className="relative z-20 border-t border-white/10 bg-[#04060b] py-10 px-4 sm:px-8 pb-24 lg:pb-10">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-400">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
+            <img
+              src="assets/brand-logo-square.jpg"
+              alt="Moda Suite"
+              className="w-8 h-8 rounded-lg object-cover border border-amber-400/40"
+            />
             <span className="font-serif text-white font-semibold tracking-widest">
               {HOTEL_INFO.name}
             </span>
@@ -2021,12 +2053,26 @@ export default function App() {
               <Phone className="w-3.5 h-3.5" /> {HOTEL_INFO.phoneDisplay}
             </a>
             <a
+              href={`mailto:${HOTEL_INFO.email}`}
+              className="hover:text-amber-300 flex items-center gap-1"
+            >
+              <Mail className="w-3.5 h-3.5" /> {HOTEL_INFO.email}
+            </a>
+            <a
+              href={HOTEL_INFO.instagramUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-pink-300 flex items-center gap-1"
+            >
+              <Instagram className="w-3.5 h-3.5" /> @moda.suit34
+            </a>
+            <a
               href={HOTEL_INFO.airbnbUrl}
               target="_blank"
               rel="noreferrer"
               className="hover:text-amber-300"
             >
-              Airbnb Profilimiz
+              Airbnb
             </a>
             <a
               href={HOTEL_INFO.mapsUrl}
