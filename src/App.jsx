@@ -1649,7 +1649,7 @@ export default function App() {
               className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/[0.1] backdrop-blur-md border border-amber-400/40 text-amber-300 text-[11px] sm:text-sm tracking-[0.18em] uppercase mb-5 shadow-xl"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              <span>Caferağa, Moda • Kadıköy’ün Kalbinde 3D Butik Deneyim</span>
+              <span>Caferağa, Moda • Kadıköy’ün Kalbinde Butik Konaklama</span>
             </motion.div>
 
             <motion.h1
@@ -1721,10 +1721,10 @@ export default function App() {
       ===================================================================== */}
       <section id="rota" className="relative py-24 sm:py-36 px-4 sm:px-8 z-20">
         <div className="max-w-7xl mx-auto">
-          <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            <div className="lg:col-span-5">
-              <SpatialGlassCard className="rounded-3xl overflow-hidden border border-white/15 bg-[#0d1222]/85 backdrop-blur-xl shadow-[0_30px_80px_rgba(0,0,0,0.8)]">
-                <div className="relative h-[440px] sm:h-[540px] w-full overflow-hidden">
+          <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
+            <div className="lg:col-span-5 flex">
+              <SpatialGlassCard className="w-full h-full rounded-3xl overflow-hidden border border-white/15 bg-[#0d1222]/85 backdrop-blur-xl shadow-[0_30px_80px_rgba(0,0,0,0.8)]">
+                <div className="relative h-full min-h-[520px] lg:min-h-[600px] w-full overflow-hidden">
                   <motion.div style={{ y: streetParallaxY }} className="w-full h-[120%] -mt-[10%]">
                     <SmartPhoto
                       mediaItem={INITIAL_MEDIA.tramDay}
@@ -1769,15 +1769,15 @@ export default function App() {
                       {selectedStop.desc}
                     </p>
                   </div>
-                  {/* Alt Boşluğu Dolduran Direkt Rezervasyon Avantajları & Hızlı Hatlar */}
-                  <div className="pt-4 mt-2 border-t border-white/10 space-y-3">
+                  {/* Alt Boşluğu Tam Dolduran Direkt Rezervasyon Kuralları & Hızlı Hatlar */}
+                  <div className="pt-4 mt-auto border-t border-white/10 space-y-3">
                     <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
                       <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                        <span>48 Saat Öncesine Kadar Ücretsiz İptal</span>
+                        <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
+                        <span>İptallerde Hizmet Bedeli &amp; Kesinti Uygulanır</span>
                       </div>
                       <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
-                        <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                         <span>Direkt Tesis Fiyat Garantisi (Komisyonsuz)</span>
                       </div>
                       <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
@@ -1790,10 +1790,14 @@ export default function App() {
                       </div>
                     </div>
 
+                    <div className="rounded-xl bg-white/[0.03] border border-white/10 p-3.5 text-xs text-stone-300 leading-relaxed">
+                      <strong className="text-amber-300">Önemli Konaklama Notu:</strong> Girişte 1774 sayılı kanun gereği kimlik/pasaport ibrazı zorunludur. Son dakika iptallerde ve iadelerde oda tipine göre hizmet bedeli kesintisi uygulanır; ücretsiz iptal bulunmamaktadır.
+                    </div>
+
                     <div className="grid sm:grid-cols-2 gap-2.5">
                       <a
                         href={HOTEL_INFO.phoneHref}
-                        className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-xs font-semibold text-amber-300 transition"
+                        className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-xs font-semibold text-amber-300 transition"
                       >
                         <Phone className="w-3.5 h-3.5" />
                         <span>Rezervasyon Hattı: {HOTEL_INFO.phoneDisplay}</span>
@@ -1802,7 +1806,7 @@ export default function App() {
                         href={whatsappBookingHref}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-semibold text-emerald-300 transition"
+                        className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-semibold text-emerald-300 transition"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
                         <span>WhatsApp Müşteri Hattı: {HOTEL_INFO.whatsappDisplay}</span>
@@ -1813,8 +1817,8 @@ export default function App() {
               </SpatialGlassCard>
             </div>
 
-            <div className="lg:col-span-7 space-y-6">
-              <div className="rounded-3xl bg-[#090d18]/75 backdrop-blur-xl border border-white/10 p-6 sm:p-8">
+            <div className="lg:col-span-7 flex">
+              <div className="w-full h-full flex flex-col justify-between rounded-3xl bg-[#090d18]/75 backdrop-blur-xl border border-white/10 p-6 sm:p-8">
                 <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
                   02 • İSTANBUL & KADIKÖY’ÜN KESİŞİM NOKTASI
                 </span>
@@ -1906,10 +1910,10 @@ export default function App() {
                 Tüm Odalarımızı <span className="text-amber-300">Ayrı Ayrı Gezin</span>
               </h2>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
               {[
                 { id: 'all', label: `Tümü (${SUITES_DATA.length} Oda)` },
-                { id: '1plus1', label: '1+1 & 2+1 Süitler (5–8)' },
+                { id: '1plus1', label: '1+1 & 2+1 (5–8)' },
                 { id: 'terrace', label: 'Teras & Jakuzi (9–10)' },
                 { id: 'garden', label: 'Bahçe & Butik (2–4)' },
               ].map((f) => (
@@ -1917,7 +1921,7 @@ export default function App() {
                   key={f.id}
                   type="button"
                   onClick={() => setRoomFilter(f.id)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all ${
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap text-center transition-all ${
                     roomFilter === f.id
                       ? 'bg-amber-400 text-stone-950 shadow-md shadow-amber-400/20'
                       : 'bg-white/5 text-stone-300 hover:bg-white/10 border border-white/10'
@@ -2151,21 +2155,21 @@ export default function App() {
                   atmosferiyle devam eder.
                 </p>
 
-                <div className="mt-6 flex flex-wrap gap-3">
+                <div className="mt-6 grid sm:grid-cols-2 gap-3 w-full">
                   <a
                     href="musteri.html"
-                    className="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold text-xs sm:text-sm shadow-lg shadow-emerald-500/25 transition-all flex items-center gap-2"
+                    className="w-full px-5 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold text-xs sm:text-sm shadow-lg shadow-emerald-500/25 transition-all flex items-center justify-center gap-2"
                   >
-                    <Coffee className="w-4 h-4" />
+                    <Coffee className="w-4 h-4 shrink-0" />
                     <span>Arka Bahçe QR Menü &amp; Masa Ayırt</span>
                   </a>
                   <a
                     href={`https://wa.me/${HOTEL_INFO.whatsappNumber}?text=${encodeURIComponent('Merhaba, Arka Bahçe Kafe / Kahvaltı için masa ayırtmak istiyorum.')}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-emerald-400/30 text-emerald-200 font-semibold text-xs sm:text-sm transition-all flex items-center gap-2"
+                    className="w-full px-5 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-emerald-400/30 text-emerald-200 font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2"
                   >
-                    <MessageCircle className="w-4 h-4" />
+                    <MessageCircle className="w-4 h-4 shrink-0" />
                     <span>WhatsApp Masa Rezervasyonu</span>
                   </a>
                 </div>
@@ -2496,15 +2500,15 @@ export default function App() {
                       <ArrowUpRight className="w-4 h-4" />
                     </button>
                   </div>
-                  {/* Alt Boşluğu Dolduran Direkt Rezervasyon Avantajları & Hızlı Hatlar */}
-                  <div className="pt-4 mt-2 border-t border-white/10 space-y-3">
+                  {/* Alt Boşluğu Tam Dolduran Direkt Rezervasyon Kuralları & Hızlı Hatlar */}
+                  <div className="pt-4 mt-auto border-t border-white/10 space-y-3">
                     <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
                       <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                        <span>48 Saat Öncesine Kadar Ücretsiz İptal</span>
+                        <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
+                        <span>İptallerde Hizmet Bedeli &amp; Kesinti Uygulanır</span>
                       </div>
                       <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
-                        <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                         <span>Direkt Tesis Fiyat Garantisi (Komisyonsuz)</span>
                       </div>
                       <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
@@ -2517,10 +2521,14 @@ export default function App() {
                       </div>
                     </div>
 
+                    <div className="rounded-xl bg-white/[0.03] border border-white/10 p-3.5 text-xs text-stone-300 leading-relaxed">
+                      <strong className="text-amber-300">Önemli Konaklama Notu:</strong> Girişte 1774 sayılı kanun gereği kimlik/pasaport ibrazı zorunludur. Son dakika iptallerde ve iadelerde oda tipine göre hizmet bedeli kesintisi uygulanır; ücretsiz iptal bulunmamaktadır.
+                    </div>
+
                     <div className="grid sm:grid-cols-2 gap-2.5">
                       <a
                         href={HOTEL_INFO.phoneHref}
-                        className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-xs font-semibold text-amber-300 transition"
+                        className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-xs font-semibold text-amber-300 transition"
                       >
                         <Phone className="w-3.5 h-3.5" />
                         <span>Rezervasyon Hattı: {HOTEL_INFO.phoneDisplay}</span>
@@ -2529,7 +2537,7 @@ export default function App() {
                         href={whatsappBookingHref}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-semibold text-emerald-300 transition"
+                        className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-semibold text-emerald-300 transition"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
                         <span>WhatsApp Müşteri Hattı: {HOTEL_INFO.whatsappDisplay}</span>
@@ -2597,12 +2605,12 @@ export default function App() {
               </div>
             </div>
 
-            {/* Orta: Şık Keşif & Rehber Bağlantıları */}
-            <div className="md:col-span-3 space-y-3 text-xs">
+            {/* Orta: Şık & Ortalı Keşif Bağlantıları */}
+            <div className="md:col-span-3 space-y-3 text-xs md:text-center">
               <h4 className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
                 Keşfet &amp; Rezervasyon
               </h4>
-              <div className="grid grid-cols-1 gap-2">
+              <div className="grid grid-cols-1 gap-2 max-w-xs mx-auto">
                 <a
                   href="#suitler"
                   className="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
@@ -2638,12 +2646,12 @@ export default function App() {
               </div>
             </div>
 
-            {/* Sağ: İletişim & Sosyal */}
-            <div className="md:col-span-4 space-y-2.5 text-xs">
+            {/* Sağ: Ortalı İletişim & Sosyal */}
+            <div className="md:col-span-4 space-y-3 text-xs md:text-center">
               <h4 className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
                 İletişim &amp; Rezervasyon
               </h4>
-              <div className="flex flex-col gap-2 text-stone-300">
+              <div className="flex flex-col md:items-center gap-2 text-stone-300">
                 <a href={HOTEL_INFO.phoneHref} className="hover:text-amber-300 flex items-center gap-2">
                   <Phone className="w-3.5 h-3.5 text-amber-400" /> {HOTEL_INFO.phoneDisplay} (Rezervasyon Hattı)
                 </a>
@@ -2908,16 +2916,17 @@ export default function App() {
                       istisnası bulunmaktadır.
                     </li>
                     <li>
-                      <strong className="text-white">Esnek Ücretsiz İptal (48 Saat Öncesi):</strong> Doğrudan web
-                      sitemiz, Rezervasyon Hattımız ({HOTEL_INFO.phoneDisplay}) veya WhatsApp Müşteri Hattımız (
-                      {HOTEL_INFO.whatsappDisplay}) üzerinden yapılan rezervasyonlarda giriş tarihinden{' '}
-                      <strong className="text-emerald-300">en az 48 saat öncesine kadar</strong> ücretsiz iptal veya
-                      müsaitliğe göre tarih değişikliği yapılabilir.
+                      <strong className="text-white">İptal Koşulu ve Hizmet Bedeli Kesintisi (Ücretsiz İptal Yoktur):</strong>{' '}
+                      Tesisimizde ücretsiz iptal uygulaması bulunmamaktadır. Onaylanmış rezervasyonlarda yapılan
+                      iptal ve iade taleplerinde operasyonel hazırlık ve takvim blokajı sebebiyle{' '}
+                      <strong className="text-amber-300">hizmet bedeli ve kesinti</strong> uygulanır; erken tarihli
+                      iptallerde hizmet bedeli düşülerek kalan tutar değerlendirilir.
                     </li>
                     <li>
-                      <strong className="text-white">48 Saat İçi İptal ve No-Show:</strong> Girişe 48 saatten az süre
-                      kala yapılan iptallerde veya rezervasyon günü tesise giriş yapılmaması (No-Show) durumunda ilk
-                      1 gecelik konaklama bedeli cezai şart olarak tahsil edilir.
+                      <strong className="text-white">Son Dakika İptaller ve No-Show:</strong> Giriş tarihine son
+                      günlerde/saatlerde yapılan son dakika iptalleri kabul edilmez; bu durumda veya tesise giriş
+                      yapılmaması (<strong className="text-white">No-Show</strong>) halinde rezervasyonun ilk gecesi
+                      veya toplam konaklama bedeli üzerinden kesinti/cezai şart tahsil edilir.
                     </li>
                     <li>
                       <strong className="text-white">Erken Çıkış ve Geç Çıkış:</strong> Konaklama başladıktan sonra
