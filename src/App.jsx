@@ -49,6 +49,7 @@ import {
 import {
   loadSyncedBookings,
   getSuiteAvailability,
+  isRoomAvailable,
   createWebReservation,
 } from './utils/bookingSync';
 
@@ -783,88 +784,271 @@ const KADIKOY_STOPS = [
 
 const SUITES_DATA = [
   {
-    id: 'deluxe-1plus1',
-    mediaKey: 'suite1plus1',
+    id: 'oda-2',
+    roomNum: '2',
+    category: 'garden',
+    mediaKey: 'suiteGarden',
+    cover: 'assets/hotel/2-numara/genel-bakis.jpg',
     gallery: [
-      'assets/hotel/6-numara/yatak-odasi1.avif',
-      'assets/hotel/6-numara/mutfak.avif',
-      'assets/hotel/6-numara/banyo.avif',
-      'assets/hotel/5-numara/yatak+oturma odasi.avif',
-      'assets/hotel/7-numara/manzara1.avif',
-      'assets/hotel/8-numara/yatak-odasi3.jpg',
+      'assets/hotel/2-numara/dis-oturma-yeri.jpeg',
+      'assets/hotel/2-numara/dis-kahvalti.avif',
+      'assets/hotel/2-numara/dis-kahvalti2.avif',
+      'assets/hotel/2-numara/oturma-odasi.avif',
+      'assets/hotel/2-numara/oturma-odasi2.avif',
+      'assets/hotel/2-numara/oturma-odasi3.avif',
+      'assets/hotel/2-numara/yatak-odasi.avif',
+      'assets/hotel/2-numara/banyo.avif',
+      'assets/hotel/2-numara/banyo2.avif',
     ],
-    badge: 'EN ÇOK TERCİH EDİLEN • ODA 5–8',
-    name: '1+1 Çift Yataklı Deluxe Süit',
-    tagline: 'Ayrı Oturma Odası • Ankastre Mutfak • Yüksek Pencereler',
-    area: '45 m²',
+    badge: 'ODA 2 • BAHÇE & DIŞ OTURMALI',
+    name: 'Oda 2 — Bahçe & Dış Oturmalı Süit',
+    tagline: 'Özel Dış Oturma Alanı • Kahvaltı Köşesi • 1+1 Yaşam',
+    area: '42 m²',
+    capacity: '3 Yetişkine Kadar',
+    beds: '1 Çift Kişilik Yatak + Geniş Oturma Grubu',
+    price: 4550,
+    features: [
+      'Özel Dış Oturma & Kahvaltı Alanı',
+      'Ayrı Yatak Odası & Oturma Salonu',
+      'Arka Bahçe Avlusuna Doğrudan Erişim',
+      '1 Gbps Fiber Wi-Fi & Smart TV',
+    ],
+    spatialNote:
+      'Özel dış oturma alanı ve kahvaltı köşesiyle Moda’nın içinde bahçe huzuru sunan 2 numaralı süitimiz.',
+  },
+  {
+    id: 'oda-3',
+    roomNum: '3',
+    category: 'garden',
+    mediaKey: 'suiteGarden',
+    cover: 'assets/hotel/3-numara/oda1.avif',
+    gallery: [
+      'assets/hotel/3-numara/oda2.avif',
+      'assets/hotel/3-numara/oda3.avif',
+      'assets/hotel/3-numara/oda4.avif',
+      'assets/hotel/3-numara/banyo.avif',
+    ],
+    badge: 'ODA 3 • BUTİK STANDART',
+    name: 'Oda 3 — Moda Butik Süit',
+    tagline: 'Sakin Avlu Cephesi • Çift Kişilik Yatak • Modern Banyo',
+    area: '30 m²',
+    capacity: '2 Yetişkin',
+    beds: '1 Adet Queen Çift Kişilik Yatak',
+    price: 4150,
+    features: [
+      'Ortopedik Çift Kişilik Yatak',
+      'Akustik Ses Yalıtımı & Klima',
+      'Modern Duş & Özel Buklet Seti',
+      'Yüksek Hızlı Fiber Wi-Fi',
+    ],
+    spatialNote:
+      'Çiftler ve iş seyahatleri için sessiz, ferah ve konforlu bir Moda konaklama deneyimi.',
+  },
+  {
+    id: 'oda-4',
+    roomNum: '4',
+    category: 'garden',
+    mediaKey: 'suiteGarden',
+    cover: 'assets/hotel/4-numara/oda.jpg',
+    gallery: [
+      'assets/hotel/4-numara/oda2.jpg',
+      'assets/hotel/4-numara/manzara.jpg',
+      'assets/hotel/4-numara/banyo.jpg',
+    ],
+    badge: 'ODA 4 • SOKAK MANZARALI',
+    name: 'Oda 4 — Manzaralı Butik Süit',
+    tagline: 'Moda Sokak Manzarası • Doğal Işık • Modern Tasarım',
+    area: '32 m²',
+    capacity: '2 Yetişkin',
+    beds: '1 Adet Queen Çift Kişilik Yatak',
+    price: 4250,
+    features: [
+      'Moda Sokaklarına Bakan Geniş Pencereler',
+      'Yüksek Hızlı Wi-Fi & Smart TV',
+      'Bağımsız Klima & Mermer Banyo',
+      'Arka Bahçe Kahvaltı (09:30–11:30) Erişimi',
+    ],
+    spatialNote:
+      'Gün ışığı alan ferah pencereleri ve Moda sokak manzarasıyla sıcak bir butik oda.',
+  },
+  {
+    id: 'oda-5',
+    roomNum: '5',
+    category: '1plus1',
+    mediaKey: 'suite1plus1',
+    cover: 'assets/hotel/5-numara/yatak+oturma odasi.avif',
+    gallery: [
+      'assets/hotel/5-numara/yatak-odasi.avif',
+      'assets/hotel/5-numara/oturma-odasi.avif',
+      'assets/hotel/5-numara/oturma-odasi2.avif',
+      'assets/hotel/5-numara/mutfak.avif',
+      'assets/hotel/5-numara/banyo.avif',
+    ],
+    badge: 'ODA 5 • 1+1 MUTFAKLI SÜİT',
+    name: 'Oda 5 — 1+1 Deluxe Mutfaklı Süit',
+    tagline: 'Ayrı Yatak Odası • Ankastre Mutfak • Geniş Salon',
+    area: '44 m²',
+    capacity: '4 Yetişkine Kadar',
+    beds: '1 Çift Kişilik Yatak + Açılabilir Salon Grubu',
+    price: 4850,
+    features: [
+      'Tam Donanımlı Ankastre Mutfak',
+      'Ayrı Yatak Odası & Oturma Salonu',
+      '1 Gbps Fiber Wi-Fi & 4K Smart TV',
+      'Akustik Çift Cam Ses İzolasyonu',
+    ],
+    spatialNote:
+      'Hem kısa hem uzun süreli İstanbul konaklamaları için mutfaklı ve geniş salonlu 1+1 süit.',
+  },
+  {
+    id: 'oda-6',
+    roomNum: '6',
+    category: '1plus1',
+    mediaKey: 'suite1plus1',
+    cover: 'assets/hotel/6-numara/oturma-odasi3.jpg',
+    gallery: [
+      'assets/hotel/6-numara/oturma-odasi.avif',
+      'assets/hotel/6-numara/oturma-odasi2.avif',
+      'assets/hotel/6-numara/yatak-odasi1.avif',
+      'assets/hotel/6-numara/yatak-odasi2.avif',
+      'assets/hotel/6-numara/mutfak.avif',
+      'assets/hotel/6-numara/mutfak2.avif',
+      'assets/hotel/6-numara/banyo.avif',
+    ],
+    badge: 'ODA 6 • EN ÇOK TERCİH EDİLEN 1+1',
+    name: 'Oda 6 — 1+1 Çift Yataklı Deluxe Süit',
+    tagline: 'Geniş Salon • Çift Yataklı Düzen • Ankastre Mutfak',
+    area: '46 m²',
     capacity: '4 Yetişkine Kadar',
     beds: 'Çift Kişilik Yatak + Geniş Salon Oturma Grubu',
     price: 4850,
     features: [
       'Ayrı Yatak Odası & Ferah Oturma Salonu',
       'Ankastre Ocak & Mutfak Köşesi',
-      '1 Gbps Yüksek Hızlı Fiber Wi-Fi',
-      '4K Smart TV & Dijital Platformlar',
+      '1 Gbps Fiber Wi-Fi & 4K Smart TV',
       'Mermer Dokulu Modern Duş & Banyo',
-      'Akustik Çift Cam Ses İzolasyonu',
     ],
     spatialNote:
-      'Aileler, arkadaş grupları ve uzun konaklamalar için tasarlanan bu 1+1 süit; ayrı oturma odası, tam donanımlı mutfak köşesi ve yüksek Moda pencereleriyle ev sıcaklığı sunar.',
+      'Aileler ve arkadaş grupları için tasarlanan 6 numaralı 1+1 süitimiz; geniş salonu ve mutfak köşesiyle ev konforu sunar.',
   },
   {
-    id: 'moda-attic',
+    id: 'oda-7',
+    roomNum: '7',
+    category: '1plus1',
+    mediaKey: 'suite1plus1',
+    cover: 'assets/hotel/7-numara/yatak-odasi1.avif',
+    gallery: [
+      'assets/hotel/7-numara/yatak-odasi2.avif',
+      'assets/hotel/7-numara/oturması-odasi.avif',
+      'assets/hotel/7-numara/manzara1.avif',
+      'assets/hotel/7-numara/manzara2.avif',
+      'assets/hotel/7-numara/mutfak.avif',
+      'assets/hotel/7-numara/banyo.avif',
+    ],
+    badge: 'ODA 7 • MANZARALI 1+1 SÜİT',
+    name: 'Oda 7 — Manzaralı 1+1 Mutfaklı Süit',
+    tagline: 'Üst Kat Manzarası • Ayrı Salon • Mutfak Köşesi',
+    area: '45 m²',
+    capacity: '4 Yetişkine Kadar',
+    beds: '1 Çift Kişilik Yatak + Oturma Grubu',
+    price: 4950,
+    features: [
+      'Kadıköy & Moda Üst Kat Manzarası',
+      'Ayrı Oturma Odası & Mutfak',
+      '1 Gbps Fiber Wi-Fi & Smart TV',
+      'Akustik Ses İzolasyonu & Klima',
+    ],
+    spatialNote:
+      'Yüksek pencerelerinden Kadıköy manzarasına açılan, ferah mutfaklı 7 numaralı 1+1 süitimiz.',
+  },
+  {
+    id: 'oda-8',
+    roomNum: '8',
+    category: '1plus1',
+    mediaKey: 'suite1plus1',
+    cover: 'assets/hotel/8-numara/yatak-odasi3.jpg',
+    gallery: [
+      'assets/hotel/8-numara/yatak-odasi1.avif',
+      'assets/hotel/8-numara/yatak-odasi2.avif',
+      'assets/hotel/8-numara/oturma-odasi.avif',
+      'assets/hotel/8-numara/oturma-odasi2.avif',
+      'assets/hotel/8-numara/oturma-odasi3.avif',
+      'assets/hotel/8-numara/banyo.avif',
+    ],
+    badge: 'ODA 8 • 1+1 CORNER DELUXE',
+    name: 'Oda 8 — 1+1 Corner Deluxe Süit',
+    tagline: 'Geniş Köşe Salon • Yüksek Tavan • Çift Cephe Işık',
+    area: '45 m²',
+    capacity: '4 Yetişkine Kadar',
+    beds: '1 Çift Kişilik Yatak + Geniş Köşe Koltuk',
+    price: 4850,
+    features: [
+      'Ferah Köşe Oturma Salonu',
+      'Ayrı Yatak Odası & Çalışma Alanı',
+      '1 Gbps Fiber Wi-Fi & Smart TV',
+      'Modern Banyo & Organik Buklet',
+    ],
+    spatialNote:
+      'Geniş oturma odası ve şık aydınlatmasıyla Kadıköy’ün en keyifli 1+1 süitlerinden biri.',
+  },
+  {
+    id: 'oda-9',
+    roomNum: '9',
+    category: 'terrace',
     mediaKey: 'suiteAttic',
+    cover: 'assets/hotel/9-numara/yatak-odasi.avif',
+    gallery: [
+      'assets/hotel/9-numara/yatak-odasi2.avif',
+      'assets/hotel/9-numara/yatak-odasi3.avif',
+      'assets/hotel/9-numara/banyo.avif',
+    ],
+    badge: 'ODA 9 • ÜST KAT DELUXE',
+    name: 'Oda 9 — Moda Üst Kat Deluxe Süit',
+    tagline: 'Üst Kat Sakinliği • Modern Tasarım • King Yatak',
+    area: '36 m²',
+    capacity: '2–3 Misafir',
+    beds: '1 Adet King Çift Kişilik Yatak',
+    price: 4650,
+    features: [
+      'Üst Kat Sessiz & Aydınlık Konum',
+      'King Boy Ortopedik Yatak',
+      '1 Gbps Fiber Wi-Fi & Smart TV',
+      'Modern Duş & İklimlendirme',
+    ],
+    spatialNote:
+      'Üst katın dinginliğini modern butik detaylarla birleştiren 9 numaralı özel odamız.',
+  },
+  {
+    id: 'oda-10',
+    roomNum: '10',
+    category: 'terrace',
+    mediaKey: 'suiteAttic',
+    cover: 'assets/hotel/10-numara/teras.jpg',
     gallery: [
       'assets/hotel/10-numara/jakuzi-banyo.jpg',
       'assets/hotel/10-numara/oturma-odasi.jpg',
       'assets/hotel/10-numara/1.yatak-odasi.jpg',
+      'assets/hotel/10-numara/1.yatak-odasi-ek.jpg',
+      'assets/hotel/10-numara/1.yatak-odasi2.jpg',
       'assets/hotel/10-numara/2.yatak-odasi.jpg',
+      'assets/hotel/10-numara/teras-ek.jpg',
       'assets/hotel/10-numara/manzara.jpg',
-      'assets/hotel/9-numara/yatak-odasi.avif',
     ],
-    badge: 'TERAS & JAKUZİLİ • ODA 9–10',
-    name: 'Moda Çatı & Teras Süit',
-    tagline: 'Özel Teras • Jakuzili Banyo • Geniş Yaşam Alanı',
-    area: '55 m²',
-    capacity: '4–5 Misafir',
-    beds: '2 Yatak Odası / King Yatak + Özel Teras',
-    price: 5250,
+    badge: 'ODA 10 • JAKUZİLİ & TERASLI 2+1 KRAL SÜİT',
+    name: 'Oda 10 — Jakuzili & Teraslı 2+1 Süit',
+    tagline: 'Özel Teras • Jakuzili Banyo • 2 Ayrı Yatak Odası + Salon',
+    area: '68 m²',
+    capacity: '5 Yetişkine Kadar',
+    beds: '2 Ayrı Çift Kişilik Yatak Odası + Geniş Salon',
+    price: 5950,
     features: [
-      'Özel Açık Teras & Şehir Manzarası',
-      'Jakuzili Özel Banyo & Yağmur Duş',
-      'Mini Buzdolabı, Kettle & Kahve İstasyonu',
-      'Bağımsız Klima & Ses Yalıtımı',
+      'Özel Açık Teras & Kadıköy Manzarası',
+      'Jakuzili Lüks Banyo',
+      '2 Ayrı Yatak Odası + Geniş Oturma Odası',
       'Arka Bahçe Kahvaltı (09:30–11:30) Ayrıcalığı',
     ],
     spatialNote:
-      'Kadıköy teras keyfini jakuzi ve özel oturma alanıyla birleştiren, çatı katı ruhuna sahip en özel süitlerimiz.',
-  },
-  {
-    id: 'garden-deluxe',
-    mediaKey: 'suiteGarden',
-    gallery: [
-      'assets/hotel/2-numara/dis-oturma-yeri.jpeg',
-      'assets/hotel/2-numara/dis-kahvalti.avif',
-      'assets/hotel/2-numara/oturma-odasi.avif',
-      'assets/hotel/2-numara/yatak-odasi.avif',
-      'assets/hotel/2-numara/banyo.avif',
-      'assets/hotel/4-numara/manzara.jpg',
-    ],
-    badge: 'BAHÇE & DIŞ OTURMALI • ODA 2–4',
-    name: 'Yeşil Avlu & Deluxe Süit',
-    tagline: 'Dış Oturma Alanı • Arka Bahçe Erişimi • Butik Tasarım',
-    area: '36 m²',
-    capacity: '2–3 Misafir',
-    beds: '1 Adet Çift Kişilik Yatak + Bahçe Oturma Köşesi',
-    price: 4350,
-    features: [
-      'Özel Dış Oturma & Kahvaltı Köşesi',
-      'Arka Bahçe Avlusuna Doğrudan Erişim',
-      'Yüksek Hızlı Wi-Fi & Smart TV',
-      'Bağımsız Klima & Modern Banyo',
-    ],
-    spatialNote:
-      'Sabah kahvaltınızı (09:30–11:30) Arka Bahçe ve özel dış oturma alanının yeşillikleri arasında yapmak isteyen misafirlerimiz için huzurlu bir vaha.',
+      'Özel terası, jakuzisi ve 2+1 geniş planıyla Moda Suite’in en prestijli çatı katı kral süiti.',
   },
 ];
 
@@ -978,6 +1162,7 @@ export default function App() {
   const [bookingConfirmed, setBookingConfirmed] = useState(false);
   const [confirmedRoomNum, setConfirmedRoomNum] = useState('');
   const [legalModal, setLegalModal] = useState(null); // 'privacy' | 'terms' | 'refund' | null
+  const [roomFilter, setRoomFilter] = useState('all');
   const [syncedBookings, setSyncedBookings] = useState(() => loadSyncedBookings());
   const [audioActive, setAudioActive] = useState(false);
 
@@ -995,7 +1180,8 @@ export default function App() {
     bookingSuite.id,
     checkInDate,
     nights,
-    syncedBookings
+    syncedBookings,
+    bookingSuite.roomNum
   );
 
   useEffect(() => {
@@ -1112,6 +1298,7 @@ export default function App() {
     e.preventDefault();
     const { booking, updatedBookings } = createWebReservation({
       suiteId: bookingSuite.id,
+      roomNum: bookingSuite.roomNum,
       suiteName: bookingSuite.name,
       checkIn: checkInDate,
       nights,
@@ -1590,38 +1777,54 @@ export default function App() {
       ===================================================================== */}
       <section id="suitler" className="relative py-24 sm:py-36 px-4 sm:px-8 z-20">
         <div className="max-w-7xl mx-auto">
-          <div className="rounded-3xl bg-[#090d18]/75 backdrop-blur-xl border border-white/10 p-6 sm:p-8 mb-12 flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div className="rounded-3xl bg-[#090d18]/75 backdrop-blur-xl border border-white/10 p-6 sm:p-8 mb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div>
               <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
-                03 • MİMARİ KONFOR & 3D MEKAN KEŞFİ
+                03 • MİMARİ KONFOR &amp; 3D MEKAN KEŞFİ
               </span>
               <h2 className="font-serif text-3xl sm:text-5xl font-bold text-white mt-2">
-                Odalarımızı <span className="text-amber-300">3 Boyutlu Gezin</span>
+                Tüm Odalarımızı <span className="text-amber-300">Ayrı Ayrı Gezin</span>
               </h2>
             </div>
-            <p className="text-stone-300 text-sm sm:text-base max-w-md">
-              Tüm oda fotoğraflarımız tesisimize aittir.{' '}
-              <strong className="text-amber-300">1+1 Deluxe Süit</strong>, ahşap tavanlı{' '}
-              <strong className="text-amber-300">Çatı Süit</strong> ve avlu manzaralı odalarımızı
-              360° perspektifle inceleyin.
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                { id: 'all', label: `Tümü (${SUITES_DATA.length} Oda)` },
+                { id: '1plus1', label: '1+1 Süitler (5–8)' },
+                { id: 'terrace', label: 'Teras & Jakuzi (9–10)' },
+                { id: 'garden', label: 'Bahçe & Butik (2–4)' },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setRoomFilter(f.id)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all ${
+                    roomFilter === f.id
+                      ? 'bg-amber-400 text-stone-950 shadow-md shadow-amber-400/20'
+                      : 'bg-white/5 text-stone-300 hover:bg-white/10 border border-white/10'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="grid lg:grid-cols-3 gap-8">
-            {SUITES_DATA.map((suite, index) => {
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {SUITES_DATA.filter((s) => roomFilter === 'all' || s.category === roomFilter).map((suite, index) => {
               const mediaItem = INITIAL_MEDIA[suite.mediaKey];
               const customSrc = customImages[suite.mediaKey];
+              const roomAvail = isRoomAvailable(suite.roomNum, checkInDate, nights, syncedBookings);
               return (
                 <motion.div
                   key={suite.id}
                   initial={{ opacity: 0, y: 40 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.15 }}
-                  transition={{ duration: 0.7, delay: index * 0.12 }}
+                  viewport={{ once: true, amount: 0.1 }}
+                  transition={{ duration: 0.55, delay: (index % 3) * 0.1 }}
                 >
                   <SpatialGlassCard
                     className={`h-full rounded-3xl overflow-hidden border flex flex-col justify-between bg-[#0c1120]/85 backdrop-blur-xl shadow-[0_25px_70px_rgba(0,0,0,0.75)] ${
-                      index === 0
+                      suite.roomNum === '6' || suite.roomNum === '10'
                         ? 'border-amber-400/50 ring-1 ring-amber-400/20'
                         : 'border-white/10'
                     }`}
@@ -1630,7 +1833,7 @@ export default function App() {
                       <div className="relative h-64 sm:h-72 overflow-hidden group">
                         <SmartPhoto
                           mediaItem={mediaItem}
-                          customSrc={customSrc}
+                          directSrc={customSrc || suite.cover}
                           alt={suite.name}
                           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                         />
@@ -1638,6 +1841,16 @@ export default function App() {
 
                         <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/70 backdrop-blur-md border border-amber-400/35 text-[10px] font-semibold tracking-wider text-amber-300">
                           {suite.badge}
+                        </span>
+
+                        <span
+                          className={`absolute top-4 right-4 px-2.5 py-1 rounded-full text-[10px] font-bold backdrop-blur-md border ${
+                            roomAvail.isAvailable
+                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+                              : 'bg-rose-500/25 text-rose-200 border-rose-400/40'
+                          }`}
+                        >
+                          {roomAvail.isAvailable ? '✓ Müsait' : '✕ Dolu'}
                         </span>
 
                         <button
@@ -2384,7 +2597,7 @@ export default function App() {
 
               <Panoramic3DRoomViewer
                 mediaItem={INITIAL_MEDIA[inspectSuite.mediaKey]}
-                customSrc={customImages[inspectSuite.mediaKey]}
+                customSrc={customImages[inspectSuite.mediaKey] || inspectSuite.cover}
                 gallery={inspectSuite.gallery}
                 suiteName={inspectSuite.name}
               />

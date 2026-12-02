@@ -53,7 +53,28 @@ export function saveSyncedBookings(bookings) {
   }
 }
 
-export function getSuiteAvailability(suiteId, checkIn, nights, bookings) {
+export function isRoomAvailable(roomNum, checkIn, nights, bookings) {
+  const checkOut = addDays(checkIn, nights);
+  const hasConflict = bookings.some(
+    (b) =>
+      String(b.room) === String(roomNum) &&
+      datesOverlap(checkIn, checkOut, b.checkIn, b.checkOut || addDays(b.checkIn, b.nights || 1))
+  );
+  return { isAvailable: !hasConflict, checkOut };
+}
+
+export function getSuiteAvailability(suiteId, checkIn, nights, bookings, roomNum = null) {
+  if (roomNum) {
+    const res = isRoomAvailable(roomNum, checkIn, nights, bookings);
+    const roomObj = HOTEL_ROOMS.find((r) => String(r.num) === String(roomNum));
+    return {
+      totalRooms: 1,
+      availableCount: res.isAvailable ? 1 : 0,
+      availableRooms: res.isAvailable && roomObj ? [roomObj] : [],
+      isAvailable: res.isAvailable,
+      checkOut: res.checkOut,
+    };
+  }
   const checkOut = addDays(checkIn, nights);
   const suiteRooms = HOTEL_ROOMS.filter((r) => r.suiteId === suiteId);
   const availableRooms = suiteRooms.filter((room) => {
@@ -73,10 +94,10 @@ export function getSuiteAvailability(suiteId, checkIn, nights, bookings) {
   };
 }
 
-export function createWebReservation({ suiteId, suiteName, checkIn, nights, guests, guestName, guestPhone, rate, includeArkaBahce }) {
+export function createWebReservation({ suiteId, roomNum, suiteName, checkIn, nights, guests, guestName, guestPhone, rate, includeArkaBahce }) {
   const bookings = loadSyncedBookings();
-  const avail = getSuiteAvailability(suiteId, checkIn, nights, bookings);
-  const assignedRoom = avail.availableRooms[0]?.num || HOTEL_ROOMS.find((r) => r.suiteId === suiteId)?.num || '1';
+  const avail = getSuiteAvailability(suiteId, checkIn, nights, bookings, roomNum);
+  const assignedRoom = roomNum || avail.availableRooms[0]?.num || HOTEL_ROOMS.find((r) => r.suiteId === suiteId)?.num || '2';
 
   const newBooking = {
     id: 'web-' + Date.now(),
