@@ -2193,11 +2193,11 @@ export default function App() {
                       <h4 className="text-sm font-semibold text-white">7/24 Resepsiyon, WhatsApp &amp; Instagram</h4>
                       <p className="text-xs sm:text-sm text-stone-300 mt-1 space-y-1">
                         <span className="block">
-                          Tel:{' '}
+                          Rezervasyon Hattı:{' '}
                           <a href={HOTEL_INFO.phoneHref} className="text-amber-300 hover:underline">
                             {HOTEL_INFO.phoneDisplay}
                           </a>{' '}
-                          • WhatsApp:{' '}
+                          • WhatsApp Müşteri Hattı:{' '}
                           <a
                             href={`https://wa.me/${HOTEL_INFO.whatsappNumber}`}
                             target="_blank"
@@ -2511,7 +2511,7 @@ export default function App() {
               </h4>
               <div className="flex flex-col gap-2 text-stone-300">
                 <a href={HOTEL_INFO.phoneHref} className="hover:text-amber-300 flex items-center gap-2">
-                  <Phone className="w-3.5 h-3.5 text-amber-400" /> {HOTEL_INFO.phoneDisplay} (Direkt Hat)
+                  <Phone className="w-3.5 h-3.5 text-amber-400" /> {HOTEL_INFO.phoneDisplay} (Rezervasyon Hattı)
                 </a>
                 <a
                   href={`https://wa.me/${HOTEL_INFO.whatsappNumber}`}
@@ -2519,7 +2519,7 @@ export default function App() {
                   rel="noreferrer"
                   className="hover:text-emerald-300 flex items-center gap-2"
                 >
-                  <MessageCircle className="w-3.5 h-3.5 text-emerald-400" /> {HOTEL_INFO.whatsappDisplay} (WhatsApp)
+                  <MessageCircle className="w-3.5 h-3.5 text-emerald-400" /> {HOTEL_INFO.whatsappDisplay} (WhatsApp Müşteri Hattı)
                 </a>
                 <a href={`mailto:${HOTEL_INFO.email}`} className="hover:text-amber-300 flex items-center gap-2">
                   <Mail className="w-3.5 h-3.5 text-amber-400" /> {HOTEL_INFO.email}
@@ -2580,17 +2580,17 @@ export default function App() {
           className="group flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-amber-400/95 hover:bg-amber-300 text-stone-950 font-bold text-xs shadow-[0_10px_30px_rgba(251,191,36,0.4)] backdrop-blur-xl border border-amber-200/50 transition-all hover:scale-105"
         >
           <Phone className="w-4 h-4 animate-pulse" />
-          <span className="hidden sm:inline">Hemen Ara • {HOTEL_INFO.phoneDisplay}</span>
+          <span className="hidden sm:inline">Rezervasyon Hattı • {HOTEL_INFO.phoneDisplay}</span>
         </a>
         <a
           href={whatsappBookingHref}
           target="_blank"
           rel="noreferrer"
-          aria-label="WhatsApp Rezervasyon Hattı"
+          aria-label="WhatsApp Müşteri Hattı"
           className="group flex items-center gap-2.5 px-3.5 py-3 rounded-full bg-emerald-500/90 hover:bg-emerald-400 text-stone-950 font-bold text-xs shadow-[0_12px_35px_rgba(16,185,129,0.45)] backdrop-blur-xl border border-emerald-200/40 transition-all hover:scale-105"
         >
           <MessageCircle className="w-5 h-5 fill-stone-950/15" />
-          <span className="hidden sm:inline">WhatsApp Rezervasyon</span>
+          <span className="hidden sm:inline">WhatsApp Müşteri Hattı</span>
         </a>
       </div>
 
