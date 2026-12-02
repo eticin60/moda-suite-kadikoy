@@ -1000,12 +1000,63 @@ export default function App() {
   };
 
   const chaptersMeta = [
-    { id: 'hero', label: '01 • Kadıköy Gün Batımı', time: '17:45' },
-    { id: 'rota', label: '02 • Moda & Boğaz Rotası', time: '19:15' },
-    { id: 'suitler', label: '03 • 3D Süit Turu', time: '20:30' },
-    { id: 'yorumlar', label: '04 • Misafir Vitrini', time: '21:45' },
-    { id: 'arkabahce', label: '05 • Arka Bahçe Gece', time: '22:30' },
+    {
+      id: 'hero',
+      label: '01 • Kadıköy Gün Batımı',
+      time: '17:45',
+      borderClass: 'border-amber-400/30',
+      glowBg: 'rgba(251, 191, 36, 0.10)',
+      pillBg: 'from-amber-300/90 via-amber-400/90 to-orange-400/90',
+      progressGrad: 'from-amber-300 via-orange-400 to-amber-500',
+      dotClass: 'bg-amber-400 ring-amber-400/30',
+      textAccent: 'text-amber-300',
+    },
+    {
+      id: 'rota',
+      label: '02 • Moda & Boğaz Rotası',
+      time: '19:15',
+      borderClass: 'border-sky-400/30',
+      glowBg: 'rgba(56, 189, 248, 0.10)',
+      pillBg: 'from-sky-300/90 via-cyan-300/90 to-amber-300/90',
+      progressGrad: 'from-sky-400 via-cyan-300 to-amber-300',
+      dotClass: 'bg-sky-400 ring-sky-400/30',
+      textAccent: 'text-sky-300',
+    },
+    {
+      id: 'suitler',
+      label: '03 • 3D Süit Turu',
+      time: '20:30',
+      borderClass: 'border-orange-400/30',
+      glowBg: 'rgba(249, 115, 22, 0.10)',
+      pillBg: 'from-amber-300/90 via-orange-400/90 to-amber-400/90',
+      progressGrad: 'from-amber-400 via-orange-500 to-rose-400',
+      dotClass: 'bg-orange-400 ring-orange-400/30',
+      textAccent: 'text-orange-300',
+    },
+    {
+      id: 'yorumlar',
+      label: '04 • Misafir Vitrini',
+      time: '21:45',
+      borderClass: 'border-yellow-300/30',
+      glowBg: 'rgba(253, 224, 71, 0.09)',
+      pillBg: 'from-yellow-200/90 via-amber-300/90 to-amber-400/90',
+      progressGrad: 'from-yellow-300 via-amber-300 to-emerald-300',
+      dotClass: 'bg-yellow-300 ring-yellow-300/30',
+      textAccent: 'text-yellow-200',
+    },
+    {
+      id: 'arkabahce',
+      label: '05 • Arka Bahçe Gece',
+      time: '22:30',
+      borderClass: 'border-emerald-400/35',
+      glowBg: 'rgba(16, 185, 129, 0.12)',
+      pillBg: 'from-emerald-300/90 via-teal-300/90 to-emerald-400/90',
+      progressGrad: 'from-emerald-400 via-teal-300 to-amber-300',
+      dotClass: 'bg-emerald-400 ring-emerald-400/30',
+      textAccent: 'text-emerald-300',
+    },
   ];
+  const activeTheme = chaptersMeta[activeChapter] || chaptersMeta[0];
 
   const scrollToSection = (id) => {
     const el = document.getElementById(id);
@@ -1047,9 +1098,19 @@ export default function App() {
         className="fixed inset-0 pointer-events-none z-0 bg-[radial-gradient(circle_at_75%_30%,rgba(16,185,129,0.18),transparent_55%),radial-gradient(circle_at_20%_80%,rgba(245,158,11,0.14),transparent_50%)]"
       />
 
-      {/* --- ŞEFFAF LIQUID GLASS ÜST STATUS BAR / NAVİGASYON --- */}
+      {/* --- ŞEFFAF ADAPTİF LIQUID GLASS ÜST STATUS BAR / NAVİGASYON --- */}
       <header className="fixed top-0 left-0 right-0 z-40 px-3 sm:px-8 safe-top pointer-events-none">
-        <div className="max-w-7xl mx-auto rounded-2xl liquid-glass px-3.5 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between pointer-events-auto">
+        <div
+          style={{
+            background: `linear-gradient(135deg, ${activeTheme.glowBg} 0%, rgba(6, 8, 15, 0.14) 55%, rgba(255, 255, 255, 0.02) 100%)`,
+          }}
+          className={`relative overflow-hidden max-w-7xl mx-auto rounded-2xl liquid-glass ${activeTheme.borderClass} transition-all duration-700 px-3.5 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between pointer-events-auto`}
+        >
+          {/* Alt Kenar Canlı Scroll İlerleme Işık Çizgisi */}
+          <motion.div
+            style={{ scaleX: smoothProgress, transformOrigin: '0% 50%' }}
+            className={`absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r ${activeTheme.progressGrad} opacity-80 pointer-events-none`}
+          />
           <button
             onClick={() => scrollToSection('hero')}
             className="flex items-center gap-2.5 sm:gap-3 text-left group"
@@ -1074,21 +1135,31 @@ export default function App() {
             </div>
           </button>
 
-          {/* Masaüstü Liquid Glass Tab Menüsü */}
+          {/* Masaüstü Adaptif Liquid Glass Tab Menüsü (Kayan Sıvı Hap) */}
           <nav className="hidden xl:flex items-center gap-1 liquid-glass-pill p-1 rounded-xl">
-            {chaptersMeta.map((ch, idx) => (
-              <button
-                key={ch.id}
-                onClick={() => scrollToSection(ch.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                  activeChapter === idx
-                    ? 'bg-gradient-to-r from-amber-300 to-amber-400 text-stone-950 shadow-[0_4px_16px_rgba(251,191,36,0.35)] font-semibold'
-                    : 'text-stone-200/85 hover:text-white hover:bg-white/10'
-                }`}
-              >
-                {ch.label.split('• ')[1]}
-              </button>
-            ))}
+            {chaptersMeta.map((ch, idx) => {
+              const isActive = activeChapter === idx;
+              return (
+                <button
+                  key={ch.id}
+                  onClick={() => scrollToSection(ch.id)}
+                  className={`relative px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors duration-300 ${
+                    isActive
+                      ? 'text-stone-950 font-semibold'
+                      : 'text-stone-200/85 hover:text-white'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="activeTabGlass"
+                      transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+                      className={`absolute inset-0 rounded-lg bg-gradient-to-r ${activeTheme.pillBg} shadow-[0_4px_18px_rgba(255,255,255,0.18)]`}
+                    />
+                  )}
+                  <span className="relative z-10">{ch.label.split('• ')[1]}</span>
+                </button>
+              );
+            })}
           </nav>
 
           {/* Sağ Aksiyonlar */}
@@ -1132,10 +1203,15 @@ export default function App() {
         </div>
       </header>
 
-      {/* --- SAĞ LIQUID GLASS YÜZEN KADIKÖY ROTA & MESAFE PUSULASI HUD (MASAÜSTÜ) --- */}
+      {/* --- SAĞ ADAPTİF LIQUID GLASS YÜZEN KADIKÖY ROTA & MESAFE PUSULASI HUD (MASAÜSTÜ) --- */}
       <aside className="fixed right-4 xl:right-7 top-1/2 -translate-y-1/2 z-30 hidden lg:flex flex-col items-end gap-3">
-        <div className="rounded-2xl liquid-glass p-3.5 w-56">
-          <div className="flex items-center justify-between text-[10px] uppercase tracking-widest text-amber-400/90 mb-2 pb-2 border-b border-white/10">
+        <div
+          style={{
+            background: `linear-gradient(155deg, ${activeTheme.glowBg} 0%, rgba(6, 8, 15, 0.16) 60%, rgba(255, 255, 255, 0.02) 100%)`,
+          }}
+          className={`rounded-2xl liquid-glass ${activeTheme.borderClass} transition-all duration-700 p-3.5 w-56`}
+        >
+          <div className={`flex items-center justify-between text-[10px] uppercase tracking-widest ${activeTheme.textAccent} transition-colors duration-500 mb-2 pb-2 border-b border-white/10`}>
             <span className="flex items-center gap-1">
               <Compass className="w-3.5 h-3.5" /> {scrollMeters}m / 850m
             </span>
@@ -1186,11 +1262,20 @@ export default function App() {
         </div>
       </aside>
 
-      {/* --- MOBİL LIQUID GLASS ALT STATUS BAR (TELEFON & TABLET) --- */}
+      {/* --- MOBİL ADAPTİF LIQUID GLASS ALT STATUS BAR (TELEFON & TABLET) --- */}
       <div className="lg:hidden fixed bottom-3 left-3 right-3 z-40 safe-bottom pointer-events-none">
-        <div className="rounded-2xl liquid-glass px-3.5 py-2.5 flex items-center justify-between gap-2 pointer-events-auto">
+        <div
+          style={{
+            background: `linear-gradient(135deg, ${activeTheme.glowBg} 0%, rgba(6, 8, 15, 0.22) 60%, rgba(255, 255, 255, 0.03) 100%)`,
+          }}
+          className={`relative overflow-hidden rounded-2xl liquid-glass ${activeTheme.borderClass} transition-all duration-700 px-3.5 py-2.5 flex items-center justify-between gap-2 pointer-events-auto`}
+        >
+          <motion.div
+            style={{ scaleX: smoothProgress, transformOrigin: '0% 50%' }}
+            className={`absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r ${activeTheme.progressGrad} opacity-85 pointer-events-none`}
+          />
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 text-[10px] font-mono text-amber-300">
+            <div className={`flex items-center gap-1.5 text-[10px] font-mono ${activeTheme.textAccent} transition-colors duration-500`}>
               <Compass className="w-3 h-3 shrink-0" />
               <span>{scrollMeters}m / 850m</span>
               <span>•</span>
