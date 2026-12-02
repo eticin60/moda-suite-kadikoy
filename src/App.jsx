@@ -1862,12 +1862,12 @@ export default function App() {
 
       {/* --- APPLE DYNAMIC ISLAND TARZI ÇİFT KATMANLI ŞEFFAF LIQUID GLASS ÜST BAR --- */}
       <header className="fixed top-0 left-0 right-0 z-40 px-3 sm:px-6 safe-top pointer-events-none flex flex-col items-center gap-1.5">
-        {/* Üst Dynamic Island: Ortalanmış Logo & Marka */}
+        {/* Üst Dynamic Island: Ortalanmış Büyük Logo & Marka */}
         <button
           onClick={() => scrollToSection('hero')}
-          className="pointer-events-auto group flex items-center gap-2.5 px-4 py-1.5 rounded-full liquid-glass bg-white/[0.08] hover:bg-white/[0.14] border border-amber-400/35 shadow-[0_10px_30px_rgba(0,0,0,0.28)] transition-all"
+          className="pointer-events-auto group flex items-center gap-3 px-5 py-2 rounded-full liquid-glass bg-white/[0.1] hover:bg-white/[0.16] border border-amber-400/45 shadow-[0_12px_35px_rgba(0,0,0,0.32)] transition-all"
         >
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full overflow-hidden border border-amber-400/60 shrink-0">
+          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 border-amber-400/70 shadow-md shadow-amber-500/25 shrink-0">
             <img
               src="assets/main-logo.jpg"
               alt="Moda Suite Kadıköy İstanbul Logo"
@@ -1875,11 +1875,11 @@ export default function App() {
             />
           </div>
           <div className="flex items-center gap-2 whitespace-nowrap">
-            <span className="font-serif tracking-[0.16em] text-xs sm:text-sm font-bold text-white">
+            <span className="font-serif tracking-[0.16em] text-sm sm:text-base font-bold text-white">
               {HOTEL_INFO.name}
             </span>
             <span className="hidden sm:inline text-amber-300/60">•</span>
-            <span className="hidden sm:inline text-[11px] text-amber-200/90 font-medium tracking-wide">
+            <span className="hidden sm:inline text-xs text-amber-200/95 font-medium tracking-wide">
               {HOTEL_INFO.subtitle}
             </span>
           </div>
@@ -2118,7 +2118,7 @@ export default function App() {
       {/* =====================================================================
           BÖLÜM 1: HERO — KADIKÖY GÜN BATIMI & 3D DOLLY ZOOM
       ===================================================================== */}
-      <section id="hero" className="relative h-[116vh] w-full">
+      <section id="hero" className="relative h-[122vh] w-full">
         <div
           className="sticky top-0 h-screen w-full overflow-hidden flex items-center justify-center"
           style={{ perspective: 1400 }}
@@ -2147,7 +2147,7 @@ export default function App() {
 
           <motion.div
             style={{ y: heroTextY, z: heroTextZ }}
-            className="relative z-20 max-w-4xl mx-auto px-4 sm:px-8 text-center pt-32 sm:pt-36"
+            className="relative z-20 max-w-4xl mx-auto px-4 sm:px-8 text-center pt-36 sm:pt-40"
           >
             <div className="rounded-3xl bg-[#091122]/22 backdrop-blur-sm border border-white/25 px-5 py-6 sm:px-10 sm:py-8 shadow-[0_18px_50px_rgba(0,0,0,0.38)]">
             <motion.img
