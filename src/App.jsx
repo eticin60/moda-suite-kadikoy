@@ -1513,7 +1513,7 @@ export default function App() {
           style={{
             background: `linear-gradient(135deg, ${activeTheme.glowBg} 0%, rgba(6, 8, 15, 0.14) 55%, rgba(255, 255, 255, 0.02) 100%)`,
           }}
-          className={`relative overflow-hidden max-w-7xl mx-auto rounded-2xl liquid-glass ${activeTheme.borderClass} transition-all duration-700 px-3.5 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between pointer-events-auto`}
+          className={`relative overflow-hidden max-w-7xl mx-auto rounded-2xl liquid-glass ${activeTheme.borderClass} transition-all duration-700 px-3 sm:px-5 py-2 sm:py-2.5 flex items-center justify-between gap-2 pointer-events-auto`}
         >
           {/* Alt Kenar Canlı Scroll İlerleme Işık Çizgisi */}
           <motion.div
@@ -1522,9 +1522,9 @@ export default function App() {
           />
           <button
             onClick={() => scrollToSection('hero')}
-            className="flex items-center gap-2.5 text-left group shrink-0"
+            className="flex items-center gap-2 text-left group shrink-0"
           >
-            <div className="w-10 h-10 rounded-xl overflow-hidden border border-amber-400/40 shadow-lg shadow-amber-500/20 shrink-0 bg-white/5">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl overflow-hidden border border-amber-400/40 shadow-lg shadow-amber-500/20 shrink-0 bg-white/5">
               <img
                 src="assets/main-logo.jpg"
                 alt="Moda Suite Kadıköy İstanbul Logo"
@@ -1532,23 +1532,24 @@ export default function App() {
               />
             </div>
             <div className="whitespace-nowrap">
-              <div className="flex items-center gap-2">
-                <span className="font-serif tracking-[0.14em] text-sm sm:text-base font-semibold text-white">
-                  {HOTEL_INFO.name}
-                </span>
-                <span className="hidden 2xl:inline-block text-[10px] px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30 tracking-widest">
-                  KADIKÖY
-                </span>
-              </div>
-              <p className="text-[10px] sm:text-[11px] text-stone-300/80 tracking-wide">
+              <span className="font-serif tracking-[0.12em] text-sm sm:text-base font-semibold text-white block leading-tight">
+                {HOTEL_INFO.name}
+              </span>
+              <p className="hidden sm:block xl:hidden 2xl:block text-[10px] text-stone-300/80 tracking-wide">
                 {HOTEL_INFO.subtitle}
               </p>
             </div>
           </button>
 
-          {/* Masaüstü Adaptif Liquid Glass Tab Menüsü (Tek Satır, Sıkışmasız) */}
-          <nav className="hidden xl:flex items-center gap-0.5 liquid-glass-pill p-1 rounded-xl shrink-0">
-            {chaptersMeta.map((ch, idx) => {
+          {/* Masaüstü Adaptif Liquid Glass Tab Menüsü (Kısa Etiketlerle Asla Taşmaz) */}
+          <nav className="hidden lg:flex items-center gap-0.5 liquid-glass-pill p-1 rounded-xl shrink-0">
+            {[
+              { id: 'hero', label: 'Moda Suite' },
+              { id: 'rota', label: t.nav.rota },
+              { id: 'suitler', label: t.nav.suitler },
+              { id: 'yorumlar', label: t.nav.yorumlar },
+              { id: 'arkabahce', label: t.nav.arkaBahce },
+            ].map((ch, idx) => {
               const isActive = activeChapter === idx;
               return (
                 <button
@@ -1567,14 +1568,14 @@ export default function App() {
                       className={`absolute inset-0 rounded-lg bg-gradient-to-r ${activeTheme.pillBg} shadow-[0_4px_18px_rgba(255,255,255,0.18)]`}
                     />
                   )}
-                  <span className="relative z-10">{ch.label.split('• ')[1]}</span>
+                  <span className="relative z-10">{ch.label}</span>
                 </button>
               );
             })}
           </nav>
 
           {/* Sağ Aksiyonlar (Tek Satır Kompakt + Dil Seçici) */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <div
               className="flex items-center rounded-xl bg-white/[0.06] border border-white/15 p-0.5"
               role="group"
@@ -1586,7 +1587,7 @@ export default function App() {
                   type="button"
                   onClick={() => changeLang(l.code)}
                   title={l.name}
-                  className={`px-1.5 sm:px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all ${
+                  className={`px-1.5 py-1 rounded-lg text-[10px] font-bold transition-all ${
                     lang === l.code
                       ? 'bg-amber-400 text-stone-950 shadow-sm'
                       : 'text-stone-300 hover:text-white'
@@ -1601,25 +1602,25 @@ export default function App() {
               target="_blank"
               rel="noreferrer"
               title="Instagram @moda.suit34"
-              className="hidden md:flex items-center justify-center w-9 h-9 rounded-xl bg-white/[0.06] hover:bg-pink-500/20 border border-white/15 hover:border-pink-400/40 text-pink-300 transition-all"
+              className="hidden 2xl:flex items-center justify-center w-8 h-8 rounded-xl bg-white/[0.06] hover:bg-pink-500/20 border border-white/15 hover:border-pink-400/40 text-pink-300 transition-all"
             >
-              <Instagram className="w-4 h-4" />
+              <Instagram className="w-3.5 h-3.5" />
             </a>
             <a
               href={HOTEL_INFO.tiktokUrl}
               target="_blank"
               rel="noreferrer"
               title="TikTok @moda.suite"
-              className="hidden md:flex items-center justify-center w-9 h-9 rounded-xl bg-white/[0.06] hover:bg-cyan-500/20 border border-white/15 hover:border-cyan-400/40 text-cyan-200 transition-all"
+              className="hidden 2xl:flex items-center justify-center w-8 h-8 rounded-xl bg-white/[0.06] hover:bg-cyan-500/20 border border-white/15 hover:border-cyan-400/40 text-cyan-200 transition-all"
             >
-              <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5" aria-hidden="true">
                 <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
               </svg>
             </a>
             <button
               onClick={() => setPhotoManagerOpen(true)}
               title={t.galleryModal.title}
-              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-amber-400/30 text-amber-300 text-xs font-medium whitespace-nowrap transition-all"
+              className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-amber-400/30 text-amber-300 text-xs font-medium whitespace-nowrap transition-all"
             >
               <ImageIcon className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">{t.nav.galeri}</span>
@@ -1627,8 +1628,8 @@ export default function App() {
 
             <button
               onClick={toggleAudio}
-              title="Kadıköy Tramvay & Marmara Deniz Esintisi Ambiyansı"
-              className={`hidden sm:flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border text-xs font-medium whitespace-nowrap transition-all ${
+              title={audioActive ? t.nav.ambiyansOn : t.nav.ambiyansOff}
+              className={`hidden sm:flex items-center justify-center w-8 h-8 rounded-xl border transition-all ${
                 audioActive
                   ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
                   : 'bg-white/[0.06] border-white/15 text-stone-200 hover:bg-white/10'
@@ -1639,17 +1640,14 @@ export default function App() {
               ) : (
                 <VolumeX className="w-4 h-4 shrink-0" />
               )}
-              <span className="hidden 2xl:inline">
-                {audioActive ? t.nav.ambiyansOn : t.nav.ambiyansOff}
-              </span>
             </button>
 
             <button
               onClick={() => openBookingFor(null)}
-              className="px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-semibold text-xs sm:text-sm whitespace-nowrap shadow-lg shadow-amber-500/25 hover:brightness-110 active:scale-95 transition-all flex items-center gap-1"
+              className="px-3 sm:px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-semibold text-xs whitespace-nowrap shadow-lg shadow-amber-500/25 hover:brightness-110 active:scale-95 transition-all flex items-center gap-1"
             >
               <span>{t.nav.cta}</span>
-              <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
             </button>
           </div>
         </div>
