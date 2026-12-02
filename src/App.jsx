@@ -1718,7 +1718,7 @@ export default function App() {
                   <img
                     src="assets/logo-badge.png"
                     alt="Moda Suite Kadıköy Rozeti"
-                    className="hidden sm:block absolute bottom-44 right-5 w-16 h-16 object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.65)] pointer-events-none"
+                    className="hidden sm:block absolute bottom-40 right-5 w-28 h-28 md:w-32 md:h-32 object-contain drop-shadow-[0_10px_28px_rgba(0,0,0,0.75)] pointer-events-none"
                   />
 
                   <div className="absolute top-5 left-5 right-5 flex items-center justify-between gap-2">
@@ -2177,6 +2177,11 @@ export default function App() {
                 />
                 <div className="absolute inset-0 bg-gradient-to-r from-[#081514] via-transparent to-transparent hidden lg:block" />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#06080f] via-transparent to-transparent" />
+                <img
+                  src="assets/logo-badge.png"
+                  alt="Moda Suite Kadıköy & Boğaz Rozeti"
+                  className="hidden sm:block absolute top-6 right-6 w-28 h-28 lg:w-36 lg:h-36 object-contain drop-shadow-[0_12px_30px_rgba(0,0,0,0.75)] pointer-events-none"
+                />
 
                 <div className="absolute bottom-6 left-6 right-6 rounded-2xl bg-black/75 backdrop-blur-xl border border-emerald-400/30 p-5">
                   <div className="flex items-center gap-2 text-emerald-300 text-xs font-semibold uppercase tracking-wider mb-1">
