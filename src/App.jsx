@@ -353,14 +353,14 @@ const SpatialWebGLWorld = ({ scrollProgress, mediaMap, customImages }) => {
     const isMobile = width < 768;
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x0b1222, 0.011);
+    scene.fog = new THREE.FogExp2(0x121d36, 0.0042);
 
-    const camera = new THREE.PerspectiveCamera(isMobile ? 64 : 55, width / height, 0.1, 220);
+    const camera = new THREE.PerspectiveCamera(isMobile ? 64 : 55, width / height, 0.1, 240);
     camera.position.set(0, 0, 26);
 
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
@@ -424,49 +424,71 @@ const SpatialWebGLWorld = ({ scrollProgress, mediaMap, customImages }) => {
 
     const portalConfigs = [
       {
+        key: 'tramDay',
+        w: 14.0 * scaleFactor,
+        h: 9.5 * scaleFactor,
+        pos: [-8.4 * xSpread, 0.6, -12],
+        rotY: 0.22,
+        accent: '#fbbf24',
+        badge: 'RIZA PAŞA SOK. NO:33 • MODA TRAMVAYI',
+      },
+      {
         key: 'streetTall',
         w: 13.5 * scaleFactor,
         h: 9.2 * scaleFactor,
-        pos: [-8.2 * xSpread, 0.8, -16],
-        rotY: 0.24,
-        accent: '#fbbf24',
-        badge: 'MODA SOKAKLARI • NOSTALJİK TRAMVAY',
+        pos: [8.4 * xSpread, -0.4, -28],
+        rotY: -0.22,
+        accent: '#f97316',
+        badge: 'KADIKÖY GÜN BATIMI & SAHİL YOLU',
       },
       {
-        key: 'tramDay',
-        w: 13.5 * scaleFactor,
-        h: 9.2 * scaleFactor,
-        pos: [8.4 * xSpread, -0.5, -34],
-        rotY: -0.24,
+        key: 'seaView',
+        directUrl: 'assets/hotel/10-numara/manzara.jpg',
+        w: 14.5 * scaleFactor,
+        h: 9.8 * scaleFactor,
+        pos: [-7.8 * xSpread, 0.5, -44],
+        rotY: 0.2,
         accent: '#38bdf8',
-        badge: 'RIZA PAŞA SOK. NO:33 • BİTİŞİK OTOPARK',
+        badge: 'KADIKÖY MANZARASI & MARMARA ESİNTİSİ',
       },
       {
         key: 'suite1plus1',
+        directUrl: 'assets/hotel/6-numara/oturma-odasi3.jpg',
         w: 15.5 * scaleFactor,
         h: 10.4 * scaleFactor,
-        pos: [-7.6 * xSpread, 0.4, -58],
-        rotY: 0.2,
+        pos: [8.0 * xSpread, 0.3, -62],
+        rotY: -0.2,
         accent: '#fbbf24',
-        badge: '1+1 SÜİT • GENİŞ YAŞAM ALANI',
+        badge: 'ODA 6 • 2+1 GENİŞ SÜİT',
       },
       {
         key: 'suiteAttic',
-        w: 14.5 * scaleFactor,
-        h: 9.8 * scaleFactor,
-        pos: [8.2 * xSpread, 0.2, -76],
-        rotY: -0.22,
+        directUrl: 'assets/hotel/10-numara/teras.jpg',
+        w: 14.8 * scaleFactor,
+        h: 10.0 * scaleFactor,
+        pos: [-7.6 * xSpread, 0.2, -78],
+        rotY: 0.2,
         accent: '#f97316',
-        badge: 'MODA ÇATI & TERAS SÜİT',
+        badge: 'ODA 10 • TERAS & JAKUZİLİ ÇATI SÜİT',
+      },
+      {
+        key: 'suiteGarden',
+        directUrl: 'assets/hotel/2-numara/dis-oturma-yeri.jpeg',
+        w: 14.2 * scaleFactor,
+        h: 9.6 * scaleFactor,
+        pos: [7.8 * xSpread, -0.2, -94],
+        rotY: -0.18,
+        accent: '#34d399',
+        badge: 'ODA 2 • BAHÇE & DIŞ OTURMALI SÜİT',
       },
       {
         key: 'arkaBahce',
         w: 16.5 * scaleFactor,
         h: 11.0 * scaleFactor,
-        pos: [-6.8 * xSpread, 0.2, -106],
+        pos: [-6.5 * xSpread, 0.2, -110],
         rotY: 0.16,
         accent: '#10b981',
-        badge: 'ARKA BAHÇE • MODA AVLUSU',
+        badge: 'ARKA BAHÇE • KAFE & RESTORAN',
       },
     ];
 
@@ -477,7 +499,18 @@ const SpatialWebGLWorld = ({ scrollProgress, mediaMap, customImages }) => {
       mesh.userData = { basePos: [...cfg.pos], baseRotY: cfg.rotY };
       scene.add(mesh);
       meshesRef.current[cfg.key] = mesh;
-      loadTextureOntoMesh(mesh, cfg.key, cfg.accent, cfg.badge);
+      if (cfg.directUrl) {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          if (mesh.material.map) mesh.material.map.dispose();
+          mesh.material.map = createFramedPhotoTexture(img, cfg.accent, cfg.badge);
+          mesh.material.needsUpdate = true;
+        };
+        img.src = cfg.directUrl;
+      } else {
+        loadTextureOntoMesh(mesh, cfg.key, cfg.accent, cfg.badge);
+      }
     });
 
     threeReadyRef.current = true;
@@ -527,7 +560,7 @@ const SpatialWebGLWorld = ({ scrollProgress, mediaMap, customImages }) => {
         mesh.rotation.y = mesh.userData.baseRotY + Math.cos(t * 0.6 + idx) * 0.035;
 
         const dist = Math.abs(camera.position.z - bz);
-        const visibility = Math.max(0.06, Math.min(0.92, 1 - (dist - 14) / 36));
+        const visibility = Math.max(0.24, Math.min(0.98, 1 - (dist - 18) / 42));
         mesh.material.opacity = visibility;
       });
 
@@ -1139,8 +1172,10 @@ export default function App() {
     restDelta: 0.0005,
   });
 
-  const heroScale = useTransform(smoothProgress, [0, 0.2], [1, 1.32]);
-  const heroOpacity = useTransform(smoothProgress, [0, 0.16, 0.24], [1, 0.65, 0]);
+  const heroScale = useTransform(smoothProgress, [0, 0.22], [1.04, 1.28]);
+  const heroRotateY = useTransform(smoothProgress, [0, 0.22], [0, 12]);
+  const heroPanX = useTransform(smoothProgress, [0, 0.22], ['0%', '-5%']);
+  const heroOpacity = useTransform(smoothProgress, [0, 0.18, 0.25], [1, 0.88, 0]);
   const heroTextY = useTransform(smoothProgress, [0, 0.18], [0, -100]);
   const heroTextZ = useTransform(smoothProgress, [0, 0.18], [0, 110]);
 
@@ -1332,7 +1367,7 @@ export default function App() {
   return (
     <div
       ref={containerRef}
-      className="relative min-h-screen bg-gradient-to-b from-[#0b1222] via-[#10192d] to-[#0a101f] text-stone-100 selection:bg-amber-400 selection:text-stone-950 overflow-x-hidden font-sans"
+      className="relative min-h-screen bg-gradient-to-b from-[#121d36] via-[#192542] to-[#111a30] text-stone-100 selection:bg-amber-400 selection:text-stone-950 overflow-x-hidden font-sans"
     >
       {/* GERÇEK 3D WEBGL UZAYSAL FOTOĞRAF PORTALLARI & Z-EKSENİ KAMERA UÇUŞU */}
       <SpatialWebGLWorld
@@ -1561,19 +1596,22 @@ export default function App() {
           BÖLÜM 1: HERO — KADIKÖY GÜN BATIMI & 3D DOLLY ZOOM
       ===================================================================== */}
       <section id="hero" className="relative h-[160vh] w-full">
-        <div className="sticky top-0 h-screen w-full overflow-hidden flex items-center justify-center">
+        <div
+          className="sticky top-0 h-screen w-full overflow-hidden flex items-center justify-center"
+          style={{ perspective: 1400 }}
+        >
           <motion.div
-            style={{ scale: heroScale, opacity: heroOpacity }}
-            className="absolute inset-0 w-full h-full will-change-transform"
+            style={{ scale: heroScale, rotateY: heroRotateY, x: heroPanX, opacity: heroOpacity }}
+            className="absolute inset-0 w-[108%] -left-[4%] h-full will-change-transform"
           >
             <SmartPhoto
               mediaItem={INITIAL_MEDIA.heroSunset}
               customSrc={customImages.heroSunset}
               alt="Kadıköy Moda Suite ve Nostaljik Tramvay"
-              className="w-full h-full object-cover object-center brightness-95 contrast-105 saturate-110"
+              className="w-full h-full object-cover object-center brightness-105 contrast-105 saturate-110"
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#0b1222]/65 via-[#0b1222]/35 to-[#0b1222]" />
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_30%,#0b1222_95%)]" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#121d36]/45 via-transparent to-[#121d36]/85" />
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_38%,#121d36_98%)]" />
           </motion.div>
 
           <motion.div
