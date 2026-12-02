@@ -702,7 +702,7 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName }
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerUp}
-        className="relative h-52 sm:h-64 w-full rounded-2xl overflow-hidden border border-amber-400/30 bg-[#0d1528] cursor-grab active:cursor-grabbing select-none touch-none"
+        className="relative h-44 sm:h-56 w-full rounded-2xl overflow-hidden border border-amber-400/35 bg-[#121c33] cursor-grab active:cursor-grabbing select-none touch-none"
         style={{ perspective: 1200 }}
       >
         <motion.div
@@ -1837,7 +1837,7 @@ export default function App() {
                     </span>
                   </div>
 
-                  <div className="absolute bottom-4 left-4 right-4 rounded-2xl bg-[#10192e]/52 backdrop-blur-md border border-white/20 p-4">
+                  <div className="absolute bottom-4 left-4 right-4 rounded-2xl bg-white/[0.12] backdrop-blur-md border border-white/25 p-4 shadow-[0_8px_32px_rgba(0,0,0,0.25)]">
                     <div className="flex items-center justify-between mb-1">
                       <span className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
                         {selectedStop.tag}
@@ -1902,7 +1902,7 @@ export default function App() {
             </div>
 
             <div className="lg:col-span-7 flex">
-              <div className="w-full h-full flex flex-col justify-between rounded-3xl bg-[#141f38]/42 backdrop-blur-xl border border-white/20 p-6 sm:p-8 shadow-[0_24px_60px_rgba(0,0,0,0.35)]">
+              <div className="w-full h-full flex flex-col justify-between rounded-3xl bg-gradient-to-br from-white/[0.1] via-[#1b2b4d]/40 to-white/[0.04] backdrop-blur-xl border border-white/25 p-6 sm:p-8 shadow-[0_24px_60px_rgba(0,0,0,0.3)]">
                 <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
                   02 • İSTANBUL & KADIKÖY’ÜN KESİŞİM NOKTASI
                 </span>
@@ -2518,7 +2518,7 @@ export default function App() {
             </div>
 
             <div className="lg:col-span-7">
-              <SpatialGlassCard className="h-full rounded-3xl bg-gradient-to-br from-[#16233f]/65 via-[#121c33]/55 to-[#10182b]/65 backdrop-blur-xl border border-amber-400/40 p-7 sm:p-10 shadow-[0_30px_90px_rgba(0,0,0,0.45)]">
+              <SpatialGlassCard className="h-full rounded-3xl bg-gradient-to-br from-white/[0.11] via-[#1c2d50]/45 to-white/[0.05] backdrop-blur-xl border border-amber-400/40 p-7 sm:p-10 shadow-[0_30px_90px_rgba(0,0,0,0.35)]">
                 <div className="flex items-center justify-between mb-6 gap-4">
                   <div className="flex items-center gap-3.5">
                     <img
@@ -3191,7 +3191,7 @@ export default function App() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/65 backdrop-blur-lg flex items-center justify-center p-3 sm:p-4"
+            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-lg flex items-center justify-center p-3 sm:p-4"
             onClick={() => setInspectSuite(null)}
           >
             <motion.div
@@ -3200,7 +3200,7 @@ export default function App() {
               exit={{ scale: 0.92, y: 16, opacity: 0 }}
               transition={{ type: 'spring', damping: 24, stiffness: 260 }}
               onClick={(e) => e.stopPropagation()}
-              className="max-w-3xl w-full max-h-[92vh] overflow-y-auto rounded-3xl bg-[#16233f]/88 backdrop-blur-2xl border border-amber-400/40 shadow-2xl p-4 sm:p-6 space-y-3.5"
+              className="max-w-3xl w-full max-h-[92vh] overflow-y-auto rounded-3xl bg-gradient-to-br from-[#1f3159]/75 via-[#182746]/70 to-[#13203b]/75 backdrop-blur-2xl border border-amber-400/45 shadow-2xl p-4 sm:p-6 space-y-3"
             >
               <div className="flex items-start justify-between gap-4">
                 <div>
@@ -3228,13 +3228,13 @@ export default function App() {
 
               <p className="text-sm text-stone-300 leading-relaxed">{inspectSuite.spatialNote}</p>
 
-              <div className="grid sm:grid-cols-2 gap-2.5">
+              <div className="grid sm:grid-cols-2 gap-1.5">
                 {inspectSuite.features.map((feat, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center gap-2 text-xs sm:text-sm text-stone-200 bg-white/[0.03] px-3 py-2 rounded-xl border border-white/5"
+                    className="flex items-center gap-2 text-xs text-stone-100 bg-white/[0.06] px-2.5 py-1.5 rounded-lg border border-white/10"
                   >
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                     <span>{feat}</span>
                   </div>
                 ))}
@@ -3411,7 +3411,7 @@ export default function App() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/65 backdrop-blur-lg flex items-center justify-center p-3 sm:p-4"
+            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-lg flex items-center justify-center p-3 sm:p-4"
             onClick={() => setBookingModalOpen(false)}
           >
             <motion.div
@@ -3419,7 +3419,7 @@ export default function App() {
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.94, y: 16, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="max-w-lg w-full max-h-[92vh] overflow-y-auto rounded-3xl bg-[#16233f]/88 backdrop-blur-2xl border border-amber-400/40 p-5 sm:p-7 shadow-2xl relative"
+              className="max-w-lg w-full max-h-[92vh] overflow-y-auto rounded-3xl bg-gradient-to-br from-[#1f3159]/75 via-[#182746]/70 to-[#13203b]/75 backdrop-blur-2xl border border-amber-400/45 p-5 sm:p-7 shadow-2xl relative"
             >
               <button
                 onClick={() => setBookingModalOpen(false)}
@@ -3532,17 +3532,19 @@ export default function App() {
                     />
                   </div>
 
-                  <div className="rounded-xl bg-amber-400/10 border border-amber-400/25 p-3.5 text-xs text-stone-200 space-y-2">
+                  <div className="rounded-xl bg-amber-400/10 border border-amber-400/25 p-3.5 text-xs text-stone-100 space-y-2">
                     <div className="font-semibold text-amber-300 flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5" /> Direkt Rezervasyon Ayrıcalıklarınız
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
-                      <span>✓ Komisyonsuz En İyi Tesis Fiyatı</span>
-                      <span>✓ 7/24 Hızlı WhatsApp Karşılama</span>
-                      <span>✓ 1 Gbps Fiber Wi-Fi &amp; Çalışma Alanı</span>
-                      <span>✓ Bitişik 7/24 Özel Ücretli Otopark</span>
+                      <span>✓ Komisyonsuz En İyi Tesis Fiyat Garantisi</span>
+                      <span>✓ 7/24 Hızlı WhatsApp &amp; Resepsiyon Desteği</span>
+                      <span>✓ 1 Gbps Fiber Wi-Fi, 4K Smart TV &amp; Çalışma Alanı</span>
+                      <span>✓ Bitişik 7/24 Özel Ücretli Otopark &amp; Oto Yıkama</span>
+                      <span>✓ Tramvay Kapı Önünde • Vapur &amp; Metro 4 Dk</span>
+                      <span>✓ Kurumsal Fatura &amp; Ücretsiz Bagaj Muhafaza</span>
                     </div>
-                    <p className="text-[11px] text-stone-300 pt-1 border-t border-white/10 leading-relaxed">
+                    <p className="text-[11px] text-stone-200 pt-1.5 border-t border-white/15 leading-relaxed">
                       Giriş saati <strong className="text-amber-300">12:00 (Gündüz)</strong>, çıkış saati net{' '}
                       <strong className="text-amber-300">11:00 (Gündüz)</strong> (geç çıkış ek ücrete tabidir) • Kahvaltı:{' '}
                       <strong className="text-emerald-300">09:30–11:30 (ücretli)</strong>. İptallerde hizmet bedeli kesintisi uygulanır.
