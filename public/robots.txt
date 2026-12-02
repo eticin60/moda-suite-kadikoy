@@ -3,4 +3,20 @@ Allow: /
 Disallow: /yonetim.html
 Disallow: /musteri-yonetim.html
 
+User-agent: Googlebot
+Allow: /
+
+User-agent: Yandex
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: Slurp
+Allow: /
+
+User-agent: DuckDuckBot
+Allow: /
+
 Sitemap: https://www.modasuitehotel.com/sitemap.xml
+Host: https://www.modasuitehotel.com
