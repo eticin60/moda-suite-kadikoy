@@ -1147,8 +1147,8 @@ const ARKA_BAHCE_HIGHLIGHTS = [
   },
   {
     title: 'Restoran Lezzetleri, Taş Fırın & İçecekler',
-    time: '12:00 – 00:30',
-    desc: 'Ege & dünya mutfağından ana yemekler, taş fırın pideler, el yapımı tatlılar, sıcak-soğuk kahveler ve akşam saatlerinde tesis içi servis kapsamında sunulan seçkin içecek alternatifleriyle bağımsız bir kafe-restoran deneyimi.',
+    time: '09:30 – 00:30',
+    desc: 'Ege & dünya mutfağından ana yemekler, taş fırın pideler, el yapımı tatlılar, sıcak-soğuk kahveler ve günün tüm saatlerinde tesis içi servis kapsamında sunulan seçkin içecek çeşitleriyle bağımsız bir kafe-restoran deneyimi.',
   },
   {
     title: 'Otel Misafiri Olmadan da Herkese Açık',
@@ -1743,6 +1743,46 @@ export default function App() {
                     <p className="text-xs sm:text-sm text-stone-300 mt-1.5 leading-relaxed">
                       {selectedStop.desc}
                     </p>
+                  </div>
+                  {/* Alt Boşluğu Dolduran Direkt Rezervasyon Avantajları & Hızlı Hatlar */}
+                  <div className="pt-4 mt-2 border-t border-white/10 space-y-3">
+                    <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
+                      <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span>48 Saat Öncesine Kadar Ücretsiz İptal</span>
+                      </div>
+                      <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
+                        <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
+                        <span>Direkt Tesis Fiyat Garantisi (Komisyonsuz)</span>
+                      </div>
+                      <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
+                        <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+                        <span>Check-in 12:00 • Check-out 11:00</span>
+                      </div>
+                      <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
+                        <Car className="w-4 h-4 text-sky-400 shrink-0" />
+                        <span>Bitişik 7/24 Özel Ücretli Otopark</span>
+                      </div>
+                    </div>
+
+                    <div className="grid sm:grid-cols-2 gap-2.5">
+                      <a
+                        href={HOTEL_INFO.phoneHref}
+                        className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-xs font-semibold text-amber-300 transition"
+                      >
+                        <Phone className="w-3.5 h-3.5" />
+                        <span>Rezervasyon Hattı: {HOTEL_INFO.phoneDisplay}</span>
+                      </a>
+                      <a
+                        href={whatsappBookingHref}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-semibold text-emerald-300 transition"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        <span>WhatsApp Müşteri Hattı: {HOTEL_INFO.whatsappDisplay}</span>
+                      </a>
+                    </div>
                   </div>
                 </div>
               </SpatialGlassCard>
@@ -2423,6 +2463,46 @@ export default function App() {
                       </span>
                       <ArrowUpRight className="w-4 h-4" />
                     </button>
+                  </div>
+                  {/* Alt Boşluğu Dolduran Direkt Rezervasyon Avantajları & Hızlı Hatlar */}
+                  <div className="pt-4 mt-2 border-t border-white/10 space-y-3">
+                    <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
+                      <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span>48 Saat Öncesine Kadar Ücretsiz İptal</span>
+                      </div>
+                      <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
+                        <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
+                        <span>Direkt Tesis Fiyat Garantisi (Komisyonsuz)</span>
+                      </div>
+                      <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
+                        <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+                        <span>Check-in 12:00 • Check-out 11:00</span>
+                      </div>
+                      <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
+                        <Car className="w-4 h-4 text-sky-400 shrink-0" />
+                        <span>Bitişik 7/24 Özel Ücretli Otopark</span>
+                      </div>
+                    </div>
+
+                    <div className="grid sm:grid-cols-2 gap-2.5">
+                      <a
+                        href={HOTEL_INFO.phoneHref}
+                        className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-xs font-semibold text-amber-300 transition"
+                      >
+                        <Phone className="w-3.5 h-3.5" />
+                        <span>Rezervasyon Hattı: {HOTEL_INFO.phoneDisplay}</span>
+                      </a>
+                      <a
+                        href={whatsappBookingHref}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-semibold text-emerald-300 transition"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        <span>WhatsApp Müşteri Hattı: {HOTEL_INFO.whatsappDisplay}</span>
+                      </a>
+                    </div>
                   </div>
                 </div>
               </SpatialGlassCard>
