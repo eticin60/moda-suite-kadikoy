@@ -2118,7 +2118,7 @@ export default function App() {
       {/* =====================================================================
           BÖLÜM 1: HERO — KADIKÖY GÜN BATIMI & 3D DOLLY ZOOM
       ===================================================================== */}
-      <section id="hero" className="relative h-[112vh] w-full">
+      <section id="hero" className="relative h-[116vh] w-full">
         <div
           className="sticky top-0 h-screen w-full overflow-hidden flex items-center justify-center"
           style={{ perspective: 1400 }}
@@ -2147,7 +2147,7 @@ export default function App() {
 
           <motion.div
             style={{ y: heroTextY, z: heroTextZ }}
-            className="relative z-20 max-w-4xl mx-auto px-4 sm:px-8 text-center pt-24 sm:pt-28"
+            className="relative z-20 max-w-4xl mx-auto px-4 sm:px-8 text-center pt-32 sm:pt-36"
           >
             <div className="rounded-3xl bg-[#091122]/22 backdrop-blur-sm border border-white/25 px-5 py-6 sm:px-10 sm:py-8 shadow-[0_18px_50px_rgba(0,0,0,0.38)]">
             <motion.img
@@ -2891,22 +2891,30 @@ export default function App() {
               </div>
 
               <div className="lg:col-span-6 relative min-h-[420px] sm:min-h-[480px] lg:min-h-full overflow-hidden flex flex-col justify-between">
-                {/* Mobil / Tablet İçin Görsel */}
-                <div className="lg:hidden absolute inset-0 overflow-hidden">
+                {/* Mobil / Tablet İçin İpek Gibi Dikey Transparan Geçişli Görsel */}
+                <div
+                  className="lg:hidden absolute inset-0 overflow-hidden will-change-transform"
+                  style={{
+                    WebkitMaskImage:
+                      'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.65) 22%, rgba(0,0,0,1) 42%, rgba(0,0,0,1) 100%)',
+                    maskImage:
+                      'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.65) 22%, rgba(0,0,0,1) 42%, rgba(0,0,0,1) 100%)',
+                  }}
+                >
                   <AnimatePresence mode="sync">
                     <motion.img
                       key={ARKA_BAHCE_GALLERY[arkaBahceIndex]}
                       src={ARKA_BAHCE_GALLERY[arkaBahceIndex]}
                       alt={`Moda Suite Arka Bahçe ve Açık Hava Terası — Fotoğraf ${arkaBahceIndex + 1}`}
-                      initial={{ opacity: 0, scale: 1.07 }}
+                      initial={{ opacity: 0, scale: 1.05 }}
                       animate={{ opacity: 1, scale: 1 }}
                       exit={{ opacity: 0, scale: 0.98 }}
-                      transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
-                      className="absolute inset-0 w-full h-full object-cover object-center"
+                      transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+                      className="absolute inset-0 w-full h-full object-cover object-center will-change-transform"
                     />
                   </AnimatePresence>
                 </div>
-                <div className="lg:hidden absolute inset-0 bg-gradient-to-t from-[#08111e]/80 via-transparent to-transparent pointer-events-none" />
+                <div className="lg:hidden absolute inset-0 bg-gradient-to-b from-[#0e1f22]/65 via-transparent to-[#08111e]/75 pointer-events-none" />
 
                 {/* Üst Sol Sayaç & Oklar + Üst Sağ Rozet */}
                 <div className="relative z-10 p-5 sm:p-6 flex items-start justify-between">
