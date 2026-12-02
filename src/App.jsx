@@ -2524,7 +2524,7 @@ export default function App() {
                     <img
                       src="assets/main-logo.jpg"
                       alt="Moda Suite Kadıköy"
-                      className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover border border-amber-400/50 shadow-lg shrink-0"
+                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-amber-400/55 shadow-lg shrink-0"
                     />
                     <div>
                       <span className="text-xs text-amber-400 uppercase tracking-widest font-semibold">
@@ -3436,7 +3436,7 @@ export default function App() {
                         <img
                           src="assets/main-logo.jpg"
                           alt="Moda Suite"
-                          className="w-9 h-9 rounded-xl object-cover border border-amber-400/50 shrink-0"
+                          className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border-2 border-amber-400/55 shadow-md shrink-0"
                         />
                         <span className="text-xs uppercase tracking-widest text-amber-400 font-semibold">
                           MODA SUITE AKILLI REZERVASYON
