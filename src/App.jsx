@@ -977,6 +977,7 @@ export default function App() {
   const [guestPhone, setGuestPhone] = useState('');
   const [bookingConfirmed, setBookingConfirmed] = useState(false);
   const [confirmedRoomNum, setConfirmedRoomNum] = useState('');
+  const [legalModal, setLegalModal] = useState(null); // 'privacy' | 'terms' | 'refund' | null
   const [syncedBookings, setSyncedBookings] = useState(() => loadSyncedBookings());
   const [audioActive, setAudioActive] = useState(false);
 
@@ -2171,9 +2172,178 @@ export default function App() {
               <LayoutDashboard className="w-3.5 h-3.5" /> Yönetim Paneli (PMS)
             </a>
           </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] text-stone-400">
+            <button
+              type="button"
+              onClick={() => setLegalModal('privacy')}
+              className="hover:text-amber-300 underline-offset-4 hover:underline"
+            >
+              Gizlilik &amp; KVKK
+            </button>
+            <span>•</span>
+            <button
+              type="button"
+              onClick={() => setLegalModal('terms')}
+              className="hover:text-amber-300 underline-offset-4 hover:underline"
+            >
+              Kullanım Koşulları
+            </button>
+            <span>•</span>
+            <button
+              type="button"
+              onClick={() => setLegalModal('refund')}
+              className="hover:text-amber-300 underline-offset-4 hover:underline"
+            >
+              İptal &amp; İade Politikası
+            </button>
+          </div>
           <p>© {new Date().getFullYear()} Moda Suite Hotel — Kadıköy, İstanbul.</p>
         </div>
       </footer>
+
+      {/* =====================================================================
+          MODAL 4: GİZLİLİK (KVKK), KULLANIM KOŞULLARI & İADE POLİTİKASI
+      ===================================================================== */}
+      <AnimatePresence>
+        {legalModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-center justify-center p-4 overflow-y-auto"
+            onClick={() => setLegalModal(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.92, y: 24, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.94, y: 16, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-2xl w-full rounded-3xl liquid-glass-card border border-amber-400/35 p-6 sm:p-8 shadow-2xl space-y-5 my-8"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <span className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
+                    MODA SUITE HOTEL &amp; ARKA BAHÇE • RESMİ POLİTİKALAR
+                  </span>
+                  <h3 className="font-serif text-2xl font-bold text-white mt-1">
+                    {legalModal === 'privacy' && 'Gizlilik Politikası & KVKK Aydınlatma Metni'}
+                    {legalModal === 'terms' && 'Kullanım Koşulları & Konaklama Kuralları'}
+                    {legalModal === 'refund' && 'İptal, Değişiklik & İade Politikası'}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLegalModal(null)}
+                  className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-2 border-b border-white/10 pb-3">
+                {[
+                  { id: 'privacy', label: 'Gizlilik & KVKK' },
+                  { id: 'terms', label: 'Kullanım Koşulları' },
+                  { id: 'refund', label: 'İptal & İade' },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setLegalModal(tab.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                      legalModal === tab.id
+                        ? 'bg-amber-400 text-stone-950'
+                        : 'bg-white/5 text-stone-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="text-xs sm:text-sm text-stone-300 leading-relaxed space-y-3 max-h-[55vh] overflow-y-auto pr-1">
+                {legalModal === 'privacy' && (
+                  <>
+                    <p>
+                      <strong className="text-white">Veri Sorumlusu:</strong> Moda Suite Hotel &amp; Arka Bahçe
+                      (Caferağa Mah., Rıza Paşa Sok. No:33, Moda / Kadıköy, İstanbul).
+                    </p>
+                    <p>
+                      6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) uyarınca; web sitemiz, WhatsApp
+                      rezervasyon hattımız ({HOTEL_INFO.whatsappDisplay}) veya telefon ({HOTEL_INFO.phoneDisplay})
+                      üzerinden paylaştığınız ad-soyad, telefon numarası, konaklama tarihleri ve yasal kimlik
+                      bildirimi bilgileri yalnızca rezervasyonunuzun oluşturulması, konaklama hizmetinin
+                      sunulması ve 1774 sayılı Kimlik Bildirme Kanunu yükümlülüklerinin yerine getirilmesi
+                      amacıyla işlenir.
+                    </p>
+                    <p>
+                      Kişisel verileriniz üçüncü taraflara satılmaz; yalnızca yasal zorunluluk halinde yetkili
+                      kamu kurumlarıyla paylaşılır. KVKK kapsamındaki tüm bilgi, düzeltme ve silme talepleriniz
+                      için <strong className="text-amber-300">{HOTEL_INFO.contactEmail}</strong> adresine
+                      başvurabilirsiniz.
+                    </p>
+                  </>
+                )}
+
+                {legalModal === 'terms' && (
+                  <>
+                    <p>
+                      <strong className="text-white">Giriş ve Çıkış Saatleri:</strong> Standart giriş
+                      (Check-in) saati <strong className="text-amber-300">12:00 (gündüz)</strong>, çıkış
+                      (Check-out) saati <strong className="text-amber-300">12:00 (gündüz)</strong>&apos;dir.
+                      Kahvaltı servisimiz Arka Bahçe&apos;de her gün <strong className="text-emerald-300">09:30 – 11:30</strong> arasıdır.
+                    </p>
+                    <p>
+                      <strong className="text-white">Konaklama &amp; Otopark:</strong> Türkiye Cumhuriyeti
+                      mevzuatı gereği girişte tüm konukların geçerli kimlik veya pasaport ibraz etmesi
+                      zorunludur. Tesisimiz bünyesinde otopark yoktur; hemen bitişiğimizde özel ücretli otopark
+                      hizmet vermektedir.
+                    </p>
+                    <p>
+                      <strong className="text-white">Fiyatlandırma &amp; Sorumluluk:</strong> Web sitesinde yer
+                      alan görseller ve süit bilgileri bilgilendirme amaçlıdır. Ön rezervasyon talepleri
+                      ekibimizin onayı ile kesinleşir.
+                    </p>
+                  </>
+                )}
+
+                {legalModal === 'refund' && (
+                  <>
+                    <p>
+                      <strong className="text-white">Ücretsiz İptal &amp; Tarih Değişikliği:</strong> Direkt web
+                      sitemiz, telefon veya WhatsApp üzerinden yapılan rezervasyonlarda, giriş tarihinden{' '}
+                      <strong className="text-emerald-300">48 saat öncesine kadar</strong> ücretsiz iptal veya
+                      müsaitliğe göre tarih değişikliği yapılabilir.
+                    </p>
+                    <p>
+                      <strong className="text-white">Geç İptal &amp; Gelmeme (No-Show):</strong> Giriş saatine
+                      48 saatten az kala yapılan iptallerde veya rezervasyon günü tesise giriş yapılmaması
+                      durumunda 1 gecelik konaklama bedeli tahsil edilir.
+                    </p>
+                    <p>
+                      <strong className="text-white">İade Süreci:</strong> Onaylanan iadeler ödeme
+                      yönteminize bağlı olarak 3–7 iş günü içinde hesabınıza aktarılır. Hızlı destek için{' '}
+                      <strong className="text-amber-300">{HOTEL_INFO.email}</strong> veya{' '}
+                      <strong className="text-amber-300">{HOTEL_INFO.phoneDisplay}</strong> üzerinden bizimle
+                      iletişime geçebilirsiniz.
+                    </p>
+                  </>
+                )}
+              </div>
+
+              <div className="pt-3 border-t border-white/10 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setLegalModal(null)}
+                  className="px-5 py-2.5 rounded-xl bg-amber-400 text-stone-950 font-bold text-xs"
+                >
+                  Anladım, Kapat
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* =====================================================================
           MODAL 1: 360° SÜRÜKLE-BAK & ÇOKLU FOTOĞRAF ODA İNCELEME STÜDYOSU
