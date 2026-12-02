@@ -109,8 +109,8 @@ const INITIAL_MEDIA = {
     label: '03C. Bahçe & Dış Oturmalı Süit (Oda 2-4)',
   },
   arkaBahce: {
-    local: 'assets/hotel/photo_05.jpg',
-    fallback: 'assets/street-sunset-wide.webp',
+    local: 'assets/hotel/arka-bahce/arka-bahce1 (1).webp',
+    fallback: 'assets/hotel/photo_05.jpg',
     label: '04. Arka Bahçe & Açık Hava Terası',
   },
 };
@@ -435,6 +435,7 @@ const SpatialWebGLWorld = ({ scrollProgress, mediaMap, customImages }) => {
       },
       {
         key: 'streetTall',
+        directUrl: 'assets/manzara2.webp',
         w: 13.5 * scaleFactor,
         h: 9.2 * scaleFactor,
         pos: [8.4 * xSpread, -0.4, -28],
@@ -444,7 +445,7 @@ const SpatialWebGLWorld = ({ scrollProgress, mediaMap, customImages }) => {
       },
       {
         key: 'seaView',
-        directUrl: 'assets/hotel/10-numara/manzara.jpg',
+        directUrl: 'assets/manzara1.webp',
         w: 14.5 * scaleFactor,
         h: 9.8 * scaleFactor,
         pos: [-7.8 * xSpread, 0.5, -44],
@@ -1176,6 +1177,18 @@ const GUEST_REVIEWS = [
   },
 ];
 
+const ARKA_BAHCE_GALLERY = [
+  'assets/hotel/arka-bahce/arka-bahce1 (1).webp',
+  'assets/hotel/arka-bahce/arka-bahce1 (2).webp',
+  'assets/hotel/arka-bahce/arka-bahce1 (3).webp',
+  'assets/hotel/arka-bahce/arka-bahce1 (4).webp',
+  'assets/hotel/arka-bahce/arka-bahce1 (5).webp',
+  'assets/hotel/arka-bahce/arka-bahce1 (6).webp',
+  'assets/hotel/arka-bahce/arka-bahce1 (7).webp',
+  'assets/hotel/arka-bahce/arka-bahce1 (8).webp',
+  'assets/hotel/arka-bahce/arka-bahce1 (9).webp',
+];
+
 const ARKA_BAHCE_HIGHLIGHTS = [
   {
     title: 'Sabah Kahvaltısı & Bahçe Esintisi',
@@ -1238,6 +1251,7 @@ export default function App() {
   const [confirmedRoomNum, setConfirmedRoomNum] = useState('');
   const [legalModal, setLegalModal] = useState(null); // 'privacy' | 'terms' | 'refund' | null
   const [roomFilter, setRoomFilter] = useState('all');
+  const [arkaBahceIndex, setArkaBahceIndex] = useState(0);
   const [syncedBookings, setSyncedBookings] = useState(() => loadSyncedBookings());
   const [audioActive, setAudioActive] = useState(false);
 
@@ -1767,7 +1781,9 @@ export default function App() {
                       directSrc={
                         selectedStop.id === 'tramvay' || selectedStop.id === 'otopark'
                           ? 'assets/hotel/photo_02.jpg'
-                          : 'assets/hotel/10-numara/manzara.jpg'
+                          : selectedStop.id === 'vapur'
+                          ? 'assets/manzara1.webp'
+                          : 'assets/manzara2.webp'
                       }
                       alt="Moda Sokakları, Nostaljik Tramvay ve Moda Suite Önü"
                       className="w-full h-full object-cover brightness-105 contrast-105"
@@ -2236,30 +2252,87 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="lg:col-span-6 relative min-h-[420px] lg:min-h-full overflow-hidden">
+              <div className="lg:col-span-6 relative min-h-[480px] lg:min-h-full overflow-hidden flex flex-col justify-between">
                 <SmartPhoto
                   mediaItem={INITIAL_MEDIA.arkaBahce}
-                  customSrc={customImages.arkaBahce}
-                  alt="Moda Suite Arka Bahçe ve Açık Hava Terası"
-                  className="w-full h-full object-cover"
+                  directSrc={customImages.arkaBahce || ARKA_BAHCE_GALLERY[arkaBahceIndex]}
+                  alt={`Moda Suite Arka Bahçe ve Açık Hava Terası — Fotoğraf ${arkaBahceIndex + 1}`}
+                  className="absolute inset-0 w-full h-full object-cover transition-all duration-500"
                 />
-                <div className="absolute inset-0 bg-gradient-to-r from-[#081514] via-transparent to-transparent hidden lg:block" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#06080f] via-transparent to-transparent" />
-                <img
-                  src="assets/logo-badge.png"
-                  alt="Moda Suite Kadıköy & Boğaz Rozeti"
-                  className="hidden sm:block absolute top-6 right-6 w-28 h-28 lg:w-36 lg:h-36 object-contain drop-shadow-[0_12px_30px_rgba(0,0,0,0.75)] pointer-events-none"
-                />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#081514]/85 via-transparent to-transparent hidden lg:block pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#06080f]/95 via-[#06080f]/20 to-transparent pointer-events-none" />
 
-                <div className="absolute bottom-6 left-6 right-6 rounded-2xl bg-black/75 backdrop-blur-xl border border-emerald-400/30 p-5">
-                  <div className="flex items-center gap-2 text-emerald-300 text-xs font-semibold uppercase tracking-wider mb-1">
-                    <Coffee className="w-4 h-4" />
-                    <span>Dışarıdan Misafirlere de Açık</span>
+                {/* Üst Sol Sayaç & Oklar + Üst Sağ Rozet */}
+                <div className="relative z-10 p-5 sm:p-6 flex items-start justify-between">
+                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-emerald-400/35 text-xs text-emerald-200 font-medium">
+                    <span>
+                      Arka Bahçe Galeri • {arkaBahceIndex + 1} / {ARKA_BAHCE_GALLERY.length}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setArkaBahceIndex(
+                          (prev) => (prev - 1 + ARKA_BAHCE_GALLERY.length) % ARKA_BAHCE_GALLERY.length
+                        )
+                      }
+                      aria-label="Önceki Arka Bahçe fotoğrafı"
+                      className="w-6 h-6 rounded-full bg-white/10 hover:bg-emerald-400/30 flex items-center justify-center transition"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5 rotate-180" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setArkaBahceIndex((prev) => (prev + 1) % ARKA_BAHCE_GALLERY.length)
+                      }
+                      aria-label="Sonraki Arka Bahçe fotoğrafı"
+                      className="w-6 h-6 rounded-full bg-white/10 hover:bg-emerald-400/30 flex items-center justify-center transition"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-                  <p className="text-xs sm:text-sm text-stone-200">
-                    Otel konaklaması olmasa dahi gün boyu kahve molası veya akşam buluşmaları için
-                    Arka Bahçe’ye davetlisiniz.
-                  </p>
+
+                  <img
+                    src="assets/logo-badge.png"
+                    alt="Moda Suite Kadıköy & Boğaz Rozeti"
+                    className="hidden sm:block w-24 h-24 lg:w-32 lg:h-32 object-contain drop-shadow-[0_12px_30px_rgba(0,0,0,0.75)] pointer-events-none"
+                  />
+                </div>
+
+                {/* Alt: Küçük Görsel Şeridi & Bilgi Kartı */}
+                <div className="relative z-10 p-5 sm:p-6 space-y-3 mt-auto">
+                  <div className="flex gap-1.5 overflow-x-auto pb-1">
+                    {ARKA_BAHCE_GALLERY.map((src, idx) => (
+                      <button
+                        key={src}
+                        type="button"
+                        onClick={() => setArkaBahceIndex(idx)}
+                        className={`relative shrink-0 w-14 h-10 sm:w-16 sm:h-11 rounded-lg overflow-hidden border transition-all ${
+                          arkaBahceIndex === idx
+                            ? 'border-emerald-400 ring-2 ring-emerald-400/50 scale-105'
+                            : 'border-white/20 opacity-65 hover:opacity-100'
+                        }`}
+                      >
+                        <img
+                          src={src}
+                          alt={`Arka Bahçe ${idx + 1}`}
+                          className="w-full h-full object-cover"
+                          loading="lazy"
+                        />
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="rounded-2xl bg-black/75 backdrop-blur-xl border border-emerald-400/30 p-4 sm:p-5">
+                    <div className="flex items-center gap-2 text-emerald-300 text-xs font-semibold uppercase tracking-wider mb-1">
+                      <Coffee className="w-4 h-4" />
+                      <span>Dışarıdan Misafirlere de Açık</span>
+                    </div>
+                    <p className="text-xs sm:text-sm text-stone-200">
+                      Otel konaklaması olmasa dahi gün boyu kahve molası veya akşam buluşmaları için
+                      Arka Bahçe’ye davetlisiniz.
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -2606,71 +2679,102 @@ export default function App() {
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#06080f]/80 via-[#06080f]/45 to-transparent" />
 
-          <div className="relative z-10 grid md:grid-cols-12 gap-8 items-start">
-            {/* Sol: Marka Arması & Özet */}
-            <div className="md:col-span-5 space-y-3">
-              <div className="flex items-center gap-3.5">
-                <img
-                  src="assets/main-logo.jpg"
-                  alt="Moda Suite Kadıköy İstanbul"
-                  className="w-14 h-14 rounded-2xl object-cover border border-amber-400/40 drop-shadow-[0_4px_18px_rgba(251,191,36,0.3)]"
-                />
-                <div>
-                  <h3 className="font-serif text-xl font-bold text-white tracking-widest">
-                    {HOTEL_INFO.name}
-                  </h3>
-                  <p className="text-xs text-amber-300/90">Kadıköy • Moda • Arka Bahçe</p>
+          <div className="relative z-10 grid md:grid-cols-12 gap-8 items-stretch">
+            {/* Sol: Marka Arması & Kurumsal Özet */}
+            <div className="md:col-span-5 flex flex-col justify-between space-y-4">
+              <div className="space-y-3">
+                <div className="flex items-center gap-4">
+                  <img
+                    src="assets/main-logo.jpg"
+                    alt="Moda Suite Kadıköy İstanbul"
+                    className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-amber-400/45 drop-shadow-[0_6px_22px_rgba(251,191,36,0.35)]"
+                  />
+                  <div>
+                    <h3 className="font-serif text-2xl font-bold text-white tracking-widest">
+                      {HOTEL_INFO.name}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-amber-300/95 font-medium">
+                      Kadıköy • Moda • Arka Bahçe
+                    </p>
+                    <p className="text-[11px] text-stone-400 mt-0.5">
+                      Butik Süit Konaklama &amp; Avlu Kafe-Restoran
+                    </p>
+                  </div>
                 </div>
+                <p className="text-xs text-stone-200 leading-relaxed max-w-md">
+                  <strong className="text-amber-300">Adres:</strong> {HOTEL_INFO.address}
+                </p>
+                <a
+                  href={HOTEL_INFO.mapsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-xs font-semibold text-amber-300 transition"
+                >
+                  <MapPin className="w-3.5 h-3.5" /> Google Haritalar&apos;da Yol Tarifi Al
+                </a>
               </div>
-              <p className="text-xs text-stone-200 leading-relaxed max-w-sm">
-                <strong className="text-amber-300">Adres:</strong> {HOTEL_INFO.address}
-              </p>
-              <a
-                href={HOTEL_INFO.mapsUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-xs font-semibold text-amber-300 transition"
-              >
-                <MapPin className="w-3.5 h-3.5" /> Google Haritalar&apos;da Yol Tarifi Al
-              </a>
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                <span className="px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] text-stone-200">
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                <span className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] text-stone-200">
                   Moda / Kadıköy • <strong className="text-amber-300">Butik Apart &amp; Süit</strong>
                 </span>
-                <span className="px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] text-stone-200">
+                <span className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] text-stone-200">
                   <strong className="text-amber-300">7/24</strong> Resepsiyon &amp; Konuk İlişkileri
                 </span>
-                <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-400/25 text-[11px] text-emerald-200">
+                <span className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-400/25 text-[11px] text-emerald-200">
                   Kurumsal &amp; Uzun Dönem Konaklama
+                </span>
+                <span className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] text-stone-200">
+                  1 Gbps Fiber Wi-Fi &amp; Çalışma Alanı
+                </span>
+                <span className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] text-stone-200">
+                  Bitişik 7/24 Özel Ücretli Otopark
+                </span>
+                <span className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] text-stone-200">
+                  Tramvay Kapıda • Vapur &amp; Metro 4 Dk
                 </span>
               </div>
             </div>
 
             {/* Orta: Şık & Ortalı Keşif Bağlantıları */}
-            <div className="md:col-span-3 space-y-3 text-xs md:text-center">
+            <div className="md:col-span-3 flex flex-col justify-between space-y-3 text-xs md:text-center">
               <h4 className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
                 Keşfet &amp; Rezervasyon
               </h4>
-              <div className="grid grid-cols-1 gap-2 max-w-xs mx-auto">
+              <div className="grid grid-cols-1 gap-2 w-full max-w-xs mx-auto flex-1">
                 <a
                   href="#suitler"
-                  className="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
+                  className="px-3 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
                 >
                   <span>Süitler &amp; Odalar (2–10)</span>
                   <ChevronRight className="w-3.5 h-3.5 text-amber-400" />
                 </a>
                 <a
+                  href="#rezervasyon"
+                  className="px-3 py-2.5 rounded-xl bg-amber-400/10 hover:bg-amber-400/20 border border-amber-400/30 text-amber-200 transition flex items-center justify-between"
+                >
+                  <span>Hemen Online Rezervasyon</span>
+                  <ChevronRight className="w-3.5 h-3.5 text-amber-400" />
+                </a>
+                <a
                   href="musteri.html"
-                  className="px-3 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/25 text-emerald-200 transition flex items-center justify-between"
+                  className="px-3 py-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/25 text-emerald-200 transition flex items-center justify-between"
                 >
                   <span>Arka Bahçe Kafe &amp; QR Menü</span>
                   <ChevronRight className="w-3.5 h-3.5 text-emerald-400" />
                 </a>
                 <a
+                  href="#rota"
+                  className="px-3 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
+                >
+                  <span>Kadıköy &amp; Boğaz Rotası</span>
+                  <ChevronRight className="w-3.5 h-3.5 text-amber-400" />
+                </a>
+                <a
                   href={HOTEL_INFO.mapsUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
+                  className="px-3 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
                 >
                   <span>Google Haritalar Konumu</span>
                   <ArrowUpRight className="w-3.5 h-3.5 text-amber-400" />
@@ -2679,7 +2783,7 @@ export default function App() {
                   href={HOTEL_INFO.airbnbUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
+                  className="px-3 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
                 >
                   <span>Airbnb Süper Ev Sahibi</span>
                   <ArrowUpRight className="w-3.5 h-3.5 text-amber-400" />
@@ -2688,47 +2792,65 @@ export default function App() {
             </div>
 
             {/* Sağ: Ortalı İletişim & Sosyal */}
-            <div className="md:col-span-4 space-y-3 text-xs md:text-center">
+            <div className="md:col-span-4 flex flex-col justify-between space-y-3 text-xs md:text-center">
               <h4 className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
                 İletişim &amp; Rezervasyon
               </h4>
-              <div className="flex flex-col md:items-center gap-2 text-stone-300">
-                <a href={HOTEL_INFO.phoneHref} className="hover:text-amber-300 flex items-center gap-2">
-                  <Phone className="w-3.5 h-3.5 text-amber-400" /> {HOTEL_INFO.phoneDisplay} (Rezervasyon Hattı)
-                </a>
-                <a
-                  href={`https://wa.me/${HOTEL_INFO.whatsappNumber}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hover:text-emerald-300 flex items-center gap-2"
-                >
-                  <MessageCircle className="w-3.5 h-3.5 text-emerald-400" /> {HOTEL_INFO.whatsappDisplay} (WhatsApp Müşteri Hattı)
-                </a>
-                <a href={`mailto:${HOTEL_INFO.email}`} className="hover:text-amber-300 flex items-center gap-2">
-                  <Mail className="w-3.5 h-3.5 text-amber-400" /> {HOTEL_INFO.email}
-                </a>
-                <a href={`mailto:${HOTEL_INFO.contactEmail}`} className="hover:text-amber-300 flex items-center gap-2">
-                  <Mail className="w-3.5 h-3.5 text-stone-400" /> {HOTEL_INFO.contactEmail}
-                </a>
-                <a
-                  href={HOTEL_INFO.instagramUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hover:text-pink-300 flex items-center gap-2"
-                >
-                  <Instagram className="w-3.5 h-3.5 text-pink-400" /> Instagram: @moda.suit34
-                </a>
-                <a
-                  href={HOTEL_INFO.tiktokUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hover:text-cyan-300 flex items-center gap-2"
-                >
-                  <svg viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5 text-cyan-300" aria-hidden="true">
-                    <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
-                  </svg>
-                  <span>TikTok: @moda.suite</span>
-                </a>
+              <div className="flex flex-col md:items-center gap-2.5 text-stone-300 flex-1 justify-between">
+                <div className="flex flex-col md:items-center gap-2 w-full">
+                  <a href={HOTEL_INFO.phoneHref} className="hover:text-amber-300 flex items-center gap-2">
+                    <Phone className="w-3.5 h-3.5 text-amber-400" /> {HOTEL_INFO.phoneDisplay} (Rezervasyon Hattı)
+                  </a>
+                  <a
+                    href={`https://wa.me/${HOTEL_INFO.whatsappNumber}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:text-emerald-300 flex items-center gap-2"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5 text-emerald-400" /> {HOTEL_INFO.whatsappDisplay} (WhatsApp Müşteri Hattı)
+                  </a>
+                  <a href={`mailto:${HOTEL_INFO.email}`} className="hover:text-amber-300 flex items-center gap-2">
+                    <Mail className="w-3.5 h-3.5 text-amber-400" /> {HOTEL_INFO.email}
+                  </a>
+                  <a href={`mailto:${HOTEL_INFO.contactEmail}`} className="hover:text-amber-300 flex items-center gap-2">
+                    <Mail className="w-3.5 h-3.5 text-stone-400" /> {HOTEL_INFO.contactEmail}
+                  </a>
+                  <a
+                    href={HOTEL_INFO.instagramUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:text-pink-300 flex items-center gap-2"
+                  >
+                    <Instagram className="w-3.5 h-3.5 text-pink-400" /> Instagram: @moda.suit34
+                  </a>
+                  <a
+                    href={HOTEL_INFO.tiktokUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:text-cyan-300 flex items-center gap-2"
+                  >
+                    <svg viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5 text-cyan-300" aria-hidden="true">
+                      <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+                    </svg>
+                    <span>TikTok: @moda.suite</span>
+                  </a>
+                </div>
+
+                <div className="w-full max-w-xs mx-auto pt-1 space-y-2">
+                  <div className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] text-stone-300">
+                    <span className="text-amber-300 font-semibold">Arka Bahçe:</span> 09:30 – 00:30 •{' '}
+                    <span className="text-emerald-300 font-semibold">Resepsiyon:</span> 7/24
+                  </div>
+                  <a
+                    href={`https://wa.me/${HOTEL_INFO.whatsappNumber}?text=${encodeURIComponent('Merhaba, Moda Suite hakkında bilgi ve rezervasyon almak istiyorum.')}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="w-full px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 font-semibold flex items-center justify-center gap-2 transition"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>WhatsApp&apos;tan Hemen Yazın</span>
+                  </a>
+                </div>
               </div>
             </div>
           </div>
@@ -2974,7 +3096,7 @@ export default function App() {
                       <strong className="text-white">Mücbir Sebepler ve İade Süreci:</strong> Doğal afet, resmi
                       makam kararları gibi mücbir sebeplerde tarih erteleme hakkı tanınır. Onaylanan iadeler 3–7 iş
                       günü içinde aynı ödeme yöntemine aktarılır; talepler için{' '}
-                      <strong className="text-amber-300">{HOTEL_INFO.email}</strong> adresine ulaşabilirsiniz.
+                      <strong className="text-amber-300">{HOTEL_INFO.contactEmail}</strong> adresine ulaşabilirsiniz.
                     </li>
                   </ol>
                 )}
