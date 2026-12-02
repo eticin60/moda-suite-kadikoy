@@ -2112,16 +2112,18 @@ export default function App() {
                 </div>
 
                 <h2 className="font-serif text-3xl sm:text-5xl font-bold text-white leading-tight">
-                  Moda’nın Kalbinde Bağımsız Bir Bahçe Kafe:{' '}
+                  Moda’nın Kalbinde Kafe, Restoran &amp; Avlu Keyfi:{' '}
                   <span className="text-emerald-400">Arka Bahçe</span>
                 </h2>
 
-                <p className="text-stone-300 text-sm sm:text-base mt-4 leading-relaxed">
-                  Konaklama yapmasanız bile Moda’nın kalabalığından kaçıp nefes alabileceğiniz{' '}
-                  <strong className="text-white">herkese açık bağımsız kafe &amp; kahvaltı avlumuz</strong>{' '}
+                <p className="text-stone-200 text-sm sm:text-base mt-4 leading-relaxed">
+                  Otel misafiri olmasanız bile Moda’nın enerjisini yeşillikler içinde yaşayabileceğiniz{' '}
+                  <strong className="text-white">herkese açık bağımsız kafe &amp; restoranımız</strong>{' '}
                   gün boyu hizmetinizde! Her gün <strong className="text-emerald-300">09:30 – 11:30</strong> arası
-                  serpme/tabak kahvaltı, gün boyu nitelikli kahveler, el yapımı tatlılar ve akşamüstü
-                  keyfi için kapımız herkese açık.
+                  serpme ve tabak kahvaltılarla başlayan gün; Ege &amp; dünya mutfağından yemekler, taş fırın
+                  lezzetleri, nitelikli kahveler, el yapımı tatlılar, akustik müzik eşliğinde keyifli akşam
+                  buluşmaları ve <strong className="text-amber-300">00:30</strong>’a kadar süren sıcak avlu
+                  atmosferiyle devam eder.
                 </p>
 
                 <div className="mt-6 flex flex-wrap gap-3">
