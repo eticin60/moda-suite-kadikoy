@@ -1971,8 +1971,10 @@ export default function App() {
                     <SmartPhoto
                       mediaItem={INITIAL_MEDIA.tramDay}
                       directSrc={
-                        selectedStop.id === 'tramvay' || selectedStop.id === 'otopark'
+                        selectedStop.id === 'tramvay'
                           ? 'assets/hotel/photo_02.jpg'
+                          : selectedStop.id === 'otopark'
+                          ? 'assets/69443.jpg'
                           : selectedStop.id === 'vapur'
                           ? 'assets/manzara1.webp'
                           : 'assets/hotel/10-numara/manzara.jpg'
