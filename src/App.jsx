@@ -2330,7 +2330,7 @@ export default function App() {
       ===================================================================== */}
       <section id="suitler" className="relative pt-8 pb-16 sm:pt-10 sm:pb-24 px-4 sm:px-8 z-20">
         <div className="max-w-7xl mx-auto">
-          <div className="rounded-3xl bg-gradient-to-br from-white/[0.1] via-[#1b2b4d]/40 to-white/[0.04] backdrop-blur-xl border border-white/20 p-6 sm:p-8 mb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="rounded-3xl bg-white/[0.08] backdrop-blur-xl border border-white/25 p-6 sm:p-8 mb-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div>
               <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
                 {t.suitesSection.eyebrow}
@@ -2506,7 +2506,7 @@ export default function App() {
       ===================================================================== */}
       <section id="yorumlar" className="relative py-24 sm:py-32 px-4 sm:px-8 z-20">
         <div className="max-w-7xl mx-auto">
-          <div className="rounded-3xl bg-gradient-to-br from-white/[0.1] via-[#1b2b4d]/40 to-white/[0.04] backdrop-blur-xl border border-white/20 p-6 sm:p-8 mb-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div className="rounded-3xl bg-white/[0.08] backdrop-blur-xl border border-white/25 p-6 sm:p-8 mb-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
               <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
                 {t.reviewsSection.eyebrow}
@@ -2749,7 +2749,7 @@ export default function App() {
           </div>
 
           <div className="grid lg:grid-cols-12 gap-8 items-stretch">
-            <div className="lg:col-span-5 rounded-3xl bg-gradient-to-br from-white/[0.1] via-[#1b2b4d]/40 to-white/[0.04] backdrop-blur-xl border border-white/20 p-7 sm:p-9 flex flex-col justify-between">
+            <div className="lg:col-span-5 rounded-3xl bg-white/[0.09] backdrop-blur-xl border border-white/25 p-7 sm:p-9 flex flex-col justify-between">
               <div>
                 <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
                   {t.guideSection.eyebrow}
@@ -2870,7 +2870,7 @@ export default function App() {
             </div>
 
             <div className="lg:col-span-7">
-              <SpatialGlassCard className="h-full rounded-3xl bg-gradient-to-br from-white/[0.11] via-[#1c2d50]/45 to-white/[0.05] backdrop-blur-xl border border-amber-400/40 p-7 sm:p-10 shadow-[0_30px_90px_rgba(0,0,0,0.35)]">
+              <SpatialGlassCard className="h-full rounded-3xl bg-white/[0.09] backdrop-blur-xl border border-amber-400/40 p-7 sm:p-10 shadow-[0_24px_70px_rgba(0,0,0,0.25)]">
                 <div className="flex items-center justify-between mb-6 gap-4">
                   <div className="flex items-center gap-3.5">
                     <img
@@ -3774,7 +3774,7 @@ export default function App() {
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.94, y: 16, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="max-w-lg w-full max-h-[92vh] overflow-y-auto rounded-3xl bg-gradient-to-br from-[#1f3159]/75 via-[#182746]/70 to-[#13203b]/75 backdrop-blur-2xl border border-amber-400/45 p-5 sm:p-7 shadow-2xl relative"
+              className="max-w-lg w-full max-h-[92vh] overflow-y-auto rounded-3xl bg-[#182746]/55 backdrop-blur-2xl border border-amber-400/45 p-5 sm:p-7 shadow-2xl relative"
             >
               <button
                 onClick={() => setBookingModalOpen(false)}
