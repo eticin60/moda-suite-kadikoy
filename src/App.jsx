@@ -1888,17 +1888,18 @@ export default function App() {
                   accent: 'border-sky-400/35',
                 },
                 {
-                  img: 'assets/hotel/10-numara/1.yatak-odasi.jpg',
-                  tag: 'ODA 10 • TERAS & JAKUZİ',
-                  title: t.suites['oda-10']?.name || 'Oda 10',
-                  target: 'suitler',
+                  img: 'assets/street-sunset-tall.webp',
+                  tag: 'MODA • NOSTALJİK TRAMVAY',
+                  title: t.rota.stops.tramvay.title,
+                  target: 'rota',
                   tilt: 'lg:[transform:rotateY(2deg)]',
                   accent: 'border-amber-400/40',
                 },
                 {
-                  img: 'assets/hotel/6-numara/yatak-odasi1.avif',
-                  tag: 'ODA 6 • 2+1 SÜİT',
-                  title: t.suites['oda-6']?.name || 'Oda 6',
+                  img: 'assets/logo-banner.png',
+                  isLogo: true,
+                  tag: 'MODA SUITE HOTEL',
+                  title: t.suitesSection.filters.all,
                   target: 'suitler',
                   tilt: 'lg:[transform:rotateY(-2deg)]',
                   accent: 'border-orange-400/35',
@@ -1918,14 +1919,20 @@ export default function App() {
                   onClick={() => scrollToSection(card.target)}
                   whileHover={{ y: -6, scale: 1.03, rotateY: 0 }}
                   transition={{ type: 'spring', stiffness: 260, damping: 22 }}
-                  className={`group relative h-36 sm:h-44 rounded-2xl overflow-hidden border ${card.accent} ${card.tilt} transition-transform duration-500 text-left shadow-xl`}
+                  className={`group relative h-36 sm:h-44 rounded-2xl overflow-hidden border ${card.accent} ${card.tilt} transition-transform duration-500 text-left shadow-xl ${
+                    card.isLogo ? 'bg-[#10192e]/65 backdrop-blur-md' : ''
+                  }`}
                 >
                   <img
                     src={card.img}
                     alt={card.title}
                     loading="lazy"
                     decoding="async"
-                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+                    className={
+                      card.isLogo
+                        ? 'w-full h-full object-contain p-3 pb-10 opacity-95 group-hover:scale-105 transition-transform duration-700 drop-shadow-[0_6px_18px_rgba(251,191,36,0.35)]'
+                        : 'w-full h-full object-cover group-hover:scale-110 transition-transform duration-700'
+                    }
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#091122]/85 via-[#091122]/20 to-transparent" />
                   <div className="absolute bottom-3 left-3 right-3">
