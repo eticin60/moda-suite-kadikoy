@@ -2248,7 +2248,7 @@ export default function App() {
                 <div className="rounded-2xl overflow-hidden border border-white/15 h-44 w-full bg-black/40 shadow-inner">
                   <iframe
                     title="Moda Suite Hotel & Arka Bahçe Konum Haritası"
-                    src="https://maps.google.com/maps?q=40.9838,29.0268+(Moda+Suite+Hotel+Kadikoy)&t=&z=16&ie=UTF8&iwloc=&output=embed"
+                    src="https://maps.google.com/maps?q=Moda%20Suite%20Hotel%20Cafera%C4%9Fa%20Mah.%20R%C4%B1za%20Pa%C5%9Fa%20Sok.%20No%3A33%20Moda%20Kad%C4%B1k%C3%B6y%20%C4%B0stanbul&t=&z=17&ie=UTF8&iwloc=&output=embed"
                     className="w-full h-full border-0"
                     loading="lazy"
                     referrerPolicy="no-referrer-when-downgrade"
