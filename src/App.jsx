@@ -553,6 +553,8 @@ const SpatialWebGLWorld = ({ scrollProgress, mediaMap, customImages }) => {
       camera.position.y += (targetY - camera.position.y) * 0.05;
       camera.lookAt(mouseX * 1.3, -mouseY * 0.9, camera.position.z - 22);
 
+      const heroFade = Math.max(0, Math.min(1, (p - 0.09) / 0.08));
+
       Object.values(meshesRef.current).forEach((mesh, idx) => {
         if (!mesh) return;
         const [, by, bz] = mesh.userData.basePos;
@@ -560,8 +562,8 @@ const SpatialWebGLWorld = ({ scrollProgress, mediaMap, customImages }) => {
         mesh.rotation.y = mesh.userData.baseRotY + Math.cos(t * 0.6 + idx) * 0.035;
 
         const dist = Math.abs(camera.position.z - bz);
-        const visibility = Math.max(0.24, Math.min(0.98, 1 - (dist - 18) / 42));
-        mesh.material.opacity = visibility;
+        const visibility = Math.max(0.18, Math.min(0.98, 1 - (dist - 18) / 42));
+        mesh.material.opacity = visibility * heroFade;
       });
 
       particles.rotation.z = t * 0.025;
