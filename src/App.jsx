@@ -925,6 +925,203 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
   );
 };
 
+// --- ÖZEL ŞEFFAF CAM SELECT & TAKVİM BİLEŞENLERİ ---
+const GlassSelect = ({ value, onChange, options, className = '' }) => {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const close = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
+
+  const current = options.find((o) => String(o.value) === String(value)) || options[0];
+
+  return (
+    <div ref={ref} className={`relative ${className}`}>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="w-full rounded-xl bg-white/[0.08] hover:bg-white/[0.12] backdrop-blur-md border border-white/20 focus:border-amber-400 px-3.5 py-2.5 text-left text-xs sm:text-sm text-white flex items-center justify-between gap-2 transition"
+      >
+        <span className="truncate">{current?.label}</span>
+        <ChevronRight
+          className={`w-4 h-4 text-amber-300 shrink-0 transition-transform duration-200 ${
+            open ? '-rotate-90' : 'rotate-90'
+          }`}
+        />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            transition={{ duration: 0.15 }}
+            className="absolute left-0 right-0 mt-1.5 z-50 rounded-2xl bg-[#14203b]/90 backdrop-blur-2xl border border-amber-400/35 shadow-[0_20px_50px_rgba(0,0,0,0.55)] p-1.5 max-h-56 overflow-y-auto"
+          >
+            {options.map((opt) => {
+              const active = String(opt.value) === String(value);
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => {
+                    onChange(opt.value);
+                    setOpen(false);
+                  }}
+                  className={`w-full text-left px-3 py-2 rounded-xl text-xs sm:text-sm transition flex items-center justify-between gap-2 ${
+                    active
+                      ? 'bg-amber-400/20 text-amber-300 font-semibold border border-amber-400/35'
+                      : 'text-stone-200 hover:bg-white/[0.08] hover:text-white'
+                  }`}
+                >
+                  <span className="truncate">{opt.label}</span>
+                  {active && <CheckCircle2 className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
+                </button>
+              );
+            })}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};
+
+const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '' }) => {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const parsed = value ? new Date(`${value}T12:00:00`) : new Date();
+  const [viewYear, setViewYear] = useState(parsed.getFullYear());
+  const [viewMonth, setViewMonth] = useState(parsed.getMonth());
+
+  useEffect(() => {
+    const close = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
+
+  const localeMap = { tr: 'tr-TR', en: 'en-US', ru: 'ru-RU', de: 'de-DE' };
+  const locale = localeMap[lang] || 'tr-TR';
+
+  const monthTitle = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(
+    new Date(viewYear, viewMonth, 1)
+  );
+  const displayDate = new Intl.DateTimeFormat(locale, {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(parsed);
+
+  const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+  const offset = (firstDay + 6) % 7; // Monday first
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const weekDays =
+    lang === 'en'
+      ? ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
+      : lang === 'ru'
+      ? ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
+      : lang === 'de'
+      ? ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
+      : ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pa'];
+
+  const selectDay = (day) => {
+    const m = String(viewMonth + 1).padStart(2, '0');
+    const d = String(day).padStart(2, '0');
+    onChange(`${viewYear}-${m}-${d}`);
+    setOpen(false);
+  };
+
+  return (
+    <div ref={ref} className={`relative ${className}`}>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="w-full rounded-xl bg-white/[0.08] hover:bg-white/[0.12] backdrop-blur-md border border-white/20 focus:border-amber-400 px-3.5 py-2.5 text-left text-xs sm:text-sm text-white flex items-center justify-between gap-2 transition"
+      >
+        <span>{displayDate}</span>
+        <Calendar className="w-4 h-4 text-amber-300 shrink-0" />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            transition={{ duration: 0.15 }}
+            className="absolute left-0 mt-1.5 z-50 w-72 rounded-2xl bg-[#14203b]/92 backdrop-blur-2xl border border-amber-400/35 shadow-[0_24px_60px_rgba(0,0,0,0.65)] p-3.5"
+          >
+            <div className="flex items-center justify-between mb-3">
+              <button
+                type="button"
+                onClick={() => {
+                  if (viewMonth === 0) {
+                    setViewMonth(11);
+                    setViewYear((y) => y - 1);
+                  } else setViewMonth((m) => m - 1);
+                }}
+                className="w-7 h-7 rounded-lg bg-white/10 hover:bg-amber-400/25 flex items-center justify-center text-white"
+              >
+                <ChevronRight className="w-4 h-4 rotate-180" />
+              </button>
+              <span className="text-xs font-semibold text-amber-300 capitalize">{monthTitle}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (viewMonth === 11) {
+                    setViewMonth(0);
+                    setViewYear((y) => y + 1);
+                  } else setViewMonth((m) => m + 1);
+                }}
+                className="w-7 h-7 rounded-lg bg-white/10 hover:bg-amber-400/25 flex items-center justify-center text-white"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-stone-400 font-semibold mb-1.5">
+              {weekDays.map((wd) => (
+                <span key={wd}>{wd}</span>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-7 gap-1 text-center">
+              {Array.from({ length: offset }).map((_, i) => (
+                <span key={`empty-${i}`} />
+              ))}
+              {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => {
+                const m = String(viewMonth + 1).padStart(2, '0');
+                const d = String(day).padStart(2, '0');
+                const iso = `${viewYear}-${m}-${d}`;
+                const isSelected = iso === value;
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    onClick={() => selectDay(day)}
+                    className={`h-8 rounded-lg text-xs font-medium transition ${
+                      isSelected
+                        ? 'bg-amber-400 text-stone-950 font-bold shadow-md'
+                        : 'text-stone-200 hover:bg-white/15 hover:text-white'
+                    }`}
+                  >
+                    {day}
+                  </button>
+                );
+              })}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};
+
 // --- VERİ SETLERİ ---
 const KADIKOY_STOPS = [
   {
@@ -1448,6 +1645,8 @@ export default function App() {
 
   const [customImages, setCustomImages] = useState({});
   const [photoManagerOpen, setPhotoManagerOpen] = useState(false);
+  const [galleryLightboxIdx, setGalleryLightboxIdx] = useState(null);
+  const [galleryLightboxZoom, setGalleryLightboxZoom] = useState(1);
 
   const [activeChapter, setActiveChapter] = useState(0);
   const [scrollMeters, setScrollMeters] = useState(0);
@@ -2928,49 +3127,42 @@ export default function App() {
 
                   <div className="grid sm:grid-cols-3 gap-4 pt-2">
                     <div>
-                      <label className="block text-xs text-stone-400 mb-1.5 flex items-center gap-1.5">
+                      <label className="block text-xs text-stone-300 mb-1.5 flex items-center gap-1.5">
                         <Calendar className="w-3.5 h-3.5 text-amber-400" /> {t.booking.checkIn}
                       </label>
-                      <input
-                        type="date"
+                      <GlassDatePicker
                         value={checkInDate}
-                        onChange={(e) => setCheckInDate(e.target.value)}
-                        className="w-full rounded-xl bg-white/5 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+                        onChange={setCheckInDate}
+                        lang={lang}
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs text-stone-400 mb-1.5 flex items-center gap-1.5">
+                      <label className="block text-xs text-stone-300 mb-1.5 flex items-center gap-1.5">
                         <Moon className="w-3.5 h-3.5 text-amber-400" /> {t.booking.duration}
                       </label>
-                      <select
+                      <GlassSelect
                         value={nights}
-                        onChange={(e) => setNights(Number(e.target.value))}
-                        className="w-full rounded-xl bg-white/5 backdrop-blur-md border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
-                      >
-                        {[1, 2, 3, 4, 5, 7, 10, 14].map((n) => (
-                          <option key={n} value={n} className="bg-[#16233f] text-white">
-                            {n} {t.booking.nightUnit}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(v) => setNights(Number(v))}
+                        options={[1, 2, 3, 4, 5, 7, 10, 14].map((n) => ({
+                          value: n,
+                          label: `${n} ${t.booking.nightUnit}`,
+                        }))}
+                      />
                     </div>
 
                     <div>
-                      <label className="block text-xs text-stone-400 mb-1.5 flex items-center gap-1.5">
+                      <label className="block text-xs text-stone-300 mb-1.5 flex items-center gap-1.5">
                         <Users className="w-3.5 h-3.5 text-amber-400" /> {t.booking.guests}
                       </label>
-                      <select
+                      <GlassSelect
                         value={guests}
-                        onChange={(e) => setGuests(Number(e.target.value))}
-                        className="w-full rounded-xl bg-white/5 backdrop-blur-md border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
-                      >
-                        {[1, 2, 3, 4, 5].map((g) => (
-                          <option key={g} value={g} className="bg-[#16233f] text-white">
-                            {g} {t.booking.guestUnit}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(v) => setGuests(Number(v))}
+                        options={[1, 2, 3, 4, 5].map((g) => ({
+                          value: g,
+                          label: `${g} ${t.booking.guestUnit}`,
+                        }))}
+                      />
                     </div>
                   </div>
 
@@ -3100,11 +3292,11 @@ export default function App() {
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#06080f]/80 via-[#06080f]/45 to-transparent" />
 
-          <div className="relative z-10 grid md:grid-cols-12 gap-6 items-stretch text-center md:text-left">
+          <div className="relative z-10 grid md:grid-cols-12 gap-6 items-stretch text-center">
             {/* Sol: Marka Arması & Kurumsal Özet */}
-            <div className="md:col-span-5 flex flex-col justify-between items-center md:items-start space-y-3">
-              <div className="space-y-2.5 flex flex-col items-center md:items-start">
-                <div className="flex flex-col sm:flex-row items-center gap-3.5">
+            <div className="md:col-span-5 flex flex-col justify-between items-center space-y-3">
+              <div className="space-y-2.5 flex flex-col items-center">
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5">
                   <img
                     src="assets/main-logo.jpg"
                     alt="Moda Suite Kadıköy İstanbul"
@@ -3129,13 +3321,13 @@ export default function App() {
                   href={HOTEL_INFO.mapsUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-xs font-semibold text-amber-300 transition"
+                  className="inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-xs font-semibold text-amber-300 shadow-md transition mx-auto"
                 >
                   <MapPin className="w-3.5 h-3.5" /> {t.footer.mapsBtn}
                 </a>
               </div>
 
-              <div className="flex flex-wrap justify-center md:justify-start gap-1.5 pt-1">
+              <div className="flex flex-wrap justify-center gap-1.5 pt-1">
                 {t.footer.badges.map((b, idx) => (
                   <span
                     key={idx}
@@ -3704,8 +3896,8 @@ export default function App() {
                   <h4 className="text-xs uppercase tracking-widest text-emerald-300 font-semibold mb-2">
                     {t.galleryModal.bahceHeading} ({ARKA_BAHCE_GALLERY.length + 3})
                   </h4>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    {[
+                  {(() => {
+                    const galleryPhotos = [
                       { src: 'assets/hotel/photo_02.jpg', label: 'Moda Suite & Nostaljik Tramvay' },
                       { src: 'assets/manzara1.webp', label: 'Kadıköy & Marmara Manzarası' },
                       { src: 'assets/manzara2.webp', label: 'Moda Sahil & Gün Batımı' },
@@ -3713,23 +3905,156 @@ export default function App() {
                         src,
                         label: `Arka Bahçe Avlu ${idx + 1}`,
                       })),
-                    ].map((photo, idx) => (
-                      <div
-                        key={idx}
-                        className="group relative h-28 sm:h-32 rounded-xl overflow-hidden border border-white/15 bg-black/20"
-                      >
-                        <img
-                          src={photo.src}
-                          alt={photo.label}
-                          loading="lazy"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
-                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-2 py-1.5">
-                          <span className="text-[10px] text-stone-200 line-clamp-1">{photo.label}</span>
+                    ];
+                    return (
+                      <>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                          {galleryPhotos.map((photo, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => {
+                                setGalleryLightboxZoom(1);
+                                setGalleryLightboxIdx(idx);
+                              }}
+                              className="group relative h-28 sm:h-32 rounded-xl overflow-hidden border border-white/20 bg-black/20 text-left cursor-pointer"
+                            >
+                              <img
+                                src={photo.src}
+                                alt={photo.label}
+                                loading="lazy"
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                              />
+                              <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 border border-white/25 flex items-center justify-center text-white opacity-80 group-hover:opacity-100 group-hover:bg-amber-400 group-hover:text-stone-950 transition">
+                                <Maximize2 className="w-3 h-3" />
+                              </span>
+                              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-2 py-1.5">
+                                <span className="text-[10px] text-stone-200 line-clamp-1">{photo.label}</span>
+                              </div>
+                            </button>
+                          ))}
                         </div>
-                      </div>
-                    ))}
-                  </div>
+
+                        <AnimatePresence>
+                          {galleryLightboxIdx !== null && (
+                            <motion.div
+                              initial={{ opacity: 0 }}
+                              animate={{ opacity: 1 }}
+                              exit={{ opacity: 0 }}
+                              className="fixed inset-0 z-[80] bg-black/92 backdrop-blur-2xl flex flex-col justify-between p-4 sm:p-6"
+                              onClick={() => setGalleryLightboxIdx(null)}
+                            >
+                              <div
+                                className="flex items-center justify-between gap-3 text-white z-10"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <div>
+                                  <span className="text-[11px] font-mono text-amber-300">
+                                    {galleryLightboxIdx + 1} / {galleryPhotos.length}
+                                  </span>
+                                  <h4 className="font-serif text-sm sm:text-lg font-bold">
+                                    {galleryPhotos[galleryLightboxIdx]?.label}
+                                  </h4>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <div className="flex items-center gap-1 bg-white/10 border border-white/20 rounded-full px-3 py-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setGalleryLightboxZoom((z) =>
+                                          Math.max(1, Number((z - 0.25).toFixed(2)))
+                                        )
+                                      }
+                                      className="text-sm px-1.5 hover:text-amber-300"
+                                    >
+                                      -
+                                    </button>
+                                    <span className="text-xs font-mono text-amber-300">
+                                      {Math.round(galleryLightboxZoom * 100)}%
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setGalleryLightboxZoom((z) =>
+                                          Math.min(2.5, Number((z + 0.25).toFixed(2)))
+                                        )
+                                      }
+                                      className="text-sm px-1.5 hover:text-amber-300"
+                                    >
+                                      +
+                                    </button>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setGalleryLightboxIdx(null)}
+                                    className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center"
+                                  >
+                                    <X className="w-5 h-5" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div
+                                className="relative flex-1 flex items-center justify-center overflow-hidden my-3"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setGalleryLightboxZoom(1);
+                                    setGalleryLightboxIdx(
+                                      (p) => (p - 1 + galleryPhotos.length) % galleryPhotos.length
+                                    );
+                                  }}
+                                  className="absolute left-1 sm:left-4 z-20 w-10 h-10 rounded-full bg-black/60 hover:bg-amber-400 hover:text-stone-950 border border-white/20 flex items-center justify-center transition"
+                                >
+                                  <ChevronRight className="w-5 h-5 rotate-180" />
+                                </button>
+
+                                <motion.img
+                                  key={galleryPhotos[galleryLightboxIdx]?.src}
+                                  src={galleryPhotos[galleryLightboxIdx]?.src}
+                                  alt={galleryPhotos[galleryLightboxIdx]?.label}
+                                  drag={galleryLightboxZoom === 1 ? 'x' : true}
+                                  dragConstraints={
+                                    galleryLightboxZoom === 1
+                                      ? { left: 0, right: 0 }
+                                      : { left: -240, right: 240, top: -180, bottom: 180 }
+                                  }
+                                  dragElastic={0.25}
+                                  onDragEnd={(_, info) => {
+                                    if (galleryLightboxZoom === 1) {
+                                      if (info.offset.x < -60) {
+                                        setGalleryLightboxIdx((p) => (p + 1) % galleryPhotos.length);
+                                      } else if (info.offset.x > 60) {
+                                        setGalleryLightboxIdx(
+                                          (p) => (p - 1 + galleryPhotos.length) % galleryPhotos.length
+                                        );
+                                      }
+                                    }
+                                  }}
+                                  animate={{ scale: galleryLightboxZoom }}
+                                  transition={{ type: 'spring', stiffness: 220, damping: 24 }}
+                                  className="max-h-[76vh] max-w-[92vw] object-contain rounded-2xl shadow-2xl cursor-grab active:cursor-grabbing select-none"
+                                />
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setGalleryLightboxZoom(1);
+                                    setGalleryLightboxIdx((p) => (p + 1) % galleryPhotos.length);
+                                  }}
+                                  className="absolute right-1 sm:right-4 z-20 w-10 h-10 rounded-full bg-black/60 hover:bg-amber-400 hover:text-stone-950 border border-white/20 flex items-center justify-center transition"
+                                >
+                                  <ChevronRight className="w-5 h-5" />
+                                </button>
+                              </div>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -3810,48 +4135,43 @@ export default function App() {
                       </span>
                     </div>
                     <div className="grid sm:grid-cols-3 gap-2 mt-3">
-                      <select
+                      <GlassSelect
+                        className="sm:col-span-3"
                         value={bookingSuite.id}
-                        onChange={(e) => {
-                          const found = SUITES_DATA.find((s) => s.id === e.target.value);
+                        onChange={(val) => {
+                          const found = SUITES_DATA.find((s) => s.id === val);
                           if (found) setBookingSuite(found);
                         }}
-                        className="sm:col-span-3 rounded-xl bg-white/5 backdrop-blur-md border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
-                      >
-                        {SUITES_DATA.map((s) => {
+                        options={SUITES_DATA.map((s) => {
                           const av = isRoomAvailable(s.roomNum, checkInDate, nights, syncedBookings);
                           const sName = t.suites[s.id]?.name || s.name;
-                          return (
-                            <option key={s.id} value={s.id} className="bg-[#16233f] text-white">
-                              {sName} — {t.suitesSection.weekday} ₺{s.price.toLocaleString('tr-TR')} / {t.suitesSection.weekend} ₺{s.weekendPrice.toLocaleString('tr-TR')} ({av.isAvailable ? t.suitesSection.available : t.suitesSection.full})
-                            </option>
-                          );
+                          return {
+                            value: s.id,
+                            label: `${sName} — ${t.suitesSection.weekday} ₺${s.price.toLocaleString('tr-TR')} / ${t.suitesSection.weekend} ₺${s.weekendPrice.toLocaleString('tr-TR')} (${av.isAvailable ? t.suitesSection.available : t.suitesSection.full})`,
+                          };
                         })}
-                      </select>
-                      <input
-                        type="date"
-                        value={checkInDate}
-                        onChange={(e) => setCheckInDate(e.target.value)}
-                        className="rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                       />
-                      <select
+                      <GlassDatePicker
+                        value={checkInDate}
+                        onChange={setCheckInDate}
+                        lang={lang}
+                      />
+                      <GlassSelect
                         value={nights}
-                        onChange={(e) => setNights(Number(e.target.value))}
-                        className="rounded-xl bg-white/5 backdrop-blur-md border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
-                      >
-                        {[1, 2, 3, 4, 5, 7, 10, 14].map((n) => (
-                          <option key={n} value={n} className="bg-[#16233f] text-white">{n} {t.booking.nightUnit}</option>
-                        ))}
-                      </select>
-                      <select
+                        onChange={(v) => setNights(Number(v))}
+                        options={[1, 2, 3, 4, 5, 7, 10, 14].map((n) => ({
+                          value: n,
+                          label: `${n} ${t.booking.nightUnit}`,
+                        }))}
+                      />
+                      <GlassSelect
                         value={guests}
-                        onChange={(e) => setGuests(Number(e.target.value))}
-                        className="rounded-xl bg-white/5 backdrop-blur-md border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
-                      >
-                        {[1, 2, 3, 4, 5].map((g) => (
-                          <option key={g} value={g} className="bg-[#16233f] text-white">{g} {t.booking.guestUnit}</option>
-                        ))}
-                      </select>
+                        onChange={(v) => setGuests(Number(v))}
+                        options={[1, 2, 3, 4, 5].map((g) => ({
+                          value: g,
+                          label: `${g} ${t.booking.guestUnit}`,
+                        }))}
+                      />
                     </div>
                     <p className="text-xs text-stone-300 mt-2">
                       {checkInDate} • {nights} {t.booking.nightUnit} • {guests} {t.booking.guestUnit} •{' '}
