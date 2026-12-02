@@ -821,21 +821,46 @@ const KADIKOY_STOPS = [
   },
 ];
 
+const isWeekendNight = (dateStr, offsetDays = 0) => {
+  const base = dateStr ? new Date(`${dateStr}T12:00:00`) : new Date();
+  const d = new Date(base);
+  d.setDate(d.getDate() + offsetDays);
+  const day = d.getDay();
+  return day === 5 || day === 6; // Cuma & Cumartesi geceleri hafta sonu
+};
+
+const calculateStayPricing = (suite, checkInStr, nightsCount) => {
+  let total = 0;
+  let weekendNights = 0;
+  let weekdayNights = 0;
+  for (let i = 0; i < nightsCount; i++) {
+    if (isWeekendNight(checkInStr, i)) {
+      total += suite.weekendPrice || suite.price;
+      weekendNights += 1;
+    } else {
+      total += suite.price;
+      weekdayNights += 1;
+    }
+  }
+  const avgRate = Math.round(total / Math.max(1, nightsCount));
+  return { total, avgRate, weekendNights, weekdayNights };
+};
+
 const SUITES_DATA = [
   {
     id: 'oda-2',
     roomNum: '2',
     category: 'garden',
     mediaKey: 'suiteGarden',
-    cover: 'assets/hotel/2-numara/genel-bakis.jpg',
+    cover: 'assets/hotel/2-numara/yatak-odasi.avif',
     gallery: [
+      'assets/hotel/2-numara/genel-bakis.jpg',
       'assets/hotel/2-numara/dis-oturma-yeri.jpeg',
       'assets/hotel/2-numara/dis-kahvalti.avif',
       'assets/hotel/2-numara/dis-kahvalti2.avif',
       'assets/hotel/2-numara/oturma-odasi.avif',
       'assets/hotel/2-numara/oturma-odasi2.avif',
       'assets/hotel/2-numara/oturma-odasi3.avif',
-      'assets/hotel/2-numara/yatak-odasi.avif',
       'assets/hotel/2-numara/banyo.avif',
       'assets/hotel/2-numara/banyo2.avif',
     ],
@@ -845,7 +870,8 @@ const SUITES_DATA = [
     area: '42 m²',
     capacity: '3 Yetişkine Kadar',
     beds: '1 Çift Kişilik Yatak + Geniş Oturma Grubu',
-    price: 4550,
+    price: 4750,
+    weekendPrice: 6000,
     features: [
       'Özel Dış Oturma & Kahvaltı Alanı',
       'Ayrı Yatak Odası & Oturma Salonu',
@@ -873,7 +899,8 @@ const SUITES_DATA = [
     area: '30 m²',
     capacity: '2 Yetişkin',
     beds: '1 Adet Queen Çift Kişilik Yatak',
-    price: 4150,
+    price: 4000,
+    weekendPrice: 5000,
     features: [
       'Ortopedik Çift Kişilik Yatak',
       'Akustik Ses Yalıtımı & Klima',
@@ -900,7 +927,8 @@ const SUITES_DATA = [
     area: '32 m²',
     capacity: '2 Yetişkin',
     beds: '1 Adet Queen Çift Kişilik Yatak',
-    price: 4250,
+    price: 4000,
+    weekendPrice: 5000,
     features: [
       'Moda Sokaklarına Bakan Geniş Pencereler',
       'Yüksek Hızlı Wi-Fi & Smart TV',
@@ -915,9 +943,9 @@ const SUITES_DATA = [
     roomNum: '5',
     category: '1plus1',
     mediaKey: 'suite1plus1',
-    cover: 'assets/hotel/5-numara/yatak+oturma odasi.avif',
+    cover: 'assets/hotel/5-numara/yatak-odasi.avif',
     gallery: [
-      'assets/hotel/5-numara/yatak-odasi.avif',
+      'assets/hotel/5-numara/yatak+oturma odasi.avif',
       'assets/hotel/5-numara/oturma-odasi.avif',
       'assets/hotel/5-numara/oturma-odasi2.avif',
       'assets/hotel/5-numara/mutfak.avif',
@@ -929,7 +957,8 @@ const SUITES_DATA = [
     area: '44 m²',
     capacity: '4 Yetişkine Kadar',
     beds: '1 Çift Kişilik Yatak + Açılabilir Salon Grubu',
-    price: 4850,
+    price: 6000,
+    weekendPrice: 6900,
     features: [
       'Tam Donanımlı Ankastre Mutfak',
       'Ayrı Yatak Odası & Oturma Salonu',
@@ -944,11 +973,11 @@ const SUITES_DATA = [
     roomNum: '6',
     category: '1plus1',
     mediaKey: 'suite1plus1',
-    cover: 'assets/hotel/6-numara/oturma-odasi3.jpg',
+    cover: 'assets/hotel/6-numara/yatak-odasi1.avif',
     gallery: [
+      'assets/hotel/6-numara/oturma-odasi3.jpg',
       'assets/hotel/6-numara/oturma-odasi.avif',
       'assets/hotel/6-numara/oturma-odasi2.avif',
-      'assets/hotel/6-numara/yatak-odasi1.avif',
       'assets/hotel/6-numara/yatak-odasi2.avif',
       'assets/hotel/6-numara/mutfak.avif',
       'assets/hotel/6-numara/mutfak2.avif',
@@ -960,7 +989,8 @@ const SUITES_DATA = [
     area: '58 m²',
     capacity: '5 Yetişkine Kadar',
     beds: '2 Ayrı Çift Kişilik Yatak Odası + Geniş Salon',
-    price: 5350,
+    price: 7500,
+    weekendPrice: 8625,
     features: [
       '2 Ayrı Yatak Odası & Ferah Oturma Salonu',
       'Ankastre Ocak & Mutfak Köşesi',
@@ -990,7 +1020,8 @@ const SUITES_DATA = [
     area: '45 m²',
     capacity: '4 Yetişkine Kadar',
     beds: '1 Çift Kişilik Yatak + Oturma Grubu',
-    price: 4950,
+    price: 6000,
+    weekendPrice: 6900,
     features: [
       'Kadıköy & Moda Üst Kat Manzarası',
       'Ayrı Oturma Odası & Mutfak',
@@ -1005,9 +1036,9 @@ const SUITES_DATA = [
     roomNum: '8',
     category: '1plus1',
     mediaKey: 'suite1plus1',
-    cover: 'assets/hotel/8-numara/yatak-odasi3.jpg',
+    cover: 'assets/hotel/8-numara/yatak-odasi1.avif',
     gallery: [
-      'assets/hotel/8-numara/yatak-odasi1.avif',
+      'assets/hotel/8-numara/yatak-odasi3.jpg',
       'assets/hotel/8-numara/yatak-odasi2.avif',
       'assets/hotel/8-numara/oturma-odasi.avif',
       'assets/hotel/8-numara/oturma-odasi2.avif',
@@ -1020,7 +1051,8 @@ const SUITES_DATA = [
     area: '45 m²',
     capacity: '4 Yetişkine Kadar',
     beds: '1 Çift Kişilik Yatak + Geniş Köşe Koltuk',
-    price: 4850,
+    price: 5500,
+    weekendPrice: 6500,
     features: [
       'Ferah Köşe Oturma Salonu',
       'Ayrı Yatak Odası & Çalışma Alanı',
@@ -1047,7 +1079,8 @@ const SUITES_DATA = [
     area: '36 m²',
     capacity: '2–3 Misafir',
     beds: '1 Adet King Çift Kişilik Yatak',
-    price: 4650,
+    price: 5000,
+    weekendPrice: 5750,
     features: [
       'Üst Kat Sessiz & Aydınlık Konum',
       'King Boy Ortopedik Yatak',
@@ -1062,11 +1095,11 @@ const SUITES_DATA = [
     roomNum: '10',
     category: 'terrace',
     mediaKey: 'suiteAttic',
-    cover: 'assets/hotel/10-numara/teras.jpg',
+    cover: 'assets/hotel/10-numara/1.yatak-odasi.jpg',
     gallery: [
+      'assets/hotel/10-numara/teras.jpg',
       'assets/hotel/10-numara/jakuzi-banyo.jpg',
       'assets/hotel/10-numara/oturma-odasi.jpg',
-      'assets/hotel/10-numara/1.yatak-odasi.jpg',
       'assets/hotel/10-numara/1.yatak-odasi-ek.jpg',
       'assets/hotel/10-numara/1.yatak-odasi2.jpg',
       'assets/hotel/10-numara/2.yatak-odasi.jpg',
@@ -1079,7 +1112,8 @@ const SUITES_DATA = [
     area: '68 m²',
     capacity: '5 Yetişkine Kadar',
     beds: '2 Ayrı Çift Kişilik Yatak Odası + Geniş Salon',
-    price: 5950,
+    price: 7500,
+    weekendPrice: 8625,
     features: [
       'Özel Açık Teras & Kadıköy Manzarası',
       'Jakuzili Lüks Banyo',
@@ -1342,6 +1376,8 @@ export default function App() {
     setBookingModalOpen(true);
   };
 
+  const stayPricing = calculateStayPricing(bookingSuite, checkInDate, nights);
+
   const handleBookingSubmit = (e) => {
     e.preventDefault();
     const { booking, updatedBookings } = createWebReservation({
@@ -1353,7 +1389,7 @@ export default function App() {
       guests,
       guestName,
       guestPhone,
-      rate: bookingSuite.price,
+      rate: stayPricing.avgRate,
       includeArkaBahce,
     });
     setSyncedBookings(updatedBookings);
@@ -1633,15 +1669,15 @@ export default function App() {
               alt="Kadıköy Moda Suite ve Nostaljik Tramvay"
               className="w-full h-full object-cover object-center brightness-105 contrast-105 saturate-110"
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#121d36]/45 via-transparent to-[#121d36]/85" />
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_38%,#121d36_98%)]" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#121d36]/20 via-transparent to-[#121d36]/65" />
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_54%,#121d36_100%)]" />
           </motion.div>
 
           <motion.div
             style={{ y: heroTextY, z: heroTextZ }}
             className="relative z-20 max-w-4xl mx-auto px-4 sm:px-8 text-center pt-16"
           >
-            <div className="rounded-3xl bg-[#091122]/60 backdrop-blur-md border border-white/15 px-5 py-7 sm:px-10 sm:py-9 shadow-[0_24px_70px_rgba(0,0,0,0.65)]">
+            <div className="rounded-3xl bg-[#091122]/22 backdrop-blur-sm border border-white/25 px-5 py-7 sm:px-10 sm:py-9 shadow-[0_18px_50px_rgba(0,0,0,0.38)]">
             <motion.div
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
@@ -2016,10 +2052,15 @@ export default function App() {
                     <div className="p-6 pt-0 mt-auto">
                       <div className="flex items-baseline justify-between mb-4 pt-3 border-t border-white/10">
                         <div>
-                          <span className="text-[11px] text-stone-400 block">Gecelik Başlangıç</span>
-                          <span className="text-2xl font-bold text-white">
-                            ₺{suite.price.toLocaleString('tr-TR')}
-                          </span>
+                          <span className="text-[11px] text-stone-400 block">Hafta İçi / Hafta Sonu</span>
+                          <div className="flex items-baseline gap-2">
+                            <span className="text-2xl font-bold text-white">
+                              ₺{suite.price.toLocaleString('tr-TR')}
+                            </span>
+                            <span className="text-xs font-medium text-amber-300/95">
+                              / HS ₺{suite.weekendPrice.toLocaleString('tr-TR')}
+                            </span>
+                          </div>
                         </div>
                         <button
                           onClick={() => setInspectSuite(suite)}
@@ -2384,7 +2425,7 @@ export default function App() {
                         >
                           <div className="text-xs font-semibold line-clamp-1">{s.name}</div>
                           <div className="text-[11px] text-amber-300 mt-1 font-mono">
-                            ₺{s.price.toLocaleString('tr-TR')} / gece
+                            ₺{s.price.toLocaleString('tr-TR')} Hİ • ₺{s.weekendPrice.toLocaleString('tr-TR')} HS
                           </div>
                         </button>
                       ))}
@@ -2474,11 +2515,13 @@ export default function App() {
                             : '✕ Bu Tarihlerde Dolu'}
                         </span>
                       </div>
-                      <div className="flex items-baseline gap-2 mt-1">
+                      <div className="flex items-baseline gap-2 mt-1 flex-wrap">
                         <span className="text-3xl font-bold text-amber-300">
-                          ₺{(bookingSuite.price * nights).toLocaleString('tr-TR')}
+                          ₺{stayPricing.total.toLocaleString('tr-TR')}
                         </span>
-                        <span className="text-xs text-stone-400">vergiler dahil</span>
+                        <span className="text-xs text-stone-400">
+                          vergiler dahil ({stayPricing.weekdayNights} Hİ / {stayPricing.weekendNights} HS)
+                        </span>
                       </div>
                     </div>
 
@@ -2592,15 +2635,13 @@ export default function App() {
               </a>
               <div className="flex flex-wrap gap-1.5 pt-1">
                 <span className="px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] text-stone-200">
-                  Check-in: <strong className="text-amber-300">12:00</strong>
+                  Moda / Kadıköy • <strong className="text-amber-300">Butik Apart &amp; Süit</strong>
                 </span>
                 <span className="px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] text-stone-200">
-                  Check-out: <strong className="text-amber-300">11:00</strong>{' '}
-                  <span className="text-stone-400">(Geç çıkış ek ücretli)</span>
+                  <strong className="text-amber-300">7/24</strong> Resepsiyon &amp; Konuk İlişkileri
                 </span>
                 <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-400/25 text-[11px] text-emerald-200">
-                  Kahvaltı: <strong>09:30–11:30</strong>{' '}
-                  <span className="text-emerald-300/75">(Ücretli)</span>
+                  Kurumsal &amp; Uzun Dönem Konaklama
                 </span>
               </div>
             </div>
@@ -2718,17 +2759,8 @@ export default function App() {
                 İptal, Değişiklik &amp; İade Politikası
               </button>
             </div>
-            <p className="text-stone-300 font-medium flex flex-wrap items-center justify-center gap-1.5">
-              <span>
-                © {new Date().getFullYear()} Moda Suite Hotel &amp; Arka Bahçe — Kadıköy, İstanbul. Tüm hakları saklıdır. İzinsiz kopyalanması ve ticari kullanımı yasaktır (5846 s. FSEK).
-              </span>
-              <a
-                href="yonetim.html"
-                title="Personel & Yönetim Paneli"
-                className="text-[10px] text-stone-500 hover:text-amber-300 transition"
-              >
-                • PMS
-              </a>
+            <p className="text-stone-300 font-medium">
+              © {new Date().getFullYear()} Moda Suite Hotel &amp; Arka Bahçe — Kadıköy, İstanbul. Tüm hakları saklıdır. İzinsiz kopyalanması ve ticari kullanımı yasaktır (5846 s. FSEK).
             </p>
           </div>
         </div>
@@ -3022,10 +3054,15 @@ export default function App() {
 
               <div className="pt-4 border-t border-white/10 flex items-center justify-between gap-4">
                 <div>
-                  <span className="text-xs text-stone-400 block">Gecelik Konaklama</span>
-                  <span className="text-2xl font-bold text-white">
-                    ₺{inspectSuite.price.toLocaleString('tr-TR')}
-                  </span>
+                  <span className="text-xs text-stone-400 block">Hafta İçi / Hafta Sonu Gecelik</span>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-2xl font-bold text-white">
+                      ₺{inspectSuite.price.toLocaleString('tr-TR')}
+                    </span>
+                    <span className="text-xs font-medium text-amber-300">
+                      / Hafta Sonu ₺{inspectSuite.weekendPrice.toLocaleString('tr-TR')}
+                    </span>
+                  </div>
                 </div>
                 <button
                   onClick={() => {
@@ -3220,7 +3257,7 @@ export default function App() {
                           const av = isRoomAvailable(s.roomNum, checkInDate, nights, syncedBookings);
                           return (
                             <option key={s.id} value={s.id}>
-                              {s.name} — ₺{s.price.toLocaleString('tr-TR')}/gece ({av.isAvailable ? 'Müsait' : 'Dolu'})
+                              {s.name} — ₺{s.price.toLocaleString('tr-TR')} Hİ / ₺{s.weekendPrice.toLocaleString('tr-TR')} HS ({av.isAvailable ? 'Müsait' : 'Dolu'})
                             </option>
                           );
                         })}
@@ -3253,8 +3290,11 @@ export default function App() {
                     <p className="text-xs text-stone-400 mt-2">
                       {checkInDate} giriş • {nights} Gece • {guests} Yetişkin • Toplam:{' '}
                       <strong className="text-amber-300">
-                        ₺{(bookingSuite.price * nights).toLocaleString('tr-TR')}
-                      </strong>
+                        ₺{stayPricing.total.toLocaleString('tr-TR')}
+                      </strong>{' '}
+                      <span className="text-[11px] text-stone-500">
+                        ({stayPricing.weekdayNights} Hİ / {stayPricing.weekendNights} HS)
+                      </span>
                     </p>
                   </div>
 
