@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /yonetim.html
+Disallow: /musteri-yonetim.html
 
 Sitemap: https://www.modasuitehotel.com/sitemap.xml

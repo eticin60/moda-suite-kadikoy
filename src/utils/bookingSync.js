@@ -1,6 +1,8 @@
 import excelBookingsSeed from '../data/bookings-seed.json';
 
 export const SYNC_STORAGE_KEY = 'modasuite_sync_v1';
+export const SEED_VER_KEY = 'modasuite_seed_ver';
+export const CURRENT_SEED_VER = 'v2026_12_ical';
 export const ICAL_STORAGE_KEY = 'modasuite_ical_urls_v1';
 
 // 10 Gerçek Otel Odası ve Web Sitesi Süit Eşleşmesi
@@ -30,7 +32,8 @@ export function datesOverlap(startA, endA, startB, endB) {
 export function loadSyncedBookings() {
   try {
     const raw = localStorage.getItem(SYNC_STORAGE_KEY);
-    if (raw) {
+    const ver = localStorage.getItem(SEED_VER_KEY);
+    if (raw && ver === CURRENT_SEED_VER) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
     }
@@ -40,6 +43,7 @@ export function loadSyncedBookings() {
   const seeded = Array.isArray(excelBookingsSeed) ? excelBookingsSeed : [];
   try {
     localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify(seeded));
+    localStorage.setItem(SEED_VER_KEY, CURRENT_SEED_VER);
   } catch (_) {}
   return seeded;
 }
