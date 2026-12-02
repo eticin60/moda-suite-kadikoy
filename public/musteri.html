@@ -1,0 +1,2466 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="/assets/logo-crest.png" />
+  <title>Arka Bahçe & Moda Suites | Tam Otomatik Dijital Ekosistem</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            serif: ['Playfair Display', 'serif'],
+          },
+          colors: {
+            obsidian: '#080c0a',
+            emeraldCard: '#0e1512',
+            goldAccent: '#d4af37',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #080c0a;
+      color: #f3f4f6;
+      font-family: 'Inter', sans-serif;
+    }
+    .glass {
+      background: rgba(16, 25, 21, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .glass-gold {
+      background: linear-gradient(145deg, rgba(22, 32, 27, 0.9), rgba(14, 21, 18, 0.92));
+      border: 1px solid rgba(212, 175, 55, 0.28);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.2); }
+    }
+    .live-dot {
+      animation: pulseDot 1.6s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- MÜŞTERİ PORTALI (Yönetim Çubuğu Gizli) -->
+  <div class="hidden bg-[#050807] border-b border-white/10 px-3 py-2 sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- Sol: Aktif URL & Rol Durumu -->
+      <div class="flex items-center gap-2 text-xs">
+        <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-mono text-[11px] border border-emerald-500/30" id="activeUrlDisplay">
+          arkabahce.com/?portal=patron
+        </span>
+        <span class="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-semibold border border-amber-400/30" id="activeRoleBadge">
+          👑 Patron Modu (Tüm Sistem Açık)
+        </span>
+      </div>
+
+      <!-- Sağ: Tek Tıkla Bağlantı & Müşteri QR Testleri -->
+      <div class="flex flex-wrap items-center gap-1.5" id="roleSwitcherBar">
+        <button type="button" data-role="patron" class="role-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-black shadow-sm transition cursor-pointer">
+          👑 Patron (1999)
+        </button>
+        <button type="button" data-role="guest_table" class="role-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/5 hover:bg-white/10 text-gray-200 border border-white/10 transition cursor-pointer">
+          🌿 Masa 04 QR
+        </button>
+        <button type="button" data-role="guest_room" class="role-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/5 hover:bg-white/10 text-gray-200 border border-white/10 transition cursor-pointer">
+          🛎️ Oda 105 QR
+        </button>
+        <button type="button" data-role="kitchen" class="role-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/5 hover:bg-white/10 text-gray-200 border border-white/10 transition cursor-pointer">
+          👨‍🍳 Mutfak Linki
+        </button>
+        <button type="button" data-role="reception" class="role-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/5 hover:bg-white/10 text-gray-200 border border-white/10 transition cursor-pointer">
+          🏨 Resepsiyon Linki
+        </button>
+        <button type="button" data-role="housekeeping" class="role-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/5 hover:bg-white/10 text-gray-200 border border-white/10 transition cursor-pointer">
+          🧹 Temizlikçi Linki
+        </button>
+        <button type="button" id="openPinModalBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/30 transition cursor-pointer">
+          🔐 PIN Girişi
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ANA MARKA HEADER & ROL BAZLI SEKME MENÜSÜ -->
+  <header class="glass border-b border-white/10 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 pt-3 pb-2">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <!-- Marka Logosu -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white font-serif font-bold text-xl shadow-lg shadow-emerald-950/50 border border-emerald-300/30">
+            AB
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="font-serif text-xl sm:text-2xl font-bold tracking-tight text-white">Arka Bahçe</h1>
+              <span class="text-[11px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30 font-semibold">
+                @ Moda Suites Kadıköy
+              </span>
+            </div>
+            <p class="text-xs text-gray-400" id="headerSubtitleText">
+              Caferağa • Moda Suites Gizli Avlu Restoranı & Tam Otomatik Otel Ekosistemi
+            </p>
+          </div>
+        </div>
+
+        <!-- Sağ: Canlı Birim, Otel İndirimi & Sepet Özeti -->
+        <div class="flex items-center gap-2">
+          <div id="hotelDiscountPill" class="hidden px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-semibold">
+            ✨ Otel Misafiri %10 İndirim Aktif
+          </div>
+          <div class="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs text-gray-300 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
+            <span id="currentUnitLabel">Bahçe Masa 04</span>
+          </div>
+          <button type="button" data-tab-jump="odeme" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition cursor-pointer flex items-center gap-1.5">
+            <span>🧾 Adisyon</span>
+            <span id="headerCartBadge" class="px-1.5 py-0.2 rounded-full bg-black/30 text-emerald-100">3</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- SEKME NAVİGASYONU (ROLE GÖRE OTOMATİK FİLTRELENİR) -->
+      <nav id="mainTabNav" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1" aria-label="Ana Modüller">
+        <button type="button" data-tab="vitrin" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">
+          1. Vitrin & Rezervasyon
+        </button>
+        <button type="button" data-tab="pms" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">
+          2. Moda Suites PMS & Doluluk
+        </button>
+        <button type="button" data-tab="menu" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">
+          3. QR Menü & Oda Servisi
+        </button>
+        <button type="button" data-tab="kds" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">
+          4. Mutfak Sipariş (KDS)
+        </button>
+        <button type="button" data-tab="odeme" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">
+          5. QR Ödeme & Hesap
+        </button>
+        <button type="button" data-tab="yorum" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">
+          6. Google Yorum & Ödül
+        </button>
+        <button type="button" data-tab="oda" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">
+          7. Oda Kalite Kontrol
+        </button>
+        <button type="button" data-tab="studyo" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">
+          8. QR Stüdyo & Insta Kiti
+        </button>
+        <button type="button" data-tab="coworking" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">
+          9. Coworking & Yönetici Özeti
+        </button>
+        <button type="button" data-tab="patron" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">
+          10. Patron Komuta & Kameralar
+        </button>
+        <button type="button" data-tab="tablet" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">
+          11. Oda Tableti & NFC
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ANA İÇERİK ALANI -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+    <!-- ===================================================================== -->
+    <!-- MODÜL 1: VİTRİN & REZERVASYON (ARKA BAHÇE @ MODA SUITES)              -->
+    <!-- ===================================================================== -->
+    <section id="panel-vitrin" class="tab-panel space-y-6">
+      <div class="glass-gold rounded-3xl p-6 sm:p-8 relative overflow-hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div class="lg:col-span-7 space-y-4">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">
+              <span>🌿 Caferağa • Kadıköy</span>
+              <span>•</span>
+              <span>Moda Suites İç Avlusu</span>
+            </div>
+            <h2 class="font-serif text-3xl sm:text-5xl font-bold text-white leading-tight">
+              Moda’nın Kalbinde Saklı Bir Avlu: <span class="text-amber-300 italic">Arka Bahçe</span>
+            </h2>
+            <p class="text-sm sm:text-base text-gray-300 leading-relaxed">
+              Moda Suites Hotel’in avlusunda yer alan <strong>Arka Bahçe</strong>; hem dışarıdan gelen misafirlere hem de otel konuklarına el dokuması Anadolu kilim minderleri, botanik pergola masaları, Ege serpme kahvaltısı ve 3. nesil kahveleriyle hizmet veren bağımsız gastronomi ve yaşam alanıdır.
+            </p>
+            <div class="flex flex-wrap gap-3 pt-2">
+              <button type="button" data-tab-jump="menu" class="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-sm shadow-lg shadow-emerald-900/40 transition cursor-pointer">
+                🍽️ QR Menüyü Aç & Sipariş Ver
+              </button>
+              <a href="https://www.google.com/maps/place//data=!4m2!3m1!19sChIJF86CM164yhQRgbvcN5BD8tY" target="_blank" rel="noopener noreferrer" class="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold text-sm border border-white/15 transition">
+                📍 Google Haritalar Konumu
+              </a>
+            </div>
+          </div>
+
+          <!-- Sağ: Vektör Avlu İllüstrasyonu -->
+          <div class="lg:col-span-5">
+            <div class="rounded-2xl bg-[#0a120f] border border-amber-400/25 p-5 text-center space-y-3">
+              <svg viewBox="0 0 360 220" class="w-full h-44 mx-auto" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="bgSky" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#0f2920" />
+                    <stop offset="100%" stop-color="#080c0a" />
+                  </linearGradient>
+                </defs>
+                <rect width="360" height="220" rx="16" fill="url(#bgSky)" />
+                <!-- Pergola Işıkları -->
+                <path d="M20 35 Q180 75 340 35" stroke="#d4af37" stroke-width="2" fill="none" stroke-dasharray="4 4" />
+                <circle cx="70" cy="48" r="5" fill="#fde047" />
+                <circle cx="130" cy="57" r="5" fill="#fde047" />
+                <circle cx="180" cy="60" r="6" fill="#fef08a" />
+                <circle cx="230" cy="57" r="5" fill="#fde047" />
+                <circle cx="290" cy="48" r="5" fill="#fde047" />
+                <!-- Botanik Yapraklar -->
+                <circle cx="45" cy="145" r="34" fill="#065f46" opacity="0.85" />
+                <circle cx="75" cy="135" r="26" fill="#10b981" opacity="0.65" />
+                <circle cx="315" cy="145" r="34" fill="#065f46" opacity="0.85" />
+                <circle cx="285" cy="135" r="26" fill="#10b981" opacity="0.65" />
+                <!-- Anadolu Kilim Sedir & Minderler -->
+                <rect x="85" y="155" width="190" height="32" rx="8" fill="#991b1b" stroke="#d4af37" stroke-width="2" />
+                <polygon points="120,171 135,161 150,171 135,181" fill="#d4af37" />
+                <polygon points="165,171 180,161 195,171 180,181" fill="#10b981" />
+                <polygon points="210,171 225,161 240,171 225,181" fill="#d4af37" />
+                <!-- Kahve Masası -->
+                <ellipse cx="180" cy="142" rx="34" ry="9" fill="#1f2937" stroke="#d4af37" stroke-width="1.5" />
+                <rect x="177" y="142" width="6" height="16" fill="#d4af37" />
+                <text x="180" y="206" text-anchor="middle" fill="#d4af37" font-family="serif" font-size="13" font-weight="bold">
+                  ARKA BAHÇE • MODA SUITES AVLUSU
+                </text>
+              </svg>
+              <div class="grid grid-cols-3 gap-2 text-xs">
+                <div class="p-2 rounded-xl bg-white/5">
+                  <div class="font-bold text-emerald-400">12 Masa</div>
+                  <div class="text-gray-400 text-[11px]">Avlu & Pergola</div>
+                </div>
+                <div class="p-2 rounded-xl bg-white/5">
+                  <div class="font-bold text-amber-300">12 Oda</div>
+                  <div class="text-gray-400 text-[11px]">Moda Suites</div>
+                </div>
+                <div class="p-2 rounded-xl bg-white/5">
+                  <div class="font-bold text-sky-300">500 Mbps</div>
+                  <div class="text-gray-400 text-[11px]">Fiber Wi-Fi</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hızlı Avlu Rezervasyon Formu & Dijital VIP Kart -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 glass rounded-3xl p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-serif text-xl font-bold text-white">🌿 Arka Bahçe Masa Rezervasyonu</h3>
+            <span class="text-xs text-emerald-400 font-semibold">Dışarıdan & Otel Misafiri</span>
+          </div>
+          <form id="gardenBookingForm" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs text-gray-400 mb-1">Misafir Tipi</label>
+              <select id="resGuestType" class="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white">
+                <option value="Dışarıdan Misafir (Kadıköy/Moda)">🌿 Dışarıdan Misafir (Kadıköy/Moda)</option>
+                <option value="Moda Suites Otel Misafiri (%10 İndirim)">🛎️ Moda Suites Otel Misafiri (%10 İndirim)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-gray-400 mb-1">Oturma Bölgesi</label>
+              <select id="resZone" class="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white">
+                <option value="Kilim Sedir Köşesi">🧶 Kilim Sedir Köşesi (Minderli)</option>
+                <option value="Botanik Pergola Masası">🌿 Botanik Pergola Masası</option>
+                <option value="Prizli Çalışma & Kahve Masası">💻 Prizli Çalışma & Kahve Masası</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-gray-400 mb-1">Ad Soyad</label>
+              <input type="text" id="resName" required placeholder="Örn: Zeynep Yılmaz" class="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-xs text-gray-400 mb-1">Kişi Sayısı & Saat</label>
+              <div class="grid grid-cols-2 gap-2">
+                <select id="resPeople" class="px-3 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white">
+                  <option value="2 Kişi">2 Kişi</option>
+                  <option value="3 Kişi">3 Kişi</option>
+                  <option value="4 Kişi">4 Kişi</option>
+                  <option value="6 Kişi">6 Kişi</option>
+                </select>
+                <input type="time" id="resTime" value="19:30" class="px-3 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white" />
+              </div>
+            </div>
+            <div class="sm:col-span-2">
+              <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-black font-bold text-sm transition cursor-pointer">
+                ✨ Dijital VIP Rezervasyon Kartı Oluştur
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Dijital VIP Kart Çıktısı -->
+        <div class="lg:col-span-5 glass-gold rounded-3xl p-6 flex flex-col justify-between space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-300">Dijital Avlu Giriş Kartı</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold" id="vipPassCode">#AB-8492</span>
+          </div>
+          <div class="flex items-center gap-4">
+            <div id="vipPassQrHolder" class="w-28 h-28 rounded-2xl bg-white p-2 shrink-0 flex items-center justify-center"></div>
+            <div class="space-y-1.5 text-xs">
+              <div class="text-base font-bold text-white" id="vipPassName">Zeynep Yılmaz</div>
+              <div class="text-amber-300 font-semibold" id="vipPassZone">🧶 Kilim Sedir Köşesi</div>
+              <div class="text-gray-300" id="vipPassMeta">2 Kişi • Saat 19:30</div>
+              <div class="text-emerald-400 font-medium" id="vipPassType">Dışarıdan Misafir</div>
+            </div>
+          </div>
+          <div class="pt-2 border-t border-white/10 flex items-center justify-between text-xs text-gray-400">
+            <span>📍 Caferağa Mah. Moda Suites Avlusu</span>
+            <button type="button" id="copyVipPassBtn" class="text-amber-300 hover:underline font-semibold cursor-pointer">
+              Kopyala
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODÜL 2: MODA SUITES PMS & DOLULUK YÖNETİM EKRANI (ODA 101-112)       -->
+    <!-- ===================================================================== -->
+    <section id="panel-pms" class="tab-panel hidden space-y-6">
+      <!-- KPI Barı -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3" id="pmsKpiGrid"></div>
+
+      <!-- AKILLI OTOMASYON MERKEZİ: WEB SENKRON + WHATSAPP + AIRBNB/EXPEDIA ICAL -->
+      <div class="grid lg:grid-cols-2 gap-4">
+        <div class="glass-gold rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-amber-300 flex items-center gap-1.5">⚡ WhatsApp Akıllı Rezervasyon Ayrıştırıcı</h3>
+              <p class="text-[11px] text-gray-400">WhatsApp mesajını yapıştırın; isim, telefon, tarih, oda ve tutarı otomatik çıkarıp web sitesinde odayı kapatalım.</p>
+            </div>
+            <a href="/" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] text-white shrink-0">🌐 Siteye Dön</a>
+          </div>
+          <textarea id="waRawInput" rows="3" placeholder="Örn: Ahmet Yılmaz 0532 111 22 33 5 Aralık giriş 2 gece 3 kişi Oda 6 9700 TL Airbnb" class="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"></textarea>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="waSyncStatus" class="text-[11px] text-emerald-300">Web sitesi ile anlık senkron aktif ✓</span>
+            <button type="button" id="waParseBtn" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs cursor-pointer transition">Tek Tuşla Ayıkla &amp; Odayı Kapat</button>
+          </div>
+        </div>
+
+        <div class="glass rounded-2xl p-4 space-y-3 border border-emerald-500/25">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-emerald-300 flex items-center gap-1.5">🔄 Airbnb &amp; Expedia Takvim (iCal .ics) Senkronu</h3>
+              <p class="text-[11px] text-gray-400">Oda için Airbnb / Expedia iCal linkini girin veya .ics dosyası seçin; dolu tarihler web sitesinde otomatik kapanır.</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <select id="icalRoomSelect" class="rounded-xl bg-black/40 border border-white/15 px-2.5 py-2 text-xs text-white">
+              <option value="1">Oda 1</option><option value="2">Oda 2</option><option value="3">Oda 3</option>
+              <option value="4">Oda 4</option><option value="5">Oda 5</option><option value="6" selected>Oda 6</option>
+              <option value="7">Oda 7</option><option value="8">Oda 8</option><option value="9">Oda 9</option>
+              <option value="10">Oda 10</option>
+            </select>
+            <select id="icalChannelSelect" class="rounded-xl bg-black/40 border border-white/15 px-2.5 py-2 text-xs text-white">
+              <option value="Airbnb">Airbnb iCal</option>
+              <option value="Expedia">Expedia iCal</option>
+              <option value="Booking.com">Booking iCal</option>
+            </select>
+            <label class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs text-center text-emerald-300 cursor-pointer">
+              📁 .ics Dosyası Yükle
+              <input type="file" id="icalFileInput" accept=".ics,text/calendar" class="hidden" />
+            </label>
+          </div>
+          <div class="flex gap-2">
+            <input type="url" id="icalUrlInput" placeholder="https://www.airbnb.com.tr/calendar/ical/..." class="flex-1 rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400" />
+            <button type="button" id="icalSyncBtn" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs cursor-pointer shrink-0">Senkronize Et</button>
+          </div>
+          <div id="icalSyncMsg" class="text-[11px] text-gray-300">Kayıtlı iCal bağlantıları tarayıcıda güvenle saklanır.</div>
+        </div>
+      </div>
+
+      <!-- Filtreler ve Yeni Rezervasyon Butonu -->
+      <div class="glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2" id="pmsFilterBar">
+          <button type="button" data-pms-filter="all" class="pms-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 text-black cursor-pointer">Tümü (12)</button>
+          <button type="button" data-pms-filter="occupied" class="pms-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-gray-300 border border-white/10 cursor-pointer">🟢 Dolu</button>
+          <button type="button" data-pms-filter="vacant" class="pms-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-gray-300 border border-white/10 cursor-pointer">⚪ Boş & Temiz</button>
+          <button type="button" data-pms-filter="today" class="pms-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-gray-300 border border-white/10 cursor-pointer">🔔 Giriş/Çıkış</button>
+          <button type="button" data-pms-filter="cleaning" class="pms-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-gray-300 border border-white/10 cursor-pointer">🧹 Temizlikte</button>
+        </div>
+        <button type="button" id="openNewBookingModalBtn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs shadow cursor-pointer">
+          + Yeni Otel Rezervasyonu
+        </button>
+      </div>
+
+      <!-- 12 Oda Matrisi -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="pmsRoomsGrid"></div>
+
+      <!-- 7 Günlük Rezervasyon Takvimi (Gantt) -->
+      <div class="glass rounded-3xl p-5 overflow-x-auto">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-serif text-lg font-bold text-white">📅 7 Günlük Moda Suites Doluluk & Blokaj Çizelgesi</h3>
+          <span class="text-xs text-gray-400">Oda detayına tıklayarak Check-in / Check-out yapabilirsiniz</span>
+        </div>
+        <table class="w-full text-left border-collapse min-w-[680px]">
+          <thead>
+            <tr class="border-b border-white/10 text-xs text-gray-400">
+              <th class="py-2.5 px-3">Oda</th>
+              <th class="py-2.5 px-2 text-center text-emerald-400">Bugün (28 Kas)</th>
+              <th class="py-2.5 px-2 text-center">29 Kas Cmt</th>
+              <th class="py-2.5 px-2 text-center">30 Kas Paz</th>
+              <th class="py-2.5 px-2 text-center">01 Ara Pzt</th>
+              <th class="py-2.5 px-2 text-center">02 Ara Sal</th>
+              <th class="py-2.5 px-2 text-center">03 Ara Çar</th>
+              <th class="py-2.5 px-2 text-center">04 Ara Per</th>
+            </tr>
+          </thead>
+          <tbody id="pmsTimelineBody" class="divide-y divide-white/5 text-xs"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODÜL 3: QR MENÜ & ODA SERVİSİ                                        -->
+    <!-- ===================================================================== -->
+    <section id="panel-menu" class="tab-panel hidden space-y-6">
+      <div class="glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-2">
+          <button type="button" id="modeGardenBtn" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-black cursor-pointer">
+            🌿 Bahçe Masa Servisi
+          </button>
+          <button type="button" id="modeRoomBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/5 text-gray-300 border border-white/10 cursor-pointer">
+            🛎️ Otel Oda Servisi
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="text-xs text-gray-400">Teslimat Noktası:</label>
+          <select id="menuUnitSelect" class="px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs font-bold text-white"></select>
+        </div>
+      </div>
+
+      <!-- Kategori Sekmeleri -->
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar" id="menuCategoryTabs"></div>
+
+      <!-- Ürün Kartları -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="menuItemsGrid"></div>
+
+      <!-- Alt Hızlı Sipariş Çubuğu -->
+      <div class="glass-gold rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="text-xs sm:text-sm">
+          <span class="text-gray-300">Aktif Adisyon:</span>
+          <strong class="text-white ml-1" id="menuCartSummaryText">3 Ürün • ₺1.325</strong>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="sendOrderToKdsBtn" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs cursor-pointer">
+            👨‍🍳 Mutfağa Siparişi Gönder (KDS)
+          </button>
+          <button type="button" data-tab-jump="odeme" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs cursor-pointer">
+            💳 Ödemeye Geç →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODÜL 4: MUTFAK SİPARİŞ EKRANI (KDS - ARKA BAHÇE ÇIKIŞI)              -->
+    <!-- ===================================================================== -->
+    <section id="panel-kds" class="tab-panel hidden space-y-6">
+      <div class="glass rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-serif text-2xl font-bold text-white">👨‍🍳 Arka Bahçe Mutfak & Bar Sipariş Ekranı (KDS)</h2>
+          <p class="text-xs text-gray-400">Bahçe masalarından ve Moda Suites odalarından gelen canlı siparişler anında buraya düşer.</p>
+        </div>
+        <span class="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 text-xs font-bold">
+          ● Canlı Mutfak Bağlantısı Aktif
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="kdsOrdersGrid"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODÜL 5: QR ÖDEME & HESAP BÖLÜŞME                                     -->
+    <!-- ===================================================================== -->
+    <section id="panel-odeme" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Sol: Adisyon Kalemleri & Bölüşme -->
+        <div class="lg:col-span-7 glass rounded-3xl p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-serif text-xl font-bold text-white">🧾 Canlı Adisyon & Hesap Bölüşme</h3>
+            <span class="text-xs text-amber-300 font-semibold" id="checkoutUnitTitle">Bahçe Masa 04</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2" id="splitModeButtons">
+            <button type="button" data-split="full" class="split-btn py-2 px-3 rounded-xl text-xs font-bold bg-emerald-500 text-black cursor-pointer">Tamamını Öde</button>
+            <button type="button" data-split="equal" class="split-btn py-2 px-3 rounded-xl text-xs font-semibold bg-white/5 text-gray-300 border border-white/10 cursor-pointer">Eşit Böl</button>
+            <button type="button" data-split="items" class="split-btn py-2 px-3 rounded-xl text-xs font-semibold bg-white/5 text-gray-300 border border-white/10 cursor-pointer">Alman Usulü</button>
+          </div>
+
+          <div id="equalSplitBox" class="hidden p-3 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between text-xs">
+            <span>Kişi Sayısı:</span>
+            <div class="flex items-center gap-2">
+              <button type="button" id="decSplitPeople" class="w-7 h-7 rounded-lg bg-white/10 font-bold cursor-pointer">-</button>
+              <span id="splitPeopleCount" class="font-bold text-amber-300 px-2">2 Kişi</span>
+              <button type="button" id="incSplitPeople" class="w-7 h-7 rounded-lg bg-white/10 font-bold cursor-pointer">+</button>
+            </div>
+          </div>
+
+          <div class="space-y-2.5" id="checkoutItemsList"></div>
+        </div>
+
+        <!-- Sağ: Ödeme Yöntemi & Onay -->
+        <div class="lg:col-span-5 glass-gold rounded-3xl p-6 space-y-4">
+          <h3 class="font-serif text-xl font-bold text-white">💳 Temassız QR Ödeme</h3>
+
+          <div class="space-y-2 text-xs">
+            <div class="flex justify-between text-gray-400">
+              <span>Ara Toplam</span>
+              <span id="paySubtotal">₺1.325</span>
+            </div>
+            <div id="payDiscountRow" class="hidden flex justify-between text-amber-300 font-semibold">
+              <span>Moda Suites Otel İndirimi (%10)</span>
+              <span id="payDiscountAmt">-₺133</span>
+            </div>
+            <div class="flex justify-between items-center text-gray-400 pt-1">
+              <span>Servis İkramı (Bahşiş)</span>
+              <div class="flex gap-1" id="tipButtonsGroup">
+                <button type="button" data-tip="0" class="tip-btn px-2 py-1 rounded bg-white/10 text-gray-300 cursor-pointer">%0</button>
+                <button type="button" data-tip="10" class="tip-btn px-2 py-1 rounded bg-emerald-500 text-black font-bold cursor-pointer">%10</button>
+                <button type="button" data-tip="15" class="tip-btn px-2 py-1 rounded bg-white/10 text-gray-300 cursor-pointer">%15</button>
+              </div>
+            </div>
+            <div class="border-t border-white/15 pt-3 flex justify-between items-baseline">
+              <span class="text-sm font-bold text-white">Ödenecek Tutar</span>
+              <span class="font-serif text-3xl font-bold text-emerald-400" id="payFinalAmount">₺1.458</span>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <label class="block text-xs text-gray-400">Ödeme Yöntemi Seçin</label>
+            <select id="paymentMethodSelect" class="w-full px-3.5 py-2.5 rounded-xl bg-black/60 border border-white/15 text-xs font-bold text-white">
+              <option value="card">💳 Kredi / Banka Kartı (Apple Pay / Google Pay)</option>
+              <option value="room_folio">🛎️ Moda Suites Oda Hesabına Yansıt (Check-out'ta Öde)</option>
+              <option value="iban">🏦 Hızlı IBAN / FAST Transfer</option>
+            </select>
+          </div>
+
+          <button type="button" id="completePaymentBtn" class="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-sm shadow-lg transition cursor-pointer">
+            ✓ Ödemeyi Tamamla & Fiş Oluştur
+          </button>
+
+          <div id="paymentReceiptBox" class="hidden p-4 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-xs space-y-1">
+            <div class="font-bold text-emerald-300">✅ Ödeme Başarıyla Alındı!</div>
+            <div class="text-gray-200" id="receiptDetailsText">İşlem Kodu: #PAY-9021 • Mutfağa iletildi.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODÜL 6: GOOGLE YORUM & ÖDÜL HUNİSİ                                   -->
+    <!-- ===================================================================== -->
+    <section id="panel-yorum" class="tab-panel hidden space-y-6">
+      <div class="glass-gold rounded-3xl p-6 sm:p-8 text-center max-w-3xl mx-auto space-y-5">
+        <span class="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 text-xs font-bold">
+          ⭐ Arka Bahçe & Moda Suites Misafir Memnuniyeti
+        </span>
+        <h2 class="font-serif text-2xl sm:text-3xl font-bold text-white">Deneyiminizi Puanlayın, Anında İkram Kazanın!</h2>
+        <p class="text-xs sm:text-sm text-gray-300">
+          4 veya 5 yıldız verdiğinizde tek tıkla kopyalanabilir Google yorum şablonları ve <strong>Ücretsiz Türk Kahvesi / Tatlı</strong> kuponunuz açılır.
+        </p>
+
+        <!-- Yıldız Seçici -->
+        <div class="flex justify-center gap-2 sm:gap-3" id="starRatingGroup">
+          <button type="button" data-star="1" class="star-btn w-12 h-12 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/15 text-xl cursor-pointer">1★</button>
+          <button type="button" data-star="2" class="star-btn w-12 h-12 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/15 text-xl cursor-pointer">2★</button>
+          <button type="button" data-star="3" class="star-btn w-12 h-12 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/15 text-xl cursor-pointer">3★</button>
+          <button type="button" data-star="4" class="star-btn w-12 h-12 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/15 text-xl cursor-pointer">4★</button>
+          <button type="button" data-star="5" class="star-btn w-12 h-12 rounded-2xl bg-amber-500 text-black font-bold border border-amber-300 text-xl cursor-pointer">5★</button>
+        </div>
+
+        <!-- 4-5 Yıldız Akışı -->
+        <div id="positiveReviewFlow" class="text-left space-y-4 pt-4 border-t border-white/10">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-emerald-400">1. Hazır Yorum Seçin & Kopyalayın:</span>
+            <div class="flex gap-1.5" id="reviewLangButtons">
+              <button type="button" data-rlang="tr" class="rlang-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500 text-black cursor-pointer">TR</button>
+              <button type="button" data-rlang="en" class="rlang-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/10 text-gray-300 cursor-pointer">EN</button>
+              <button type="button" data-rlang="ru" class="rlang-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/10 text-gray-300 cursor-pointer">RU</button>
+            </div>
+          </div>
+
+          <div class="space-y-2" id="reviewTemplatesBox"></div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+            <a href="https://www.google.com/maps/place//data=!4m2!3m1!19sChIJF86CM164yhQRgbvcN5BD8tY" target="_blank" rel="noopener noreferrer" class="py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs text-center">
+              🌿 Google’da Arka Bahçe’yi Puanla →
+            </a>
+            <a href="https://www.google.com/maps/place//data=!4m2!3m1!19sChIJF86CM164yhQRgbvcN5BD8tY" target="_blank" rel="noopener noreferrer" class="py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs text-center">
+              🏨 Google’da Moda Suites’i Puanla →
+            </a>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-black/50 border border-amber-400/40 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-xs text-amber-300 font-bold">🎁 İkram Kupon Kodunuz Aktif!</div>
+              <div class="text-sm font-bold text-white">1 Adet Közde Türk Kahvesi veya Günlük Tatlı</div>
+            </div>
+            <span class="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400 text-amber-300 font-mono text-xs font-bold">
+              KOD: ARKABAHCE5
+            </span>
+          </div>
+        </div>
+
+        <!-- 1-3 Yıldız Özel Telafi Formu -->
+        <div id="negativeReviewFlow" class="hidden text-left space-y-3 pt-4 border-t border-white/10">
+          <div class="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-200">
+            Üzgünüz! Yaşadığınız aksaklığı Google’a yansıtmadan doğrudan İşletme Müdürüne iletin, hemen telafi edelim.
+          </div>
+          <textarea id="privateFeedbackText" rows="3" placeholder="Masa/Oda numaranız ve yaşadığınız durumu kısaca yazın..." class="w-full p-3 rounded-xl bg-black/60 border border-white/15 text-xs text-white"></textarea>
+          <button type="button" id="sendPrivateFeedbackBtn" class="px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold text-xs cursor-pointer">
+            📩 Doğrudan Patron / İşletme Müdürüne İlet
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODÜL 7: ODA KALİTE KONTROL & TEMİZLİKÇİ PANELİ                       -->
+    <!-- ===================================================================== -->
+    <section id="panel-oda" class="tab-panel hidden space-y-6">
+      <div class="glass rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-serif text-2xl font-bold text-white">🧹 Moda Suites Temizlik & Oda Kontrol Paneli</h2>
+          <p class="text-xs text-gray-400">Boşaltılmış ve temizlik bekleyen odaları seçip kontrol maddelerini onaylayın; PMS ekranında oda anında yeşile döner.</p>
+        </div>
+        <div class="text-xs font-bold px-3 py-1.5 rounded-xl bg-purple-500/20 text-purple-300 border border-purple-400/30" id="hkSummaryPill">
+          Kontrol Bekleyen: 2 Oda
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 grid grid-cols-2 sm:grid-cols-3 gap-2.5" id="hkRoomSelectorGrid"></div>
+        <div class="lg:col-span-7 glass-gold rounded-3xl p-6 space-y-4" id="hkChecklistCard"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODÜL 8: QR STÜDYO (MASA 01-12, ODA 101-112, WI-FI) & INSTA KİTİ      -->
+    <!-- ===================================================================== -->
+    <section id="panel-studyo" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Sol: Özelleştirilebilir QR Stand Üretici -->
+        <div class="lg:col-span-6 glass rounded-3xl p-6 space-y-4">
+          <h3 class="font-serif text-xl font-bold text-white">🖨️ Baskıya Hazır Masa, Oda & Wi-Fi QR Üretici</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-gray-400 mb-1">QR Tipi</label>
+              <select id="qrGeneratorType" class="w-full px-3 py-2.5 rounded-xl bg-black/60 border border-white/15 text-xs font-bold text-white">
+                <option value="table">🌿 Bahçe Masası QR (Masa 01 - 12)</option>
+                <option value="room">🛎️ Moda Suites Oda QR (Oda 101 - 112)</option>
+                <option value="wifi">📶 Tek Tıkla Fiber Wi-Fi QR</option>
+                <option value="review">⭐ Google Yorum & Kahve QR</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-gray-400 mb-1">Birim / Numara</label>
+              <select id="qrGeneratorUnit" class="w-full px-3 py-2.5 rounded-xl bg-black/60 border border-white/15 text-xs font-bold text-white"></select>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-black/40 border border-white/10 flex flex-col sm:flex-row items-center gap-4">
+            <div id="studioQrSvgPreview" class="w-36 h-36 rounded-2xl bg-white p-2.5 shrink-0 flex items-center justify-center"></div>
+            <div class="space-y-2 text-xs">
+              <div class="font-bold text-amber-300 text-sm" id="studioQrTitle">Bahçe Masa 01 — Dijital Menü</div>
+              <div class="font-mono text-[11px] text-emerald-400 break-all" id="studioQrUrl">https://arkabahce.com/?masa=01</div>
+              <p class="text-gray-400">Her masa ve oda için ayrı parametreli gerçek vektör (.SVG) çıktı üretir.</p>
+              <button type="button" id="downloadQrSvgBtn" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs cursor-pointer">
+                ⬇️ Baskı İçin .SVG İndir
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sağ: Instagram & Meta Reklam Kiti -->
+        <div class="lg:col-span-6 glass-gold rounded-3xl p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-serif text-xl font-bold text-white">📸 @arkabahcemoda Instagram & Reklam Kiti</h3>
+            <span class="text-xs text-amber-300 font-semibold">Kadıköy / Moda</span>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-black/50 border border-white/10 text-xs space-y-1.5">
+            <div class="flex justify-between items-center">
+              <span class="font-bold text-emerald-400">Hazır Instagram Biyografisi</span>
+              <button type="button" id="copyInstaBioBtn" class="text-amber-300 hover:underline font-semibold cursor-pointer">Kopyala</button>
+            </div>
+            <p class="text-gray-200 whitespace-pre-line" id="instaBioText">🌿 Arka Bahçe | Moda’nın Gizli Avlusu
+🏨 @modasuites Kadıköy İç Avlusu
+🍳 Ege Serpme Kahvaltı • 3. Nesil Kahve • Akşam Lounge
+💻 Gündüz Prizli Pergola & Fiber Coworking
+📍 Caferağa Mah. Moda / Kadıköy 👇 Rezervasyon & Menü</p>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-black/50 border border-white/10 text-xs space-y-1.5">
+            <div class="flex justify-between items-center">
+              <span class="font-bold text-amber-300">Viral Reels Senaryo Kancaları</span>
+              <button type="button" id="copyReelsHookBtn" class="text-emerald-400 hover:underline font-semibold cursor-pointer">Kopyala</button>
+            </div>
+            <p class="text-gray-300" id="reelsHookText">
+              1) "Moda’nın en kalabalık sokağından 10 adım içeride böyle saklı bir kilim avlusu olduğunu biliyor muydun?"
+              2) "Kadıköy’de priz ve sessizlik arayanlar için gizli rota: Arka Bahçe’de sınırsız filtre kahve + 500 Mbps fiber."
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODÜL 9: COWORKING, OTEL UPSELL & YÖNETİCİ ÖZETİ                      -->
+    <!-- ===================================================================== -->
+    <section id="panel-coworking" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="glass-gold rounded-2xl p-5 space-y-1">
+          <div class="text-xs text-gray-400">Günlük Toplam Ciro (Otel + Bahçe)</div>
+          <div class="font-serif text-3xl font-bold text-white" id="mgrTotalRevenueText">₺36.850</div>
+          <div class="text-xs text-emerald-400">Dış Müşteri: ₺14.200 • Otel Konuğu: ₺22.650</div>
+        </div>
+        <div class="glass rounded-2xl p-5 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold text-emerald-400">💻 Günlük Avlu Coworking Pass</span>
+            <span class="font-bold text-white">₺350 / Gün</span>
+          </div>
+          <p class="text-xs text-gray-300">09:00–17:30 arası prizli pergola masa, 500 Mbps fiber Wi-Fi ve sınırsız 3. nesil filtre kahve.</p>
+          <button type="button" id="addCoworkingPassBtn" class="w-full py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/30 text-xs font-bold cursor-pointer">
+            + Adisyona Coworking Pass Ekle
+          </button>
+        </div>
+        <div class="glass rounded-2xl p-5 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold text-amber-300">🥂 Otel Misafiri VIP Upsell</span>
+            <span class="font-bold text-white">₺950</span>
+          </div>
+          <p class="text-xs text-gray-300">Late Check-out (14:00) + İki Kişilik Arka Bahçe Ege Serpme Kahvaltı paketi.</p>
+          <button type="button" id="addHotelUpsellBtn" class="w-full py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 text-xs font-bold cursor-pointer">
+            + Oda Hesabına Upsell Ekle
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODÜL 10: PATRON KOMUTA MERKEZİ & 6 KANALLI IP KAMERA SİSTEMİ         -->
+    <!-- ===================================================================== -->
+    <section id="panel-patron" class="tab-panel hidden space-y-6">
+      <div class="glass-gold rounded-3xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 live-dot"></span>
+            <h2 class="font-serif text-2xl font-bold text-white">👑 Patron Komuta Merkezi & Canlı IP Kameralar</h2>
+          </div>
+          <p class="text-xs text-gray-300 mt-1">
+            Moda Suites & Arka Bahçe’deki tüm kameralar, kasa hareketleri, NFC kapı girişleri ve departman bağlantıları tek ekranda.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="runFullAutoSimBtn" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs cursor-pointer">
+            ⚡ Tam Otomasyon Akışını Test Et
+          </button>
+        </div>
+      </div>
+
+      <!-- 6 Kanallı IP / RTSP Kamera Matrisi -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="patronCamerasGrid"></div>
+
+      <!-- Departman Bağımsız Link Kartları & Canlı Olay Akışı -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-6 glass rounded-3xl p-5 space-y-3">
+          <h3 class="font-serif text-lg font-bold text-white">🔗 Departmanlara Özel İzole Bağlantılar</h3>
+          <div class="space-y-2.5 text-xs" id="departmentLinksBox"></div>
+        </div>
+        <div class="lg:col-span-6 glass rounded-3xl p-5 space-y-3">
+          <h3 class="font-serif text-lg font-bold text-white">📡 Canlı Sistem & Otomasyon Günlüğü</h3>
+          <div class="space-y-2 max-h-64 overflow-y-auto pr-1 text-xs" id="automationEventLogBox"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODÜL 11: ODA İÇİ AKILLI TABLET, NFC KAPI & WI-FI OTOMASYONU          -->
+    <!-- ===================================================================== -->
+    <section id="panel-tablet" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Sol: Oda İçi Tablet Kiosk Simülatörü -->
+        <div class="lg:col-span-7 glass-gold rounded-3xl p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+            <div>
+              <span class="text-xs text-amber-300 font-bold uppercase">Oda İçi Konsiyerj Tableti</span>
+              <h3 class="font-serif text-2xl font-bold text-white" id="tabletRoomTitle">Oda 105 — Deluxe Terrace</h3>
+            </div>
+            <select id="tabletRoomSelect" class="px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs font-bold text-white"></select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <!-- Klima Kontrol -->
+            <div class="p-4 rounded-2xl bg-black/45 border border-white/10 text-center space-y-2">
+              <div class="text-xs text-gray-400">❄️ Oda Kliması</div>
+              <div class="flex items-center justify-center gap-3">
+                <button type="button" id="tabletTempDown" class="w-8 h-8 rounded-lg bg-white/10 font-bold cursor-pointer">-</button>
+                <span class="font-serif text-2xl font-bold text-emerald-400" id="tabletTempVal">22°C</span>
+                <button type="button" id="tabletTempUp" class="w-8 h-8 rounded-lg bg-white/10 font-bold cursor-pointer">+</button>
+              </div>
+            </div>
+
+            <!-- Kat Hizmetleri İsteği -->
+            <div class="p-4 rounded-2xl bg-black/45 border border-white/10 text-center space-y-2">
+              <div class="text-xs text-gray-400">🧹 Kat Hizmetleri</div>
+              <button type="button" id="tabletRequestCleanBtn" class="w-full py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/30 text-xs font-bold cursor-pointer">
+                Odamı Temizle
+              </button>
+              <button type="button" id="tabletDndBtn" class="w-full py-1.5 rounded-xl bg-white/5 text-gray-300 text-[11px] cursor-pointer">
+                ⛔ Rahatsız Etmeyin
+              </button>
+            </div>
+
+            <!-- Tek Tık Fiber Wi-Fi -->
+            <div class="p-4 rounded-2xl bg-black/45 border border-white/10 text-center space-y-1.5">
+              <div class="text-xs text-gray-400">📶 Fiber Wi-Fi</div>
+              <div class="font-bold text-xs text-white">ModaSuites_5G</div>
+              <div class="font-mono text-xs text-amber-300">Şifre: <strong id="tabletWifiPassText">MODA2026VIP</strong></div>
+              <button type="button" id="copyTabletWifiBtn" class="w-full py-1.5 rounded-lg bg-amber-500 text-black font-bold text-[11px] cursor-pointer">
+                Şifreyi Kopyala
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-3">
+            <button type="button" data-tab-jump="menu" class="flex-1 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs cursor-pointer">
+              🍽️ Odaya Arka Bahçe Siparişi Ver (%10 İndirimli)
+            </button>
+            <button type="button" id="tabletCallReceptionBtn" class="px-4 py-3 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold text-xs cursor-pointer">
+              ☎️ Resepsiyona Mesaj Gönder
+            </button>
+          </div>
+        </div>
+
+        <!-- Sağ: NFC Kapı Kartı Otomasyonu -->
+        <div class="lg:col-span-5 glass rounded-3xl p-6 space-y-4">
+          <h3 class="font-serif text-xl font-bold text-white">📲 NFC Kapı Kartı & Otomatik Bildirim</h3>
+          <p class="text-xs text-gray-300 leading-relaxed">
+            Misafir oda kapısındaki NFC okuyucuya kartını veya telefonunu yaklaştırdığı an otomatik hoş geldiniz bildirimi, Wi-Fi şifresi ve Arka Bahçe %10 indirimli menü linki gönderilir.
+          </p>
+          <button type="button" id="simulateNfcTapBtn" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 text-black font-extrabold text-xs shadow cursor-pointer">
+            📡 NFC Kapı Okutmasını Simüle Et
+          </button>
+          <div id="nfcPushPreviewBox" class="p-4 rounded-2xl bg-black/50 border border-emerald-400/30 text-xs space-y-1">
+            <div class="text-emerald-400 font-bold">🔔 Misafir Telefonuna Düşen Otomatik Bildirim:</div>
+            <p class="text-gray-200" id="nfcPushMessageText">
+              "Hoş geldiniz! Oda 105 girişiniz doğrulandı. Tek tıkla Wi-Fi: ModaSuites_5G | Arka Bahçe %10 indirimli oda servisi menünüz hazır!"
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- MODALLAR (ODA DETAY, YENİ REZERVASYON, KAMERA IP, PERSONEL PIN)         -->
+  <!-- ======================================================================= -->
+
+  <!-- 1. PMS Oda Detay & İşlem Modalı -->
+  <div id="pmsRoomModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="glass-gold rounded-3xl max-w-lg w-full p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <div>
+          <h3 class="font-serif text-xl font-bold text-white" id="modalRoomHeading">Oda 105</h3>
+          <p class="text-xs text-gray-400" id="modalRoomSub">Deluxe Terrace • Moda Suites</p>
+        </div>
+        <button type="button" data-close-modal="pmsRoomModal" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer">✕</button>
+      </div>
+      <div class="space-y-2 text-xs" id="modalRoomBody"></div>
+      <div class="grid grid-cols-2 gap-2 pt-2" id="modalRoomActions"></div>
+    </div>
+  </div>
+
+  <!-- 2. Yeni Otel Rezervasyonu Modalı -->
+  <div id="newBookingModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="glass-gold rounded-3xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <h3 class="font-serif text-xl font-bold text-white">🏨 Yeni Otel Rezervasyonu</h3>
+        <button type="button" data-close-modal="newBookingModal" class="w-8 h-8 rounded-full bg-white/10 text-white font-bold cursor-pointer">✕</button>
+      </div>
+      <form id="newPmsBookingForm" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-gray-400 mb-1">Oda Seçin</label>
+          <select id="newBookingRoomNum" class="w-full px-3 py-2.5 rounded-xl bg-black/60 border border-white/15 text-white font-bold"></select>
+        </div>
+        <div>
+          <label class="block text-gray-400 mb-1">Misafir Adı Soyadı</label>
+          <input type="text" id="newBookingGuest" required placeholder="Örn: Mert & Elif Aydın" class="w-full px-3 py-2.5 rounded-xl bg-black/60 border border-white/15 text-white" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-gray-400 mb-1">Kanal</label>
+            <select id="newBookingChannel" class="w-full px-3 py-2.5 rounded-xl bg-black/60 border border-white/15 text-white">
+              <option value="Direkt Web">Direkt Web</option>
+              <option value="Booking.com">Booking.com</option>
+              <option value="Hotels.com">Hotels.com</option>
+              <option value="Airbnb">Airbnb</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">Gecelik Ücret (₺)</label>
+            <input type="number" id="newBookingRate" value="3500" class="w-full px-3 py-2.5 rounded-xl bg-black/60 border border-white/15 text-white font-bold" />
+          </div>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-sm cursor-pointer">
+          ✓ Rezervasyonu Kaydet & Check-in Yap
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. Kamera IP / RTSP Yapılandırma Modalı -->
+  <div id="cameraIpModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="glass-gold rounded-3xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <h3 class="font-serif text-lg font-bold text-white" id="camModalTitle">Kamera IP / RTSP Bağlantısı</h3>
+        <button type="button" data-close-modal="cameraIpModal" class="w-8 h-8 rounded-full bg-white/10 text-white font-bold cursor-pointer">✕</button>
+      </div>
+      <form id="cameraIpForm" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-gray-400 mb-1">Kamera IP / RTSP / HLS Yayın Adresi</label>
+          <input type="text" id="camIpInput" required placeholder="rtsp://192.168.1.101:554/stream1" class="w-full px-3 py-2.5 rounded-xl bg-black/60 border border-white/15 text-emerald-300 font-mono" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-sm cursor-pointer">
+          💾 Kamera Bağlantısını Kaydet
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. Personel & Patron PIN Giriş Modalı -->
+  <div id="staffPinModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="glass-gold rounded-3xl max-w-sm w-full p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <h3 class="font-serif text-lg font-bold text-white">🔐 Yetkili Personel & Patron PIN</h3>
+        <button type="button" data-close-modal="staffPinModal" class="w-8 h-8 rounded-full bg-white/10 text-white font-bold cursor-pointer">✕</button>
+      </div>
+      <form id="staffPinForm" class="space-y-3 text-xs">
+        <p class="text-gray-300">Patron: <strong>1999</strong> • Resepsiyon: <strong>1001</strong> • Temizlik: <strong>2002</strong> • Mutfak: <strong>3003</strong></p>
+        <input type="password" id="staffPinInput" maxlength="4" placeholder="••••" class="w-full px-4 py-3 rounded-xl bg-black/60 border border-white/20 text-center font-mono text-xl tracking-widest text-white" />
+        <button type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-sm cursor-pointer">
+          Giriş Yap
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST BİLDİRİM KUTUSU -->
+  <div id="toastBanner" class="fixed bottom-5 right-5 z-50 hidden max-w-sm px-4 py-3 rounded-2xl bg-[#111d18] border border-emerald-400/50 text-white text-xs font-semibold shadow-2xl"></div>
+
+  <!-- ======================================================================= -->
+  <!-- TEMİZ, MODÜLER VE %100 TIKLANABİLİR JAVASCRIPT MOTORU                  -->
+  <!-- ======================================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      // 1. ROL YETKİLENDİRME HARİTASI
+      const ROLES = {
+        patron: {
+          label: '👑 Patron Modu (Tüm Sistem Açık)',
+          url: 'arkabahce.com/?portal=patron',
+          tabs: ['vitrin', 'pms', 'menu', 'kds', 'odeme', 'yorum', 'oda', 'studyo', 'coworking', 'patron', 'tablet'],
+          defaultTab: 'patron',
+          isHotelGuest: false
+        },
+        guest_table: {
+          label: '🌿 Bahçe Masa 04 QR (Müşteri Görünümü)',
+          url: 'arkabahce.com/?masa=04',
+          tabs: ['vitrin', 'menu', 'odeme', 'yorum'],
+          defaultTab: 'menu',
+          isHotelGuest: false
+        },
+        guest_room: {
+          label: '🛎️ Oda 105 QR (Otel Misafiri • %10 İndirim)',
+          url: 'arkabahce.com/?oda=105&token=VIP105',
+          tabs: ['vitrin', 'menu', 'odeme', 'yorum', 'tablet'],
+          defaultTab: 'menu',
+          isHotelGuest: true
+        },
+        kitchen: {
+          label: '👨‍🍳 Mutfak Bağlantısı (Arka Bahçe Siparişleri)',
+          url: 'arkabahce.com/?portal=mutfak',
+          tabs: ['kds', 'menu'],
+          defaultTab: 'kds',
+          isHotelGuest: false
+        },
+        reception: {
+          label: '🏨 Resepsiyon Bağlantısı (PMS & Doluluk)',
+          url: 'arkabahce.com/?portal=resepsiyon',
+          tabs: ['pms', 'odeme', 'vitrin'],
+          defaultTab: 'pms',
+          isHotelGuest: false
+        },
+        housekeeping: {
+          label: '🧹 Temizlikçi Bağlantısı (Oda Kontrol)',
+          url: 'arkabahce.com/?portal=temizlik',
+          tabs: ['oda'],
+          defaultTab: 'oda',
+          isHotelGuest: false
+        }
+      };
+
+      // 2. MENÜ VERİLERİ
+      const MENU_DATA = [
+        { id: 'm1', cat: 'Serpme & Kahvaltı', name: 'Arka Bahçe Ege Serpme Kahvaltı (2 Kişilik)', price: 820, desc: 'Ezine peyniri, Kars eski kaşar, ev yapımı reçeller, kaymak-bal, sahanda sucuklu yumurta, sıcak pişi ve sınırsız çay.', tag: 'İmza Seçim' },
+        { id: 'm2', cat: 'Serpme & Kahvaltı', name: 'Avokado & Poşe Yumurta Ekşi Maya', price: 340, desc: 'Ekşi maya köy ekmeği üzerinde avokado ezmesi, iki organik poşe yumurta, çörek otlu labne ve kiraz domates.', tag: 'Vejetaryen' },
+        { id: 'm3', cat: 'Ana Yemek & Taş Fırın', name: 'Taş Fırın Dört Peynirli & Trüflü Pide', price: 390, desc: 'İnce açılmış ekşi maya hamur, Kars gravyeri, tulum peyniri, trüf mantarı kreması ve taze roka.', tag: 'Taş Fırın' },
+        { id: 'm4', cat: 'Ana Yemek & Taş Fırın', name: 'Avlu Usulü Izgara Dana Bonfile', price: 690, desc: '220 gr dinlendirilmiş bonfile, biberiyeli bebek patates ve ızgara kuşkonmaz.', tag: 'Şefin Önerisi' },
+        { id: 'm5', cat: '3. Nesil Kahve & İçecek', name: 'Közde Bakır Cezve Türk Kahvesi', price: 115, desc: 'Özel kavrum Arabica çekirdekleri, gül lokumu ve soğuk su ikramıyla.', tag: 'Klasik' },
+        { id: 'm6', cat: '3. Nesil Kahve & İçecek', name: 'Iced Spanish Latte', price: 175, desc: 'Çift shot Etiyopya espresso, soğuk süt ve karamelize süt reçeli dokunuşu.', tag: 'Barista' },
+        { id: 'm7', cat: 'Tatlı & Lounge', name: 'Yanık San Sebastian Cheesecake', price: 275, desc: 'Akışkan dokulu cheesecake, sıcak Belçika çikolatası ve Antep fıstığı kırıkları.', tag: 'Çok Satan' },
+        { id: 'm8', cat: 'Tatlı & Lounge', name: 'Moda Botanik Spritz (Mocktail)', price: 210, desc: 'Taze misket limonu, bahçe nanesi, yeşil elma özü ve mürver çiçeği.', tag: 'İmza İçecek' }
+      ];
+
+      // 3. YORUM ŞABLONLARI
+      const REVIEWS = {
+        tr: [
+          'Moda’nın kalbinde saklı bir cennet! Arka Bahçe’nin kilim sedir köşeleri, Ege serpme kahvaltısı ve kahveleri harikaydı. Moda Suites ekibine çok teşekkürler.',
+          'Hem Moda Suites’te konakladık hem de akşamları Arka Bahçe avlusunda keyif yaptık. Temizlik ve ilgi kusursuzdu!',
+          'Kadıköy kalabalığından uzakta huzurlu bir avlu. QR menü ve hesap bölüşme sistemi çok pratik, kesinlikle tavsiye ederim.'
+        ],
+        en: [
+          'A hidden botanical courtyard right in the heart of Moda, Kadikoy! Loved the Turkish breakfast at Arka Bahce and warm hospitality at Moda Suites.',
+          'Spotless boutique suites upstairs and an unforgettable garden cafe downstairs. Cozy kilim lounge cushions and great coffee!'
+        ],
+        ru: [
+          'Настоящий зеленый дворик в самом сердце Моды (Кадыкёй)! Потрясающий завтрак в Arka Bahce и очень уютные номера в Moda Suites.'
+        ]
+      };
+
+      // 4. UYGULAMA DURUMU (STATE)
+      const state = {
+        currentRole: 'patron',
+        activeTab: 'vitrin',
+        deliveryMode: 'garden',
+        activeUnit: 'Bahçe Masa 04',
+        selectedCategory: 'Tümü',
+        cart: [
+          { uid: 'c1', name: 'Arka Bahçe Ege Serpme Kahvaltı (2 Kişilik)', price: 820, qty: 1, checked: true },
+          { uid: 'c2', name: 'Közde Bakır Cezve Türk Kahvesi', price: 115, qty: 2, checked: true },
+          { uid: 'c3', name: 'Yanık San Sebastian Cheesecake', price: 275, qty: 1, checked: false }
+        ],
+        splitMode: 'full',
+        splitPeople: 2,
+        tipPercent: 10,
+        reviewLang: 'tr',
+        pmsFilter: 'all',
+        selectedModalRoom: '105',
+        selectedHkRoom: '103',
+        selectedCamId: 'CAM-01',
+        tabletRoom: '105',
+        tabletTemp: 22,
+        rooms: [
+          { num: '101', type: 'Garden View Suite', status: 'occupied', guest: 'Zeynep & Emre Karahan', dates: '26 Kas – 30 Kas', channel: 'Direkt Web', rate: 3350, folio: 820, cleanChecks: [true, true, true, true], timeline: ['occ', 'occ', 'out', 'free', 'occ', 'occ', 'occ'] },
+          { num: '102', type: 'Garden View Suite', status: 'vacant', guest: 'Müsait Oda', dates: 'Boş & Temiz', channel: 'Satışa Açık', rate: 3250, folio: 0, cleanChecks: [true, true, true, true], timeline: ['free', 'free', 'res', 'res', 'res', 'free', 'free'] },
+          { num: '103', type: 'Standard Suite', status: 'cleaning', guest: 'Temizlik Bekliyor (Çıkış Yapıldı)', dates: 'Kat Hizmetleri', channel: 'Housekeeping', rate: 3150, folio: 0, cleanChecks: [true, false, false, true], timeline: ['clean', 'res', 'res', 'res', 'free', 'free', 'res'] },
+          { num: '104', type: 'Standard Suite', status: 'checkout_today', guest: 'Lucas Meyer 🇩🇪', dates: '25 Kas – 28 Kas (Çıkış)', channel: 'Booking.com', rate: 3250, folio: 410, cleanChecks: [true, true, true, true], timeline: ['out', 'free', 'free', 'res', 'res', 'res', 'out'] },
+          { num: '105', type: 'Deluxe Terrace', status: 'occupied', guest: 'Selin & Burak Arslan', dates: '27 Kas – 01 Ara', channel: 'Hotels.com', rate: 3950, folio: 1180, cleanChecks: [true, true, true, true], timeline: ['occ', 'occ', 'occ', 'out', 'free', 'res', 'res'] },
+          { num: '106', type: 'King Corner Suite', status: 'checkin_today', guest: 'Elena Petrova 🇷🇺', dates: '28 Kas – 02 Ara (Giriş)', channel: 'Booking.com', rate: 3850, folio: 0, cleanChecks: [true, true, true, true], timeline: ['res', 'occ', 'occ', 'occ', 'out', 'free', 'free'] },
+          { num: '107', type: 'Deluxe Terrace', status: 'occupied', guest: 'Dr. Ahmet Öztürk', dates: '26 Kas – 29 Kas', channel: 'Direkt Web', rate: 4100, folio: 690, cleanChecks: [true, true, true, true], timeline: ['occ', 'out', 'free', 'free', 'res', 'res', 'occ'] },
+          { num: '108', type: 'Deluxe Terrace', status: 'cleaning', guest: 'Temizlik Bekliyor (Çıkış Yapıldı)', dates: 'Kat Hizmetleri', channel: 'Airbnb', rate: 3850, folio: 0, cleanChecks: [false, true, true, false], timeline: ['clean', 'occ', 'out', 'res', 'res', 'occ', 'out'] },
+          { num: '109', type: 'Standard Suite', status: 'vacant', guest: 'Müsait Oda', dates: 'Boş & Temiz', channel: 'Satışa Açık', rate: 3150, folio: 0, cleanChecks: [true, true, true, true], timeline: ['free', 'res', 'res', 'out', 'free', 'free', 'res'] },
+          { num: '110', type: 'King Corner Suite', status: 'occupied', guest: 'Caner & Dilara Demir', dates: '28 Kas – 01 Ara', channel: 'Walk-in', rate: 4250, folio: 1150, cleanChecks: [true, true, true, true], timeline: ['occ', 'occ', 'occ', 'out', 'free', 'free', 'free'] },
+          { num: '111', type: 'King Corner Suite', status: 'occupied', guest: 'David Miller 🇬🇧', dates: '25 Kas – 29 Kas', channel: 'Hotels.com', rate: 3900, folio: 980, cleanChecks: [true, true, true, true], timeline: ['occ', 'out', 'res', 'res', 'res', 'out', 'free'] },
+          { num: '112', type: 'Deluxe Terrace', status: 'occupied', guest: 'Ece & Kerem Yıldız', dates: '27 Kas – 02 Ara', channel: 'Direkt Web', rate: 3850, folio: 650, cleanChecks: [true, true, true, true], timeline: ['occ', 'occ', 'occ', 'occ', 'out', 'free', 'res'] }
+        ],
+        kdsOrders: [
+          { id: '#AB-401', unit: 'Bahçe Masa 04', items: '1x Ege Serpme Kahvaltı, 2x Türk Kahvesi', stage: 'Yeni Sipariş', time: '16:12' },
+          { id: '#AB-402', unit: 'Oda 105 (Moda Suites)', items: '1x Avokado Poşe Yumurta, 1x Iced Spanish Latte', stage: 'Hazırlanıyor', time: '16:15' },
+          { id: '#AB-403', unit: 'Bahçe Masa 08', items: '1x Taş Fırın Trüflü Pide, 2x Moda Botanik Spritz', stage: 'Hazırlanıyor', time: '16:18' }
+        ],
+        cameras: [
+          { id: 'CAM-01', name: 'Arka Bahçe Giriş & Pergola', ip: 'rtsp://192.168.1.101:554/stream1', motion: '4 Kişi Aktif' },
+          { id: 'CAM-02', name: 'Kilim Sedir Köşesi & Avlu', ip: 'rtsp://192.168.1.102:554/stream1', motion: '2 Kişi • Sakin' },
+          { id: 'CAM-03', name: 'Mutfak & Bahçe Servis Çıkışı', ip: 'rtsp://192.168.1.103:554/stream1', motion: 'Servis Aktif' },
+          { id: 'CAM-04', name: 'Moda Suites Resepsiyon & Lobi', ip: 'rtsp://192.168.1.104:554/stream1', motion: 'Normal Akış' },
+          { id: 'CAM-05', name: '1. Kat Oda Koridoru (101-106)', ip: 'rtsp://192.168.1.105:554/stream1', motion: 'Temizlik Ekibi' },
+          { id: 'CAM-06', name: 'Caferağa Dış Giriş Kapısı', ip: 'rtsp://192.168.1.106:554/stream1', motion: 'Normal Akış' }
+        ],
+        logs: [
+          { time: '16:18', text: 'Bahçe Masa 08 QR üzerinden yeni sipariş (#AB-403) verdi → Mutfak KDS ekranına düştü.' },
+          { time: '16:15', text: 'Oda 105 (Selin & Burak Arslan) %10 otel indirimiyle sipariş verdi → Oda hesabına işlendi.' },
+          { time: '15:40', text: 'Oda 103 check-out yaptı → Kat Hizmetleri ekranına temizlik görevi atandı.' }
+        ]
+      };
+
+      // 5. YARDIMCI FONKSİYONLAR
+      function showToast(msg) {
+        const el = document.getElementById('toastBanner');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(el._timer);
+        el._timer = setTimeout(() => el.classList.add('hidden'), 3200);
+      }
+
+      function copyText(text, successMsg) {
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+        } else {
+          fallbackCopy(text, successMsg);
+        }
+      }
+
+      function fallbackCopy(text, successMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg);
+        } catch (e) {
+          showToast('Kopyalandı: ' + text);
+        }
+        document.body.removeChild(ta);
+      }
+
+      function addLog(text) {
+        const now = new Date();
+        const t = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+        state.logs.unshift({ time: t, text });
+        if (state.logs.length > 20) state.logs.pop();
+        renderPatronPanel();
+      }
+
+      function buildQrSvg(seed, label) {
+        let h = 2166136261;
+        for (let i = 0; i < seed.length; i++) {
+          h ^= seed.charCodeAt(i);
+          h += (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24);
+        }
+        let cells = '';
+        for (let r = 0; r < 17; r++) {
+          for (let c = 0; c < 17; c++) {
+            if ((r < 5 && c < 5) || (r < 5 && c > 11) || (r > 11 && c < 5) || (r > 5 && r < 11 && c > 5 && c < 11)) continue;
+            if (((h >>> ((r * 5 + c * 7) % 24)) ^ (r * 13 + c * 19)) & 1) {
+              cells += `<rect x="${c * 10 + 15}" y="${r * 10 + 15}" width="8" height="8" rx="1.5" fill="#080c0a"/>`;
+            }
+          }
+        }
+        return `<svg viewBox="0 0 200 200" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+          <rect width="200" height="200" rx="12" fill="#ffffff"/>
+          <rect x="15" y="15" width="42" height="42" rx="6" fill="none" stroke="#080c0a" stroke-width="6"/>
+          <rect x="27" y="27" width="18" height="18" rx="3" fill="#10b981"/>
+          <rect x="143" y="15" width="42" height="42" rx="6" fill="none" stroke="#080c0a" stroke-width="6"/>
+          <rect x="155" y="27" width="18" height="18" rx="3" fill="#10b981"/>
+          <rect x="15" y="143" width="42" height="42" rx="6" fill="none" stroke="#080c0a" stroke-width="6"/>
+          <rect x="27" y="155" width="18" height="18" rx="3" fill="#10b981"/>
+          ${cells}
+          <rect x="76" y="76" width="48" height="48" rx="10" fill="#080c0a" stroke="#d4af37" stroke-width="2.5"/>
+          <text x="100" y="105" text-anchor="middle" fill="#d4af37" font-family="serif" font-size="14" font-weight="bold">${label}</text>
+        </svg>`;
+      }
+
+      // 6. ROL & SEKME GEÇİŞ MOTORU
+      function setRoleMode(roleKey) {
+        const role = ROLES[roleKey] || ROLES.patron;
+        state.currentRole = roleKey;
+
+        document.getElementById('activeUrlDisplay').textContent = role.url;
+        document.getElementById('activeRoleBadge').textContent = role.label;
+
+        // Üst rol butonlarını vurgula
+        document.querySelectorAll('.role-btn').forEach(btn => {
+          const isCurrent = btn.getAttribute('data-role') === roleKey;
+          btn.className = isCurrent
+            ? 'role-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-black shadow-sm transition cursor-pointer'
+            : 'role-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/5 hover:bg-white/10 text-gray-200 border border-white/10 transition cursor-pointer';
+        });
+
+        // Otel misafiri indirimi & teslimat noktası senkronizasyonu
+        const discountPill = document.getElementById('hotelDiscountPill');
+        if (role.isHotelGuest) {
+          discountPill.classList.remove('hidden');
+          state.deliveryMode = 'room';
+          state.activeUnit = 'Oda 105 (Moda Suites)';
+        } else {
+          discountPill.classList.add('hidden');
+          if (roleKey === 'guest_table') {
+            state.deliveryMode = 'garden';
+            state.activeUnit = 'Bahçe Masa 04';
+          }
+        }
+        document.getElementById('currentUnitLabel').textContent = state.activeUnit;
+
+        // Sekmeleri role göre göster/gizle
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const tabName = btn.getAttribute('data-tab');
+          if (role.tabs.includes(tabName)) {
+            btn.classList.remove('hidden');
+          } else {
+            btn.classList.add('hidden');
+          }
+        });
+
+        switchTab(role.defaultTab);
+        syncUnitDropdown();
+        renderMenu();
+        renderCheckout();
+      }
+
+      function switchTab(tabName) {
+        const allowed = ROLES[state.currentRole].tabs;
+        const targetTab = allowed.includes(tabName) ? tabName : ROLES[state.currentRole].defaultTab;
+        state.activeTab = targetTab;
+
+        document.querySelectorAll('.tab-panel').forEach(panel => {
+          panel.classList.add('hidden');
+        });
+        const activePanel = document.getElementById('panel-' + targetTab);
+        if (activePanel) {
+          activePanel.classList.remove('hidden');
+        }
+
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const isMatch = btn.getAttribute('data-tab') === targetTab;
+          if (isMatch) {
+            btn.className = 'tab-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer bg-emerald-500 text-black shadow';
+          } else {
+            btn.className = 'tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer text-gray-300 hover:text-white hover:bg-white/10';
+          }
+        });
+      }
+
+      // 7. MODÜL RENDER FONKSİYONLARI
+      function renderVipPass() {
+        const name = document.getElementById('resName').value.trim() || 'Zeynep Yılmaz';
+        const zone = document.getElementById('resZone').value;
+        const people = document.getElementById('resPeople').value;
+        const time = document.getElementById('resTime').value;
+        const type = document.getElementById('resGuestType').value;
+        const code = '#AB-' + Math.floor(1000 + Math.random() * 8999);
+
+        document.getElementById('vipPassCode').textContent = code;
+        document.getElementById('vipPassName').textContent = name;
+        document.getElementById('vipPassZone').textContent = zone;
+        document.getElementById('vipPassMeta').textContent = `${people} • Saat ${time}`;
+        document.getElementById('vipPassType').textContent = type;
+        document.getElementById('vipPassQrHolder').innerHTML = buildQrSvg(code + name, 'VIP');
+      }
+
+      function renderPms() {
+        const total = state.rooms.length;
+        const occupied = state.rooms.filter(r => r.status === 'occupied' || r.status === 'checkout_today').length;
+        const vacant = state.rooms.filter(r => r.status === 'vacant').length;
+        const cleaning = state.rooms.filter(r => r.status === 'cleaning').length;
+        const todayMoves = state.rooms.filter(r => r.status === 'checkin_today' || r.status === 'checkout_today').length;
+        const occRate = Math.round((occupied / total) * 100);
+        const dailyRev = state.rooms.filter(r => r.status === 'occupied' || r.status === 'checkout_today').reduce((s, r) => s + r.rate + r.folio, 0);
+
+        document.getElementById('pmsKpiGrid').innerHTML = `
+          <div class="glass rounded-2xl p-3.5"><div class="text-[11px] text-gray-400">Toplam Oda</div><div class="text-xl font-bold text-white">${total} Suit</div></div>
+          <div class="glass rounded-2xl p-3.5"><div class="text-[11px] text-gray-400">Doluluk Oranı</div><div class="text-xl font-bold text-emerald-400">%${occRate} (${occupied}/${total})</div></div>
+          <div class="glass rounded-2xl p-3.5"><div class="text-[11px] text-gray-400">Boş & Temiz</div><div class="text-xl font-bold text-sky-400">${vacant} Oda</div></div>
+          <div class="glass rounded-2xl p-3.5"><div class="text-[11px] text-gray-400">Temizlik Bekleyen</div><div class="text-xl font-bold text-purple-400">${cleaning} Oda</div></div>
+          <div class="glass rounded-2xl p-3.5"><div class="text-[11px] text-gray-400">Bugün Giriş/Çıkış</div><div class="text-xl font-bold text-amber-300">${todayMoves} Hareket</div></div>
+          <div class="glass-gold rounded-2xl p-3.5"><div class="text-[11px] text-amber-300">Günlük Otel + Avlu</div><div class="text-xl font-bold text-white">₺${dailyRev.toLocaleString('tr-TR')}</div></div>
+        `;
+
+        const filtered = state.rooms.filter(r => {
+          if (state.pmsFilter === 'all') return true;
+          if (state.pmsFilter === 'occupied') return r.status === 'occupied';
+          if (state.pmsFilter === 'vacant') return r.status === 'vacant';
+          if (state.pmsFilter === 'cleaning') return r.status === 'cleaning';
+          if (state.pmsFilter === 'today') return r.status === 'checkin_today' || r.status === 'checkout_today';
+          return true;
+        });
+
+        const statusStyles = {
+          occupied: { badge: '🟢 Dolu', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' },
+          vacant: { badge: '⚪ Boş & Temiz', cls: 'bg-sky-500/20 text-sky-300 border-sky-500/30' },
+          cleaning: { badge: '🧹 Temizlikte', cls: 'bg-purple-500/20 text-purple-300 border-purple-500/30' },
+          checkin_today: { badge: '🔔 Giriş Bekliyor', cls: 'bg-amber-500/20 text-amber-300 border-amber-500/30' },
+          checkout_today: { badge: '🟠 Çıkış Günü', cls: 'bg-orange-500/20 text-orange-300 border-orange-500/30' }
+        };
+
+        document.getElementById('pmsRoomsGrid').innerHTML = filtered.map(r => {
+          const st = statusStyles[r.status] || statusStyles.vacant;
+          return `
+            <div data-open-room="${r.num}" class="glass hover:border-amber-400/50 rounded-2xl p-4 space-y-2.5 cursor-pointer transition">
+              <div class="flex items-center justify-between">
+                <span class="font-serif text-lg font-bold text-white">Oda ${r.num}</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${st.cls}">${st.badge}</span>
+              </div>
+              <div class="text-[11px] text-gray-400">${r.type} • ₺${r.rate.toLocaleString('tr-TR')}/gece</div>
+              <div class="text-xs font-semibold text-gray-100 truncate">${r.guest}</div>
+              <div class="flex items-center justify-between pt-2 border-t border-white/10 text-[11px]">
+                <span class="text-gray-400">${r.channel}</span>
+                <span class="font-bold text-amber-300">Bahçe Hesabı: ₺${r.folio}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // 7 Günlük Timeline
+        const cellBadges = {
+          occ: '<span class="block py-1 rounded bg-emerald-500/25 text-emerald-300 font-semibold">Dolu</span>',
+          res: '<span class="block py-1 rounded bg-amber-500/25 text-amber-300 font-semibold">Rezerve</span>',
+          out: '<span class="block py-1 rounded bg-orange-500/25 text-orange-300 font-semibold">Çıkış</span>',
+          clean: '<span class="block py-1 rounded bg-purple-500/25 text-purple-300 font-semibold">Temizlik</span>',
+          free: '<span class="block py-1 rounded bg-white/5 text-gray-500">Boş</span>'
+        };
+
+        document.getElementById('pmsTimelineBody').innerHTML = state.rooms.map(r => `
+          <tr class="hover:bg-white/5 cursor-pointer" data-open-room="${r.num}">
+            <td class="py-2 px-3 font-bold text-white">Oda ${r.num} <span class="block text-[10px] font-normal text-gray-400">${r.guest}</span></td>
+            ${r.timeline.map(code => `<td class="py-1.5 px-1.5 text-center">${cellBadges[code] || cellBadges.free}</td>`).join('')}
+          </tr>
+        `).join('');
+      }
+
+      function openRoomModal(roomNum) {
+        const room = state.rooms.find(r => r.num === roomNum);
+        if (!room) return;
+        state.selectedModalRoom = roomNum;
+
+        document.getElementById('modalRoomHeading').textContent = `Oda ${room.num} — ${room.guest}`;
+        document.getElementById('modalRoomSub').textContent = `${room.type} • Kanal: ${room.channel}`;
+        document.getElementById('modalRoomBody').innerHTML = `
+          <div class="p-3 rounded-xl bg-black/50 border border-white/10 space-y-1">
+            <div>Tarih / Durum: <strong class="text-white">${room.dates}</strong></div>
+            <div>Gecelik Ücret: <strong class="text-emerald-400">₺${room.rate.toLocaleString('tr-TR')}</strong></div>
+            <div>Arka Bahçe Oda Hesabı: <strong class="text-amber-300">₺${room.folio.toLocaleString('tr-TR')}</strong></div>
+          </div>
+        `;
+
+        document.getElementById('modalRoomActions').innerHTML = `
+          <button type="button" data-room-action="checkin" class="py-2.5 px-3 rounded-xl bg-emerald-500 text-black font-bold text-xs cursor-pointer">✅ Check-in Yap</button>
+          <button type="button" data-room-action="checkout" class="py-2.5 px-3 rounded-xl bg-amber-500 text-black font-bold text-xs cursor-pointer">🧾 Check-out & Temizliğe At</button>
+          <button type="button" data-room-action="vacant" class="py-2.5 px-3 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-400/30 font-bold text-xs cursor-pointer">⚪ Boş & Temiz İşaretle</button>
+          <button type="button" data-room-action="clear_folio" class="py-2.5 px-3 rounded-xl bg-white/10 text-white font-bold text-xs cursor-pointer">💳 Bahçe Hesabını Kapat (₺0)</button>
+        `;
+
+        const modal = document.getElementById('pmsRoomModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function syncUnitDropdown() {
+        const sel = document.getElementById('menuUnitSelect');
+        if (!sel) return;
+        let opts = '';
+        if (state.deliveryMode === 'garden') {
+          for (let i = 1; i <= 12; i++) {
+            const num = String(i).padStart(2, '0');
+            const label = `Bahçe Masa ${num}`;
+            opts += `<option value="${label}" ${state.activeUnit === label ? 'selected' : ''}>${label}</option>`;
+          }
+        } else {
+          state.rooms.forEach(r => {
+            const label = `Oda ${r.num} (Moda Suites)`;
+            opts += `<option value="${label}" ${state.activeUnit === label ? 'selected' : ''}>${label}</option>`;
+          });
+        }
+        sel.innerHTML = opts;
+        state.activeUnit = sel.value;
+        document.getElementById('currentUnitLabel').textContent = state.activeUnit;
+        document.getElementById('checkoutUnitTitle').textContent = state.activeUnit;
+      }
+
+      function renderMenu() {
+        const cats = ['Tümü', 'Serpme & Kahvaltı', 'Ana Yemek & Taş Fırın', '3. Nesil Kahve & İçecek', 'Tatlı & Lounge'];
+        document.getElementById('menuCategoryTabs').innerHTML = cats.map(c => `
+          <button type="button" data-mcat="${c}" class="mcat-btn px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer ${
+            state.selectedCategory === c ? 'bg-emerald-500 text-black' : 'bg-white/5 text-gray-300 border border-white/10'
+          }">${c}</button>
+        `).join('');
+
+        const isHotel = ROLES[state.currentRole].isHotelGuest || state.deliveryMode === 'room';
+        const items = state.selectedCategory === 'Tümü' ? MENU_DATA : MENU_DATA.filter(i => i.cat === state.selectedCategory);
+
+        document.getElementById('menuItemsGrid').innerHTML = items.map(item => {
+          const finalPrice = isHotel ? Math.round(item.price * 0.9) : item.price;
+          return `
+            <div class="glass rounded-2xl p-4 flex flex-col justify-between space-y-3">
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 font-bold">${item.tag}</span>
+                  <span class="text-[11px] text-gray-400">${item.cat}</span>
+                </div>
+                <h4 class="font-serif text-base font-bold text-white">${item.name}</h4>
+                <p class="text-xs text-gray-400 leading-relaxed">${item.desc}</p>
+              </div>
+              <div class="pt-2 border-t border-white/10 flex items-center justify-between">
+                <div>
+                  ${isHotel ? `<span class="text-xs line-through text-gray-500 mr-1.5">₺${item.price}</span>` : ''}
+                  <span class="font-bold text-base text-emerald-400">₺${finalPrice}</span>
+                </div>
+                <button type="button" data-add-item="${item.id}" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs cursor-pointer">
+                  + Sepete Ekle
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        updateCartSummaryBadges();
+      }
+
+      function updateCartSummaryBadges() {
+        const isHotel = ROLES[state.currentRole].isHotelGuest || state.deliveryMode === 'room';
+        const count = state.cart.reduce((s, i) => s + i.qty, 0);
+        const rawTotal = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
+        const netTotal = isHotel ? Math.round(rawTotal * 0.9) : rawTotal;
+
+        document.getElementById('headerCartBadge').textContent = count;
+        document.getElementById('menuCartSummaryText').textContent = `${count} Ürün • ₺${netTotal.toLocaleString('tr-TR')}`;
+      }
+
+      function renderKds() {
+        document.getElementById('kdsOrdersGrid').innerHTML = state.kdsOrders.map((ord, idx) => {
+          const isReady = ord.stage === 'Bahçeden Çıktı / Teslim Edildi';
+          return `
+            <div class="glass-gold rounded-2xl p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-xs font-bold text-amber-300">${ord.id} • ${ord.time}</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                  isReady ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'
+                }">${ord.stage}</span>
+              </div>
+              <div class="font-serif text-lg font-bold text-white">${ord.unit}</div>
+              <p class="text-xs text-gray-300">${ord.items}</p>
+              <div class="pt-2 border-t border-white/10 flex gap-2">
+                <button type="button" data-kds-stage="${idx}" data-next-stage="Hazırlanıyor" class="flex-1 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold cursor-pointer">
+                  🔥 Hazırlanıyor
+                </button>
+                <button type="button" data-kds-stage="${idx}" data-next-stage="Bahçeden Çıktı / Teslim Edildi" class="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold cursor-pointer">
+                  ✅ Bahçeden Çıktı
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderCheckout() {
+        const isHotel = ROLES[state.currentRole].isHotelGuest || state.deliveryMode === 'room';
+        document.getElementById('checkoutItemsList').innerHTML = state.cart.map((item, idx) => `
+          <div class="p-3 rounded-xl bg-black/45 border border-white/10 flex items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2.5">
+              ${state.splitMode === 'items' ? `<input type="checkbox" data-check-cart="${idx}" ${item.checked ? 'checked' : ''} class="w-4 h-4 accent-emerald-500 cursor-pointer" />` : ''}
+              <div>
+                <div class="font-bold text-white">${item.name}</div>
+                <div class="text-gray-400">₺${item.price} x ${item.qty}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-qty-cart="${idx}" data-delta="-1" class="w-7 h-7 rounded-lg bg-white/10 font-bold cursor-pointer">-</button>
+              <span class="w-5 text-center font-bold">${item.qty}</span>
+              <button type="button" data-qty-cart="${idx}" data-delta="1" class="w-7 h-7 rounded-lg bg-white/10 font-bold cursor-pointer">+</button>
+            </div>
+          </div>
+        `).join('');
+
+        let baseSum = 0;
+        if (state.splitMode === 'items') {
+          baseSum = state.cart.filter(i => i.checked).reduce((s, i) => s + i.price * i.qty, 0);
+        } else {
+          baseSum = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
+        }
+
+        const discount = isHotel ? Math.round(baseSum * 0.1) : 0;
+        const afterDisc = baseSum - discount;
+        const tipAmt = Math.round(afterDisc * (state.tipPercent / 100));
+        let payable = afterDisc + tipAmt;
+        if (state.splitMode === 'equal') {
+          payable = Math.ceil(payable / state.splitPeople);
+        }
+
+        document.getElementById('paySubtotal').textContent = `₺${baseSum.toLocaleString('tr-TR')}`;
+        const discRow = document.getElementById('payDiscountRow');
+        if (isHotel) {
+          discRow.classList.remove('hidden');
+          document.getElementById('payDiscountAmt').textContent = `-₺${discount.toLocaleString('tr-TR')}`;
+        } else {
+          discRow.classList.add('hidden');
+        }
+        document.getElementById('payFinalAmount').textContent = `₺${payable.toLocaleString('tr-TR')}`;
+      }
+
+      function renderReviews() {
+        const list = REVIEWS[state.reviewLang] || REVIEWS.tr;
+        document.getElementById('reviewTemplatesBox').innerHTML = list.map((txt, idx) => `
+          <div class="p-3 rounded-xl bg-black/50 border border-white/10 flex items-start justify-between gap-3 text-xs">
+            <p class="text-gray-200 leading-relaxed">"${txt}"</p>
+            <button type="button" data-copy-rev="${idx}" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-amber-300 font-bold shrink-0 cursor-pointer">
+              Kopyala
+            </button>
+          </div>
+        `).join('');
+      }
+
+      function renderHousekeeping() {
+        const dirtyRooms = state.rooms.filter(r => r.status === 'cleaning');
+        document.getElementById('hkSummaryPill').textContent = `Temizlik Bekleyen: ${dirtyRooms.length} Oda`;
+
+        document.getElementById('hkRoomSelectorGrid').innerHTML = state.rooms.map(r => {
+          const isDirty = r.status === 'cleaning';
+          const isSel = r.num === state.selectedHkRoom;
+          return `
+            <button type="button" data-hk-room="${r.num}" class="p-3 rounded-2xl text-left border transition cursor-pointer ${
+              isSel ? 'border-amber-400 bg-amber-500/15' : 'border-white/10 glass'
+            }">
+              <div class="font-serif font-bold text-white">Oda ${r.num}</div>
+              <div class="text-[11px] mt-1 font-semibold ${isDirty ? 'text-purple-300' : 'text-emerald-400'}">
+                ${isDirty ? '🧹 Temizlik Bekliyor' : '✅ Temiz & Hazır'}
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        const activeRoom = state.rooms.find(r => r.num === state.selectedHkRoom) || state.rooms[0];
+        const checkLabels = [
+          '1. Nevresim, Yastık & Havlu Takımı Yenilendi',
+          '2. Banyo Dezenfeksiyonu & Buklet Malzemeleri Tamam',
+          '3. Klima, Smart TV & Fiber Wi-Fi Test Edildi',
+          '4. Arka Bahçe Oda QR Standı & İkram Lokumu Yerleştirildi'
+        ];
+
+        document.getElementById('hkChecklistCard').innerHTML = `
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="font-serif text-xl font-bold text-white">Oda ${activeRoom.num} — Kalite Kontrol Listesi</h3>
+              <p class="text-xs text-gray-400">${activeRoom.type} • Durum: ${activeRoom.guest}</p>
+            </div>
+          </div>
+          <div class="space-y-2.5">
+            ${checkLabels.map((lbl, i) => `
+              <label class="flex items-center gap-3 p-3 rounded-xl bg-black/45 border border-white/10 text-xs text-gray-200 cursor-pointer">
+                <input type="checkbox" data-hk-check="${i}" ${activeRoom.cleanChecks[i] ? 'checked' : ''} class="w-4 h-4 accent-emerald-500" />
+                <span>${lbl}</span>
+              </label>
+            `).join('')}
+          </div>
+          <button type="button" id="approveHkRoomBtn" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs cursor-pointer">
+            ✅ Odayı %100 Onayla & Resepsiyon PMS'de Boş/Temiz Yap
+          </button>
+        `;
+      }
+
+      function renderQrStudio() {
+        const type = document.getElementById('qrGeneratorType').value;
+        const unitSel = document.getElementById('qrGeneratorUnit');
+        let opts = '';
+        if (type === 'table') {
+          for (let i = 1; i <= 12; i++) {
+            const n = String(i).padStart(2, '0');
+            opts += `<option value="Masa ${n}">Bahçe Masa ${n}</option>`;
+          }
+        } else if (type === 'room') {
+          state.rooms.forEach(r => {
+            opts += `<option value="Oda ${r.num}">Moda Suites Oda ${r.num}</option>`;
+          });
+        } else if (type === 'wifi') {
+          opts = `<option value="ModaSuites_5G">ModaSuites_5G (Şifre: MODA2026VIP)</option>`;
+        } else {
+          opts = `<option value="Google Yorum">Arka Bahçe & Moda Suites Google Yorum</option>`;
+        }
+        if (!unitSel.dataset.lastType || unitSel.dataset.lastType !== type) {
+          unitSel.innerHTML = opts;
+          unitSel.dataset.lastType = type;
+        }
+        updateQrStudioPreview();
+      }
+
+      function updateQrStudioPreview() {
+        const type = document.getElementById('qrGeneratorType').value;
+        const unit = document.getElementById('qrGeneratorUnit').value;
+        let url = 'https://arkabahce.com/?masa=01';
+        let title = `${unit} — Dijital Menü & Ödeme`;
+        if (type === 'table') {
+          const num = unit.replace(/\D/g, '') || '01';
+          url = `https://arkabahce.com/?masa=${num}`;
+        } else if (type === 'room') {
+          const num = unit.replace(/\D/g, '') || '105';
+          url = `https://arkabahce.com/?oda=${num}&token=VIP${num}`;
+          title = `${unit} — Oda Servisi & Konsiyerj`;
+        } else if (type === 'wifi') {
+          url = 'WIFI:T:WPA;S:ModaSuites_5G;P:MODA2026VIP;;';
+          title = 'Tek Tıkla Ücretsiz Fiber Wi-Fi';
+        } else {
+          url = 'https://www.google.com/maps/place//data=!4m2!3m1!19sChIJF86CM164yhQRgbvcN5BD8tY';
+          title = 'Google Yorum Yap & Kahve Kazan';
+        }
+        document.getElementById('studioQrTitle').textContent = title;
+        document.getElementById('studioQrUrl').textContent = url;
+        document.getElementById('studioQrSvgPreview').innerHTML = buildQrSvg(url, 'AB');
+      }
+
+      function renderPatronPanel() {
+        document.getElementById('patronCamerasGrid').innerHTML = state.cameras.map(cam => `
+          <div class="glass rounded-2xl p-4 space-y-2.5 border border-white/10">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-mono font-bold text-rose-400 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-rose-500 live-dot"></span> REC • ${cam.id}
+              </span>
+              <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[11px]">${cam.motion}</span>
+            </div>
+            <div class="h-28 rounded-xl bg-gradient-to-br from-[#0c1b15] to-[#050807] border border-white/10 flex flex-col items-center justify-center p-3 text-center">
+              <div class="font-bold text-xs text-white">${cam.name}</div>
+              <div class="font-mono text-[10px] text-gray-400 mt-1 break-all">${cam.ip}</div>
+            </div>
+            <button type="button" data-edit-cam="${cam.id}" class="w-full py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-amber-300 text-xs font-semibold cursor-pointer">
+              ⚙️ Kamera IP / RTSP Gir
+            </button>
+          </div>
+        `).join('');
+
+        const links = [
+          { role: 'kitchen', title: '👨‍🍳 Mutfak Sipariş Ekranı', url: 'arkabahce.com/?portal=mutfak' },
+          { role: 'reception', title: '🏨 Resepsiyon & Rezervasyon', url: 'arkabahce.com/?portal=resepsiyon' },
+          { role: 'housekeeping', title: '🧹 Temizlikçi Oda Kontrolü', url: 'arkabahce.com/?portal=temizlik' },
+          { role: 'guest_room', title: '📱 Oda İçi Akıllı Tablet', url: 'arkabahce.com/?tablet=105' }
+        ];
+        document.getElementById('departmentLinksBox').innerHTML = links.map(l => `
+          <div class="p-3 rounded-xl bg-black/45 border border-white/10 flex items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-white">${l.title}</div>
+              <div class="font-mono text-[11px] text-emerald-400">${l.url}</div>
+            </div>
+            <button type="button" data-role="${l.role}" class="role-btn px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-bold text-xs cursor-pointer">
+              Aç →
+            </button>
+          </div>
+        `).join('');
+
+        document.getElementById('automationEventLogBox').innerHTML = state.logs.map(lg => `
+          <div class="p-2.5 rounded-xl bg-black/45 border border-white/10 flex items-start gap-2">
+            <span class="font-mono text-amber-300 font-bold shrink-0">${lg.time}</span>
+            <span class="text-gray-200">${lg.text}</span>
+          </div>
+        `).join('');
+      }
+
+      function renderTabletPanel() {
+        const sel = document.getElementById('tabletRoomSelect');
+        if (sel.options.length === 0) {
+          sel.innerHTML = state.rooms.map(r => `<option value="${r.num}">Oda ${r.num} (${r.guest})</option>`).join('');
+          sel.value = state.tabletRoom;
+        }
+        const room = state.rooms.find(r => r.num === state.tabletRoom) || state.rooms[4];
+        document.getElementById('tabletRoomTitle').textContent = `Oda ${room.num} — ${room.type}`;
+        document.getElementById('tabletTempVal').textContent = `${state.tabletTemp}°C`;
+      }
+
+      // 8. MERKEZİ EVENT DELEGATION (TÜM TIKLAMALAR TEK NOKTADAN GARANTİLİ ÇALIŞIR)
+      document.addEventListener('click', function (e) {
+        // Sekme geçiş butonları
+        const tabBtn = e.target.closest('[data-tab]');
+        if (tabBtn) {
+          switchTab(tabBtn.getAttribute('data-tab'));
+          return;
+        }
+
+        // Sayfa içi sekme atlama butonları
+        const jumpBtn = e.target.closest('[data-tab-jump]');
+        if (jumpBtn) {
+          switchTab(jumpBtn.getAttribute('data-tab-jump'));
+          return;
+        }
+
+        // Rol değiştirme butonları
+        const roleBtn = e.target.closest('[data-role]');
+        if (roleBtn) {
+          setRoleMode(roleBtn.getAttribute('data-role'));
+          showToast('Görünüm güncellendi: ' + ROLES[roleBtn.getAttribute('data-role')].label);
+          return;
+        }
+
+        // Modal kapatma
+        const closeModalBtn = e.target.closest('[data-close-modal]');
+        if (closeModalBtn) {
+          const m = document.getElementById(closeModalBtn.getAttribute('data-close-modal'));
+          if (m) {
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+          }
+          return;
+        }
+
+        // PMS Filtreleri
+        const pmsFilterBtn = e.target.closest('[data-pms-filter]');
+        if (pmsFilterBtn) {
+          state.pmsFilter = pmsFilterBtn.getAttribute('data-pms-filter');
+          document.querySelectorAll('.pms-filter-btn').forEach(b => {
+            b.className = b === pmsFilterBtn
+              ? 'pms-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 text-black cursor-pointer'
+              : 'pms-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-gray-300 border border-white/10 cursor-pointer';
+          });
+          renderPms();
+          return;
+        }
+
+        // PMS Oda kartı açma
+        const openRoomCard = e.target.closest('[data-open-room]');
+        if (openRoomCard) {
+          openRoomModal(openRoomCard.getAttribute('data-open-room'));
+          return;
+        }
+
+        // PMS Oda modal içi aksiyonlar
+        const roomActBtn = e.target.closest('[data-room-action]');
+        if (roomActBtn) {
+          const act = roomActBtn.getAttribute('data-room-action');
+          const room = state.rooms.find(r => r.num === state.selectedModalRoom);
+          if (room) {
+            if (act === 'checkin') {
+              room.status = 'occupied';
+              room.guest = 'Yeni Konuk (Check-in Yapıldı)';
+              room.dates = '28 Kas – 01 Ara';
+              addLog(`Oda ${room.num} için Check-in yapıldı ve dijital QR token aktif edildi.`);
+              showToast(`Oda ${room.num} Check-in tamamlandı!`);
+            } else if (act === 'checkout') {
+              room.status = 'cleaning';
+              room.guest = 'Temizlik Bekliyor (Çıkış Yapıldı)';
+              room.cleanChecks = [false, false, false, false];
+              addLog(`Oda ${room.num} Check-out yaptı → Kat Hizmetleri ekranına temizlik görevi ve misafire Google Yorum linki gönderildi.`);
+              showToast(`Oda ${room.num} Check-out yapıldı, temizlik listesine aktarıldı!`);
+            } else if (act === 'vacant') {
+              room.status = 'vacant';
+              room.guest = 'Müsait Oda';
+              room.dates = 'Boş & Temiz';
+              showToast(`Oda ${room.num} Boş & Temiz olarak işaretlendi.`);
+            } else if (act === 'clear_folio') {
+              room.folio = 0;
+              showToast(`Oda ${room.num} Arka Bahçe oda hesabı kapatıldı.`);
+            }
+            document.getElementById('pmsRoomModal').classList.add('hidden');
+            document.getElementById('pmsRoomModal').classList.remove('flex');
+            renderPms();
+            renderHousekeeping();
+          }
+          return;
+        }
+
+        // Menü kategori seçimi
+        const mcatBtn = e.target.closest('[data-mcat]');
+        if (mcatBtn) {
+          state.selectedCategory = mcatBtn.getAttribute('data-mcat');
+          renderMenu();
+          return;
+        }
+
+        // Sepete ürün ekleme
+        const addItemBtn = e.target.closest('[data-add-item]');
+        if (addItemBtn) {
+          const item = MENU_DATA.find(m => m.id === addItemBtn.getAttribute('data-add-item'));
+          if (item) {
+            const existing = state.cart.find(c => c.name === item.name);
+            if (existing) existing.qty += 1;
+            else state.cart.push({ uid: 'c' + Date.now(), name: item.name, price: item.price, qty: 1, checked: true });
+            updateCartSummaryBadges();
+            renderCheckout();
+            showToast(`"${item.name}" adisyona eklendi!`);
+          }
+          return;
+        }
+
+        // KDS Aşama Güncelleme
+        const kdsStageBtn = e.target.closest('[data-kds-stage]');
+        if (kdsStageBtn) {
+          const idx = parseInt(kdsStageBtn.getAttribute('data-kds-stage'), 10);
+          const nextStage = kdsStageBtn.getAttribute('data-next-stage');
+          if (state.kdsOrders[idx]) {
+            state.kdsOrders[idx].stage = nextStage;
+            renderKds();
+            addLog(`Mutfak KDS: ${state.kdsOrders[idx].id} (${state.kdsOrders[idx].unit}) -> "${nextStage}"`);
+            showToast(`Sipariş durumu güncellendi: ${nextStage}`);
+          }
+          return;
+        }
+
+        // Sepet adet +/-
+        const qtyBtn = e.target.closest('[data-qty-cart]');
+        if (qtyBtn) {
+          const idx = parseInt(qtyBtn.getAttribute('data-qty-cart'), 10);
+          const delta = parseInt(qtyBtn.getAttribute('data-delta'), 10);
+          if (state.cart[idx]) {
+            state.cart[idx].qty += delta;
+            if (state.cart[idx].qty <= 0) state.cart.splice(idx, 1);
+            updateCartSummaryBadges();
+            renderCheckout();
+          }
+          return;
+        }
+
+        // Hesap bölüşme butonları
+        const splitBtn = e.target.closest('[data-split]');
+        if (splitBtn) {
+          state.splitMode = splitBtn.getAttribute('data-split');
+          document.querySelectorAll('.split-btn').forEach(b => {
+            b.className = b === splitBtn
+              ? 'split-btn py-2 px-3 rounded-xl text-xs font-bold bg-emerald-500 text-black cursor-pointer'
+              : 'split-btn py-2 px-3 rounded-xl text-xs font-semibold bg-white/5 text-gray-300 border border-white/10 cursor-pointer';
+          });
+          document.getElementById('equalSplitBox').classList.toggle('hidden', state.splitMode !== 'equal');
+          renderCheckout();
+          return;
+        }
+
+        // Bahşiş butonları
+        const tipBtn = e.target.closest('[data-tip]');
+        if (tipBtn) {
+          state.tipPercent = parseInt(tipBtn.getAttribute('data-tip'), 10);
+          document.querySelectorAll('.tip-btn').forEach(b => {
+            b.className = b === tipBtn
+              ? 'tip-btn px-2 py-1 rounded bg-emerald-500 text-black font-bold cursor-pointer'
+              : 'tip-btn px-2 py-1 rounded bg-white/10 text-gray-300 cursor-pointer';
+          });
+          renderCheckout();
+          return;
+        }
+
+        // Yıldız puanlama
+        const starBtn = e.target.closest('[data-star]');
+        if (starBtn) {
+          const score = parseInt(starBtn.getAttribute('data-star'), 10);
+          document.querySelectorAll('.star-btn').forEach(b => {
+            const s = parseInt(b.getAttribute('data-star'), 10);
+            b.className = s <= score
+              ? 'star-btn w-12 h-12 rounded-2xl bg-amber-500 text-black font-bold border border-amber-300 text-xl cursor-pointer'
+              : 'star-btn w-12 h-12 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/15 text-xl cursor-pointer';
+          });
+          document.getElementById('positiveReviewFlow').classList.toggle('hidden', score < 4);
+          document.getElementById('negativeReviewFlow').classList.toggle('hidden', score >= 4);
+          return;
+        }
+
+        // Yorum dili
+        const rlangBtn = e.target.closest('[data-rlang]');
+        if (rlangBtn) {
+          state.reviewLang = rlangBtn.getAttribute('data-rlang');
+          document.querySelectorAll('.rlang-btn').forEach(b => {
+            b.className = b === rlangBtn
+              ? 'rlang-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500 text-black cursor-pointer'
+              : 'rlang-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/10 text-gray-300 cursor-pointer';
+          });
+          renderReviews();
+          return;
+        }
+
+        // Yorum kopyala
+        const copyRevBtn = e.target.closest('[data-copy-rev]');
+        if (copyRevBtn) {
+          const idx = parseInt(copyRevBtn.getAttribute('data-copy-rev'), 10);
+          const txt = (REVIEWS[state.reviewLang] || REVIEWS.tr)[idx];
+          copyText(txt, 'Yorum şablonu panoya kopyalandı! Google sayfasına yapıştırabilirsiniz.');
+          return;
+        }
+
+        // Temizlikçi oda seçimi
+        const hkRoomBtn = e.target.closest('[data-hk-room]');
+        if (hkRoomBtn) {
+          state.selectedHkRoom = hkRoomBtn.getAttribute('data-hk-room');
+          renderHousekeeping();
+          return;
+        }
+
+        // Kamera IP düzenleme modalı açma
+        const editCamBtn = e.target.closest('[data-edit-cam]');
+        if (editCamBtn) {
+          const camId = editCamBtn.getAttribute('data-edit-cam');
+          const cam = state.cameras.find(c => c.id === camId);
+          if (cam) {
+            state.selectedCamId = camId;
+            document.getElementById('camModalTitle').textContent = `${cam.id} — ${cam.name}`;
+            document.getElementById('camIpInput').value = cam.ip;
+            const modal = document.getElementById('cameraIpModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+          }
+          return;
+        }
+      });
+
+      // Checkbox & Form Olayları
+      document.addEventListener('change', function (e) {
+        if (e.target.matches('[data-check-cart]')) {
+          const idx = parseInt(e.target.getAttribute('data-check-cart'), 10);
+          if (state.cart[idx]) {
+            state.cart[idx].checked = e.target.checked;
+            renderCheckout();
+          }
+        }
+        if (e.target.matches('[data-hk-check]')) {
+          const idx = parseInt(e.target.getAttribute('data-hk-check'), 10);
+          const room = state.rooms.find(r => r.num === state.selectedHkRoom);
+          if (room) room.cleanChecks[idx] = e.target.checked;
+        }
+      });
+
+      // Özel Buton & Form Bağlantıları
+      document.getElementById('gardenBookingForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        renderVipPass();
+        addLog('Yeni Arka Bahçe rezervasyonu oluşturuldu: ' + document.getElementById('resName').value);
+        showToast('✨ Dijital VIP Rezervasyon Kartınız hazır!');
+      });
+
+      document.getElementById('copyVipPassBtn').addEventListener('click', function () {
+        const info = `${document.getElementById('vipPassCode').textContent} | ${document.getElementById('vipPassName').textContent} | ${document.getElementById('vipPassZone').textContent}`;
+        copyText(info, 'VIP Rezervasyon Kartı kopyalandı!');
+      });
+
+      document.getElementById('openNewBookingModalBtn').addEventListener('click', function () {
+        document.getElementById('newBookingRoomNum').innerHTML = state.rooms.map(r => `<option value="${r.num}">Oda ${r.num} (${r.type})</option>`).join('');
+        const modal = document.getElementById('newBookingModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+
+      document.getElementById('newPmsBookingForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const num = document.getElementById('newBookingRoomNum').value;
+        const guest = document.getElementById('newBookingGuest').value.trim();
+        const channel = document.getElementById('newBookingChannel').value;
+        const rate = parseInt(document.getElementById('newBookingRate').value, 10) || 3500;
+        const room = state.rooms.find(r => r.num === num);
+        if (room) {
+          room.status = 'occupied';
+          room.guest = guest;
+          room.channel = channel;
+          room.rate = rate;
+          room.dates = '28 Kas – 01 Ara';
+          room.timeline = ['occ', 'occ', 'occ', 'out', 'free', 'free', 'free'];
+        }
+        document.getElementById('newBookingModal').classList.add('hidden');
+        document.getElementById('newBookingModal').classList.remove('flex');
+        renderPms();
+        addLog(`Yeni otel rezervasyonu: Oda ${num} (${guest}) Check-in yapıldı.`);
+        showToast(`✅ Oda ${num} rezervasyonu kaydedildi!`);
+      });
+
+      document.getElementById('modeGardenBtn').addEventListener('click', function () {
+        state.deliveryMode = 'garden';
+        this.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-black cursor-pointer';
+        document.getElementById('modeRoomBtn').className = 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/5 text-gray-300 border border-white/10 cursor-pointer';
+        syncUnitDropdown();
+        renderMenu();
+      });
+
+      document.getElementById('modeRoomBtn').addEventListener('click', function () {
+        state.deliveryMode = 'room';
+        this.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 text-black cursor-pointer';
+        document.getElementById('modeGardenBtn').className = 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/5 text-gray-300 border border-white/10 cursor-pointer';
+        syncUnitDropdown();
+        renderMenu();
+      });
+
+      document.getElementById('menuUnitSelect').addEventListener('change', function () {
+        state.activeUnit = this.value;
+        document.getElementById('currentUnitLabel').textContent = state.activeUnit;
+        document.getElementById('checkoutUnitTitle').textContent = state.activeUnit;
+      });
+
+      document.getElementById('sendOrderToKdsBtn').addEventListener('click', function () {
+        if (state.cart.length === 0) {
+          showToast('Sepetiniz boş! Önce ürün ekleyin.');
+          return;
+        }
+        const summary = state.cart.map(c => `${c.qty}x ${c.name}`).join(', ');
+        const newId = '#AB-' + Math.floor(404 + Math.random() * 590);
+        state.kdsOrders.unshift({
+          id: newId,
+          unit: state.activeUnit,
+          items: summary,
+          stage: 'Yeni Sipariş',
+          time: 'Şimdi'
+        });
+        renderKds();
+        addLog(`Mutfak KDS'ye yeni sipariş düştü: ${newId} (${state.activeUnit})`);
+        showToast(`👨‍🍳 Sipariş (${newId}) Mutfak ekranına iletildi!`);
+      });
+
+      document.getElementById('decSplitPeople').addEventListener('click', function () {
+        if (state.splitPeople > 2) state.splitPeople--;
+        document.getElementById('splitPeopleCount').textContent = state.splitPeople + ' Kişi';
+        renderCheckout();
+      });
+
+      document.getElementById('incSplitPeople').addEventListener('click', function () {
+        if (state.splitPeople < 12) state.splitPeople++;
+        document.getElementById('splitPeopleCount').textContent = state.splitPeople + ' Kişi';
+        renderCheckout();
+      });
+
+      document.getElementById('completePaymentBtn').addEventListener('click', function () {
+        const method = document.getElementById('paymentMethodSelect').value;
+        const amountStr = document.getElementById('payFinalAmount').textContent;
+        const numVal = parseInt(amountStr.replace(/\D/g, ''), 10) || 0;
+
+        if (method === 'room_folio') {
+          const roomMatch = state.activeUnit.match(/Oda (\d+)/);
+          const roomNum = roomMatch ? roomMatch[1] : '105';
+          const room = state.rooms.find(r => r.num === roomNum);
+          if (room) room.folio += numVal;
+          renderPms();
+          addLog(`Oda ${roomNum} hesabına ₺${numVal} Arka Bahçe adisyonu yansıtıldı.`);
+        }
+
+        const receiptBox = document.getElementById('paymentReceiptBox');
+        receiptBox.classList.remove('hidden');
+        document.getElementById('receiptDetailsText').textContent = `İşlem: #PAY-${Math.floor(1000 + Math.random() * 8999)} • Tutar: ${amountStr} (${state.activeUnit})`;
+        showToast('✅ Ödeme onaylandı ve ilgili hesaba işlendi!');
+      });
+
+      document.getElementById('sendPrivateFeedbackBtn').addEventListener('click', function () {
+        const txt = document.getElementById('privateFeedbackText').value.trim();
+        if (!txt) {
+          showToast('Lütfen mesajınızı yazın.');
+          return;
+        }
+        addLog('⚠️ Misafir Telafi Bildirimi (Patron Özel): ' + txt);
+        document.getElementById('privateFeedbackText').value = '';
+        showToast('📩 Mesajınız doğrudan Patron / İşletme Müdürüne iletildi.');
+      });
+
+      document.body.addEventListener('click', function (e) {
+        if (e.target && e.target.id === 'approveHkRoomBtn') {
+          const room = state.rooms.find(r => r.num === state.selectedHkRoom);
+          if (room) {
+            room.cleanChecks = [true, true, true, true];
+            room.status = 'vacant';
+            room.guest = 'Müsait Oda';
+            room.dates = 'Boş & Temiz';
+            renderHousekeeping();
+            renderPms();
+            addLog(`🧹 Oda ${room.num} temizlik kontrolü tamamlandı → PMS ekranında Boş & Temiz yapıldı.`);
+            showToast(`✅ Oda ${room.num} onaylandı ve resepsiyonda Boş/Temiz olarak güncellendi!`);
+          }
+        }
+      });
+
+      document.getElementById('qrGeneratorType').addEventListener('change', renderQrStudio);
+      document.getElementById('qrGeneratorUnit').addEventListener('change', updateQrStudioPreview);
+
+      document.getElementById('downloadQrSvgBtn').addEventListener('click', function () {
+        const svgMarkup = document.getElementById('studioQrSvgPreview').innerHTML;
+        const blob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'ArkaBahce-QR-' + document.getElementById('qrGeneratorUnit').value.replace(/\s+/g, '-') + '.svg';
+        link.click();
+        showToast('⬇️ Baskıya hazır .SVG QR kodu indirildi!');
+      });
+
+      document.getElementById('copyInstaBioBtn').addEventListener('click', function () {
+        copyText(document.getElementById('instaBioText').textContent, 'Instagram biyografisi kopyalandı!');
+      });
+
+      document.getElementById('copyReelsHookBtn').addEventListener('click', function () {
+        copyText(document.getElementById('reelsHookText').textContent, 'Reels senaryo kancaları kopyalandı!');
+      });
+
+      document.getElementById('addCoworkingPassBtn').addEventListener('click', function () {
+        state.cart.push({ uid: 'cw' + Date.now(), name: 'Günlük Avlu Coworking Pass (Sınırsız Kahve)', price: 350, qty: 1, checked: true });
+        updateCartSummaryBadges();
+        renderCheckout();
+        showToast('💻 Günlük Coworking Pass adisyona eklendi!');
+      });
+
+      document.getElementById('addHotelUpsellBtn').addEventListener('click', function () {
+        state.cart.push({ uid: 'up' + Date.now(), name: 'Late Check-out (14:00) + Ege Serpme Kahvaltı', price: 950, qty: 1, checked: true });
+        updateCartSummaryBadges();
+        renderCheckout();
+        showToast('🥂 Otel Misafiri VIP Upsell paketi adisyona eklendi!');
+      });
+
+      document.getElementById('cameraIpForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const cam = state.cameras.find(c => c.id === state.selectedCamId);
+        if (cam) {
+          cam.ip = document.getElementById('camIpInput').value.trim();
+          renderPatronPanel();
+          addLog(`📹 ${cam.id} (${cam.name}) yeni IP/RTSP adresi kaydedildi.`);
+          showToast('💾 Kamera bağlantısı kaydedildi!');
+        }
+        document.getElementById('cameraIpModal').classList.add('hidden');
+        document.getElementById('cameraIpModal').classList.remove('flex');
+      });
+
+      document.getElementById('runFullAutoSimBtn').addEventListener('click', function () {
+        addLog('⚡ Tam Otomasyon Testi: Oda 102 Check-in -> Dijital Token Üretildi -> NFC Kapı Bildirimi Gönderildi -> QR Menü Aktif!');
+        showToast('⚡ Tam otomasyon zinciri başarıyla test edildi!');
+      });
+
+      document.getElementById('tabletRoomSelect').addEventListener('change', function () {
+        state.tabletRoom = this.value;
+        renderTabletPanel();
+      });
+
+      document.getElementById('tabletTempDown').addEventListener('click', function () {
+        if (state.tabletTemp > 18) state.tabletTemp--;
+        document.getElementById('tabletTempVal').textContent = state.tabletTemp + '°C';
+      });
+
+      document.getElementById('tabletTempUp').addEventListener('click', function () {
+        if (state.tabletTemp < 28) state.tabletTemp++;
+        document.getElementById('tabletTempVal').textContent = state.tabletTemp + '°C';
+      });
+
+      document.getElementById('tabletRequestCleanBtn').addEventListener('click', function () {
+        const room = state.rooms.find(r => r.num === state.tabletRoom);
+        if (room) {
+          room.status = 'cleaning';
+          renderHousekeeping();
+          renderPms();
+        }
+        addLog(`📱 Oda ${state.tabletRoom} tabletinden "Odamı Temizle" isteği gönderildi → Temizlikçi ekranına düştü.`);
+        showToast(`🧹 Oda ${state.tabletRoom} temizlik talebi kat hizmetlerine iletildi!`);
+      });
+
+      document.getElementById('tabletDndBtn').addEventListener('click', function () {
+        addLog(`⛔ Oda ${state.tabletRoom} "Rahatsız Etmeyin" moduna alındı.`);
+        showToast(`⛔ Oda ${state.tabletRoom} Rahatsız Etmeyin aktif.`);
+      });
+
+      document.getElementById('copyTabletWifiBtn').addEventListener('click', function () {
+        copyText(document.getElementById('tabletWifiPassText').textContent, 'Wi-Fi şifresi kopyalandı!');
+      });
+
+      document.getElementById('tabletCallReceptionBtn').addEventListener('click', function () {
+        addLog(`☎️ Oda ${state.tabletRoom} tabletinden Resepsiyona konsiyerj çağrısı geldi.`);
+        showToast('☎️ Talebiniz Resepsiyona iletildi!');
+      });
+
+      document.getElementById('simulateNfcTapBtn').addEventListener('click', function () {
+        const msg = `"Hoş geldiniz! Oda ${state.tabletRoom} kapı NFC girişiniz doğrulandı. Wi-Fi: ModaSuites_5G (Şifre: MODA2026VIP) | Arka Bahçe %10 indirimli oda servisi menünüz aktif!"`;
+        document.getElementById('nfcPushMessageText').textContent = msg;
+        addLog(`📡 NFC Kapı Okutuldu (Oda ${state.tabletRoom}) → Misafire otomatik Wi-Fi & Arka Bahçe menü linki gönderildi.`);
+        showToast('📡 NFC kapı girişi simüle edildi! Otomatik bildirim gönderildi.');
+      });
+
+      document.getElementById('openPinModalBtn').addEventListener('click', function () {
+        const modal = document.getElementById('staffPinModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+
+      document.getElementById('staffPinForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const pin = document.getElementById('staffPinInput').value.trim();
+        const pinMap = { '1999': 'patron', '1001': 'reception', '2002': 'housekeeping', '3003': 'kitchen' };
+        if (pinMap[pin]) {
+          setRoleMode(pinMap[pin]);
+          document.getElementById('staffPinModal').classList.add('hidden');
+          document.getElementById('staffPinModal').classList.remove('flex');
+          document.getElementById('staffPinInput').value = '';
+          showToast('🔐 Yetkili girişi başarılı!');
+        } else {
+          showToast('❌ Hatalı PIN! (Patron: 1999, Resepsiyon: 1001, Temizlik: 2002, Mutfak: 3003)');
+        }
+      });
+
+      // 9. İLK AÇILIŞ BAŞLATMA
+      renderVipPass();
+      renderPms();
+      syncUnitDropdown();
+      renderMenu();
+      renderKds();
+      renderCheckout();
+      renderReviews();
+      renderHousekeeping();
+      renderQrStudio();
+      renderPatronPanel();
+      renderTabletPanel();
+
+      // URL Parametresi Kontrolü (?portal=mutfak, ?masa=04, ?oda=105 vb.)
+      const params = new URLSearchParams(window.location.search);
+      const portal = params.get('portal');
+      if (portal === 'mutfak') setRoleMode('kitchen');
+      else if (portal === 'resepsiyon') setRoleMode('reception');
+      else if (portal === 'temizlik') setRoleMode('housekeeping');
+      else if (params.get('masa')) setRoleMode('guest_table');
+      else if (params.get('oda')) setRoleMode('guest_room');
+      else {
+        setRoleMode('patron');
+        switchTab('vitrin');
+      }
+    })();
+  </script>
+  <script>
+    (function () {
+      const SYNC_KEY = 'modasuite_sync_v1';
+      const ICAL_KEY = 'modasuite_ical_urls_v1';
+      const ROOM_META = [
+        { num: '1', type: '1+1 Deluxe Süit', rate: 4850 },
+        { num: '2', type: 'Bahçe & Dış Oturmalı Süit', rate: 4350 },
+        { num: '3', type: 'Standart Butik Oda', rate: 4350 },
+        { num: '4', type: 'Manzaralı Standart Süit', rate: 4350 },
+        { num: '5', type: '1+1 Deluxe Süit', rate: 4850 },
+        { num: '6', type: '1+1 Çift Yataklı Süit', rate: 4850 },
+        { num: '7', type: 'Manzaralı 1+1 Süit', rate: 4850 },
+        { num: '8', type: '1+1 Deluxe Süit', rate: 4850 },
+        { num: '9', type: 'Deluxe Stüdyo Süit', rate: 5250 },
+        { num: '10', type: 'Teras & Jakuzili Kral Süit', rate: 5250 }
+      ];
+
+      function addDaysStr(dateStr, d) {
+        const dt = new Date(dateStr + 'T12:00:00');
+        dt.setDate(dt.getDate() + Number(d || 1));
+        return dt.toISOString().slice(0, 10);
+      }
+
+      function getBookings() {
+        try {
+          const raw = localStorage.getItem(SYNC_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (_) {}
+        return [];
+      }
+
+      function saveBookings(list) {
+        localStorage.setItem(SYNC_KEY, JSON.stringify(list));
+        applyBookingsToPms(list);
+      }
+
+      function applyBookingsToPms(bookings) {
+        if (!window.state || !Array.isArray(bookings)) return;
+        const today = new Date().toISOString().slice(0, 10);
+        const days = Array.from({ length: 7 }, (_, i) => addDaysStr(today, i));
+
+        window.state.rooms = ROOM_META.map(rm => {
+          const roomBookings = bookings.filter(b => String(b.room) === String(rm.num));
+          const activeToday = roomBookings.find(b => b.checkIn <= today && (b.checkOut || addDaysStr(b.checkIn, b.nights || 1)) > today);
+          const timeline = days.map(day => {
+            const hit = roomBookings.find(b => b.checkIn <= day && (b.checkOut || addDaysStr(b.checkIn, b.nights || 1)) > day);
+            if (!hit) return 'free';
+            if (hit.checkIn === today) return 'res';
+            return 'occ';
+          });
+          let status = 'vacant';
+          if (activeToday) {
+            status = activeToday.checkIn === today ? 'checkin_today' : 'occupied';
+          }
+          return {
+            num: rm.num,
+            type: rm.type,
+            status,
+            guest: activeToday ? activeToday.guest : (roomBookings[0] ? `Sonraki: ${roomBookings[0].guest} (${roomBookings[0].checkIn})` : 'Müsait Oda'),
+            dates: activeToday ? `${activeToday.checkIn} – ${activeToday.checkOut}` : 'Boş & Temiz',
+            channel: activeToday ? activeToday.channel : 'Satışa Açık',
+            rate: (activeToday && activeToday.rate) ? activeToday.rate : rm.rate,
+            folio: 0,
+            cleanChecks: [true, true, true, true],
+            timeline
+          };
+        });
+        if (typeof window.renderPms === 'function') window.renderPms();
+      }
+
+      async function initSeed() {
+        let current = getBookings();
+        if (!current || current.length === 0) {
+          try {
+            const resp = await fetch('data/bookings-seed.json');
+            if (resp.ok) {
+              current = await resp.json();
+              saveBookings(current);
+              return;
+            }
+          } catch (_) {}
+        }
+        applyBookingsToPms(current);
+      }
+
+      // WhatsApp Akıllı Ayrıştırıcı
+      function parseWhatsAppText(txt) {
+        const lower = txt.toLowerCase();
+        let channel = 'WhatsApp';
+        if (/airbnb|aırbnb/.test(lower)) channel = 'Airbnb';
+        else if (/expedia|expeia/.test(lower)) channel = 'Expedia';
+        else if (/booking/.test(lower)) channel = 'Booking.com';
+
+        const phoneMatch = txt.match(/(\+?\d[\d\s\-]{8,14}\d)/);
+        const phone = phoneMatch ? phoneMatch[1].trim() : '';
+
+        const nightsMatch = txt.match(/(\d+)\s*gece/i);
+        const nights = nightsMatch ? parseInt(nightsMatch[1], 10) : 1;
+
+        const guestsMatch = txt.match(/(\d+)\s*ki[şs]i/i);
+        const guests = guestsMatch ? parseInt(guestsMatch[1], 10) : 2;
+
+        const priceMatch = txt.match(/(\d[\d.,]*)\s*(tl|₺)/i);
+        const rate = priceMatch ? parseInt(priceMatch[1].replace(/[.,]/g, ''), 10) : 4850;
+
+        const roomMatch = txt.match(/oda\s*#?(\d{1,2})/i);
+        let checkIn = new Date().toISOString().slice(0, 10);
+        const months = { ocak: '01', 'şubat': '02', subat: '02', mart: '03', nisan: '04', 'mayıs': '05', mayis: '05', haziran: '06', temmuz: '07', 'ağustos': '08', agustos: '08', 'eylül': '09', eylul: '09', ekim: '10', 'kasım': '11', kasim: '11', 'aralık': '12', aralik: '12' };
+        const trDate = txt.match(/(\d{1,2})\s+(ocak|şubat|subat|mart|nisan|mayıs|mayis|haziran|temmuz|ağustos|agustos|eylül|eylul|ekim|kasım|kasim|aralık|aralik)/i);
+        const isoDate = txt.match(/(\d{4}-\d{2}-\d{2})/);
+        if (isoDate) {
+          checkIn = isoDate[1];
+        } else if (trDate) {
+          const d = String(trDate[1]).padStart(2, '0');
+          const m = months[trDate[2].toLowerCase()] || '12';
+          const y = m === '01' ? '2027' : '2026';
+          checkIn = `${y}-${m}-${d}`;
+        }
+        const checkOut = addDaysStr(checkIn, nights);
+
+        const bookings = getBookings();
+        let room = roomMatch ? roomMatch[1] : null;
+        if (!room) {
+          const freeRoom = ROOM_META.find(rm => !bookings.some(b => String(b.room) === rm.num && b.checkIn < checkOut && (b.checkOut || addDaysStr(b.checkIn, 1)) > checkIn));
+          room = freeRoom ? freeRoom.num : '6';
+        }
+
+        const cleanName = txt.replace(/(\+?\d[\d\s\-]{8,14}\d)/g, '').replace(/\d+\s*(gece|kişi|kisi|tl|₺)/gi, '').replace(/oda\s*#?\d+/gi, '').trim().split(/\s+/).slice(0, 3).join(' ') || 'WhatsApp Misafiri';
+
+        return {
+          id: 'wa-' + Date.now(),
+          room,
+          guest: cleanName,
+          phone,
+          channel,
+          checkIn,
+          checkOut,
+          nights,
+          guests,
+          rate,
+          note: txt,
+          source: 'whatsapp'
+        };
+      }
+
+      // iCal (.ics) VEVENT Ayrıştırıcı
+      function parseIcsEvents(icsText, room, channel) {
+        const events = [];
+        const blocks = icsText.split('BEGIN:VEVENT').slice(1);
+        for (const blk of blocks) {
+          const dtStart = (blk.match(/DTSTART[^:]*:(\d{8})/) || [])[1];
+          const dtEnd = (blk.match(/DTEND[^:]*:(\d{8})/) || [])[1];
+          const summary = ((blk.match(/SUMMARY[^:]*:([^\r\n]+)/) || [])[1] || `${channel} Rezervasyon`).trim();
+          if (dtStart && dtEnd) {
+            const checkIn = `${dtStart.slice(0,4)}-${dtStart.slice(4,6)}-${dtStart.slice(6,8)}`;
+            const checkOut = `${dtEnd.slice(0,4)}-${dtEnd.slice(4,6)}-${dtEnd.slice(6,8)}`;
+            const nights = Math.max(1, Math.round((new Date(checkOut) - new Date(checkIn)) / 86400000));
+            events.push({
+              id: `ical-${channel}-${room}-${dtStart}`,
+              room: String(room),
+              guest: summary,
+              phone: '',
+              channel,
+              checkIn,
+              checkOut,
+              nights,
+              guests: 2,
+              rate: 0,
+              note: `${channel} iCal senkronu`,
+              source: 'ical'
+            });
+          }
+        }
+        return events;
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        initSeed();
+
+        window.addEventListener('storage', (e) => {
+          if (e.key === SYNC_KEY) applyBookingsToPms(getBookings());
+        });
+
+        const waBtn = document.getElementById('waParseBtn');
+        if (waBtn) {
+          waBtn.addEventListener('click', () => {
+            const input = document.getElementById('waRawInput');
+            const status = document.getElementById('waSyncStatus');
+            const text = (input?.value || '').trim();
+            if (!text) return;
+            const parsed = parseWhatsAppText(text);
+            const list = [parsed, ...getBookings()];
+            saveBookings(list);
+            input.value = '';
+            if (status) status.textContent = `✓ Oda ${parsed.room} (${parsed.checkIn} - ${parsed.checkOut}) kapatıldı ve web sitesiyle senkronize edildi!`;
+          });
+        }
+
+        const icalFile = document.getElementById('icalFileInput');
+        if (icalFile) {
+          icalFile.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const room = document.getElementById('icalRoomSelect').value;
+            const channel = document.getElementById('icalChannelSelect').value;
+            const reader = new FileReader();
+            reader.onload = () => {
+              const events = parseIcsEvents(String(reader.result || ''), room, channel);
+              const existing = getBookings().filter(b => !events.some(ev => ev.id === b.id));
+              saveBookings([...events, ...existing]);
+              document.getElementById('icalSyncMsg').textContent = `✓ ${events.length} adet ${channel} kaydı Oda ${room} takvimine işlendi ve web sitesinde kapatıldı.`;
+            };
+            reader.readAsText(file);
+          });
+        }
+
+        const icalBtn = document.getElementById('icalSyncBtn');
+        if (icalBtn) {
+          icalBtn.addEventListener('click', async () => {
+            const url = (document.getElementById('icalUrlInput')?.value || '').trim();
+            const room = document.getElementById('icalRoomSelect').value;
+            const channel = document.getElementById('icalChannelSelect').value;
+            const msg = document.getElementById('icalSyncMsg');
+            if (!url) {
+              msg.textContent = 'Lütfen geçerli bir iCal (.ics) linki girin veya .ics dosyası yükleyin.';
+              return;
+            }
+            const savedUrls = JSON.parse(localStorage.getItem(ICAL_KEY) || '{}');
+            savedUrls[`${room}-${channel}`] = url;
+            localStorage.setItem(ICAL_KEY, JSON.stringify(savedUrls));
+            msg.textContent = 'Takvim çekiliyor...';
+            try {
+              const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+              const resp = await fetch(proxyUrl);
+              if (!resp.ok) throw new Error('Takvim okunamadı');
+              const text = await resp.text();
+              const events = parseIcsEvents(text, room, channel);
+              const existing = getBookings().filter(b => !events.some(ev => ev.id === b.id));
+              saveBookings([...events, ...existing]);
+              msg.textContent = `✓ ${events.length} adet ${channel} rezervasyonu Oda ${room} için senkronize edildi!`;
+            } catch (err) {
+              msg.textContent = '⚠️ Link doğrudan çekilemedi (CORS). Takvim .ics dosyasını indirip "📁 .ics Dosyası Yükle" ile tek tıkla aktarabilirsiniz.';
+            }
+          });
+        }
+      });
+    })();
+  </script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const p = new URLSearchParams(window.location.search).get('portal');
+      const targetRole = (p === 'guest_room') ? 'guest_room' : 'guest_table';
+      if (typeof setRoleMode === 'function') setRoleMode(targetRole);
+    });
+  </script>
+</body>
+</html>
