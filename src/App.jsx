@@ -1113,9 +1113,9 @@ const ARKA_BAHCE_HIGHLIGHTS = [
     desc: 'Moda’nın gürültüsünden izole, yeşillikler içinde her gün 09:30 – 11:30 arası serpme/tabak kahvaltılar (ücretli) ve taze kavrulmuş nitelikli kahveler.',
   },
   {
-    title: 'Restoran Lezzetleri, Taş Fırın & Tatlılar',
+    title: 'Restoran Lezzetleri, Taş Fırın & İçecekler',
     time: '12:00 – 00:30',
-    desc: 'Ege & dünya mutfağından ana yemekler, taş fırın pideler, atıştırmalık tabaklar, el yapımı tatlılar ve imza içeceklerle bağımsız bir kafe-restoran deneyimi.',
+    desc: 'Ege & dünya mutfağından ana yemekler, taş fırın pideler, el yapımı tatlılar, sıcak-soğuk kahveler ve akşam saatlerinde tesis içi servis kapsamında sunulan seçkin içecek alternatifleriyle bağımsız bir kafe-restoran deneyimi.',
   },
   {
     title: 'Otel Misafiri Olmadan da Herkese Açık',
@@ -1606,12 +1606,14 @@ export default function App() {
               initial={{ opacity: 0, y: 28 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.95, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
-              className="max-w-2xl mx-auto mt-5 sm:mt-6 text-stone-200/90 text-sm sm:text-lg md:text-xl font-light leading-relaxed"
+              className="max-w-2xl mx-auto mt-5 sm:mt-6 text-stone-100/95 text-sm sm:text-lg md:text-xl font-light leading-relaxed"
             >
-              Kaydırdıkça 3D kamera Kadıköy İskelesi’nden Moda’nın tarihi sokaklarına süzülür;{' '}
-              <strong className="text-amber-300 font-medium">1+1 geniş süitlerimizi</strong>{' '}
-              ve yeşillikler içindeki{' '}
-              <strong className="text-emerald-300 font-medium">Arka Bahçe</strong>’yi keşfedersiniz.
+              Kadıköy Rıhtım’dan Moda’nın nostaljik tramvaylı sokaklarına uzanan butik konaklama
+              deneyimi.{' '}
+              <strong className="text-amber-300 font-medium">1+1 ve teraslı süitlerimizi</strong>{' '}
+              keşfederken, otel misafiri olmasanız da herkese açık kafe &amp; restoranımız{' '}
+              <strong className="text-emerald-300 font-medium">Arka Bahçe</strong>’de kahvaltıdan
+              akşam lezzetlerine uzanan keyfi yaşayın.
             </motion.p>
 
             <motion.div
@@ -2204,16 +2206,30 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="mt-7 pt-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-400">
-                <span>{HOTEL_INFO.address}</span>
-                <a
-                  href={HOTEL_INFO.mapsUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-amber-300 hover:underline"
-                >
-                  Google Haritalar →
-                </a>
+              <div className="mt-6 space-y-2.5">
+                <div className="rounded-2xl overflow-hidden border border-white/15 h-44 w-full bg-black/40 shadow-inner">
+                  <iframe
+                    title="Moda Suite Hotel & Arka Bahçe Konum Haritası"
+                    src="https://maps.google.com/maps?q=40.9838,29.0268+(Moda+Suite+Hotel+Kadikoy)&t=&z=16&ie=UTF8&iwloc=&output=embed"
+                    className="w-full h-full border-0"
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-300 pt-1">
+                  <span className="flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span>{HOTEL_INFO.address}</span>
+                  </span>
+                  <a
+                    href={HOTEL_INFO.mapsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-amber-300 hover:underline font-semibold shrink-0"
+                  >
+                    Yol Tarifi Al →
+                  </a>
+                </div>
               </div>
             </div>
 
