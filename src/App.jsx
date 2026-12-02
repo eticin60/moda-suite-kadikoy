@@ -80,37 +80,37 @@ const HOTEL_INFO = {
 const INITIAL_MEDIA = {
   heroSunset: {
     local: 'assets/hotel/photo_02.jpg',
-    fallback: 'assets/street-sunset-tall.webp',
+    fallback: 'assets/manzara1.webp',
     label: '01. Giriş — Moda Suite & Nostaljik Tramvay',
   },
   streetTall: {
-    local: 'assets/street-sunset-tall.webp',
+    local: 'assets/manzara2.webp',
     fallback: 'assets/hotel/photo_02.jpg',
     label: '02. Moda Sokakları & Nostaljik Tramvay',
   },
   tramDay: {
     local: 'assets/hotel/photo_02.jpg',
-    fallback: 'assets/street-sunset-wide.webp',
+    fallback: 'assets/manzara1.webp',
     label: '02B. Rıza Paşa Sokak — Tramvay & Bitişik Otopark',
   },
   suite1plus1: {
-    local: 'assets/hotel/6-numara/oturma-odasi3.jpg',
-    fallback: 'assets/hotel/photo_17.jpg',
+    local: 'assets/hotel/6-numara/yatak-odasi1.avif',
+    fallback: 'assets/hotel/6-numara/oturma-odasi3.jpg',
     label: '03A. 1+1 Çift Yataklı Deluxe Süit (Oda 5-8)',
   },
   suiteAttic: {
-    local: 'assets/hotel/10-numara/teras.jpg',
-    fallback: 'assets/hotel/photo_04.jpg',
+    local: 'assets/hotel/10-numara/1.yatak-odasi.jpg',
+    fallback: 'assets/hotel/10-numara/teras.jpg',
     label: '03B. Teras & Jakuzili Çatı Süit (Oda 9-10)',
   },
   suiteGarden: {
-    local: 'assets/hotel/2-numara/genel-bakis.jpg',
-    fallback: 'assets/hotel/photo_26.jpg',
+    local: 'assets/hotel/2-numara/yatak-odasi.avif',
+    fallback: 'assets/hotel/2-numara/genel-bakis.jpg',
     label: '03C. Bahçe & Dış Oturmalı Süit (Oda 2-4)',
   },
   arkaBahce: {
     local: 'assets/hotel/arka-bahce/arka-bahce1 (1).webp',
-    fallback: 'assets/hotel/photo_05.jpg',
+    fallback: 'assets/hotel/arka-bahce/arka-bahce1 (2).webp',
     label: '04. Arka Bahçe & Açık Hava Terası',
   },
 };
@@ -1204,6 +1204,14 @@ const GUEST_REVIEWS = [
       'Kafeler sokağına ve tramvay hattına sıfır konum. Kadıköy’ü ve İstanbul’u gezmek isteyenler için başlangıç noktası olarak çok ideal.',
   },
   {
+    platform: 'TripAdvisor',
+    rating: '4.0 / 5 ★',
+    author: 'Gezgin Değerlendirmesi',
+    date: 'Kadıköy / Moda',
+    comment:
+      'Moda’nın en keyifli sokaklarından birinde, ulaşımı kolay, temiz ve ferah süitler. Arka Bahçe kafesi ve 7/24 ilgili ekibiyle öne çıkıyor.',
+  },
+  {
     platform: 'Google İşletme',
     rating: '4.0 / 5 ★',
     author: 'Butik Konaklama',
@@ -1290,6 +1298,13 @@ export default function App() {
   const [arkaBahceIndex, setArkaBahceIndex] = useState(0);
   const [syncedBookings, setSyncedBookings] = useState(() => loadSyncedBookings());
   const [audioActive, setAudioActive] = useState(false);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setArkaBahceIndex((prev) => (prev + 1) % ARKA_BAHCE_GALLERY.length);
+    }, 3800);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const syncHandler = () => setSyncedBookings(loadSyncedBookings());
@@ -1815,13 +1830,13 @@ export default function App() {
                           ? 'assets/hotel/photo_02.jpg'
                           : selectedStop.id === 'vapur'
                           ? 'assets/manzara1.webp'
-                          : 'assets/manzara2.webp'
+                          : 'assets/hotel/10-numara/manzara.jpg'
                       }
                       alt="Moda Sokakları, Nostaljik Tramvay ve Moda Suite Önü"
-                      className="w-full h-full object-cover brightness-105 contrast-105"
+                      className="w-full h-full object-cover object-center brightness-105 contrast-105"
                     />
                   </motion.div>
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0d1528]/55 via-transparent to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0d1528]/35 via-transparent to-transparent" />
                   <img
                     src="assets/logo-badge.png"
                     alt="Moda Suite Kadıköy Rozeti"
@@ -2049,15 +2064,15 @@ export default function App() {
                           }
                         }}
                         title="Tüm oda fotoğraflarını ve 360° galeriyi aç"
-                        className="relative h-64 sm:h-72 overflow-hidden group cursor-pointer"
+                        className="relative aspect-[4/3] sm:aspect-[16/11] w-full overflow-hidden group cursor-pointer bg-[#121c33]/40"
                       >
                         <SmartPhoto
                           mediaItem={{ local: suite.cover, fallback: suite.cover }}
                           directSrc={suite.cover}
                           alt={suite.name}
-                          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                          className="w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#10192e]/85 via-transparent to-black/30" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#10192e]/35 via-transparent to-transparent" />
 
                         <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-amber-400/35 text-[10px] font-semibold tracking-wider text-amber-300">
                           {suite.badge}
@@ -2162,7 +2177,7 @@ export default function App() {
       ===================================================================== */}
       <section id="yorumlar" className="relative py-24 sm:py-32 px-4 sm:px-8 z-20">
         <div className="max-w-7xl mx-auto">
-          <div className="rounded-3xl bg-[#090d18]/75 backdrop-blur-xl border border-white/10 p-6 sm:p-8 mb-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div className="rounded-3xl bg-gradient-to-br from-white/[0.1] via-[#1b2b4d]/40 to-white/[0.04] backdrop-blur-xl border border-white/20 p-6 sm:p-8 mb-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
               <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
                 04 • DOĞRULANMIŞ MİSAFİR DENEYİMLERİ
@@ -2175,6 +2190,7 @@ export default function App() {
             <div className="flex flex-wrap items-center gap-2">
               {[
                 { name: 'Google (350+)', score: '4.0 ★', url: HOTEL_INFO.mapsUrl },
+                { name: 'TripAdvisor', score: '4.0 ★' },
                 { name: 'Obilet', score: '7.3/10' },
                 { name: 'Hotels.com', score: '7.2/10' },
                 { name: 'Trip.com', score: '6.7–8.0/10' },
@@ -2308,15 +2324,21 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="lg:col-span-6 relative min-h-[480px] lg:min-h-full overflow-hidden flex flex-col justify-between">
-                <SmartPhoto
-                  mediaItem={INITIAL_MEDIA.arkaBahce}
-                  directSrc={customImages.arkaBahce || ARKA_BAHCE_GALLERY[arkaBahceIndex]}
-                  alt={`Moda Suite Arka Bahçe ve Açık Hava Terası — Fotoğraf ${arkaBahceIndex + 1}`}
-                  className="absolute inset-0 w-full h-full object-cover transition-all duration-500"
-                />
-                <div className="absolute inset-0 bg-gradient-to-r from-[#081514]/85 via-transparent to-transparent hidden lg:block pointer-events-none" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#06080f]/95 via-[#06080f]/20 to-transparent pointer-events-none" />
+              <div className="lg:col-span-6 relative min-h-[480px] lg:min-h-full overflow-hidden flex flex-col justify-between bg-[#081514]">
+                <AnimatePresence mode="sync">
+                  <motion.img
+                    key={ARKA_BAHCE_GALLERY[arkaBahceIndex]}
+                    src={ARKA_BAHCE_GALLERY[arkaBahceIndex]}
+                    alt={`Moda Suite Arka Bahçe ve Açık Hava Terası — Fotoğraf ${arkaBahceIndex + 1}`}
+                    initial={{ opacity: 0, scale: 1.07 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.98 }}
+                    transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
+                    className="absolute inset-0 w-full h-full object-cover object-center"
+                  />
+                </AnimatePresence>
+                <div className="absolute inset-0 bg-gradient-to-r from-[#081514]/75 via-transparent to-transparent hidden lg:block pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#06080f]/85 via-[#06080f]/15 to-transparent pointer-events-none" />
 
                 {/* Üst Sol Sayaç & Oklar + Üst Sağ Rozet */}
                 <div className="relative z-10 p-5 sm:p-6 flex items-start justify-between">
