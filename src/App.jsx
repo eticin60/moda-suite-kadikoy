@@ -2470,11 +2470,19 @@ export default function App() {
               >
                 <MapPin className="w-3.5 h-3.5" /> Google Haritalar&apos;da Yol Tarifi Al
               </a>
-              <p className="text-[11px] text-stone-300 leading-relaxed max-w-sm">
-                Check-in <strong className="text-white">12:00</strong> • Check-out{' '}
-                <strong className="text-white">11:00</strong> (geç çıkış ek ücrete tabidir). Arka Bahçe
-                Kahvaltı: <strong className="text-emerald-300">09:30–11:30</strong> (ücretli).
-              </p>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                <span className="px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] text-stone-200">
+                  Check-in: <strong className="text-amber-300">12:00</strong>
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] text-stone-200">
+                  Check-out: <strong className="text-amber-300">11:00</strong>{' '}
+                  <span className="text-stone-400">(Geç çıkış ek ücretli)</span>
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-400/25 text-[11px] text-emerald-200">
+                  Kahvaltı: <strong>09:30–11:30</strong>{' '}
+                  <span className="text-emerald-300/75">(Ücretli)</span>
+                </span>
+              </div>
             </div>
 
             {/* Orta: Şık Keşif & Rehber Bağlantıları */}
@@ -2579,8 +2587,10 @@ export default function App() {
                 İptal, Değişiklik &amp; İade Politikası
               </button>
             </div>
-            <p className="text-stone-300 font-medium flex items-center gap-2">
-              <span>© {new Date().getFullYear()} Moda Suite Hotel &amp; Arka Bahçe — Kadıköy, İstanbul.</span>
+            <p className="text-stone-300 font-medium flex flex-wrap items-center justify-center gap-1.5">
+              <span>
+                © {new Date().getFullYear()} Moda Suite Hotel &amp; Arka Bahçe — Kadıköy, İstanbul. Tüm hakları saklıdır. İzinsiz kopyalanması ve ticari kullanımı yasaktır (5846 s. FSEK).
+              </span>
               <a
                 href="yonetim.html"
                 title="Personel & Yönetim Paneli"
