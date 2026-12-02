@@ -2182,7 +2182,7 @@ export default function App() {
                 {t.suitesSection.title1} <span className="text-amber-300">{t.suitesSection.title2}</span>
               </h2>
             </div>
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
+            <div className="grid grid-cols-2 gap-2.5 w-full lg:w-auto lg:shrink-0">
               {[
                 { id: 'all', label: t.suitesSection.filters.all },
                 { id: '1plus1', label: t.suitesSection.filters['1plus1'] },
@@ -2359,14 +2359,16 @@ export default function App() {
               </h2>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full lg:w-auto lg:shrink-0">
               {[
                 { name: 'Google (350+)', score: '4.0 ★', url: HOTEL_INFO.mapsUrl },
                 { name: 'TripAdvisor', score: '4.0 ★' },
                 { name: 'Obilet', score: '7.3/10' },
                 { name: 'Hotels.com', score: '7.2/10' },
-                { name: 'Trip.com', score: '6.7–8.0/10' },
+                { name: 'Trip.com', score: '6.7–8.0' },
                 { name: 'Airbnb', score: 'Süper Ev Sahibi', url: HOTEL_INFO.airbnbUrl },
+                { name: 'Yandex', score: '4.5 ★' },
+                { name: 'Expedia', score: '7.2/10' },
               ].map((p) =>
                 p.url ? (
                   <a
@@ -2404,7 +2406,7 @@ export default function App() {
                 viewport={{ once: true, amount: 0.15 }}
                 transition={{ duration: 0.55, delay: i * 0.07 }}
               >
-                <SpatialGlassCard className="h-full rounded-3xl bg-[#0c1120]/85 backdrop-blur-xl border border-white/10 p-6 shadow-2xl flex flex-col justify-between">
+                <SpatialGlassCard className="h-full rounded-3xl bg-gradient-to-br from-white/[0.1] via-[#1b2b4d]/40 to-white/[0.04] backdrop-blur-xl border border-white/20 p-6 shadow-2xl flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between mb-3">
                       <span className="px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-[11px] font-semibold text-amber-300">
@@ -2431,9 +2433,9 @@ export default function App() {
       {/* =====================================================================
           BÖLÜM 5: ARKA BAHÇE & REZERVASYON
       ===================================================================== */}
-      <section id="arkabahce" className="relative py-24 sm:py-32 px-4 sm:px-8 z-20 pb-28 lg:pb-32">
+      <section id="arkabahce" className="relative py-16 sm:py-24 px-4 sm:px-8 z-20 pb-20 lg:pb-24">
         <div className="max-w-7xl mx-auto space-y-12">
-          <div className="rounded-[2rem] overflow-hidden border border-emerald-400/30 bg-gradient-to-br from-[#081514]/90 via-[#0a101d]/90 to-[#06080f]/95 backdrop-blur-xl shadow-[0_30px_100px_rgba(16,185,129,0.16)]">
+          <div className="rounded-[2rem] overflow-hidden border border-emerald-400/30 bg-gradient-to-br from-[#0c1d1c]/75 via-[#101c30]/65 to-[#0d172a]/70 backdrop-blur-xl shadow-[0_30px_100px_rgba(16,185,129,0.16)]">
             <div className="grid lg:grid-cols-12">
               <div className="lg:col-span-6 p-7 sm:p-12 flex flex-col justify-center">
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs tracking-widest uppercase w-fit mb-5">
@@ -2490,21 +2492,29 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="lg:col-span-6 relative min-h-[480px] lg:min-h-full overflow-hidden flex flex-col justify-between bg-[#081514]">
-                <AnimatePresence mode="sync">
-                  <motion.img
-                    key={ARKA_BAHCE_GALLERY[arkaBahceIndex]}
-                    src={ARKA_BAHCE_GALLERY[arkaBahceIndex]}
-                    alt={`Moda Suite Arka Bahçe ve Açık Hava Terası — Fotoğraf ${arkaBahceIndex + 1}`}
-                    initial={{ opacity: 0, scale: 1.07 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.98 }}
-                    transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
-                    className="absolute inset-0 w-full h-full object-cover object-center"
-                  />
-                </AnimatePresence>
-                <div className="absolute inset-0 bg-gradient-to-r from-[#081514]/75 via-transparent to-transparent hidden lg:block pointer-events-none" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#06080f]/85 via-[#06080f]/15 to-transparent pointer-events-none" />
+              <div className="lg:col-span-6 relative min-h-[480px] lg:min-h-full overflow-hidden flex flex-col justify-between">
+                <div
+                  className="absolute inset-0 overflow-hidden"
+                  style={{
+                    WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 22%, black 100%)',
+                    maskImage: 'linear-gradient(to right, transparent 0%, black 22%, black 100%)',
+                  }}
+                >
+                  <AnimatePresence mode="sync">
+                    <motion.img
+                      key={ARKA_BAHCE_GALLERY[arkaBahceIndex]}
+                      src={ARKA_BAHCE_GALLERY[arkaBahceIndex]}
+                      alt={`Moda Suite Arka Bahçe ve Açık Hava Terası — Fotoğraf ${arkaBahceIndex + 1}`}
+                      initial={{ opacity: 0, scale: 1.07 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.98 }}
+                      transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
+                      className="absolute inset-0 w-full h-full object-cover object-center"
+                    />
+                  </AnimatePresence>
+                </div>
+                <div className="absolute inset-0 bg-gradient-to-r from-[#0c1d1c]/70 via-transparent to-transparent hidden lg:block pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#08111e]/80 via-transparent to-transparent pointer-events-none" />
 
                 {/* Üst Sol Sayaç & Oklar + Üst Sağ Rozet */}
                 <div className="relative z-10 p-5 sm:p-6 flex items-start justify-between">
@@ -2779,10 +2789,10 @@ export default function App() {
                       <select
                         value={nights}
                         onChange={(e) => setNights(Number(e.target.value))}
-                        className="w-full rounded-xl bg-[#11172a] border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+                        className="w-full rounded-xl bg-white/5 backdrop-blur-md border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
                       >
                         {[1, 2, 3, 4, 5, 7, 10, 14].map((n) => (
-                          <option key={n} value={n}>
+                          <option key={n} value={n} className="bg-[#16233f] text-white">
                             {n} {t.booking.nightUnit}
                           </option>
                         ))}
@@ -2796,10 +2806,10 @@ export default function App() {
                       <select
                         value={guests}
                         onChange={(e) => setGuests(Number(e.target.value))}
-                        className="w-full rounded-xl bg-[#11172a] border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+                        className="w-full rounded-xl bg-white/5 backdrop-blur-md border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
                       >
                         {[1, 2, 3, 4, 5].map((g) => (
-                          <option key={g} value={g}>
+                          <option key={g} value={g} className="bg-[#16233f] text-white">
                             {g} {t.booking.guestUnit}
                           </option>
                         ))}
@@ -3649,13 +3659,13 @@ export default function App() {
                           const found = SUITES_DATA.find((s) => s.id === e.target.value);
                           if (found) setBookingSuite(found);
                         }}
-                        className="sm:col-span-3 rounded-xl bg-[#11172a] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+                        className="sm:col-span-3 rounded-xl bg-white/5 backdrop-blur-md border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                       >
                         {SUITES_DATA.map((s) => {
                           const av = isRoomAvailable(s.roomNum, checkInDate, nights, syncedBookings);
                           const sName = t.suites[s.id]?.name || s.name;
                           return (
-                            <option key={s.id} value={s.id}>
+                            <option key={s.id} value={s.id} className="bg-[#16233f] text-white">
                               {sName} — {t.suitesSection.weekday} ₺{s.price.toLocaleString('tr-TR')} / {t.suitesSection.weekend} ₺{s.weekendPrice.toLocaleString('tr-TR')} ({av.isAvailable ? t.suitesSection.available : t.suitesSection.full})
                             </option>
                           );
@@ -3670,19 +3680,19 @@ export default function App() {
                       <select
                         value={nights}
                         onChange={(e) => setNights(Number(e.target.value))}
-                        className="rounded-xl bg-[#11172a] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+                        className="rounded-xl bg-white/5 backdrop-blur-md border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                       >
                         {[1, 2, 3, 4, 5, 7, 10, 14].map((n) => (
-                          <option key={n} value={n}>{n} {t.booking.nightUnit}</option>
+                          <option key={n} value={n} className="bg-[#16233f] text-white">{n} {t.booking.nightUnit}</option>
                         ))}
                       </select>
                       <select
                         value={guests}
                         onChange={(e) => setGuests(Number(e.target.value))}
-                        className="rounded-xl bg-[#11172a] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+                        className="rounded-xl bg-white/5 backdrop-blur-md border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                       >
                         {[1, 2, 3, 4, 5].map((g) => (
-                          <option key={g} value={g}>{g} {t.booking.guestUnit}</option>
+                          <option key={g} value={g} className="bg-[#16233f] text-white">{g} {t.booking.guestUnit}</option>
                         ))}
                       </select>
                     </div>
