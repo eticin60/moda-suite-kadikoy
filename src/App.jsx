@@ -1787,7 +1787,7 @@ export default function App() {
               initial={{ opacity: 0, scale: 0.85 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.7 }}
-              className="w-20 h-20 sm:w-24 sm:h-24 mx-auto mb-3 object-contain drop-shadow-[0_10px_28px_rgba(251,191,36,0.45)]"
+              className="w-28 h-28 sm:w-36 sm:h-36 md:w-40 md:h-40 mx-auto mb-3 object-contain drop-shadow-[0_12px_36px_rgba(251,191,36,0.5)]"
             />
             <motion.div
               initial={{ opacity: 0, y: 24 }}
@@ -1979,7 +1979,7 @@ export default function App() {
                   <img
                     src="assets/logo-badge.png"
                     alt="Moda Suite Kadıköy Rozeti"
-                    className="hidden sm:block absolute bottom-36 right-5 w-24 h-24 md:w-28 md:h-28 object-contain drop-shadow-[0_10px_28px_rgba(0,0,0,0.75)] pointer-events-none"
+                    className="hidden sm:block absolute bottom-32 right-4 w-32 h-32 md:w-40 md:h-40 object-contain drop-shadow-[0_12px_32px_rgba(0,0,0,0.8)] pointer-events-none"
                   />
 
                   <div className="absolute top-5 left-5 right-5 flex items-center justify-between gap-2">
@@ -2460,7 +2460,7 @@ export default function App() {
                   <img
                     src="assets/logo-badge.png"
                     alt="Moda Suite Kadıköy & Boğaz Rozeti"
-                    className="hidden sm:block w-24 h-24 lg:w-32 lg:h-32 object-contain drop-shadow-[0_12px_30px_rgba(0,0,0,0.75)] pointer-events-none"
+                    className="hidden sm:block w-32 h-32 lg:w-44 lg:h-44 object-contain drop-shadow-[0_14px_34px_rgba(0,0,0,0.8)] pointer-events-none"
                   />
                 </div>
 
