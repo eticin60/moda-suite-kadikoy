@@ -12,7 +12,7 @@ export const HOTEL_ROOMS = [
   { num: '3', suiteId: 'garden-deluxe', type: 'Yeşil Avlu & Deluxe Süit', rate: 4350 },
   { num: '4', suiteId: 'garden-deluxe', type: 'Yeşil Avlu & Deluxe Süit', rate: 4350 },
   { num: '5', suiteId: 'deluxe-1plus1', type: '1+1 Çift Yataklı Deluxe Süit', rate: 4850 },
-  { num: '6', suiteId: 'deluxe-1plus1', type: '1+1 Çift Yataklı Deluxe Süit', rate: 4850 },
+  { num: '6', suiteId: 'deluxe-1plus1', type: '2+1 Çift Yataklı Süit', rate: 5350 },
   { num: '7', suiteId: 'garden-deluxe', type: 'Yeşil Avlu & Deluxe Süit', rate: 4350 },
   { num: '8', suiteId: 'garden-deluxe', type: 'Yeşil Avlu & Deluxe Süit', rate: 4350 },
   { num: '9', suiteId: 'moda-attic', type: 'Moda Çatı & Teras Süit', rate: 5250 },
