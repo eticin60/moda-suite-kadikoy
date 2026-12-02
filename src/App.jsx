@@ -1854,42 +1854,46 @@ export default function App() {
         className="fixed inset-0 pointer-events-none z-0 bg-[radial-gradient(circle_at_75%_30%,rgba(16,185,129,0.18),transparent_55%),radial-gradient(circle_at_20%_80%,rgba(245,158,11,0.14),transparent_50%)]"
       />
 
-      {/* --- ŞEFFAF ADAPTİF LIQUID GLASS ÜST STATUS BAR / NAVİGASYON --- */}
-      <header className="fixed top-0 left-0 right-0 z-40 px-3 sm:px-8 safe-top pointer-events-none">
+      {/* --- APPLE DYNAMIC ISLAND TARZI ÇİFT KATMANLI ŞEFFAF LIQUID GLASS ÜST BAR --- */}
+      <header className="fixed top-0 left-0 right-0 z-40 px-3 sm:px-6 safe-top pointer-events-none flex flex-col items-center gap-1.5">
+        {/* Üst Dynamic Island: Ortalanmış Logo & Marka */}
+        <button
+          onClick={() => scrollToSection('hero')}
+          className="pointer-events-auto group flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-[#0d1528]/75 hover:bg-[#121e38]/85 backdrop-blur-2xl border border-amber-400/35 shadow-[0_10px_30px_rgba(0,0,0,0.45)] transition-all"
+        >
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full overflow-hidden border border-amber-400/60 shrink-0">
+            <img
+              src="assets/main-logo.jpg"
+              alt="Moda Suite Kadıköy İstanbul Logo"
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+            />
+          </div>
+          <div className="flex items-center gap-2 whitespace-nowrap">
+            <span className="font-serif tracking-[0.16em] text-xs sm:text-sm font-bold text-white">
+              {HOTEL_INFO.name}
+            </span>
+            <span className="hidden sm:inline text-amber-300/60">•</span>
+            <span className="hidden sm:inline text-[11px] text-amber-200/90 font-medium tracking-wide">
+              {HOTEL_INFO.subtitle}
+            </span>
+          </div>
+        </button>
+
+        {/* Alt Dynamic Island: Ortalanmış Menü, Dil & Hızlı Aksiyonlar */}
         <div
           style={{
-            background: `linear-gradient(135deg, ${activeTheme.glowBg} 0%, rgba(6, 8, 15, 0.14) 55%, rgba(255, 255, 255, 0.02) 100%)`,
+            background: `linear-gradient(135deg, ${activeTheme.glowBg} 0%, rgba(13, 21, 40, 0.55) 55%, rgba(255, 255, 255, 0.04) 100%)`,
           }}
-          className={`relative overflow-hidden max-w-7xl mx-auto rounded-2xl liquid-glass ${activeTheme.borderClass} transition-all duration-700 px-3 sm:px-5 py-2 sm:py-2.5 flex items-center justify-between gap-2 pointer-events-auto`}
+          className={`relative overflow-hidden rounded-full liquid-glass ${activeTheme.borderClass} transition-all duration-700 px-2.5 sm:px-4 py-1.5 flex items-center justify-center gap-1.5 sm:gap-2.5 pointer-events-auto shadow-[0_12px_36px_rgba(0,0,0,0.4)] max-w-full`}
         >
           {/* Alt Kenar Canlı Scroll İlerleme Işık Çizgisi */}
           <motion.div
             style={{ scaleX: smoothProgress, transformOrigin: '0% 50%' }}
             className={`absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r ${activeTheme.progressGrad} opacity-80 pointer-events-none`}
           />
-          <button
-            onClick={() => scrollToSection('hero')}
-            className="flex items-center gap-2 text-left group shrink-0"
-          >
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl overflow-hidden border border-amber-400/40 shadow-lg shadow-amber-500/20 shrink-0 bg-white/5">
-              <img
-                src="assets/main-logo.jpg"
-                alt="Moda Suite Kadıköy İstanbul Logo"
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-              />
-            </div>
-            <div className="whitespace-nowrap">
-              <span className="font-serif tracking-[0.12em] text-sm sm:text-base font-semibold text-white block leading-tight">
-                {HOTEL_INFO.name}
-              </span>
-              <p className="hidden sm:block xl:hidden 2xl:block text-[10px] text-stone-300/80 tracking-wide">
-                {HOTEL_INFO.subtitle}
-              </p>
-            </div>
-          </button>
 
-          {/* Masaüstü Adaptif Liquid Glass Tab Menüsü (Kısa Etiketlerle Asla Taşmaz) */}
-          <nav className="hidden lg:flex items-center gap-0.5 liquid-glass-pill p-1 rounded-xl shrink-0">
+          {/* Masaüstü Adaptif Liquid Glass Tab Menüsü */}
+          <nav className="hidden lg:flex items-center gap-0.5 liquid-glass-pill p-0.5 rounded-full shrink-0">
             {[
               { id: 'hero', label: 'Moda Suite' },
               { id: 'rota', label: t.nav.rota },
@@ -1902,7 +1906,7 @@ export default function App() {
                 <button
                   key={ch.id}
                   onClick={() => scrollToSection(ch.id)}
-                  className={`relative px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap transition-colors duration-300 ${
+                  className={`relative px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors duration-300 ${
                     isActive
                       ? 'text-stone-950 font-semibold'
                       : 'text-stone-200/85 hover:text-white'
@@ -1912,7 +1916,7 @@ export default function App() {
                     <motion.span
                       layoutId="activeTabGlass"
                       transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-                      className={`absolute inset-0 rounded-lg bg-gradient-to-r ${activeTheme.pillBg} shadow-[0_4px_18px_rgba(255,255,255,0.18)]`}
+                      className={`absolute inset-0 rounded-full bg-gradient-to-r ${activeTheme.pillBg} shadow-[0_4px_18px_rgba(255,255,255,0.18)]`}
                     />
                   )}
                   <span className="relative z-10">{ch.label}</span>
@@ -1922,9 +1926,9 @@ export default function App() {
           </nav>
 
           {/* Sağ Aksiyonlar (Tek Satır Kompakt + Dil Seçici) */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <div
-              className="flex items-center rounded-xl bg-white/[0.06] border border-white/15 p-0.5"
+              className="flex items-center rounded-full bg-white/[0.06] border border-white/15 p-0.5"
               role="group"
               aria-label="Language"
             >
@@ -1934,7 +1938,7 @@ export default function App() {
                   type="button"
                   onClick={() => changeLang(l.code)}
                   title={l.name}
-                  className={`px-1.5 py-1 rounded-lg text-[10px] font-bold transition-all ${
+                  className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] font-bold transition-all ${
                     lang === l.code
                       ? 'bg-amber-400 text-stone-950 shadow-sm'
                       : 'text-stone-300 hover:text-white'
@@ -1949,7 +1953,7 @@ export default function App() {
               target="_blank"
               rel="noreferrer"
               title="Instagram @moda.suit34"
-              className="hidden 2xl:flex items-center justify-center w-8 h-8 rounded-xl bg-white/[0.06] hover:bg-pink-500/20 border border-white/15 hover:border-pink-400/40 text-pink-300 transition-all"
+              className="hidden sm:flex items-center justify-center w-7 h-7 rounded-full bg-white/[0.06] hover:bg-pink-500/20 border border-white/15 hover:border-pink-400/40 text-pink-300 transition-all"
             >
               <Instagram className="w-3.5 h-3.5" />
             </a>
@@ -1958,7 +1962,7 @@ export default function App() {
               target="_blank"
               rel="noreferrer"
               title="TikTok @moda.suite"
-              className="hidden 2xl:flex items-center justify-center w-8 h-8 rounded-xl bg-white/[0.06] hover:bg-cyan-500/20 border border-white/15 hover:border-cyan-400/40 text-cyan-200 transition-all"
+              className="hidden sm:flex items-center justify-center w-7 h-7 rounded-full bg-white/[0.06] hover:bg-cyan-500/20 border border-white/15 hover:border-cyan-400/40 text-cyan-200 transition-all"
             >
               <svg viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5" aria-hidden="true">
                 <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
@@ -1967,7 +1971,7 @@ export default function App() {
             <button
               onClick={() => setPhotoManagerOpen(true)}
               title={t.galleryModal.title}
-              className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-amber-400/30 text-amber-300 text-xs font-medium whitespace-nowrap transition-all"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-amber-400/30 text-amber-300 text-[11px] font-medium whitespace-nowrap transition-all"
             >
               <ImageIcon className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">{t.nav.galeri}</span>
@@ -1976,22 +1980,22 @@ export default function App() {
             <button
               onClick={toggleAudio}
               title={audioActive ? t.nav.ambiyansOn : t.nav.ambiyansOff}
-              className={`hidden sm:flex items-center justify-center w-8 h-8 rounded-xl border transition-all ${
+              className={`hidden sm:flex items-center justify-center w-7 h-7 rounded-full border transition-all ${
                 audioActive
                   ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
                   : 'bg-white/[0.06] border-white/15 text-stone-200 hover:bg-white/10'
               }`}
             >
               {audioActive ? (
-                <Volume2 className="w-4 h-4 animate-pulse shrink-0" />
+                <Volume2 className="w-3.5 h-3.5 animate-pulse shrink-0" />
               ) : (
-                <VolumeX className="w-4 h-4 shrink-0" />
+                <VolumeX className="w-3.5 h-3.5 shrink-0" />
               )}
             </button>
 
             <button
               onClick={() => openBookingFor(null)}
-              className="px-3 sm:px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-semibold text-xs whitespace-nowrap shadow-lg shadow-amber-500/25 hover:brightness-110 active:scale-95 transition-all flex items-center gap-1"
+              className="px-3 py-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-semibold text-[11px] whitespace-nowrap shadow-lg shadow-amber-500/25 hover:brightness-110 active:scale-95 transition-all flex items-center gap-1"
             >
               <span>{t.nav.cta}</span>
               <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
@@ -2131,7 +2135,7 @@ export default function App() {
 
           <motion.div
             style={{ y: heroTextY, z: heroTextZ }}
-            className="relative z-20 max-w-4xl mx-auto px-4 sm:px-8 text-center pt-16"
+            className="relative z-20 max-w-4xl mx-auto px-4 sm:px-8 text-center pt-24 sm:pt-28"
           >
             <div className="rounded-3xl bg-[#091122]/22 backdrop-blur-sm border border-white/25 px-5 py-6 sm:px-10 sm:py-8 shadow-[0_18px_50px_rgba(0,0,0,0.38)]">
             <motion.img
@@ -2791,8 +2795,34 @@ export default function App() {
       ===================================================================== */}
       <section id="arkabahce" className="relative py-16 sm:py-24 px-4 sm:px-8 z-20 pb-20 lg:pb-24">
         <div className="max-w-7xl mx-auto space-y-12">
-          <div className="rounded-[2rem] overflow-hidden border border-emerald-400/30 bg-gradient-to-br from-[#0c1d1c]/75 via-[#101c30]/65 to-[#0d172a]/70 backdrop-blur-xl shadow-[0_30px_100px_rgba(16,185,129,0.16)]">
-            <div className="grid lg:grid-cols-12">
+          <div className="relative rounded-[2rem] overflow-hidden border border-emerald-400/30 bg-white/[0.06] backdrop-blur-xl shadow-[0_30px_100px_rgba(16,185,129,0.16)]">
+            {/* Tam Kart Arka Plan Görseli — Soldan Sağa İpek Gibi Transparan Geçiş */}
+            <div
+              className="hidden lg:block absolute inset-0 pointer-events-none"
+              style={{
+                WebkitMaskImage:
+                  'linear-gradient(to right, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.22) 38%, rgba(0,0,0,0.78) 56%, rgba(0,0,0,1) 70%)',
+                maskImage:
+                  'linear-gradient(to right, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.22) 38%, rgba(0,0,0,0.78) 56%, rgba(0,0,0,1) 70%)',
+              }}
+            >
+              <AnimatePresence mode="sync">
+                <motion.img
+                  key={`bg-${ARKA_BAHCE_GALLERY[arkaBahceIndex]}`}
+                  src={ARKA_BAHCE_GALLERY[arkaBahceIndex]}
+                  alt=""
+                  aria-hidden="true"
+                  initial={{ opacity: 0, scale: 1.07 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.98 }}
+                  transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute inset-0 w-full h-full object-cover object-center"
+                />
+              </AnimatePresence>
+            </div>
+            <div className="hidden lg:block absolute inset-0 bg-gradient-to-r from-[#0e1f22]/75 via-[#0e1f22]/45 via-45% to-transparent pointer-events-none" />
+
+            <div className="relative z-10 grid lg:grid-cols-12">
               <div className="lg:col-span-6 p-7 sm:p-12 flex flex-col justify-center">
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs tracking-widest uppercase w-fit mb-5">
                   <Coffee className="w-3.5 h-3.5" />
@@ -2848,14 +2878,9 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="lg:col-span-6 relative min-h-[480px] lg:min-h-full overflow-hidden flex flex-col justify-between">
-                <div
-                  className="absolute inset-0 overflow-hidden"
-                  style={{
-                    WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 22%, black 100%)',
-                    maskImage: 'linear-gradient(to right, transparent 0%, black 22%, black 100%)',
-                  }}
-                >
+              <div className="lg:col-span-6 relative min-h-[420px] sm:min-h-[480px] lg:min-h-full overflow-hidden flex flex-col justify-between">
+                {/* Mobil / Tablet İçin Görsel */}
+                <div className="lg:hidden absolute inset-0 overflow-hidden">
                   <AnimatePresence mode="sync">
                     <motion.img
                       key={ARKA_BAHCE_GALLERY[arkaBahceIndex]}
@@ -2869,8 +2894,7 @@ export default function App() {
                     />
                   </AnimatePresence>
                 </div>
-                <div className="absolute inset-0 bg-gradient-to-r from-[#0c1d1c]/70 via-transparent to-transparent hidden lg:block pointer-events-none" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#08111e]/80 via-transparent to-transparent pointer-events-none" />
+                <div className="lg:hidden absolute inset-0 bg-gradient-to-t from-[#08111e]/80 via-transparent to-transparent pointer-events-none" />
 
                 {/* Üst Sol Sayaç & Oklar + Üst Sağ Rozet */}
                 <div className="relative z-10 p-5 sm:p-6 flex items-start justify-between">
@@ -3733,7 +3757,7 @@ export default function App() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-lg flex items-center justify-center p-3 sm:p-4"
+            className="fixed inset-0 z-50 bg-black/35 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
             onClick={() => setInspectSuite(null)}
           >
             <motion.div
@@ -3742,7 +3766,7 @@ export default function App() {
               exit={{ scale: 0.92, y: 16, opacity: 0 }}
               transition={{ type: 'spring', damping: 24, stiffness: 260 }}
               onClick={(e) => e.stopPropagation()}
-              className="max-w-3xl w-full max-h-[92vh] overflow-y-auto rounded-3xl bg-gradient-to-br from-[#1f3159]/75 via-[#182746]/70 to-[#13203b]/75 backdrop-blur-2xl border border-amber-400/45 shadow-2xl p-4 sm:p-6 space-y-3"
+              className="max-w-3xl w-full max-h-[92vh] overflow-y-auto rounded-3xl bg-[#182746]/45 backdrop-blur-2xl border border-white/30 shadow-2xl p-4 sm:p-6 space-y-3"
             >
               <div className="flex items-start justify-between gap-4">
                 <div>
