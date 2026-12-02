@@ -599,7 +599,7 @@ const SpatialGlassCard = ({ children, className = '', accent = 'rgba(251,191,36,
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
         style={{ rotateX, rotateY, transformStyle: 'preserve-3d' }}
-        className={`relative transition-shadow duration-300 ${className}`}
+        className={`relative liquid-glass-card transition-shadow duration-300 ${className}`}
       >
         <motion.div
           className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 hover:opacity-100 transition-opacity duration-300 z-20"
@@ -1047,9 +1047,9 @@ export default function App() {
         className="fixed inset-0 pointer-events-none z-0 bg-[radial-gradient(circle_at_75%_30%,rgba(16,185,129,0.18),transparent_55%),radial-gradient(circle_at_20%_80%,rgba(245,158,11,0.14),transparent_50%)]"
       />
 
-      {/* --- ŞEFFAF TRANSPARAN ÜST CAM STATUS BAR / NAVİGASYON --- */}
+      {/* --- ŞEFFAF LIQUID GLASS ÜST STATUS BAR / NAVİGASYON --- */}
       <header className="fixed top-0 left-0 right-0 z-40 px-3 sm:px-8 safe-top pointer-events-none">
-        <div className="max-w-7xl mx-auto rounded-2xl bg-[#06080f]/45 backdrop-blur-2xl border border-white/10 shadow-[0_16px_48px_rgba(0,0,0,0.45)] px-3.5 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between pointer-events-auto">
+        <div className="max-w-7xl mx-auto rounded-2xl liquid-glass px-3.5 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between pointer-events-auto">
           <button
             onClick={() => scrollToSection('hero')}
             className="flex items-center gap-2.5 sm:gap-3 text-left group"
@@ -1074,15 +1074,15 @@ export default function App() {
             </div>
           </button>
 
-          {/* Masaüstü Şeffaf Durak Menüsü */}
-          <nav className="hidden xl:flex items-center gap-1 bg-white/[0.04] p-1 rounded-xl border border-white/10">
+          {/* Masaüstü Liquid Glass Tab Menüsü */}
+          <nav className="hidden xl:flex items-center gap-1 liquid-glass-pill p-1 rounded-xl">
             {chaptersMeta.map((ch, idx) => (
               <button
                 key={ch.id}
                 onClick={() => scrollToSection(ch.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                   activeChapter === idx
-                    ? 'bg-amber-400 text-stone-950 shadow-md shadow-amber-400/25 font-semibold'
+                    ? 'bg-gradient-to-r from-amber-300 to-amber-400 text-stone-950 shadow-[0_4px_16px_rgba(251,191,36,0.35)] font-semibold'
                     : 'text-stone-200/85 hover:text-white hover:bg-white/10'
                 }`}
               >
@@ -1132,9 +1132,9 @@ export default function App() {
         </div>
       </header>
 
-      {/* --- SAĞ ŞEFFAF YÜZEN KADIKÖY ROTA & MESAFE PUSULASI HUD (MASAÜSTÜ) --- */}
+      {/* --- SAĞ LIQUID GLASS YÜZEN KADIKÖY ROTA & MESAFE PUSULASI HUD (MASAÜSTÜ) --- */}
       <aside className="fixed right-4 xl:right-7 top-1/2 -translate-y-1/2 z-30 hidden lg:flex flex-col items-end gap-3">
-        <div className="rounded-2xl bg-[#06080f]/45 backdrop-blur-2xl border border-white/10 p-3.5 shadow-2xl w-56">
+        <div className="rounded-2xl liquid-glass p-3.5 w-56">
           <div className="flex items-center justify-between text-[10px] uppercase tracking-widest text-amber-400/90 mb-2 pb-2 border-b border-white/10">
             <span className="flex items-center gap-1">
               <Compass className="w-3.5 h-3.5" /> {scrollMeters}m / 850m
@@ -1186,9 +1186,9 @@ export default function App() {
         </div>
       </aside>
 
-      {/* --- MOBİL ŞEFFAF ALT STATUS BAR (TELEFON & TABLET) --- */}
+      {/* --- MOBİL LIQUID GLASS ALT STATUS BAR (TELEFON & TABLET) --- */}
       <div className="lg:hidden fixed bottom-3 left-3 right-3 z-40 safe-bottom pointer-events-none">
-        <div className="rounded-2xl bg-[#06080f]/55 backdrop-blur-2xl border border-white/15 px-3.5 py-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.6)] flex items-center justify-between gap-2 pointer-events-auto">
+        <div className="rounded-2xl liquid-glass px-3.5 py-2.5 flex items-center justify-between gap-2 pointer-events-auto">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 text-[10px] font-mono text-amber-300">
               <Compass className="w-3 h-3 shrink-0" />
