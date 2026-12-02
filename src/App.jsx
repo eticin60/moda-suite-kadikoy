@@ -1761,7 +1761,14 @@ export default function App() {
           style={{ perspective: 1400 }}
         >
           <motion.div
-            style={{ scale: heroScale, rotateY: heroRotateY, x: heroPanX, opacity: heroOpacity }}
+            style={{
+              scale: heroScale,
+              rotateY: heroRotateY,
+              x: heroPanX,
+              opacity: heroOpacity,
+              WebkitMaskImage: 'linear-gradient(to bottom, black 70%, transparent 100%)',
+              maskImage: 'linear-gradient(to bottom, black 70%, transparent 100%)',
+            }}
             className="absolute inset-0 w-[108%] -left-[4%] h-full will-change-transform"
           >
             <SmartPhoto
@@ -1770,9 +1777,10 @@ export default function App() {
               alt="Kadıköy Moda Suite ve Nostaljik Tramvay"
               className="w-full h-full object-cover object-center brightness-105 contrast-105 saturate-110"
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#121d36]/20 via-transparent to-[#121d36]/65" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#121d36]/20 via-transparent to-[#121d36]" />
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_54%,#121d36_100%)]" />
           </motion.div>
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-44 sm:h-56 bg-gradient-to-t from-[#121d36] via-[#121d36]/80 to-transparent z-10" />
 
           <motion.div
             style={{ y: heroTextY, z: heroTextZ }}
