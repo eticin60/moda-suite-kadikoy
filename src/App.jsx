@@ -1757,7 +1757,7 @@ export default function App() {
       {/* =====================================================================
           BÖLÜM 1: HERO — KADIKÖY GÜN BATIMI & 3D DOLLY ZOOM
       ===================================================================== */}
-      <section id="hero" className="relative h-[160vh] w-full">
+      <section id="hero" className="relative h-[112vh] w-full">
         <div
           className="sticky top-0 h-screen w-full overflow-hidden flex items-center justify-center"
           style={{ perspective: 1400 }}
@@ -1863,9 +1863,99 @@ export default function App() {
       </section>
 
       {/* =====================================================================
+          3D MİMARİ GEÇİŞ KÖPRÜSÜ — HERO İLE KADIKÖY ROTASI ARASI
+      ===================================================================== */}
+      <section className="relative z-20 -mt-12 sm:-mt-16 px-4 sm:px-8 pb-6">
+        <div className="max-w-7xl mx-auto">
+          <div
+            className="rounded-3xl bg-gradient-to-br from-white/[0.11] via-[#1b2b4d]/45 to-white/[0.04] backdrop-blur-xl border border-white/20 p-5 sm:p-7 shadow-[0_24px_70px_rgba(0,0,0,0.45)]"
+            style={{ perspective: 1400 }}
+          >
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+              {[
+                {
+                  img: 'assets/manzara1.webp',
+                  tag: 'KADIKÖY & MODA',
+                  title: t.hero.ctaSecondary,
+                  target: 'rota',
+                  tilt: 'lg:[transform:rotateY(6deg)]',
+                  accent: 'border-sky-400/35',
+                },
+                {
+                  img: 'assets/hotel/10-numara/1.yatak-odasi.jpg',
+                  tag: 'ODA 10 • TERAS & JAKUZİ',
+                  title: t.suites['oda-10']?.name || 'Oda 10',
+                  target: 'suitler',
+                  tilt: 'lg:[transform:rotateY(2deg)]',
+                  accent: 'border-amber-400/40',
+                },
+                {
+                  img: 'assets/hotel/6-numara/yatak-odasi1.avif',
+                  tag: 'ODA 6 • 2+1 SÜİT',
+                  title: t.suites['oda-6']?.name || 'Oda 6',
+                  target: 'suitler',
+                  tilt: 'lg:[transform:rotateY(-2deg)]',
+                  accent: 'border-orange-400/35',
+                },
+                {
+                  img: 'assets/hotel/arka-bahce/arka-bahce1 (1).webp',
+                  tag: '09:30 – 00:30',
+                  title: 'Arka Bahçe',
+                  target: 'arkabahce',
+                  tilt: 'lg:[transform:rotateY(-6deg)]',
+                  accent: 'border-emerald-400/40',
+                },
+              ].map((card, i) => (
+                <motion.button
+                  key={i}
+                  type="button"
+                  onClick={() => scrollToSection(card.target)}
+                  whileHover={{ y: -6, scale: 1.03, rotateY: 0 }}
+                  transition={{ type: 'spring', stiffness: 260, damping: 22 }}
+                  className={`group relative h-36 sm:h-44 rounded-2xl overflow-hidden border ${card.accent} ${card.tilt} transition-transform duration-500 text-left shadow-xl`}
+                >
+                  <img
+                    src={card.img}
+                    alt={card.title}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#091122]/85 via-[#091122]/20 to-transparent" />
+                  <div className="absolute bottom-3 left-3 right-3">
+                    <span className="text-[9px] sm:text-[10px] font-bold tracking-widest uppercase text-amber-300 block">
+                      {card.tag}
+                    </span>
+                    <span className="text-xs sm:text-sm font-serif font-semibold text-white line-clamp-1">
+                      {card.title}
+                    </span>
+                  </div>
+                </motion.button>
+              ))}
+            </div>
+
+            <div className="mt-4 pt-4 border-t border-white/10 flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-[11px] sm:text-xs text-stone-200">
+              <span className="px-3 py-1 rounded-full bg-white/[0.06] border border-white/15">
+                ★ Google 4.0/5 • TripAdvisor • Airbnb
+              </span>
+              <span className="px-3 py-1 rounded-full bg-white/[0.06] border border-white/15">
+                {t.footer.badges[1]}
+              </span>
+              <span className="px-3 py-1 rounded-full bg-white/[0.06] border border-white/15">
+                {t.footer.badges[3]}
+              </span>
+              <span className="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-200">
+                {t.footer.hoursBar}
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* =====================================================================
           BÖLÜM 2: İSTANBUL & KADIKÖY ŞEHİR YOLCULUĞU
       ===================================================================== */}
-      <section id="rota" className="relative py-24 sm:py-36 px-4 sm:px-8 z-20">
+      <section id="rota" className="relative py-12 sm:py-20 px-4 sm:px-8 z-20">
         <div className="max-w-7xl mx-auto">
           <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
             <div className="lg:col-span-5 flex">
