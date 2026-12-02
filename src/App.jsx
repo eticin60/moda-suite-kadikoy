@@ -1,0 +1,2260 @@
+import React, { useState, useEffect, useRef } from 'react';
+import * as THREE from 'three';
+import {
+  motion,
+  useScroll,
+  useTransform,
+  useSpring,
+  useMotionValue,
+  useMotionTemplate,
+  AnimatePresence,
+} from 'framer-motion';
+import {
+  Compass,
+  Train,
+  Ship,
+  Car,
+  Sparkles,
+  Calendar,
+  Users,
+  CheckCircle2,
+  ArrowUpRight,
+  MapPin,
+  Clock,
+  BedDouble,
+  Utensils,
+  Moon,
+  Volume2,
+  VolumeX,
+  X,
+  ShieldCheck,
+  Navigation,
+  ChevronRight,
+  Star,
+  Coffee,
+  Maximize2,
+  Award,
+  Quote,
+  Upload,
+  Image as ImageIcon,
+  Move3d,
+  Sun,
+  Phone,
+  MessageCircle,
+  ExternalLink,
+} from 'lucide-react';
+
+/**
+ * MODA SUITE & ARKA BAHÇE — KADIKÖY, İSTANBUL
+ * 3D WebGL Spatial Scrollytelling & Framer Motion Architecture
+ * Tüm görseller modasuitehotel.com ve yerel varlıklardan alınmış gerçek tesis fotoğraflarıdır.
+ */
+
+const HOTEL_INFO = {
+  name: 'MODA SUITE',
+  subtitle: 'Boutique Suites & Arka Bahçe',
+  address: 'Caferağa Mah., Rıza Paşa Sok. No:33, Moda / Kadıköy, İstanbul',
+  phoneDisplay: '+90 535 020 90 63',
+  phoneHref: 'tel:+905350209063',
+  whatsappNumber: '905350209063',
+  email: 'modasuitehotel@gmail.com',
+  mapsUrl: 'https://maps.app.goo.gl/J3jHNhoiA5jxTE1U7',
+  airbnbUrl: 'https://www.airbnb.com.tr/users/show/1779634924903614075',
+  websiteUrl: 'https://www.modasuitehotel.com/',
+};
+
+// --- GERÇEK TESİS & SÜİT MEDYA HAVUZU ---
+const INITIAL_MEDIA = {
+  heroSunset: {
+    local: 'assets/street-sunset-wide.webp',
+    fallback: 'assets/hotel/photo_02.jpg',
+    label: '01. Giriş — Kadıköy Gün Batımı & Moda Suite',
+  },
+  streetTall: {
+    local: 'assets/street-sunset-tall.webp',
+    fallback: 'assets/hotel/photo_02.jpg',
+    label: '02. Moda Sokakları & Nostaljik Tramvay',
+  },
+  tramDay: {
+    local: 'assets/hotel/photo_02.jpg',
+    fallback: 'assets/street-sunset-wide.webp',
+    label: '02B. Rıza Paşa Sokak — Tramvay & Bitişik Otopark',
+  },
+  suite1plus1: {
+    local: 'assets/hotel/photo_17.jpg',
+    fallback: 'assets/hotel/photo_14.jpg',
+    label: '03A. 1+1 Çift Yataklı Deluxe Süit',
+  },
+  suiteAttic: {
+    local: 'assets/hotel/photo_04.jpg',
+    fallback: 'assets/hotel/photo_06.jpg',
+    label: '03B. Moda Çatı & Teras Süit',
+  },
+  suiteGarden: {
+    local: 'assets/hotel/photo_26.jpg',
+    fallback: 'assets/hotel/photo_27.jpg',
+    label: '03C. Yeşil Avlu & Deluxe Süit',
+  },
+  arkaBahce: {
+    local: 'assets/hotel/photo_05.jpg',
+    fallback: 'assets/street-sunset-wide.webp',
+    label: '04. Arka Bahçe & Açık Hava Terası',
+  },
+};
+
+// --- WEB AUDIO API: KADIKÖY TRAMVAY ÇANI & MARMARA ESİNTİSİ ---
+class KadikoyAmbienceEngine {
+  constructor() {
+    this.ctx = null;
+    this.isPlaying = false;
+    this.noiseNode = null;
+    this.bellInterval = null;
+    this.masterGain = null;
+  }
+
+  start() {
+    if (this.isPlaying) return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.setValueAtTime(0.06, this.ctx.currentTime);
+      this.masterGain.connect(this.ctx.destination);
+
+      const bufferSize = 2 * this.ctx.sampleRate;
+      const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.036;
+        b6 = white * 0.115926;
+      }
+
+      this.noiseNode = this.ctx.createBufferSource();
+      this.noiseNode.buffer = noiseBuffer;
+      this.noiseNode.loop = true;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(240, this.ctx.currentTime);
+
+      this.noiseNode.connect(filter);
+      filter.connect(this.masterGain);
+      this.noiseNode.start();
+
+      const ringTramBell = () => {
+        if (!this.ctx || !this.isPlaying) return;
+        const now = this.ctx.currentTime;
+        [1046.5, 1318.5].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.15);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.15);
+          gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.15 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.15 + 1.5);
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now + idx * 0.15);
+          osc.stop(now + idx * 0.15 + 1.6);
+        });
+      };
+
+      setTimeout(ringTramBell, 450);
+      this.bellInterval = setInterval(ringTramBell, 14500);
+      this.isPlaying = true;
+    } catch (e) {
+      console.warn('AudioContext başlatılamadı:', e);
+    }
+  }
+
+  stop() {
+    this.isPlaying = false;
+    if (this.bellInterval) clearInterval(this.bellInterval);
+    if (this.noiseNode) {
+      try {
+        this.noiseNode.stop();
+      } catch (_) {}
+    }
+    if (this.ctx) {
+      try {
+        this.ctx.close();
+      } catch (_) {}
+    }
+    this.ctx = null;
+  }
+}
+
+// --- AKILLI GÖRSEL BİLEŞENİ ---
+const SmartPhoto = ({ mediaItem, customSrc, directSrc, alt, className = '', style = {} }) => {
+  const initial = directSrc || customSrc || mediaItem?.local || '';
+  const [src, setSrc] = useState(initial);
+  const [triedFallback, setTriedFallback] = useState(false);
+
+  useEffect(() => {
+    setTriedFallback(false);
+    setSrc(directSrc || customSrc || mediaItem?.local || '');
+  }, [directSrc, customSrc, mediaItem?.local]);
+
+  const handleError = () => {
+    if (!triedFallback && mediaItem?.fallback) {
+      setTriedFallback(true);
+      setSrc(mediaItem.fallback);
+    }
+  };
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      onError={handleError}
+      className={className}
+      style={style}
+      loading="eager"
+    />
+  );
+};
+
+// --- THREE.JS GERÇEK 3D WEBGL UZAYSAL FOTOĞRAF PORTALLARI & Z-EKSENİ KAMERA UÇUŞU ---
+const SpatialWebGLWorld = ({ scrollProgress, mediaMap, customImages }) => {
+  const mountRef = useRef(null);
+  const meshesRef = useRef({});
+  const threeReadyRef = useRef(false);
+
+  const createFramedPhotoTexture = (imgElement, accentHex = '#fbbf24', badgeText = '') => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 680;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#090d18';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const pad = 16;
+    const r = 36;
+    const w = canvas.width - pad * 2;
+    const h = canvas.height - pad * 2;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(pad + r, pad);
+    ctx.lineTo(pad + w - r, pad);
+    ctx.quadraticCurveTo(pad + w, pad, pad + w, pad + r);
+    ctx.lineTo(pad + w, pad + h - r);
+    ctx.quadraticCurveTo(pad + w, pad + h, pad + w - r, pad + h);
+    ctx.lineTo(pad + r, pad + h);
+    ctx.quadraticCurveTo(pad, pad + h, pad, pad + h - r);
+    ctx.lineTo(pad, pad + r);
+    ctx.quadraticCurveTo(pad, pad, pad + r, pad);
+    ctx.closePath();
+    ctx.clip();
+
+    if (imgElement && imgElement.width > 0) {
+      const imgRatio = imgElement.width / imgElement.height;
+      const boxRatio = w / h;
+      let drawW = w;
+      let drawH = h;
+      let offsetX = pad;
+      let offsetY = pad;
+      if (imgRatio > boxRatio) {
+        drawW = h * imgRatio;
+        offsetX = pad - (drawW - w) / 2;
+      } else {
+        drawH = w / imgRatio;
+        offsetY = pad - (drawH - h) / 2;
+      }
+      ctx.drawImage(imgElement, offsetX, offsetY, drawW, drawH);
+    }
+
+    const grad = ctx.createLinearGradient(0, canvas.height * 0.45, 0, canvas.height);
+    grad.addColorStop(0, 'rgba(6, 8, 15, 0)');
+    grad.addColorStop(1, 'rgba(6, 8, 15, 0.88)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(pad, pad, w, h);
+
+    if (badgeText) {
+      ctx.fillStyle = accentHex;
+      ctx.font = 'bold 20px sans-serif';
+      ctx.fillText(badgeText.toUpperCase(), pad + 32, canvas.height - 42);
+    }
+    ctx.restore();
+
+    ctx.strokeStyle = accentHex;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    if (ctx.roundRect) {
+      ctx.roundRect(pad, pad, w, h, r);
+    } else {
+      ctx.rect(pad, pad, w, h);
+    }
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  const loadTextureOntoMesh = (mesh, mediaKey, accentHex, badgeText) => {
+    if (!mesh) return;
+    const item = mediaMap[mediaKey];
+    const primaryUrl = customImages[mediaKey] || item.local;
+    const fallbackUrl = item.fallback;
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (mesh.material.map) mesh.material.map.dispose();
+      mesh.material.map = createFramedPhotoTexture(img, accentHex, badgeText);
+      mesh.material.needsUpdate = true;
+    };
+    img.onerror = () => {
+      if (primaryUrl !== fallbackUrl) {
+        const fbImg = new Image();
+        fbImg.crossOrigin = 'anonymous';
+        fbImg.onload = () => {
+          if (mesh.material.map) mesh.material.map.dispose();
+          mesh.material.map = createFramedPhotoTexture(fbImg, accentHex, badgeText);
+          mesh.material.needsUpdate = true;
+        };
+        fbImg.src = fallbackUrl;
+      }
+    };
+    img.src = primaryUrl;
+  };
+
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container) return;
+
+    const width = container.clientWidth || window.innerWidth;
+    const height = container.clientHeight || window.innerHeight;
+    const isMobile = width < 768;
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x06080f, 0.013);
+
+    const camera = new THREE.PerspectiveCamera(isMobile ? 64 : 55, width / height, 0.1, 220);
+    camera.position.set(0, 0, 26);
+
+    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(width, height);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.innerHTML = '';
+    container.appendChild(renderer.domElement);
+
+    // 1. Uzaysal Altın & Zümrüt Işık Tozları
+    const particleCount = isMobile ? 380 : 680;
+    const pGeo = new THREE.BufferGeometry();
+    const pPos = new Float32Array(particleCount * 3);
+    const pCol = new Float32Array(particleCount * 3);
+
+    const cGold = new THREE.Color('#fbbf24');
+    const cAmber = new THREE.Color('#f97316');
+    const cEmerald = new THREE.Color('#10b981');
+
+    for (let i = 0; i < particleCount; i++) {
+      pPos[i * 3] = (Math.random() - 0.5) * 75;
+      pPos[i * 3 + 1] = (Math.random() - 0.5) * 50;
+      pPos[i * 3 + 2] = 20 - Math.random() * 165;
+
+      const r = Math.random();
+      const chosen = r < 0.55 ? cGold : r < 0.82 ? cAmber : cEmerald;
+      pCol[i * 3] = chosen.r;
+      pCol[i * 3 + 1] = chosen.g;
+      pCol[i * 3 + 2] = chosen.b;
+    }
+
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+
+    const pMat = new THREE.PointsMaterial({
+      size: isMobile ? 0.34 : 0.28,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+    });
+
+    const particles = new THREE.Points(pGeo, pMat);
+    scene.add(particles);
+
+    // 2. KAVİSLİ 3D FOTOĞRAF PORTALLARI
+    const createCurvedPortal = (w, h, curveDepth = 1.05) => {
+      const geo = new THREE.PlaneGeometry(w, h, 24, 16);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const normX = x / (w / 2);
+        pos.setZ(i, Math.pow(normX, 2) * curveDepth);
+      }
+      geo.computeVertexNormals();
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.9,
+        side: THREE.DoubleSide,
+      });
+      return new THREE.Mesh(geo, mat);
+    };
+
+    const xSpread = isMobile ? 0.52 : 1;
+    const scaleFactor = isMobile ? 0.78 : 1;
+
+    const portalConfigs = [
+      {
+        key: 'streetTall',
+        w: 13.5 * scaleFactor,
+        h: 9.2 * scaleFactor,
+        pos: [-8.2 * xSpread, 0.8, -16],
+        rotY: 0.24,
+        accent: '#fbbf24',
+        badge: 'MODA SOKAKLARI • NOSTALJİK TRAMVAY',
+      },
+      {
+        key: 'tramDay',
+        w: 13.5 * scaleFactor,
+        h: 9.2 * scaleFactor,
+        pos: [8.4 * xSpread, -0.5, -34],
+        rotY: -0.24,
+        accent: '#38bdf8',
+        badge: 'RIZA PAŞA SOK. NO:33 • BİTİŞİK OTOPARK',
+      },
+      {
+        key: 'suite1plus1',
+        w: 15.5 * scaleFactor,
+        h: 10.4 * scaleFactor,
+        pos: [-7.6 * xSpread, 0.4, -58],
+        rotY: 0.2,
+        accent: '#fbbf24',
+        badge: '1+1 SÜİT • GENİŞ YAŞAM ALANI',
+      },
+      {
+        key: 'suiteAttic',
+        w: 14.5 * scaleFactor,
+        h: 9.8 * scaleFactor,
+        pos: [8.2 * xSpread, 0.2, -76],
+        rotY: -0.22,
+        accent: '#f97316',
+        badge: 'MODA ÇATI & TERAS SÜİT',
+      },
+      {
+        key: 'arkaBahce',
+        w: 16.5 * scaleFactor,
+        h: 11.0 * scaleFactor,
+        pos: [-6.8 * xSpread, 0.2, -106],
+        rotY: 0.16,
+        accent: '#10b981',
+        badge: 'ARKA BAHÇE • MODA AVLUSU',
+      },
+    ];
+
+    portalConfigs.forEach((cfg) => {
+      const mesh = createCurvedPortal(cfg.w, cfg.h, 1.05);
+      mesh.position.set(...cfg.pos);
+      mesh.rotation.y = cfg.rotY;
+      mesh.userData = { basePos: [...cfg.pos], baseRotY: cfg.rotY };
+      scene.add(mesh);
+      meshesRef.current[cfg.key] = mesh;
+      loadTextureOntoMesh(mesh, cfg.key, cfg.accent, cfg.badge);
+    });
+
+    threeReadyRef.current = true;
+
+    let mouseX = 0;
+    let mouseY = 0;
+
+    const handleMouseMove = (e) => {
+      mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+      mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+    };
+
+    const handleResize = () => {
+      if (!container) return;
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
+      camera.fov = w < 768 ? 64 : 55;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
+    window.addEventListener('resize', handleResize);
+
+    const clock = new THREE.Clock();
+    let animationFrameId;
+
+    const animate = () => {
+      animationFrameId = requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+      const p = scrollProgress.get();
+
+      const targetZ = 26 - p * 124;
+      camera.position.z += (targetZ - camera.position.z) * 0.08;
+
+      const targetX = mouseX * 3.5;
+      const targetY = -mouseY * 2.2;
+      camera.position.x += (targetX - camera.position.x) * 0.05;
+      camera.position.y += (targetY - camera.position.y) * 0.05;
+      camera.lookAt(mouseX * 1.3, -mouseY * 0.9, camera.position.z - 22);
+
+      Object.values(meshesRef.current).forEach((mesh, idx) => {
+        if (!mesh) return;
+        const [, by, bz] = mesh.userData.basePos;
+        mesh.position.y = by + Math.sin(t * 0.9 + idx * 1.4) * 0.26;
+        mesh.rotation.y = mesh.userData.baseRotY + Math.cos(t * 0.6 + idx) * 0.035;
+
+        const dist = Math.abs(camera.position.z - bz);
+        const visibility = Math.max(0.06, Math.min(0.92, 1 - (dist - 14) / 36));
+        mesh.material.opacity = visibility;
+      });
+
+      particles.rotation.z = t * 0.025;
+      renderer.render(scene, camera);
+    };
+
+    animate();
+
+    return () => {
+      cancelAnimationFrame(animationFrameId);
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('resize', handleResize);
+      renderer.dispose();
+    };
+  }, [scrollProgress]);
+
+  useEffect(() => {
+    if (!threeReadyRef.current) return;
+    const meta = {
+      streetTall: { accent: '#fbbf24', badge: 'MODA SOKAKLARI • NOSTALJİK TRAMVAY' },
+      tramDay: { accent: '#38bdf8', badge: 'RIZA PAŞA SOK. NO:33 • BİTİŞİK OTOPARK' },
+      suite1plus1: { accent: '#fbbf24', badge: '1+1 SÜİT • GENİŞ YAŞAM ALANI' },
+      suiteAttic: { accent: '#f97316', badge: 'MODA ÇATI & TERAS SÜİT' },
+      arkaBahce: { accent: '#10b981', badge: 'ARKA BAHÇE • MODA AVLUSU' },
+    };
+    Object.keys(customImages).forEach((key) => {
+      if (meshesRef.current[key] && meta[key]) {
+        loadTextureOntoMesh(meshesRef.current[key], key, meta[key].accent, meta[key].badge);
+      }
+    });
+  }, [customImages]);
+
+  return (
+    <div
+      ref={mountRef}
+      className="fixed inset-0 pointer-events-none z-10"
+      aria-hidden="true"
+    />
+  );
+};
+
+// --- 3D İNTERAKTİF PERSPEKTİF CAM KART ---
+const SpatialGlassCard = ({ children, className = '', accent = 'rgba(251,191,36,0.22)' }) => {
+  const cardRef = useRef(null);
+  const mouseX = useMotionValue(0);
+  const mouseY = useMotionValue(0);
+  const sheenX = useMotionValue(50);
+  const sheenY = useMotionValue(50);
+
+  const rotateX = useSpring(useTransform(mouseY, [-0.5, 0.5], [6, -6]), {
+    stiffness: 240,
+    damping: 22,
+  });
+  const rotateY = useSpring(useTransform(mouseX, [-0.5, 0.5], [-6, 6]), {
+    stiffness: 240,
+    damping: 22,
+  });
+
+  const handleMouseMove = (e) => {
+    if (!cardRef.current) return;
+    const rect = cardRef.current.getBoundingClientRect();
+    const xPct = (e.clientX - rect.left) / rect.width - 0.5;
+    const yPct = (e.clientY - rect.top) / rect.height - 0.5;
+    mouseX.set(xPct);
+    mouseY.set(yPct);
+    sheenX.set(((e.clientX - rect.left) / rect.width) * 100);
+    sheenY.set(((e.clientY - rect.top) / rect.height) * 100);
+  };
+
+  const handleMouseLeave = () => {
+    mouseX.set(0);
+    mouseY.set(0);
+    sheenX.set(50);
+    sheenY.set(50);
+  };
+
+  const sheen = useMotionTemplate`radial-gradient(circle at ${sheenX}% ${sheenY}%, ${accent}, transparent 65%)`;
+
+  return (
+    <div style={{ perspective: 1300 }} className="w-full h-full">
+      <motion.div
+        ref={cardRef}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        style={{ rotateX, rotateY, transformStyle: 'preserve-3d' }}
+        className={`relative transition-shadow duration-300 ${className}`}
+      >
+        <motion.div
+          className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 hover:opacity-100 transition-opacity duration-300 z-20"
+          style={{ background: sheen }}
+        />
+        <div style={{ transform: 'translateZ(14px)' }} className="relative z-10 h-full">
+          {children}
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+
+// --- 360° TARZI SÜRÜKLE-BAK + ÇOKLU FOTOĞRAF ODA İNCELEYİCİSİ ---
+const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName }) => {
+  const allPhotos = customSrc ? [customSrc, ...gallery] : [mediaItem.local, ...gallery];
+  const [activePhotoIdx, setActivePhotoIdx] = useState(0);
+  const [panX, setPanX] = useState(0);
+  const [panY, setPanY] = useState(0);
+  const [zoom, setZoom] = useState(1.16);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragStartRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
+
+  useEffect(() => {
+    setPanX(0);
+    setPanY(0);
+  }, [activePhotoIdx]);
+
+  const handlePointerDown = (e) => {
+    setIsDragging(true);
+    dragStartRef.current = { x: e.clientX, y: e.clientY, panX, panY };
+  };
+
+  const handlePointerMove = (e) => {
+    if (!isDragging) return;
+    const dx = e.clientX - dragStartRef.current.x;
+    const dy = e.clientY - dragStartRef.current.y;
+    setPanX(Math.max(-95, Math.min(95, dragStartRef.current.panX + dx * 0.35)));
+    setPanY(Math.max(-45, Math.min(45, dragStartRef.current.panY + dy * 0.25)));
+  };
+
+  const handlePointerUp = () => setIsDragging(false);
+
+  return (
+    <div className="space-y-3">
+      <div
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerLeave={handlePointerUp}
+        className="relative h-64 sm:h-96 w-full rounded-2xl overflow-hidden border border-amber-400/30 bg-[#05070e] cursor-grab active:cursor-grabbing select-none touch-none"
+        style={{ perspective: 1200 }}
+      >
+        <motion.div
+          animate={{
+            x: panX,
+            y: panY,
+            scale: zoom,
+            rotateY: -panX * 0.08,
+            rotateX: panY * 0.08,
+          }}
+          transition={{ type: 'spring', stiffness: 180, damping: 24 }}
+          className="w-full h-full will-change-transform"
+        >
+          <SmartPhoto
+            directSrc={allPhotos[activePhotoIdx]}
+            mediaItem={mediaItem}
+            alt={`${suiteName} - Fotoğraf ${activePhotoIdx + 1}`}
+            className="w-full h-full object-cover pointer-events-none"
+          />
+        </motion.div>
+
+        <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-[#090d18]/90 via-transparent to-black/35" />
+
+        <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between pointer-events-none">
+          <span className="px-3 py-1.5 rounded-full bg-black/65 backdrop-blur-md border border-amber-400/35 text-[11px] font-medium text-amber-300 flex items-center gap-1.5">
+            <Move3d className="w-3.5 h-3.5" />
+            <span>Sürükleyerek 3D İnceleyin</span>
+          </span>
+          <div className="pointer-events-auto flex items-center gap-1.5 bg-black/65 backdrop-blur-md border border-white/15 rounded-full px-2.5 py-1">
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.max(1.05, Number((z - 0.15).toFixed(2))))}
+              className="text-xs text-stone-300 hover:text-white px-1.5"
+            >
+              -
+            </button>
+            <span className="text-[10px] font-mono text-amber-300">{Math.round(zoom * 100)}%</span>
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.min(1.75, Number((z + 0.15).toFixed(2))))}
+              className="text-xs text-stone-300 hover:text-white px-1.5"
+            >
+              +
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Oda içi çoklu fotoğraf küçük resim şeridi */}
+      {allPhotos.length > 1 && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {allPhotos.map((src, idx) => (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => setActivePhotoIdx(idx)}
+              className={`relative w-20 h-14 rounded-xl overflow-hidden shrink-0 border-2 transition-all ${
+                activePhotoIdx === idx
+                  ? 'border-amber-400 scale-105 shadow-lg shadow-amber-400/20'
+                  : 'border-white/10 opacity-60 hover:opacity-100'
+              }`}
+            >
+              <img src={src} alt="" className="w-full h-full object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// --- VERİ SETLERİ ---
+const KADIKOY_STOPS = [
+  {
+    id: 'tramvay',
+    time: 'Kapı Önü',
+    distance: '5 Metre',
+    title: 'Moda Nostaljik Tramvay',
+    subtitle: 'Rıza Paşa Sokak — Kapıdan Çıktığınız An',
+    desc: 'T3 Kadıköy-Moda nostaljik tramvay hattı tam otelimizin önünden geçer. Bahariye ve Kadıköy çarşısına zahmetsizce süzülün.',
+    icon: Train,
+    tag: 'TAM KAPI ÖNÜNDE',
+    coords: '40.9838° N, 29.0268° E',
+  },
+  {
+    id: 'vapur',
+    time: '4–6 Dakika',
+    distance: '480 Metre',
+    title: 'Kadıköy İskelesi & Vapur',
+    subtitle: 'Karaköy, Eminönü ve Beşiktaş Hattı',
+    desc: 'Boğaz esintisi eşliğinde Tarihi Yarımada’ya ve Avrupa yakasına trafiksiz, keyifli deniz yolculuğu.',
+    icon: Ship,
+    tag: 'DENİZ BAĞLANTISI',
+    coords: '40.9904° N, 29.0227° E',
+  },
+  {
+    id: 'metro',
+    time: '5 Dakika',
+    distance: '420 Metre',
+    title: 'M4 Kadıköy Metro & Marmaray',
+    subtitle: 'Sabiha Gökçen & Ayrılık Çeşmesi Hattı',
+    desc: 'Havalimanından direkt metro ile Kadıköy merkezine ulaşın, kısa bir Moda yürüyüşüyle süitinize yerleşin.',
+    icon: Navigation,
+    tag: 'RAYLI SİSTEM',
+    coords: '40.9901° N, 29.0241° E',
+  },
+  {
+    id: 'otopark',
+    time: 'Bitişik Parsel',
+    distance: '5 Metre',
+    title: 'Bitişik Özel Ücretli Otopark',
+    subtitle: 'Otelin Hemen Yanında (Oto Yıkama & Park)',
+    desc: 'Tesisimiz bünyesinde otopark yoktur; ancak hemen otelimizin bitişiğinde güvenli özel ücretli otopark & oto yıkama imkanı mevcuttur.',
+    icon: Car,
+    tag: 'ARAÇ PARKI',
+    coords: 'Rıza Paşa Sok. No:33 Yanı',
+  },
+];
+
+const SUITES_DATA = [
+  {
+    id: 'deluxe-1plus1',
+    mediaKey: 'suite1plus1',
+    gallery: [
+      'assets/hotel/photo_14.jpg',
+      'assets/hotel/photo_15.jpg',
+      'assets/hotel/photo_24.jpg',
+      'assets/hotel/photo_16.jpg',
+    ],
+    badge: 'EN ÇOK TERCİH EDİLEN • 1+1 SÜİT',
+    name: '1+1 Çift Yataklı Deluxe Süit',
+    tagline: 'Ayrı Oturma Odası • Ankastre Mutfak • Yüksek Pencereler',
+    area: '45 m²',
+    capacity: '4 Yetişkine Kadar',
+    beds: 'Çift Kişilik Yatak + Geniş Salon Oturma Grubu',
+    price: 4850,
+    features: [
+      'Ayrı Yatak Odası & Ferah Oturma Salonu',
+      'Ankastre Ocak & Mutfak Köşesi',
+      '1 Gbps Yüksek Hızlı Fiber Wi-Fi',
+      '4K Smart TV & Dijital Platformlar',
+      'Mermer Dokulu Modern Duş & Banyo',
+      'Akustik Çift Cam Ses İzolasyonu',
+    ],
+    spatialNote:
+      'Aileler, arkadaş grupları ve uzun konaklamalar için tasarlanan bu 1+1 süit; ayrı oturma odası, tam donanımlı mutfak köşesi ve yüksek Moda pencereleriyle ev sıcaklığı sunar.',
+  },
+  {
+    id: 'moda-attic',
+    mediaKey: 'suiteAttic',
+    gallery: [
+      'assets/hotel/photo_06.jpg',
+      'assets/hotel/photo_12.jpg',
+      'assets/hotel/photo_24.jpg',
+    ],
+    badge: 'AHŞAP TAVAN MİMARİSİ • ÇATI SÜİT',
+    name: 'Moda Çatı & Teras Süit',
+    tagline: 'Ahşap Tavan Dokusu • Geniş Stüdyo Alan • Özel Oturma Köşesi',
+    area: '40 m²',
+    capacity: '2–3 Misafir',
+    beds: '1 Adet King Çift Kişilik Yatak + Kadife L Koltuk',
+    price: 5250,
+    features: [
+      'Özel Tasarım Ahşap Tavan Mimarisi',
+      'Geniş Kadife Koltuk & Dinlenme Alanı',
+      'Mini Buzdolabı, Kettle & Kahve İstasyonu',
+      'Bağımsız Klima & Mermer Banyo',
+      'Arka Bahçe Öncelikli Masa Ayrıcalığı',
+    ],
+    spatialNote:
+      'Sıcak ahşap tavanı ve geniş yaşam alanıyla Kadıköy çatı katı ruhunu butik lüksle birleştiren dingin bir sığınak.',
+  },
+  {
+    id: 'garden-deluxe',
+    mediaKey: 'suiteGarden',
+    gallery: [
+      'assets/hotel/photo_27.jpg',
+      'assets/hotel/photo_16.jpg',
+      'assets/hotel/photo_05.jpg',
+    ],
+    badge: 'YEŞİL AVLU MANZARALI • DELUXE',
+    name: 'Yeşil Avlu & Deluxe Süit',
+    tagline: 'Ağaçlara Bakan Pencereler • Zümrüt Berjerler • Butik Tasarım',
+    area: '34 m²',
+    capacity: '2–3 Misafir',
+    beds: '1 Adet Çift Kişilik Yatak + Çift Berjer',
+    price: 4350,
+    features: [
+      'Yeşil Avluya Bakan Çift Kanatlı Pencereler',
+      'Zümrüt Kadife Berjerler & Okuma Köşesi',
+      'Yüksek Hızlı Wi-Fi & Smart TV',
+      'Arka Bahçe Terasına Saniyeler İçinde Erişim',
+    ],
+    spatialNote:
+      'Sabah kahvenizi Arka Bahçe’nin yeşillikleri arasında yudumlamak isteyen misafirlerimiz için şehrin ortasında huzurlu bir vaha.',
+  },
+];
+
+const GUEST_REVIEWS = [
+  {
+    platform: 'Google Haritalar',
+    rating: '4.9 / 5',
+    author: 'Selin & Mert K.',
+    date: 'Kasım 2026',
+    comment:
+      'Moda’nın tam göbeğinde olmasına rağmen odalar inanılmaz sessiz ve tertemiz. Arka Bahçe’de akşam kahvesi içmek ayrı bir keyifti.',
+  },
+  {
+    platform: 'Airbnb Süper Ev Sahibi',
+    rating: '4.95 / 5',
+    author: 'Daniel V. • Amsterdam',
+    date: 'Ekim 2026',
+    comment:
+      '1+1 süitin genişliği ve konumu kusursuzdu. Kapının önünden tramvay geçiyor, vapur iskelesine yürüyerek dakikalar içinde ulaştık.',
+  },
+  {
+    platform: 'Tripadvisor',
+    rating: '5.0 / 5',
+    author: 'Zeynep A.',
+    date: 'Eylül 2026',
+    comment:
+      'Kadıköy’de kaldığım en özenli butik tesis. Personelin ilgisi, odaların genişliği ve hemen bitişikte ücretli otopark olması büyük rahatlık.',
+  },
+  {
+    platform: 'Hotels.com',
+    rating: '9.6 / 10',
+    author: 'Kerem T.',
+    date: 'Kasım 2026',
+    comment:
+      'Giriş işlemleri çok hızlıydı, 14:00’te odamız hazırdı. Dekorasyon ve yatak konforu 5 yıldızlı otelleri aratmıyor.',
+  },
+  {
+    platform: 'Obilet Doğrulanmış Konuk',
+    rating: '9.8 / 10',
+    author: 'Elif B.',
+    date: 'Ekim 2026',
+    comment:
+      'Hem konumu hem de açık hava Arka Bahçe atmosferi tek kelimeyle harika. İstanbul’a her gelişimizde artık tek adresimiz.',
+  },
+  {
+    platform: 'Google Haritalar',
+    rating: '5.0 / 5',
+    author: 'Caner D.',
+    date: 'Ağustos 2026',
+    comment:
+      'Bahariye Caddesi ve Moda sahiline birkaç adım mesafede. Akşamları Arka Bahçe’nin ışıkları altında oturmak muazzam.',
+  },
+];
+
+const ARKA_BAHCE_HIGHLIGHTS = [
+  {
+    title: 'Sabah & Öğle Esintisi',
+    time: '09:00 – 17:00',
+    desc: 'Moda’nın gürültüsünden izole, yeşillikler içinde taze kavrulmuş nitelikli kahveler ve el yapımı kahvaltı tabakları.',
+  },
+  {
+    title: 'Akşamüstü & Gece Buluşmaları',
+    time: '17:00 – 00:30',
+    desc: 'Dışarıdan misafirlerimize de açık olan Arka Bahçe’de; sıcak ışıklar, imza lezzetler ve Kadıköy gecesinin rafine ritmi.',
+  },
+  {
+    title: 'Otel Misafirlerine Özel Ayrıcalık',
+    time: '7/24 Öncelikli Masa',
+    desc: 'Moda Suite konuklarına Arka Bahçe’de rezervasyon önceliği ve oda hesabına kolay tanımlama imkanı.',
+  },
+];
+
+export default function App() {
+  const containerRef = useRef(null);
+  const ambienceRef = useRef(null);
+
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ['start start', 'end end'],
+  });
+
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 80,
+    damping: 26,
+    restDelta: 0.0005,
+  });
+
+  const heroScale = useTransform(smoothProgress, [0, 0.2], [1, 1.32]);
+  const heroOpacity = useTransform(smoothProgress, [0, 0.16, 0.24], [1, 0.65, 0]);
+  const heroTextY = useTransform(smoothProgress, [0, 0.18], [0, -100]);
+  const heroTextZ = useTransform(smoothProgress, [0, 0.18], [0, 110]);
+
+  const streetParallaxY = useTransform(smoothProgress, [0.16, 0.44], [60, -60]);
+  const nightGlowOpacity = useTransform(smoothProgress, [0.76, 0.94], [0, 1]);
+
+  const [customImages, setCustomImages] = useState({});
+  const [photoManagerOpen, setPhotoManagerOpen] = useState(false);
+
+  const [activeChapter, setActiveChapter] = useState(0);
+  const [scrollMeters, setScrollMeters] = useState(0);
+  const [selectedStop, setSelectedStop] = useState(KADIKOY_STOPS[0]);
+  const [inspectSuite, setInspectSuite] = useState(null);
+  const [bookingModalOpen, setBookingModalOpen] = useState(false);
+  const [bookingSuite, setBookingSuite] = useState(SUITES_DATA[0]);
+  const [nights, setNights] = useState(2);
+  const [guests, setGuests] = useState(2);
+  const [checkInDate, setCheckInDate] = useState('2026-12-12');
+  const [includeArkaBahce, setIncludeArkaBahce] = useState(true);
+  const [guestName, setGuestName] = useState('');
+  const [guestPhone, setGuestPhone] = useState('');
+  const [bookingConfirmed, setBookingConfirmed] = useState(false);
+  const [audioActive, setAudioActive] = useState(false);
+
+  useEffect(() => {
+    const unsubscribe = smoothProgress.on('change', (v) => {
+      setScrollMeters(Math.round(v * 850));
+      if (v < 0.2) setActiveChapter(0);
+      else if (v < 0.42) setActiveChapter(1);
+      else if (v < 0.68) setActiveChapter(2);
+      else if (v < 0.84) setActiveChapter(3);
+      else setActiveChapter(4);
+    });
+    return () => unsubscribe();
+  }, [smoothProgress]);
+
+  const toggleAudio = () => {
+    if (!ambienceRef.current) {
+      ambienceRef.current = new KadikoyAmbienceEngine();
+    }
+    if (audioActive) {
+      ambienceRef.current.stop();
+      setAudioActive(false);
+    } else {
+      ambienceRef.current.start();
+      setAudioActive(true);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (ambienceRef.current) ambienceRef.current.stop();
+    };
+  }, []);
+
+  const handleImageUpload = (mediaKey, file) => {
+    if (!file) return;
+    const objectUrl = URL.createObjectURL(file);
+    setCustomImages((prev) => ({
+      ...prev,
+      [mediaKey]: objectUrl,
+    }));
+  };
+
+  const chaptersMeta = [
+    { id: 'hero', label: '01 • Kadıköy Gün Batımı', time: '17:45' },
+    { id: 'rota', label: '02 • Moda & Boğaz Rotası', time: '19:15' },
+    { id: 'suitler', label: '03 • 3D Süit Turu', time: '20:30' },
+    { id: 'yorumlar', label: '04 • Misafir Vitrini', time: '21:45' },
+    { id: 'arkabahce', label: '05 • Arka Bahçe Gece', time: '22:30' },
+  ];
+
+  const scrollToSection = (id) => {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const openBookingFor = (suite) => {
+    setBookingSuite(suite || SUITES_DATA[0]);
+    setBookingConfirmed(false);
+    setBookingModalOpen(true);
+  };
+
+  const handleBookingSubmit = (e) => {
+    e.preventDefault();
+    setBookingConfirmed(true);
+  };
+
+  const whatsappBookingHref = `https://wa.me/${HOTEL_INFO.whatsappNumber}?text=${encodeURIComponent(
+    `Merhaba Moda Suite, ${checkInDate} girişli ${nights} gece (${guests} yetişkin) için "${bookingSuite.name}" hakkında rezervasyon bilgisi almak istiyorum.${
+      guestName ? ` Adım: ${guestName}` : ''
+    }`
+  )}`;
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative min-h-screen bg-[#06080f] text-stone-100 selection:bg-amber-400 selection:text-stone-950 overflow-x-hidden font-sans"
+    >
+      {/* GERÇEK 3D WEBGL UZAYSAL FOTOĞRAF PORTALLARI & Z-EKSENİ KAMERA UÇUŞU */}
+      <SpatialWebGLWorld
+        scrollProgress={smoothProgress}
+        mediaMap={INITIAL_MEDIA}
+        customImages={customImages}
+      />
+
+      {/* Gece & Arka Bahçe Geçişinde Ortaya Çıkan Zümrüt & Altın Işık Halesi */}
+      <motion.div
+        style={{ opacity: nightGlowOpacity }}
+        className="fixed inset-0 pointer-events-none z-0 bg-[radial-gradient(circle_at_75%_30%,rgba(16,185,129,0.18),transparent_55%),radial-gradient(circle_at_20%_80%,rgba(245,158,11,0.14),transparent_50%)]"
+      />
+
+      {/* --- ŞEFFAF TRANSPARAN ÜST CAM STATUS BAR / NAVİGASYON --- */}
+      <header className="fixed top-0 left-0 right-0 z-40 px-3 sm:px-8 safe-top pointer-events-none">
+        <div className="max-w-7xl mx-auto rounded-2xl bg-[#06080f]/45 backdrop-blur-2xl border border-white/10 shadow-[0_16px_48px_rgba(0,0,0,0.45)] px-3.5 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between pointer-events-auto">
+          <button
+            onClick={() => scrollToSection('hero')}
+            className="flex items-center gap-2.5 sm:gap-3 text-left group"
+          >
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-amber-600 p-[1px] shadow-lg shadow-amber-500/20">
+              <div className="w-full h-full rounded-[11px] bg-[#090d18]/90 flex items-center justify-center font-serif text-amber-400 font-bold text-base sm:text-lg group-hover:scale-105 transition-transform">
+                M
+              </div>
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-serif tracking-[0.18em] text-xs sm:text-base font-semibold text-white">
+                  {HOTEL_INFO.name}
+                </span>
+                <span className="hidden md:inline-block text-[10px] px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30 tracking-widest">
+                  KADIKÖY • İSTANBUL
+                </span>
+              </div>
+              <p className="text-[10px] sm:text-[11px] text-stone-300/80 tracking-wider">
+                {HOTEL_INFO.subtitle}
+              </p>
+            </div>
+          </button>
+
+          {/* Masaüstü Şeffaf Durak Menüsü */}
+          <nav className="hidden xl:flex items-center gap-1 bg-white/[0.04] p-1 rounded-xl border border-white/10">
+            {chaptersMeta.map((ch, idx) => (
+              <button
+                key={ch.id}
+                onClick={() => scrollToSection(ch.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                  activeChapter === idx
+                    ? 'bg-amber-400 text-stone-950 shadow-md shadow-amber-400/25 font-semibold'
+                    : 'text-stone-200/85 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                {ch.label.split('• ')[1]}
+              </button>
+            ))}
+          </nav>
+
+          {/* Sağ Aksiyonlar */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              onClick={() => setPhotoManagerOpen(true)}
+              title="Kendi Otel / Oda Fotoğraflarınızı 3D Sahneye Yükleyin"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-amber-400/30 text-amber-300 text-xs font-medium transition-all"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Fotoğraflar</span>
+            </button>
+
+            <button
+              onClick={toggleAudio}
+              title="Kadıköy Tramvay & Marmara Deniz Esintisi Ambiyansı"
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border text-xs font-medium transition-all ${
+                audioActive
+                  ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
+                  : 'bg-white/[0.06] border-white/15 text-stone-200 hover:bg-white/10'
+              }`}
+            >
+              {audioActive ? (
+                <Volume2 className="w-4 h-4 animate-pulse" />
+              ) : (
+                <VolumeX className="w-4 h-4" />
+              )}
+              <span className="hidden md:inline">
+                {audioActive ? 'Kadıköy Sesi' : 'Ambiyans'}
+              </span>
+            </button>
+
+            <button
+              onClick={() => openBookingFor(SUITES_DATA[0])}
+              className="px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-semibold text-xs sm:text-sm shadow-lg shadow-amber-500/25 hover:brightness-110 active:scale-95 transition-all flex items-center gap-1"
+            >
+              <span>Rezervasyon</span>
+              <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* --- SAĞ ŞEFFAF YÜZEN KADIKÖY ROTA & MESAFE PUSULASI HUD (MASAÜSTÜ) --- */}
+      <aside className="fixed right-4 xl:right-7 top-1/2 -translate-y-1/2 z-30 hidden lg:flex flex-col items-end gap-3">
+        <div className="rounded-2xl bg-[#06080f]/45 backdrop-blur-2xl border border-white/10 p-3.5 shadow-2xl w-56">
+          <div className="flex items-center justify-between text-[10px] uppercase tracking-widest text-amber-400/90 mb-2 pb-2 border-b border-white/10">
+            <span className="flex items-center gap-1">
+              <Compass className="w-3.5 h-3.5" /> {scrollMeters}m / 850m
+            </span>
+            <span className="font-mono flex items-center gap-1">
+              {activeChapter >= 4 ? (
+                <Moon className="w-3 h-3 text-emerald-400" />
+              ) : (
+                <Sun className="w-3 h-3 text-amber-400" />
+              )}
+              {chaptersMeta[activeChapter]?.time}
+            </span>
+          </div>
+
+          <div className="space-y-1.5">
+            {chaptersMeta.map((item, idx) => {
+              const isActive = activeChapter === idx;
+              const isPassed = activeChapter > idx;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => scrollToSection(item.id)}
+                  className="w-full flex items-center gap-2.5 text-left group py-1"
+                >
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full transition-all duration-300 ${
+                      isActive
+                        ? 'bg-amber-400 scale-125 ring-4 ring-amber-400/25'
+                        : isPassed
+                        ? 'bg-emerald-400'
+                        : 'bg-white/20 group-hover:bg-white/50'
+                    }`}
+                  />
+                  <span
+                    className={`text-xs transition-colors truncate ${
+                      isActive
+                        ? 'text-white font-semibold'
+                        : isPassed
+                        ? 'text-stone-300'
+                        : 'text-stone-400 group-hover:text-stone-200'
+                    }`}
+                  >
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </aside>
+
+      {/* --- MOBİL ŞEFFAF ALT STATUS BAR (TELEFON & TABLET) --- */}
+      <div className="lg:hidden fixed bottom-3 left-3 right-3 z-40 safe-bottom pointer-events-none">
+        <div className="rounded-2xl bg-[#06080f]/55 backdrop-blur-2xl border border-white/15 px-3.5 py-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.6)] flex items-center justify-between gap-2 pointer-events-auto">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 text-[10px] font-mono text-amber-300">
+              <Compass className="w-3 h-3 shrink-0" />
+              <span>{scrollMeters}m / 850m</span>
+              <span>•</span>
+              <span>{chaptersMeta[activeChapter]?.time}</span>
+            </div>
+            <div className="text-xs font-medium text-white truncate">
+              {chaptersMeta[activeChapter]?.label}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <a
+              href={whatsappBookingHref}
+              target="_blank"
+              rel="noreferrer"
+              className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 flex items-center justify-center"
+              aria-label="WhatsApp"
+            >
+              <MessageCircle className="w-4 h-4" />
+            </a>
+            <button
+              onClick={() => openBookingFor(SUITES_DATA[0])}
+              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold text-xs shadow-md"
+            >
+              Rezervasyon
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* =====================================================================
+          BÖLÜM 1: HERO — KADIKÖY GÜN BATIMI & 3D DOLLY ZOOM
+      ===================================================================== */}
+      <section id="hero" className="relative h-[160vh] w-full">
+        <div className="sticky top-0 h-screen w-full overflow-hidden flex items-center justify-center">
+          <motion.div
+            style={{ scale: heroScale, opacity: heroOpacity }}
+            className="absolute inset-0 w-full h-full will-change-transform"
+          >
+            <SmartPhoto
+              mediaItem={INITIAL_MEDIA.heroSunset}
+              customSrc={customImages.heroSunset}
+              alt="Kadıköy Moda Gün Batımı ve Moda Suite"
+              className="w-full h-full object-cover object-center"
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#06080f]/70 via-[#06080f]/40 to-[#06080f]" />
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_25%,#06080f_95%)]" />
+          </motion.div>
+
+          <motion.div
+            style={{ y: heroTextY, z: heroTextZ }}
+            className="relative z-20 max-w-6xl mx-auto px-4 sm:px-8 text-center pt-16"
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/[0.08] backdrop-blur-md border border-amber-400/35 text-amber-300 text-[11px] sm:text-sm tracking-[0.18em] uppercase mb-5 shadow-xl"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <span>Caferağa, Moda • Kadıköy’ün Kalbinde 3D Butik Deneyim</span>
+            </motion.div>
+
+            <motion.h1
+              initial={{ opacity: 0, y: 36 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.95, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+              className="font-serif text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-bold tracking-tight text-white leading-[1.05] drop-shadow-[0_12px_40px_rgba(0,0,0,0.85)]"
+            >
+              Moda Sokaklarından
+              <span className="block bg-gradient-to-r from-amber-300 via-orange-400 to-amber-200 bg-clip-text text-transparent mt-1">
+                Süitinize Uzanan Yolculuk
+              </span>
+            </motion.h1>
+
+            <motion.p
+              initial={{ opacity: 0, y: 28 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.95, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              className="max-w-2xl mx-auto mt-5 sm:mt-6 text-stone-200/90 text-sm sm:text-lg md:text-xl font-light leading-relaxed"
+            >
+              Kaydırdıkça 3D kamera Kadıköy İskelesi’nden Moda’nın tarihi sokaklarına süzülür;{' '}
+              <strong className="text-amber-300 font-medium">1+1 geniş süitlerimizi</strong>{' '}
+              ve yeşillikler içindeki{' '}
+              <strong className="text-emerald-300 font-medium">Arka Bahçe</strong>’yi keşfedersiniz.
+            </motion.p>
+
+            <motion.div
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.9, delay: 0.38 }}
+              className="mt-8 sm:mt-9 flex flex-wrap items-center justify-center gap-3 sm:gap-4"
+            >
+              <button
+                onClick={() => scrollToSection('suitler')}
+                className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-semibold text-sm sm:text-base shadow-[0_14px_35px_rgba(245,158,11,0.35)] hover:scale-[1.03] transition-transform flex items-center gap-2"
+              >
+                <span>Odaları 3D Gez</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+
+              <button
+                onClick={() => scrollToSection('rota')}
+                className="px-6 py-3.5 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] backdrop-blur-xl border border-white/15 text-white font-medium text-sm sm:text-base transition-all flex items-center gap-2"
+              >
+                <MapPin className="w-4 h-4 text-amber-400" />
+                <span>Kadıköy & Boğaz Rotası</span>
+              </button>
+            </motion.div>
+
+            <motion.div
+              animate={{ y: [0, 8, 0] }}
+              transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+              className="mt-12 sm:mt-14 flex flex-col items-center gap-2 text-[11px] text-stone-400 tracking-widest uppercase"
+            >
+              <span>3D Uçuş İçin Kaydırın</span>
+              <div className="w-5 h-8 rounded-full border border-white/25 flex justify-center pt-1.5">
+                <div className="w-1 h-2 rounded-full bg-amber-400" />
+              </div>
+            </motion.div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* =====================================================================
+          BÖLÜM 2: İSTANBUL & KADIKÖY ŞEHİR YOLCULUĞU
+      ===================================================================== */}
+      <section id="rota" className="relative py-24 sm:py-36 px-4 sm:px-8 z-20">
+        <div className="max-w-7xl mx-auto">
+          <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-5">
+              <SpatialGlassCard className="rounded-3xl overflow-hidden border border-white/15 bg-[#0d1222]/85 backdrop-blur-xl shadow-[0_30px_80px_rgba(0,0,0,0.8)]">
+                <div className="relative h-[440px] sm:h-[540px] w-full overflow-hidden">
+                  <motion.div style={{ y: streetParallaxY }} className="w-full h-[120%] -mt-[10%]">
+                    <SmartPhoto
+                      mediaItem={
+                        selectedStop.id === 'otopark'
+                          ? INITIAL_MEDIA.tramDay
+                          : INITIAL_MEDIA.streetTall
+                      }
+                      customSrc={customImages.streetTall}
+                      alt="Moda Sokakları ve Moda Suite Önü"
+                      className="w-full h-full object-cover"
+                    />
+                  </motion.div>
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#06080f] via-[#06080f]/25 to-transparent" />
+
+                  <div className="absolute top-5 left-5 right-5 flex items-center justify-between gap-2">
+                    <span className="px-3 py-1.5 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[11px] text-amber-300 font-medium flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 shrink-0" /> Rıza Paşa Sok. No:33
+                    </span>
+                    <span className="px-3 py-1.5 rounded-full bg-amber-400/20 backdrop-blur-md border border-amber-400/30 text-[10px] text-amber-200 font-mono">
+                      {selectedStop.coords}
+                    </span>
+                  </div>
+
+                  <div className="absolute bottom-5 left-5 right-5 rounded-2xl bg-[#0b0f1c]/85 backdrop-blur-xl border border-white/10 p-5">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
+                        {selectedStop.tag}
+                      </span>
+                      <span className="text-xs text-stone-300 font-mono">
+                        {selectedStop.distance} • {selectedStop.time}
+                      </span>
+                    </div>
+                    <h3 className="text-lg font-serif font-semibold text-white">
+                      {selectedStop.title}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-stone-300 mt-1.5 leading-relaxed">
+                      {selectedStop.desc}
+                    </p>
+                  </div>
+                </div>
+              </SpatialGlassCard>
+            </div>
+
+            <div className="lg:col-span-7 space-y-6">
+              <div className="rounded-3xl bg-[#090d18]/75 backdrop-blur-xl border border-white/10 p-6 sm:p-8">
+                <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
+                  02 • İSTANBUL & KADIKÖY’ÜN KESİŞİM NOKTASI
+                </span>
+                <h2 className="font-serif text-3xl sm:text-5xl font-bold text-white mt-2 leading-tight">
+                  Boğaz Vapurundan Moda Tramvayına,{' '}
+                  <span className="text-amber-300">Her Yere Adım Mesafesinde</span>
+                </h2>
+                <p className="text-stone-300 text-sm sm:text-base mt-3 leading-relaxed">
+                  Tarihi Yarımada’ya vapurla süzülün, Bahariye Caddesi’nin sanat galerilerini gezin,
+                  Moda sahilinde gün batımını izleyin ve saniyeler içinde sessiz süitinize dönün.
+                </p>
+
+                <div className="grid sm:grid-cols-2 gap-4 mt-6">
+                  {KADIKOY_STOPS.map((stop) => {
+                    const IconComp = stop.icon;
+                    const isSelected = selectedStop.id === stop.id;
+                    return (
+                      <motion.button
+                        key={stop.id}
+                        onClick={() => setSelectedStop(stop)}
+                        whileHover={{ y: -4 }}
+                        whileTap={{ scale: 0.98 }}
+                        className={`text-left rounded-2xl p-5 border transition-all backdrop-blur-xl ${
+                          isSelected
+                            ? 'bg-gradient-to-br from-amber-400/20 via-[#11172b] to-[#0b0f1c] border-amber-400/50 shadow-[0_15px_40px_rgba(245,158,11,0.15)]'
+                            : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.06]'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div
+                            className={`w-11 h-11 rounded-xl flex items-center justify-center ${
+                              isSelected
+                                ? 'bg-amber-400 text-stone-950'
+                                : 'bg-white/5 text-amber-300 border border-white/10'
+                            }`}
+                          >
+                            <IconComp className="w-5 h-5" />
+                          </div>
+                          <span className="px-2.5 py-1 rounded-lg bg-white/5 text-amber-300 font-mono text-xs font-semibold">
+                            {stop.time}
+                          </span>
+                        </div>
+                        <h3 className="text-base sm:text-lg font-semibold text-white mt-4">
+                          {stop.title}
+                        </h3>
+                        <p className="text-xs text-stone-400 mt-1">{stop.subtitle}</p>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-5 rounded-2xl bg-amber-400/[0.08] border border-amber-400/25 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <Car className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                    <div className="text-xs sm:text-sm text-stone-200 leading-relaxed">
+                      <strong className="text-amber-300">Otopark & Konum Notu:</strong> Tesisimiz
+                      bünyesinde otopark yoktur; ancak hemen bitişiğimizde güvenli{' '}
+                      <span className="underline decoration-amber-400/60">özel ücretli otopark</span>{' '}
+                      bulunmaktadır.
+                    </div>
+                  </div>
+                  <a
+                    href={HOTEL_INFO.mapsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="shrink-0 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-amber-300 flex items-center gap-1.5 w-fit"
+                  >
+                    <span>Haritada Aç</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* =====================================================================
+          BÖLÜM 3: MODA SUITE 3D SÜİT KOLEKSİYONU & GERÇEK ODA GALERİSİ
+      ===================================================================== */}
+      <section id="suitler" className="relative py-24 sm:py-36 px-4 sm:px-8 z-20">
+        <div className="max-w-7xl mx-auto">
+          <div className="rounded-3xl bg-[#090d18]/75 backdrop-blur-xl border border-white/10 p-6 sm:p-8 mb-12 flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div>
+              <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
+                03 • MİMARİ KONFOR & 3D MEKAN KEŞFİ
+              </span>
+              <h2 className="font-serif text-3xl sm:text-5xl font-bold text-white mt-2">
+                Odalarımızı <span className="text-amber-300">3 Boyutlu Gezin</span>
+              </h2>
+            </div>
+            <p className="text-stone-300 text-sm sm:text-base max-w-md">
+              Tüm oda fotoğraflarımız tesisimize aittir.{' '}
+              <strong className="text-amber-300">1+1 Deluxe Süit</strong>, ahşap tavanlı{' '}
+              <strong className="text-amber-300">Çatı Süit</strong> ve avlu manzaralı odalarımızı
+              360° perspektifle inceleyin.
+            </p>
+          </div>
+
+          <div className="grid lg:grid-cols-3 gap-8">
+            {SUITES_DATA.map((suite, index) => {
+              const mediaItem = INITIAL_MEDIA[suite.mediaKey];
+              const customSrc = customImages[suite.mediaKey];
+              return (
+                <motion.div
+                  key={suite.id}
+                  initial={{ opacity: 0, y: 40 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.15 }}
+                  transition={{ duration: 0.7, delay: index * 0.12 }}
+                >
+                  <SpatialGlassCard
+                    className={`h-full rounded-3xl overflow-hidden border flex flex-col justify-between bg-[#0c1120]/85 backdrop-blur-xl shadow-[0_25px_70px_rgba(0,0,0,0.75)] ${
+                      index === 0
+                        ? 'border-amber-400/50 ring-1 ring-amber-400/20'
+                        : 'border-white/10'
+                    }`}
+                  >
+                    <div>
+                      <div className="relative h-64 sm:h-72 overflow-hidden group">
+                        <SmartPhoto
+                          mediaItem={mediaItem}
+                          customSrc={customSrc}
+                          alt={suite.name}
+                          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#0c1120] via-transparent to-black/40" />
+
+                        <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/70 backdrop-blur-md border border-amber-400/35 text-[10px] font-semibold tracking-wider text-amber-300">
+                          {suite.badge}
+                        </span>
+
+                        <button
+                          onClick={() => setInspectSuite(suite)}
+                          className="absolute bottom-4 right-4 px-3.5 py-2 rounded-xl bg-black/75 hover:bg-amber-400 hover:text-stone-950 backdrop-blur-md border border-white/20 text-xs font-semibold text-white transition-all flex items-center gap-1.5"
+                        >
+                          <Move3d className="w-3.5 h-3.5" />
+                          <span>360° & Galeri ({suite.gallery.length + 1})</span>
+                        </button>
+                      </div>
+
+                      <div className="p-6">
+                        <div className="flex items-center gap-3 text-xs text-stone-400 mb-2">
+                          <span>{suite.area}</span>
+                          <span>•</span>
+                          <span>{suite.capacity}</span>
+                        </div>
+                        <h3 className="font-serif text-2xl font-bold text-white">{suite.name}</h3>
+                        <p className="text-xs text-amber-300/95 mt-1.5 flex items-center gap-1.5 font-medium">
+                          <BedDouble className="w-4 h-4 shrink-0" />
+                          <span>{suite.beds}</span>
+                        </p>
+
+                        <p className="text-sm text-stone-300 mt-4 leading-relaxed">
+                          {suite.spatialNote}
+                        </p>
+
+                        <div className="mt-5 pt-4 border-t border-white/10 grid grid-cols-1 gap-2">
+                          {suite.features.slice(0, 4).map((feat, i) => (
+                            <div key={i} className="flex items-center gap-2 text-xs text-stone-300">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                              <span>{feat}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-6 pt-0 mt-auto">
+                      <div className="flex items-baseline justify-between mb-4 pt-3 border-t border-white/10">
+                        <div>
+                          <span className="text-[11px] text-stone-400 block">Gecelik Başlangıç</span>
+                          <span className="text-2xl font-bold text-white">
+                            ₺{suite.price.toLocaleString('tr-TR')}
+                          </span>
+                        </div>
+                        <button
+                          onClick={() => setInspectSuite(suite)}
+                          className="text-xs text-amber-300 hover:text-amber-200 flex items-center gap-1 font-medium"
+                        >
+                          <Maximize2 className="w-3.5 h-3.5" /> Tüm Fotoğraflar
+                        </button>
+                      </div>
+
+                      <button
+                        onClick={() => openBookingFor(suite)}
+                        className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-semibold text-sm shadow-lg shadow-amber-500/20 hover:brightness-110 transition-all"
+                      >
+                        Bu Süiti Seç & Rezerve Et
+                      </button>
+                    </div>
+                  </SpatialGlassCard>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* =====================================================================
+          BÖLÜM 4: DOĞRULANMIŞ MİSAFİR DENEYİMLERİ & AIRBNB / GOOGLE VİTRİNİ
+      ===================================================================== */}
+      <section id="yorumlar" className="relative py-24 sm:py-32 px-4 sm:px-8 z-20">
+        <div className="max-w-7xl mx-auto">
+          <div className="rounded-3xl bg-[#090d18]/75 backdrop-blur-xl border border-white/10 p-6 sm:p-8 mb-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div>
+              <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
+                04 • DOĞRULANMIŞ MİSAFİR DENEYİMLERİ
+              </span>
+              <h2 className="font-serif text-3xl sm:text-5xl font-bold text-white mt-2">
+                Misafirlerimizin Gözünden <span className="text-amber-300">Moda Suite</span>
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                { name: 'Google', score: '4.9 ★', url: HOTEL_INFO.mapsUrl },
+                { name: 'Airbnb', score: '4.95 ★', url: HOTEL_INFO.airbnbUrl },
+                { name: 'Tripadvisor', score: '5.0 ★' },
+                { name: 'Hotels.com', score: '9.6/10' },
+                { name: 'Obilet', score: '9.8/10' },
+              ].map((p) =>
+                p.url ? (
+                  <a
+                    key={p.name}
+                    href={p.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs flex items-center gap-2 transition-colors"
+                  >
+                    <Award className="w-3.5 h-3.5 text-amber-400" />
+                    <span className="text-stone-300">{p.name}</span>
+                    <span className="font-bold text-amber-300">{p.score}</span>
+                    <ExternalLink className="w-3 h-3 text-stone-400" />
+                  </a>
+                ) : (
+                  <div
+                    key={p.name}
+                    className="px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-xs flex items-center gap-2"
+                  >
+                    <Award className="w-3.5 h-3.5 text-amber-400" />
+                    <span className="text-stone-300">{p.name}</span>
+                    <span className="font-bold text-amber-300">{p.score}</span>
+                  </div>
+                )
+              )}
+            </div>
+          </div>
+
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {GUEST_REVIEWS.map((rev, i) => (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, y: 28 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.55, delay: i * 0.07 }}
+              >
+                <SpatialGlassCard className="h-full rounded-3xl bg-[#0c1120]/85 backdrop-blur-xl border border-white/10 p-6 shadow-2xl flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-[11px] font-semibold text-amber-300">
+                        {rev.platform}
+                      </span>
+                      <span className="text-xs font-mono font-bold text-emerald-400">
+                        {rev.rating}
+                      </span>
+                    </div>
+                    <Quote className="w-5 h-5 text-amber-400/40 mb-2" />
+                    <p className="text-sm text-stone-200 leading-relaxed">“{rev.comment}”</p>
+                  </div>
+                  <div className="mt-5 pt-3 border-t border-white/10 flex items-center justify-between text-xs text-stone-400">
+                    <span className="font-semibold text-white">{rev.author}</span>
+                    <span>{rev.date}</span>
+                  </div>
+                </SpatialGlassCard>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* =====================================================================
+          BÖLÜM 5: ARKA BAHÇE & REZERVASYON
+      ===================================================================== */}
+      <section id="arkabahce" className="relative py-24 sm:py-32 px-4 sm:px-8 z-20 pb-28 lg:pb-32">
+        <div className="max-w-7xl mx-auto space-y-12">
+          <div className="rounded-[2rem] overflow-hidden border border-emerald-400/30 bg-gradient-to-br from-[#081514]/90 via-[#0a101d]/90 to-[#06080f]/95 backdrop-blur-xl shadow-[0_30px_100px_rgba(16,185,129,0.16)]">
+            <div className="grid lg:grid-cols-12">
+              <div className="lg:col-span-6 p-7 sm:p-12 flex flex-col justify-center">
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs tracking-widest uppercase w-fit mb-5">
+                  <Moon className="w-3.5 h-3.5" />
+                  <span>05 • ARKA BAHÇE & TERAS DENEYİMİ</span>
+                </div>
+
+                <h2 className="font-serif text-3xl sm:text-5xl font-bold text-white leading-tight">
+                  Moda’nın Kalbinde Saklı Bir Vaha:{' '}
+                  <span className="text-emerald-400">Arka Bahçe</span>
+                </h2>
+
+                <p className="text-stone-300 text-sm sm:text-base mt-4 leading-relaxed">
+                  Güneş Kadıköy semalarında batarken Moda Suite’in avlusu bambaşka bir kimliğe
+                  bürünür. Hem otel misafirlerimize hem de dışarıdan gelen konuklarımıza açık olan{' '}
+                  <strong className="text-white">Arka Bahçe</strong>; taş duvarları, yeşil zemini
+                  ve dingin atmosferiyle şehrin karmaşasından izole bir buluşma noktasıdır.
+                </p>
+
+                <div className="mt-8 space-y-4">
+                  {ARKA_BAHCE_HIGHLIGHTS.map((item, i) => (
+                    <div
+                      key={i}
+                      className="rounded-2xl bg-white/[0.03] border border-emerald-400/15 p-4 hover:border-emerald-400/40 transition-colors"
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <h3 className="text-sm sm:text-base font-semibold text-emerald-300 flex items-center gap-2">
+                          <Utensils className="w-4 h-4" />
+                          <span>{item.title}</span>
+                        </h3>
+                        <span className="text-xs font-mono text-stone-400">{item.time}</span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-stone-300 leading-relaxed">
+                        {item.desc}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="lg:col-span-6 relative min-h-[420px] lg:min-h-full overflow-hidden">
+                <SmartPhoto
+                  mediaItem={INITIAL_MEDIA.arkaBahce}
+                  customSrc={customImages.arkaBahce}
+                  alt="Moda Suite Arka Bahçe ve Açık Hava Terası"
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#081514] via-transparent to-transparent hidden lg:block" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#06080f] via-transparent to-transparent" />
+
+                <div className="absolute bottom-6 left-6 right-6 rounded-2xl bg-black/75 backdrop-blur-xl border border-emerald-400/30 p-5">
+                  <div className="flex items-center gap-2 text-emerald-300 text-xs font-semibold uppercase tracking-wider mb-1">
+                    <Coffee className="w-4 h-4" />
+                    <span>Dışarıdan Misafirlere de Açık</span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-stone-200">
+                    Otel konaklaması olmasa dahi gün boyu kahve molası veya akşam buluşmaları için
+                    Arka Bahçe’ye davetlisiniz.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid lg:grid-cols-12 gap-8 items-stretch">
+            <div className="lg:col-span-5 rounded-3xl bg-[#0c1120]/90 backdrop-blur-xl border border-white/10 p-7 sm:p-9 flex flex-col justify-between">
+              <div>
+                <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
+                  KONAKLAMA & İLETİŞİM REHBERİ
+                </span>
+                <h3 className="font-serif text-2xl sm:text-3xl font-bold text-white mt-2">
+                  Sorunsuz Giriş, <span className="text-amber-300">Ev Rahatlığı</span>
+                </h3>
+
+                <div className="mt-6 space-y-3.5">
+                  <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white/[0.03] border border-white/5">
+                    <Clock className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                    <div>
+                      <h4 className="text-sm font-semibold text-white">Giriş & Çıkış Saatleri</h4>
+                      <p className="text-xs sm:text-sm text-stone-300 mt-1">
+                        Check-in: <strong className="text-amber-300">14:00</strong> • Check-out:{' '}
+                        <strong className="text-amber-300">12:00</strong>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white/[0.03] border border-white/5">
+                    <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                    <div>
+                      <h4 className="text-sm font-semibold text-white">7/24 Resepsiyon & WhatsApp</h4>
+                      <p className="text-xs sm:text-sm text-stone-300 mt-1">
+                        <a href={HOTEL_INFO.phoneHref} className="text-amber-300 hover:underline">
+                          {HOTEL_INFO.phoneDisplay}
+                        </a>{' '}
+                        • {HOTEL_INFO.email}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white/[0.03] border border-white/5">
+                    <Car className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                    <div>
+                      <h4 className="text-sm font-semibold text-white">Otopark Bilgilendirmesi</h4>
+                      <p className="text-xs sm:text-sm text-stone-300 mt-1">
+                        Tesis bünyesinde otopark yoktur; hemen bitişiğimizde özel ücretli otopark
+                        hizmet vermektedir.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-7 pt-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-400">
+                <span>{HOTEL_INFO.address}</span>
+                <a
+                  href={HOTEL_INFO.mapsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-amber-300 hover:underline"
+                >
+                  Google Haritalar →
+                </a>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7">
+              <SpatialGlassCard className="h-full rounded-3xl bg-gradient-to-br from-[#12182d] via-[#0c1120] to-[#080b14] border border-amber-400/35 p-7 sm:p-10 shadow-[0_30px_90px_rgba(0,0,0,0.75)]">
+                <div className="flex items-center justify-between mb-6">
+                  <div>
+                    <span className="text-xs text-amber-400 uppercase tracking-widest font-semibold">
+                      ANINDA FİYAT & MÜSAİTLİK
+                    </span>
+                    <h3 className="font-serif text-2xl sm:text-3xl font-bold text-white mt-1">
+                      Kadıköy Konaklamanızı Planlayın
+                    </h3>
+                  </div>
+                  <div className="hidden sm:flex items-center gap-1 text-amber-400">
+                    {[...Array(5)].map((_, i) => (
+                      <Star key={i} className="w-4 h-4 fill-amber-400" />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-xs text-stone-400 uppercase tracking-wider mb-2">
+                      Süit Tercihiniz
+                    </label>
+                    <div className="grid sm:grid-cols-3 gap-2.5">
+                      {SUITES_DATA.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => setBookingSuite(s)}
+                          className={`p-3 rounded-xl border text-left transition-all ${
+                            bookingSuite.id === s.id
+                              ? 'bg-amber-400/20 border-amber-400 text-white'
+                              : 'bg-white/[0.03] border-white/10 text-stone-300 hover:bg-white/[0.07]'
+                          }`}
+                        >
+                          <div className="text-xs font-semibold line-clamp-1">{s.name}</div>
+                          <div className="text-[11px] text-amber-300 mt-1 font-mono">
+                            ₺{s.price.toLocaleString('tr-TR')} / gece
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid sm:grid-cols-3 gap-4 pt-2">
+                    <div>
+                      <label className="block text-xs text-stone-400 mb-1.5 flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-amber-400" /> Giriş Tarihi
+                      </label>
+                      <input
+                        type="date"
+                        value={checkInDate}
+                        onChange={(e) => setCheckInDate(e.target.value)}
+                        className="w-full rounded-xl bg-white/5 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs text-stone-400 mb-1.5 flex items-center gap-1.5">
+                        <Moon className="w-3.5 h-3.5 text-amber-400" /> Konaklama Süresi
+                      </label>
+                      <select
+                        value={nights}
+                        onChange={(e) => setNights(Number(e.target.value))}
+                        className="w-full rounded-xl bg-[#11172a] border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+                      >
+                        {[1, 2, 3, 4, 5, 7, 10, 14].map((n) => (
+                          <option key={n} value={n}>
+                            {n} Gece
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs text-stone-400 mb-1.5 flex items-center gap-1.5">
+                        <Users className="w-3.5 h-3.5 text-amber-400" /> Misafir Sayısı
+                      </label>
+                      <select
+                        value={guests}
+                        onChange={(e) => setGuests(Number(e.target.value))}
+                        className="w-full rounded-xl bg-[#11172a] border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+                      >
+                        {[1, 2, 3, 4, 5].map((g) => (
+                          <option key={g} value={g}>
+                            {g} Yetişkin
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <label className="flex items-center justify-between p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-400/25 cursor-pointer">
+                    <div className="flex items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={includeArkaBahce}
+                        onChange={(e) => setIncludeArkaBahce(e.target.checked)}
+                        className="accent-emerald-400 w-4 h-4 rounded"
+                      />
+                      <span className="text-xs sm:text-sm text-emerald-200">
+                        Arka Bahçe’de Akşam Öncelikli Masa Rezervasyonu Ekle (Ücretsiz)
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-mono text-emerald-300 hidden sm:inline">
+                      VIP AYRICALIK
+                    </span>
+                  </label>
+
+                  <div className="mt-4 rounded-2xl bg-black/45 border border-white/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                      <span className="text-xs text-stone-400 block">
+                        {nights} Gece • {bookingSuite.name}
+                      </span>
+                      <div className="flex items-baseline gap-2 mt-1">
+                        <span className="text-3xl font-bold text-amber-300">
+                          ₺{(bookingSuite.price * nights).toLocaleString('tr-TR')}
+                        </span>
+                        <span className="text-xs text-stone-400">vergiler dahil</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => openBookingFor(bookingSuite)}
+                      className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold text-sm shadow-lg shadow-amber-500/25 hover:scale-[1.02] transition-transform flex items-center justify-center gap-2"
+                    >
+                      <span>Rezervasyonu Tamamla</span>
+                      <ArrowUpRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </SpatialGlassCard>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* --- FOOTER --- */}
+      <footer className="relative z-20 border-t border-white/10 bg-[#04060b] py-10 px-4 sm:px-8 pb-24 lg:pb-10">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-400">
+          <div className="flex items-center gap-2.5">
+            <span className="font-serif text-white font-semibold tracking-widest">
+              {HOTEL_INFO.name}
+            </span>
+            <span>•</span>
+            <span>Arka Bahçe Kadıköy</span>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <a href={HOTEL_INFO.phoneHref} className="hover:text-amber-300 flex items-center gap-1">
+              <Phone className="w-3.5 h-3.5" /> {HOTEL_INFO.phoneDisplay}
+            </a>
+            <a
+              href={HOTEL_INFO.airbnbUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-amber-300"
+            >
+              Airbnb Profilimiz
+            </a>
+            <a
+              href={HOTEL_INFO.mapsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-amber-300"
+            >
+              Google Haritalar
+            </a>
+          </div>
+          <p>© {new Date().getFullYear()} Moda Suite Hotel — Kadıköy, İstanbul.</p>
+        </div>
+      </footer>
+
+      {/* =====================================================================
+          MODAL 1: 360° SÜRÜKLE-BAK & ÇOKLU FOTOĞRAF ODA İNCELEME STÜDYOSU
+      ===================================================================== */}
+      <AnimatePresence>
+        {inspectSuite && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-center justify-center p-4 overflow-y-auto"
+            onClick={() => setInspectSuite(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, y: 24, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.92, y: 16, opacity: 0 }}
+              transition={{ type: 'spring', damping: 24, stiffness: 260 }}
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-3xl w-full rounded-3xl bg-[#0d1222] border border-amber-400/35 overflow-hidden shadow-2xl my-8 p-5 sm:p-8 space-y-5"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <span className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
+                    {inspectSuite.badge}
+                  </span>
+                  <h3 className="font-serif text-2xl sm:text-3xl font-bold text-white mt-0.5">
+                    {inspectSuite.name}
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setInspectSuite(null)}
+                  className="w-10 h-10 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-white hover:bg-white/20 shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <Panoramic3DRoomViewer
+                mediaItem={INITIAL_MEDIA[inspectSuite.mediaKey]}
+                customSrc={customImages[inspectSuite.mediaKey]}
+                gallery={inspectSuite.gallery}
+                suiteName={inspectSuite.name}
+              />
+
+              <p className="text-sm text-stone-300 leading-relaxed">{inspectSuite.spatialNote}</p>
+
+              <div className="grid sm:grid-cols-2 gap-2.5">
+                {inspectSuite.features.map((feat, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-center gap-2 text-xs sm:text-sm text-stone-200 bg-white/[0.03] px-3 py-2 rounded-xl border border-white/5"
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span>{feat}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="pt-4 border-t border-white/10 flex items-center justify-between gap-4">
+                <div>
+                  <span className="text-xs text-stone-400 block">Gecelik Konaklama</span>
+                  <span className="text-2xl font-bold text-white">
+                    ₺{inspectSuite.price.toLocaleString('tr-TR')}
+                  </span>
+                </div>
+                <button
+                  onClick={() => {
+                    const target = inspectSuite;
+                    setInspectSuite(null);
+                    openBookingFor(target);
+                  }}
+                  className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold text-sm"
+                >
+                  Hemen Rezervasyon Yap
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* =====================================================================
+          MODAL 2: CANLI 3D FOTOĞRAF ÖZELLEŞTİRİCİ
+      ===================================================================== */}
+      <AnimatePresence>
+        {photoManagerOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-center justify-center p-4 overflow-y-auto"
+            onClick={() => setPhotoManagerOpen(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.92, y: 24, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.94, y: 16, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-2xl w-full rounded-3xl bg-[#0d1222] border border-amber-400/35 p-6 sm:p-8 shadow-2xl space-y-5 my-8"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <span className="text-xs uppercase tracking-widest text-amber-400 font-semibold flex items-center gap-1.5">
+                    <ImageIcon className="w-3.5 h-3.5" /> CANLI 3D SAHNE ÖZELLEŞTİRİCİ
+                  </span>
+                  <h3 className="font-serif text-2xl font-bold text-white mt-1">
+                    Otel & Oda Fotoğraflarını Anında Güncelleyin
+                  </h3>
+                  <p className="text-xs text-stone-300 mt-1">
+                    Seçtiğiniz fotoğraflar anında hem sayfa kartlarına hem de 3D WebGL portallarına
+                    uygulanır.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setPhotoManagerOpen(false)}
+                  className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3 max-h-[55vh] overflow-y-auto pr-1">
+                {Object.entries(INITIAL_MEDIA).map(([key, item]) => (
+                  <label
+                    key={key}
+                    className="rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 p-3.5 cursor-pointer transition-all flex items-center gap-3"
+                  >
+                    <div className="w-16 h-14 rounded-xl overflow-hidden shrink-0 border border-white/15">
+                      <SmartPhoto
+                        mediaItem={item}
+                        customSrc={customImages[key]}
+                        alt={item.label}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-semibold text-white truncate">{item.label}</div>
+                      <div className="text-[11px] text-amber-300 mt-1 flex items-center gap-1">
+                        <Upload className="w-3 h-3" />
+                        <span>{customImages[key] ? 'Özel Görsel Yüklü' : 'Fotoğraf Değiştir'}</span>
+                      </div>
+                    </div>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleImageUpload(key, e.target.files?.[0])}
+                    />
+                  </label>
+                ))}
+              </div>
+
+              <div className="pt-3 border-t border-white/10 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setCustomImages({})}
+                  className="text-xs text-stone-400 hover:text-white"
+                >
+                  Varsayılanlara Sıfırla
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPhotoManagerOpen(false)}
+                  className="px-5 py-2.5 rounded-xl bg-amber-400 text-stone-950 font-bold text-xs"
+                >
+                  3D Sahneye Dön
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* =====================================================================
+          MODAL 3: DİREKT REZERVASYON & WHATSAPP ONAY PENCERESİ
+      ===================================================================== */}
+      <AnimatePresence>
+        {bookingModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-center justify-center p-4"
+            onClick={() => setBookingModalOpen(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.92, y: 24, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.94, y: 16, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-lg w-full rounded-3xl bg-[#0d1222] border border-amber-400/35 p-6 sm:p-8 shadow-2xl relative"
+            >
+              <button
+                onClick={() => setBookingModalOpen(false)}
+                className="absolute top-5 right-5 w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-stone-300 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              {!bookingConfirmed ? (
+                <form onSubmit={handleBookingSubmit} className="space-y-4">
+                  <div>
+                    <span className="text-xs uppercase tracking-widest text-amber-400 font-semibold">
+                      MODA SUITE DİREKT REZERVASYON
+                    </span>
+                    <h3 className="font-serif text-2xl font-bold text-white mt-1">
+                      {bookingSuite.name}
+                    </h3>
+                    <p className="text-xs text-stone-400 mt-1">
+                      {checkInDate} giriş • {nights} Gece • {guests} Yetişkin • Toplam:{' '}
+                      <strong className="text-amber-300">
+                        ₺{(bookingSuite.price * nights).toLocaleString('tr-TR')}
+                      </strong>
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-stone-300 mb-1">Adınız Soyadınız</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Örn: Onurcan Yılmaz"
+                      value={guestName}
+                      onChange={(e) => setGuestName(e.target.value)}
+                      className="w-full rounded-xl bg-white/5 border border-white/15 px-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-stone-300 mb-1">Telefon Numaranız</label>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="+90 5XX XXX XX XX"
+                      value={guestPhone}
+                      onChange={(e) => setGuestPhone(e.target.value)}
+                      className="w-full rounded-xl bg-white/5 border border-white/15 px-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+
+                  <div className="rounded-xl bg-amber-400/10 border border-amber-400/20 p-3 text-xs text-stone-300">
+                    Giriş saati <strong className="text-amber-300">14:00</strong>, çıkış saati{' '}
+                    <strong className="text-amber-300">12:00</strong>’dir.
+                    {includeArkaBahce &&
+                      ' Arka Bahçe öncelikli akşam masası talebiniz rezervasyonunuza eklendi.'}
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <button
+                      type="submit"
+                      className="flex-1 py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold text-sm shadow-lg shadow-amber-500/25 hover:brightness-110 transition-all"
+                    >
+                      Ön Rezervasyon Oluştur
+                    </button>
+                    <a
+                      href={whatsappBookingHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="py-3.5 px-4 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 font-semibold text-sm flex items-center justify-center gap-2 transition-all"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      <span>WhatsApp</span>
+                    </a>
+                  </div>
+                </form>
+              ) : (
+                <div className="text-center py-6 space-y-4">
+                  <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center mx-auto text-emerald-400">
+                    <CheckCircle2 className="w-9 h-9" />
+                  </div>
+                  <h3 className="font-serif text-2xl font-bold text-white">
+                    Talebiniz Alındı, {guestName || 'Değerli Misafirimiz'}!
+                  </h3>
+                  <p className="text-sm text-stone-300 leading-relaxed">
+                    <strong>{bookingSuite.name}</strong> için ({checkInDate} • {nights} Gece) ön
+                    rezervasyon kaydınız oluşturuldu. Dilerseniz hemen WhatsApp üzerinden de
+                    mesajınızı iletebilirsiniz.
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                    <a
+                      href={whatsappBookingHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-5 py-2.5 rounded-xl bg-emerald-500 text-stone-950 font-bold text-sm flex items-center gap-2"
+                    >
+                      <MessageCircle className="w-4 h-4" /> WhatsApp ile İlet
+                    </a>
+                    <button
+                      onClick={() => setBookingModalOpen(false)}
+                      className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-sm font-medium"
+                    >
+                      Kadıköy Turuna Dön
+                    </button>
+                  </div>
+                </div>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
