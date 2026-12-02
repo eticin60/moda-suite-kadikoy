@@ -242,15 +242,15 @@ const SpatialWebGLWorld = ({ scrollProgress, mediaMap, customImages }) => {
 
   const createFramedPhotoTexture = (imgElement, accentHex = '#fbbf24', badgeText = '') => {
     const canvas = document.createElement('canvas');
-    canvas.width = 1024;
-    canvas.height = 680;
-    const ctx = canvas.getContext('2d');
+    canvas.width = 768;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d', { willReadFrequently: false });
 
-    ctx.fillStyle = '#090d18';
+    ctx.fillStyle = '#0d1528';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    const pad = 16;
-    const r = 36;
+    const pad = 12;
+    const r = 28;
     const w = canvas.width - pad * 2;
     const h = canvas.height - pad * 2;
 
@@ -285,21 +285,21 @@ const SpatialWebGLWorld = ({ scrollProgress, mediaMap, customImages }) => {
       ctx.drawImage(imgElement, offsetX, offsetY, drawW, drawH);
     }
 
-    const grad = ctx.createLinearGradient(0, canvas.height * 0.45, 0, canvas.height);
-    grad.addColorStop(0, 'rgba(6, 8, 15, 0)');
-    grad.addColorStop(1, 'rgba(6, 8, 15, 0.88)');
+    const grad = ctx.createLinearGradient(0, canvas.height * 0.5, 0, canvas.height);
+    grad.addColorStop(0, 'rgba(11, 18, 34, 0)');
+    grad.addColorStop(1, 'rgba(11, 18, 34, 0.85)');
     ctx.fillStyle = grad;
     ctx.fillRect(pad, pad, w, h);
 
     if (badgeText) {
       ctx.fillStyle = accentHex;
-      ctx.font = 'bold 20px sans-serif';
-      ctx.fillText(badgeText.toUpperCase(), pad + 32, canvas.height - 42);
+      ctx.font = 'bold 16px sans-serif';
+      ctx.fillText(badgeText.toUpperCase(), pad + 24, canvas.height - 32);
     }
     ctx.restore();
 
     ctx.strokeStyle = accentHex;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
     if (ctx.roundRect) {
       ctx.roundRect(pad, pad, w, h, r);
@@ -309,6 +309,9 @@ const SpatialWebGLWorld = ({ scrollProgress, mediaMap, customImages }) => {
     ctx.stroke();
 
     const tex = new THREE.CanvasTexture(canvas);
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
     tex.needsUpdate = true;
     return tex;
   };
@@ -350,14 +353,14 @@ const SpatialWebGLWorld = ({ scrollProgress, mediaMap, customImages }) => {
     const isMobile = width < 768;
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x06080f, 0.013);
+    scene.fog = new THREE.FogExp2(0x0b1222, 0.011);
 
     const camera = new THREE.PerspectiveCamera(isMobile ? 64 : 55, width / height, 0.1, 220);
     camera.position.set(0, 0, 26);
 
-    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
@@ -1107,17 +1110,17 @@ const ARKA_BAHCE_HIGHLIGHTS = [
   {
     title: 'Sabah Kahvaltısı & Bahçe Esintisi',
     time: '09:30 – 11:30',
-    desc: 'Moda’nın gürültüsünden izole, yeşillikler içinde her gün 09:30 – 11:30 arası taze kahvaltı servisi ve nitelikli kahveler.',
+    desc: 'Moda’nın gürültüsünden izole, yeşillikler içinde her gün 09:30 – 11:30 arası serpme/tabak kahvaltılar (ücretli) ve taze kavrulmuş nitelikli kahveler.',
   },
   {
-    title: 'Akşamüstü & Gece Buluşmaları',
-    time: '17:00 – 00:30',
-    desc: 'Dışarıdan misafirlerimize de açık olan Arka Bahçe’de; sıcak ışıklar, imza lezzetler ve Kadıköy gecesinin rafine ritmi.',
+    title: 'Restoran Lezzetleri, Taş Fırın & Tatlılar',
+    time: '12:00 – 00:30',
+    desc: 'Ege & dünya mutfağından ana yemekler, taş fırın pideler, atıştırmalık tabaklar, el yapımı tatlılar ve imza içeceklerle bağımsız bir kafe-restoran deneyimi.',
   },
   {
-    title: 'Otel Misafirlerine Özel Ayrıcalık',
-    time: '7/24 Öncelikli Masa',
-    desc: 'Moda Suite konuklarına Arka Bahçe’de rezervasyon önceliği ve oda hesabına kolay tanımlama imkanı.',
+    title: 'Otel Misafiri Olmadan da Herkese Açık',
+    time: 'Gün Boyu Açık Avlu',
+    desc: 'Konaklama şartı olmadan kahve molası, öğle/akşam yemeği veya gece buluşmaları için Arka Bahçe’ye davetlisiniz; otel konuklarına ise öncelikli masa sağlanır.',
   },
 ];
 
@@ -1329,7 +1332,7 @@ export default function App() {
   return (
     <div
       ref={containerRef}
-      className="relative min-h-screen bg-[#06080f] text-stone-100 selection:bg-amber-400 selection:text-stone-950 overflow-x-hidden font-sans"
+      className="relative min-h-screen bg-gradient-to-b from-[#0b1222] via-[#10192d] to-[#0a101f] text-stone-100 selection:bg-amber-400 selection:text-stone-950 overflow-x-hidden font-sans"
     >
       {/* GERÇEK 3D WEBGL UZAYSAL FOTOĞRAF PORTALLARI & Z-EKSENİ KAMERA UÇUŞU */}
       <SpatialWebGLWorld
@@ -1359,39 +1362,39 @@ export default function App() {
           />
           <button
             onClick={() => scrollToSection('hero')}
-            className="flex items-center gap-2.5 sm:gap-3 text-left group"
+            className="flex items-center gap-2.5 text-left group shrink-0"
           >
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/[0.04] backdrop-blur-md border border-amber-400/30 p-0.5 shadow-lg shadow-amber-500/20 shrink-0">
+            <div className="w-10 h-10 rounded-xl overflow-hidden border border-amber-400/40 shadow-lg shadow-amber-500/20 shrink-0 bg-white/5">
               <img
-                src="assets/logo-crest.png"
+                src="assets/main-logo.jpg"
                 alt="Moda Suite Kadıköy İstanbul Logo"
-                className="w-full h-full object-contain group-hover:scale-105 transition-transform"
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
               />
             </div>
-            <div>
+            <div className="whitespace-nowrap">
               <div className="flex items-center gap-2">
-                <span className="font-serif tracking-[0.18em] text-xs sm:text-base font-semibold text-white">
+                <span className="font-serif tracking-[0.14em] text-sm sm:text-base font-semibold text-white">
                   {HOTEL_INFO.name}
                 </span>
-                <span className="hidden md:inline-block text-[10px] px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30 tracking-widest">
-                  KADIKÖY • İSTANBUL
+                <span className="hidden 2xl:inline-block text-[10px] px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30 tracking-widest">
+                  KADIKÖY
                 </span>
               </div>
-              <p className="text-[10px] sm:text-[11px] text-stone-300/80 tracking-wider">
+              <p className="text-[10px] sm:text-[11px] text-stone-300/80 tracking-wide">
                 {HOTEL_INFO.subtitle}
               </p>
             </div>
           </button>
 
-          {/* Masaüstü Adaptif Liquid Glass Tab Menüsü (Kayan Sıvı Hap) */}
-          <nav className="hidden xl:flex items-center gap-1 liquid-glass-pill p-1 rounded-xl">
+          {/* Masaüstü Adaptif Liquid Glass Tab Menüsü (Tek Satır, Sıkışmasız) */}
+          <nav className="hidden xl:flex items-center gap-0.5 liquid-glass-pill p-1 rounded-xl shrink-0">
             {chaptersMeta.map((ch, idx) => {
               const isActive = activeChapter === idx;
               return (
                 <button
                   key={ch.id}
                   onClick={() => scrollToSection(ch.id)}
-                  className={`relative px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors duration-300 ${
+                  className={`relative px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap transition-colors duration-300 ${
                     isActive
                       ? 'text-stone-950 font-semibold'
                       : 'text-stone-200/85 hover:text-white'
@@ -1410,42 +1413,42 @@ export default function App() {
             })}
           </nav>
 
-          {/* Sağ Aksiyonlar */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* Sağ Aksiyonlar (Tek Satır Kompakt) */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               onClick={() => setPhotoManagerOpen(true)}
               title="Kendi Otel / Oda Fotoğraflarınızı 3D Sahneye Yükleyin"
-              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-amber-400/30 text-amber-300 text-xs font-medium transition-all"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-amber-400/30 text-amber-300 text-xs font-medium whitespace-nowrap transition-all"
             >
-              <Upload className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Fotoğraflar</span>
+              <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Galeri</span>
             </button>
 
             <button
               onClick={toggleAudio}
               title="Kadıköy Tramvay & Marmara Deniz Esintisi Ambiyansı"
-              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border text-xs font-medium transition-all ${
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border text-xs font-medium whitespace-nowrap transition-all ${
                 audioActive
                   ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
                   : 'bg-white/[0.06] border-white/15 text-stone-200 hover:bg-white/10'
               }`}
             >
               {audioActive ? (
-                <Volume2 className="w-4 h-4 animate-pulse" />
+                <Volume2 className="w-4 h-4 animate-pulse shrink-0" />
               ) : (
-                <VolumeX className="w-4 h-4" />
+                <VolumeX className="w-4 h-4 shrink-0" />
               )}
-              <span className="hidden md:inline">
+              <span className="hidden 2xl:inline">
                 {audioActive ? 'Kadıköy Sesi' : 'Ambiyans'}
               </span>
             </button>
 
             <button
               onClick={() => openBookingFor(null)}
-              className="px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-semibold text-xs sm:text-sm shadow-lg shadow-amber-500/25 hover:brightness-110 active:scale-95 transition-all flex items-center gap-1"
+              className="px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-semibold text-xs sm:text-sm whitespace-nowrap shadow-lg shadow-amber-500/25 hover:brightness-110 active:scale-95 transition-all flex items-center gap-1"
             >
-              <span>Müsait Oda Bul</span>
-              <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span>Rezervasyon</span>
+              <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             </button>
           </div>
         </div>
@@ -1659,17 +1662,22 @@ export default function App() {
                 <div className="relative h-[440px] sm:h-[540px] w-full overflow-hidden">
                   <motion.div style={{ y: streetParallaxY }} className="w-full h-[120%] -mt-[10%]">
                     <SmartPhoto
-                      mediaItem={
-                        selectedStop.id === 'otopark'
-                          ? INITIAL_MEDIA.tramDay
-                          : INITIAL_MEDIA.streetTall
+                      mediaItem={INITIAL_MEDIA.tramDay}
+                      directSrc={
+                        selectedStop.id === 'tramvay' || selectedStop.id === 'otopark'
+                          ? 'assets/hotel/photo_02.jpg'
+                          : 'assets/street-sunset-wide.webp'
                       }
-                      customSrc={customImages.streetTall}
-                      alt="Moda Sokakları ve Moda Suite Önü"
-                      className="w-full h-full object-cover"
+                      alt="Moda Sokakları, Nostaljik Tramvay ve Moda Suite Önü"
+                      className="w-full h-full object-cover brightness-105 contrast-105"
                     />
                   </motion.div>
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#06080f] via-[#06080f]/25 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0b1222]/90 via-transparent to-transparent" />
+                  <img
+                    src="assets/logo-badge.png"
+                    alt="Moda Suite Kadıköy Rozeti"
+                    className="hidden sm:block absolute bottom-44 right-5 w-16 h-16 object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.65)] pointer-events-none"
+                  />
 
                   <div className="absolute top-5 left-5 right-5 flex items-center justify-between gap-2">
                     <span className="px-3 py-1.5 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[11px] text-amber-300 font-medium flex items-center gap-1.5">
@@ -1840,7 +1848,7 @@ export default function App() {
                       <div className="relative h-64 sm:h-72 overflow-hidden group">
                         <SmartPhoto
                           mediaItem={mediaItem}
-                          directSrc={customSrc || suite.cover}
+                          directSrc={suite.cover}
                           alt={suite.name}
                           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                         />
@@ -2117,7 +2125,7 @@ export default function App() {
                       <h4 className="text-sm font-semibold text-white">Giriş &amp; Net Çıkış Saatleri</h4>
                       <p className="text-xs sm:text-sm text-stone-300 mt-1">
                         Check-in: <strong className="text-amber-300">12:00 (Gündüz)</strong> • Check-out:{' '}
-                        <strong className="text-amber-300">11:00 (Net Gündüz)</strong>
+                        <strong className="text-amber-300">11:00 (Gündüz)</strong>
                       </p>
                       <p className="text-[11px] text-amber-200/80 mt-1">
                         Geç çıkışlarda (Late Check-out) müsaitliğe bağlı olarak ekstra ücret uygulanır.
@@ -2386,9 +2394,9 @@ export default function App() {
             <div className="md:col-span-5 space-y-3">
               <div className="flex items-center gap-3.5">
                 <img
-                  src="assets/logo-crest.png"
+                  src="assets/main-logo.jpg"
                   alt="Moda Suite Kadıköy İstanbul"
-                  className="w-14 h-14 object-contain drop-shadow-[0_4px_18px_rgba(251,191,36,0.3)]"
+                  className="w-14 h-14 rounded-2xl object-cover border border-amber-400/40 drop-shadow-[0_4px_18px_rgba(251,191,36,0.3)]"
                 />
                 <div>
                   <h3 className="font-serif text-xl font-bold text-white tracking-widest">
@@ -2397,8 +2405,19 @@ export default function App() {
                   <p className="text-xs text-amber-300/90">Kadıköy • Moda • Arka Bahçe</p>
                 </div>
               </div>
-              <p className="text-xs text-stone-300 leading-relaxed max-w-sm">
-                {HOTEL_INFO.address}. Check-in <strong className="text-white">12:00</strong> • Check-out{' '}
+              <p className="text-xs text-stone-200 leading-relaxed max-w-sm">
+                <strong className="text-amber-300">Adres:</strong> {HOTEL_INFO.address}
+              </p>
+              <a
+                href={HOTEL_INFO.mapsUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-xs font-semibold text-amber-300 transition"
+              >
+                <MapPin className="w-3.5 h-3.5" /> Google Haritalar&apos;da Yol Tarifi Al
+              </a>
+              <p className="text-[11px] text-stone-300 leading-relaxed max-w-sm">
+                Check-in <strong className="text-white">12:00</strong> • Check-out{' '}
                 <strong className="text-white">11:00</strong> (geç çıkış ek ücrete tabidir). Arka Bahçe
                 Kahvaltı: <strong className="text-emerald-300">09:30–11:30</strong> (ücretli).
               </p>
@@ -2466,7 +2485,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="relative z-10 mt-8 pt-5 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-stone-400">
+          <div className="relative z-10 mt-8 pt-5 border-t border-white/10 flex flex-col items-center justify-center gap-3 text-center text-[11px] text-stone-400">
             <div className="flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
@@ -2492,7 +2511,9 @@ export default function App() {
                 İptal, Değişiklik &amp; İade Politikası
               </button>
             </div>
-            <p>© {new Date().getFullYear()} Moda Suite Hotel &amp; Arka Bahçe — Kadıköy, İstanbul.</p>
+            <p className="text-stone-300 font-medium">
+              © {new Date().getFullYear()} Moda Suite Hotel &amp; Arka Bahçe — Kadıköy, İstanbul.
+            </p>
           </div>
         </div>
       </footer>
@@ -2722,7 +2743,7 @@ export default function App() {
 
               <Panoramic3DRoomViewer
                 mediaItem={INITIAL_MEDIA[inspectSuite.mediaKey]}
-                customSrc={customImages[inspectSuite.mediaKey] || inspectSuite.cover}
+                customSrc={inspectSuite.cover}
                 gallery={inspectSuite.gallery}
                 suiteName={inspectSuite.name}
               />
