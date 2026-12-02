@@ -811,7 +811,7 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
               const delta = e.deltaY < 0 ? 0.2 : -0.2;
               setFsZoom((z) => Math.max(1, Math.min(2.5, Number((z + delta).toFixed(2)))));
             }}
-            className="fixed inset-0 z-[80] bg-[#040710]/84 backdrop-blur-2xl flex flex-col justify-between p-3 sm:p-6"
+            className="fixed inset-0 z-[80] bg-[#040710]/85 backdrop-blur-2xl flex flex-col justify-between p-3 sm:p-6"
             onClick={() => setIsFullscreen(false)}
           >
             <div
@@ -967,7 +967,7 @@ const GlassSelect = ({ value, onChange, options, className = '' }) => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.15 }}
-            className="absolute left-0 right-0 mt-1.5 z-50 rounded-2xl bg-[#14203b]/90 backdrop-blur-2xl border border-amber-400/35 shadow-[0_20px_50px_rgba(0,0,0,0.55)] p-1.5 max-h-56 overflow-y-auto"
+            className="absolute left-0 right-0 mt-1.5 z-50 rounded-2xl bg-[#0f1a33]/95 backdrop-blur-2xl border border-amber-400/40 shadow-[0_20px_50px_rgba(0,0,0,0.65)] p-1.5 max-h-56 overflow-y-auto"
           >
             {options.map((opt) => {
               const active = String(opt.value) === String(value);
@@ -1060,7 +1060,7 @@ const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '' }) => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.15 }}
-            className="absolute left-0 mt-1.5 z-50 w-72 rounded-2xl bg-[#14203b]/92 backdrop-blur-2xl border border-amber-400/35 shadow-[0_24px_60px_rgba(0,0,0,0.65)] p-3.5"
+            className="absolute left-0 mt-1.5 z-50 w-72 rounded-2xl bg-[#0f1a33]/95 backdrop-blur-2xl border border-amber-400/40 shadow-[0_24px_60px_rgba(0,0,0,0.75)] p-3.5"
           >
             <div className="flex items-center justify-between mb-3">
               <button
@@ -3383,11 +3383,11 @@ export default function App() {
                 </a>
               </div>
 
-              <div className="flex flex-wrap justify-center gap-1.5 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 w-full max-w-md">
                 {t.footer.badges.map((b, idx) => (
                   <span
                     key={idx}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] ${
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] text-center truncate ${
                       idx === 2
                         ? 'bg-emerald-500/10 border border-emerald-400/25 text-emerald-200'
                         : 'bg-white/[0.05] border border-white/10 text-stone-200'
