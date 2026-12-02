@@ -1859,7 +1859,7 @@ export default function App() {
         {/* Üst Dynamic Island: Ortalanmış Logo & Marka */}
         <button
           onClick={() => scrollToSection('hero')}
-          className="pointer-events-auto group flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-[#0d1528]/75 hover:bg-[#121e38]/85 backdrop-blur-2xl border border-amber-400/35 shadow-[0_10px_30px_rgba(0,0,0,0.45)] transition-all"
+          className="pointer-events-auto group flex items-center gap-2.5 px-4 py-1.5 rounded-full liquid-glass bg-white/[0.08] hover:bg-white/[0.14] border border-amber-400/35 shadow-[0_10px_30px_rgba(0,0,0,0.28)] transition-all"
         >
           <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full overflow-hidden border border-amber-400/60 shrink-0">
             <img
@@ -2004,8 +2004,14 @@ export default function App() {
         </div>
       </header>
 
-      {/* --- ALT ORTA ŞIK LIQUID GLASS ROTA & BÖLÜM DOCK'U (MASAÜSTÜ — KUTULARIN ÜSTÜNE BİNMEZ) --- */}
-      <aside className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 hidden lg:flex items-center">
+      {/* --- ALT ORTA ŞIK LIQUID GLASS ROTA & BÖLÜM DOCK'U (FOOTER'DA OTOMATİK GİZLENİR) --- */}
+      <aside
+        className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-30 hidden lg:flex items-center transition-all duration-500 ${
+          scrollMeters >= 790
+            ? 'opacity-0 translate-y-6 pointer-events-none'
+            : 'opacity-100 translate-y-0'
+        }`}
+      >
         <div
           style={{
             background: `linear-gradient(90deg, ${activeTheme.glowBg} 0%, rgba(16, 25, 46, 0.72) 50%, ${activeTheme.glowBg} 100%)`,
@@ -3010,46 +3016,57 @@ export default function App() {
 
                   <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white/[0.04] border border-white/10">
                     <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <h4 className="text-sm font-semibold text-white">{t.guideSection.contactTitle}</h4>
-                      <p className="text-xs sm:text-sm text-stone-300 mt-1 space-y-1">
-                        <span className="block">
-                          {t.guideSection.resLine}:{' '}
-                          <a href={HOTEL_INFO.phoneHref} className="text-amber-300 hover:underline">
-                            {HOTEL_INFO.phoneDisplay}
-                          </a>{' '}
-                          • {t.guideSection.waLine}:{' '}
+                      <div className="text-xs text-stone-200 mt-2 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <a href={HOTEL_INFO.phoneHref} className="inline-flex items-center gap-1.5 text-amber-300 hover:underline">
+                            <Phone className="w-3.5 h-3.5 shrink-0" />
+                            <span>{t.guideSection.resLine}: {HOTEL_INFO.phoneDisplay}</span>
+                          </a>
                           <a
                             href={`https://wa.me/${HOTEL_INFO.whatsappNumber}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-emerald-300 hover:underline"
+                            className="inline-flex items-center gap-1.5 text-emerald-300 hover:underline"
                           >
-                            {HOTEL_INFO.whatsappDisplay}
+                            <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                            <span>{t.guideSection.waLine}: {HOTEL_INFO.whatsappDisplay}</span>
                           </a>
-                        </span>
-                        <span className="block text-xs text-stone-400">
-                          <a href={`mailto:${HOTEL_INFO.email}`} className="hover:text-amber-300">
-                            {HOTEL_INFO.email}
-                          </a>{' '}
-                          •{' '}
-                          <a
-                            href={`mailto:${HOTEL_INFO.contactEmail}`}
-                            className="hover:text-amber-300"
-                          >
-                            {HOTEL_INFO.contactEmail}
-                          </a>{' '}
-                          •{' '}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-stone-300">
+                          <a href={`mailto:${HOTEL_INFO.email}`} className="inline-flex items-center gap-1.5 hover:text-amber-300">
+                            <Mail className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                            <span>{HOTEL_INFO.email}</span>
+                          </a>
+                          <a href={`mailto:${HOTEL_INFO.contactEmail}`} className="inline-flex items-center gap-1.5 hover:text-amber-300">
+                            <Mail className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                            <span>{HOTEL_INFO.contactEmail}</span>
+                          </a>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5">
                           <a
                             href={HOTEL_INFO.instagramUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-pink-300 hover:underline"
+                            className="inline-flex items-center gap-1.5 text-pink-300 hover:underline"
                           >
-                            @moda.suit34
+                            <Instagram className="w-3.5 h-3.5 shrink-0" />
+                            <span>@moda.suit34</span>
                           </a>
-                        </span>
-                      </p>
+                          <a
+                            href={HOTEL_INFO.tiktokUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 text-cyan-300 hover:underline"
+                          >
+                            <svg viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5 shrink-0" aria-hidden="true">
+                              <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+                            </svg>
+                            <span>@moda.suite</span>
+                          </a>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
@@ -3130,18 +3147,27 @@ export default function App() {
                           key={s.id}
                           type="button"
                           onClick={() => setBookingSuite(s)}
-                          className={`p-3 rounded-xl border text-left transition-all ${
+                          className={`p-2.5 rounded-xl border text-left transition-all flex items-center gap-2.5 ${
                             bookingSuite.id === s.id
-                              ? 'bg-amber-400/20 border-amber-400 text-white'
-                              : 'bg-white/[0.05] border-white/15 text-stone-200 hover:bg-white/[0.1]'
+                              ? 'bg-amber-400/20 border-amber-400 text-white shadow-md shadow-amber-500/15'
+                              : 'bg-white/[0.06] border-white/15 text-stone-200 hover:bg-white/[0.12]'
                           }`}
                         >
-                          <div className="text-xs font-semibold line-clamp-1">{sT.name}</div>
-                          <div className="text-[11px] text-amber-300 mt-1 font-medium leading-snug">
-                            {t.suitesSection.weekday} ₺{s.price.toLocaleString('tr-TR')}
-                            <span className="block text-amber-200/85">
-                              {t.suitesSection.weekend} ₺{s.weekendPrice.toLocaleString('tr-TR')}
-                            </span>
+                          <img
+                            src={s.cover}
+                            alt={sT.name}
+                            loading="lazy"
+                            decoding="async"
+                            className="w-11 h-11 rounded-lg object-cover border border-white/20 shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-semibold line-clamp-1">{sT.name}</div>
+                            <div className="text-[11px] text-amber-300 mt-0.5 font-medium leading-snug">
+                              {t.suitesSection.weekday} ₺{s.price.toLocaleString('tr-TR')}
+                              <span className="block text-amber-200/85">
+                                {t.suitesSection.weekend} ₺{s.weekendPrice.toLocaleString('tr-TR')}
+                              </span>
+                            </div>
                           </div>
                         </button>
                       );
@@ -3305,7 +3331,7 @@ export default function App() {
       </section>
 
       {/* --- YENİ NESİL TRANSPARAN LIQUID GLASS FOOTER (logo-banner.png ARKA PLANLI) --- */}
-      <footer className="relative z-20 px-4 sm:px-8 pt-4 pb-20 lg:pb-8">
+      <footer className="relative z-20 px-4 sm:px-8 pt-4 pb-24 lg:pb-16">
         <div className="relative max-w-7xl mx-auto rounded-3xl liquid-glass overflow-hidden border border-white/15 p-5 sm:p-7">
           {/* Transparan Kadıköy & Boğaz İllüstrasyon Arka Planı */}
           <img
