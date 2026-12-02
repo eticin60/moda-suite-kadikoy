@@ -806,7 +806,12 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[80] bg-black/92 backdrop-blur-2xl flex flex-col justify-between p-3 sm:p-6"
+            transition={{ duration: 0.28 }}
+            onWheel={(e) => {
+              const delta = e.deltaY < 0 ? 0.2 : -0.2;
+              setFsZoom((z) => Math.max(1, Math.min(2.5, Number((z + delta).toFixed(2)))));
+            }}
+            className="fixed inset-0 z-[80] bg-[#040710]/84 backdrop-blur-2xl flex flex-col justify-between p-3 sm:p-6"
             onClick={() => setIsFullscreen(false)}
           >
             <div
@@ -815,7 +820,7 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
             >
               <div className="min-w-0">
                 <span className="text-[11px] font-mono text-amber-300">
-                  {activePhotoIdx + 1} / {allPhotos.length}
+                  {activePhotoIdx + 1} / {allPhotos.length} • ← → Kaydır • Çift Tık Yakınlaştır • ESC Kapat
                 </span>
                 <h4 className="font-serif text-sm sm:text-lg font-bold truncate">{suiteName}</h4>
               </div>
@@ -868,14 +873,15 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
                 key={allPhotos[activePhotoIdx]}
                 src={allPhotos[activePhotoIdx]}
                 alt={`${suiteName} - ${activePhotoIdx + 1}`}
+                onDoubleClick={() => setFsZoom((z) => (z > 1 ? 1 : 2))}
                 drag={fsZoom === 1 ? 'x' : true}
                 dragConstraints={fsZoom === 1 ? { left: 0, right: 0 } : { left: -240, right: 240, top: -180, bottom: 180 }}
                 dragElastic={0.25}
                 onDragEnd={(_, info) => {
                   if (fsZoom === 1 && allPhotos.length > 1) {
-                    if (info.offset.x < -60) {
+                    if (info.offset.x < -55) {
                       setActivePhotoIdx((p) => (p + 1) % allPhotos.length);
-                    } else if (info.offset.x > 60) {
+                    } else if (info.offset.x > 55) {
                       setActivePhotoIdx((p) => (p - 1 + allPhotos.length) % allPhotos.length);
                     }
                   }
