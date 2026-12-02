@@ -3551,9 +3551,16 @@ export default function App() {
                 {t.footer.legalRefund}
               </button>
             </div>
-            <p className="text-stone-300 font-medium">
-              © {new Date().getFullYear()} {t.footer.copyright}
-            </p>
+            <div className="space-y-1 text-center">
+              <p className="text-stone-200 font-medium tracking-wide">
+                © {new Date().getFullYear()} {t.footer.copyright.split('. ')[0]}
+              </p>
+              {t.footer.copyright.includes('. ') && (
+                <p className="text-[11px] text-stone-400/90 leading-relaxed">
+                  {t.footer.copyright.split('. ').slice(1).join('. ')}
+                </p>
+              )}
+            </div>
           </div>
         </div>
       </footer>
