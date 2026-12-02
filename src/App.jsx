@@ -2477,29 +2477,43 @@ export default function App() {
               </p>
             </div>
 
-            {/* Orta: Portallar & Yönlendirmeler */}
-            <div className="md:col-span-3 space-y-2.5 text-xs">
+            {/* Orta: Şık Keşif & Rehber Bağlantıları */}
+            <div className="md:col-span-3 space-y-3 text-xs">
               <h4 className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
-                Hızlı Erişim &amp; Portallar
+                Keşfet &amp; Rezervasyon
               </h4>
-              <div className="flex flex-col gap-2 text-stone-300">
-                <a href="#suitler" className="hover:text-amber-300 transition">
-                  Odalar (Oda 2 – Oda 10)
-                </a>
-                <a href="musteri.html" className="hover:text-emerald-300 transition">
-                  🌿 Müşteri QR Menü &amp; Avlu
+              <div className="grid grid-cols-1 gap-2">
+                <a
+                  href="#suitler"
+                  className="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
+                >
+                  <span>Süitler &amp; Odalar (2–10)</span>
+                  <ChevronRight className="w-3.5 h-3.5 text-amber-400" />
                 </a>
                 <a
-                  href="yonetim.html"
-                  className="text-amber-300 hover:underline flex items-center gap-1.5"
+                  href="musteri.html"
+                  className="px-3 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/25 text-emerald-200 transition flex items-center justify-between"
                 >
-                  <LayoutDashboard className="w-3.5 h-3.5" /> Yönetim &amp; PMS Paneli
+                  <span>Arka Bahçe Kafe &amp; QR Menü</span>
+                  <ChevronRight className="w-3.5 h-3.5 text-emerald-400" />
                 </a>
-                <a href={HOTEL_INFO.mapsUrl} target="_blank" rel="noreferrer" className="hover:text-amber-300">
-                  Google Haritalar Konumu
+                <a
+                  href={HOTEL_INFO.mapsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
+                >
+                  <span>Google Haritalar Konumu</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 text-amber-400" />
                 </a>
-                <a href={HOTEL_INFO.airbnbUrl} target="_blank" rel="noreferrer" className="hover:text-amber-300">
-                  Airbnb Süper Ev Sahibi Profili
+                <a
+                  href={HOTEL_INFO.airbnbUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
+                >
+                  <span>Airbnb Süper Ev Sahibi</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 text-amber-400" />
                 </a>
               </div>
             </div>
@@ -2565,8 +2579,15 @@ export default function App() {
                 İptal, Değişiklik &amp; İade Politikası
               </button>
             </div>
-            <p className="text-stone-300 font-medium">
-              © {new Date().getFullYear()} Moda Suite Hotel &amp; Arka Bahçe — Kadıköy, İstanbul.
+            <p className="text-stone-300 font-medium flex items-center gap-2">
+              <span>© {new Date().getFullYear()} Moda Suite Hotel &amp; Arka Bahçe — Kadıköy, İstanbul.</span>
+              <a
+                href="yonetim.html"
+                title="Personel & Yönetim Paneli"
+                className="text-[10px] text-stone-500 hover:text-amber-300 transition"
+              >
+                • PMS
+              </a>
             </p>
           </div>
         </div>
@@ -2654,93 +2675,134 @@ export default function App() {
                 ))}
               </div>
 
-              <div className="text-xs sm:text-sm text-stone-300 leading-relaxed space-y-3.5 max-h-[55vh] overflow-y-auto pr-1">
+              <div className="text-xs sm:text-sm text-stone-300 leading-relaxed space-y-3 max-h-[55vh] overflow-y-auto pr-1">
                 {legalModal === 'privacy' && (
-                  <>
-                    <p>
-                      <strong className="text-white">1. Veri Sorumlusu ve Kapsam:</strong> 6698 sayılı
-                      Kişisel Verilerin Korunması Kanunu (&ldquo;KVKK&rdquo;) uyarınca kişisel verileriniz,
-                      veri sorumlusu sıfatıyla <strong className="text-amber-300">Moda Suite Hotel &amp; Arka Bahçe</strong>{' '}
-                      (Caferağa Mah., Rıza Paşa Sok. No:33, Kadıköy / İstanbul) tarafından aşağıda açıklanan
-                      hukuki çerçevede işlenmektedir.
-                    </p>
-                    <p>
-                      <strong className="text-white">2. İşlenen Kişisel Veriler ve Amaçlar:</strong> Web sitemiz,
-                      WhatsApp Business hattımız ({HOTEL_INFO.whatsappDisplay}), telefon hattımız ({HOTEL_INFO.phoneDisplay})
-                      veya anlaşmalı platformlar (Airbnb, Expedia vb.) üzerinden paylaştığınız kimlik, iletişim
-                      (ad-soyad, telefon, e-posta), konaklama tarih/oda bilgileri ve fatura/ödeme verileri;
-                      konaklama sözleşmesinin kurulması ve ifası (KVKK m.5/2-c), 1774 sayılı Kimlik Bildirme Kanunu
-                      uyarınca Emniyet/Jandarma KBS sistemine yasal bildirim yapılması (KVKK m.5/2-a ve ç) ile
-                      misafir güvenliği ve faturalandırma süreçlerinin yürütülmesi amacıyla işlenir.
-                    </p>
-                    <p>
-                      <strong className="text-white">3. Aktarım, Saklama ve Haklarınız (KVKK m.11):</strong> Kişisel
-                      verileriniz hiçbir surette üçüncü kişilere pazarlama amacıyla satılmaz; yalnızca yasal
-                      zorunluluk halinde yetkili kamu kurumları (Emniyet, Maliye) ve ödeme/rezervasyon altyapı
-                      sağlayıcılarıyla paylaşılır. KVKK m.11 kapsamındaki bilgi talep etme, düzeltme, silme ve
-                      itiraz haklarınız için <strong className="text-amber-300">{HOTEL_INFO.contactEmail}</strong>{' '}
-                      adresine yazılı başvuruda bulunabilirsiniz.
-                    </p>
-                  </>
+                  <ol className="list-decimal pl-4 space-y-2.5">
+                    <li>
+                      <strong className="text-white">Veri Sorumlusu:</strong> 6698 sayılı Kişisel Verilerin Korunması
+                      Kanunu (&ldquo;KVKK&rdquo;) uyarınca kişisel verileriniz, veri sorumlusu sıfatıyla{' '}
+                      <strong className="text-amber-300">Moda Suite Hotel &amp; Arka Bahçe</strong> (Caferağa Mah.,
+                      Rıza Paşa Sok. No:33, Moda / Kadıköy, İstanbul) tarafından işlenmektedir.
+                    </li>
+                    <li>
+                      <strong className="text-white">İşlenen Kişisel Veri Kategorileri:</strong> Kimlik bilgileri (ad,
+                      soyad, T.C. kimlik/pasaport bilgileri), iletişim bilgileri (telefon, e-posta, adres), konaklama
+                      ve rezervasyon kayıtları, fatura/ödeme verileri ile web sitesi işlem güvenliği kayıtları.
+                    </li>
+                    <li>
+                      <strong className="text-white">İşleme Amaçları ve Hukuki Sebepler:</strong> Verileriniz; konaklama
+                      ve kafe-restoran hizmet sözleşmesinin kurulması ve ifası (KVKK m.5/2-c), 1774 sayılı Kimlik
+                      Bildirme Kanunu uyarınca Emniyet/Jandarma KBS sistemine zorunlu bildirim yapılması (KVKK m.5/2-a
+                      ve ç), vergi/fatura yükümlülüklerinin yerine getirilmesi ve tesis güvenliğinin sağlanması (KVKK
+                      m.5/2-f) amaçlarıyla işlenir.
+                    </li>
+                    <li>
+                      <strong className="text-white">Üçüncü Kişilere Aktarım:</strong> Kişisel verileriniz pazarlama
+                      amacıyla üçüncü şahıslara kesinlikle satılmaz; yalnızca yasal zorunluluk halinde yetkili kamu
+                      kurumlarına (Emniyet, Vergi Dairesi, yargı mercileri) ve rezervasyon/ödeme altyapılarına
+                      aktarılır.
+                    </li>
+                    <li>
+                      <strong className="text-white">Saklama Süresi ve Güvenlik:</strong> Yasal mevzuatta öngörülen
+                      süreler (vergi/ticaret mevzuatı uyarınca 5–10 yıl) boyunca korunur; süre bitiminde silinir, yok
+                      edilir veya anonim hale getirilir.
+                    </li>
+                    <li>
+                      <strong className="text-white">Çerez (Cookie) ve Yerel Depolama:</strong> Web sitemizde rezervasyon
+                      müsaitliği ve kullanıcı deneyimi için yalnızca teknik/zorunlu tarayıcı depolaması kullanılır.
+                    </li>
+                    <li>
+                      <strong className="text-white">KVKK Madde 11 Haklarınız ve Başvuru:</strong> Verilerinizin
+                      işlenip işlenmediğini öğrenme, düzeltme, silme ve itiraz haklarınız için{' '}
+                      <strong className="text-amber-300">{HOTEL_INFO.contactEmail}</strong> adresine veya{' '}
+                      <strong className="text-amber-300">{HOTEL_INFO.phoneDisplay}</strong> hattına başvurabilirsiniz.
+                    </li>
+                  </ol>
                 )}
 
                 {legalModal === 'terms' && (
-                  <>
-                    <p>
-                      <strong className="text-white">1. Giriş, Net Çıkış ve Kahvaltı Saatleri:</strong> Tesisimizde
-                      standart giriş (<strong className="text-amber-300">Check-in</strong>) saati{' '}
-                      <strong className="text-amber-300">12:00 (gündüz)</strong>, kesin çıkış (
-                      <strong className="text-amber-300">Check-out</strong>) saati net{' '}
-                      <strong className="text-amber-300">11:00 (gündüz)</strong>&apos;dir. Saat 11:00 sonrası geç
-                      çıkış (Late Check-out) talepleri yalnızca tesis müsaitliğine bağlı olarak onaylanır ve{' '}
-                      <strong className="text-white">ekstra ücrete tabidir</strong>. Arka Bahçe kahvaltı
-                      servisimiz her gün <strong className="text-emerald-300">09:30 – 11:30</strong> arası
-                      ekstra ücretli olarak sunulmaktadır.
-                    </p>
-                    <p>
-                      <strong className="text-white">2. Kimlik Bildirimi ve Konaklama Kuralları:</strong> 1774
-                      sayılı Kimlik Bildirme Kanunu gereği tesise girişte tüm yerli ve yabancı konukların
-                      geçerli T.C. Kimlik Kartı veya Pasaport ibraz etmesi zorunludur. Konaklama birimlerinde
-                      genel huzur, yangın güvenliği ve komşuluk hukuku kurallarına uyulması esastır; tesise
-                      verilen maddi hasarlar misafire rücu edilir.
-                    </p>
-                    <p>
-                      <strong className="text-white">3. Otopark, Fikri Mülkiyet ve Yetkili Mahkeme:</strong> Tesis
-                      bünyesinde otopark bulunmamakta olup, bitişik parselde özel ücretli otopark mevcuttur.
-                      Bu web sitesindeki tüm görseller, logolar ve yazılımlar 5846 sayılı FSEK kapsamında
-                      korunmaktadır. İşbu koşullardan doğacak uyuşmazlıklarda Türk Hukuku uygulanır ve{' '}
-                      <strong className="text-white">İstanbul Anadolu Mahkemeleri ve İcra Daireleri</strong> yetkilidir.
-                    </p>
-                  </>
+                  <ol className="list-decimal pl-4 space-y-2.5">
+                    <li>
+                      <strong className="text-white">Giriş, Çıkış ve Kahvaltı Saatleri:</strong> Standart giriş
+                      (Check-in) saati <strong className="text-amber-300">12:00 (gündüz)</strong>, kesin çıkış
+                      (Check-out) saati <strong className="text-amber-300">11:00 (gündüz)</strong>&apos;dir. Saat
+                      11:00 sonrası geç çıkış (Late Check-out) talepleri yalnızca müsaitliğe bağlı olarak onaylanır
+                      ve <strong className="text-white">ekstra ücrete tabidir</strong>. Arka Bahçe kahvaltı servisi
+                      her gün <strong className="text-emerald-300">09:30 – 11:30</strong> arası ekstra ücretli olarak
+                      sunulmaktadır.
+                    </li>
+                    <li>
+                      <strong className="text-white">Kimlik Bildirme Zorunluluğu:</strong> 1774 sayılı Kimlik Bildirme
+                      Kanunu gereğince tesise girişte tüm yerli ve yabancı konukların (çocuklar dahil) geçerli resimli
+                      kimlik belgesi veya pasaport ibraz etmesi yasal zorunluluktur.
+                    </li>
+                    <li>
+                      <strong className="text-white">Tesis Kuralları ve Sigara Yasağı:</strong> 4207 sayılı Kanun
+                      kapsamında tüm kapalı odalarda ve ortak kapalı alanlarda tütün ve elektronik sigara kullanımı
+                      kesinlikle yasaktır; ihlal halinde yasal idari yaptırım ve özel temizlik bedeli uygulanır.
+                    </li>
+                    <li>
+                      <strong className="text-white">Hasar, Kayıp Eşya ve Güvenlik:</strong> Konaklama birimindeki
+                      demirbaşlara verilen kasıtlı veya ihmalkar zararlar rayiç bedel üzerinden misafire rücu edilir.
+                      Odada bırakılan değerli eşyalardan tesis sorumlu tutulamaz.
+                    </li>
+                    <li>
+                      <strong className="text-white">Sessiz Saatler ve Ziyaretçi Politikası:</strong> Diğer
+                      misafirlerin konforu için 23:00 – 08:00 arası gürültü yapılmaması esastır. Kayıtlı konuklar
+                      dışında odalara kayıtsız ziyaretçi alınamaz; dışarıdan gelen misafirler yalnızca ortak Arka
+                      Bahçe alanında ağırlanabilir.
+                    </li>
+                    <li>
+                      <strong className="text-white">Otopark ve Fikri Mülkiyet:</strong> Tesis bünyesinde otopark
+                      yoktur; bitişik parselde özel ücretli otopark mevcuttur. Sitedeki tüm görsel, logo ve yazılımlar
+                      5846 sayılı FSEK kapsamında korunmaktadır.
+                    </li>
+                    <li>
+                      <strong className="text-white">Uygulanacak Hukuk ve Yetkili Mahkeme:</strong> İşbu koşullardan
+                      doğacak uyuşmazlıklarda Türk Hukuku uygulanır;{' '}
+                      <strong className="text-white">İstanbul Anadolu Mahkemeleri ve İcra Daireleri</strong>{' '}
+                      yetkilidir.
+                    </li>
+                  </ol>
                 )}
 
                 {legalModal === 'refund' && (
-                  <>
-                    <p>
-                      <strong className="text-white">1. Yasal Çerçeve (Mesafeli Sözleşmeler Yönetmeliği m.15/1-g):</strong>{' '}
-                      6502 sayılı Tüketicinin Korunması Hakkında Kanun ve Mesafeli Sözleşmeler Yönetmeliği&apos;nin
-                      15/1-g maddesi uyarınca belirli bir tarihte veya dönemde yapılması gereken konaklama
-                      hizmetlerine ilişkin sözleşmelerde yasal cayma hakkı istisnası bulunmaktadır. Ancak
-                      misafir memnuniyeti kapsamında tesisimiz aşağıda belirtilen esnek iptal politikasını
-                      uygulamaktadır:
-                    </p>
-                    <p>
-                      <strong className="text-white">2. Ücretsiz İptal ve Tarih Değişikliği:</strong> Direkt web
-                      sitemiz, WhatsApp ({HOTEL_INFO.whatsappDisplay}) veya telefon ({HOTEL_INFO.phoneDisplay})
-                      üzerinden yapılan rezervasyonlarda giriş tarihinden{' '}
-                      <strong className="text-emerald-300">en az 48 saat öncesine kadar</strong> bildirilen
-                      iptal ve tarih değişikliği talepleri ücretsiz olarak gerçekleştirilir.
-                    </p>
-                    <p>
-                      <strong className="text-white">3. Geç İptal, No-Show ve İade Süreci:</strong> Giriş saatine
-                      48 saatten az kala yapılan iptallerde, tesise giriş yapılmaması (No-Show) halinde veya
-                      erken ayrılışlarda ilk 1 gecelik konaklama bedeli kesinti olarak uygulanır. Airbnb, Expedia
-                      veya diğer aracı platformlar üzerinden yapılan rezervasyonlarda ilgili platformun iptal
-                      koşulları geçerlidir. Onaylanan iadeler 3–7 iş günü içinde aynı ödeme yöntemine aktarılır;
-                      talepleriniz için <strong className="text-amber-300">{HOTEL_INFO.email}</strong> adresine
-                      yazabilirsiniz.
-                    </p>
-                  </>
+                  <ol className="list-decimal pl-4 space-y-2.5">
+                    <li>
+                      <strong className="text-white">Yasal Cayma Hakkı İstisnası:</strong> 6502 sayılı Tüketicinin
+                      Korunması Hakkında Kanun ve Mesafeli Sözleşmeler Yönetmeliği&apos;nin 15/1-g maddesi gereğince,
+                      belirli bir tarihte veya dönemde yapılması gereken konaklama hizmetlerinde yasal cayma hakkı
+                      istisnası bulunmaktadır.
+                    </li>
+                    <li>
+                      <strong className="text-white">Esnek Ücretsiz İptal (48 Saat Öncesi):</strong> Doğrudan web
+                      sitemiz, Rezervasyon Hattımız ({HOTEL_INFO.phoneDisplay}) veya WhatsApp Müşteri Hattımız (
+                      {HOTEL_INFO.whatsappDisplay}) üzerinden yapılan rezervasyonlarda giriş tarihinden{' '}
+                      <strong className="text-emerald-300">en az 48 saat öncesine kadar</strong> ücretsiz iptal veya
+                      müsaitliğe göre tarih değişikliği yapılabilir.
+                    </li>
+                    <li>
+                      <strong className="text-white">48 Saat İçi İptal ve No-Show:</strong> Girişe 48 saatten az süre
+                      kala yapılan iptallerde veya rezervasyon günü tesise giriş yapılmaması (No-Show) durumunda ilk
+                      1 gecelik konaklama bedeli cezai şart olarak tahsil edilir.
+                    </li>
+                    <li>
+                      <strong className="text-white">Erken Çıkış ve Geç Çıkış:</strong> Konaklama başladıktan sonra
+                      misafir kaynaklı erken ayrılışlarda kalan günlerin iadesi yapılmaz (mücbir sebep belgelenmedikçe).
+                      Saat 11:00 sonrası geç çıkışlarda ekstra ücret uygulanır.
+                    </li>
+                    <li>
+                      <strong className="text-white">Aracı Platform Rezervasyonları:</strong> Airbnb, Expedia,
+                      Hotels.com veya diğer acenteler üzerinden yapılan rezervasyonlarda ilgili platformun seçili
+                      iptal/iade kuralları geçerlidir.
+                    </li>
+                    <li>
+                      <strong className="text-white">Mücbir Sebepler ve İade Süreci:</strong> Doğal afet, resmi
+                      makam kararları gibi mücbir sebeplerde tarih erteleme hakkı tanınır. Onaylanan iadeler 3–7 iş
+                      günü içinde aynı ödeme yöntemine aktarılır; talepler için{' '}
+                      <strong className="text-amber-300">{HOTEL_INFO.email}</strong> adresine ulaşabilirsiniz.
+                    </li>
+                  </ol>
                 )}
               </div>
 
