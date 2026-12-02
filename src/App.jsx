@@ -1708,7 +1708,7 @@ export default function App() {
                       directSrc={
                         selectedStop.id === 'tramvay' || selectedStop.id === 'otopark'
                           ? 'assets/hotel/photo_02.jpg'
-                          : 'assets/street-sunset-wide.webp'
+                          : 'assets/hotel/10-numara/manzara.jpg'
                       }
                       alt="Moda Sokakları, Nostaljik Tramvay ve Moda Suite Önü"
                       className="w-full h-full object-cover brightness-105 contrast-105"
