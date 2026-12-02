@@ -729,7 +729,7 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName }
         <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between pointer-events-none">
           <span className="px-3 py-1.5 rounded-full bg-black/65 backdrop-blur-md border border-amber-400/35 text-[11px] font-medium text-amber-300 flex items-center gap-1.5">
             <Move3d className="w-3.5 h-3.5" />
-            <span>Sürükleyerek 3D İnceleyin</span>
+            <span>Sürükleyerek İnceleyin</span>
           </span>
           <div className="pointer-events-auto flex items-center gap-1.5 bg-black/65 backdrop-blur-md border border-white/15 rounded-full px-2.5 py-1">
             <button
@@ -1374,7 +1374,7 @@ export default function App() {
     },
     {
       id: 'suitler',
-      label: '03 • 3D Süit Turu',
+      label: '03 • Süit & Odalar',
       time: '20:30',
       borderClass: 'border-orange-400/30',
       glowBg: 'rgba(249, 115, 22, 0.10)',
@@ -1770,7 +1770,7 @@ export default function App() {
                 onClick={() => scrollToSection('suitler')}
                 className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-semibold text-sm sm:text-base shadow-[0_14px_35px_rgba(245,158,11,0.35)] hover:scale-[1.03] transition-transform flex items-center gap-2"
               >
-                <span>Odaları 3D Gez</span>
+                <span>Süit &amp; Odaları Keşfet</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
 
@@ -1788,7 +1788,7 @@ export default function App() {
               transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
               className="mt-8 flex flex-col items-center gap-1.5 text-[11px] text-stone-300 tracking-widest uppercase"
             >
-              <span>3D Uçuş İçin Kaydırın</span>
+              <span>Keşfetmek İçin Kaydırın</span>
               <div className="w-5 h-8 rounded-full border border-white/35 flex justify-center pt-1.5">
                 <div className="w-1 h-2 rounded-full bg-amber-400" />
               </div>
@@ -1988,7 +1988,7 @@ export default function App() {
           <div className="rounded-3xl bg-[#090d18]/75 backdrop-blur-xl border border-white/10 p-6 sm:p-8 mb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div>
               <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
-                03 • MİMARİ KONFOR &amp; 3D MEKAN KEŞFİ
+                03 • MİMARİ KONFOR &amp; SÜİT KOLEKSİYONU
               </span>
               <h2 className="font-serif text-3xl sm:text-5xl font-bold text-white mt-2">
                 Tüm Odalarımızı <span className="text-amber-300">Ayrı Ayrı Gezin</span>
