@@ -1354,11 +1354,11 @@ export default function App() {
             onClick={() => scrollToSection('hero')}
             className="flex items-center gap-2.5 sm:gap-3 text-left group"
           >
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-amber-300 via-orange-400 to-emerald-400 p-[1.5px] shadow-lg shadow-amber-500/25 shrink-0">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/[0.04] backdrop-blur-md border border-amber-400/30 p-0.5 shadow-lg shadow-amber-500/20 shrink-0">
               <img
-                src="assets/logo-crest.jpg"
+                src="assets/logo-crest.png"
                 alt="Moda Suite Kadıköy İstanbul Logo"
-                className="w-full h-full rounded-[10px] object-cover group-hover:scale-105 transition-transform"
+                className="w-full h-full object-contain group-hover:scale-105 transition-transform"
               />
             </div>
             <div>
@@ -2083,17 +2083,31 @@ export default function App() {
                   Sorunsuz Giriş, <span className="text-amber-300">Ev Rahatlığı</span>
                 </h3>
 
-                <div className="mt-6 space-y-3.5">
+                <div className="mt-6 space-y-3">
                   <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white/[0.03] border border-white/5">
                     <Clock className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
                     <div>
-                      <h4 className="text-sm font-semibold text-white">Giriş, Çıkış &amp; Kahvaltı Saatleri</h4>
+                      <h4 className="text-sm font-semibold text-white">Giriş &amp; Net Çıkış Saatleri</h4>
                       <p className="text-xs sm:text-sm text-stone-300 mt-1">
                         Check-in: <strong className="text-amber-300">12:00 (Gündüz)</strong> • Check-out:{' '}
-                        <strong className="text-amber-300">12:00 (Gündüz)</strong>
+                        <strong className="text-amber-300">11:00 (Net Gündüz)</strong>
                       </p>
-                      <p className="text-xs text-emerald-300 mt-1">
-                        Kahvaltı Servisi (Arka Bahçe): <strong>09:30 – 11:30</strong>
+                      <p className="text-[11px] text-amber-200/80 mt-1">
+                        Geç çıkışlarda (Late Check-out) müsaitliğe bağlı olarak ekstra ücret uygulanır.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white/[0.03] border border-white/5">
+                    <Coffee className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                    <div>
+                      <h4 className="text-sm font-semibold text-white">Arka Bahçe Kahvaltı &amp; Avlu Kafe</h4>
+                      <p className="text-xs sm:text-sm text-stone-300 mt-1">
+                        Kahvaltı Servisi: <strong className="text-emerald-300">09:30 – 11:30</strong>{' '}
+                        <span className="text-stone-400">(Ekstra Ücretli)</span>
+                      </p>
+                      <p className="text-[11px] text-stone-400 mt-1">
+                        Yeşillikler içindeki Arka Bahçe avlumuz hem otel misafirlerimize hem de dışarıdan gelen konuklarımıza açıktır.
                       </p>
                     </div>
                   </div>
@@ -2146,10 +2160,9 @@ export default function App() {
                   <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white/[0.03] border border-white/5">
                     <Car className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
                     <div>
-                      <h4 className="text-sm font-semibold text-white">Otopark Bilgilendirmesi</h4>
+                      <h4 className="text-sm font-semibold text-white">Otopark &amp; Ulaşım Bilgilendirmesi</h4>
                       <p className="text-xs sm:text-sm text-stone-300 mt-1">
-                        Tesis bünyesinde otopark yoktur; hemen bitişiğimizde özel ücretli otopark
-                        hizmet vermektedir.
+                        Tesis bünyesinde otopark yoktur; hemen bitişiğimizde 7/24 güvenli özel ücretli otopark &amp; oto yıkama mevcuttur. Kadıköy Rıhtım &amp; Vapur İskelesi 4 dk, Nostaljik Tramvay kapı önündedir.
                       </p>
                     </div>
                   </div>
@@ -2329,90 +2342,155 @@ export default function App() {
         </div>
       </section>
 
-      {/* --- FOOTER --- */}
-      <footer className="relative z-20 border-t border-white/10 bg-[#04060b] py-10 px-4 sm:px-8 pb-24 lg:pb-10">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-400">
-          <div className="flex items-center gap-3">
-            <img
-              src="assets/logo-crest.jpg"
-              alt="Moda Suite"
-              className="w-9 h-9 rounded-xl object-cover border border-amber-400/40"
-            />
-            <span className="font-serif text-white font-semibold tracking-widest">
-              {HOTEL_INFO.name}
-            </span>
-            <span>•</span>
-            <span>Arka Bahçe Kadıköy</span>
+      {/* --- YENİ NESİL TRANSPARAN LIQUID GLASS FOOTER (logo-banner.png ARKA PLANLI) --- */}
+      <footer className="relative z-20 px-4 sm:px-8 pt-6 pb-24 lg:pb-12">
+        <div className="relative max-w-7xl mx-auto rounded-3xl liquid-glass overflow-hidden border border-white/15 p-7 sm:p-10">
+          {/* Transparan Kadıköy & Boğaz İllüstrasyon Arka Planı */}
+          <img
+            src="assets/logo-banner.png"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute right-0 bottom-0 w-full md:w-2/3 h-full object-contain object-right-bottom opacity-[0.14] mix-blend-screen"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#06080f]/80 via-[#06080f]/45 to-transparent" />
+
+          <div className="relative z-10 grid md:grid-cols-12 gap-8 items-start">
+            {/* Sol: Marka Arması & Özet */}
+            <div className="md:col-span-5 space-y-3">
+              <div className="flex items-center gap-3.5">
+                <img
+                  src="assets/logo-crest.png"
+                  alt="Moda Suite Kadıköy İstanbul"
+                  className="w-14 h-14 object-contain drop-shadow-[0_4px_18px_rgba(251,191,36,0.3)]"
+                />
+                <div>
+                  <h3 className="font-serif text-xl font-bold text-white tracking-widest">
+                    {HOTEL_INFO.name}
+                  </h3>
+                  <p className="text-xs text-amber-300/90">Kadıköy • Moda • Arka Bahçe</p>
+                </div>
+              </div>
+              <p className="text-xs text-stone-300 leading-relaxed max-w-sm">
+                {HOTEL_INFO.address}. Check-in <strong className="text-white">12:00</strong> • Check-out{' '}
+                <strong className="text-white">11:00</strong> (geç çıkış ek ücrete tabidir). Arka Bahçe
+                Kahvaltı: <strong className="text-emerald-300">09:30–11:30</strong> (ücretli).
+              </p>
+            </div>
+
+            {/* Orta: Portallar & Yönlendirmeler */}
+            <div className="md:col-span-3 space-y-2.5 text-xs">
+              <h4 className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
+                Hızlı Erişim &amp; Portallar
+              </h4>
+              <div className="flex flex-col gap-2 text-stone-300">
+                <a href="#suitler" className="hover:text-amber-300 transition">
+                  Odalar (Oda 2 – Oda 10)
+                </a>
+                <a href="musteri.html" className="hover:text-emerald-300 transition">
+                  🌿 Müşteri QR Menü &amp; Avlu
+                </a>
+                <a
+                  href="yonetim.html"
+                  className="text-amber-300 hover:underline flex items-center gap-1.5"
+                >
+                  <LayoutDashboard className="w-3.5 h-3.5" /> Yönetim &amp; PMS Paneli
+                </a>
+                <a href={HOTEL_INFO.mapsUrl} target="_blank" rel="noreferrer" className="hover:text-amber-300">
+                  Google Haritalar Konumu
+                </a>
+                <a href={HOTEL_INFO.airbnbUrl} target="_blank" rel="noreferrer" className="hover:text-amber-300">
+                  Airbnb Süper Ev Sahibi Profili
+                </a>
+              </div>
+            </div>
+
+            {/* Sağ: İletişim & Sosyal */}
+            <div className="md:col-span-4 space-y-2.5 text-xs">
+              <h4 className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
+                İletişim &amp; Rezervasyon
+              </h4>
+              <div className="flex flex-col gap-2 text-stone-300">
+                <a href={HOTEL_INFO.phoneHref} className="hover:text-amber-300 flex items-center gap-2">
+                  <Phone className="w-3.5 h-3.5 text-amber-400" /> {HOTEL_INFO.phoneDisplay} (Direkt Hat)
+                </a>
+                <a
+                  href={`https://wa.me/${HOTEL_INFO.whatsappNumber}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:text-emerald-300 flex items-center gap-2"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 text-emerald-400" /> {HOTEL_INFO.whatsappDisplay} (WhatsApp)
+                </a>
+                <a href={`mailto:${HOTEL_INFO.email}`} className="hover:text-amber-300 flex items-center gap-2">
+                  <Mail className="w-3.5 h-3.5 text-amber-400" /> {HOTEL_INFO.email}
+                </a>
+                <a href={`mailto:${HOTEL_INFO.contactEmail}`} className="hover:text-amber-300 flex items-center gap-2">
+                  <Mail className="w-3.5 h-3.5 text-stone-400" /> {HOTEL_INFO.contactEmail}
+                </a>
+                <a
+                  href={HOTEL_INFO.instagramUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:text-pink-300 flex items-center gap-2"
+                >
+                  <Instagram className="w-3.5 h-3.5 text-pink-400" /> @moda.suit34
+                </a>
+              </div>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-4">
-            <a href={HOTEL_INFO.phoneHref} className="hover:text-amber-300 flex items-center gap-1">
-              <Phone className="w-3.5 h-3.5" /> {HOTEL_INFO.phoneDisplay}
-            </a>
-            <a
-              href={`mailto:${HOTEL_INFO.email}`}
-              className="hover:text-amber-300 flex items-center gap-1"
-            >
-              <Mail className="w-3.5 h-3.5" /> {HOTEL_INFO.email}
-            </a>
-            <a
-              href={HOTEL_INFO.instagramUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="hover:text-pink-300 flex items-center gap-1"
-            >
-              <Instagram className="w-3.5 h-3.5" /> @moda.suit34
-            </a>
-            <a
-              href={HOTEL_INFO.airbnbUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="hover:text-amber-300"
-            >
-              Airbnb
-            </a>
-            <a
-              href={HOTEL_INFO.mapsUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="hover:text-amber-300"
-            >
-              Google Haritalar
-            </a>
-            <a
-              href="musteri-yonetim.html"
-              className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-amber-300 flex items-center gap-1"
-            >
-              <LayoutDashboard className="w-3.5 h-3.5" /> Yönetim Paneli (PMS)
-            </a>
+
+          <div className="relative z-10 mt-8 pt-5 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-stone-400">
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setLegalModal('privacy')}
+                className="hover:text-amber-300 underline-offset-4 hover:underline"
+              >
+                Gizlilik Politikası &amp; KVKK
+              </button>
+              <span>•</span>
+              <button
+                type="button"
+                onClick={() => setLegalModal('terms')}
+                className="hover:text-amber-300 underline-offset-4 hover:underline"
+              >
+                Kullanım &amp; Konaklama Koşulları
+              </button>
+              <span>•</span>
+              <button
+                type="button"
+                onClick={() => setLegalModal('refund')}
+                className="hover:text-amber-300 underline-offset-4 hover:underline"
+              >
+                İptal, Değişiklik &amp; İade Politikası
+              </button>
+            </div>
+            <p>© {new Date().getFullYear()} Moda Suite Hotel &amp; Arka Bahçe — Kadıköy, İstanbul.</p>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] text-stone-400">
-            <button
-              type="button"
-              onClick={() => setLegalModal('privacy')}
-              className="hover:text-amber-300 underline-offset-4 hover:underline"
-            >
-              Gizlilik &amp; KVKK
-            </button>
-            <span>•</span>
-            <button
-              type="button"
-              onClick={() => setLegalModal('terms')}
-              className="hover:text-amber-300 underline-offset-4 hover:underline"
-            >
-              Kullanım Koşulları
-            </button>
-            <span>•</span>
-            <button
-              type="button"
-              onClick={() => setLegalModal('refund')}
-              className="hover:text-amber-300 underline-offset-4 hover:underline"
-            >
-              İptal &amp; İade Politikası
-            </button>
-          </div>
-          <p>© {new Date().getFullYear()} Moda Suite Hotel — Kadıköy, İstanbul.</p>
         </div>
       </footer>
+
+      {/* --- YÜZEN ARAMA & WHATSAPP WEB BALONCUKLARI --- */}
+      <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-40 flex flex-col items-end gap-2.5">
+        <a
+          href={HOTEL_INFO.phoneHref}
+          aria-label="Hemen Ara +90 544 715 82 00"
+          className="group flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-amber-400/95 hover:bg-amber-300 text-stone-950 font-bold text-xs shadow-[0_10px_30px_rgba(251,191,36,0.4)] backdrop-blur-xl border border-amber-200/50 transition-all hover:scale-105"
+        >
+          <Phone className="w-4 h-4 animate-pulse" />
+          <span className="hidden sm:inline">Hemen Ara • {HOTEL_INFO.phoneDisplay}</span>
+        </a>
+        <a
+          href={whatsappBookingHref}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="WhatsApp Rezervasyon Hattı"
+          className="group flex items-center gap-2.5 px-3.5 py-3 rounded-full bg-emerald-500/90 hover:bg-emerald-400 text-stone-950 font-bold text-xs shadow-[0_12px_35px_rgba(16,185,129,0.45)] backdrop-blur-xl border border-emerald-200/40 transition-all hover:scale-105"
+        >
+          <MessageCircle className="w-5 h-5 fill-stone-950/15" />
+          <span className="hidden sm:inline">WhatsApp Rezervasyon</span>
+        </a>
+      </div>
 
       {/* =====================================================================
           MODAL 4: GİZLİLİK (KVKK), KULLANIM KOŞULLARI & İADE POLİTİKASI
@@ -2474,26 +2552,32 @@ export default function App() {
                 ))}
               </div>
 
-              <div className="text-xs sm:text-sm text-stone-300 leading-relaxed space-y-3 max-h-[55vh] overflow-y-auto pr-1">
+              <div className="text-xs sm:text-sm text-stone-300 leading-relaxed space-y-3.5 max-h-[55vh] overflow-y-auto pr-1">
                 {legalModal === 'privacy' && (
                   <>
                     <p>
-                      <strong className="text-white">Veri Sorumlusu:</strong> Moda Suite Hotel &amp; Arka Bahçe
-                      (Caferağa Mah., Rıza Paşa Sok. No:33, Moda / Kadıköy, İstanbul).
+                      <strong className="text-white">1. Veri Sorumlusu ve Kapsam:</strong> 6698 sayılı
+                      Kişisel Verilerin Korunması Kanunu (&ldquo;KVKK&rdquo;) uyarınca kişisel verileriniz,
+                      veri sorumlusu sıfatıyla <strong className="text-amber-300">Moda Suite Hotel &amp; Arka Bahçe</strong>{' '}
+                      (Caferağa Mah., Rıza Paşa Sok. No:33, Kadıköy / İstanbul) tarafından aşağıda açıklanan
+                      hukuki çerçevede işlenmektedir.
                     </p>
                     <p>
-                      6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) uyarınca; web sitemiz, WhatsApp
-                      rezervasyon hattımız ({HOTEL_INFO.whatsappDisplay}) veya telefon ({HOTEL_INFO.phoneDisplay})
-                      üzerinden paylaştığınız ad-soyad, telefon numarası, konaklama tarihleri ve yasal kimlik
-                      bildirimi bilgileri yalnızca rezervasyonunuzun oluşturulması, konaklama hizmetinin
-                      sunulması ve 1774 sayılı Kimlik Bildirme Kanunu yükümlülüklerinin yerine getirilmesi
-                      amacıyla işlenir.
+                      <strong className="text-white">2. İşlenen Kişisel Veriler ve Amaçlar:</strong> Web sitemiz,
+                      WhatsApp Business hattımız ({HOTEL_INFO.whatsappDisplay}), telefon hattımız ({HOTEL_INFO.phoneDisplay})
+                      veya anlaşmalı platformlar (Airbnb, Expedia vb.) üzerinden paylaştığınız kimlik, iletişim
+                      (ad-soyad, telefon, e-posta), konaklama tarih/oda bilgileri ve fatura/ödeme verileri;
+                      konaklama sözleşmesinin kurulması ve ifası (KVKK m.5/2-c), 1774 sayılı Kimlik Bildirme Kanunu
+                      uyarınca Emniyet/Jandarma KBS sistemine yasal bildirim yapılması (KVKK m.5/2-a ve ç) ile
+                      misafir güvenliği ve faturalandırma süreçlerinin yürütülmesi amacıyla işlenir.
                     </p>
                     <p>
-                      Kişisel verileriniz üçüncü taraflara satılmaz; yalnızca yasal zorunluluk halinde yetkili
-                      kamu kurumlarıyla paylaşılır. KVKK kapsamındaki tüm bilgi, düzeltme ve silme talepleriniz
-                      için <strong className="text-amber-300">{HOTEL_INFO.contactEmail}</strong> adresine
-                      başvurabilirsiniz.
+                      <strong className="text-white">3. Aktarım, Saklama ve Haklarınız (KVKK m.11):</strong> Kişisel
+                      verileriniz hiçbir surette üçüncü kişilere pazarlama amacıyla satılmaz; yalnızca yasal
+                      zorunluluk halinde yetkili kamu kurumları (Emniyet, Maliye) ve ödeme/rezervasyon altyapı
+                      sağlayıcılarıyla paylaşılır. KVKK m.11 kapsamındaki bilgi talep etme, düzeltme, silme ve
+                      itiraz haklarınız için <strong className="text-amber-300">{HOTEL_INFO.contactEmail}</strong>{' '}
+                      adresine yazılı başvuruda bulunabilirsiniz.
                     </p>
                   </>
                 )}
@@ -2501,21 +2585,29 @@ export default function App() {
                 {legalModal === 'terms' && (
                   <>
                     <p>
-                      <strong className="text-white">Giriş ve Çıkış Saatleri:</strong> Standart giriş
-                      (Check-in) saati <strong className="text-amber-300">12:00 (gündüz)</strong>, çıkış
-                      (Check-out) saati <strong className="text-amber-300">12:00 (gündüz)</strong>&apos;dir.
-                      Kahvaltı servisimiz Arka Bahçe&apos;de her gün <strong className="text-emerald-300">09:30 – 11:30</strong> arasıdır.
+                      <strong className="text-white">1. Giriş, Net Çıkış ve Kahvaltı Saatleri:</strong> Tesisimizde
+                      standart giriş (<strong className="text-amber-300">Check-in</strong>) saati{' '}
+                      <strong className="text-amber-300">12:00 (gündüz)</strong>, kesin çıkış (
+                      <strong className="text-amber-300">Check-out</strong>) saati net{' '}
+                      <strong className="text-amber-300">11:00 (gündüz)</strong>&apos;dir. Saat 11:00 sonrası geç
+                      çıkış (Late Check-out) talepleri yalnızca tesis müsaitliğine bağlı olarak onaylanır ve{' '}
+                      <strong className="text-white">ekstra ücrete tabidir</strong>. Arka Bahçe kahvaltı
+                      servisimiz her gün <strong className="text-emerald-300">09:30 – 11:30</strong> arası
+                      ekstra ücretli olarak sunulmaktadır.
                     </p>
                     <p>
-                      <strong className="text-white">Konaklama &amp; Otopark:</strong> Türkiye Cumhuriyeti
-                      mevzuatı gereği girişte tüm konukların geçerli kimlik veya pasaport ibraz etmesi
-                      zorunludur. Tesisimiz bünyesinde otopark yoktur; hemen bitişiğimizde özel ücretli otopark
-                      hizmet vermektedir.
+                      <strong className="text-white">2. Kimlik Bildirimi ve Konaklama Kuralları:</strong> 1774
+                      sayılı Kimlik Bildirme Kanunu gereği tesise girişte tüm yerli ve yabancı konukların
+                      geçerli T.C. Kimlik Kartı veya Pasaport ibraz etmesi zorunludur. Konaklama birimlerinde
+                      genel huzur, yangın güvenliği ve komşuluk hukuku kurallarına uyulması esastır; tesise
+                      verilen maddi hasarlar misafire rücu edilir.
                     </p>
                     <p>
-                      <strong className="text-white">Fiyatlandırma &amp; Sorumluluk:</strong> Web sitesinde yer
-                      alan görseller ve süit bilgileri bilgilendirme amaçlıdır. Ön rezervasyon talepleri
-                      ekibimizin onayı ile kesinleşir.
+                      <strong className="text-white">3. Otopark, Fikri Mülkiyet ve Yetkili Mahkeme:</strong> Tesis
+                      bünyesinde otopark bulunmamakta olup, bitişik parselde özel ücretli otopark mevcuttur.
+                      Bu web sitesindeki tüm görseller, logolar ve yazılımlar 5846 sayılı FSEK kapsamında
+                      korunmaktadır. İşbu koşullardan doğacak uyuşmazlıklarda Türk Hukuku uygulanır ve{' '}
+                      <strong className="text-white">İstanbul Anadolu Mahkemeleri ve İcra Daireleri</strong> yetkilidir.
                     </p>
                   </>
                 )}
@@ -2523,22 +2615,28 @@ export default function App() {
                 {legalModal === 'refund' && (
                   <>
                     <p>
-                      <strong className="text-white">Ücretsiz İptal &amp; Tarih Değişikliği:</strong> Direkt web
-                      sitemiz, telefon veya WhatsApp üzerinden yapılan rezervasyonlarda, giriş tarihinden{' '}
-                      <strong className="text-emerald-300">48 saat öncesine kadar</strong> ücretsiz iptal veya
-                      müsaitliğe göre tarih değişikliği yapılabilir.
+                      <strong className="text-white">1. Yasal Çerçeve (Mesafeli Sözleşmeler Yönetmeliği m.15/1-g):</strong>{' '}
+                      6502 sayılı Tüketicinin Korunması Hakkında Kanun ve Mesafeli Sözleşmeler Yönetmeliği&apos;nin
+                      15/1-g maddesi uyarınca belirli bir tarihte veya dönemde yapılması gereken konaklama
+                      hizmetlerine ilişkin sözleşmelerde yasal cayma hakkı istisnası bulunmaktadır. Ancak
+                      misafir memnuniyeti kapsamında tesisimiz aşağıda belirtilen esnek iptal politikasını
+                      uygulamaktadır:
                     </p>
                     <p>
-                      <strong className="text-white">Geç İptal &amp; Gelmeme (No-Show):</strong> Giriş saatine
-                      48 saatten az kala yapılan iptallerde veya rezervasyon günü tesise giriş yapılmaması
-                      durumunda 1 gecelik konaklama bedeli tahsil edilir.
+                      <strong className="text-white">2. Ücretsiz İptal ve Tarih Değişikliği:</strong> Direkt web
+                      sitemiz, WhatsApp ({HOTEL_INFO.whatsappDisplay}) veya telefon ({HOTEL_INFO.phoneDisplay})
+                      üzerinden yapılan rezervasyonlarda giriş tarihinden{' '}
+                      <strong className="text-emerald-300">en az 48 saat öncesine kadar</strong> bildirilen
+                      iptal ve tarih değişikliği talepleri ücretsiz olarak gerçekleştirilir.
                     </p>
                     <p>
-                      <strong className="text-white">İade Süreci:</strong> Onaylanan iadeler ödeme
-                      yönteminize bağlı olarak 3–7 iş günü içinde hesabınıza aktarılır. Hızlı destek için{' '}
-                      <strong className="text-amber-300">{HOTEL_INFO.email}</strong> veya{' '}
-                      <strong className="text-amber-300">{HOTEL_INFO.phoneDisplay}</strong> üzerinden bizimle
-                      iletişime geçebilirsiniz.
+                      <strong className="text-white">3. Geç İptal, No-Show ve İade Süreci:</strong> Giriş saatine
+                      48 saatten az kala yapılan iptallerde, tesise giriş yapılmaması (No-Show) halinde veya
+                      erken ayrılışlarda ilk 1 gecelik konaklama bedeli kesinti olarak uygulanır. Airbnb, Expedia
+                      veya diğer aracı platformlar üzerinden yapılan rezervasyonlarda ilgili platformun iptal
+                      koşulları geçerlidir. Onaylanan iadeler 3–7 iş günü içinde aynı ödeme yöntemine aktarılır;
+                      talepleriniz için <strong className="text-amber-300">{HOTEL_INFO.email}</strong> adresine
+                      yazabilirsiniz.
                     </p>
                   </>
                 )}
@@ -2799,9 +2897,9 @@ export default function App() {
                   </div>
 
                   <div className="rounded-xl bg-amber-400/10 border border-amber-400/20 p-3 text-xs text-stone-300">
-                    Giriş saati <strong className="text-amber-300">12:00 (Gündüz)</strong>, çıkış saati{' '}
-                    <strong className="text-amber-300">12:00 (Gündüz)</strong> • Kahvaltı:{' '}
-                    <strong className="text-emerald-300">09:30–11:30</strong>.
+                    Giriş saati <strong className="text-amber-300">12:00 (Gündüz)</strong>, çıkış saati net{' '}
+                    <strong className="text-amber-300">11:00 (Gündüz)</strong> (geç çıkış ek ücrete tabidir) • Kahvaltı:{' '}
+                    <strong className="text-emerald-300">09:30–11:30 (ücretli)</strong>.
                     {includeArkaBahce &&
                       ' Arka Bahçe öncelikli masa talebiniz rezervasyonunuza eklendi.'}
                   </div>
