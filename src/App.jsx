@@ -1953,7 +1953,7 @@ export default function App() {
       {/* =====================================================================
           BÖLÜM 2: İSTANBUL & KADIKÖY ŞEHİR YOLCULUĞU
       ===================================================================== */}
-      <section id="rota" className="relative py-12 sm:py-20 px-4 sm:px-8 z-20">
+      <section id="rota" className="relative pt-10 pb-8 sm:pt-14 sm:pb-10 px-4 sm:px-8 z-20">
         <div className="max-w-7xl mx-auto">
           <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
             <div className="lg:col-span-5 flex">
@@ -2088,9 +2088,82 @@ export default function App() {
       </section>
 
       {/* =====================================================================
+          3D KEŞİF & KADIKÖY YAŞAM KÖPRÜSÜ (02 -> 03 ARASI)
+      ===================================================================== */}
+      <section className="relative z-20 py-6 sm:py-8 px-4 sm:px-8">
+        <div className="max-w-7xl mx-auto" style={{ perspective: 1400 }}>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+            {[
+              {
+                img: 'assets/hotel/photo_02.jpg',
+                badge: 'RIZA PAŞA SOKAK NO:33',
+                title: t.rota.stops.tramvay.title,
+                sub: t.rota.stops.tramvay.time,
+                tilt: 'lg:[transform:rotateY(5deg)]',
+                action: () => scrollToSection('rota'),
+              },
+              {
+                img: 'assets/manzara2.webp',
+                badge: 'MODA • BAHARİYE • KADİFE SOKAK',
+                title: t.rota.stops.vapur.title,
+                sub: t.rota.stops.vapur.time,
+                tilt: 'lg:[transform:rotateY(2deg)]',
+                action: () => scrollToSection('rota'),
+              },
+              {
+                img: 'assets/hotel/2-numara/yatak-odasi.avif',
+                badge: 'ODA 2 – ODA 10',
+                title: t.suitesSection.filters.all,
+                sub: '₺4.000+',
+                tilt: 'lg:[transform:rotateY(-2deg)]',
+                action: () => scrollToSection('suitler'),
+              },
+              {
+                img: 'assets/hotel/arka-bahce/arka-bahce1 (3).webp',
+                badge: '09:30 – 00:30',
+                title: t.bahceSection.title2,
+                sub: t.bahceSection.overlayBadge,
+                tilt: 'lg:[transform:rotateY(-5deg)]',
+                action: () => scrollToSection('arkabahce'),
+              },
+            ].map((item, idx) => (
+              <motion.button
+                key={idx}
+                type="button"
+                onClick={item.action}
+                whileHover={{ y: -6, scale: 1.03, rotateY: 0 }}
+                transition={{ type: 'spring', stiffness: 260, damping: 22 }}
+                className={`group relative h-32 sm:h-40 rounded-2xl overflow-hidden border border-white/20 bg-[#141f38]/50 backdrop-blur-md ${item.tilt} transition-transform duration-500 text-left shadow-xl`}
+              >
+                <img
+                  src={item.img}
+                  alt={item.title}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#091122]/85 via-[#091122]/20 to-transparent" />
+                <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/40 text-[9px] font-semibold text-amber-200 backdrop-blur-md">
+                  {item.sub}
+                </div>
+                <div className="absolute bottom-2.5 left-3 right-3">
+                  <span className="text-[9px] font-bold tracking-widest uppercase text-amber-300 block truncate">
+                    {item.badge}
+                  </span>
+                  <span className="text-xs sm:text-sm font-serif font-semibold text-white line-clamp-1">
+                    {item.title}
+                  </span>
+                </div>
+              </motion.button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* =====================================================================
           BÖLÜM 3: MODA SUITE 3D SÜİT KOLEKSİYONU & GERÇEK ODA GALERİSİ
       ===================================================================== */}
-      <section id="suitler" className="relative py-24 sm:py-36 px-4 sm:px-8 z-20">
+      <section id="suitler" className="relative pt-8 pb-16 sm:pt-10 sm:pb-24 px-4 sm:px-8 z-20">
         <div className="max-w-7xl mx-auto">
           <div className="rounded-3xl bg-gradient-to-br from-white/[0.1] via-[#1b2b4d]/40 to-white/[0.04] backdrop-blur-xl border border-white/20 p-6 sm:p-8 mb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div>
