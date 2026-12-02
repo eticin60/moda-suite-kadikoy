@@ -45,6 +45,7 @@ import {
   Instagram,
   Mail,
   LayoutDashboard,
+  Globe,
 } from 'lucide-react';
 import {
   loadSyncedBookings,
@@ -52,6 +53,7 @@ import {
   isRoomAvailable,
   createWebReservation,
 } from './utils/bookingSync';
+import { LANGUAGES, TRANSLATIONS } from './i18n/translations';
 
 /**
  * MODA SUITE & ARKA BAHÇE — KADIKÖY, İSTANBUL
@@ -230,7 +232,8 @@ const SmartPhoto = ({ mediaItem, customSrc, directSrc, alt, className = '', styl
       onError={handleError}
       className={className}
       style={style}
-      loading="eager"
+      loading="lazy"
+      decoding="async"
     />
   );
 };
@@ -361,12 +364,12 @@ const SpatialWebGLWorld = ({ scrollProgress, mediaMap, customImages }) => {
 
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    renderer.setPixelRatio(isMobile ? 1 : Math.min(window.devicePixelRatio, 1.35));
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
     // 1. Uzaysal Altın & Zümrüt Işık Tozları
-    const particleCount = isMobile ? 380 : 680;
+    const particleCount = isMobile ? 180 : 420;
     const pGeo = new THREE.BufferGeometry();
     const pPos = new Float32Array(particleCount * 3);
     const pCol = new Float32Array(particleCount * 3);
@@ -666,7 +669,7 @@ const SpatialGlassCard = ({ children, className = '', accent = 'rgba(251,191,36,
 };
 
 // --- 360° TARZI SÜRÜKLE-BAK + ÇOKLU FOTOĞRAF ODA İNCELEYİCİSİ ---
-const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName }) => {
+const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, dragHint = 'Sürükleyerek İnceleyin' }) => {
   const allPhotos = customSrc ? [customSrc, ...gallery] : [mediaItem.local, ...gallery];
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [panX, setPanX] = useState(0);
@@ -729,7 +732,7 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName }
         <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between pointer-events-none">
           <span className="px-3 py-1.5 rounded-full bg-black/65 backdrop-blur-md border border-amber-400/35 text-[11px] font-medium text-amber-300 flex items-center gap-1.5">
             <Move3d className="w-3.5 h-3.5" />
-            <span>Sürükleyerek İnceleyin</span>
+            <span>{dragHint}</span>
           </span>
           <div className="pointer-events-auto flex items-center gap-1.5 bg-black/65 backdrop-blur-md border border-white/15 rounded-full px-2.5 py-1">
             <button
@@ -1276,6 +1279,25 @@ export default function App() {
   const streetParallaxY = useTransform(smoothProgress, [0.16, 0.44], [60, -60]);
   const nightGlowOpacity = useTransform(smoothProgress, [0.76, 0.94], [0, 1]);
 
+  const [lang, setLang] = useState(() => {
+    try {
+      const saved = localStorage.getItem('modasuite_lang');
+      return saved && TRANSLATIONS[saved] ? saved : 'tr';
+    } catch {
+      return 'tr';
+    }
+  });
+  const t = TRANSLATIONS[lang] || TRANSLATIONS.tr;
+
+  const changeLang = (code) => {
+    setLang(code);
+    try {
+      localStorage.setItem('modasuite_lang', code);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
   const [customImages, setCustomImages] = useState({});
   const [photoManagerOpen, setPhotoManagerOpen] = useState(false);
 
@@ -1326,12 +1348,11 @@ export default function App() {
 
   useEffect(() => {
     const unsubscribe = smoothProgress.on('change', (v) => {
-      setScrollMeters(Math.round(v * 850));
-      if (v < 0.2) setActiveChapter(0);
-      else if (v < 0.42) setActiveChapter(1);
-      else if (v < 0.68) setActiveChapter(2);
-      else if (v < 0.84) setActiveChapter(3);
-      else setActiveChapter(4);
+      const nextMeters = Math.round((v * 850) / 20) * 20;
+      setScrollMeters((prev) => (prev === nextMeters ? prev : nextMeters));
+      const nextChapter =
+        v < 0.2 ? 0 : v < 0.42 ? 1 : v < 0.68 ? 2 : v < 0.84 ? 3 : 4;
+      setActiveChapter((prev) => (prev === nextChapter ? prev : nextChapter));
     });
     return () => unsubscribe();
   }, [smoothProgress]);
@@ -1367,7 +1388,7 @@ export default function App() {
   const chaptersMeta = [
     {
       id: 'hero',
-      label: '01 • Kadıköy Gün Batımı',
+      label: t.chapters[0],
       time: '17:45',
       borderClass: 'border-amber-400/30',
       glowBg: 'rgba(251, 191, 36, 0.10)',
@@ -1378,7 +1399,7 @@ export default function App() {
     },
     {
       id: 'rota',
-      label: '02 • Moda & Boğaz Rotası',
+      label: t.chapters[1],
       time: '19:15',
       borderClass: 'border-sky-400/30',
       glowBg: 'rgba(56, 189, 248, 0.10)',
@@ -1389,7 +1410,7 @@ export default function App() {
     },
     {
       id: 'suitler',
-      label: '03 • Süit & Odalar',
+      label: t.chapters[2],
       time: '20:30',
       borderClass: 'border-orange-400/30',
       glowBg: 'rgba(249, 115, 22, 0.10)',
@@ -1400,7 +1421,7 @@ export default function App() {
     },
     {
       id: 'yorumlar',
-      label: '04 • Misafir Vitrini',
+      label: t.chapters[3],
       time: '21:45',
       borderClass: 'border-yellow-300/30',
       glowBg: 'rgba(253, 224, 71, 0.09)',
@@ -1411,7 +1432,7 @@ export default function App() {
     },
     {
       id: 'arkabahce',
-      label: '05 • Arka Bahçe Gece',
+      label: t.chapters[4],
       time: '22:30',
       borderClass: 'border-emerald-400/35',
       glowBg: 'rgba(16, 185, 129, 0.12)',
@@ -1552,14 +1573,35 @@ export default function App() {
             })}
           </nav>
 
-          {/* Sağ Aksiyonlar (Tek Satır Kompakt) */}
+          {/* Sağ Aksiyonlar (Tek Satır Kompakt + Dil Seçici) */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div
+              className="flex items-center rounded-xl bg-white/[0.06] border border-white/15 p-0.5"
+              role="group"
+              aria-label="Language"
+            >
+              {LANGUAGES.map((l) => (
+                <button
+                  key={l.code}
+                  type="button"
+                  onClick={() => changeLang(l.code)}
+                  title={l.name}
+                  className={`px-1.5 sm:px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all ${
+                    lang === l.code
+                      ? 'bg-amber-400 text-stone-950 shadow-sm'
+                      : 'text-stone-300 hover:text-white'
+                  }`}
+                >
+                  {l.label}
+                </button>
+              ))}
+            </div>
             <a
               href={HOTEL_INFO.instagramUrl}
               target="_blank"
               rel="noreferrer"
               title="Instagram @moda.suit34"
-              className="hidden sm:flex items-center justify-center w-9 h-9 rounded-xl bg-white/[0.06] hover:bg-pink-500/20 border border-white/15 hover:border-pink-400/40 text-pink-300 transition-all"
+              className="hidden md:flex items-center justify-center w-9 h-9 rounded-xl bg-white/[0.06] hover:bg-pink-500/20 border border-white/15 hover:border-pink-400/40 text-pink-300 transition-all"
             >
               <Instagram className="w-4 h-4" />
             </a>
@@ -1568,7 +1610,7 @@ export default function App() {
               target="_blank"
               rel="noreferrer"
               title="TikTok @moda.suite"
-              className="hidden sm:flex items-center justify-center w-9 h-9 rounded-xl bg-white/[0.06] hover:bg-cyan-500/20 border border-white/15 hover:border-cyan-400/40 text-cyan-200 transition-all"
+              className="hidden md:flex items-center justify-center w-9 h-9 rounded-xl bg-white/[0.06] hover:bg-cyan-500/20 border border-white/15 hover:border-cyan-400/40 text-cyan-200 transition-all"
             >
               <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4" aria-hidden="true">
                 <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
@@ -1576,17 +1618,17 @@ export default function App() {
             </a>
             <button
               onClick={() => setPhotoManagerOpen(true)}
-              title="Moda Suite & Arka Bahçe Fotoğraf Galerisi"
+              title={t.galleryModal.title}
               className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-amber-400/30 text-amber-300 text-xs font-medium whitespace-nowrap transition-all"
             >
               <ImageIcon className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden sm:inline">Galeri</span>
+              <span className="hidden sm:inline">{t.nav.galeri}</span>
             </button>
 
             <button
               onClick={toggleAudio}
               title="Kadıköy Tramvay & Marmara Deniz Esintisi Ambiyansı"
-              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border text-xs font-medium whitespace-nowrap transition-all ${
+              className={`hidden sm:flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border text-xs font-medium whitespace-nowrap transition-all ${
                 audioActive
                   ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
                   : 'bg-white/[0.06] border-white/15 text-stone-200 hover:bg-white/10'
@@ -1598,7 +1640,7 @@ export default function App() {
                 <VolumeX className="w-4 h-4 shrink-0" />
               )}
               <span className="hidden 2xl:inline">
-                {audioActive ? 'Kadıköy Sesi' : 'Ambiyans'}
+                {audioActive ? t.nav.ambiyansOn : t.nav.ambiyansOff}
               </span>
             </button>
 
@@ -1606,7 +1648,7 @@ export default function App() {
               onClick={() => openBookingFor(null)}
               className="px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-semibold text-xs sm:text-sm whitespace-nowrap shadow-lg shadow-amber-500/25 hover:brightness-110 active:scale-95 transition-all flex items-center gap-1"
             >
-              <span>Rezervasyon</span>
+              <span>{t.nav.cta}</span>
               <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             </button>
           </div>
@@ -1706,7 +1748,7 @@ export default function App() {
               onClick={() => openBookingFor(null)}
               className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold text-xs shadow-md"
             >
-              Müsaitlik / Rezervasyon
+              {t.nav.cta}
             </button>
           </div>
         </div>
@@ -1738,15 +1780,23 @@ export default function App() {
             style={{ y: heroTextY, z: heroTextZ }}
             className="relative z-20 max-w-4xl mx-auto px-4 sm:px-8 text-center pt-16"
           >
-            <div className="rounded-3xl bg-[#091122]/22 backdrop-blur-sm border border-white/25 px-5 py-7 sm:px-10 sm:py-9 shadow-[0_18px_50px_rgba(0,0,0,0.38)]">
+            <div className="rounded-3xl bg-[#091122]/22 backdrop-blur-sm border border-white/25 px-5 py-6 sm:px-10 sm:py-8 shadow-[0_18px_50px_rgba(0,0,0,0.38)]">
+            <motion.img
+              src="assets/logo-badge.png"
+              alt="Moda Suite Kadıköy & Boğaz Arması"
+              initial={{ opacity: 0, scale: 0.85 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.7 }}
+              className="w-20 h-20 sm:w-24 sm:h-24 mx-auto mb-3 object-contain drop-shadow-[0_10px_28px_rgba(251,191,36,0.45)]"
+            />
             <motion.div
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/[0.1] backdrop-blur-md border border-amber-400/40 text-amber-300 text-[11px] sm:text-sm tracking-[0.18em] uppercase mb-5 shadow-xl"
+              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/[0.1] backdrop-blur-md border border-amber-400/40 text-amber-300 text-[11px] sm:text-sm tracking-[0.18em] uppercase mb-4 shadow-xl"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              <span>Caferağa, Moda • Kadıköy’ün Kalbinde Butik Konaklama</span>
+              <span>{t.hero.badge}</span>
             </motion.div>
 
             <motion.h1
@@ -1755,9 +1805,9 @@ export default function App() {
               transition={{ duration: 0.95, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
               className="font-serif text-4xl sm:text-6xl md:text-7xl font-bold tracking-tight text-white leading-[1.06] drop-shadow-[0_6px_24px_rgba(0,0,0,0.95)]"
             >
-              Moda Sokaklarından
+              {t.hero.title1}
               <span className="block bg-gradient-to-r from-amber-300 via-orange-300 to-amber-200 bg-clip-text text-transparent mt-1 drop-shadow-[0_4px_18px_rgba(0,0,0,0.85)]">
-                Süitinize Uzanan Yolculuk
+                {t.hero.title2}
               </span>
             </motion.h1>
 
@@ -1767,12 +1817,11 @@ export default function App() {
               transition={{ duration: 0.95, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
               className="max-w-2xl mx-auto mt-5 text-stone-100 text-sm sm:text-lg font-normal leading-relaxed drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
             >
-              Kadıköy Rıhtım’dan Moda’nın nostaljik tramvaylı sokaklarına uzanan butik konaklama
-              deneyimi.{' '}
-              <strong className="text-amber-300 font-semibold">1+1 ve teraslı süitlerimizi</strong>{' '}
-              keşfederken, otel misafiri olmasanız da herkese açık kafe &amp; restoranımız{' '}
-              <strong className="text-emerald-300 font-semibold">Arka Bahçe</strong>’de kahvaltıdan
-              akşam lezzetlerine uzanan keyfi yaşayın.
+              {t.hero.subtitleBefore}{' '}
+              <strong className="text-amber-300 font-semibold">{t.hero.subtitleHighlight1}</strong>{' '}
+              {t.hero.subtitleMid}{' '}
+              <strong className="text-emerald-300 font-semibold">{t.hero.subtitleHighlight2}</strong>
+              {t.hero.subtitleAfter}
             </motion.p>
 
             <motion.div
@@ -1785,7 +1834,7 @@ export default function App() {
                 onClick={() => scrollToSection('suitler')}
                 className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-semibold text-sm sm:text-base shadow-[0_14px_35px_rgba(245,158,11,0.35)] hover:scale-[1.03] transition-transform flex items-center gap-2"
               >
-                <span>Süit &amp; Odaları Keşfet</span>
+                <span>{t.hero.ctaPrimary}</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
 
@@ -1794,16 +1843,16 @@ export default function App() {
                 className="px-6 py-3.5 rounded-2xl bg-white/[0.12] hover:bg-white/[0.2] backdrop-blur-xl border border-white/25 text-white font-medium text-sm sm:text-base transition-all flex items-center gap-2"
               >
                 <MapPin className="w-4 h-4 text-amber-400" />
-                <span>Kadıköy & Boğaz Rotası</span>
+                <span>{t.hero.ctaSecondary}</span>
               </button>
             </motion.div>
 
             <motion.div
               animate={{ y: [0, 8, 0] }}
               transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-              className="mt-8 flex flex-col items-center gap-1.5 text-[11px] text-stone-300 tracking-widest uppercase"
+              className="mt-7 flex flex-col items-center gap-1.5 text-[11px] text-stone-300 tracking-widest uppercase"
             >
-              <span>Keşfetmek İçin Kaydırın</span>
+              <span>{t.hero.scrollHint}</span>
               <div className="w-5 h-8 rounded-full border border-white/35 flex justify-center pt-1.5">
                 <div className="w-1 h-2 rounded-full bg-amber-400" />
               </div>
@@ -1855,62 +1904,18 @@ export default function App() {
                   <div className="absolute bottom-4 left-4 right-4 rounded-2xl bg-white/[0.12] backdrop-blur-md border border-white/25 p-4 shadow-[0_8px_32px_rgba(0,0,0,0.25)]">
                     <div className="flex items-center justify-between mb-1">
                       <span className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
-                        {selectedStop.tag}
+                        {t.rota.stops[selectedStop.id]?.tag || selectedStop.tag}
                       </span>
                       <span className="text-xs text-stone-200 font-mono">
-                        {selectedStop.distance} • {selectedStop.time}
+                        {t.rota.stops[selectedStop.id]?.distance || selectedStop.distance} • {t.rota.stops[selectedStop.id]?.time || selectedStop.time}
                       </span>
                     </div>
                     <h3 className="text-base sm:text-lg font-serif font-semibold text-white">
-                      {selectedStop.title}
+                      {t.rota.stops[selectedStop.id]?.title || selectedStop.title}
                     </h3>
                     <p className="text-xs text-stone-200 mt-1 leading-relaxed">
-                      {selectedStop.desc}
+                      {t.rota.stops[selectedStop.id]?.desc || selectedStop.desc}
                     </p>
-                  </div>
-                  {/* Alt Boşluğu Tam Dolduran Direkt Rezervasyon Kuralları & Hızlı Hatlar */}
-                  <div className="pt-4 mt-auto border-t border-white/10 space-y-3">
-                    <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
-                      <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
-                        <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
-                        <span>İptallerde Hizmet Bedeli &amp; Kesinti Uygulanır</span>
-                      </div>
-                      <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                        <span>Direkt Tesis Fiyat Garantisi (Komisyonsuz)</span>
-                      </div>
-                      <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
-                        <Clock className="w-4 h-4 text-amber-400 shrink-0" />
-                        <span>Check-in 12:00 • Check-out 11:00</span>
-                      </div>
-                      <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
-                        <Car className="w-4 h-4 text-sky-400 shrink-0" />
-                        <span>Bitişik 7/24 Özel Ücretli Otopark</span>
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl bg-white/[0.03] border border-white/10 p-3.5 text-xs text-stone-300 leading-relaxed">
-                      <strong className="text-amber-300">Önemli Konaklama Notu:</strong> Girişte 1774 sayılı kanun gereği kimlik/pasaport ibrazı zorunludur. Son dakika iptallerde ve iadelerde oda tipine göre hizmet bedeli kesintisi uygulanır; ücretsiz iptal bulunmamaktadır.
-                    </div>
-
-                    <div className="grid sm:grid-cols-2 gap-2.5">
-                      <a
-                        href={HOTEL_INFO.phoneHref}
-                        className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-xs font-semibold text-amber-300 transition"
-                      >
-                        <Phone className="w-3.5 h-3.5" />
-                        <span>Rezervasyon Hattı: {HOTEL_INFO.phoneDisplay}</span>
-                      </a>
-                      <a
-                        href={whatsappBookingHref}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-semibold text-emerald-300 transition"
-                      >
-                        <MessageCircle className="w-3.5 h-3.5" />
-                        <span>WhatsApp Müşteri Hattı: {HOTEL_INFO.whatsappDisplay}</span>
-                      </a>
-                    </div>
                   </div>
                 </div>
               </SpatialGlassCard>
@@ -1919,21 +1924,21 @@ export default function App() {
             <div className="lg:col-span-7 flex">
               <div className="w-full h-full flex flex-col justify-between rounded-3xl bg-gradient-to-br from-white/[0.1] via-[#1b2b4d]/40 to-white/[0.04] backdrop-blur-xl border border-white/25 p-6 sm:p-8 shadow-[0_24px_60px_rgba(0,0,0,0.3)]">
                 <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
-                  02 • İSTANBUL & KADIKÖY’ÜN KESİŞİM NOKTASI
+                  {t.rota.eyebrow}
                 </span>
                 <h2 className="font-serif text-3xl sm:text-5xl font-bold text-white mt-2 leading-tight">
-                  Boğaz Vapurundan Moda Tramvayına,{' '}
-                  <span className="text-amber-300">Her Yere Adım Mesafesinde</span>
+                  {t.rota.title1}{' '}
+                  <span className="text-amber-300">{t.rota.title2}</span>
                 </h2>
                 <p className="text-stone-300 text-sm sm:text-base mt-3 leading-relaxed">
-                  Tarihi Yarımada’ya vapurla süzülün, Bahariye Caddesi’nin sanat galerilerini gezin,
-                  Moda sahilinde gün batımını izleyin ve saniyeler içinde sessiz süitinize dönün.
+                  {t.rota.desc}
                 </p>
 
                 <div className="grid sm:grid-cols-2 gap-4 mt-6">
                   {KADIKOY_STOPS.map((stop) => {
                     const IconComp = stop.icon;
                     const isSelected = selectedStop.id === stop.id;
+                    const stopT = t.rota.stops[stop.id] || stop;
                     return (
                       <motion.button
                         key={stop.id}
@@ -1957,13 +1962,13 @@ export default function App() {
                             <IconComp className="w-5 h-5" />
                           </div>
                           <span className="px-2.5 py-1 rounded-lg bg-white/5 text-amber-300 font-mono text-xs font-semibold">
-                            {stop.time}
+                            {stopT.time}
                           </span>
                         </div>
                         <h3 className="text-base sm:text-lg font-semibold text-white mt-4">
-                          {stop.title}
+                          {stopT.title}
                         </h3>
-                        <p className="text-xs text-stone-400 mt-1">{stop.subtitle}</p>
+                        <p className="text-xs text-stone-400 mt-1">{stopT.subtitle}</p>
                       </motion.button>
                     );
                   })}
@@ -1973,10 +1978,9 @@ export default function App() {
                   <div className="flex items-start gap-3">
                     <Car className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
                     <div className="text-xs sm:text-sm text-stone-200 leading-relaxed">
-                      <strong className="text-amber-300">Otopark & Konum Notu:</strong> Tesisimiz
-                      bünyesinde otopark yoktur; ancak hemen bitişiğimizde güvenli{' '}
-                      <span className="underline decoration-amber-400/60">özel ücretli otopark</span>{' '}
-                      bulunmaktadır.
+                      <strong className="text-amber-300">{t.rota.parkingTitle}</strong> {t.rota.parkingText1}{' '}
+                      <span className="underline decoration-amber-400/60">{t.rota.parkingHighlight}</span>{' '}
+                      {t.rota.parkingText2}
                     </div>
                   </div>
                   <a
@@ -1985,7 +1989,7 @@ export default function App() {
                     rel="noreferrer"
                     className="shrink-0 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-amber-300 flex items-center gap-1.5 w-fit"
                   >
-                    <span>Haritada Aç</span>
+                    <span>{t.rota.mapBtn}</span>
                     <ArrowUpRight className="w-3.5 h-3.5" />
                   </a>
                 </div>
@@ -2000,21 +2004,21 @@ export default function App() {
       ===================================================================== */}
       <section id="suitler" className="relative py-24 sm:py-36 px-4 sm:px-8 z-20">
         <div className="max-w-7xl mx-auto">
-          <div className="rounded-3xl bg-[#090d18]/75 backdrop-blur-xl border border-white/10 p-6 sm:p-8 mb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="rounded-3xl bg-gradient-to-br from-white/[0.1] via-[#1b2b4d]/40 to-white/[0.04] backdrop-blur-xl border border-white/20 p-6 sm:p-8 mb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div>
               <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
-                03 • MİMARİ KONFOR &amp; SÜİT KOLEKSİYONU
+                {t.suitesSection.eyebrow}
               </span>
               <h2 className="font-serif text-3xl sm:text-5xl font-bold text-white mt-2">
-                Tüm Odalarımızı <span className="text-amber-300">Ayrı Ayrı Gezin</span>
+                {t.suitesSection.title1} <span className="text-amber-300">{t.suitesSection.title2}</span>
               </h2>
             </div>
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
               {[
-                { id: 'all', label: `Tümü (${SUITES_DATA.length} Oda)` },
-                { id: '1plus1', label: '1+1 & 2+1 (5–8)' },
-                { id: 'terrace', label: 'Teras & Jakuzi (9–10)' },
-                { id: 'garden', label: 'Bahçe & Butik (2–4)' },
+                { id: 'all', label: t.suitesSection.filters.all },
+                { id: '1plus1', label: t.suitesSection.filters['1plus1'] },
+                { id: 'terrace', label: t.suitesSection.filters.terrace },
+                { id: 'garden', label: t.suitesSection.filters.garden },
               ].map((f) => (
                 <button
                   key={f.id}
@@ -2034,19 +2038,18 @@ export default function App() {
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
             {SUITES_DATA.filter((s) => roomFilter === 'all' || s.category === roomFilter).map((suite, index) => {
-              const mediaItem = INITIAL_MEDIA[suite.mediaKey];
-              const customSrc = customImages[suite.mediaKey];
               const roomAvail = isRoomAvailable(suite.roomNum, checkInDate, nights, syncedBookings);
+              const suiteT = t.suites[suite.id] || suite;
               return (
                 <motion.div
                   key={suite.id}
-                  initial={{ opacity: 0, y: 40 }}
+                  initial={{ opacity: 0, y: 24 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.1 }}
-                  transition={{ duration: 0.55, delay: (index % 3) * 0.1 }}
+                  viewport={{ once: true, amount: 0.08 }}
+                  transition={{ duration: 0.45, delay: (index % 3) * 0.06 }}
                 >
                   <SpatialGlassCard
-                    className={`h-full rounded-3xl overflow-hidden border flex flex-col justify-between bg-[#141f38]/48 backdrop-blur-xl shadow-[0_25px_70px_rgba(0,0,0,0.5)] ${
+                    className={`h-full rounded-3xl overflow-hidden border flex flex-col justify-between bg-[#141f38]/48 backdrop-blur-lg shadow-[0_20px_60px_rgba(0,0,0,0.45)] ${
                       suite.roomNum === '6' || suite.roomNum === '10'
                         ? 'border-amber-400/50 ring-1 ring-amber-400/20'
                         : 'border-white/15'
@@ -2063,19 +2066,19 @@ export default function App() {
                             setInspectSuite(suite);
                           }
                         }}
-                        title="Tüm oda fotoğraflarını ve 360° galeriyi aç"
+                        title={t.suitesSection.galleryPill}
                         className="relative aspect-[4/3] sm:aspect-[16/11] w-full overflow-hidden group cursor-pointer bg-[#121c33]/40"
                       >
                         <SmartPhoto
                           mediaItem={{ local: suite.cover, fallback: suite.cover }}
                           directSrc={suite.cover}
-                          alt={suite.name}
+                          alt={suiteT.name}
                           className="w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-[#10192e]/35 via-transparent to-transparent" />
 
                         <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-amber-400/35 text-[10px] font-semibold tracking-wider text-amber-300">
-                          {suite.badge}
+                          {suiteT.badge}
                         </span>
 
                         <span
@@ -2085,7 +2088,7 @@ export default function App() {
                               : 'bg-rose-500/25 text-rose-200 border-rose-400/40'
                           }`}
                         >
-                          {roomAvail.isAvailable ? '✓ Müsait' : '✕ Dolu'}
+                          {roomAvail.isAvailable ? t.suitesSection.available : t.suitesSection.full}
                         </span>
 
                         <button
@@ -2097,7 +2100,7 @@ export default function App() {
                           className="absolute bottom-4 right-4 px-3.5 py-2 rounded-xl bg-black/65 hover:bg-amber-400 hover:text-stone-950 backdrop-blur-md border border-white/20 text-xs font-semibold text-white transition-all flex items-center gap-1.5"
                         >
                           <Move3d className="w-3.5 h-3.5" />
-                          <span>360° & Galeri ({suite.gallery.length + 1})</span>
+                          <span>{t.suitesSection.galleryPill} ({suite.gallery.length + 1})</span>
                         </button>
                       </div>
 
@@ -2105,20 +2108,20 @@ export default function App() {
                         <div className="flex items-center gap-3 text-xs text-stone-300 mb-2">
                           <span>{suite.area}</span>
                           <span>•</span>
-                          <span>{suite.capacity}</span>
+                          <span>{suiteT.capacity}</span>
                         </div>
-                        <h3 className="font-serif text-2xl font-bold text-white">{suite.name}</h3>
+                        <h3 className="font-serif text-2xl font-bold text-white">{suiteT.name}</h3>
                         <p className="text-xs text-amber-300/95 mt-1.5 flex items-center gap-1.5 font-medium">
                           <BedDouble className="w-4 h-4 shrink-0" />
-                          <span>{suite.beds}</span>
+                          <span>{suiteT.beds}</span>
                         </p>
 
                         <p className="text-sm text-stone-200 mt-3.5 leading-relaxed">
-                          {suite.spatialNote}
+                          {suiteT.spatialNote}
                         </p>
 
                         <div className="mt-4 pt-4 border-t border-white/10 grid grid-cols-1 gap-1.5">
-                          {suite.features.map((feat, i) => (
+                          {suiteT.features.map((feat, i) => (
                             <div key={i} className="flex items-center gap-2 text-xs text-stone-200">
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                               <span>{feat}</span>
@@ -2132,17 +2135,17 @@ export default function App() {
                       <div className="flex items-end justify-between gap-2 mb-4 pt-3 border-t border-white/10">
                         <div className="space-y-1">
                           <span className="text-[11px] uppercase tracking-wider text-stone-400 block">
-                            Gecelik Konaklama Tarifesi
+                            {t.suitesSection.nightlyLabel}
                           </span>
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/15 text-xs text-white font-semibold">
-                              Hafta İçi:{' '}
+                              {t.suitesSection.weekday}:{' '}
                               <strong className="text-sm text-white">
                                 ₺{suite.price.toLocaleString('tr-TR')}
                               </strong>
                             </span>
                             <span className="px-2.5 py-1 rounded-lg bg-amber-400/15 border border-amber-400/35 text-xs text-amber-200 font-semibold">
-                              Hafta Sonu:{' '}
+                              {t.suitesSection.weekend}:{' '}
                               <strong className="text-sm text-amber-300">
                                 ₺{suite.weekendPrice.toLocaleString('tr-TR')}
                               </strong>
@@ -2153,7 +2156,7 @@ export default function App() {
                           onClick={() => setInspectSuite(suite)}
                           className="text-xs text-amber-300 hover:text-amber-200 flex items-center gap-1 font-medium shrink-0 pb-1"
                         >
-                          <Maximize2 className="w-3.5 h-3.5" /> Galeri
+                          <Maximize2 className="w-3.5 h-3.5" /> {t.suitesSection.galleryBtn}
                         </button>
                       </div>
 
@@ -2161,7 +2164,7 @@ export default function App() {
                         onClick={() => openBookingFor(suite)}
                         className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-semibold text-sm shadow-lg shadow-amber-500/20 hover:brightness-110 transition-all"
                       >
-                        Bu Süiti Seç & Rezerve Et
+                        {t.suitesSection.reserveBtn}
                       </button>
                     </div>
                   </SpatialGlassCard>
@@ -2180,10 +2183,10 @@ export default function App() {
           <div className="rounded-3xl bg-gradient-to-br from-white/[0.1] via-[#1b2b4d]/40 to-white/[0.04] backdrop-blur-xl border border-white/20 p-6 sm:p-8 mb-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
               <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
-                04 • DOĞRULANMIŞ MİSAFİR DENEYİMLERİ
+                {t.reviewsSection.eyebrow}
               </span>
               <h2 className="font-serif text-3xl sm:text-5xl font-bold text-white mt-2">
-                Misafirlerimizin Gözünden <span className="text-amber-300">Moda Suite</span>
+                {t.reviewsSection.title1} <span className="text-amber-300">{t.reviewsSection.title2}</span>
               </h2>
             </div>
 
@@ -2224,7 +2227,7 @@ export default function App() {
           </div>
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {GUEST_REVIEWS.map((rev, i) => (
+            {(t.reviewsSection.items || GUEST_REVIEWS).map((rev, i) => (
               <motion.div
                 key={i}
                 initial={{ opacity: 0, y: 28 }}
@@ -2266,22 +2269,16 @@ export default function App() {
               <div className="lg:col-span-6 p-7 sm:p-12 flex flex-col justify-center">
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs tracking-widest uppercase w-fit mb-5">
                   <Coffee className="w-3.5 h-3.5" />
-                  <span>05 • OTEL MİSAFİRİ OLMADAN DA HERKESE AÇIK KAFE</span>
+                  <span>{t.bahceSection.eyebrow}</span>
                 </div>
 
                 <h2 className="font-serif text-3xl sm:text-5xl font-bold text-white leading-tight">
-                  Moda’nın Kalbinde Kafe, Restoran &amp; Avlu Keyfi:{' '}
-                  <span className="text-emerald-400">Arka Bahçe</span>
+                  {t.bahceSection.title1}{' '}
+                  <span className="text-emerald-400">{t.bahceSection.title2}</span>
                 </h2>
 
                 <p className="text-stone-200 text-sm sm:text-base mt-4 leading-relaxed">
-                  Otel misafiri olmasanız bile Moda’nın enerjisini yeşillikler içinde yaşayabileceğiniz{' '}
-                  <strong className="text-white">herkese açık bağımsız kafe &amp; restoranımız</strong>{' '}
-                  gün boyu hizmetinizde! Her gün <strong className="text-emerald-300">09:30 – 11:30</strong> arası
-                  serpme ve tabak kahvaltılarla başlayan gün; Ege &amp; dünya mutfağından yemekler, taş fırın
-                  lezzetleri, nitelikli kahveler, el yapımı tatlılar, akustik müzik eşliğinde keyifli akşam
-                  buluşmaları ve <strong className="text-amber-300">00:30</strong>’a kadar süren sıcak avlu
-                  atmosferiyle devam eder.
+                  {t.bahceSection.desc}
                 </p>
 
                 <div className="mt-6 grid sm:grid-cols-2 gap-3 w-full">
@@ -2290,7 +2287,7 @@ export default function App() {
                     className="w-full px-5 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold text-xs sm:text-sm shadow-lg shadow-emerald-500/25 transition-all flex items-center justify-center gap-2"
                   >
                     <Coffee className="w-4 h-4 shrink-0" />
-                    <span>Arka Bahçe QR Menü &amp; Masa Ayırt</span>
+                    <span>{t.bahceSection.qrBtn}</span>
                   </a>
                   <a
                     href={`https://wa.me/${HOTEL_INFO.whatsappNumber}?text=${encodeURIComponent('Merhaba, Arka Bahçe Kafe / Kahvaltı için masa ayırtmak istiyorum.')}`}
@@ -2299,12 +2296,12 @@ export default function App() {
                     className="w-full px-5 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-emerald-400/30 text-emerald-200 font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2"
                   >
                     <MessageCircle className="w-4 h-4 shrink-0" />
-                    <span>WhatsApp Masa Rezervasyonu</span>
+                    <span>{t.bahceSection.waBtn}</span>
                   </a>
                 </div>
 
                 <div className="mt-8 space-y-4">
-                  {ARKA_BAHCE_HIGHLIGHTS.map((item, i) => (
+                  {(t.bahceSection.highlights || ARKA_BAHCE_HIGHLIGHTS).map((item, i) => (
                     <div
                       key={i}
                       className="rounded-2xl bg-white/[0.03] border border-emerald-400/15 p-4 hover:border-emerald-400/40 transition-colors"
@@ -2344,7 +2341,7 @@ export default function App() {
                 <div className="relative z-10 p-5 sm:p-6 flex items-start justify-between">
                   <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-emerald-400/35 text-xs text-emerald-200 font-medium">
                     <span>
-                      Arka Bahçe Galeri • {arkaBahceIndex + 1} / {ARKA_BAHCE_GALLERY.length}
+                      {t.bahceSection.galleryCounter} • {arkaBahceIndex + 1} / {ARKA_BAHCE_GALLERY.length}
                     </span>
                     <button
                       type="button"
@@ -2404,11 +2401,10 @@ export default function App() {
                   <div className="rounded-2xl bg-black/75 backdrop-blur-xl border border-emerald-400/30 p-4 sm:p-5">
                     <div className="flex items-center gap-2 text-emerald-300 text-xs font-semibold uppercase tracking-wider mb-1">
                       <Coffee className="w-4 h-4" />
-                      <span>Dışarıdan Misafirlere de Açık</span>
+                      <span>{t.bahceSection.overlayBadge}</span>
                     </div>
                     <p className="text-xs sm:text-sm text-stone-200">
-                      Otel konaklaması olmasa dahi gün boyu kahve molası veya akşam buluşmaları için
-                      Arka Bahçe’ye davetlisiniz.
+                      {t.bahceSection.overlayDesc}
                     </p>
                   </div>
                 </div>
@@ -2417,55 +2413,53 @@ export default function App() {
           </div>
 
           <div className="grid lg:grid-cols-12 gap-8 items-stretch">
-            <div className="lg:col-span-5 rounded-3xl bg-[#0c1120]/90 backdrop-blur-xl border border-white/10 p-7 sm:p-9 flex flex-col justify-between">
+            <div className="lg:col-span-5 rounded-3xl bg-gradient-to-br from-white/[0.1] via-[#1b2b4d]/40 to-white/[0.04] backdrop-blur-xl border border-white/20 p-7 sm:p-9 flex flex-col justify-between">
               <div>
                 <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
-                  KONAKLAMA & İLETİŞİM REHBERİ
+                  {t.guideSection.eyebrow}
                 </span>
                 <h3 className="font-serif text-2xl sm:text-3xl font-bold text-white mt-2">
-                  Sorunsuz Giriş, <span className="text-amber-300">Ev Rahatlığı</span>
+                  {t.guideSection.title1} <span className="text-amber-300">{t.guideSection.title2}</span>
                 </h3>
 
                 <div className="mt-6 space-y-3">
-                  <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white/[0.03] border border-white/5">
+                  <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white/[0.04] border border-white/10">
                     <Clock className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
                     <div>
-                      <h4 className="text-sm font-semibold text-white">Giriş &amp; Net Çıkış Saatleri</h4>
-                      <p className="text-xs sm:text-sm text-stone-300 mt-1">
-                        Check-in: <strong className="text-amber-300">12:00 (Gündüz)</strong> • Check-out:{' '}
-                        <strong className="text-amber-300">11:00 (Gündüz)</strong>
+                      <h4 className="text-sm font-semibold text-white">{t.guideSection.checkinTitle}</h4>
+                      <p className="text-xs sm:text-sm text-amber-200 mt-1 font-medium">
+                        {t.guideSection.checkinText}
                       </p>
-                      <p className="text-[11px] text-amber-200/80 mt-1">
-                        Geç çıkışlarda (Late Check-out) müsaitliğe bağlı olarak ekstra ücret uygulanır.
+                      <p className="text-[11px] text-stone-300 mt-1">
+                        {t.guideSection.checkinSub}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white/[0.03] border border-white/5">
+                  <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white/[0.04] border border-white/10">
                     <Coffee className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
                     <div>
-                      <h4 className="text-sm font-semibold text-white">Arka Bahçe Kahvaltı &amp; Avlu Kafe</h4>
-                      <p className="text-xs sm:text-sm text-stone-300 mt-1">
-                        Kahvaltı Servisi: <strong className="text-emerald-300">09:30 – 11:30</strong>{' '}
-                        <span className="text-stone-400">(Ekstra Ücretli)</span>
+                      <h4 className="text-sm font-semibold text-white">{t.guideSection.breakfastTitle}</h4>
+                      <p className="text-xs sm:text-sm text-emerald-200 mt-1 font-medium">
+                        {t.guideSection.breakfastText}
                       </p>
-                      <p className="text-[11px] text-stone-400 mt-1">
-                        Yeşillikler içindeki Arka Bahçe avlumuz hem otel misafirlerimize hem de dışarıdan gelen konuklarımıza açıktır.
+                      <p className="text-[11px] text-stone-300 mt-1">
+                        {t.guideSection.breakfastSub}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white/[0.03] border border-white/5">
+                  <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white/[0.04] border border-white/10">
                     <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
                     <div>
-                      <h4 className="text-sm font-semibold text-white">7/24 Resepsiyon, WhatsApp &amp; Instagram</h4>
+                      <h4 className="text-sm font-semibold text-white">{t.guideSection.contactTitle}</h4>
                       <p className="text-xs sm:text-sm text-stone-300 mt-1 space-y-1">
                         <span className="block">
-                          Rezervasyon Hattı:{' '}
+                          {t.guideSection.resLine}:{' '}
                           <a href={HOTEL_INFO.phoneHref} className="text-amber-300 hover:underline">
                             {HOTEL_INFO.phoneDisplay}
                           </a>{' '}
-                          • WhatsApp Müşteri Hattı:{' '}
+                          • {t.guideSection.waLine}:{' '}
                           <a
                             href={`https://wa.me/${HOTEL_INFO.whatsappNumber}`}
                             target="_blank"
@@ -2503,9 +2497,9 @@ export default function App() {
                   <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white/[0.03] border border-white/5">
                     <Car className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
                     <div>
-                      <h4 className="text-sm font-semibold text-white">Otopark &amp; Ulaşım Bilgilendirmesi</h4>
+                      <h4 className="text-sm font-semibold text-white">{t.guideSection.parkingTitle}</h4>
                       <p className="text-xs sm:text-sm text-stone-300 mt-1">
-                        Tesis bünyesinde otopark yoktur; hemen bitişiğimizde 7/24 güvenli özel ücretli otopark &amp; oto yıkama mevcuttur. Kadıköy Rıhtım &amp; Vapur İskelesi 4 dk, Nostaljik Tramvay kapı önündedir.
+                        {t.guideSection.parkingDesc}
                       </p>
                     </div>
                   </div>
@@ -2533,7 +2527,7 @@ export default function App() {
                     rel="noreferrer"
                     className="text-amber-300 hover:underline font-semibold shrink-0"
                   >
-                    Yol Tarifi Al →
+                    {t.guideSection.directions}
                   </a>
                 </div>
               </div>
@@ -2550,10 +2544,10 @@ export default function App() {
                     />
                     <div>
                       <span className="text-xs text-amber-400 uppercase tracking-widest font-semibold">
-                        MODA SUITE AKILLI REZERVASYON
+                        {t.booking.eyebrow}
                       </span>
                       <h3 className="font-serif text-2xl sm:text-3xl font-bold text-white mt-0.5">
-                        Kadıköy Konaklamanızı Planlayın
+                        {t.booking.title}
                       </h3>
                     </div>
                   </div>
@@ -2567,10 +2561,12 @@ export default function App() {
                 <div className="space-y-4">
                   <div>
                     <label className="block text-xs text-stone-300 uppercase tracking-wider mb-2">
-                      Süit Tercihiniz
+                      {t.booking.suiteLabel}
                     </label>
                     <div className="grid sm:grid-cols-3 gap-2.5">
-                      {SUITES_DATA.map((s) => (
+                      {SUITES_DATA.map((s) => {
+                        const sT = t.suites[s.id] || s;
+                        return (
                         <button
                           key={s.id}
                           type="button"
@@ -2581,22 +2577,23 @@ export default function App() {
                               : 'bg-white/[0.05] border-white/15 text-stone-200 hover:bg-white/[0.1]'
                           }`}
                         >
-                          <div className="text-xs font-semibold line-clamp-1">{s.name}</div>
+                          <div className="text-xs font-semibold line-clamp-1">{sT.name}</div>
                           <div className="text-[11px] text-amber-300 mt-1 font-medium leading-snug">
-                            Hafta İçi ₺{s.price.toLocaleString('tr-TR')}
+                            {t.suitesSection.weekday} ₺{s.price.toLocaleString('tr-TR')}
                             <span className="block text-amber-200/85">
-                              Hafta Sonu ₺{s.weekendPrice.toLocaleString('tr-TR')}
+                              {t.suitesSection.weekend} ₺{s.weekendPrice.toLocaleString('tr-TR')}
                             </span>
                           </div>
                         </button>
-                      ))}
+                      );
+                      })}
                     </div>
                   </div>
 
                   <div className="grid sm:grid-cols-3 gap-4 pt-2">
                     <div>
                       <label className="block text-xs text-stone-400 mb-1.5 flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-amber-400" /> Giriş Tarihi
+                        <Calendar className="w-3.5 h-3.5 text-amber-400" /> {t.booking.checkIn}
                       </label>
                       <input
                         type="date"
@@ -2608,7 +2605,7 @@ export default function App() {
 
                     <div>
                       <label className="block text-xs text-stone-400 mb-1.5 flex items-center gap-1.5">
-                        <Moon className="w-3.5 h-3.5 text-amber-400" /> Konaklama Süresi
+                        <Moon className="w-3.5 h-3.5 text-amber-400" /> {t.booking.duration}
                       </label>
                       <select
                         value={nights}
@@ -2617,7 +2614,7 @@ export default function App() {
                       >
                         {[1, 2, 3, 4, 5, 7, 10, 14].map((n) => (
                           <option key={n} value={n}>
-                            {n} Gece
+                            {n} {t.booking.nightUnit}
                           </option>
                         ))}
                       </select>
@@ -2625,7 +2622,7 @@ export default function App() {
 
                     <div>
                       <label className="block text-xs text-stone-400 mb-1.5 flex items-center gap-1.5">
-                        <Users className="w-3.5 h-3.5 text-amber-400" /> Misafir Sayısı
+                        <Users className="w-3.5 h-3.5 text-amber-400" /> {t.booking.guests}
                       </label>
                       <select
                         value={guests}
@@ -2634,7 +2631,7 @@ export default function App() {
                       >
                         {[1, 2, 3, 4, 5].map((g) => (
                           <option key={g} value={g}>
-                            {g} Yetişkin
+                            {g} {t.booking.guestUnit}
                           </option>
                         ))}
                       </select>
@@ -2650,11 +2647,11 @@ export default function App() {
                         className="accent-emerald-400 w-4 h-4 rounded"
                       />
                       <span className="text-xs sm:text-sm text-emerald-200">
-                        Arka Bahçe’de Akşam Öncelikli Masa Rezervasyonu Ekle (Ücretsiz)
+                        {t.booking.arkaBahceAdd}
                       </span>
                     </div>
                     <span className="text-[11px] font-mono text-emerald-300 hidden sm:inline">
-                      VIP AYRICALIK
+                      {t.booking.vipTag}
                     </span>
                   </label>
 
@@ -2662,7 +2659,7 @@ export default function App() {
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-xs text-stone-300">
-                          {nights} Gece • {bookingSuite.name}
+                          {nights} {t.booking.nightUnit} • {t.suites[bookingSuite.id]?.name || bookingSuite.name}
                         </span>
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
@@ -2672,8 +2669,8 @@ export default function App() {
                           }`}
                         >
                           {selectedAvailability.isAvailable
-                            ? `✓ ${selectedAvailability.availableCount} Oda Müsait`
-                            : '✕ Bu Tarihlerde Dolu'}
+                            ? `✓ ${selectedAvailability.availableCount} ${t.booking.roomsAvailable}`
+                            : `✕ ${t.booking.roomsFull}`}
                         </span>
                       </div>
                       <div className="flex items-baseline gap-2 mt-1 flex-wrap">
@@ -2681,7 +2678,7 @@ export default function App() {
                           ₺{stayPricing.total.toLocaleString('tr-TR')}
                         </span>
                         <span className="text-xs text-stone-300">
-                          vergiler dahil ({stayPricing.weekdayNights} Hafta İçi / {stayPricing.weekendNights} Hafta Sonu)
+                          {t.booking.taxesIncluded} ({stayPricing.weekdayNights} {t.suitesSection.weekday} / {stayPricing.weekendNights} {t.suitesSection.weekend})
                         </span>
                       </div>
                     </div>
@@ -2698,8 +2695,8 @@ export default function App() {
                     >
                       <span>
                         {selectedAvailability.isAvailable
-                          ? 'Rezervasyonu Tamamla'
-                          : 'Tarih Seçiniz'}
+                          ? t.booking.completeBtn
+                          : t.booking.chooseDatesBtn}
                       </span>
                       <ArrowUpRight className="w-4 h-4" />
                     </button>
@@ -2709,24 +2706,24 @@ export default function App() {
                     <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
                       <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
                         <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
-                        <span>İptallerde Hizmet Bedeli &amp; Kesinti Uygulanır</span>
+                        <span>{t.booking.perks[0]}</span>
                       </div>
                       <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
                         <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                        <span>Direkt Tesis Fiyat Garantisi (Komisyonsuz)</span>
+                        <span>{t.booking.perks[1]}</span>
                       </div>
                       <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
                         <Clock className="w-4 h-4 text-amber-400 shrink-0" />
-                        <span>Check-in 12:00 • Check-out 11:00</span>
+                        <span>{t.booking.perks[2]}</span>
                       </div>
                       <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-stone-200">
                         <Car className="w-4 h-4 text-sky-400 shrink-0" />
-                        <span>Bitişik 7/24 Özel Ücretli Otopark</span>
+                        <span>{t.booking.perks[3]}</span>
                       </div>
                     </div>
 
                     <div className="rounded-xl bg-white/[0.03] border border-white/10 p-3.5 text-xs text-stone-300 leading-relaxed">
-                      <strong className="text-amber-300">Önemli Konaklama Notu:</strong> Girişte 1774 sayılı kanun gereği kimlik/pasaport ibrazı zorunludur. Son dakika iptallerde ve iadelerde oda tipine göre hizmet bedeli kesintisi uygulanır; ücretsiz iptal bulunmamaktadır.
+                      <strong className="text-amber-300">{t.booking.noteTitle}</strong> {t.booking.noteText}
                     </div>
 
                     <div className="grid sm:grid-cols-2 gap-2.5">
@@ -2735,7 +2732,7 @@ export default function App() {
                         className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-xs font-semibold text-amber-300 transition"
                       >
                         <Phone className="w-3.5 h-3.5" />
-                        <span>Rezervasyon Hattı: {HOTEL_INFO.phoneDisplay}</span>
+                        <span>{t.guideSection.resLine}: {HOTEL_INFO.phoneDisplay}</span>
                       </a>
                       <a
                         href={whatsappBookingHref}
@@ -2744,7 +2741,7 @@ export default function App() {
                         className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-semibold text-emerald-300 transition"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
-                        <span>WhatsApp Müşteri Hattı: {HOTEL_INFO.whatsappDisplay}</span>
+                        <span>{t.guideSection.waLine}: {HOTEL_INFO.whatsappDisplay}</span>
                       </a>
                     </div>
                   </div>
@@ -2756,8 +2753,8 @@ export default function App() {
       </section>
 
       {/* --- YENİ NESİL TRANSPARAN LIQUID GLASS FOOTER (logo-banner.png ARKA PLANLI) --- */}
-      <footer className="relative z-20 px-4 sm:px-8 pt-6 pb-24 lg:pb-12">
-        <div className="relative max-w-7xl mx-auto rounded-3xl liquid-glass overflow-hidden border border-white/15 p-7 sm:p-10">
+      <footer className="relative z-20 px-4 sm:px-8 pt-4 pb-20 lg:pb-8">
+        <div className="relative max-w-7xl mx-auto rounded-3xl liquid-glass overflow-hidden border border-white/15 p-5 sm:p-7">
           {/* Transparan Kadıköy & Boğaz İllüstrasyon Arka Planı */}
           <img
             src="assets/logo-banner.png"
@@ -2767,167 +2764,162 @@ export default function App() {
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#06080f]/80 via-[#06080f]/45 to-transparent" />
 
-          <div className="relative z-10 grid md:grid-cols-12 gap-8 items-stretch">
+          <div className="relative z-10 grid md:grid-cols-12 gap-6 items-stretch text-center md:text-left">
             {/* Sol: Marka Arması & Kurumsal Özet */}
-            <div className="md:col-span-5 flex flex-col justify-between space-y-4">
-              <div className="space-y-3">
-                <div className="flex items-center gap-4">
+            <div className="md:col-span-5 flex flex-col justify-between items-center md:items-start space-y-3">
+              <div className="space-y-2.5 flex flex-col items-center md:items-start">
+                <div className="flex flex-col sm:flex-row items-center gap-3.5">
                   <img
                     src="assets/main-logo.jpg"
                     alt="Moda Suite Kadıköy İstanbul"
                     className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-amber-400/45 drop-shadow-[0_6px_22px_rgba(251,191,36,0.35)]"
                   />
                   <div>
-                    <h3 className="font-serif text-2xl font-bold text-white tracking-widest">
+                    <h3 className="font-serif text-xl sm:text-2xl font-bold text-white tracking-widest">
                       {HOTEL_INFO.name}
                     </h3>
                     <p className="text-xs sm:text-sm text-amber-300/95 font-medium">
-                      Kadıköy • Moda • Arka Bahçe
+                      {t.footer.subtitle}
                     </p>
                     <p className="text-[11px] text-stone-400 mt-0.5">
-                      Butik Süit Konaklama &amp; Avlu Kafe-Restoran
+                      {t.footer.subtext}
                     </p>
                   </div>
                 </div>
                 <p className="text-xs text-stone-200 leading-relaxed max-w-md">
-                  <strong className="text-amber-300">Adres:</strong> {HOTEL_INFO.address}
+                  <strong className="text-amber-300">{t.footer.addressLabel}</strong> {HOTEL_INFO.address}
                 </p>
                 <a
                   href={HOTEL_INFO.mapsUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-xs font-semibold text-amber-300 transition"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-xs font-semibold text-amber-300 transition"
                 >
-                  <MapPin className="w-3.5 h-3.5" /> Google Haritalar&apos;da Yol Tarifi Al
+                  <MapPin className="w-3.5 h-3.5" /> {t.footer.mapsBtn}
                 </a>
               </div>
 
-              <div className="flex flex-wrap gap-2 pt-1">
-                <span className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] text-stone-200">
-                  Moda / Kadıköy • <strong className="text-amber-300">Butik Apart &amp; Süit</strong>
-                </span>
-                <span className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] text-stone-200">
-                  <strong className="text-amber-300">7/24</strong> Resepsiyon &amp; Konuk İlişkileri
-                </span>
-                <span className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-400/25 text-[11px] text-emerald-200">
-                  Kurumsal &amp; Uzun Dönem Konaklama
-                </span>
-                <span className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] text-stone-200">
-                  1 Gbps Fiber Wi-Fi &amp; Çalışma Alanı
-                </span>
-                <span className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] text-stone-200">
-                  Bitişik 7/24 Özel Ücretli Otopark
-                </span>
-                <span className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] text-stone-200">
-                  Tramvay Kapıda • Vapur &amp; Metro 4 Dk
-                </span>
+              <div className="flex flex-wrap justify-center md:justify-start gap-1.5 pt-1">
+                {t.footer.badges.map((b, idx) => (
+                  <span
+                    key={idx}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] ${
+                      idx === 2
+                        ? 'bg-emerald-500/10 border border-emerald-400/25 text-emerald-200'
+                        : 'bg-white/[0.05] border border-white/10 text-stone-200'
+                    }`}
+                  >
+                    {b}
+                  </span>
+                ))}
               </div>
             </div>
 
             {/* Orta: Şık & Ortalı Keşif Bağlantıları */}
-            <div className="md:col-span-3 flex flex-col justify-between space-y-3 text-xs md:text-center">
+            <div className="md:col-span-3 flex flex-col justify-between space-y-2.5 text-xs text-center">
               <h4 className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
-                Keşfet &amp; Rezervasyon
+                {t.footer.exploreTitle}
               </h4>
-              <div className="grid grid-cols-1 gap-2 w-full max-w-xs mx-auto flex-1">
+              <div className="grid grid-cols-1 gap-1.5 w-full max-w-xs mx-auto flex-1">
                 <a
                   href="#suitler"
-                  className="px-3 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
+                  className="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
                 >
-                  <span>Süitler &amp; Odalar (2–10)</span>
+                  <span>{t.footer.exploreLinks.suites}</span>
                   <ChevronRight className="w-3.5 h-3.5 text-amber-400" />
                 </a>
                 <a
                   href="#rezervasyon"
-                  className="px-3 py-2.5 rounded-xl bg-amber-400/10 hover:bg-amber-400/20 border border-amber-400/30 text-amber-200 transition flex items-center justify-between"
+                  className="px-3 py-2 rounded-xl bg-amber-400/10 hover:bg-amber-400/20 border border-amber-400/30 text-amber-200 transition flex items-center justify-between"
                 >
-                  <span>Hemen Online Rezervasyon</span>
+                  <span>{t.footer.exploreLinks.reserve}</span>
                   <ChevronRight className="w-3.5 h-3.5 text-amber-400" />
                 </a>
                 <a
                   href="musteri.html"
-                  className="px-3 py-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/25 text-emerald-200 transition flex items-center justify-between"
+                  className="px-3 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/25 text-emerald-200 transition flex items-center justify-between"
                 >
-                  <span>Arka Bahçe Kafe &amp; QR Menü</span>
+                  <span>{t.footer.exploreLinks.bahce}</span>
                   <ChevronRight className="w-3.5 h-3.5 text-emerald-400" />
                 </a>
                 <a
                   href="#rota"
-                  className="px-3 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
+                  className="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
                 >
-                  <span>Kadıköy &amp; Boğaz Rotası</span>
+                  <span>{t.footer.exploreLinks.rota}</span>
                   <ChevronRight className="w-3.5 h-3.5 text-amber-400" />
                 </a>
                 <a
                   href={HOTEL_INFO.mapsUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
+                  className="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
                 >
-                  <span>Google Haritalar Konumu</span>
+                  <span>{t.footer.exploreLinks.maps}</span>
                   <ArrowUpRight className="w-3.5 h-3.5 text-amber-400" />
                 </a>
                 <a
                   href={HOTEL_INFO.airbnbUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
+                  className="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
                 >
-                  <span>Airbnb Süper Ev Sahibi</span>
+                  <span>{t.footer.exploreLinks.airbnb}</span>
                   <ArrowUpRight className="w-3.5 h-3.5 text-amber-400" />
                 </a>
               </div>
             </div>
 
             {/* Sağ: Ortalı İletişim & Sosyal */}
-            <div className="md:col-span-4 flex flex-col justify-between space-y-3 text-xs md:text-center">
+            <div className="md:col-span-4 flex flex-col justify-between space-y-2.5 text-xs text-center">
               <h4 className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
-                İletişim &amp; Rezervasyon
+                {t.footer.contactTitle}
               </h4>
-              <div className="flex flex-col md:items-center gap-2.5 text-stone-300 flex-1 justify-between">
-                <div className="flex flex-col md:items-center gap-2 w-full">
-                  <a href={HOTEL_INFO.phoneHref} className="hover:text-amber-300 flex items-center gap-2">
-                    <Phone className="w-3.5 h-3.5 text-amber-400" /> {HOTEL_INFO.phoneDisplay} (Rezervasyon Hattı)
+              <div className="flex flex-col items-center gap-2 text-stone-300 flex-1 justify-between">
+                <div className="flex flex-col items-center gap-1.5 w-full">
+                  <a href={HOTEL_INFO.phoneHref} className="hover:text-amber-300 flex items-center justify-center gap-2">
+                    <Phone className="w-3.5 h-3.5 text-amber-400" /> {HOTEL_INFO.phoneDisplay} ({t.guideSection.resLine})
                   </a>
                   <a
                     href={`https://wa.me/${HOTEL_INFO.whatsappNumber}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="hover:text-emerald-300 flex items-center gap-2"
+                    className="hover:text-emerald-300 flex items-center justify-center gap-2"
                   >
-                    <MessageCircle className="w-3.5 h-3.5 text-emerald-400" /> {HOTEL_INFO.whatsappDisplay} (WhatsApp Müşteri Hattı)
+                    <MessageCircle className="w-3.5 h-3.5 text-emerald-400" /> {HOTEL_INFO.whatsappDisplay} ({t.guideSection.waLine})
                   </a>
-                  <a href={`mailto:${HOTEL_INFO.email}`} className="hover:text-amber-300 flex items-center gap-2">
+                  <a href={`mailto:${HOTEL_INFO.email}`} className="hover:text-amber-300 flex items-center justify-center gap-2">
                     <Mail className="w-3.5 h-3.5 text-amber-400" /> {HOTEL_INFO.email}
                   </a>
-                  <a href={`mailto:${HOTEL_INFO.contactEmail}`} className="hover:text-amber-300 flex items-center gap-2">
+                  <a href={`mailto:${HOTEL_INFO.contactEmail}`} className="hover:text-amber-300 flex items-center justify-center gap-2">
                     <Mail className="w-3.5 h-3.5 text-stone-400" /> {HOTEL_INFO.contactEmail}
                   </a>
-                  <a
-                    href={HOTEL_INFO.instagramUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hover:text-pink-300 flex items-center gap-2"
-                  >
-                    <Instagram className="w-3.5 h-3.5 text-pink-400" /> Instagram: @moda.suit34
-                  </a>
-                  <a
-                    href={HOTEL_INFO.tiktokUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hover:text-cyan-300 flex items-center gap-2"
-                  >
-                    <svg viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5 text-cyan-300" aria-hidden="true">
-                      <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
-                    </svg>
-                    <span>TikTok: @moda.suite</span>
-                  </a>
+                  <div className="flex items-center justify-center gap-4 pt-0.5">
+                    <a
+                      href={HOTEL_INFO.instagramUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hover:text-pink-300 flex items-center gap-1.5"
+                    >
+                      <Instagram className="w-3.5 h-3.5 text-pink-400" /> @moda.suit34
+                    </a>
+                    <a
+                      href={HOTEL_INFO.tiktokUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hover:text-cyan-300 flex items-center gap-1.5"
+                    >
+                      <svg viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5 text-cyan-300" aria-hidden="true">
+                        <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+                      </svg>
+                      <span>@moda.suite</span>
+                    </a>
+                  </div>
                 </div>
 
-                <div className="w-full max-w-xs mx-auto pt-1 space-y-2">
-                  <div className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] text-stone-300">
-                    <span className="text-amber-300 font-semibold">Arka Bahçe:</span> 09:30 – 00:30 •{' '}
-                    <span className="text-emerald-300 font-semibold">Resepsiyon:</span> 7/24
+                <div className="w-full max-w-xs mx-auto pt-1 space-y-1.5">
+                  <div className="px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] text-stone-300">
+                    {t.footer.hoursBar}
                   </div>
                   <a
                     href={`https://wa.me/${HOTEL_INFO.whatsappNumber}?text=${encodeURIComponent('Merhaba, Moda Suite hakkında bilgi ve rezervasyon almak istiyorum.')}`}
@@ -2936,21 +2928,21 @@ export default function App() {
                     className="w-full px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 font-semibold flex items-center justify-center gap-2 transition"
                   >
                     <MessageCircle className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>WhatsApp&apos;tan Hemen Yazın</span>
+                    <span>{t.footer.waWrite}</span>
                   </a>
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="relative z-10 mt-8 pt-5 border-t border-white/10 flex flex-col items-center justify-center gap-3 text-center text-[11px] text-stone-400">
+          <div className="relative z-10 mt-5 pt-4 border-t border-white/10 flex flex-col items-center justify-center gap-2 text-center text-[11px] text-stone-400">
             <div className="flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => setLegalModal('privacy')}
                 className="hover:text-amber-300 underline-offset-4 hover:underline"
               >
-                Gizlilik Politikası &amp; KVKK
+                {t.footer.legalPrivacy}
               </button>
               <span>•</span>
               <button
@@ -2958,7 +2950,7 @@ export default function App() {
                 onClick={() => setLegalModal('terms')}
                 className="hover:text-amber-300 underline-offset-4 hover:underline"
               >
-                Kullanım &amp; Konaklama Koşulları
+                {t.footer.legalTerms}
               </button>
               <span>•</span>
               <button
@@ -2966,11 +2958,11 @@ export default function App() {
                 onClick={() => setLegalModal('refund')}
                 className="hover:text-amber-300 underline-offset-4 hover:underline"
               >
-                İptal, Değişiklik &amp; İade Politikası
+                {t.footer.legalRefund}
               </button>
             </div>
             <p className="text-stone-300 font-medium">
-              © {new Date().getFullYear()} Moda Suite Hotel &amp; Arka Bahçe — Kadıköy, İstanbul. Tüm hakları saklıdır. İzinsiz kopyalanması ve ticari kullanımı yasaktır (5846 s. FSEK).
+              © {new Date().getFullYear()} {t.footer.copyright}
             </p>
           </div>
         </div>
@@ -3227,10 +3219,10 @@ export default function App() {
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <span className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
-                    {inspectSuite.badge}
+                    {t.suites[inspectSuite.id]?.badge || inspectSuite.badge}
                   </span>
                   <h3 className="font-serif text-2xl sm:text-3xl font-bold text-white mt-0.5">
-                    {inspectSuite.name}
+                    {t.suites[inspectSuite.id]?.name || inspectSuite.name}
                   </h3>
                 </div>
                 <button
@@ -3245,13 +3237,16 @@ export default function App() {
                 mediaItem={{ local: inspectSuite.cover, fallback: inspectSuite.cover }}
                 customSrc={inspectSuite.cover}
                 gallery={inspectSuite.gallery}
-                suiteName={inspectSuite.name}
+                suiteName={t.suites[inspectSuite.id]?.name || inspectSuite.name}
+                dragHint={t.inspectModal.dragHint}
               />
 
-              <p className="text-sm text-stone-300 leading-relaxed">{inspectSuite.spatialNote}</p>
+              <p className="text-sm text-stone-300 leading-relaxed">
+                {t.suites[inspectSuite.id]?.spatialNote || inspectSuite.spatialNote}
+              </p>
 
               <div className="grid sm:grid-cols-2 gap-1.5">
-                {inspectSuite.features.map((feat, idx) => (
+                {(t.suites[inspectSuite.id]?.features || inspectSuite.features).map((feat, idx) => (
                   <div
                     key={idx}
                     className="flex items-center gap-2 text-xs text-stone-100 bg-white/[0.06] px-2.5 py-1.5 rounded-lg border border-white/10"
@@ -3264,13 +3259,15 @@ export default function App() {
 
               <div className="pt-4 border-t border-white/10 flex items-center justify-between gap-4">
                 <div>
-                  <span className="text-xs text-stone-400 block">Hafta İçi / Hafta Sonu Gecelik</span>
+                  <span className="text-xs text-stone-400 block">
+                    {t.suitesSection.weekday} / {t.suitesSection.weekend}
+                  </span>
                   <div className="flex items-baseline gap-2">
                     <span className="text-2xl font-bold text-white">
                       ₺{inspectSuite.price.toLocaleString('tr-TR')}
                     </span>
                     <span className="text-xs font-medium text-amber-300">
-                      / Hafta Sonu ₺{inspectSuite.weekendPrice.toLocaleString('tr-TR')}
+                      / {t.suitesSection.weekend} ₺{inspectSuite.weekendPrice.toLocaleString('tr-TR')}
                     </span>
                   </div>
                 </div>
@@ -3282,7 +3279,7 @@ export default function App() {
                   }}
                   className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold text-sm"
                 >
-                  Hemen Rezervasyon Yap
+                  {t.inspectModal.reserveBtn}
                 </button>
               </div>
             </motion.div>
@@ -3318,10 +3315,10 @@ export default function App() {
                   />
                   <div>
                     <span className="text-xs uppercase tracking-widest text-amber-400 font-semibold flex items-center gap-1.5">
-                      <ImageIcon className="w-3.5 h-3.5" /> MODA SUITE &amp; ARKA BAHÇE
+                      <ImageIcon className="w-3.5 h-3.5" /> {t.galleryModal.eyebrow}
                     </span>
                     <h3 className="font-serif text-xl sm:text-2xl font-bold text-white mt-0.5">
-                      Tesis, Süit &amp; Avlu Fotoğraf Galerisi
+                      {t.galleryModal.title}
                     </h3>
                   </div>
                 </div>
@@ -3336,7 +3333,7 @@ export default function App() {
               <div className="space-y-4">
                 <div>
                   <h4 className="text-xs uppercase tracking-widest text-amber-300 font-semibold mb-2">
-                    Süit &amp; Odalar (Tıklayarak Oda Galerisini Açın)
+                    {t.galleryModal.suitesHeading}
                   </h4>
                   <div className="grid sm:grid-cols-3 gap-2.5">
                     {SUITES_DATA.map((suite) => (
@@ -3369,7 +3366,7 @@ export default function App() {
 
                 <div>
                   <h4 className="text-xs uppercase tracking-widest text-emerald-300 font-semibold mb-2">
-                    Arka Bahçe Kafe &amp; Moda Manzara ({ARKA_BAHCE_GALLERY.length + 3} Görsel)
+                    {t.galleryModal.bahceHeading} ({ARKA_BAHCE_GALLERY.length + 3})
                   </h4>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     {[
@@ -3409,14 +3406,14 @@ export default function App() {
                   }}
                   className="px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-semibold text-xs"
                 >
-                  Hemen Rezervasyon Yap
+                  {t.galleryModal.reserveBtn}
                 </button>
                 <button
                   type="button"
                   onClick={() => setPhotoManagerOpen(false)}
                   className="px-5 py-2.5 rounded-xl bg-amber-400 text-stone-950 font-bold text-xs"
                 >
-                  Kapat
+                  {t.galleryModal.closeBtn}
                 </button>
               </div>
             </motion.div>
@@ -3461,7 +3458,7 @@ export default function App() {
                           className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border-2 border-amber-400/55 shadow-md shrink-0"
                         />
                         <span className="text-xs uppercase tracking-widest text-amber-400 font-semibold">
-                          MODA SUITE AKILLI REZERVASYON
+                          {t.booking.eyebrow}
                         </span>
                       </div>
                       <span
@@ -3472,8 +3469,8 @@ export default function App() {
                         }`}
                       >
                         {selectedAvailability.isAvailable
-                          ? `✓ Oda ${bookingSuite.roomNum} Müsait`
-                          : `✕ Oda ${bookingSuite.roomNum} Dolu`}
+                          ? `✓ ${bookingSuite.roomNum} ${t.suitesSection.available}`
+                          : `✕ ${bookingSuite.roomNum} ${t.suitesSection.full}`}
                       </span>
                     </div>
                     <div className="grid sm:grid-cols-3 gap-2 mt-3">
@@ -3487,9 +3484,10 @@ export default function App() {
                       >
                         {SUITES_DATA.map((s) => {
                           const av = isRoomAvailable(s.roomNum, checkInDate, nights, syncedBookings);
+                          const sName = t.suites[s.id]?.name || s.name;
                           return (
                             <option key={s.id} value={s.id}>
-                              {s.name} — Hafta İçi ₺{s.price.toLocaleString('tr-TR')} / Hafta Sonu ₺{s.weekendPrice.toLocaleString('tr-TR')} ({av.isAvailable ? 'Müsait' : 'Dolu'})
+                              {sName} — {t.suitesSection.weekday} ₺{s.price.toLocaleString('tr-TR')} / {t.suitesSection.weekend} ₺{s.weekendPrice.toLocaleString('tr-TR')} ({av.isAvailable ? t.suitesSection.available : t.suitesSection.full})
                             </option>
                           );
                         })}
@@ -3506,7 +3504,7 @@ export default function App() {
                         className="rounded-xl bg-[#11172a] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                       >
                         {[1, 2, 3, 4, 5, 7, 10, 14].map((n) => (
-                          <option key={n} value={n}>{n} Gece</option>
+                          <option key={n} value={n}>{n} {t.booking.nightUnit}</option>
                         ))}
                       </select>
                       <select
@@ -3515,27 +3513,27 @@ export default function App() {
                         className="rounded-xl bg-[#11172a] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                       >
                         {[1, 2, 3, 4, 5].map((g) => (
-                          <option key={g} value={g}>{g} Yetişkin</option>
+                          <option key={g} value={g}>{g} {t.booking.guestUnit}</option>
                         ))}
                       </select>
                     </div>
                     <p className="text-xs text-stone-300 mt-2">
-                      {checkInDate} giriş • {nights} Gece • {guests} Yetişkin • Toplam:{' '}
+                      {checkInDate} • {nights} {t.booking.nightUnit} • {guests} {t.booking.guestUnit} •{' '}
                       <strong className="text-amber-300">
                         ₺{stayPricing.total.toLocaleString('tr-TR')}
                       </strong>{' '}
                       <span className="text-[11px] text-stone-400">
-                        ({stayPricing.weekdayNights} Hafta İçi / {stayPricing.weekendNights} Hafta Sonu)
+                        ({stayPricing.weekdayNights} {t.suitesSection.weekday} / {stayPricing.weekendNights} {t.suitesSection.weekend})
                       </span>
                     </p>
                   </div>
 
                   <div>
-                    <label className="block text-xs text-stone-300 mb-1">Adınız Soyadınız</label>
+                    <label className="block text-xs text-stone-300 mb-1">{t.booking.fullName}</label>
                     <input
                       type="text"
                       required
-                      placeholder="Örn: Onurcan Yılmaz"
+                      placeholder="Onurcan Yılmaz"
                       value={guestName}
                       onChange={(e) => setGuestName(e.target.value)}
                       className="w-full rounded-xl bg-white/5 border border-white/15 px-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
@@ -3543,7 +3541,7 @@ export default function App() {
                   </div>
 
                   <div>
-                    <label className="block text-xs text-stone-300 mb-1">Telefon Numaranız</label>
+                    <label className="block text-xs text-stone-300 mb-1">{t.booking.phone}</label>
                     <input
                       type="tel"
                       required
@@ -3556,22 +3554,15 @@ export default function App() {
 
                   <div className="rounded-xl bg-amber-400/10 border border-amber-400/25 p-3.5 text-xs text-stone-100 space-y-2">
                     <div className="font-semibold text-amber-300 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5" /> Direkt Rezervasyon Ayrıcalıklarınız
+                      <Sparkles className="w-3.5 h-3.5" /> {t.booking.modalPerksTitle}
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
-                      <span>✓ Komisyonsuz En İyi Tesis Fiyat Garantisi</span>
-                      <span>✓ 7/24 Hızlı WhatsApp &amp; Resepsiyon Desteği</span>
-                      <span>✓ 1 Gbps Fiber Wi-Fi, 4K Smart TV &amp; Çalışma Alanı</span>
-                      <span>✓ Bitişik 7/24 Özel Ücretli Otopark &amp; Oto Yıkama</span>
-                      <span>✓ Tramvay Kapı Önünde • Vapur &amp; Metro 4 Dk</span>
-                      <span>✓ Kurumsal Fatura &amp; Ücretsiz Bagaj Muhafaza</span>
+                      {t.booking.modalPerks.map((p, idx) => (
+                        <span key={idx}>{p}</span>
+                      ))}
                     </div>
                     <p className="text-[11px] text-stone-200 pt-1.5 border-t border-white/15 leading-relaxed">
-                      Giriş saati <strong className="text-amber-300">12:00 (Gündüz)</strong>, çıkış saati net{' '}
-                      <strong className="text-amber-300">11:00 (Gündüz)</strong> (geç çıkış ek ücrete tabidir) • Kahvaltı:{' '}
-                      <strong className="text-emerald-300">09:30–11:30 (ücretli)</strong>. İptallerde hizmet bedeli kesintisi uygulanır.
-                      {includeArkaBahce &&
-                        ' Arka Bahçe öncelikli masa talebiniz rezervasyonunuza eklendi.'}
+                      {t.guideSection.checkinText} • {t.guideSection.breakfastText}. {t.booking.noteText}
                     </p>
                   </div>
 
@@ -3580,7 +3571,7 @@ export default function App() {
                       type="submit"
                       className="flex-1 py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold text-sm shadow-lg shadow-amber-500/25 hover:brightness-110 transition-all"
                     >
-                      Ön Rezervasyon Oluştur
+                      {t.booking.submitBtn}
                     </button>
                     <a
                       href={whatsappBookingHref}
