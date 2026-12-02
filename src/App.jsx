@@ -71,7 +71,7 @@ const HOTEL_INFO = {
   whatsappNumber: '905350209063',
   email: 'rezervasyon@modasuitehotel.com',
   contactEmail: 'iletisim@modasuitehotel.com',
-  mapsUrl: 'https://share.google/SIbE0rlJU5AQ0D182',
+  mapsUrl: 'https://share.google/1x5O0dVjI0omEJDDd',
   airbnbUrl: 'https://www.airbnb.com.tr/users/show/1779634924903614075',
   instagramUrl: 'https://www.instagram.com/moda.suit34/',
   tiktokUrl: 'https://www.tiktok.com/@moda.suite',
@@ -2234,7 +2234,7 @@ export default function App() {
       {/* =====================================================================
           3D MİMARİ GEÇİŞ KÖPRÜSÜ — HERO İLE KADIKÖY ROTASI ARASI
       ===================================================================== */}
-      <section className="relative z-20 -mt-12 sm:-mt-16 px-4 sm:px-8 pb-6">
+      <section className="relative z-20 mt-4 sm:mt-6 px-4 sm:px-8 pb-6">
         <div className="max-w-7xl mx-auto">
           <div
             className="rounded-3xl bg-gradient-to-br from-white/[0.11] via-[#1b2b4d]/45 to-white/[0.04] backdrop-blur-xl border border-white/20 p-5 sm:p-7 shadow-[0_24px_70px_rgba(0,0,0,0.45)]"
@@ -2293,7 +2293,7 @@ export default function App() {
                     decoding="async"
                     className={
                       card.isLogo
-                        ? 'w-full h-full object-contain p-3 pb-10 opacity-95 group-hover:scale-105 transition-transform duration-700 drop-shadow-[0_6px_18px_rgba(251,191,36,0.35)]'
+                        ? 'w-full h-full object-contain px-1.5 pt-1.5 pb-8 opacity-95 group-hover:scale-[1.03] transition-transform duration-700 drop-shadow-[0_6px_18px_rgba(251,191,36,0.35)]'
                         : 'w-full h-full object-cover group-hover:scale-110 transition-transform duration-700'
                     }
                   />
@@ -2354,11 +2354,6 @@ export default function App() {
                     />
                   </motion.div>
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0d1528]/35 via-transparent to-transparent" />
-                  <img
-                    src="assets/logo-badge.png"
-                    alt="Moda Suite Kadıköy Rozeti"
-                    className="hidden sm:block absolute bottom-32 right-4 w-32 h-32 md:w-40 md:h-40 object-contain drop-shadow-[0_12px_32px_rgba(0,0,0,0.8)] pointer-events-none"
-                  />
 
                   <div className="absolute top-5 left-5 right-5 flex items-center justify-between gap-2">
                     <span className="px-3 py-1.5 rounded-full bg-black/45 backdrop-blur-md border border-white/20 text-[11px] text-amber-300 font-medium flex items-center gap-1.5">
@@ -2391,13 +2386,22 @@ export default function App() {
 
             <div className="lg:col-span-7 flex">
               <div className="w-full h-full flex flex-col justify-between rounded-3xl bg-gradient-to-br from-white/[0.1] via-[#1b2b4d]/40 to-white/[0.04] backdrop-blur-xl border border-white/25 p-6 sm:p-8 shadow-[0_24px_60px_rgba(0,0,0,0.3)]">
-                <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
-                  {t.rota.eyebrow}
-                </span>
-                <h2 className="font-serif text-3xl sm:text-5xl font-bold text-white mt-2 leading-tight">
-                  {t.rota.title1}{' '}
-                  <span className="text-amber-300">{t.rota.title2}</span>
-                </h2>
+                <div className="flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
+                      {t.rota.eyebrow}
+                    </span>
+                    <h2 className="font-serif text-3xl sm:text-5xl font-bold text-white mt-2 leading-tight">
+                      {t.rota.title1}{' '}
+                      <span className="text-amber-300">{t.rota.title2}</span>
+                    </h2>
+                  </div>
+                  <img
+                    src="assets/logo-badge.png"
+                    alt="Moda Suite Kadıköy & Boğaz Rozeti"
+                    className="hidden sm:block w-24 h-24 md:w-28 md:h-28 lg:w-32 lg:h-32 object-contain shrink-0 drop-shadow-[0_12px_28px_rgba(251,191,36,0.35)]"
+                  />
+                </div>
                 <p className="text-stone-300 text-sm sm:text-base mt-3 leading-relaxed">
                   {t.rota.desc}
                 </p>
@@ -2916,7 +2920,7 @@ export default function App() {
                 </div>
                 <div className="lg:hidden absolute inset-0 bg-gradient-to-b from-[#0e1f22]/65 via-transparent to-[#08111e]/75 pointer-events-none" />
 
-                {/* Üst Sol Sayaç & Oklar + Üst Sağ Rozet */}
+                {/* Üst Sol Sayaç & Oklar */}
                 <div className="relative z-10 p-5 sm:p-6 flex items-start justify-between">
                   <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-emerald-400/35 text-xs text-emerald-200 font-medium">
                     <span>
@@ -2945,12 +2949,6 @@ export default function App() {
                       <ChevronRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
-
-                  <img
-                    src="assets/logo-badge.png"
-                    alt="Moda Suite Kadıköy & Boğaz Rozeti"
-                    className="hidden sm:block w-32 h-32 lg:w-44 lg:h-44 object-contain drop-shadow-[0_14px_34px_rgba(0,0,0,0.8)] pointer-events-none"
-                  />
                 </div>
 
                 {/* Alt: Küçük Görsel Şeridi & Bilgi Kartı */}

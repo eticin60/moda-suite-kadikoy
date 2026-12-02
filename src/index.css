@@ -18,29 +18,36 @@
   }
 }
 
-/* Mobil ve Masaüstü İnce Şeffaf Scrollbar (Tüm Kutu & Modallar Dahil) */
+/* Mobil ve Masaüstü İnce Şeffaf Scrollbar (Kavisli Köşelerle Tam Uyumlu) */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(251, 191, 36, 0.4) rgba(255, 255, 255, 0.04);
+  scrollbar-color: rgba(251, 191, 36, 0.45) transparent;
 }
 
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.04);
+  background: transparent;
+  margin-block: 18px;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(251, 191, 36, 0.4);
+  background: rgba(251, 191, 36, 0.42);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(251, 191, 36, 0.7);
+  background: rgba(251, 191, 36, 0.75);
 }
 
 /* iOS Notch / Safe Area Şeffaf Status Bar Desteği */
