@@ -918,21 +918,21 @@ const SUITES_DATA = [
       'assets/hotel/6-numara/mutfak2.avif',
       'assets/hotel/6-numara/banyo.avif',
     ],
-    badge: 'ODA 6 • EN ÇOK TERCİH EDİLEN 1+1',
-    name: 'Oda 6 — 1+1 Çift Yataklı Deluxe Süit',
-    tagline: 'Geniş Salon • Çift Yataklı Düzen • Ankastre Mutfak',
-    area: '46 m²',
-    capacity: '4 Yetişkine Kadar',
-    beds: 'Çift Kişilik Yatak + Geniş Salon Oturma Grubu',
-    price: 4850,
+    badge: 'ODA 6 • 2+1 GENİŞ SÜİT',
+    name: 'Oda 6 — 2+1 Çift Yataklı Süit',
+    tagline: '2 Ayrı Yatak Odası • Geniş Salon • Ankastre Mutfak',
+    area: '58 m²',
+    capacity: '5 Yetişkine Kadar',
+    beds: '2 Ayrı Çift Kişilik Yatak Odası + Geniş Salon',
+    price: 5350,
     features: [
-      'Ayrı Yatak Odası & Ferah Oturma Salonu',
+      '2 Ayrı Yatak Odası & Ferah Oturma Salonu',
       'Ankastre Ocak & Mutfak Köşesi',
       '1 Gbps Fiber Wi-Fi & 4K Smart TV',
       'Mermer Dokulu Modern Duş & Banyo',
     ],
     spatialNote:
-      'Aileler ve arkadaş grupları için tasarlanan 6 numaralı 1+1 süitimiz; geniş salonu ve mutfak köşesiyle ev konforu sunar.',
+      'Aileler ve kalabalık arkadaş grupları için tasarlanan 6 numaralı 2+1 süitimiz; iki ayrı yatak odası, geniş salonu ve mutfak köşesiyle ev konforu sunar.',
   },
   {
     id: 'oda-7',
@@ -1806,7 +1806,7 @@ export default function App() {
             <div className="flex flex-wrap items-center gap-2">
               {[
                 { id: 'all', label: `Tümü (${SUITES_DATA.length} Oda)` },
-                { id: '1plus1', label: '1+1 Süitler (5–8)' },
+                { id: '1plus1', label: '1+1 & 2+1 Süitler (5–8)' },
                 { id: 'terrace', label: 'Teras & Jakuzi (9–10)' },
                 { id: 'garden', label: 'Bahçe & Butik (2–4)' },
               ].map((f) => (
@@ -2842,15 +2842,17 @@ export default function App() {
               </div>
 
               <div className="grid sm:grid-cols-2 gap-3 max-h-[55vh] overflow-y-auto pr-1">
-                {Object.entries(INITIAL_MEDIA).map(([key, item]) => (
+                {[
+                  { key: 'heroSunset', label: '01. Giriş — Moda Suite & Tramvay', src: INITIAL_MEDIA.heroSunset.local },
+                  { key: 'arkaBahce', label: '02. Arka Bahçe — Kafe & Avlu', src: INITIAL_MEDIA.arkaBahce.local },
+                ].map((item) => (
                   <label
-                    key={key}
+                    key={item.key}
                     className="rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 p-3.5 cursor-pointer transition-all flex items-center gap-3"
                   >
                     <div className="w-16 h-14 rounded-xl overflow-hidden shrink-0 border border-white/15">
-                      <SmartPhoto
-                        mediaItem={item}
-                        customSrc={customImages[key]}
+                      <img
+                        src={customImages[item.key] || item.src}
                         alt={item.label}
                         className="w-full h-full object-cover"
                       />
@@ -2859,16 +2861,41 @@ export default function App() {
                       <div className="text-xs font-semibold text-white truncate">{item.label}</div>
                       <div className="text-[11px] text-amber-300 mt-1 flex items-center gap-1">
                         <Upload className="w-3 h-3" />
-                        <span>{customImages[key] ? 'Özel Görsel Yüklü' : 'Fotoğraf Değiştir'}</span>
+                        <span>{customImages[item.key] ? 'Özel Görsel Yüklü' : 'Fotoğraf Değiştir'}</span>
                       </div>
                     </div>
                     <input
                       type="file"
                       accept="image/*"
                       className="hidden"
-                      onChange={(e) => handleImageUpload(key, e.target.files?.[0])}
+                      onChange={(e) => handleImageUpload(item.key, e.target.files?.[0])}
                     />
                   </label>
+                ))}
+                {SUITES_DATA.map((suite) => (
+                  <button
+                    key={suite.id}
+                    type="button"
+                    onClick={() => {
+                      setPhotoManagerOpen(false);
+                      setInspectSuite(suite);
+                    }}
+                    className="text-left rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 p-3.5 transition-all flex items-center gap-3"
+                  >
+                    <div className="w-16 h-14 rounded-xl overflow-hidden shrink-0 border border-white/15">
+                      <img
+                        src={suite.cover}
+                        alt={suite.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-semibold text-white truncate">{suite.name}</div>
+                      <div className="text-[11px] text-emerald-300 mt-1">
+                        {suite.gallery.length + 1} Gerçek Fotoğraf • 360° Gez →
+                      </div>
+                    </div>
+                  </button>
                 ))}
               </div>
 
