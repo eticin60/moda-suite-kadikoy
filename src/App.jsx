@@ -72,6 +72,7 @@ const HOTEL_INFO = {
   mapsUrl: 'https://share.google/SIbE0rlJU5AQ0D182',
   airbnbUrl: 'https://www.airbnb.com.tr/users/show/1779634924903614075',
   instagramUrl: 'https://www.instagram.com/moda.suit34/',
+  tiktokUrl: 'https://www.tiktok.com/@moda.suite',
   websiteUrl: 'https://www.modasuitehotel.com/',
 };
 
@@ -1452,6 +1453,26 @@ export default function App() {
 
           {/* Sağ Aksiyonlar (Tek Satır Kompakt) */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <a
+              href={HOTEL_INFO.instagramUrl}
+              target="_blank"
+              rel="noreferrer"
+              title="Instagram @moda.suit34"
+              className="hidden sm:flex items-center justify-center w-9 h-9 rounded-xl bg-white/[0.06] hover:bg-pink-500/20 border border-white/15 hover:border-pink-400/40 text-pink-300 transition-all"
+            >
+              <Instagram className="w-4 h-4" />
+            </a>
+            <a
+              href={HOTEL_INFO.tiktokUrl}
+              target="_blank"
+              rel="noreferrer"
+              title="TikTok @moda.suite"
+              className="hidden sm:flex items-center justify-center w-9 h-9 rounded-xl bg-white/[0.06] hover:bg-cyan-500/20 border border-white/15 hover:border-cyan-400/40 text-cyan-200 transition-all"
+            >
+              <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4" aria-hidden="true">
+                <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+              </svg>
+            </a>
             <button
               onClick={() => setPhotoManagerOpen(true)}
               title="Kendi Otel / Oda Fotoğraflarınızı 3D Sahneye Yükleyin"
@@ -1618,13 +1639,14 @@ export default function App() {
 
           <motion.div
             style={{ y: heroTextY, z: heroTextZ }}
-            className="relative z-20 max-w-6xl mx-auto px-4 sm:px-8 text-center pt-16"
+            className="relative z-20 max-w-4xl mx-auto px-4 sm:px-8 text-center pt-16"
           >
+            <div className="rounded-3xl bg-[#091122]/60 backdrop-blur-md border border-white/15 px-5 py-7 sm:px-10 sm:py-9 shadow-[0_24px_70px_rgba(0,0,0,0.65)]">
             <motion.div
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/[0.08] backdrop-blur-md border border-amber-400/35 text-amber-300 text-[11px] sm:text-sm tracking-[0.18em] uppercase mb-5 shadow-xl"
+              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/[0.1] backdrop-blur-md border border-amber-400/40 text-amber-300 text-[11px] sm:text-sm tracking-[0.18em] uppercase mb-5 shadow-xl"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
               <span>Caferağa, Moda • Kadıköy’ün Kalbinde 3D Butik Deneyim</span>
@@ -1634,10 +1656,10 @@ export default function App() {
               initial={{ opacity: 0, y: 36 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.95, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
-              className="font-serif text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-bold tracking-tight text-white leading-[1.05] drop-shadow-[0_12px_40px_rgba(0,0,0,0.85)]"
+              className="font-serif text-4xl sm:text-6xl md:text-7xl font-bold tracking-tight text-white leading-[1.06] drop-shadow-[0_6px_24px_rgba(0,0,0,0.95)]"
             >
               Moda Sokaklarından
-              <span className="block bg-gradient-to-r from-amber-300 via-orange-400 to-amber-200 bg-clip-text text-transparent mt-1">
+              <span className="block bg-gradient-to-r from-amber-300 via-orange-300 to-amber-200 bg-clip-text text-transparent mt-1 drop-shadow-[0_4px_18px_rgba(0,0,0,0.85)]">
                 Süitinize Uzanan Yolculuk
               </span>
             </motion.h1>
@@ -1646,13 +1668,13 @@ export default function App() {
               initial={{ opacity: 0, y: 28 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.95, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
-              className="max-w-2xl mx-auto mt-5 sm:mt-6 text-stone-100/95 text-sm sm:text-lg md:text-xl font-light leading-relaxed"
+              className="max-w-2xl mx-auto mt-5 text-stone-100 text-sm sm:text-lg font-normal leading-relaxed drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
             >
               Kadıköy Rıhtım’dan Moda’nın nostaljik tramvaylı sokaklarına uzanan butik konaklama
               deneyimi.{' '}
-              <strong className="text-amber-300 font-medium">1+1 ve teraslı süitlerimizi</strong>{' '}
+              <strong className="text-amber-300 font-semibold">1+1 ve teraslı süitlerimizi</strong>{' '}
               keşfederken, otel misafiri olmasanız da herkese açık kafe &amp; restoranımız{' '}
-              <strong className="text-emerald-300 font-medium">Arka Bahçe</strong>’de kahvaltıdan
+              <strong className="text-emerald-300 font-semibold">Arka Bahçe</strong>’de kahvaltıdan
               akşam lezzetlerine uzanan keyfi yaşayın.
             </motion.p>
 
@@ -1660,7 +1682,7 @@ export default function App() {
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.9, delay: 0.38 }}
-              className="mt-8 sm:mt-9 flex flex-wrap items-center justify-center gap-3 sm:gap-4"
+              className="mt-7 flex flex-wrap items-center justify-center gap-3 sm:gap-4"
             >
               <button
                 onClick={() => scrollToSection('suitler')}
@@ -1672,7 +1694,7 @@ export default function App() {
 
               <button
                 onClick={() => scrollToSection('rota')}
-                className="px-6 py-3.5 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] backdrop-blur-xl border border-white/15 text-white font-medium text-sm sm:text-base transition-all flex items-center gap-2"
+                className="px-6 py-3.5 rounded-2xl bg-white/[0.12] hover:bg-white/[0.2] backdrop-blur-xl border border-white/25 text-white font-medium text-sm sm:text-base transition-all flex items-center gap-2"
               >
                 <MapPin className="w-4 h-4 text-amber-400" />
                 <span>Kadıköy & Boğaz Rotası</span>
@@ -1682,13 +1704,14 @@ export default function App() {
             <motion.div
               animate={{ y: [0, 8, 0] }}
               transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-              className="mt-12 sm:mt-14 flex flex-col items-center gap-2 text-[11px] text-stone-400 tracking-widest uppercase"
+              className="mt-8 flex flex-col items-center gap-1.5 text-[11px] text-stone-300 tracking-widest uppercase"
             >
               <span>3D Uçuş İçin Kaydırın</span>
-              <div className="w-5 h-8 rounded-full border border-white/25 flex justify-center pt-1.5">
+              <div className="w-5 h-8 rounded-full border border-white/35 flex justify-center pt-1.5">
                 <div className="w-1 h-2 rounded-full bg-amber-400" />
               </div>
             </motion.div>
+            </div>
           </motion.div>
         </div>
       </section>
@@ -1929,7 +1952,7 @@ export default function App() {
                     <div>
                       <div className="relative h-64 sm:h-72 overflow-hidden group">
                         <SmartPhoto
-                          mediaItem={mediaItem}
+                          mediaItem={{ local: suite.cover, fallback: suite.cover }}
                           directSrc={suite.cover}
                           alt={suite.name}
                           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
@@ -2644,7 +2667,18 @@ export default function App() {
                   rel="noreferrer"
                   className="hover:text-pink-300 flex items-center gap-2"
                 >
-                  <Instagram className="w-3.5 h-3.5 text-pink-400" /> @moda.suit34
+                  <Instagram className="w-3.5 h-3.5 text-pink-400" /> Instagram: @moda.suit34
+                </a>
+                <a
+                  href={HOTEL_INFO.tiktokUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:text-cyan-300 flex items-center gap-2"
+                >
+                  <svg viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5 text-cyan-300" aria-hidden="true">
+                    <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+                  </svg>
+                  <span>TikTok: @moda.suite</span>
                 </a>
               </div>
             </div>
@@ -2957,7 +2991,7 @@ export default function App() {
               </div>
 
               <Panoramic3DRoomViewer
-                mediaItem={INITIAL_MEDIA[inspectSuite.mediaKey]}
+                mediaItem={{ local: inspectSuite.cover, fallback: inspectSuite.cover }}
                 customSrc={inspectSuite.cover}
                 gallery={inspectSuite.gallery}
                 suiteName={inspectSuite.name}
