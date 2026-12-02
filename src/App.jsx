@@ -1054,52 +1054,52 @@ const SUITES_DATA = [
 
 const GUEST_REVIEWS = [
   {
-    platform: 'Google Haritalar',
-    rating: '4.9 / 5',
-    author: 'Selin & Mert K.',
-    date: 'Kasım 2026',
+    platform: 'Google (350+ Yorum)',
+    rating: '4.0 / 5 ★',
+    author: 'Doğrulanmış Google Konuğu',
+    date: 'Konum & Ulaşım',
     comment:
-      'Moda’nın tam göbeğinde olmasına rağmen odalar inanılmaz sessiz ve tertemiz. Arka Bahçe’de akşam kahvesi içmek ayrı bir keyifti.',
+      'Moda sahiline, kafelere, nostaljik tramvaya ve Kadıköy Rıhtım vapur iskelesine yürüme mesafesinde harika bir konum. Personel çok ilgili ve valizler konusunda yardımcı.',
   },
   {
     platform: 'Airbnb Süper Ev Sahibi',
-    rating: '4.95 / 5',
-    author: 'Daniel V. • Amsterdam',
-    date: 'Ekim 2026',
+    rating: 'Doğrulanmış Konaklama',
+    author: 'Kadıköy Misafirleri',
+    date: '1+1 & Teras Süitler',
     comment:
-      '1+1 süitin genişliği ve konumu kusursuzdu. Kapının önünden tramvay geçiyor, vapur iskelesine yürüyerek dakikalar içinde ulaştık.',
+      'Üst katlardaki teras ve Moda sokak manzaralı odalar çok keyifli. 1+1 daire düzeni aile ve arkadaş grupları için büyük rahatlık sağlıyor.',
   },
   {
-    platform: 'Tripadvisor',
-    rating: '5.0 / 5',
-    author: 'Zeynep A.',
-    date: 'Eylül 2026',
+    platform: 'Hotels.com & Expedia',
+    rating: '7.2 / 10',
+    author: 'İstanbul Ziyaretçileri',
+    date: 'Merkezi Konum',
     comment:
-      'Kadıköy’de kaldığım en özenli butik tesis. Personelin ilgisi, odaların genişliği ve hemen bitişikte ücretli otopark olması büyük rahatlık.',
+      'Kadıköy çarşısının ve Moda’nın kalbinde. Vapur iskelesine ve metroya birkaç dakikada yürümek ulaşımı inanılmaz kolaylaştırıyor.',
   },
   {
-    platform: 'Hotels.com',
-    rating: '9.6 / 10',
-    author: 'Kerem T.',
-    date: 'Kasım 2026',
+    platform: 'Obilet / Otelz',
+    rating: '7.3 / 10',
+    author: 'Doğrulanmış Konuk',
+    date: 'Merkez & Arka Bahçe',
     comment:
-      'Giriş işlemleri çok hızlıydı, 14:00’te odamız hazırdı. Dekorasyon ve yatak konforu 5 yıldızlı otelleri aratmıyor.',
+      'Tarihi Moda dokusunda merkezi bir tesis. Hemen bitişiğinde ücretli otopark olması ve Arka Bahçe avlusu büyük avantaj.',
   },
   {
-    platform: 'Obilet Doğrulanmış Konuk',
-    rating: '9.8 / 10',
-    author: 'Elif B.',
-    date: 'Ekim 2026',
+    platform: 'Trip.com',
+    rating: '6.7 – 8.0 / 10',
+    author: 'Şehir Gezginleri',
+    date: 'Bölge Atmosferi',
     comment:
-      'Hem konumu hem de açık hava Arka Bahçe atmosferi tek kelimeyle harika. İstanbul’a her gelişimizde artık tek adresimiz.',
+      'Kafeler sokağına ve tramvay hattına sıfır konum. Kadıköy’ü ve İstanbul’u gezmek isteyenler için başlangıç noktası olarak çok ideal.',
   },
   {
-    platform: 'Google Haritalar',
-    rating: '5.0 / 5',
-    author: 'Caner D.',
-    date: 'Ağustos 2026',
+    platform: 'Google İşletme',
+    rating: '4.0 / 5 ★',
+    author: 'Butik Konaklama',
+    date: '7/24 Resepsiyon',
     comment:
-      'Bahariye Caddesi ve Moda sahiline birkaç adım mesafede. Akşamları Arka Bahçe’nin ışıkları altında oturmak muazzam.',
+      '7/24 ulaşılabilir ekip, hızlı WhatsApp iletişimi ve bitişik otopark imkanı sayesinde Kadıköy’de pratik ve samimi bir konaklama.',
   },
 ];
 
@@ -1289,7 +1289,14 @@ export default function App() {
   };
 
   const openBookingFor = (suite) => {
-    setBookingSuite(suite || SUITES_DATA[0]);
+    if (suite) {
+      setBookingSuite(suite);
+    } else {
+      const firstFree = SUITES_DATA.find(
+        (s) => isRoomAvailable(s.roomNum, checkInDate, nights, syncedBookings).isAvailable
+      );
+      setBookingSuite(firstFree || SUITES_DATA[0]);
+    }
     setBookingConfirmed(false);
     setBookingModalOpen(true);
   };
@@ -1434,10 +1441,10 @@ export default function App() {
             </button>
 
             <button
-              onClick={() => openBookingFor(SUITES_DATA[0])}
+              onClick={() => openBookingFor(null)}
               className="px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-semibold text-xs sm:text-sm shadow-lg shadow-amber-500/25 hover:brightness-110 active:scale-95 transition-all flex items-center gap-1"
             >
-              <span>Rezervasyon</span>
+              <span>Müsait Oda Bul</span>
               <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
           </div>
@@ -1538,10 +1545,10 @@ export default function App() {
               <MessageCircle className="w-4 h-4" />
             </a>
             <button
-              onClick={() => openBookingFor(SUITES_DATA[0])}
+              onClick={() => openBookingFor(null)}
               className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold text-xs shadow-md"
             >
-              Rezervasyon
+              Müsaitlik / Rezervasyon
             </button>
           </div>
         </div>
@@ -1937,11 +1944,11 @@ export default function App() {
 
             <div className="flex flex-wrap items-center gap-2">
               {[
-                { name: 'Google', score: '4.9 ★', url: HOTEL_INFO.mapsUrl },
-                { name: 'Airbnb', score: '4.95 ★', url: HOTEL_INFO.airbnbUrl },
-                { name: 'Tripadvisor', score: '5.0 ★' },
-                { name: 'Hotels.com', score: '9.6/10' },
-                { name: 'Obilet', score: '9.8/10' },
+                { name: 'Google (350+)', score: '4.0 ★', url: HOTEL_INFO.mapsUrl },
+                { name: 'Obilet', score: '7.3/10' },
+                { name: 'Hotels.com', score: '7.2/10' },
+                { name: 'Trip.com', score: '6.7–8.0/10' },
+                { name: 'Airbnb', score: 'Süper Ev Sahibi', url: HOTEL_INFO.airbnbUrl },
               ].map((p) =>
                 p.url ? (
                   <a
@@ -2012,21 +2019,41 @@ export default function App() {
             <div className="grid lg:grid-cols-12">
               <div className="lg:col-span-6 p-7 sm:p-12 flex flex-col justify-center">
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs tracking-widest uppercase w-fit mb-5">
-                  <Moon className="w-3.5 h-3.5" />
-                  <span>05 • ARKA BAHÇE & TERAS DENEYİMİ</span>
+                  <Coffee className="w-3.5 h-3.5" />
+                  <span>05 • OTEL MİSAFİRİ OLMADAN DA HERKESE AÇIK KAFE</span>
                 </div>
 
                 <h2 className="font-serif text-3xl sm:text-5xl font-bold text-white leading-tight">
-                  Moda’nın Kalbinde Saklı Bir Vaha:{' '}
+                  Moda’nın Kalbinde Bağımsız Bir Bahçe Kafe:{' '}
                   <span className="text-emerald-400">Arka Bahçe</span>
                 </h2>
 
                 <p className="text-stone-300 text-sm sm:text-base mt-4 leading-relaxed">
-                  Güneş Kadıköy semalarında batarken Moda Suite’in avlusu bambaşka bir kimliğe
-                  bürünür. Hem otel misafirlerimize hem de dışarıdan gelen konuklarımıza açık olan{' '}
-                  <strong className="text-white">Arka Bahçe</strong>; taş duvarları, yeşil zemini
-                  ve dingin atmosferiyle şehrin karmaşasından izole bir buluşma noktasıdır.
+                  Konaklama yapmasanız bile Moda’nın kalabalığından kaçıp nefes alabileceğiniz{' '}
+                  <strong className="text-white">herkese açık bağımsız kafe &amp; kahvaltı avlumuz</strong>{' '}
+                  gün boyu hizmetinizde! Her gün <strong className="text-emerald-300">09:30 – 11:30</strong> arası
+                  serpme/tabak kahvaltı, gün boyu nitelikli kahveler, el yapımı tatlılar ve akşamüstü
+                  keyfi için kapımız herkese açık.
                 </p>
+
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <a
+                    href="musteri.html"
+                    className="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold text-xs sm:text-sm shadow-lg shadow-emerald-500/25 transition-all flex items-center gap-2"
+                  >
+                    <Coffee className="w-4 h-4" />
+                    <span>Arka Bahçe QR Menü &amp; Masa Ayırt</span>
+                  </a>
+                  <a
+                    href={`https://wa.me/${HOTEL_INFO.whatsappNumber}?text=${encodeURIComponent('Merhaba, Arka Bahçe Kafe / Kahvaltı için masa ayırtmak istiyorum.')}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-emerald-400/30 text-emerald-200 font-semibold text-xs sm:text-sm transition-all flex items-center gap-2"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>WhatsApp Masa Rezervasyonu</span>
+                  </a>
+                </div>
 
                 <div className="mt-8 space-y-4">
                   {ARKA_BAHCE_HIGHLIGHTS.map((item, i) => (
@@ -2858,13 +2885,66 @@ export default function App() {
               {!bookingConfirmed ? (
                 <form onSubmit={handleBookingSubmit} className="space-y-4">
                   <div>
-                    <span className="text-xs uppercase tracking-widest text-amber-400 font-semibold">
-                      MODA SUITE DİREKT REZERVASYON
-                    </span>
-                    <h3 className="font-serif text-2xl font-bold text-white mt-1">
-                      {bookingSuite.name}
-                    </h3>
-                    <p className="text-xs text-stone-400 mt-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs uppercase tracking-widest text-amber-400 font-semibold">
+                        MODA SUITE AKILLI REZERVASYON
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                          selectedAvailability.isAvailable
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
+                            : 'bg-rose-500/15 text-rose-300 border-rose-400/35'
+                        }`}
+                      >
+                        {selectedAvailability.isAvailable
+                          ? `✓ Oda ${bookingSuite.roomNum} Müsait`
+                          : `✕ Oda ${bookingSuite.roomNum} Dolu`}
+                      </span>
+                    </div>
+                    <div className="grid sm:grid-cols-3 gap-2 mt-3">
+                      <select
+                        value={bookingSuite.id}
+                        onChange={(e) => {
+                          const found = SUITES_DATA.find((s) => s.id === e.target.value);
+                          if (found) setBookingSuite(found);
+                        }}
+                        className="sm:col-span-3 rounded-xl bg-[#11172a] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+                      >
+                        {SUITES_DATA.map((s) => {
+                          const av = isRoomAvailable(s.roomNum, checkInDate, nights, syncedBookings);
+                          return (
+                            <option key={s.id} value={s.id}>
+                              {s.name} — ₺{s.price.toLocaleString('tr-TR')}/gece ({av.isAvailable ? 'Müsait' : 'Dolu'})
+                            </option>
+                          );
+                        })}
+                      </select>
+                      <input
+                        type="date"
+                        value={checkInDate}
+                        onChange={(e) => setCheckInDate(e.target.value)}
+                        className="rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+                      />
+                      <select
+                        value={nights}
+                        onChange={(e) => setNights(Number(e.target.value))}
+                        className="rounded-xl bg-[#11172a] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+                      >
+                        {[1, 2, 3, 4, 5, 7, 10, 14].map((n) => (
+                          <option key={n} value={n}>{n} Gece</option>
+                        ))}
+                      </select>
+                      <select
+                        value={guests}
+                        onChange={(e) => setGuests(Number(e.target.value))}
+                        className="rounded-xl bg-[#11172a] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+                      >
+                        {[1, 2, 3, 4, 5].map((g) => (
+                          <option key={g} value={g}>{g} Yetişkin</option>
+                        ))}
+                      </select>
+                    </div>
+                    <p className="text-xs text-stone-400 mt-2">
                       {checkInDate} giriş • {nights} Gece • {guests} Yetişkin • Toplam:{' '}
                       <strong className="text-amber-300">
                         ₺{(bookingSuite.price * nights).toLocaleString('tr-TR')}
