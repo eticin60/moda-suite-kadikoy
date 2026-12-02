@@ -78,9 +78,9 @@ const HOTEL_INFO = {
 // --- GERÇEK TESİS & SÜİT MEDYA HAVUZU ---
 const INITIAL_MEDIA = {
   heroSunset: {
-    local: 'assets/street-sunset-wide.webp',
-    fallback: 'assets/hotel/photo_02.jpg',
-    label: '01. Giriş — Kadıköy Gün Batımı & Moda Suite',
+    local: 'assets/hotel/photo_02.jpg',
+    fallback: 'assets/street-sunset-tall.webp',
+    label: '01. Giriş — Moda Suite & Nostaljik Tramvay',
   },
   streetTall: {
     local: 'assets/street-sunset-tall.webp',
@@ -1569,11 +1569,11 @@ export default function App() {
             <SmartPhoto
               mediaItem={INITIAL_MEDIA.heroSunset}
               customSrc={customImages.heroSunset}
-              alt="Kadıköy Moda Gün Batımı ve Moda Suite"
-              className="w-full h-full object-cover object-center"
+              alt="Kadıköy Moda Suite ve Nostaljik Tramvay"
+              className="w-full h-full object-cover object-center brightness-95 contrast-105 saturate-110"
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#06080f]/70 via-[#06080f]/40 to-[#06080f]" />
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_25%,#06080f_95%)]" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#0b1222]/65 via-[#0b1222]/35 to-[#0b1222]" />
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_30%,#0b1222_95%)]" />
           </motion.div>
 
           <motion.div
