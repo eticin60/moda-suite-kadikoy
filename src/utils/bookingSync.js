@@ -1,0 +1,100 @@
+import excelBookingsSeed from '../data/bookings-seed.json';
+
+export const SYNC_STORAGE_KEY = 'modasuite_sync_v1';
+export const ICAL_STORAGE_KEY = 'modasuite_ical_urls_v1';
+
+// 10 Gerçek Otel Odası ve Web Sitesi Süit Eşleşmesi
+export const HOTEL_ROOMS = [
+  { num: '1', suiteId: 'deluxe-1plus1', type: '1+1 Çift Yataklı Deluxe Süit', rate: 4850 },
+  { num: '2', suiteId: 'deluxe-1plus1', type: '1+1 Çift Yataklı Deluxe Süit', rate: 4850 },
+  { num: '3', suiteId: 'garden-deluxe', type: 'Yeşil Avlu & Deluxe Süit', rate: 4350 },
+  { num: '4', suiteId: 'garden-deluxe', type: 'Yeşil Avlu & Deluxe Süit', rate: 4350 },
+  { num: '5', suiteId: 'deluxe-1plus1', type: '1+1 Çift Yataklı Deluxe Süit', rate: 4850 },
+  { num: '6', suiteId: 'deluxe-1plus1', type: '1+1 Çift Yataklı Deluxe Süit', rate: 4850 },
+  { num: '7', suiteId: 'garden-deluxe', type: 'Yeşil Avlu & Deluxe Süit', rate: 4350 },
+  { num: '8', suiteId: 'garden-deluxe', type: 'Yeşil Avlu & Deluxe Süit', rate: 4350 },
+  { num: '9', suiteId: 'moda-attic', type: 'Moda Çatı & Teras Süit', rate: 5250 },
+  { num: '10', suiteId: 'moda-attic', type: 'Moda Çatı & Teras Süit', rate: 5250 },
+];
+
+export function addDays(dateStr, days) {
+  const d = new Date(dateStr + 'T12:00:00');
+  d.setDate(d.getDate() + Number(days || 1));
+  return d.toISOString().slice(0, 10);
+}
+
+export function datesOverlap(startA, endA, startB, endB) {
+  return startA < endB && endA > startB;
+}
+
+export function loadSyncedBookings() {
+  try {
+    const raw = localStorage.getItem(SYNC_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (e) {
+    console.warn('Sync okuma hatası:', e);
+  }
+  const seeded = Array.isArray(excelBookingsSeed) ? excelBookingsSeed : [];
+  try {
+    localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify(seeded));
+  } catch (_) {}
+  return seeded;
+}
+
+export function saveSyncedBookings(bookings) {
+  try {
+    localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify(bookings));
+    window.dispatchEvent(new Event('modasuite:sync'));
+  } catch (e) {
+    console.warn('Sync kayıt hatası:', e);
+  }
+}
+
+export function getSuiteAvailability(suiteId, checkIn, nights, bookings) {
+  const checkOut = addDays(checkIn, nights);
+  const suiteRooms = HOTEL_ROOMS.filter((r) => r.suiteId === suiteId);
+  const availableRooms = suiteRooms.filter((room) => {
+    const hasConflict = bookings.some(
+      (b) =>
+        String(b.room) === String(room.num) &&
+        datesOverlap(checkIn, checkOut, b.checkIn, b.checkOut || addDays(b.checkIn, b.nights || 1))
+    );
+    return !hasConflict;
+  });
+  return {
+    totalRooms: suiteRooms.length,
+    availableCount: availableRooms.length,
+    availableRooms,
+    isAvailable: availableRooms.length > 0,
+    checkOut,
+  };
+}
+
+export function createWebReservation({ suiteId, suiteName, checkIn, nights, guests, guestName, guestPhone, rate, includeArkaBahce }) {
+  const bookings = loadSyncedBookings();
+  const avail = getSuiteAvailability(suiteId, checkIn, nights, bookings);
+  const assignedRoom = avail.availableRooms[0]?.num || HOTEL_ROOMS.find((r) => r.suiteId === suiteId)?.num || '1';
+
+  const newBooking = {
+    id: 'web-' + Date.now(),
+    room: assignedRoom,
+    guest: guestName || 'Web Misafiri',
+    phone: guestPhone || '',
+    channel: 'Direkt Web',
+    checkIn,
+    checkOut: avail.checkOut,
+    nights: Number(nights),
+    guests: Number(guests),
+    rate: Number(rate) * Number(nights),
+    note: `${suiteName}${includeArkaBahce ? ' + Arka Bahçe VIP Masa' : ''}`,
+    source: 'web',
+    createdAt: new Date().toISOString(),
+  };
+
+  const updated = [newBooking, ...bookings];
+  saveSyncedBookings(updated);
+  return { booking: newBooking, updatedBookings: updated };
+}

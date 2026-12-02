@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <linearGradient id="creamBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#111827" />
+      <stop offset="100%" stop-color="#06080f" />
+    </linearGradient>
+    <linearGradient id="goldStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="50%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#b45309" />
+    </linearGradient>
+    <linearGradient id="botanic" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6ee7b7" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+  </defs>
+  <rect width="240" height="240" rx="48" fill="url(#creamBg)" />
+  <rect x="10" y="10" width="220" height="220" rx="40" fill="none" stroke="url(#goldStroke)" stroke-width="3" />
+  <circle cx="120" cy="120" r="92" fill="none" stroke="url(#goldStroke)" stroke-width="1.8" stroke-opacity="0.6" />
+
+  <!-- Botanik Arka Bahçe Yaprakları -->
+  <path d="M24 58 Q46 24 84 36 Q60 66 24 58 Z" fill="url(#botanic)" opacity="0.88" />
+  <path d="M36 78 Q52 54 78 60 Q60 80 36 78 Z" fill="url(#botanic)" opacity="0.65" />
+  <path d="M216 182 Q194 216 156 204 Q180 174 216 182 Z" fill="url(#botanic)" opacity="0.88" />
+  <path d="M204 162 Q188 186 162 180 Q180 160 204 162 Z" fill="url(#botanic)" opacity="0.65" />
+
+  <!-- Üst Başlık -->
+  <text x="120" y="72" text-anchor="middle" font-family="Georgia, serif" font-size="22" font-weight="700" fill="#fef3c7" letter-spacing="3">MODA SUITE</text>
+  <line x1="56" y1="84" x2="184" y2="84" stroke="url(#goldStroke)" stroke-width="1" stroke-opacity="0.6" />
+  <text x="120" y="99" text-anchor="middle" font-family="sans-serif" font-size="9.5" font-weight="600" fill="#fbbf24" letter-spacing="3.5">KADIKÖY • İSTANBUL</text>
+
+  <!-- Tarihi Moda Binası & Mural Silüeti (Vektörel) -->
+  <path d="M62 178 V126 L104 108 L146 126 V178" fill="rgba(251,191,36,0.08)" stroke="url(#goldStroke)" stroke-width="2.6" stroke-linejoin="round" />
+  <path d="M146 138 H178 V178" fill="rgba(16,185,129,0.08)" stroke="url(#goldStroke)" stroke-width="2.2" stroke-linejoin="round" />
+  <!-- Pencereler -->
+  <rect x="76" y="134" width="12" height="16" rx="2" fill="#fde68a" opacity="0.85" />
+  <rect x="98" y="134" width="12" height="16" rx="2" fill="#fde68a" opacity="0.85" />
+  <rect x="120" y="134" width="12" height="16" rx="2" fill="#fde68a" opacity="0.85" />
+  <!-- Tramvay & Marmara Denizi Dalgası -->
+  <path d="M48 186 Q84 178 120 186 T192 186" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" />
+  <!-- Martılar -->
+  <path d="M158 112 Q164 106 170 112 Q176 106 182 112" fill="none" stroke="#fef08a" stroke-width="2" stroke-linecap="round" />
+</svg>

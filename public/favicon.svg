@@ -1,20 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <defs>
-    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#fcd34d" />
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1220" />
+      <stop offset="100%" stop-color="#06080f" />
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a" />
       <stop offset="50%" stop-color="#f59e0b" />
-      <stop offset="100%" stop-color="#10b981" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <linearGradient id="leafGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#059669" />
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="16" fill="#06080f" />
-  <rect x="2.5" y="2.5" width="59" height="59" rx="14" fill="none" stroke="url(#g)" stroke-width="2.5" />
-  <text
-    x="32"
-    y="43"
-    text-anchor="middle"
-    font-family="Georgia, serif"
-    font-size="34"
-    font-weight="700"
-    fill="url(#g)"
-  >M</text>
+  <rect width="128" height="128" rx="28" fill="url(#bgGrad)" />
+  <rect x="5" y="5" width="118" height="118" rx="24" fill="none" stroke="url(#goldGrad)" stroke-width="3" />
+  <circle cx="64" cy="64" r="46" fill="none" stroke="url(#goldGrad)" stroke-width="1.5" stroke-opacity="0.45" />
+  <!-- İstanbul Boğaz / Marmara Dalga Çizgisi -->
+  <path d="M26 92 Q45 86 64 92 T102 92" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" opacity="0.85" />
+  <!-- Tarihi Moda Bina Silüeti & Çatı -->
+  <path d="M36 84 V48 L56 36 L76 48 V84" fill="none" stroke="url(#goldGrad)" stroke-width="3" stroke-linejoin="round" />
+  <rect x="44" y="54" width="7" height="10" rx="1.5" fill="#fde68a" opacity="0.9" />
+  <rect x="61" y="54" width="7" height="10" rx="1.5" fill="#fde68a" opacity="0.9" />
+  <!-- Nostaljik Tramvay & Martı Detayı -->
+  <path d="M78 44 Q83 39 88 44 Q93 39 98 44" fill="none" stroke="#fde68a" stroke-width="2" stroke-linecap="round" />
+  <!-- Arka Bahçe Botanik Yapraklar -->
+  <path d="M22 36 Q32 22 46 28 Q34 40 22 36 Z" fill="url(#leafGrad)" opacity="0.9" />
+  <path d="M106 78 Q96 92 82 86 Q94 74 106 78 Z" fill="url(#leafGrad)" opacity="0.9" />
+  <!-- Zarif M Harfi -->
+  <text x="64" y="79" text-anchor="middle" font-family="Georgia, serif" font-size="22" font-weight="700" fill="#ffffff" letter-spacing="2">MS</text>
 </svg>

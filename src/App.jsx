@@ -44,7 +44,13 @@ import {
   ExternalLink,
   Instagram,
   Mail,
+  LayoutDashboard,
 } from 'lucide-react';
+import {
+  loadSyncedBookings,
+  getSuiteAvailability,
+  createWebReservation,
+} from './utils/bookingSync';
 
 /**
  * MODA SUITE & ARKA BAHÇE — KADIKÖY, İSTANBUL
@@ -56,12 +62,13 @@ const HOTEL_INFO = {
   name: 'MODA SUITE',
   subtitle: 'Boutique Suites & Arka Bahçe',
   address: 'Caferağa Mah., Rıza Paşa Sok. No:33, Moda / Kadıköy, İstanbul',
-  phoneDisplay: '+90 535 020 90 63',
-  phoneHref: 'tel:+905350209063',
+  phoneDisplay: '+90 544 715 82 00',
+  phoneHref: 'tel:+905447158200',
+  whatsappDisplay: '+90 535 020 90 63',
   whatsappNumber: '905350209063',
   email: 'rezervasyon@modasuitehotel.com',
   contactEmail: 'iletisim@modasuitehotel.com',
-  mapsUrl: 'https://maps.app.goo.gl/J3jHNhoiA5jxTE1U7',
+  mapsUrl: 'https://share.google/SIbE0rlJU5AQ0D182',
   airbnbUrl: 'https://www.airbnb.com.tr/users/show/1779634924903614075',
   instagramUrl: 'https://www.instagram.com/moda.suit34/',
   websiteUrl: 'https://www.modasuitehotel.com/',
@@ -85,19 +92,19 @@ const INITIAL_MEDIA = {
     label: '02B. Rıza Paşa Sokak — Tramvay & Bitişik Otopark',
   },
   suite1plus1: {
-    local: 'assets/hotel/photo_17.jpg',
-    fallback: 'assets/hotel/photo_14.jpg',
-    label: '03A. 1+1 Çift Yataklı Deluxe Süit',
+    local: 'assets/hotel/6-numara/oturma-odasi3.jpg',
+    fallback: 'assets/hotel/photo_17.jpg',
+    label: '03A. 1+1 Çift Yataklı Deluxe Süit (Oda 5-8)',
   },
   suiteAttic: {
-    local: 'assets/hotel/photo_04.jpg',
-    fallback: 'assets/hotel/photo_06.jpg',
-    label: '03B. Moda Çatı & Teras Süit',
+    local: 'assets/hotel/10-numara/teras.jpg',
+    fallback: 'assets/hotel/photo_04.jpg',
+    label: '03B. Teras & Jakuzili Çatı Süit (Oda 9-10)',
   },
   suiteGarden: {
-    local: 'assets/hotel/photo_26.jpg',
-    fallback: 'assets/hotel/photo_27.jpg',
-    label: '03C. Yeşil Avlu & Deluxe Süit',
+    local: 'assets/hotel/2-numara/genel-bakis.jpg',
+    fallback: 'assets/hotel/photo_26.jpg',
+    label: '03C. Bahçe & Dış Oturmalı Süit (Oda 2-4)',
   },
   arkaBahce: {
     local: 'assets/hotel/photo_05.jpg',
@@ -779,12 +786,14 @@ const SUITES_DATA = [
     id: 'deluxe-1plus1',
     mediaKey: 'suite1plus1',
     gallery: [
-      'assets/hotel/photo_14.jpg',
-      'assets/hotel/photo_15.jpg',
-      'assets/hotel/photo_24.jpg',
-      'assets/hotel/photo_16.jpg',
+      'assets/hotel/6-numara/yatak-odasi1.avif',
+      'assets/hotel/6-numara/mutfak.avif',
+      'assets/hotel/6-numara/banyo.avif',
+      'assets/hotel/5-numara/yatak+oturma odasi.avif',
+      'assets/hotel/7-numara/manzara1.avif',
+      'assets/hotel/8-numara/yatak-odasi3.jpg',
     ],
-    badge: 'EN ÇOK TERCİH EDİLEN • 1+1 SÜİT',
+    badge: 'EN ÇOK TERCİH EDİLEN • ODA 5–8',
     name: '1+1 Çift Yataklı Deluxe Süit',
     tagline: 'Ayrı Oturma Odası • Ankastre Mutfak • Yüksek Pencereler',
     area: '45 m²',
@@ -806,50 +815,56 @@ const SUITES_DATA = [
     id: 'moda-attic',
     mediaKey: 'suiteAttic',
     gallery: [
-      'assets/hotel/photo_06.jpg',
-      'assets/hotel/photo_12.jpg',
-      'assets/hotel/photo_24.jpg',
+      'assets/hotel/10-numara/jakuzi-banyo.jpg',
+      'assets/hotel/10-numara/oturma-odasi.jpg',
+      'assets/hotel/10-numara/1.yatak-odasi.jpg',
+      'assets/hotel/10-numara/2.yatak-odasi.jpg',
+      'assets/hotel/10-numara/manzara.jpg',
+      'assets/hotel/9-numara/yatak-odasi.avif',
     ],
-    badge: 'AHŞAP TAVAN MİMARİSİ • ÇATI SÜİT',
+    badge: 'TERAS & JAKUZİLİ • ODA 9–10',
     name: 'Moda Çatı & Teras Süit',
-    tagline: 'Ahşap Tavan Dokusu • Geniş Stüdyo Alan • Özel Oturma Köşesi',
-    area: '40 m²',
-    capacity: '2–3 Misafir',
-    beds: '1 Adet King Çift Kişilik Yatak + Kadife L Koltuk',
+    tagline: 'Özel Teras • Jakuzili Banyo • Geniş Yaşam Alanı',
+    area: '55 m²',
+    capacity: '4–5 Misafir',
+    beds: '2 Yatak Odası / King Yatak + Özel Teras',
     price: 5250,
     features: [
-      'Özel Tasarım Ahşap Tavan Mimarisi',
-      'Geniş Kadife Koltuk & Dinlenme Alanı',
+      'Özel Açık Teras & Şehir Manzarası',
+      'Jakuzili Özel Banyo & Yağmur Duş',
       'Mini Buzdolabı, Kettle & Kahve İstasyonu',
-      'Bağımsız Klima & Mermer Banyo',
-      'Arka Bahçe Öncelikli Masa Ayrıcalığı',
+      'Bağımsız Klima & Ses Yalıtımı',
+      'Arka Bahçe Kahvaltı (09:30–11:30) Ayrıcalığı',
     ],
     spatialNote:
-      'Sıcak ahşap tavanı ve geniş yaşam alanıyla Kadıköy çatı katı ruhunu butik lüksle birleştiren dingin bir sığınak.',
+      'Kadıköy teras keyfini jakuzi ve özel oturma alanıyla birleştiren, çatı katı ruhuna sahip en özel süitlerimiz.',
   },
   {
     id: 'garden-deluxe',
     mediaKey: 'suiteGarden',
     gallery: [
-      'assets/hotel/photo_27.jpg',
-      'assets/hotel/photo_16.jpg',
-      'assets/hotel/photo_05.jpg',
+      'assets/hotel/2-numara/dis-oturma-yeri.jpeg',
+      'assets/hotel/2-numara/dis-kahvalti.avif',
+      'assets/hotel/2-numara/oturma-odasi.avif',
+      'assets/hotel/2-numara/yatak-odasi.avif',
+      'assets/hotel/2-numara/banyo.avif',
+      'assets/hotel/4-numara/manzara.jpg',
     ],
-    badge: 'YEŞİL AVLU MANZARALI • DELUXE',
+    badge: 'BAHÇE & DIŞ OTURMALI • ODA 2–4',
     name: 'Yeşil Avlu & Deluxe Süit',
-    tagline: 'Ağaçlara Bakan Pencereler • Zümrüt Berjerler • Butik Tasarım',
-    area: '34 m²',
+    tagline: 'Dış Oturma Alanı • Arka Bahçe Erişimi • Butik Tasarım',
+    area: '36 m²',
     capacity: '2–3 Misafir',
-    beds: '1 Adet Çift Kişilik Yatak + Çift Berjer',
+    beds: '1 Adet Çift Kişilik Yatak + Bahçe Oturma Köşesi',
     price: 4350,
     features: [
-      'Yeşil Avluya Bakan Çift Kanatlı Pencereler',
-      'Zümrüt Kadife Berjerler & Okuma Köşesi',
+      'Özel Dış Oturma & Kahvaltı Köşesi',
+      'Arka Bahçe Avlusuna Doğrudan Erişim',
       'Yüksek Hızlı Wi-Fi & Smart TV',
-      'Arka Bahçe Terasına Saniyeler İçinde Erişim',
+      'Bağımsız Klima & Modern Banyo',
     ],
     spatialNote:
-      'Sabah kahvenizi Arka Bahçe’nin yeşillikleri arasında yudumlamak isteyen misafirlerimiz için şehrin ortasında huzurlu bir vaha.',
+      'Sabah kahvaltınızı (09:30–11:30) Arka Bahçe ve özel dış oturma alanının yeşillikleri arasında yapmak isteyen misafirlerimiz için huzurlu bir vaha.',
   },
 ];
 
@@ -906,9 +921,9 @@ const GUEST_REVIEWS = [
 
 const ARKA_BAHCE_HIGHLIGHTS = [
   {
-    title: 'Sabah & Öğle Esintisi',
-    time: '09:00 – 17:00',
-    desc: 'Moda’nın gürültüsünden izole, yeşillikler içinde taze kavrulmuş nitelikli kahveler ve el yapımı kahvaltı tabakları.',
+    title: 'Sabah Kahvaltısı & Bahçe Esintisi',
+    time: '09:30 – 11:30',
+    desc: 'Moda’nın gürültüsünden izole, yeşillikler içinde her gün 09:30 – 11:30 arası taze kahvaltı servisi ve nitelikli kahveler.',
   },
   {
     title: 'Akşamüstü & Gece Buluşmaları',
@@ -961,7 +976,26 @@ export default function App() {
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
   const [bookingConfirmed, setBookingConfirmed] = useState(false);
+  const [confirmedRoomNum, setConfirmedRoomNum] = useState('');
+  const [syncedBookings, setSyncedBookings] = useState(() => loadSyncedBookings());
   const [audioActive, setAudioActive] = useState(false);
+
+  useEffect(() => {
+    const syncHandler = () => setSyncedBookings(loadSyncedBookings());
+    window.addEventListener('storage', syncHandler);
+    window.addEventListener('modasuite:sync', syncHandler);
+    return () => {
+      window.removeEventListener('storage', syncHandler);
+      window.removeEventListener('modasuite:sync', syncHandler);
+    };
+  }, []);
+
+  const selectedAvailability = getSuiteAvailability(
+    bookingSuite.id,
+    checkInDate,
+    nights,
+    syncedBookings
+  );
 
   useEffect(() => {
     const unsubscribe = smoothProgress.on('change', (v) => {
@@ -1075,6 +1109,19 @@ export default function App() {
 
   const handleBookingSubmit = (e) => {
     e.preventDefault();
+    const { booking, updatedBookings } = createWebReservation({
+      suiteId: bookingSuite.id,
+      suiteName: bookingSuite.name,
+      checkIn: checkInDate,
+      nights,
+      guests,
+      guestName,
+      guestPhone,
+      rate: bookingSuite.price,
+      includeArkaBahce,
+    });
+    setSyncedBookings(updatedBookings);
+    setConfirmedRoomNum(booking.room);
     setBookingConfirmed(true);
   };
 
@@ -1121,8 +1168,8 @@ export default function App() {
           >
             <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-amber-300 via-orange-400 to-emerald-400 p-[1.5px] shadow-lg shadow-amber-500/25 shrink-0">
               <img
-                src="assets/brand-logo-square.jpg"
-                alt="Moda Suite Kadıköy Logo"
+                src="assets/logo-crest.jpg"
+                alt="Moda Suite Kadıköy İstanbul Logo"
                 className="w-full h-full rounded-[10px] object-cover group-hover:scale-105 transition-transform"
               />
             </div>
@@ -1826,10 +1873,13 @@ export default function App() {
                   <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white/[0.03] border border-white/5">
                     <Clock className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
                     <div>
-                      <h4 className="text-sm font-semibold text-white">Giriş & Çıkış Saatleri</h4>
+                      <h4 className="text-sm font-semibold text-white">Giriş, Çıkış &amp; Kahvaltı Saatleri</h4>
                       <p className="text-xs sm:text-sm text-stone-300 mt-1">
-                        Check-in: <strong className="text-amber-300">14:00</strong> • Check-out:{' '}
-                        <strong className="text-amber-300">12:00</strong>
+                        Check-in: <strong className="text-amber-300">12:00 (Gündüz)</strong> • Check-out:{' '}
+                        <strong className="text-amber-300">12:00 (Gündüz)</strong>
+                      </p>
+                      <p className="text-xs text-emerald-300 mt-1">
+                        Kahvaltı Servisi (Arka Bahçe): <strong>09:30 – 11:30</strong>
                       </p>
                     </div>
                   </div>
@@ -1837,20 +1887,21 @@ export default function App() {
                   <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white/[0.03] border border-white/5">
                     <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
                     <div>
-                      <h4 className="text-sm font-semibold text-white">7/24 Resepsiyon, Mail & Instagram</h4>
+                      <h4 className="text-sm font-semibold text-white">7/24 Resepsiyon, WhatsApp &amp; Instagram</h4>
                       <p className="text-xs sm:text-sm text-stone-300 mt-1 space-y-1">
                         <span className="block">
+                          Tel:{' '}
                           <a href={HOTEL_INFO.phoneHref} className="text-amber-300 hover:underline">
                             {HOTEL_INFO.phoneDisplay}
                           </a>{' '}
-                          •{' '}
+                          • WhatsApp:{' '}
                           <a
-                            href={HOTEL_INFO.instagramUrl}
+                            href={`https://wa.me/${HOTEL_INFO.whatsappNumber}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-pink-300 hover:underline"
+                            className="text-emerald-300 hover:underline"
                           >
-                            @moda.suit34
+                            {HOTEL_INFO.whatsappDisplay}
                           </a>
                         </span>
                         <span className="block text-xs text-stone-400">
@@ -1863,6 +1914,15 @@ export default function App() {
                             className="hover:text-amber-300"
                           >
                             {HOTEL_INFO.contactEmail}
+                          </a>{' '}
+                          •{' '}
+                          <a
+                            href={HOTEL_INFO.instagramUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-pink-300 hover:underline"
+                          >
+                            @moda.suit34
                           </a>
                         </span>
                       </p>
@@ -2006,9 +2066,22 @@ export default function App() {
 
                   <div className="mt-4 rounded-2xl bg-black/45 border border-white/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                      <span className="text-xs text-stone-400 block">
-                        {nights} Gece • {bookingSuite.name}
-                      </span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs text-stone-400">
+                          {nights} Gece • {bookingSuite.name}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                            selectedAvailability.isAvailable
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
+                              : 'bg-rose-500/15 text-rose-300 border-rose-400/35'
+                          }`}
+                        >
+                          {selectedAvailability.isAvailable
+                            ? `✓ ${selectedAvailability.availableCount} Oda Müsait`
+                            : '✕ Bu Tarihlerde Dolu'}
+                        </span>
+                      </div>
                       <div className="flex items-baseline gap-2 mt-1">
                         <span className="text-3xl font-bold text-amber-300">
                           ₺{(bookingSuite.price * nights).toLocaleString('tr-TR')}
@@ -2019,10 +2092,19 @@ export default function App() {
 
                     <button
                       type="button"
+                      disabled={!selectedAvailability.isAvailable}
                       onClick={() => openBookingFor(bookingSuite)}
-                      className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold text-sm shadow-lg shadow-amber-500/25 hover:scale-[1.02] transition-transform flex items-center justify-center gap-2"
+                      className={`px-6 py-3.5 rounded-xl font-bold text-sm shadow-lg transition-transform flex items-center justify-center gap-2 ${
+                        selectedAvailability.isAvailable
+                          ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 shadow-amber-500/25 hover:scale-[1.02]'
+                          : 'bg-white/10 text-stone-400 cursor-not-allowed'
+                      }`}
                     >
-                      <span>Rezervasyonu Tamamla</span>
+                      <span>
+                        {selectedAvailability.isAvailable
+                          ? 'Rezervasyonu Tamamla'
+                          : 'Tarih Seçiniz'}
+                      </span>
                       <ArrowUpRight className="w-4 h-4" />
                     </button>
                   </div>
@@ -2038,9 +2120,9 @@ export default function App() {
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-400">
           <div className="flex items-center gap-3">
             <img
-              src="assets/brand-logo-square.jpg"
+              src="assets/logo-crest.jpg"
               alt="Moda Suite"
-              className="w-8 h-8 rounded-lg object-cover border border-amber-400/40"
+              className="w-9 h-9 rounded-xl object-cover border border-amber-400/40"
             />
             <span className="font-serif text-white font-semibold tracking-widest">
               {HOTEL_INFO.name}
@@ -2081,6 +2163,12 @@ export default function App() {
               className="hover:text-amber-300"
             >
               Google Haritalar
+            </a>
+            <a
+              href="musteri-yonetim.html"
+              className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-amber-300 flex items-center gap-1"
+            >
+              <LayoutDashboard className="w-3.5 h-3.5" /> Yönetim Paneli (PMS)
             </a>
           </div>
           <p>© {new Date().getFullYear()} Moda Suite Hotel — Kadıköy, İstanbul.</p>
@@ -2328,10 +2416,11 @@ export default function App() {
                   </div>
 
                   <div className="rounded-xl bg-amber-400/10 border border-amber-400/20 p-3 text-xs text-stone-300">
-                    Giriş saati <strong className="text-amber-300">14:00</strong>, çıkış saati{' '}
-                    <strong className="text-amber-300">12:00</strong>’dir.
+                    Giriş saati <strong className="text-amber-300">12:00 (Gündüz)</strong>, çıkış saati{' '}
+                    <strong className="text-amber-300">12:00 (Gündüz)</strong> • Kahvaltı:{' '}
+                    <strong className="text-emerald-300">09:30–11:30</strong>.
                     {includeArkaBahce &&
-                      ' Arka Bahçe öncelikli akşam masası talebiniz rezervasyonunuza eklendi.'}
+                      ' Arka Bahçe öncelikli masa talebiniz rezervasyonunuza eklendi.'}
                   </div>
 
                   <div className="flex flex-col sm:flex-row gap-2.5">
@@ -2361,8 +2450,8 @@ export default function App() {
                     Talebiniz Alındı, {guestName || 'Değerli Misafirimiz'}!
                   </h3>
                   <p className="text-sm text-stone-300 leading-relaxed">
-                    <strong>{bookingSuite.name}</strong> için ({checkInDate} • {nights} Gece) ön
-                    rezervasyon kaydınız oluşturuldu. Dilerseniz hemen WhatsApp üzerinden de
+                    <strong>{bookingSuite.name}</strong> {confirmedRoomNum ? `(Oda #${confirmedRoomNum})` : ''} için ({checkInDate} • {nights} Gece) ön
+                    rezervasyon kaydınız oluşturuldu ve takvime otomatik işlendi. Dilerseniz hemen WhatsApp üzerinden de
                     mesajınızı iletebilirsiniz.
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
