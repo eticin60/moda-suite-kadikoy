@@ -2120,7 +2120,7 @@ export default function App() {
       ===================================================================== */}
       <section id="hero" className="relative h-[122vh] w-full">
         <div
-          className="sticky top-0 h-screen w-full overflow-hidden flex items-center justify-center"
+          className="sticky top-0 min-h-screen w-full overflow-hidden flex items-start justify-center pt-28 sm:pt-32 lg:pt-36 pb-8"
           style={{ perspective: 1400 }}
         >
           <motion.div
@@ -2147,22 +2147,22 @@ export default function App() {
 
           <motion.div
             style={{ y: heroTextY, z: heroTextZ }}
-            className="relative z-20 max-w-4xl mx-auto px-4 sm:px-8 text-center pt-36 sm:pt-40"
+            className="relative z-20 max-w-4xl mx-auto px-4 sm:px-8 text-center"
           >
-            <div className="rounded-3xl bg-[#091122]/22 backdrop-blur-sm border border-white/25 px-5 py-6 sm:px-10 sm:py-8 shadow-[0_18px_50px_rgba(0,0,0,0.38)]">
+            <div className="rounded-3xl bg-[#091122]/22 backdrop-blur-sm border border-white/25 px-5 py-5 sm:px-9 sm:py-6 shadow-[0_18px_50px_rgba(0,0,0,0.38)]">
             <motion.img
               src="assets/logo-badge.png"
               alt="Moda Suite Kadıköy & Boğaz Arması"
               initial={{ opacity: 0, scale: 0.85 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.7 }}
-              className="w-28 h-28 sm:w-36 sm:h-36 md:w-40 md:h-40 mx-auto mb-3 object-contain drop-shadow-[0_12px_36px_rgba(251,191,36,0.5)]"
+              className="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 mx-auto mb-2.5 object-contain drop-shadow-[0_12px_36px_rgba(251,191,36,0.5)]"
             />
             <motion.div
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/[0.1] backdrop-blur-md border border-amber-400/40 text-amber-300 text-[11px] sm:text-sm tracking-[0.18em] uppercase mb-4 shadow-xl"
+              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/[0.1] backdrop-blur-md border border-amber-400/40 text-amber-300 text-[11px] sm:text-sm tracking-[0.18em] uppercase mb-3 shadow-xl"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
               <span>{t.hero.badge}</span>
@@ -2172,7 +2172,7 @@ export default function App() {
               initial={{ opacity: 0, y: 36 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.95, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
-              className="font-serif text-4xl sm:text-6xl md:text-7xl font-bold tracking-tight text-white leading-[1.06] drop-shadow-[0_6px_24px_rgba(0,0,0,0.95)]"
+              className="font-serif text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-white leading-[1.06] drop-shadow-[0_6px_24px_rgba(0,0,0,0.95)]"
             >
               {t.hero.title1}
               <span className="block bg-gradient-to-r from-amber-300 via-orange-300 to-amber-200 bg-clip-text text-transparent mt-1 drop-shadow-[0_4px_18px_rgba(0,0,0,0.85)]">
@@ -2184,7 +2184,7 @@ export default function App() {
               initial={{ opacity: 0, y: 28 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.95, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
-              className="max-w-2xl mx-auto mt-5 text-stone-100 text-sm sm:text-lg font-normal leading-relaxed drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
+              className="max-w-2xl mx-auto mt-3.5 text-stone-100 text-sm sm:text-base font-normal leading-relaxed drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
             >
               {t.hero.subtitleBefore}{' '}
               <strong className="text-amber-300 font-semibold">{t.hero.subtitleHighlight1}</strong>{' '}
@@ -2197,7 +2197,7 @@ export default function App() {
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.9, delay: 0.38 }}
-              className="mt-7 flex flex-wrap items-center justify-center gap-3 sm:gap-4"
+              className="mt-5 flex flex-wrap items-center justify-center gap-3 sm:gap-4"
             >
               <button
                 onClick={() => scrollToSection('suitler')}
@@ -2219,7 +2219,7 @@ export default function App() {
             <motion.div
               animate={{ y: [0, 8, 0] }}
               transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-              className="mt-7 flex flex-col items-center gap-1.5 text-[11px] text-stone-300 tracking-widest uppercase"
+              className="mt-5 flex flex-col items-center gap-1.5 text-[11px] text-stone-300 tracking-widest uppercase"
             >
               <span>{t.hero.scrollHint}</span>
               <div className="w-5 h-8 rounded-full border border-white/35 flex justify-center pt-1.5">
