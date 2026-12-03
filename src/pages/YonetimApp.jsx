@@ -493,7 +493,9 @@ export default function YonetimApp() {
   const dirtyCount = rooms.filter((rm) => rm.housekeeping_status === 'dirty').length;
   const todayInCount = reservations.filter((r) => r.status !== 'cancelled' && r.check_in === todayStr).length;
   const todayOutCount = reservations.filter((r) => r.status !== 'cancelled' && r.check_out === todayStr).length;
-  const dailyIncome = ledger.filter((l) => l.entry_date === todayStr && l.entry_type === 'gelir').reduce((s, l) => s + Number(l.amount || 0), 0) + orders.filter((o) => String(o.created_at || '').slice(0, 10) === todayStr).reduce((s, o) => s + Number(o.total_amount || 0), 0);
+  const todayResPaid = reservations.filter((r) => r.status !== 'cancelled' && r.check_in === todayStr).reduce((s, r) => s + Number(r.paid_amount || 0), 0);
+  const ledgerToday = ledger.filter((l) => l.entry_date === todayStr && l.entry_type === 'gelir').reduce((s, l) => s + Number(l.amount || 0), 0);
+  const dailyIncome = Math.max(ledgerToday, todayResPaid) + orders.filter((o) => String(o.created_at || '').slice(0, 10) === todayStr).reduce((s, o) => s + Number(o.total_amount || 0), 0);
 
   const qrTargetUrl =
     qrType === 'table'
@@ -605,43 +607,47 @@ export default function YonetimApp() {
         {/* TAB 1: PMS, KPI BARI, 10 ODA MATRİSİ, 7 GÜNLÜK GANTT & REZERVASYONLAR */}
         {activeTab === 'pms' && (
           <div className="space-y-6">
-            {/* 9 Kartlı KPI Barı (Giriş Ayrı, Çıkış Ayrı) */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-2.5 text-xs">
-              <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3.5">
+            {/* 10 Kartlı KPI Barı (Giriş, Çıkış, Toplam Hareket Ayrı + Otel + Arka Bahçe) */}
+            <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2.5 text-xs">
+              <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3">
                 <div className="text-gray-400">Toplam Oda</div>
-                <div className="font-serif text-xl font-bold text-white mt-1">{rooms.length || 10} Suit</div>
+                <div className="font-serif text-lg font-bold text-white mt-1">{rooms.length || 10} Suit</div>
               </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-emerald-400/30 p-3.5">
-                <div className="text-gray-400">Doluluk Oranı</div>
-                <div className="font-serif text-xl font-bold text-emerald-400 mt-1">%{occupancyPct} ({occupiedToday}/{rooms.length || 10})</div>
+              <div className="rounded-2xl bg-[#101915]/90 border border-emerald-400/30 p-3">
+                <div className="text-gray-400">Doluluk</div>
+                <div className="font-serif text-lg font-bold text-emerald-400 mt-1">%{occupancyPct} ({occupiedToday}/{rooms.length || 10})</div>
               </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3.5">
+              <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3">
                 <div className="text-gray-400">Boş &amp; Temiz</div>
-                <div className="font-serif text-xl font-bold text-emerald-300 mt-1">{vacantCleanCount} Oda</div>
+                <div className="font-serif text-lg font-bold text-emerald-300 mt-1">{vacantCleanCount} Oda</div>
               </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3.5">
-                <div className="text-gray-400">Temizlik Bekleyen</div>
-                <div className="font-serif text-xl font-bold text-purple-300 mt-1">{dirtyCount} Oda</div>
+              <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3">
+                <div className="text-gray-400">Temizlik</div>
+                <div className="font-serif text-lg font-bold text-purple-300 mt-1">{dirtyCount} Oda</div>
               </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-amber-400/30 p-3.5">
+              <div className="rounded-2xl bg-[#101915]/90 border border-amber-400/30 p-3">
                 <div className="text-gray-400">Bugün Giriş</div>
-                <div className="font-serif text-xl font-bold text-amber-300 mt-1">{todayInCount} Oda</div>
+                <div className="font-serif text-lg font-bold text-amber-300 mt-1">{todayInCount} Giriş</div>
               </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-sky-400/30 p-3.5">
+              <div className="rounded-2xl bg-[#101915]/90 border border-sky-400/30 p-3">
                 <div className="text-gray-400">Bugün Çıkış</div>
-                <div className="font-serif text-xl font-bold text-sky-300 mt-1">{todayOutCount} Oda</div>
+                <div className="font-serif text-lg font-bold text-sky-300 mt-1">{todayOutCount} Çıkış</div>
               </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-emerald-400/30 p-3.5">
-                <div className="text-gray-400">Günlük Otel + Avlu</div>
-                <div className="font-serif text-xl font-bold text-emerald-300 mt-1">₺{dailyIncome.toLocaleString('tr-TR')}</div>
+              <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3">
+                <div className="text-gray-400">Toplam Hareket</div>
+                <div className="font-serif text-sm font-bold text-white mt-1">{todayInCount} Giriş / {todayOutCount} Çıkış</div>
               </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-amber-400/30 p-3.5">
+              <div className="rounded-2xl bg-[#101915]/90 border border-emerald-400/30 p-3">
+                <div className="text-gray-400">Günlük Otel + Arka Bahçe</div>
+                <div className="font-serif text-lg font-bold text-emerald-300 mt-1">₺{dailyIncome.toLocaleString('tr-TR')}</div>
+              </div>
+              <div className="rounded-2xl bg-[#101915]/90 border border-amber-400/30 p-3">
                 <div className="text-gray-400">1 Aralık+ Ciro</div>
-                <div className="font-serif text-xl font-bold text-amber-300 mt-1">₺{totalRevenue.toLocaleString('tr-TR')}</div>
+                <div className="font-serif text-lg font-bold text-amber-300 mt-1">₺{totalRevenue.toLocaleString('tr-TR')}</div>
               </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-rose-400/30 p-3.5">
+              <div className="rounded-2xl bg-[#101915]/90 border border-rose-400/30 p-3">
                 <div className="text-gray-400">Kalan Tahsilat</div>
-                <div className="font-serif text-xl font-bold text-rose-300 mt-1">₺{totalRemaining.toLocaleString('tr-TR')}</div>
+                <div className="font-serif text-lg font-bold text-rose-300 mt-1">₺{totalRemaining.toLocaleString('tr-TR')}</div>
               </div>
             </div>
 
