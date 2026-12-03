@@ -2172,13 +2172,13 @@ export default function App() {
               initial={{ opacity: 0, scale: 0.85 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.7 }}
-              className="w-28 h-28 sm:w-36 sm:h-36 md:w-44 md:h-44 mx-auto mb-3 object-contain drop-shadow-[0_12px_36px_rgba(251,191,36,0.5)]"
+              className="w-32 h-32 sm:w-40 sm:h-40 md:w-52 md:h-52 mx-auto mb-1 object-contain drop-shadow-[0_12px_36px_rgba(251,191,36,0.5)]"
             />
             <motion.div
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/[0.1] backdrop-blur-md border border-amber-400/40 text-amber-300 text-[11px] sm:text-sm tracking-[0.18em] uppercase mb-3 shadow-xl"
+              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/[0.1] backdrop-blur-md border border-amber-400/40 text-amber-300 text-[11px] sm:text-sm tracking-[0.18em] uppercase mb-2 shadow-xl"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
               <span>{t.hero.badge}</span>
