@@ -562,14 +562,15 @@ export default function YonetimApp() {
 
         <nav className="max-w-7xl mx-auto flex gap-1.5 overflow-x-auto no-scrollbar pt-3">
           {[
-            { id: 'pms', label: '🏨 Oda 1–10 PMS & Gantt', roles: ['patron', 'reception'] },
-            { id: 'kbs', label: '🪪 Misafirler & Emniyet KBS', roles: ['patron', 'reception'] },
-            { id: 'kds', label: '👨‍🍳 Arka Bahçe KDS & Stok', roles: ['patron', 'kitchen'] },
-            { id: 'hk', label: '🧹 Housekeeping & Kasa', roles: ['patron', 'housekeeping'] },
+            { id: 'pms', label: '🏨 PMS & Doluluk', roles: ['patron', 'reception'] },
+            { id: 'kbs', label: '🪪 Emniyet KBS', roles: ['patron', 'reception'] },
+            { id: 'kds', label: '👨‍🍳 Mutfak KDS & Stok', roles: ['patron', 'kitchen'] },
+            { id: 'hk', label: '🧹 Oda Kalite Kontrol & Kasa', roles: ['patron', 'housekeeping'] },
             { id: 'import', label: '📥 Akıllı Aktarım & WhatsApp', roles: ['patron'] },
-            { id: 'marketing', label: '📣 QR Stüdyo, iCal & TV', roles: ['patron'] },
-            { id: 'cameras', label: '📹 Kameralar (192.168.1.31)', roles: ['patron'] },
-            { id: 'staff', label: '👥 Çalışanlar & Departman Linkleri', roles: ['patron'] },
+            { id: 'marketing', label: '📣 QR Stüdyo, iCal & Insta', roles: ['patron'] },
+            { id: 'coworking', label: '💻 Coworking & Yönetici Özeti', roles: ['patron'] },
+            { id: 'cameras', label: '👑 Patron Komuta & Kameralar', roles: ['patron'] },
+            { id: 'staff', label: '👥 Çalışanlar & Loglar', roles: ['patron'] },
           ]
             .filter((t) => !expectedStaffRole || t.roles.includes(expectedStaffRole))
             .map((t) => (
@@ -1174,17 +1175,70 @@ export default function YonetimApp() {
           </div>
         )}
 
-        {/* TAB 7: GÜVENLİK KAMERALARI (192.168.1.31) */}
+        {/* TAB 7: COWORKING, OTEL UPSELL & YÖNETİCİ ÖZETİ (MODÜL 9) */}
+        {activeTab === 'coworking' && (
+          <div className="grid md:grid-cols-3 gap-4 text-xs">
+            <div className="rounded-3xl bg-gradient-to-br from-[#16201b] to-[#0e1512] border border-amber-400/35 p-6 space-y-2">
+              <div className="text-gray-400">1 Aralık+ Toplam Ciro (Otel + Kasa)</div>
+              <div className="font-serif text-3xl font-bold text-white">₺{totalRevenue.toLocaleString('tr-TR')}</div>
+              <div className="text-emerald-400">Kasa Hareketi: {ledger.length} kayıt • Kalan: ₺{totalRemaining.toLocaleString('tr-TR')}</div>
+            </div>
+            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-6 space-y-3">
+              <div className="flex justify-between items-center">
+                <span className="font-bold text-emerald-400">💻 Günlük Avlu Coworking Pass</span>
+                <span className="font-bold text-white text-sm">₺350 / Gün</span>
+              </div>
+              <p className="text-gray-300">09:00–17:30 arası prizli pergola masa, 500 Mbps fiber Wi-Fi ve sınırsız 3. nesil filtre kahve.</p>
+              <button
+                type="button"
+                onClick={async () => {
+                  await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', payment_method: 'POS', amount: 350, description: 'Günlük Avlu Coworking Pass' });
+                  await recordStaffAction('COWORKING_PASS', 'KASA', '₺350 Coworking Pass');
+                  setStatusMsg('₺350 Coworking Pass kasa defterine işlendi.');
+                  loadAll();
+                }}
+                className="w-full py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/30 font-bold"
+              >
+                + Adisyona / Kasaya Coworking Pass Ekle
+              </button>
+            </div>
+            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-6 space-y-3">
+              <div className="flex justify-between items-center">
+                <span className="font-bold text-amber-300">🥂 Otel Misafiri VIP Upsell</span>
+                <span className="font-bold text-white text-sm">₺950</span>
+              </div>
+              <p className="text-gray-300">Late Check-out (14:00) + İki Kişilik Arka Bahçe Ege Serpme Kahvaltı paketi.</p>
+              <button
+                type="button"
+                onClick={async () => {
+                  await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', payment_method: 'Nakit', amount: 950, description: 'Otel Misafiri VIP Upsell (Late Check-out + Kahvaltı)' });
+                  await recordStaffAction('VIP_UPSELL', 'KASA', '₺950 VIP Upsell');
+                  setStatusMsg('₺950 VIP Upsell kasa defterine işlendi.');
+                  loadAll();
+                }}
+                className="w-full py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 font-bold"
+              >
+                + Oda / Kasa Hesabına Upsell Ekle
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 8: PATRON KOMUTA MERKEZİ & CANLI IP KAMERALAR (MODÜL 10) */}
         {activeTab === 'cameras' && (
-          <div className="space-y-4">
-            <div className="rounded-2xl bg-[#101915]/85 border border-white/10 p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="space-y-6">
+            <div className="rounded-3xl bg-gradient-to-br from-[#16201b] to-[#0e1512] border border-amber-400/35 p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
               <div>
-                <h2 className="font-serif text-lg font-bold text-white">Ağ Güvenlik Kameraları (192.168.1.31 — Xiongmai/XMEye)</h2>
-                <p className="text-gray-400">NVR RTSP girişi yerel <code className="text-amber-300">scripts/go2rtc.yaml</code> köprüsünde saklanır; tarayıcıda şifre sormaz.</p>
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
+                  <h2 className="font-serif text-xl font-bold text-white">👑 Patron Komuta Merkezi &amp; Canlı IP Kameralar (192.168.1.31)</h2>
+                </div>
+                <p className="text-gray-300 mt-1">Tüm kameralar, izole departman bağlantıları ve canlı sistem &amp; otomasyon günlüğü tek ekranda.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <input placeholder="Dış Ağ / Mobil Tünel URL" value={camBridgeBase} onChange={(e) => { setCamBridgeBase(e.target.value); localStorage.setItem('ms_cam_bridge', e.target.value); }} className="rounded-full bg-black/50 border border-white/15 px-3 py-1.5 text-white w-56" />
                 <button type="button" onClick={() => setCamNonce((n) => n + 1)} className="px-3 py-1.5 rounded-full bg-amber-400 text-black font-bold flex items-center gap-1"><RefreshCw className="w-3.5 h-3.5" /> Yeniden Bağlan</button>
+                <button type="button" onClick={loadAll} className="px-3 py-1.5 rounded-full bg-emerald-500 text-black font-bold">⚡ Canlı Sistemi Test Et</button>
               </div>
             </div>
             <div className="grid md:grid-cols-2 gap-4">
@@ -1203,6 +1257,39 @@ export default function YonetimApp() {
                   </div>
                 );
               })}
+            </div>
+            <div className="grid lg:grid-cols-2 gap-6 text-xs">
+              <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-2.5">
+                <h3 className="font-serif text-lg font-bold text-white">🔗 Departmanlara Özel İzole Bağlantılar</h3>
+                {[
+                  { label: '🏨 Resepsiyon Linki', url: 'https://www.modasuitehotel.com/yonetim.html?portal=resepsiyon' },
+                  { label: '👨‍🍳 Mutfak KDS Linki', url: 'https://www.modasuitehotel.com/yonetim.html?portal=mutfak' },
+                  { label: '🧹 Hizmetli Linki', url: 'https://www.modasuitehotel.com/yonetim.html?portal=hizmetli' },
+                  { label: '🌿 Müşteri Portalı', url: 'https://www.modasuitehotel.com/musteri.html' },
+                ].map((dl) => (
+                  <div key={dl.url} className="rounded-xl bg-black/40 border border-white/10 p-2.5 flex items-center justify-between gap-2">
+                    <span className="font-bold text-amber-300">{dl.label}</span>
+                    <button type="button" onClick={() => { navigator.clipboard?.writeText(dl.url); setStatusMsg(`${dl.label} kopyalandı.`); }} className="px-2.5 py-1 rounded bg-white/10 text-white">Kopyala</button>
+                  </div>
+                ))}
+              </div>
+              <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-2.5">
+                <h3 className="font-serif text-lg font-bold text-white">📡 Canlı Sistem &amp; Otomasyon Günlüğü</h3>
+                <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                  {staffLogs.slice(0, 8).map((lg) => (
+                    <div key={lg.id} className="rounded-lg bg-black/40 p-2 flex justify-between gap-2">
+                      <span className="truncate"><strong className="text-amber-300">{lg.staff_code}</strong> • {lg.action_type}: {lg.details}</span>
+                      <span className="text-gray-400 shrink-0">{new Date(lg.created_at).toLocaleTimeString('tr-TR')}</span>
+                    </div>
+                  ))}
+                  {autoLogs.slice(0, 5).map((al) => (
+                    <div key={al.id} className="rounded-lg bg-black/40 p-2 flex justify-between gap-2">
+                      <span className="truncate text-emerald-300">{al.source}: {al.message}</span>
+                      <span className="text-gray-400">{al.status}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         )}
