@@ -1878,13 +1878,6 @@ export default function App() {
       </div>
       <div className="fixed inset-0 pointer-events-none z-0 bg-gradient-to-b from-[#0b1324]/45 via-[#0e172e]/35 to-[#080e1c]/65" />
 
-      {/* GERÇEK 3D WEBGL UZAYSAL FOTOĞRAF PORTALLARI & Z-EKSENİ KAMERA UÇUŞU */}
-      <SpatialWebGLWorld
-        scrollProgress={smoothProgress}
-        mediaMap={INITIAL_MEDIA}
-        customImages={customImages}
-      />
-
       {/* Gece & Arka Bahçe Geçişinde Ortaya Çıkan Zümrüt & Altın Işık Halesi */}
       <motion.div
         style={{ opacity: nightGlowOpacity }}
