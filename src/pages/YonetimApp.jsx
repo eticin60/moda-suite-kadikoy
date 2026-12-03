@@ -892,6 +892,8 @@ export default function YonetimApp() {
                     ? rm.housekeeping_status === 'dirty'
                       ? '🧹 Temizlik Bekliyor'
                       : '🟢 Müsait'
+                    : activeRes.status === 'blocked'
+                    ? '🔒 Satışa Kapalı'
                     : activeRes.status === 'checked_in'
                     ? '🔴 İçeride'
                     : '🔔 Giriş Bekliyor';
@@ -1940,34 +1942,60 @@ export default function YonetimApp() {
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-emerald-300 font-mono">{activeRes.reservation_code}</span>
                         <span className="px-2 py-0.5 rounded bg-white/10 text-amber-200 font-semibold uppercase">{activeRes.channel === 'phone' ? 'Rezervasyon Hattı' : activeRes.channel}</span>
-                        <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-semibold">{activeRes.status === 'checked_in' ? 'Giriş Yapıldı' : activeRes.status === 'checked_out' ? 'Çıkış Yapıldı' : 'Onaylı'}</span>
+                        <span className={`px-2 py-0.5 rounded font-semibold ${activeRes.status === 'blocked' ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}`}>
+                          {activeRes.status === 'blocked' ? '🔒 Satışa Kapalı (Blokaj)' : activeRes.status === 'checked_in' ? 'Giriş Yapıldı' : activeRes.status === 'checked_out' ? 'Çıkış Yapıldı' : 'Onaylı'}
+                        </span>
                       </div>
                       <span className="text-amber-300 font-bold">{activeRes.check_in} → {activeRes.check_out} ({nights} Gece • {activeRes.guest_count} Kişi)</span>
                     </div>
                     {activeRes.notes && <div className="text-gray-300 bg-white/[0.03] rounded-lg px-3 py-2">{activeRes.raw_excel_text || activeRes.notes}</div>}
 
                     <div className="flex flex-wrap gap-2">
-                      {activeRes.status !== 'checked_in' && (
-                        <button type="button" onClick={() => updateReservationStatus(activeRes, 'checked_in')} className="px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-bold">✅ Check-in Yap</button>
+                      {activeRes.status === 'blocked' ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await supabase.from('reservations').update({ status: 'cancelled' }).eq('id', activeRes.id);
+                            await recordStaffAction('BLOKAJ_KALDIR', activeRes.reservation_code, `Oda ${rm?.room_number} satışa açıldı`);
+                            setStatusMsg(`Oda ${rm?.room_number} blokajı kaldırıldı ve tekrar satışa açıldı!`);
+                            loadAll();
+                          }}
+                          className="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold shadow"
+                        >
+                          🔓 Blokajı Kaldır &amp; Satışa Aç
+                        </button>
+                      ) : (
+                        <>
+                          {activeRes.status !== 'checked_in' && (
+                            <button type="button" onClick={() => updateReservationStatus(activeRes, 'checked_in')} className="px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-bold">✅ Check-in Yap</button>
+                          )}
+                          {activeRes.status !== 'checked_out' && (
+                            <button type="button" onClick={() => updateReservationStatus(activeRes, 'checked_out')} className="px-3 py-1.5 rounded-lg bg-orange-400 text-black font-bold">🚪 Check-out Yap</button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setRoomPriceEdit({ open: !roomPriceEdit.open, total: String(activeRes.guest_paid_total || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '' })}
+                            className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white font-semibold"
+                          >
+                            ✏️ Fiyat / Döviz / Not Düzenle
+                          </button>
+                          <a
+                            href={`https://wa.me/${(activeRes.reservation_guests?.[0]?.phone || '905350209063').replace(/\D/g, '')}?text=${encodeURIComponent(`Moda Suite Hotel (Oda ${rm?.room_number}) — Rezervasyon: ${activeRes.reservation_code}. Online check-in & oda menüsü: https://www.modasuitehotel.com/musteri.html?oda=${rm?.room_number}`)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 font-semibold"
+                          >
+                            💬 WhatsApp Link Gönder
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => updateReservationStatus(activeRes, 'cancelled')}
+                            className="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/35 text-rose-200 font-semibold"
+                          >
+                            ❌ İptal Et
+                          </button>
+                        </>
                       )}
-                      {activeRes.status !== 'checked_out' && (
-                        <button type="button" onClick={() => updateReservationStatus(activeRes, 'checked_out')} className="px-3 py-1.5 rounded-lg bg-orange-400 text-black font-bold">🚪 Check-out Yap</button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setRoomPriceEdit({ open: !roomPriceEdit.open, total: String(activeRes.guest_paid_total || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '' })}
-                        className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white font-semibold"
-                      >
-                        ✏️ Fiyat / Döviz / Not Düzenle
-                      </button>
-                      <a
-                        href={`https://wa.me/${(activeRes.reservation_guests?.[0]?.phone || '905350209063').replace(/\D/g, '')}?text=${encodeURIComponent(`Moda Suite Hotel (Oda ${rm?.room_number}) — Rezervasyon: ${activeRes.reservation_code}. Online check-in & oda menüsü: https://www.modasuitehotel.com/musteri.html?oda=${rm?.room_number}`)}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 font-semibold"
-                      >
-                        💬 WhatsApp Link Gönder
-                      </a>
                     </div>
 
                     {roomPriceEdit.open && (
@@ -2754,17 +2782,46 @@ export default function YonetimApp() {
             <div className="grid sm:grid-cols-4 gap-2.5">
               <label className="sm:col-span-2 space-y-1">
                 <span className="text-gray-400">Oda Seçimi</span>
-                <select value={newRes.room_id} onChange={(e) => setNewRes({ ...newRes, room_id: Number(e.target.value) })} className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
+                <select
+                  value={newRes.room_id}
+                  onChange={(e) => {
+                    const rid = Number(e.target.value);
+                    const selRoom = rooms.find((x) => x.id === rid);
+                    const nights = Math.max(1, Math.round((new Date(newRes.check_out) - new Date(newRes.check_in)) / 86400000) || 1);
+                    setNewRes({ ...newRes, room_id: rid, guest_paid_total: selRoom ? Number(selRoom.weekday_price) * nights : newRes.guest_paid_total });
+                  }}
+                  className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white"
+                >
                   {rooms.map((r) => <option key={r.id} value={r.id}>{r.name} (₺{r.weekday_price}/gece)</option>)}
                 </select>
               </label>
               <label className="space-y-1">
                 <span className="text-gray-400">Giriş Tarihi</span>
-                <input type="date" value={newRes.check_in} onChange={(e) => setNewRes({ ...newRes, check_in: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                <input
+                  type="date"
+                  value={newRes.check_in}
+                  onChange={(e) => {
+                    const ci = e.target.value;
+                    const selRoom = rooms.find((x) => x.id === Number(newRes.room_id));
+                    const nights = Math.max(1, Math.round((new Date(newRes.check_out) - new Date(ci)) / 86400000) || 1);
+                    setNewRes({ ...newRes, check_in: ci, guest_paid_total: selRoom ? Number(selRoom.weekday_price) * nights : newRes.guest_paid_total });
+                  }}
+                  className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white"
+                />
               </label>
               <label className="space-y-1">
                 <span className="text-gray-400">Çıkış Tarihi</span>
-                <input type="date" value={newRes.check_out} onChange={(e) => setNewRes({ ...newRes, check_out: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                <input
+                  type="date"
+                  value={newRes.check_out}
+                  onChange={(e) => {
+                    const co = e.target.value;
+                    const selRoom = rooms.find((x) => x.id === Number(newRes.room_id));
+                    const nights = Math.max(1, Math.round((new Date(co) - new Date(newRes.check_in)) / 86400000) || 1);
+                    setNewRes({ ...newRes, check_out: co, guest_paid_total: selRoom ? Number(selRoom.weekday_price) * nights : newRes.guest_paid_total });
+                  }}
+                  className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white"
+                />
               </label>
             </div>
 
