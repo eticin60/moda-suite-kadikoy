@@ -662,8 +662,9 @@ export default function YonetimApp() {
   const isResActiveNow = (r) => {
     if (!r || r.status === 'cancelled' || r.status === 'checked_out') return false;
     if (r.check_in <= todayStr && r.check_out > todayStr) return true;
-    // Çıkış günü sabah 11:00'e kadar (ve henüz Check-out yapılmamışsa) oda hâlâ doludur
-    if (r.check_out === todayStr && !isCheckoutPastCutoff) return true;
+    // Çıkış günü sabah 11:00'e kadar (veya hâlâ checked_in ise çıkış yapılana kadar) oda doludur
+    if (r.check_out === todayStr && (!isCheckoutPastCutoff || r.status === 'checked_in')) return true;
+    if (r.check_out < todayStr && r.status === 'checked_in') return true;
     return false;
   };
   const ganttDays = Array.from({ length: 7 }, (_, i) => toLocalDateStr(new Date(nowObj.getTime() + i * 86400000)));
@@ -814,6 +815,75 @@ export default function YonetimApp() {
         {/* TAB 1: PMS, KPI BARI, 10 ODA MATRİSİ, 7 GÜNLÜK GANTT & REZERVASYONLAR */}
         {activeTab === 'pms' && (
           <div className="space-y-6">
+            {/* 🔔 Canlı Çıkış Saati & "Müşteri Çıktı mı?" Hatırlatma Merkezi */}
+            {(() => {
+              const dueCheckouts = reservations.filter(
+                (r) => r.status !== 'cancelled' && r.status !== 'checked_out' && r.status !== 'blocked' && (r.check_out === todayStr || (r.check_out < todayStr && r.status === 'checked_in'))
+              );
+              if (dueCheckouts.length === 0) return null;
+              return (
+                <div className="rounded-2xl bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-rose-500/15 border border-amber-400/40 p-3.5 space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-amber-300 flex items-center gap-1.5">
+                      🔔 Çıkış Saati (11:00) &amp; Müşteri Kontrol Hatırlatması ({dueCheckouts.length} Oda)
+                    </span>
+                    <span className="text-[11px] text-gray-300">
+                      {isCheckoutPastCutoff ? '⏰ Saat 11:00 geçti — çıkış yapmayanları uzatın veya Check-out verin' : '⏳ Çıkış saati 11:00 — çıkışa kadar oda dolu görünür'}
+                    </span>
+                  </div>
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {dueCheckouts.map((r) => {
+                      const gName = r.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
+                      const isOverdue = r.check_out < todayStr || isCheckoutPastCutoff;
+                      return (
+                        <div key={r.id} className={`rounded-xl bg-black/50 border p-2.5 flex flex-col justify-between gap-2 ${isOverdue ? 'border-rose-400/45' : 'border-amber-400/30'}`}>
+                          <div>
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="font-bold text-white">Oda {r.rooms?.room_number || r.room_id}</span>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${isOverdue ? 'bg-rose-500/25 text-rose-200' : 'bg-amber-400/20 text-amber-200'}`}>
+                                {r.check_out < todayStr ? '🚨 Süre Doldu' : isCheckoutPastCutoff ? '⏰ 11:00 Geçti — Çıktı mı?' : '🚪 Bugün 11:00 Çıkış'}
+                              </span>
+                            </div>
+                            <div className="text-gray-200 truncate mt-0.5">{gName}</div>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => updateReservationStatus(r, 'checked_out')}
+                              className="flex-1 py-1 px-2 rounded-lg bg-orange-400 hover:bg-orange-300 text-black font-bold text-[11px]"
+                            >
+                              🚪 Çıktı (Check-out)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const nextCo = toLocalDateStr(new Date(new Date(`${r.check_out}T12:00:00`).getTime() + 86400000));
+                                const { error } = await supabase.from('reservations').update({ check_out: nextCo }).eq('id', r.id);
+                                if (error) { setStatusMsg(`Uzatma hatası (ertesi gün dolu olabilir): ${error.message}`); return; }
+                                await recordStaffAction('REZERVASYON_UZAT', r.reservation_code, `Yeni çıkış: ${nextCo}`);
+                                setStatusMsg(`Oda ${r.rooms?.room_number || r.room_id} 1 gece uzatıldı (${nextCo}).`);
+                                await loadAll();
+                              }}
+                              className="py-1 px-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/35 text-emerald-200 font-bold text-[11px]"
+                            >
+                              +1 Gece Uzat
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { setFocusedResId(r.id); setSelectedRoomModal(r.room_id); }}
+                              className="py-1 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px]"
+                            >
+                              Detay
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* 10 Kartlı KPI Barı (2 x 5 Düzenli Kart Yerleşimi — Tıklanabilir Detaylı Cam Efekt) */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
               <button
