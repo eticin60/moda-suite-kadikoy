@@ -488,6 +488,12 @@ export default function YonetimApp() {
   const totalRevenue = reservations.reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
   const totalRemaining = reservations.reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
   const occupiedToday = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr)).length;
+  const occupancyPct = Math.round((occupiedToday / (rooms.length || 10)) * 100);
+  const vacantCleanCount = rooms.filter((rm) => rm.housekeeping_status === 'clean' && !reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr)).length;
+  const dirtyCount = rooms.filter((rm) => rm.housekeeping_status === 'dirty').length;
+  const todayInCount = reservations.filter((r) => r.status !== 'cancelled' && r.check_in === todayStr).length;
+  const todayOutCount = reservations.filter((r) => r.status !== 'cancelled' && r.check_out === todayStr).length;
+  const dailyIncome = ledger.filter((l) => l.entry_date === todayStr && l.entry_type === 'gelir').reduce((s, l) => s + Number(l.amount || 0), 0) + orders.filter((o) => String(o.created_at || '').slice(0, 10) === todayStr).reduce((s, o) => s + Number(o.total_amount || 0), 0);
 
   const qrTargetUrl =
     qrType === 'table'
@@ -599,31 +605,39 @@ export default function YonetimApp() {
         {/* TAB 1: PMS, KPI BARI, 10 ODA MATRİSİ, 7 GÜNLÜK GANTT & REZERVASYONLAR */}
         {activeTab === 'pms' && (
           <div className="space-y-6">
-            {/* 6 Kartlı KPI Barı (Mobil + Masaüstü) */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+            {/* 6 Kartlı KPI Barı + 1 Aralık+ Ciro Özeti (Mobil + Masaüstü) */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 text-xs">
               <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3.5">
-                <div className="text-gray-400">Bugünkü Doluluk</div>
-                <div className="font-serif text-xl sm:text-2xl font-bold text-emerald-400 mt-1">{occupiedToday} / {rooms.length || 10}</div>
+                <div className="text-gray-400">Toplam Oda</div>
+                <div className="font-serif text-xl font-bold text-white mt-1">{rooms.length || 10} Suit</div>
+              </div>
+              <div className="rounded-2xl bg-[#101915]/90 border border-emerald-400/30 p-3.5">
+                <div className="text-gray-400">Doluluk Oranı</div>
+                <div className="font-serif text-xl font-bold text-emerald-400 mt-1">%{occupancyPct} ({occupiedToday}/{rooms.length || 10})</div>
               </div>
               <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3.5">
-                <div className="text-gray-400">Bugün Giriş</div>
-                <div className="font-serif text-xl sm:text-2xl font-bold text-amber-300 mt-1">{reservations.filter((r) => r.status !== 'cancelled' && r.check_in === todayStr).length}</div>
+                <div className="text-gray-400">Boş &amp; Temiz</div>
+                <div className="font-serif text-xl font-bold text-emerald-300 mt-1">{vacantCleanCount} Oda</div>
               </div>
               <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3.5">
-                <div className="text-gray-400">Bugün Çıkış</div>
-                <div className="font-serif text-xl sm:text-2xl font-bold text-sky-300 mt-1">{reservations.filter((r) => r.status !== 'cancelled' && r.check_out === todayStr).length}</div>
+                <div className="text-gray-400">Temizlik Bekleyen</div>
+                <div className="font-serif text-xl font-bold text-purple-300 mt-1">{dirtyCount} Oda</div>
               </div>
               <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3.5">
-                <div className="text-gray-400">{viewScope === 'from_dec1' ? '1 Aralık+ Rez.' : `${filterYear}/${String(filterMonth).padStart(2, '0')} Rez.`}</div>
-                <div className="font-serif text-xl sm:text-2xl font-bold text-white mt-1">{reservations.length}</div>
+                <div className="text-gray-400">Bugün Giriş/Çıkış</div>
+                <div className="font-serif text-xl font-bold text-amber-300 mt-1">{todayInCount + todayOutCount} Hareket</div>
+              </div>
+              <div className="rounded-2xl bg-[#101915]/90 border border-emerald-400/30 p-3.5">
+                <div className="text-gray-400">Günlük Otel + Avlu</div>
+                <div className="font-serif text-xl font-bold text-emerald-300 mt-1">₺{dailyIncome.toLocaleString('tr-TR')}</div>
               </div>
               <div className="rounded-2xl bg-[#101915]/90 border border-amber-400/30 p-3.5">
                 <div className="text-gray-400">1 Aralık+ Ciro</div>
-                <div className="font-serif text-xl sm:text-2xl font-bold text-amber-300 mt-1">₺{totalRevenue.toLocaleString('tr-TR')}</div>
+                <div className="font-serif text-xl font-bold text-amber-300 mt-1">₺{totalRevenue.toLocaleString('tr-TR')}</div>
               </div>
               <div className="rounded-2xl bg-[#101915]/90 border border-rose-400/30 p-3.5">
                 <div className="text-gray-400">Kalan Tahsilat</div>
-                <div className="font-serif text-xl sm:text-2xl font-bold text-rose-300 mt-1">₺{totalRemaining.toLocaleString('tr-TR')}</div>
+                <div className="font-serif text-xl font-bold text-rose-300 mt-1">₺{totalRemaining.toLocaleString('tr-TR')}</div>
               </div>
             </div>
 
