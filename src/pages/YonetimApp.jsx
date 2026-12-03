@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { scanIdDocument, scanIdDocuments } from '../lib/idScanner';
+import { downloadCsv, printHtmlReport } from '../lib/exportUtils';
 
 function parseWhatsAppQuickNote(text, rooms) {
   const roomMatch = text.match(/(?:oda\s*#?|room\s*)(\d{1,2})/i) || text.match(/\b([2-9]|10)\s*(?:nolu|numara|numaralı)/i);
@@ -1158,7 +1159,58 @@ export default function YonetimApp() {
                 <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
                   <span>📅</span> 7 Günlük Moda Suites Doluluk &amp; Blokaj Çizelgesi
                 </h2>
-                <span className="text-xs text-gray-400">Oda detayına tıklayarak Check-in / Check-out yapabilirsiniz</span>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-gray-400 hidden sm:inline">Oda detayına tıklayarak Check-in / Check-out yapabilirsiniz</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const headers = ['Oda Adı', 'Bugünkü Misafir', ...ganttDays];
+                      const rows = rooms.map((rm) => {
+                        const todayRes = reservations.find((r) => r.room_id === rm.id && isResActiveNow(r));
+                        const whoToday = todayRes ? (guests.filter((g) => g.reservation_id === todayRes.id).map((g) => g.full_name).join(' & ') || todayRes.raw_excel_text || todayRes.notes || todayRes.reservation_code) : 'Müsait';
+                        const cells = ganttDays.map((d) => {
+                          const stay = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= d && r.check_out > d);
+                          const out = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_out === d);
+                          if (stay) {
+                            const gN = guests.filter((g) => g.reservation_id === stay.id).map((g) => g.full_name).join(' & ') || stay.raw_excel_text || stay.channel;
+                            return `${stay.status === 'blocked' ? 'Blokaj' : (stay.status === 'checked_in' || stay.check_in <= todayStr) ? 'Dolu' : 'Rezerve'} (${gN})`;
+                          }
+                          if (out) return `Çıkış (11:00)`;
+                          return d === todayStr && rm.housekeeping_status === 'dirty' ? 'Temizlik' : 'Boş';
+                        });
+                        return [rm.name || `Oda ${rm.room_number}`, whoToday, ...cells];
+                      });
+                      downloadCsv(`modasuite-7gunluk-doluluk-${todayStr}.csv`, headers, rows);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/35 text-emerald-200 font-bold"
+                  >
+                    📊 Excel (CSV)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const ths = ganttDays.map((d) => `<th>${d.slice(5)}</th>`).join('');
+                      const trs = rooms.map((rm) => {
+                        const tds = ganttDays.map((d) => {
+                          const stay = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= d && r.check_out > d);
+                          const out = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_out === d);
+                          if (stay) {
+                            const gN = guests.filter((g) => g.reservation_id === stay.id).map((g) => g.full_name).join(' & ') || stay.raw_excel_text || stay.channel;
+                            const lbl = stay.status === 'blocked' ? 'Blokaj' : (stay.status === 'checked_in' || stay.check_in <= todayStr) ? 'Dolu' : 'Rezerve';
+                            return `<td><strong>${lbl}</strong><br/><small>${gN}</small></td>`;
+                          }
+                          if (out) return `<td><strong>Çıkış</strong><br/><small>11:00</small></td>`;
+                          return `<td style="color:#888">${d === todayStr && rm.housekeeping_status === 'dirty' ? 'Temizlik' : 'Boş'}</td>`;
+                        }).join('');
+                        return `<tr><td><strong>${rm.name || `Oda ${rm.room_number}`}</strong></td>${tds}</tr>`;
+                      }).join('');
+                      printHtmlReport('7 Günlük Moda Suites Doluluk & Blokaj Çizelgesi', `${todayStr} İtibarıyla`, `<table><thead><tr><th>Oda</th>${ths}</tr></thead><tbody>${trs}</tbody></table>`);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/35 text-amber-200 font-bold"
+                  >
+                    🖨️ Yazdır / PDF
+                  </button>
+                </div>
               </div>
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
@@ -1284,6 +1336,23 @@ export default function YonetimApp() {
                     </span>
                   </h2>
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => downloadCsv(`modasuite-rezervasyonlar-${todayStr}.csv`, ['Oda', 'Kod', 'Giriş', 'Çıkış', 'Kanal', 'Durum', 'Toplam', 'Alınan', 'Kalan', 'Misafir / Not'], filteredReservations.map((r) => [r.rooms?.name || `Oda ${r.rooms?.room_number}`, r.reservation_code, r.check_in, r.check_out, r.channel, r.status, `${currencySymbol(r.currency)}${r.guest_paid_total}`, `${currencySymbol(r.currency)}${r.paid_amount}`, `${currencySymbol(r.currency)}${r.remaining_balance}`, r.raw_excel_text || r.notes || '']))}
+                      className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 font-bold"
+                    >
+                      📊 Excel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const trs = filteredReservations.map((r) => `<tr><td>${r.rooms?.name || `Oda ${r.rooms?.room_number}`}</td><td>${r.check_in} → ${r.check_out}</td><td>${(r.channel || '').toUpperCase()}</td><td>${currencySymbol(r.currency)}${r.guest_paid_total}</td><td>${currencySymbol(r.currency)}${r.remaining_balance}</td><td>${r.raw_excel_text || r.notes || r.reservation_code}</td></tr>`).join('');
+                        printHtmlReport('Moda Suites Rezervasyon Listesi', `${filteredReservations.length} Kayıt`, `<table><thead><tr><th>Oda</th><th>Tarih</th><th>Kanal</th><th>Toplam</th><th>Kalan</th><th>Misafir / Not</th></tr></thead><tbody>${trs}</tbody></table>`);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-amber-400/20 border border-amber-400/35 text-amber-200 font-bold"
+                    >
+                      🖨️ PDF / JPG
+                    </button>
                     <button
                       type="button"
                       onClick={() => setViewScope(viewScope === 'from_dec1' ? 'month' : 'from_dec1')}
@@ -1653,6 +1722,23 @@ export default function YonetimApp() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2"><Wallet className="w-5 h-5 text-amber-400" /> Kasa Gelir / Gider / Kâr Defteri (₺ TL • € EUR • $ USD)</h2>
                 <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => downloadCsv(`modasuite-kasa-${todayStr}.csv`, ['Tarih', 'Tip', 'Para Birimi', 'Yöntem', 'Tutar', 'Açıklama'], ledger.map((l) => [l.entry_date, l.entry_type, parseLedgerCurrency(l), l.payment_method, l.amount, l.description]))}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 font-bold"
+                  >
+                    📊 Kasa Excel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const trs = ledger.map((l) => `<tr><td>${l.entry_date}</td><td>${l.entry_type.toUpperCase()}</td><td>${l.payment_method}</td><td>${l.description || ''}</td><td><strong>${l.entry_type === 'gelir' ? '+' : '-'}${currencySymbol(parseLedgerCurrency(l))}${l.amount}</strong></td></tr>`).join('');
+                      printHtmlReport('Kasa Gelir / Gider / Kâr Raporu', `${ledger.length} Hareket`, `<table><thead><tr><th>Tarih</th><th>Tip</th><th>Yöntem</th><th>Açıklama</th><th>Tutar</th></tr></thead><tbody>${trs}</tbody></table>`);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-400/35 text-amber-200 font-bold"
+                  >
+                    🖨️ Kasa PDF
+                  </button>
                   <span className="text-gray-400">Kurlar:</span>
                   <label className="flex items-center gap-1 bg-black/40 border border-white/10 rounded-lg px-2 py-1">
                     <span className="text-amber-300 font-bold">1 € =</span>
@@ -2402,6 +2488,56 @@ export default function YonetimApp() {
                             className="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/35 text-sky-200 font-semibold"
                           >
                             📥 Oda KBS Excel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const rGuests = activeRes.reservation_guests || [];
+                              const headers = ['Oda', 'Rezervasyon Kodu', 'Giriş', 'Çıkış', 'Kanal', 'Toplam', 'Alınan', 'Kalan', 'Ad Soyad', 'Belge Tipi', 'TC/Pasaport No', 'Uyruk', 'Doğum Tarihi', 'Telefon', 'Plaka'];
+                              const rows = (rGuests.length > 0 ? rGuests : [{}]).map((g) => [
+                                rm?.name || `Oda ${rm?.room_number}`,
+                                activeRes.reservation_code,
+                                activeRes.check_in,
+                                activeRes.check_out,
+                                activeRes.channel,
+                                `${sym}${activeRes.guest_paid_total}`,
+                                `${sym}${activeRes.paid_amount}`,
+                                `${sym}${activeRes.remaining_balance}`,
+                                g.full_name || activeRes.raw_excel_text || '—',
+                                g.id_type || '—',
+                                g.id_number || '—',
+                                g.nationality || '—',
+                                g.birth_date || '—',
+                                g.phone || '—',
+                                g.vehicle_plate || '—',
+                              ]);
+                              downloadCsv(`oda-${rm?.room_number}-detay-${activeRes.check_in}.csv`, headers, rows);
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/35 text-emerald-200 font-semibold"
+                          >
+                            📊 Oda Excel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const rGuests = activeRes.reservation_guests || [];
+                              const guestRowsHtml = rGuests.map((g) => `<tr><td>${g.full_name}</td><td>${g.id_type || ''} ${g.id_number || '—'}</td><td>${g.nationality || ''}</td><td>${g.birth_date || '—'}</td><td>${g.gender || ''}</td><td>${g.phone || '—'}</td><td>${g.vehicle_plate || '—'}</td></tr>`).join('');
+                              printHtmlReport(
+                                `${rm?.name || `Oda ${rm?.room_number}`} Konaklama & Müşteri Fişi`,
+                                `${activeRes.reservation_code} • ${activeRes.check_in} → ${activeRes.check_out}`,
+                                `<div class="grid">
+                                  <div class="stat"><span>Kanal</span><strong>${(activeRes.channel || '').toUpperCase()}</strong></div>
+                                  <div class="stat"><span>Toplam Tutar</span><strong>${sym}${activeRes.guest_paid_total}</strong></div>
+                                  <div class="stat"><span>Alınan</span><strong>${sym}${activeRes.paid_amount}</strong></div>
+                                  <div class="stat"><span>Kalan Bakiye</span><strong>${sym}${activeRes.remaining_balance}</strong></div>
+                                </div>
+                                ${activeRes.notes ? `<div class="box"><strong>Notlar:</strong> ${activeRes.raw_excel_text || activeRes.notes}</div>` : ''}
+                                <table><thead><tr><th>Ad Soyad</th><th>TC / Pasaport No</th><th>Uyruk</th><th>Doğum</th><th>Cinsiyet</th><th>Telefon</th><th>Plaka</th></tr></thead><tbody>${guestRowsHtml || '<tr><td colspan="7">Kayıtlı misafir detayı yok</td></tr>'}</tbody></table>`
+                              );
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/35 text-amber-200 font-semibold"
+                          >
+                            🖨️ Oda Fişi / PDF
                           </button>
                           <button
                             type="button"
