@@ -820,7 +820,7 @@ export default function YonetimApp() {
               </button>
               <button
                 type="button"
-                onClick={() => setShowRemainingModal(true)}
+                onClick={() => setActiveKpiModal('remaining')}
                 className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-rose-400/30 hover:border-rose-300 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
               >
                 <div className="text-gray-400 flex justify-between items-center"><span>Kalan Tahsilat</span><span className="text-[10px] underline text-rose-300">Detay →</span></div>
@@ -2559,16 +2559,44 @@ export default function YonetimApp() {
           movement: `Bugünkü Tüm Hareket (${todayInCount} Giriş / ${todayOutCount} Çıkış)`,
           daily: `Günlük Otel + Arka Bahçe Gelir Detayı (₺${dailyIncome.toLocaleString('tr-TR')})`,
           monthly: `Aylık Ciro & Döviz Dağılımı (${activeMonthPrefix})`,
+          remaining: `Kalan Tahsilat Detayı (${remainingRows.length} Rezervasyon)`,
         };
         return (
-          <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-            <div className="max-w-5xl w-full rounded-3xl bg-gradient-to-br from-[#14201b] to-[#0b120f] border border-amber-400/35 p-6 space-y-4 text-xs max-h-[88vh] overflow-y-auto shadow-2xl">
+          <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+            <div className="max-w-5xl w-full rounded-3xl bg-gradient-to-br from-[#14201b] to-[#0b120f] border border-amber-400/35 p-5 sm:p-6 space-y-4 text-xs max-h-[90vh] overflow-y-auto shadow-2xl">
               <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
                 <div className="min-w-0 flex-1">
                   <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">CANLI ÖZET TABLOSU</span>
                   <h3 className="font-serif text-xl font-bold text-white">{titleMap[activeKpiModal]}</h3>
                 </div>
                 <button type="button" onClick={() => setActiveKpiModal(null)} className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-500/30 text-white font-bold flex items-center justify-center shrink-0 transition" aria-label="Kapat">✕</button>
+              </div>
+
+              {/* Akıllı KPI Sekme Geçiş Barı */}
+              <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                {[
+                  { id: 'rooms', label: `🏨 Odalar (${rooms.length})` },
+                  { id: 'occupied', label: `🟢 Dolu (${occupiedToday})` },
+                  { id: 'vacant', label: `⚪ Boş (${vacantCleanCount})` },
+                  { id: 'cleaning', label: `🧹 Temizlik (${dirtyCount})` },
+                  { id: 'checkin', label: `🛎️ Giriş (${todayInCount})` },
+                  { id: 'checkout', label: `🚪 Çıkış (${todayOutCount})` },
+                  { id: 'movement', label: '🔄 Hareket' },
+                  { id: 'daily', label: '💵 Günlük' },
+                  { id: 'monthly', label: '📈 Aylık Ciro' },
+                  { id: 'remaining', label: `💳 Kalan (${remainingRows.length})` },
+                ].map((kt) => (
+                  <button
+                    key={kt.id}
+                    type="button"
+                    onClick={() => setActiveKpiModal(kt.id)}
+                    className={`px-3 py-1.5 rounded-full whitespace-nowrap font-semibold transition ${
+                      activeKpiModal === kt.id ? 'bg-emerald-500 text-black font-bold shadow' : 'bg-white/[0.05] hover:bg-white/10 text-gray-300 border border-white/10'
+                    }`}
+                  >
+                    {kt.label}
+                  </button>
+                ))}
               </div>
 
               {(activeKpiModal === 'rooms' || activeKpiModal === 'occupied' || activeKpiModal === 'vacant' || activeKpiModal === 'cleaning') && (() => {
@@ -2759,6 +2787,37 @@ export default function YonetimApp() {
                     </table>
                   </div>
                 </div>
+              )}
+
+              {activeKpiModal === 'remaining' && (
+                remainingRows.length === 0 ? (
+                  <div className="rounded-xl bg-emerald-500/15 p-4 text-emerald-200">Tüm aktif rezervasyonların ödemesi tamamlanmış!</div>
+                ) : (
+                  <div className="overflow-x-auto max-h-[380px] overflow-y-auto rounded-2xl border border-white/10 bg-black/35">
+                    <table className="w-full text-left text-xs">
+                      <thead className="text-gray-400 border-b border-white/10 sticky top-0 bg-[#0d1511]">
+                        <tr><th className="py-2.5 px-3">Oda</th><th className="py-2.5 px-3">Tarih</th><th className="py-2.5 px-3">Misafir / Not</th><th className="py-2.5 px-3">Toplam</th><th className="py-2.5 px-3">Alınan</th><th className="py-2.5 px-3">Kalan</th><th className="py-2.5 px-3 text-right">İşlem</th></tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {remainingRows.map((r) => (
+                          <tr key={r.id} className="hover:bg-white/[0.03]">
+                            <td className="py-2.5 px-3 font-bold text-white whitespace-nowrap">Oda {r.rooms?.room_number}</td>
+                            <td className="py-2.5 px-3 text-amber-200 whitespace-nowrap">{r.check_in} → {r.check_out}</td>
+                            <td className="py-2.5 px-3 text-gray-300 max-w-[180px] truncate">{r.raw_excel_text || r.notes || r.reservation_code}</td>
+                            <td className="py-2.5 px-3 whitespace-nowrap">{currencySymbol(r.currency)}{r.guest_paid_total}</td>
+                            <td className="py-2.5 px-3 text-emerald-300 whitespace-nowrap">{currencySymbol(r.currency)}{r.paid_amount}</td>
+                            <td className="py-2.5 px-3 font-bold text-rose-300 whitespace-nowrap">{currencySymbol(r.currency)}{r.remaining_balance}</td>
+                            <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                              <button type="button" onClick={() => collectReservationBalance(r)} className="px-3 py-1 rounded-lg bg-emerald-500 text-black font-bold">
+                                Tahsil Et
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )
               )}
             </div>
           </div>
