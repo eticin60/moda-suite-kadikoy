@@ -104,6 +104,30 @@ export default function MusteriApp() {
   });
   const [ocrStatus, setOcrStatus] = useState('');
   const [checkinDone, setCheckinDone] = useState(false);
+  const [checkinResult, setCheckinResult] = useState(null);
+  const [checkinErr, setCheckinErr] = useState('');
+
+  const handleCheckinSubmit = async (e) => {
+    e.preventDefault();
+    setCheckinErr('');
+    const { data, error } = await supabase.rpc('submit_self_checkin', {
+      p_reservation_code: checkinForm.reservationCode || null,
+      p_room_number: urlRoom ? Number(urlRoom) : null,
+      p_full_name: checkinForm.fullName,
+      p_id_type: checkinForm.idType,
+      p_id_number: checkinForm.idNumber,
+      p_nationality: checkinForm.nationality || 'TR',
+      p_phone: checkinForm.phone || null,
+      p_birth_date: checkinForm.birthDate || null,
+      p_gender: 'belirtilmedi',
+    });
+    if (error) {
+      setCheckinErr(error.message);
+      return;
+    }
+    setCheckinResult(data);
+    setCheckinDone(true);
+  };
 
   // Google Yorum
   const [reviewLang, setReviewLang] = useState('tr');
@@ -627,8 +651,14 @@ export default function MusteriApp() {
             {checkinDone ? (
               <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-5 space-y-3 text-sm">
                 <div className="font-bold text-emerald-300 flex items-center gap-2">
-                  <CheckCircle2 className="w-5 h-5" /> Self Check-in Kaydınız Alındı!
+                  <CheckCircle2 className="w-5 h-5" /> Self Check-in Kaydınız Emniyet KBS Sistemine Alındı!
                 </div>
+                {checkinResult && (
+                  <div className="text-xs text-stone-200">
+                    Rezervasyon: <strong className="text-amber-300">{checkinResult.reservation_code}</strong> • Oda{' '}
+                    <strong>{checkinResult.room_number}</strong> ({checkinResult.check_in} → {checkinResult.check_out})
+                  </div>
+                )}
                 <div className="grid sm:grid-cols-2 gap-3 text-xs text-stone-200">
                   <div className="rounded-xl bg-black/30 p-3 flex items-center gap-2">
                     <Wifi className="w-4 h-4 text-amber-400" />
@@ -641,13 +671,12 @@ export default function MusteriApp() {
                 </div>
               </div>
             ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setCheckinDone(true);
-                }}
-                className="grid sm:grid-cols-2 gap-3 text-sm"
-              >
+              <form onSubmit={handleCheckinSubmit} className="grid sm:grid-cols-2 gap-3 text-sm">
+                {checkinErr && (
+                  <div className="sm:col-span-2 rounded-xl bg-rose-500/15 border border-rose-400/40 p-3 text-xs text-rose-200">
+                    {checkinErr}
+                  </div>
+                )}
                 <input
                   placeholder="Rezervasyon Kodu (Örn: MS-20261207-R6-ILYAS)"
                   value={checkinForm.reservationCode}
@@ -668,12 +697,25 @@ export default function MusteriApp() {
                 >
                   <option value="TC_KIMLIK">T.C. Kimlik Kartı</option>
                   <option value="PASAPORT">Pasaport</option>
+                  <option value="EHLIYET">Ehliyet</option>
                 </select>
                 <input
                   required
                   placeholder="T.C. Kimlik / Pasaport No"
                   value={checkinForm.idNumber}
                   onChange={(e) => setCheckinForm({ ...checkinForm, idNumber: e.target.value })}
+                  className="rounded-xl bg-white/5 border border-white/15 px-3.5 py-2.5 text-white"
+                />
+                <input
+                  placeholder="Uyruk (Örn: TR, DE, RU)"
+                  value={checkinForm.nationality}
+                  onChange={(e) => setCheckinForm({ ...checkinForm, nationality: e.target.value })}
+                  className="rounded-xl bg-white/5 border border-white/15 px-3.5 py-2.5 text-white"
+                />
+                <input
+                  placeholder="Telefon (Örn: 05xx...)"
+                  value={checkinForm.phone}
+                  onChange={(e) => setCheckinForm({ ...checkinForm, phone: e.target.value })}
                   className="rounded-xl bg-white/5 border border-white/15 px-3.5 py-2.5 text-white"
                 />
                 <button

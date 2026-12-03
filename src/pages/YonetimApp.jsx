@@ -77,7 +77,10 @@ export default function YonetimApp() {
   const [waPreview, setWaPreview] = useState(null);
   const [socialPost, setSocialPost] = useState({ platform: 'instagram', title: '', caption_tr: '', hashtags: '#Kadıköy #ModaSuite #ArkaBahçeModa' });
   const [socialQueue, setSocialQueue] = useState([]);
+  const [icalFeeds, setIcalFeeds] = useState([]);
+  const [newFeed, setNewFeed] = useState({ room_id: 6, channel: 'airbnb', feed_url: '' });
   const [cameras, setCameras] = useState([]);
+  const [camNonce, setCamNonce] = useState(0);
   const [filterYear, setFilterYear] = useState(2026);
   const [filterMonth, setFilterMonth] = useState(12);
   const [searchQuery, setSearchQuery] = useState('');
@@ -93,7 +96,7 @@ export default function YonetimApp() {
     const monthStart = `${monthStr}-01`;
     const nextM = filterMonth === 12 ? `${filterYear + 1}-01-01` : `${filterYear}-${String(filterMonth + 1).padStart(2, '0')}-01`;
 
-    const [r1, r2, r3, r4, r5, r6, r7, r8] = await Promise.all([
+    const [r1, r2, r3, r4, r5, r6, r7, r8, r9] = await Promise.all([
       supabase.from('rooms').select('*').order('id'),
       supabase
         .from('reservations')
@@ -112,6 +115,7 @@ export default function YonetimApp() {
       supabase.from('finance_ledger').select('*').order('entry_date', { ascending: false }).limit(80),
       supabase.from('social_posts_queue').select('*').order('created_at', { ascending: false }).limit(20),
       supabase.from('cameras').select('*').eq('active', true).order('channel_num'),
+      supabase.from('ical_feeds').select('*, rooms(room_number, name)').order('room_id'),
     ]);
     if (r1.data) setRooms(r1.data);
     if (r2.data) setReservations(r2.data);
@@ -121,6 +125,7 @@ export default function YonetimApp() {
     if (r6.data) setLedger(r6.data);
     if (r7.data) setSocialQueue(r7.data);
     if (r8.data) setCameras(r8.data);
+    if (r9.data) setIcalFeeds(r9.data);
   };
 
   useEffect(() => {
@@ -213,6 +218,55 @@ export default function YonetimApp() {
     a.href = URL.createObjectURL(blob);
     a.download = `modasuite-emniyet-kbs-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
+  };
+
+  const exportKbsXml = () => {
+    const esc = (v) => String(v ?? '').replace(/[<>&'"]/g, '');
+    const items = guests
+      .map(
+        (g) =>
+          `  <Misafir>\n    <RezervasyonKodu>${esc(g.reservations?.reservation_code)}</RezervasyonKodu>\n    <AdSoyad>${esc(g.full_name)}</AdSoyad>\n    <Uyruk>${esc(g.nationality)}</Uyruk>\n    <BelgeTipi>${esc(g.id_type)}</BelgeTipi>\n    <BelgeNo>${esc(g.id_number)}</BelgeNo>\n    <Giris>${esc(g.reservations?.check_in)}</Giris>\n    <Cikis>${esc(g.reservations?.check_out)}</Cikis>\n  </Misafir>`
+      )
+      .join('\n');
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<KBSBildirim>\n${items}\n</KBSBildirim>`;
+    const blob = new Blob([xml], { type: 'application/xml;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `modasuite-emniyet-kbs-${new Date().toISOString().slice(0, 10)}.xml`;
+    a.click();
+  };
+
+  const markKbsReported = async (guestId, nextVal) => {
+    await supabase.from('reservation_guests').update({ kbs_reported: nextVal }).eq('id', guestId);
+    loadAll();
+  };
+
+  const handleAddIcalFeed = async (e) => {
+    e.preventDefault();
+    if (!newFeed.feed_url.trim()) return;
+    const { error } = await supabase.from('ical_feeds').insert({
+      room_id: Number(newFeed.room_id),
+      channel: newFeed.channel,
+      feed_url: newFeed.feed_url.trim(),
+      active: true,
+    });
+    if (error) {
+      setStatusMsg(`iCal ekleme hatası: ${error.message}`);
+      return;
+    }
+    setNewFeed({ ...newFeed, feed_url: '' });
+    setStatusMsg('Airbnb / Expedia iCal bağlantısı kaydedildi.');
+    loadAll();
+  };
+
+  const toggleIcalFeed = async (id, active) => {
+    await supabase.from('ical_feeds').update({ active: !active }).eq('id', id);
+    loadAll();
+  };
+
+  const deleteIcalFeed = async (id) => {
+    await supabase.from('ical_feeds').delete().eq('id', id);
+    loadAll();
   };
 
   if (!session) {
@@ -430,13 +484,22 @@ export default function YonetimApp() {
           <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-serif text-xl font-bold text-white">Misafir Kimlik &amp; Emniyet KBS Kayıtları</h2>
-              <button
-                type="button"
-                onClick={exportKbsCsv}
-                className="px-4 py-2 rounded-xl bg-emerald-500 text-stone-950 font-bold text-xs flex items-center gap-1.5"
-              >
-                <Download className="w-4 h-4" /> Emniyet KBS CSV/Excel İndir
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={exportKbsCsv}
+                  className="px-4 py-2 rounded-xl bg-emerald-500 text-stone-950 font-bold text-xs flex items-center gap-1.5"
+                >
+                  <Download className="w-4 h-4" /> KBS CSV/Excel İndir
+                </button>
+                <button
+                  type="button"
+                  onClick={exportKbsXml}
+                  className="px-4 py-2 rounded-xl bg-amber-400 text-stone-950 font-bold text-xs flex items-center gap-1.5"
+                >
+                  <Download className="w-4 h-4" /> KBS XML İndir
+                </button>
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -446,7 +509,8 @@ export default function YonetimApp() {
                     <th className="py-2 pr-2">Uyruk / Kimlik</th>
                     <th className="py-2 pr-2">Cinsiyet / Yaş</th>
                     <th className="py-2 pr-2">Telefon</th>
-                    <th className="py-2">Rezervasyon</th>
+                    <th className="py-2 pr-2">Rezervasyon</th>
+                    <th className="py-2">KBS Durum</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
@@ -456,7 +520,20 @@ export default function YonetimApp() {
                       <td className="py-2 pr-2">{g.nationality} • {g.id_type} {g.id_number || '—'}</td>
                       <td className="py-2 pr-2">{g.gender} / {g.age || '—'}</td>
                       <td className="py-2 pr-2">{g.phone || '—'}</td>
-                      <td className="py-2 text-amber-300">{g.reservations?.reservation_code}</td>
+                      <td className="py-2 pr-2 text-amber-300">{g.reservations?.reservation_code}</td>
+                      <td className="py-2">
+                        <button
+                          type="button"
+                          onClick={() => markKbsReported(g.id, !g.kbs_reported)}
+                          className={`px-2.5 py-1 rounded-lg font-semibold ${
+                            g.kbs_reported
+                              ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-200'
+                              : 'bg-amber-400/20 border border-amber-400/40 text-amber-200'
+                          }`}
+                        >
+                          {g.kbs_reported ? 'Bildirildi ✓' : 'Bildir'}
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -633,16 +710,90 @@ export default function YonetimApp() {
               </div>
             </form>
 
-            <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 space-y-3 text-xs">
-              <h2 className="font-serif text-xl font-bold text-white">Oda Bazlı iCal Çift Yönlü Takvim Linkleri</h2>
-              <p className="text-stone-400">Airbnb / Expedia takvim içe aktarma kısmına her odanın .ics linkini ekleyebilirsiniz:</p>
-              <div className="space-y-1.5 max-h-80 overflow-y-auto">
-                {rooms.map((r) => (
-                  <div key={r.id} className="rounded-xl bg-white/[0.04] border border-white/10 p-2.5 flex items-center justify-between gap-2">
-                    <span className="font-semibold text-white">Oda {r.room_number}</span>
-                    <code className="text-[11px] text-emerald-300 truncate">/api/ical/{r.room_number}.ics</code>
-                  </div>
-                ))}
+            <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 space-y-4 text-xs">
+              <h2 className="font-serif text-xl font-bold text-white">Airbnb / Expedia Çift Yönlü iCal Kanal Yöneticisi</h2>
+              <form onSubmit={handleAddIcalFeed} className="grid sm:grid-cols-4 gap-2">
+                <select
+                  value={newFeed.room_id}
+                  onChange={(e) => setNewFeed({ ...newFeed, room_id: e.target.value })}
+                  className="rounded-xl bg-[#10192e] border border-white/15 px-3 py-2 text-white"
+                >
+                  {rooms.map((r) => (
+                    <option key={r.id} value={r.id}>Oda {r.room_number}</option>
+                  ))}
+                </select>
+                <select
+                  value={newFeed.channel}
+                  onChange={(e) => setNewFeed({ ...newFeed, channel: e.target.value })}
+                  className="rounded-xl bg-[#10192e] border border-white/15 px-3 py-2 text-white"
+                >
+                  <option value="airbnb">Airbnb</option>
+                  <option value="expedia">Expedia</option>
+                  <option value="booking">Booking.com</option>
+                </select>
+                <input
+                  required
+                  type="url"
+                  placeholder="Airbnb/Expedia .ics içe aktarma linki..."
+                  value={newFeed.feed_url}
+                  onChange={(e) => setNewFeed({ ...newFeed, feed_url: e.target.value })}
+                  className="sm:col-span-2 rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-white"
+                />
+                <button type="submit" className="sm:col-span-4 py-2 rounded-xl bg-emerald-500 text-stone-950 font-bold">
+                  + Dış Kanal Takvimini Bağla
+                </button>
+              </form>
+
+              {icalFeeds.length > 0 && (
+                <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                  {icalFeeds.map((f) => (
+                    <div key={f.id} className="rounded-xl bg-white/[0.04] border border-white/10 p-2.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="font-bold text-white">Oda {f.rooms?.room_number || f.room_id} • {f.channel.toUpperCase()}</span>
+                        <div className="text-[11px] text-stone-400 truncate">{f.feed_url}</div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => toggleIcalFeed(f.id, f.active)}
+                          className={`px-2 py-1 rounded-lg font-semibold ${f.active ? 'bg-emerald-500/20 text-emerald-200' : 'bg-stone-500/20 text-stone-300'}`}
+                        >
+                          {f.active ? 'Aktif' : 'Duraklatıldı'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteIcalFeed(f.id)}
+                          className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-200"
+                        >
+                          Sil
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="pt-2 border-t border-white/10 space-y-1.5 max-h-56 overflow-y-auto">
+                <p className="text-stone-400">Dışa Aktarım (Airbnb / Expedia'ya yapıştırılacak oda linkleri):</p>
+                {rooms.map((r) => {
+                  const exportPath = `/api/ical/${r.room_number}.ics`;
+                  return (
+                    <div key={r.id} className="rounded-xl bg-white/[0.04] border border-white/10 p-2 flex items-center justify-between gap-2">
+                      <span className="font-semibold text-white">Oda {r.room_number}</span>
+                      <code className="text-[11px] text-emerald-300 truncate">{exportPath}</code>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(exportPath);
+                          setStatusMsg(`Oda ${r.room_number} iCal yolu kopyalandı.`);
+                        }}
+                        className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white"
+                      >
+                        Kopyala
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -653,12 +804,23 @@ export default function YonetimApp() {
           <div className="space-y-4">
             <div className="rounded-2xl bg-white/[0.06] border border-white/15 p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div>
-                <h2 className="font-serif text-lg font-bold text-white">Ağ Güvenlik Kameraları (`192.168.1.31` RTSP/HTTP)</h2>
-                <p className="text-stone-400">Yerel ağda `go2rtc` köprüsü (`scripts/go2rtc.yaml`) çalıştığında tüm kameralar gecikmesiz canlı açılır.</p>
+                <h2 className="font-serif text-lg font-bold text-white">Ağ Güvenlik Kameraları (192.168.1.31 — Şifresiz Yönetim Akışı)</h2>
+                <p className="text-stone-400">
+                  NVR RTSP girişi yerel <code className="text-amber-300">scripts/go2rtc.yaml</code> köprüsünde saklanır; tarayıcıda kullanıcı adı/şifre sormaz. Başlatmak için: <code className="text-emerald-300">scripts\start_camera_bridge.ps1</code>
+                </p>
               </div>
-              <span className="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-mono">
-                {cameras.length} Kamera Kayıtlı
-              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCamNonce((n) => n + 1)}
+                  className="px-3 py-1.5 rounded-full bg-amber-400 text-stone-950 font-bold flex items-center gap-1"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> Yeniden Bağlan
+                </button>
+                <span className="px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-mono">
+                  {cameras.length} Kamera Kayıtlı
+                </span>
+              </div>
             </div>
             <div className="grid md:grid-cols-2 gap-4">
               {cameras.map((cam) => (
@@ -670,6 +832,7 @@ export default function YonetimApp() {
                   <div className="aspect-video bg-black/70 relative flex items-center justify-center">
                     {cam.stream_url ? (
                       <iframe
+                        key={`${cam.id}-${camNonce}`}
                         title={cam.name}
                         src={cam.stream_url}
                         className="w-full h-full border-0"
