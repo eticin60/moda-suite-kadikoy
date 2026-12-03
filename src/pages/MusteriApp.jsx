@@ -107,6 +107,7 @@ export default function MusteriApp() {
   const [checkinDone, setCheckinDone] = useState(false);
   const [checkinResult, setCheckinResult] = useState(null);
   const [checkinErr, setCheckinErr] = useState('');
+  const [guestAmenities, setGuestAmenities] = useState([]);
 
   const handleCheckinSubmit = async (e) => {
     e.preventDefault();
@@ -140,6 +141,12 @@ export default function MusteriApp() {
     }
     setCheckinResult(data);
     setCheckinDone(true);
+    if (data?.reservation_code) {
+      const { data: am } = await supabase.rpc('get_guest_digital_amenities', {
+        p_reservation_code: data.reservation_code,
+      });
+      if (am) setGuestAmenities(am);
+    }
   };
 
   // Google Yorum
@@ -682,6 +689,12 @@ export default function MusteriApp() {
                     <Clock className="w-4 h-4 text-emerald-400" />
                     <span>Arka Bahçe Kahvaltı: <strong>09:30 – 11:30</strong> (Check-out: 11:00)</span>
                   </div>
+                  {guestAmenities.map((am, idx) => (
+                    <div key={idx} className="rounded-xl bg-black/30 p-3 sm:col-span-2 flex flex-wrap justify-between gap-2">
+                      <span className="font-bold text-amber-300">📺 {am.service_name}</span>
+                      <span className="font-mono text-white">{am.account_email} • Şifre: {am.account_secret}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
             ) : (

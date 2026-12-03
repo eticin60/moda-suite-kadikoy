@@ -80,6 +80,8 @@ export default function YonetimApp() {
   const [socialQueue, setSocialQueue] = useState([]);
   const [icalFeeds, setIcalFeeds] = useState([]);
   const [autoLogs, setAutoLogs] = useState([]);
+  const [digitalAccounts, setDigitalAccounts] = useState([]);
+  const [newAcc, setNewAcc] = useState({ service_name: 'Xiaomi Mi Stick', account_email: '', account_secret: '', share_with_checked_in: false, notes: '' });
   const [newFeed, setNewFeed] = useState({ room_id: 6, channel: 'airbnb', feed_url: '' });
   const [csvPreview, setCsvPreview] = useState([]);
   const [reviewInput, setReviewInput] = useState('');
@@ -102,7 +104,7 @@ export default function YonetimApp() {
     const monthStart = `${monthStr}-01`;
     const nextM = filterMonth === 12 ? `${filterYear + 1}-01-01` : `${filterYear}-${String(filterMonth + 1).padStart(2, '0')}-01`;
 
-    const [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10] = await Promise.all([
+    const [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11] = await Promise.all([
       supabase.from('rooms').select('*').order('id'),
       supabase
         .from('reservations')
@@ -123,6 +125,7 @@ export default function YonetimApp() {
       supabase.from('cameras').select('*').eq('active', true).order('channel_num'),
       supabase.from('ical_feeds').select('*, rooms(room_number, name)').order('room_id'),
       supabase.from('automation_logs').select('*').order('created_at', { ascending: false }).limit(20),
+      supabase.from('hotel_digital_accounts').select('*').order('service_name'),
     ]);
     if (r1.data) setRooms(r1.data);
     if (r2.data) setReservations(r2.data);
@@ -134,6 +137,7 @@ export default function YonetimApp() {
     if (r8.data) setCameras(r8.data);
     if (r9.data) setIcalFeeds(r9.data);
     if (r10.data) setAutoLogs(r10.data);
+    if (r11?.data) setDigitalAccounts(r11.data);
   };
 
   useEffect(() => {
@@ -1039,6 +1043,48 @@ export default function YonetimApp() {
                   ))}
                 </div>
               )}
+
+              <div className="pt-3 border-t border-white/10 space-y-2">
+                <div className="font-bold text-white">TV / Mi Stick &amp; Dijital Hesap Kasası (Netflix, Prime)</div>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    await supabase.from('hotel_digital_accounts').insert(newAcc);
+                    setNewAcc({ service_name: 'Netflix', account_email: '', account_secret: '', share_with_checked_in: true, notes: '' });
+                    setStatusMsg('Dijital hesap kasaya eklendi.');
+                    loadAll();
+                  }}
+                  className="grid grid-cols-2 gap-1.5"
+                >
+                  <input required placeholder="Platform (Mi Stick / Netflix / Prime)" value={newAcc.service_name} onChange={(e) => setNewAcc({ ...newAcc, service_name: e.target.value })} className="rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-white" />
+                  <input required placeholder="E-posta / Kullanıcı" value={newAcc.account_email} onChange={(e) => setNewAcc({ ...newAcc, account_email: e.target.value })} className="rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-white" />
+                  <input required placeholder="Şifre / PIN" value={newAcc.account_secret} onChange={(e) => setNewAcc({ ...newAcc, account_secret: e.target.value })} className="rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-white" />
+                  <label className="flex items-center gap-1.5 text-stone-300 px-2">
+                    <input type="checkbox" checked={newAcc.share_with_checked_in} onChange={(e) => setNewAcc({ ...newAcc, share_with_checked_in: e.target.checked })} />
+                    Check-in yapana göster
+                  </label>
+                  <button type="submit" className="col-span-2 py-1.5 rounded-lg bg-amber-400 text-stone-950 font-bold">
+                    Kasaya Kaydet
+                  </button>
+                </form>
+                {digitalAccounts.map((acc) => (
+                  <div key={acc.id} className="rounded-lg bg-black/30 p-2 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="font-bold text-amber-300">{acc.service_name}</span> • {acc.account_email} / <span className="font-mono text-white">{acc.account_secret}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await supabase.from('hotel_digital_accounts').update({ share_with_checked_in: !acc.share_with_checked_in }).eq('id', acc.id);
+                        loadAll();
+                      }}
+                      className={`px-2 py-1 rounded text-[10px] font-bold ${acc.share_with_checked_in ? 'bg-emerald-500/20 text-emerald-200' : 'bg-stone-500/20 text-stone-300'}`}
+                    >
+                      {acc.share_with_checked_in ? 'Misafire Açık' : 'Gizli (Yönetim)'}
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         )}
