@@ -1012,7 +1012,7 @@ export default function YonetimApp() {
               <div className="pt-2 border-t border-white/10 space-y-1.5 max-h-56 overflow-y-auto">
                 <p className="text-stone-400">Dışa Aktarım (Airbnb / Expedia'ya yapıştırılacak oda linkleri):</p>
                 {rooms.map((r) => {
-                  const exportPath = `/api/ical/${r.room_number}.ics`;
+                  const exportPath = `https://moda-suite-kadikoy.vercel.app/api/ical/${r.room_number}.ics`;
                   return (
                     <div key={r.id} className="rounded-xl bg-white/[0.04] border border-white/10 p-2 flex items-center justify-between gap-2">
                       <span className="font-semibold text-white">Oda {r.room_number}</span>
