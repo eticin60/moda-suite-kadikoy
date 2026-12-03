@@ -2156,7 +2156,7 @@ export default function App() {
               initial={{ opacity: 0, scale: 0.85 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.7 }}
-              className="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 mx-auto mb-2.5 object-contain drop-shadow-[0_12px_36px_rgba(251,191,36,0.5)]"
+              className="w-28 h-28 sm:w-36 sm:h-36 md:w-44 md:h-44 mx-auto mb-3 object-contain drop-shadow-[0_12px_36px_rgba(251,191,36,0.5)]"
             />
             <motion.div
               initial={{ opacity: 0, y: 24 }}
