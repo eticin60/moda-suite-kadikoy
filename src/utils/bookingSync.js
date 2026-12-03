@@ -1,9 +1,38 @@
 import excelBookingsSeed from '../data/bookings-seed.json';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../lib/supabaseClient';
 
 export const SYNC_STORAGE_KEY = 'modasuite_sync_v1';
 export const SEED_VER_KEY = 'modasuite_seed_ver';
-export const CURRENT_SEED_VER = 'v2026_12_ical';
+export const CURRENT_SEED_VER = 'v2026_12_supabase';
 export const ICAL_STORAGE_KEY = 'modasuite_ical_urls_v1';
+
+// Sayfa açıldığında Supabase'deki canlı dolu tarihleri arka planda çekip vitrin takvimini günceller (Pİİ olmadan)
+if (typeof window !== 'undefined') {
+  fetch(`${SUPABASE_URL}/rest/v1/rpc/get_public_occupied_dates`, {
+    method: 'POST',
+    headers: {
+      apikey: SUPABASE_PUBLISHABLE_KEY,
+      'Content-Type': 'application/json',
+    },
+    body: '{}',
+  })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((rows) => {
+      if (Array.isArray(rows) && rows.length > 0) {
+        const mapped = rows.map((r, idx) => ({
+          id: `sb-${r.room}-${r.checkIn}-${idx}`,
+          room: String(r.room),
+          checkIn: r.checkIn,
+          checkOut: r.checkOut,
+          source: 'supabase',
+        }));
+        localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify(mapped));
+        localStorage.setItem(SEED_VER_KEY, CURRENT_SEED_VER);
+        window.dispatchEvent(new Event('modasuite:sync'));
+      }
+    })
+    .catch(() => {});
+}
 
 // 10 Gerçek Otel Odası ve Web Sitesi Süit Eşleşmesi
 export const HOTEL_ROOMS = [

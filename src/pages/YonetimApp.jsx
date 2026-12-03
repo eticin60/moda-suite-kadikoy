@@ -15,6 +15,7 @@ import {
   FileSpreadsheet,
   Calendar,
   Share2,
+  Camera,
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 
@@ -76,6 +77,10 @@ export default function YonetimApp() {
   const [waPreview, setWaPreview] = useState(null);
   const [socialPost, setSocialPost] = useState({ platform: 'instagram', title: '', caption_tr: '', hashtags: '#Kadıköy #ModaSuite #ArkaBahçeModa' });
   const [socialQueue, setSocialQueue] = useState([]);
+  const [cameras, setCameras] = useState([]);
+  const [filterYear, setFilterYear] = useState(2026);
+  const [filterMonth, setFilterMonth] = useState(12);
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -84,22 +89,29 @@ export default function YonetimApp() {
   }, []);
 
   const loadAll = async () => {
-    const [r1, r2, r3, r4, r5, r6, r7] = await Promise.all([
+    const monthStr = `${filterYear}-${String(filterMonth).padStart(2, '0')}`;
+    const monthStart = `${monthStr}-01`;
+    const nextM = filterMonth === 12 ? `${filterYear + 1}-01-01` : `${filterYear}-${String(filterMonth + 1).padStart(2, '0')}-01`;
+
+    const [r1, r2, r3, r4, r5, r6, r7, r8] = await Promise.all([
       supabase.from('rooms').select('*').order('id'),
       supabase
         .from('reservations')
         .select('*, rooms(room_number, name)')
-        .order('check_in', { ascending: false })
-        .limit(120),
+        .gte('check_out', monthStart)
+        .lt('check_in', nextM)
+        .order('check_in', { ascending: true })
+        .limit(400),
       supabase
         .from('reservation_guests')
         .select('*, reservations(reservation_code, check_in, check_out, room_id)')
         .order('created_at', { ascending: false })
-        .limit(100),
+        .limit(120),
       supabase.from('folio_orders').select('*, folio_order_items(*)').order('created_at', { ascending: false }).limit(40),
       supabase.from('cafe_inventory').select('*').order('name'),
       supabase.from('finance_ledger').select('*').order('entry_date', { ascending: false }).limit(80),
       supabase.from('social_posts_queue').select('*').order('created_at', { ascending: false }).limit(20),
+      supabase.from('cameras').select('*').eq('active', true).order('channel_num'),
     ]);
     if (r1.data) setRooms(r1.data);
     if (r2.data) setReservations(r2.data);
@@ -108,11 +120,12 @@ export default function YonetimApp() {
     if (r5.data) setInventory(r5.data);
     if (r6.data) setLedger(r6.data);
     if (r7.data) setSocialQueue(r7.data);
+    if (r8.data) setCameras(r8.data);
   };
 
   useEffect(() => {
     if (session) loadAll();
-  }, [session]);
+  }, [session, filterYear, filterMonth]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -275,6 +288,7 @@ export default function YonetimApp() {
             { id: 'finans', label: 'Kasa & Kâr Defteri', icon: Wallet },
             { id: 'import', label: 'Akıllı Aktarım & iCal', icon: Upload },
             { id: 'marketing', label: 'Pazarlama & Sosyal', icon: Share2 },
+            { id: 'cameras', label: 'Kameralar (192.168.1.31)', icon: Camera },
           ].map((t) => {
             const Icon = t.icon;
             return (
@@ -348,10 +362,30 @@ export default function YonetimApp() {
               </button>
             </form>
 
-            <div className="lg:col-span-8 rounded-3xl bg-white/[0.06] border border-white/15 p-5 overflow-x-auto">
-              <h2 className="font-serif text-lg font-bold text-white mb-3 flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-emerald-400" /> Son Rezervasyonlar ({reservations.length})
-              </h2>
+            <div className="lg:col-span-8 rounded-3xl bg-white/[0.06] border border-white/15 p-5 overflow-x-auto space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-serif text-lg font-bold text-white flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-emerald-400" /> {filterYear} / {String(filterMonth).padStart(2, '0')} Rezervasyonları ({reservations.length})
+                </h2>
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <select value={filterYear} onChange={(e) => setFilterYear(Number(e.target.value))} className="rounded-lg bg-[#10192e] border border-white/15 px-2.5 py-1.5 text-white">
+                    {[2024, 2025, 2026, 2027].map((y) => (
+                      <option key={y} value={y}>{y}</option>
+                    ))}
+                  </select>
+                  <select value={filterMonth} onChange={(e) => setFilterMonth(Number(e.target.value))} className="rounded-lg bg-[#10192e] border border-white/15 px-2.5 py-1.5 text-white">
+                    {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                      <option key={m} value={m}>{m}. Ay</option>
+                    ))}
+                  </select>
+                  <input
+                    placeholder="İsim / Oda / Kanal ara..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-white w-40"
+                  />
+                </div>
+              </div>
               <table className="w-full text-left text-xs">
                 <thead className="text-stone-400 border-b border-white/10">
                   <tr>
@@ -363,7 +397,18 @@ export default function YonetimApp() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
-                  {reservations.map((r) => (
+                  {reservations
+                    .filter((r) => {
+                      if (!searchQuery.trim()) return true;
+                      const q = searchQuery.toLowerCase();
+                      return (
+                        String(r.rooms?.room_number).includes(q) ||
+                        (r.raw_excel_text || '').toLowerCase().includes(q) ||
+                        (r.notes || '').toLowerCase().includes(q) ||
+                        (r.channel || '').toLowerCase().includes(q)
+                      );
+                    })
+                    .map((r) => (
                     <tr key={r.id}>
                       <td className="py-2 pr-2 font-semibold text-amber-300">Oda {r.rooms?.room_number}</td>
                       <td className="py-2 pr-2 whitespace-nowrap">{r.check_in} → {r.check_out}</td>
@@ -599,6 +644,43 @@ export default function YonetimApp() {
                   </div>
                 ))}
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 8: GÜVENLİK KAMERALARI (192.168.1.31) */}
+        {activeTab === 'cameras' && (
+          <div className="space-y-4">
+            <div className="rounded-2xl bg-white/[0.06] border border-white/15 p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <h2 className="font-serif text-lg font-bold text-white">Ağ Güvenlik Kameraları (`192.168.1.31` RTSP/HTTP)</h2>
+                <p className="text-stone-400">Yerel ağda `go2rtc` köprüsü (`scripts/go2rtc.yaml`) çalıştığında tüm kameralar gecikmesiz canlı açılır.</p>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-mono">
+                {cameras.length} Kamera Kayıtlı
+              </span>
+            </div>
+            <div className="grid md:grid-cols-2 gap-4">
+              {cameras.map((cam) => (
+                <div key={cam.id} className="rounded-3xl overflow-hidden bg-white/[0.06] border border-white/15">
+                  <div className="px-4 py-2.5 border-b border-white/10 flex items-center justify-between text-xs">
+                    <span className="font-bold text-white">{cam.name}</span>
+                    <span className="text-amber-300 font-mono">{cam.ip_address} • CH {cam.channel_num}</span>
+                  </div>
+                  <div className="aspect-video bg-black/70 relative flex items-center justify-center">
+                    {cam.stream_url ? (
+                      <iframe
+                        title={cam.name}
+                        src={cam.stream_url}
+                        className="w-full h-full border-0"
+                        allow="autoplay; fullscreen"
+                      />
+                    ) : (
+                      <span className="text-xs text-stone-400">{cam.rtsp_url}</span>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}
