@@ -908,43 +908,74 @@ export default function YonetimApp() {
                 </thead>
                 <tbody className="divide-y divide-white/5">
                   {rooms.map((rm) => {
+                    const getResMini = (res) => {
+                      if (!res) return null;
+                      const gNames = guests.filter((g) => g.reservation_id === res.id).map((g) => g.full_name).filter(Boolean).join(' & ');
+                      const raw = (res.raw_excel_text || res.notes || '').trim();
+                      const who = gNames || raw.split(/\s+/).slice(0, 2).join(' ') || res.reservation_code;
+                      const timeMatch = raw.match(/\b(\d{1,2}[.:]\d{2})\b/);
+                      const timeStr = timeMatch ? timeMatch[1].replace('.', ':') : '12:00';
+                      const ch = res.channel === 'phone' ? 'Tel/Rez' : (res.channel || 'Direkt').toUpperCase();
+                      return { who, raw, timeStr, ch };
+                    };
                     const todayRes = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
-                    const todayGuest = todayRes
-                      ? guests.filter((g) => g.reservation_id === todayRes.id).map((g) => g.full_name).join(' & ') || todayRes.raw_excel_text || todayRes.notes || 'Misafir'
-                      : null;
-                    const subtitle = todayGuest || (rm.housekeeping_status === 'dirty' ? 'Temizlik Bekliyor (Çıkış Yapıldı)' : 'Müsait Oda');
+                    const todayMini = getResMini(todayRes);
                     return (
                       <tr key={rm.id} onClick={() => setSelectedRoomModal(rm.id)} className="hover:bg-white/[0.03] cursor-pointer transition">
-                        <td className="py-3 pr-4 whitespace-nowrap min-w-[175px]">
-                          <div className="font-bold text-white text-sm">Oda {rm.room_number}</div>
-                          <div className={`text-[11px] truncate max-w-[170px] ${todayGuest ? 'text-gray-400' : rm.housekeeping_status === 'dirty' ? 'text-purple-300' : 'text-gray-400'}`}>
-                            {subtitle}
-                          </div>
+                        <td className="py-3 pr-4 min-w-[235px] max-w-[260px]">
+                          <div className="font-bold text-white text-sm truncate" title={rm.name}>{rm.name || `Oda ${rm.room_number}`}</div>
+                          {todayRes && todayMini ? (
+                            <div className="space-y-0.5 mt-0.5">
+                              <div className="text-[11px] font-semibold text-emerald-300 truncate">{todayMini.who}</div>
+                              <div className="text-[10px] text-gray-300 truncate">
+                                Giriş: {todayRes.check_in.slice(5)} ({todayMini.timeStr}) → Çıkış: {todayRes.check_out.slice(5)} • {todayRes.guest_count || 1} Kişi • {todayMini.ch}
+                              </div>
+                              {todayMini.raw && todayMini.raw !== todayMini.who && (
+                                <div className="text-[10px] text-amber-200/80 truncate" title={todayMini.raw}>📝 {todayMini.raw}</div>
+                              )}
+                            </div>
+                          ) : (
+                            <div className={`text-[11px] mt-0.5 ${rm.housekeeping_status === 'dirty' ? 'text-purple-300' : 'text-gray-400'}`}>
+                              {rm.housekeeping_status === 'dirty' ? '🧹 Temizlik Bekliyor (Çıkış Yapıldı)' : `🟢 Müsait Oda • ₺${Number(rm.weekday_price || 0).toLocaleString('tr-TR')}/gece`}
+                            </div>
+                          )}
                         </td>
                         {ganttDays.map((d) => {
                           const stayHit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= d && r.check_out > d);
                           const checkoutHit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_out === d);
                           let label = 'Boş';
+                          let subLine = '';
+                          let tooltip = `${rm.name || `Oda ${rm.room_number}`} — Müsait`;
                           let pillClass = 'bg-white/[0.04] border border-white/[0.06] text-gray-500';
                           if (stayHit) {
+                            const m = getResMini(stayHit);
+                            const shortWho = m.who.split(' ')[0];
+                            tooltip = `${m.who} | ${stayHit.check_in} (${m.timeStr}) → ${stayHit.check_out} | ${m.ch}${m.raw ? ` | ${m.raw}` : ''}`;
                             if (stayHit.status === 'checked_in' || stayHit.check_in <= todayStr) {
                               label = 'Dolu';
+                              subLine = `${shortWho} • ${m.ch}`;
                               pillClass = 'bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 font-bold';
                             } else {
                               label = 'Rezerve';
+                              subLine = `${shortWho} • ${stayHit.check_in.slice(5)}→${stayHit.check_out.slice(5)}`;
                               pillClass = 'bg-amber-500/20 border border-amber-400/35 text-amber-300 font-bold';
                             }
                           } else if (checkoutHit) {
+                            const m = getResMini(checkoutHit);
                             label = 'Çıkış';
+                            subLine = `${m.who.split(' ')[0]} • 11:00`;
+                            tooltip = `Çıkış: ${m.who} (${checkoutHit.check_out} 11:00)`;
                             pillClass = 'bg-orange-500/20 border border-orange-400/35 text-orange-300 font-bold';
                           } else if (d === todayStr && rm.housekeeping_status === 'dirty') {
                             label = 'Temizlik';
+                            tooltip = 'Temizlik bekliyor';
                             pillClass = 'bg-purple-500/20 border border-purple-400/35 text-purple-300 font-bold';
                           }
                           return (
-                            <td key={d} className="p-1.5 min-w-[105px]">
-                              <div className={`rounded-lg py-1.5 px-2 text-center text-xs transition hover:brightness-125 ${pillClass}`}>
-                                {label}
+                            <td key={d} className="p-1.5 min-w-[115px]">
+                              <div title={tooltip} className={`rounded-lg py-1.5 px-2 text-center transition hover:brightness-125 ${pillClass}`}>
+                                <div className="text-xs leading-tight">{label}</div>
+                                {subLine && <div className="text-[9px] font-normal opacity-85 truncate mt-0.5">{subLine}</div>}
                               </div>
                             </td>
                           );
