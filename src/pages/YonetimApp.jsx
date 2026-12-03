@@ -120,6 +120,7 @@ export default function YonetimApp() {
   const [filterYear, setFilterYear] = useState(2026);
   const [filterMonth, setFilterMonth] = useState(12);
   const [viewScope, setViewScope] = useState('from_dec1');
+  const [roomFilter, setRoomFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
@@ -514,6 +515,49 @@ export default function YonetimApp() {
               <div className="rounded-2xl bg-[#101915]/90 border border-rose-400/30 p-4">
                 <div className="text-gray-400">Kalan Tahsilat Bakiyesi</div>
                 <div className="font-serif text-2xl font-bold text-rose-300 mt-1">₺{totalRemaining.toLocaleString('tr-TR')}</div>
+              <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4">
+                <h2 className="font-serif text-xl font-bold text-white">💻 Coworking &amp; Otel VIP Upsell + Hızlı Linkler</h2>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-black/40 border border-white/10 p-3.5 space-y-2">
+                    <div className="flex justify-between"><span className="font-bold text-emerald-400">Coworking Pass</span><span className="font-bold text-white">₺350</span></div>
+                    <p className="text-[11px] text-gray-300">09:00–17:30 prizli pergola masa, 500 Mbps Wi-Fi &amp; sınırsız filtre kahve.</p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', payment_method: 'POS', amount: 350, description: 'Günlük Avlu Coworking Pass' });
+                        setStatusMsg('₺350 Coworking Pass kasa defterine işlendi.');
+                        loadAll();
+                      }}
+                      className="w-full py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold"
+                    >
+                      + Kasaya Coworking Pass İşle
+                    </button>
+                  </div>
+                  <div className="rounded-2xl bg-black/40 border border-white/10 p-3.5 space-y-2">
+                    <div className="flex justify-between"><span className="font-bold text-amber-300">Otel VIP Upsell</span><span className="font-bold text-white">₺950</span></div>
+                    <p className="text-[11px] text-gray-300">Late Check-out (14:00) + İki Kişilik Arka Bahçe Serpme Kahvaltı.</p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', payment_method: 'Nakit', amount: 950, description: 'Otel Misafiri VIP Upsell (Late Check-out + Kahvaltı)' });
+                        setStatusMsg('₺950 VIP Upsell kasa defterine işlendi.');
+                        loadAll();
+                      }}
+                      className="w-full py-1.5 rounded-lg bg-amber-400/20 text-amber-300 font-bold"
+                    >
+                      + Kasaya VIP Upsell İşle
+                    </button>
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-black/40 border border-white/10 p-3 space-y-1.5">
+                  <div className="font-bold text-white">🔗 Hızlı Müşteri &amp; QR Bağlantıları</div>
+                  <div className="flex flex-wrap gap-2">
+                    <a href="/musteri.html?masa=04" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-emerald-300">🌿 Masa 04 QR</a>
+                    <a href="/musteri.html?oda=6" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-amber-300">🛎️ Oda 6 QR</a>
+                    <a href="/musteri.html?checkin=MS-20261207-R6-ILYAS" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-sky-300">🪪 Self Check-in</a>
+                    <a href="/" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-white">🌐 Ana Vitrin</a>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -521,10 +565,36 @@ export default function YonetimApp() {
             <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-serif text-lg font-bold text-white">Moda Suite 10 Oda Detaylı Matrisi (Bugün: {todayStr})</h2>
-                <span className="text-[11px] text-amber-300">Oda kutusuna tıklayarak odadaki tüm kişileri, ödemeyi ve oda taşımayı açabilirsiniz.</span>
+                <div className="flex flex-wrap gap-1.5 text-xs">
+                  {[
+                    { id: 'all', label: `Tümü (${rooms.length})` },
+                    { id: 'occupied', label: '🟢 Dolu' },
+                    { id: 'vacant', label: '⚪ Boş & Temiz' },
+                    { id: 'today', label: '🔔 Giriş/Çıkış' },
+                    { id: 'cleaning', label: '🧹 Temizlikte' },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setRoomFilter(f.id)}
+                      className={`px-2.5 py-1 rounded-lg font-semibold ${roomFilter === f.id ? 'bg-emerald-500 text-black font-bold' : 'bg-white/5 text-gray-300 border border-white/10'}`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
-                {rooms.map((rm) => {
+                {rooms
+                  .filter((rm) => {
+                    const activeRes = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
+                    if (roomFilter === 'occupied') return Boolean(activeRes);
+                    if (roomFilter === 'vacant') return !activeRes && rm.housekeeping_status === 'clean';
+                    if (roomFilter === 'today') return reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && (r.check_in === todayStr || r.check_out === todayStr));
+                    if (roomFilter === 'cleaning') return rm.housekeeping_status === 'dirty';
+                    return true;
+                  })
+                  .map((rm) => {
                   const activeRes = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
                   const primaryGuest = activeRes?.reservation_guests?.find((g) => g.is_primary_guest) || activeRes?.reservation_guests?.[0];
                   const guestNames = activeRes?.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(', ');
@@ -596,6 +666,49 @@ export default function YonetimApp() {
                     </button>
                   );
                 })}
+              <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4">
+                <h2 className="font-serif text-xl font-bold text-white">💻 Coworking &amp; Otel VIP Upsell + Hızlı Linkler</h2>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-black/40 border border-white/10 p-3.5 space-y-2">
+                    <div className="flex justify-between"><span className="font-bold text-emerald-400">Coworking Pass</span><span className="font-bold text-white">₺350</span></div>
+                    <p className="text-[11px] text-gray-300">09:00–17:30 prizli pergola masa, 500 Mbps Wi-Fi &amp; sınırsız filtre kahve.</p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', payment_method: 'POS', amount: 350, description: 'Günlük Avlu Coworking Pass' });
+                        setStatusMsg('₺350 Coworking Pass kasa defterine işlendi.');
+                        loadAll();
+                      }}
+                      className="w-full py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold"
+                    >
+                      + Kasaya Coworking Pass İşle
+                    </button>
+                  </div>
+                  <div className="rounded-2xl bg-black/40 border border-white/10 p-3.5 space-y-2">
+                    <div className="flex justify-between"><span className="font-bold text-amber-300">Otel VIP Upsell</span><span className="font-bold text-white">₺950</span></div>
+                    <p className="text-[11px] text-gray-300">Late Check-out (14:00) + İki Kişilik Arka Bahçe Serpme Kahvaltı.</p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', payment_method: 'Nakit', amount: 950, description: 'Otel Misafiri VIP Upsell (Late Check-out + Kahvaltı)' });
+                        setStatusMsg('₺950 VIP Upsell kasa defterine işlendi.');
+                        loadAll();
+                      }}
+                      className="w-full py-1.5 rounded-lg bg-amber-400/20 text-amber-300 font-bold"
+                    >
+                      + Kasaya VIP Upsell İşle
+                    </button>
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-black/40 border border-white/10 p-3 space-y-1.5">
+                  <div className="font-bold text-white">🔗 Hızlı Müşteri &amp; QR Bağlantıları</div>
+                  <div className="flex flex-wrap gap-2">
+                    <a href="/musteri.html?masa=04" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-emerald-300">🌿 Masa 04 QR</a>
+                    <a href="/musteri.html?oda=6" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-amber-300">🛎️ Oda 6 QR</a>
+                    <a href="/musteri.html?checkin=MS-20261207-R6-ILYAS" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-sky-300">🪪 Self Check-in</a>
+                    <a href="/" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-white">🌐 Ana Vitrin</a>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -713,6 +826,49 @@ export default function YonetimApp() {
                     ))}
                   </tbody>
                 </table>
+              <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4">
+                <h2 className="font-serif text-xl font-bold text-white">💻 Coworking &amp; Otel VIP Upsell + Hızlı Linkler</h2>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-black/40 border border-white/10 p-3.5 space-y-2">
+                    <div className="flex justify-between"><span className="font-bold text-emerald-400">Coworking Pass</span><span className="font-bold text-white">₺350</span></div>
+                    <p className="text-[11px] text-gray-300">09:00–17:30 prizli pergola masa, 500 Mbps Wi-Fi &amp; sınırsız filtre kahve.</p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', payment_method: 'POS', amount: 350, description: 'Günlük Avlu Coworking Pass' });
+                        setStatusMsg('₺350 Coworking Pass kasa defterine işlendi.');
+                        loadAll();
+                      }}
+                      className="w-full py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold"
+                    >
+                      + Kasaya Coworking Pass İşle
+                    </button>
+                  </div>
+                  <div className="rounded-2xl bg-black/40 border border-white/10 p-3.5 space-y-2">
+                    <div className="flex justify-between"><span className="font-bold text-amber-300">Otel VIP Upsell</span><span className="font-bold text-white">₺950</span></div>
+                    <p className="text-[11px] text-gray-300">Late Check-out (14:00) + İki Kişilik Arka Bahçe Serpme Kahvaltı.</p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', payment_method: 'Nakit', amount: 950, description: 'Otel Misafiri VIP Upsell (Late Check-out + Kahvaltı)' });
+                        setStatusMsg('₺950 VIP Upsell kasa defterine işlendi.');
+                        loadAll();
+                      }}
+                      className="w-full py-1.5 rounded-lg bg-amber-400/20 text-amber-300 font-bold"
+                    >
+                      + Kasaya VIP Upsell İşle
+                    </button>
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-black/40 border border-white/10 p-3 space-y-1.5">
+                  <div className="font-bold text-white">🔗 Hızlı Müşteri &amp; QR Bağlantıları</div>
+                  <div className="flex flex-wrap gap-2">
+                    <a href="/musteri.html?masa=04" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-emerald-300">🌿 Masa 04 QR</a>
+                    <a href="/musteri.html?oda=6" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-amber-300">🛎️ Oda 6 QR</a>
+                    <a href="/musteri.html?checkin=MS-20261207-R6-ILYAS" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-sky-300">🪪 Self Check-in</a>
+                    <a href="/" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-white">🌐 Ana Vitrin</a>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -726,6 +882,49 @@ export default function YonetimApp() {
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={exportKbsCsv} className="px-4 py-2 rounded-xl bg-emerald-500 text-black font-bold text-xs flex items-center gap-1.5"><Download className="w-4 h-4" /> KBS CSV/Excel</button>
                 <button type="button" onClick={exportKbsXml} className="px-4 py-2 rounded-xl bg-amber-400 text-black font-bold text-xs flex items-center gap-1.5"><Download className="w-4 h-4" /> KBS XML</button>
+              <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4">
+                <h2 className="font-serif text-xl font-bold text-white">💻 Coworking &amp; Otel VIP Upsell + Hızlı Linkler</h2>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-black/40 border border-white/10 p-3.5 space-y-2">
+                    <div className="flex justify-between"><span className="font-bold text-emerald-400">Coworking Pass</span><span className="font-bold text-white">₺350</span></div>
+                    <p className="text-[11px] text-gray-300">09:00–17:30 prizli pergola masa, 500 Mbps Wi-Fi &amp; sınırsız filtre kahve.</p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', payment_method: 'POS', amount: 350, description: 'Günlük Avlu Coworking Pass' });
+                        setStatusMsg('₺350 Coworking Pass kasa defterine işlendi.');
+                        loadAll();
+                      }}
+                      className="w-full py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold"
+                    >
+                      + Kasaya Coworking Pass İşle
+                    </button>
+                  </div>
+                  <div className="rounded-2xl bg-black/40 border border-white/10 p-3.5 space-y-2">
+                    <div className="flex justify-between"><span className="font-bold text-amber-300">Otel VIP Upsell</span><span className="font-bold text-white">₺950</span></div>
+                    <p className="text-[11px] text-gray-300">Late Check-out (14:00) + İki Kişilik Arka Bahçe Serpme Kahvaltı.</p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', payment_method: 'Nakit', amount: 950, description: 'Otel Misafiri VIP Upsell (Late Check-out + Kahvaltı)' });
+                        setStatusMsg('₺950 VIP Upsell kasa defterine işlendi.');
+                        loadAll();
+                      }}
+                      className="w-full py-1.5 rounded-lg bg-amber-400/20 text-amber-300 font-bold"
+                    >
+                      + Kasaya VIP Upsell İşle
+                    </button>
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-black/40 border border-white/10 p-3 space-y-1.5">
+                  <div className="font-bold text-white">🔗 Hızlı Müşteri &amp; QR Bağlantıları</div>
+                  <div className="flex flex-wrap gap-2">
+                    <a href="/musteri.html?masa=04" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-emerald-300">🌿 Masa 04 QR</a>
+                    <a href="/musteri.html?oda=6" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-amber-300">🛎️ Oda 6 QR</a>
+                    <a href="/musteri.html?checkin=MS-20261207-R6-ILYAS" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-sky-300">🪪 Self Check-in</a>
+                    <a href="/" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-white">🌐 Ana Vitrin</a>
+                  </div>
+                </div>
               </div>
             </div>
             <div className="overflow-x-auto">
@@ -810,6 +1009,49 @@ export default function YonetimApp() {
                     <span className={`font-bold ${l.entry_type === 'gelir' ? 'text-emerald-300' : 'text-rose-300'}`}>{l.entry_type === 'gelir' ? '+' : '-'}₺{l.amount}</span>
                   </div>
                 ))}
+              <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4">
+                <h2 className="font-serif text-xl font-bold text-white">💻 Coworking &amp; Otel VIP Upsell + Hızlı Linkler</h2>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-black/40 border border-white/10 p-3.5 space-y-2">
+                    <div className="flex justify-between"><span className="font-bold text-emerald-400">Coworking Pass</span><span className="font-bold text-white">₺350</span></div>
+                    <p className="text-[11px] text-gray-300">09:00–17:30 prizli pergola masa, 500 Mbps Wi-Fi &amp; sınırsız filtre kahve.</p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', payment_method: 'POS', amount: 350, description: 'Günlük Avlu Coworking Pass' });
+                        setStatusMsg('₺350 Coworking Pass kasa defterine işlendi.');
+                        loadAll();
+                      }}
+                      className="w-full py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold"
+                    >
+                      + Kasaya Coworking Pass İşle
+                    </button>
+                  </div>
+                  <div className="rounded-2xl bg-black/40 border border-white/10 p-3.5 space-y-2">
+                    <div className="flex justify-between"><span className="font-bold text-amber-300">Otel VIP Upsell</span><span className="font-bold text-white">₺950</span></div>
+                    <p className="text-[11px] text-gray-300">Late Check-out (14:00) + İki Kişilik Arka Bahçe Serpme Kahvaltı.</p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', payment_method: 'Nakit', amount: 950, description: 'Otel Misafiri VIP Upsell (Late Check-out + Kahvaltı)' });
+                        setStatusMsg('₺950 VIP Upsell kasa defterine işlendi.');
+                        loadAll();
+                      }}
+                      className="w-full py-1.5 rounded-lg bg-amber-400/20 text-amber-300 font-bold"
+                    >
+                      + Kasaya VIP Upsell İşle
+                    </button>
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-black/40 border border-white/10 p-3 space-y-1.5">
+                  <div className="font-bold text-white">🔗 Hızlı Müşteri &amp; QR Bağlantıları</div>
+                  <div className="flex flex-wrap gap-2">
+                    <a href="/musteri.html?masa=04" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-emerald-300">🌿 Masa 04 QR</a>
+                    <a href="/musteri.html?oda=6" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-amber-300">🛎️ Oda 6 QR</a>
+                    <a href="/musteri.html?checkin=MS-20261207-R6-ILYAS" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-sky-300">🪪 Self Check-in</a>
+                    <a href="/" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-white">🌐 Ana Vitrin</a>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -843,6 +1085,49 @@ export default function YonetimApp() {
                   const msg = `Moda Suite Hotel (Kadıköy Moda) — Oda ${waOffer.roomNum} (${waOffer.checkIn}) gecelik ₺${waOffer.price}. Check-in: 12:00 / Check-out: 11:00. Online check-in & menü: ${link}`;
                   return <a href={`https://wa.me/${waOffer.phone.replace(/\D/g, '') || '905350209063'}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer" className="inline-block px-4 py-2 rounded-lg bg-emerald-500 text-black font-bold">WhatsApp Business ile Gönder</a>;
                 })()}
+              <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4">
+                <h2 className="font-serif text-xl font-bold text-white">💻 Coworking &amp; Otel VIP Upsell + Hızlı Linkler</h2>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-black/40 border border-white/10 p-3.5 space-y-2">
+                    <div className="flex justify-between"><span className="font-bold text-emerald-400">Coworking Pass</span><span className="font-bold text-white">₺350</span></div>
+                    <p className="text-[11px] text-gray-300">09:00–17:30 prizli pergola masa, 500 Mbps Wi-Fi &amp; sınırsız filtre kahve.</p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', payment_method: 'POS', amount: 350, description: 'Günlük Avlu Coworking Pass' });
+                        setStatusMsg('₺350 Coworking Pass kasa defterine işlendi.');
+                        loadAll();
+                      }}
+                      className="w-full py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold"
+                    >
+                      + Kasaya Coworking Pass İşle
+                    </button>
+                  </div>
+                  <div className="rounded-2xl bg-black/40 border border-white/10 p-3.5 space-y-2">
+                    <div className="flex justify-between"><span className="font-bold text-amber-300">Otel VIP Upsell</span><span className="font-bold text-white">₺950</span></div>
+                    <p className="text-[11px] text-gray-300">Late Check-out (14:00) + İki Kişilik Arka Bahçe Serpme Kahvaltı.</p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', payment_method: 'Nakit', amount: 950, description: 'Otel Misafiri VIP Upsell (Late Check-out + Kahvaltı)' });
+                        setStatusMsg('₺950 VIP Upsell kasa defterine işlendi.');
+                        loadAll();
+                      }}
+                      className="w-full py-1.5 rounded-lg bg-amber-400/20 text-amber-300 font-bold"
+                    >
+                      + Kasaya VIP Upsell İşle
+                    </button>
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-black/40 border border-white/10 p-3 space-y-1.5">
+                  <div className="font-bold text-white">🔗 Hızlı Müşteri &amp; QR Bağlantıları</div>
+                  <div className="flex flex-wrap gap-2">
+                    <a href="/musteri.html?masa=04" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-emerald-300">🌿 Masa 04 QR</a>
+                    <a href="/musteri.html?oda=6" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-amber-300">🛎️ Oda 6 QR</a>
+                    <a href="/musteri.html?checkin=MS-20261207-R6-ILYAS" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-sky-300">🪪 Self Check-in</a>
+                    <a href="/" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-white">🌐 Ana Vitrin</a>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -998,6 +1283,49 @@ export default function YonetimApp() {
               <div className="flex flex-wrap items-center gap-2">
                 <input placeholder="Dış Ağ / Mobil Tünel URL" value={camBridgeBase} onChange={(e) => { setCamBridgeBase(e.target.value); localStorage.setItem('ms_cam_bridge', e.target.value); }} className="rounded-full bg-black/50 border border-white/15 px-3 py-1.5 text-white w-56" />
                 <button type="button" onClick={() => setCamNonce((n) => n + 1)} className="px-3 py-1.5 rounded-full bg-amber-400 text-black font-bold flex items-center gap-1"><RefreshCw className="w-3.5 h-3.5" /> Yeniden Bağlan</button>
+              <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4">
+                <h2 className="font-serif text-xl font-bold text-white">💻 Coworking &amp; Otel VIP Upsell + Hızlı Linkler</h2>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-black/40 border border-white/10 p-3.5 space-y-2">
+                    <div className="flex justify-between"><span className="font-bold text-emerald-400">Coworking Pass</span><span className="font-bold text-white">₺350</span></div>
+                    <p className="text-[11px] text-gray-300">09:00–17:30 prizli pergola masa, 500 Mbps Wi-Fi &amp; sınırsız filtre kahve.</p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', payment_method: 'POS', amount: 350, description: 'Günlük Avlu Coworking Pass' });
+                        setStatusMsg('₺350 Coworking Pass kasa defterine işlendi.');
+                        loadAll();
+                      }}
+                      className="w-full py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold"
+                    >
+                      + Kasaya Coworking Pass İşle
+                    </button>
+                  </div>
+                  <div className="rounded-2xl bg-black/40 border border-white/10 p-3.5 space-y-2">
+                    <div className="flex justify-between"><span className="font-bold text-amber-300">Otel VIP Upsell</span><span className="font-bold text-white">₺950</span></div>
+                    <p className="text-[11px] text-gray-300">Late Check-out (14:00) + İki Kişilik Arka Bahçe Serpme Kahvaltı.</p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', payment_method: 'Nakit', amount: 950, description: 'Otel Misafiri VIP Upsell (Late Check-out + Kahvaltı)' });
+                        setStatusMsg('₺950 VIP Upsell kasa defterine işlendi.');
+                        loadAll();
+                      }}
+                      className="w-full py-1.5 rounded-lg bg-amber-400/20 text-amber-300 font-bold"
+                    >
+                      + Kasaya VIP Upsell İşle
+                    </button>
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-black/40 border border-white/10 p-3 space-y-1.5">
+                  <div className="font-bold text-white">🔗 Hızlı Müşteri &amp; QR Bağlantıları</div>
+                  <div className="flex flex-wrap gap-2">
+                    <a href="/musteri.html?masa=04" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-emerald-300">🌿 Masa 04 QR</a>
+                    <a href="/musteri.html?oda=6" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-amber-300">🛎️ Oda 6 QR</a>
+                    <a href="/musteri.html?checkin=MS-20261207-R6-ILYAS" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-sky-300">🪪 Self Check-in</a>
+                    <a href="/" target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded bg-white/10 text-white">🌐 Ana Vitrin</a>
+                  </div>
+                </div>
               </div>
             </div>
             <div className="grid md:grid-cols-2 gap-4">
