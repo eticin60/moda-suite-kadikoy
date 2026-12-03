@@ -21,6 +21,13 @@ export default async function handler(req, res) {
 
   const backupJson = JSON.stringify({ date: today, activeReservations: resData, todayLedger: ledgerData }, null, 2);
 
+  // Süresi dolan KVKK kimlik yollarını otomatik temizle
+  await fetch(`${baseUrl}/rest/v1/rpc/cleanup_expired_kvkk_ids`, {
+    method: 'POST',
+    headers: { apikey: secret, 'Content-Type': 'application/json' },
+    body: '{}',
+  }).catch(() => {});
+
   const mailResp = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
