@@ -813,6 +813,15 @@ export default function YonetimApp() {
         {/* TAB 4: HOUSEKEEPİNG & KASA */}
         {activeTab === 'hk' && (
           <div className="space-y-6">
+            <div className="rounded-2xl bg-[#101915]/85 border border-white/10 p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-white">🧹 Oda Kalite Kontrol Checklist (Temizlik Onayı Öncesi):</span>
+              <div className="flex flex-wrap gap-3 text-emerald-300">
+                <label className="flex items-center gap-1"><input type="checkbox" defaultChecked /> Çarşaf &amp; Havlu</label>
+                <label className="flex items-center gap-1"><input type="checkbox" defaultChecked /> Banyo Dezenfeksiyon</label>
+                <label className="flex items-center gap-1"><input type="checkbox" defaultChecked /> Minibar &amp; İkram</label>
+                <label className="flex items-center gap-1"><input type="checkbox" defaultChecked /> TV/Mi Stick &amp; Klima</label>
+              </div>
+            </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
               {rooms.map((r) => (
                 <div key={r.id} className="rounded-2xl bg-[#101915]/85 border border-white/10 p-4 space-y-2 text-xs">
@@ -945,6 +954,22 @@ export default function YonetimApp() {
                 <input placeholder="Google yorumunu yapıştırın..." value={reviewInput} onChange={(e) => setReviewInput(e.target.value)} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
                 <button type="button" onClick={() => setReviewReply(`Değerli Misafirimiz, nazik değerlendirmeniz için Moda Suite Hotel & Arka Bahçe ailesi olarak teşekkür ederiz. Kadıköy Moda'daki evinizde yeniden görüşmek dileğiyle.`)} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-200 font-semibold">Yorum Yanıt Taslağı Üret</button>
                 {reviewReply && <div className="rounded-xl bg-black/40 p-2.5 text-gray-200">{reviewReply}</div>}
+                <div className="pt-2 border-t border-white/10 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { navigator.clipboard?.writeText('🌿 Arka Bahçe | Moda’nın Gizli Avlusu\n🏨 @moda.suit34 Kadıköy İç Avlusu\n🍳 Ege Serpme Kahvaltı • 3. Nesil Kahve\n📍 Caferağa Mah. Moda / Kadıköy'); setStatusMsg('Instagram Biyografisi kopyalandı.'); }}
+                    className="px-3 py-1 rounded bg-white/10 text-amber-300"
+                  >
+                    📸 Hazır Insta Bio Kopyala
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { navigator.clipboard?.writeText('"Moda’nın en kalabalık sokağından 10 adım içeride böyle saklı bir avlu ve butik süitler olduğunu biliyor muydun?"'); setStatusMsg('Viral Reels kancası kopyalandı.'); }}
+                    className="px-3 py-1 rounded bg-white/10 text-emerald-300"
+                  >
+                    🎬 Viral Reels Kancası Kopyala
+                  </button>
+                </div>
               </form>
             </div>
 
