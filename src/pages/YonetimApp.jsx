@@ -19,7 +19,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
-import { scanIdDocument } from '../lib/idScanner';
+import { scanIdDocument, scanIdDocuments } from '../lib/idScanner';
 
 function parseWhatsAppQuickNote(text, rooms) {
   const roomMatch = text.match(/(?:oda\s*#?|room\s*)(\d{1,2})/i) || text.match(/\b([2-9]|10)\s*(?:nolu|numara|numaralı)/i);
@@ -497,7 +497,7 @@ export default function YonetimApp() {
         ? new Date(g.arrival_at)
         : new Date(`${g.reservations?.check_in || todayIso}T12:00:00`);
       const pad = (n) => String(n).padStart(2, '0');
-      const dt = `${pad(rawDt.getDate())}.${pad(rawDt.getMonth() + 1)}.${rawDt.getFullYear()} ${pad(rawDt.getHours())}:${pad(rawDt.getMinutes())}:00`;
+      const dt = `${rawDt.getFullYear()}-${pad(rawDt.getMonth() + 1)}-${pad(rawDt.getDate())} ${pad(rawDt.getHours())}:${pad(rawDt.getMinutes())}:${pad(rawDt.getSeconds())}`;
       const uyruk = (g.nationality || 'TÜRKİYE') === 'TR' ? 'TÜRKİYE' : g.nationality || 'TÜRKİYE';
       const oda = g.reservations?.rooms?.room_number || g.reservations?.room_id || '';
       return [tc, belge, ad, soyad, g.vehicle_plate || '', dt, uyruk, oda].map((v) => String(v).replace(/,/g, ' ')).join(',');
@@ -2618,13 +2618,14 @@ export default function YonetimApp() {
                                     type="file"
                                     accept="image/*"
                                     capture="environment"
+                                    multiple
                                     className="hidden"
                                     onChange={async (ev) => {
-                                      const file = ev.target.files?.[0];
-                                      if (!file) return;
+                                      if (!ev.target.files?.length) return;
                                       try {
-                                        const res = await scanIdDocument(file, setScanProgress);
+                                        const res = await scanIdDocuments(ev.target.files, setScanProgress);
                                         setScanProgress('');
+                                        if (!res) return;
                                         setEditGuestDraft((prev) => ({
                                           ...prev,
                                           first_name: res.first_name || prev.first_name,
@@ -2686,13 +2687,14 @@ export default function YonetimApp() {
                                       type="file"
                                       accept="image/*"
                                       capture="environment"
+                                      multiple
                                       className="hidden"
                                       onChange={async (ev) => {
-                                        const file = ev.target.files?.[0];
-                                        if (!file) return;
+                                        if (!ev.target.files?.length) return;
                                         try {
-                                          const res = await scanIdDocument(file, setScanProgress);
+                                          const res = await scanIdDocuments(ev.target.files, setScanProgress);
                                           setScanProgress('');
+                                          if (!res) return;
                                           await supabase.from('reservation_guests').update({
                                             id_document_path: res.id_document_path,
                                             id_number: res.id_number || g.id_number,
@@ -2805,13 +2807,14 @@ export default function YonetimApp() {
                             type="file"
                             accept="image/*"
                             capture="environment"
+                            multiple
                             className="hidden"
                             onChange={async (ev) => {
-                              const file = ev.target.files?.[0];
-                              if (!file) return;
+                              if (!ev.target.files?.length) return;
                               try {
-                                const res = await scanIdDocument(file, setScanProgress);
+                                const res = await scanIdDocuments(ev.target.files, setScanProgress);
                                 setScanProgress('');
+                                if (!res) return;
                                 setExtraGuest((prev) => ({
                                   ...prev,
                                   first_name: res.first_name || prev.first_name,
@@ -3573,38 +3576,51 @@ export default function YonetimApp() {
                   <div key={idx} className="rounded-2xl bg-black/45 border border-white/10 p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-white">{idx + 1}. Kişi {idx === 0 ? '(Ana Misafir)' : ''}</span>
-                      <label className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold cursor-pointer flex items-center gap-1">
-                        <Camera className="w-3.5 h-3.5" /> 📷 Kimlik Tara
-                        <input
-                          type="file"
-                          accept="image/*"
-                          capture="environment"
-                          className="hidden"
-                          onChange={async (ev) => {
-                            const file = ev.target.files?.[0];
-                            if (!file) return;
-                            try {
-                              const res = await scanIdDocument(file, setScanProgress);
-                              setScanProgress('');
-                              const updated = newResGuests.map((item, i) => i === idx ? {
-                                ...item,
-                                first_name: res.first_name || item.first_name,
-                                last_name: res.last_name || item.last_name,
-                                id_type: res.id_type || item.id_type,
-                                id_number: res.id_number || item.id_number,
-                                birth_date: res.birth_date || item.birth_date,
-                                gender: res.gender !== 'belirtilmedi' ? res.gender : item.gender,
-                                nationality: res.nationality || item.nationality,
-                                id_document_path: res.id_document_path || item.id_document_path,
-                              } : item);
-                              setNewResGuests(updated);
-                              if (idx === 0 && (res.first_name || res.last_name)) {
-                                setNewRes((prev) => ({ ...prev, guest_name: `${res.first_name} ${res.last_name}`.trim() }));
-                              }
-                            } catch { setScanProgress(''); }
-                          }}
-                        />
-                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <label className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold cursor-pointer flex items-center gap-1">
+                          <Camera className="w-3.5 h-3.5" /> 📷 Kimlik Tara
+                          <input
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            multiple
+                            className="hidden"
+                            onChange={async (ev) => {
+                              if (!ev.target.files?.length) return;
+                              try {
+                                const res = await scanIdDocuments(ev.target.files, setScanProgress);
+                                setScanProgress('');
+                                if (!res) return;
+                                const updated = newResGuests.map((item, i) => i === idx ? {
+                                  ...item,
+                                  first_name: res.first_name || item.first_name,
+                                  last_name: res.last_name || item.last_name,
+                                  id_type: res.id_type || item.id_type,
+                                  id_number: res.id_number || item.id_number,
+                                  birth_date: res.birth_date || item.birth_date,
+                                  gender: res.gender !== 'belirtilmedi' ? res.gender : item.gender,
+                                  nationality: res.nationality || item.nationality,
+                                  id_document_path: res.id_document_path || item.id_document_path,
+                                } : item);
+                                setNewResGuests(updated);
+                                if (idx === 0 && (res.first_name || res.last_name)) {
+                                  setNewRes((prev) => ({ ...prev, guest_name: `${res.first_name} ${res.last_name}`.trim() }));
+                                }
+                              } catch { setScanProgress(''); }
+                            }}
+                          />
+                        </label>
+                        {newResGuests.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setNewResGuests(newResGuests.filter((_, i) => i !== idx))}
+                            className="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-bold"
+                            title="Kişi Box'ı Sil"
+                          >
+                            🗑️
+                          </button>
+                        )}
+                      </div>
                     </div>
                     {ng.id_document_path && (
                       <img src={ng.id_document_path} alt="Kimlik" className="w-full h-24 object-cover rounded-xl border border-emerald-400/40" />

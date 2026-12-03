@@ -5,7 +5,10 @@ const COUNTRY_MAP = {
   RUS: 'RUSYA',
   GBR: 'İNGİLTERE',
   USA: 'ABD',
-  AUT: 'AVUSTURYA',
+  AUT: 'AUSTRIA',
+  MUS: 'MAURITIUS',
+  RKS: 'KOSOVA CUMHURİYETİ',
+  XKX: 'KOSOVA CUMHURİYETİ',
   NLD: 'HOLLANDA',
   FRA: 'FRANSA',
   IRN: 'İRAN',
@@ -207,4 +210,34 @@ export async function scanIdDocument(file, onProgress) {
   } finally {
     await worker.terminate();
   }
+}
+
+export async function scanIdDocuments(fileList, onProgress) {
+  const files = Array.from(fileList || []).filter(Boolean);
+  if (files.length === 0) return null;
+  let merged = {
+    first_name: '',
+    last_name: '',
+    id_type: 'TC_KIMLIK',
+    id_number: '',
+    birth_date: '',
+    gender: 'belirtilmedi',
+    nationality: 'TÜRKİYE',
+    id_document_path: '',
+  };
+  for (let i = 0; i < files.length; i += 1) {
+    const prefix = files.length > 1 ? `(${i + 1}/${files.length} Ön/Arka) ` : '';
+    const res = await scanIdDocument(files[i], (msg) => onProgress && onProgress(`${prefix}${msg}`));
+    merged = {
+      first_name: res.first_name || merged.first_name,
+      last_name: res.last_name || merged.last_name,
+      id_type: res.id_type !== 'TC_KIMLIK' ? res.id_type : (merged.id_type || res.id_type),
+      id_number: res.id_number || merged.id_number,
+      birth_date: res.birth_date || merged.birth_date,
+      gender: res.gender !== 'belirtilmedi' ? res.gender : merged.gender,
+      nationality: res.nationality && res.nationality !== 'TÜRKİYE' ? res.nationality : (merged.nationality || res.nationality),
+      id_document_path: merged.id_document_path || res.id_document_path,
+    };
+  }
+  return merged;
 }
