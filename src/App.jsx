@@ -81,8 +81,8 @@ const HOTEL_INFO = {
 // --- GERÇEK TESİS & SÜİT MEDYA HAVUZU ---
 const INITIAL_MEDIA = {
   heroSunset: {
-    local: 'assets/hotel/photo_02.jpg',
-    fallback: 'assets/manzara1.webp',
+    local: 'assets/69443.jpg',
+    fallback: 'assets/hotel/photo_02.jpg',
     label: '01. Giriş — Moda Suite & Nostaljik Tramvay',
   },
   streetTall: {
