@@ -189,9 +189,13 @@ export default function YonetimApp() {
     );
     if (!hit) return null;
     const gName = hit.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || hit.raw_excel_text || hit.notes || hit.reservation_code;
+    const gCnt = hit.guest_count || hit.reservation_guests?.length || 1;
+    const inT = hit.check_in_time || '13:00';
+    const outT = hit.check_out_time || '11:00';
+    const rmNo = hit.rooms?.room_number || hit.room_id;
     return {
       hit,
-      reason: `${hit.status === 'blocked' ? 'SATIŞA KAPALI (BLOKAJ)' : 'DOLU / REZERVE'}: ${gName} (${hit.check_in} → ${hit.check_out} • ${(hit.channel || 'direct').toUpperCase()}) ile tarih çakışması var!`,
+      reason: `${hit.status === 'blocked' ? 'SATIŞA KAPALI (BLOKAJ)' : 'DOLU / REZERVE'} — Oda ${rmNo}: ${gName} (${gCnt} kişi) | 📥 ${hit.check_in} ${inT} → 📤 ${hit.check_out} ${outT} • ${(hit.channel || 'direct').toUpperCase()} [${hit.reservation_code}]`,
     };
   };
 
@@ -1044,6 +1048,62 @@ export default function YonetimApp() {
               </button>
             </div>
 
+            {/* Çakışma & Oda Değişimi Uyarı Merkezi */}
+            {(() => {
+              const activePool = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'checked_out');
+              const liveOverlaps = [];
+              for (let i = 0; i < activePool.length; i += 1) {
+                for (let j = i + 1; j < activePool.length; j += 1) {
+                  const a = activePool[i];
+                  const b = activePool[j];
+                  if (a.room_id === b.room_id && a.check_in < b.check_out && a.check_out > b.check_in) {
+                    liveOverlaps.push({ a, b });
+                  }
+                }
+              }
+              const flaggedNotes = activePool.filter((r) => /çakış|yerleştirildi|oda değiş/i.test(r.notes || ''));
+              if (liveOverlaps.length === 0 && flaggedNotes.length === 0) return null;
+              const fmtGuest = (r) => r.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.reservation_code;
+              return (
+                <div className="rounded-3xl bg-rose-950/35 border border-rose-400/40 p-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="font-bold text-rose-200 text-sm flex items-center gap-2">
+                      ⚠️ Çakışma &amp; Oda Değişimi Uyarıları ({liveOverlaps.length} aktif çakışma, {flaggedNotes.length} kaynak uyarısı)
+                    </div>
+                  </div>
+                  {liveOverlaps.map(({ a, b }, idx) => (
+                    <div key={`ov-${idx}`} className="rounded-2xl bg-black/50 border border-rose-400/30 p-3 text-xs flex flex-wrap items-center justify-between gap-2">
+                      <div className="space-y-1">
+                        <div className="font-bold text-rose-300">🔴 ODA {a.rooms?.room_number || a.room_id} ÇAKIŞMASI</div>
+                        <div className="text-white">
+                          1) <strong>{fmtGuest(a)}</strong> ({a.guest_count || a.reservation_guests?.length || 1} kişi) • 📥 {a.check_in} {a.check_in_time || '13:00'} → 📤 {a.check_out} {a.check_out_time || '11:00'} • {(a.channel || 'direct').toUpperCase()}
+                        </div>
+                        <div className="text-amber-200">
+                          2) <strong>{fmtGuest(b)}</strong> ({b.guest_count || b.reservation_guests?.length || 1} kişi) • 📥 {b.check_in} {b.check_in_time || '13:00'} → 📤 {b.check_out} {b.check_out_time || '11:00'} • {(b.channel || 'direct').toUpperCase()}
+                        </div>
+                      </div>
+                      <button type="button" onClick={() => { setFocusedResId(a.id); setSelectedRoomModal(a.room_id); }} className="px-3 py-1.5 rounded-xl bg-rose-500 text-white font-bold">
+                        Odayı İncele
+                      </button>
+                    </div>
+                  ))}
+                  {flaggedNotes.map((r) => (
+                    <div key={`fn-${r.id}`} className="rounded-2xl bg-black/45 border border-amber-400/35 p-3 text-xs flex flex-wrap items-center justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <div className="font-bold text-amber-300">
+                          🟡 Oda {r.rooms?.room_number || r.room_id} — {fmtGuest(r)} ({r.guest_count || r.reservation_guests?.length || 1} kişi) • 📥 {r.check_in} {r.check_in_time || '13:00'} → 📤 {r.check_out} {r.check_out_time || '11:00'}
+                        </div>
+                        <div className="text-gray-300">{r.notes}</div>
+                      </div>
+                      <button type="button" onClick={() => { setFocusedResId(r.id); setSelectedRoomModal(r.room_id); }} className="px-3 py-1.5 rounded-xl bg-amber-400 text-black font-bold">
+                        Odayı İncele
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+
             {/* 10 Oda Matrisi */}
             <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1124,7 +1184,8 @@ export default function YonetimApp() {
                       : activeRes?.channel || 'Direkt';
                   const rawTxt = (activeRes?.raw_excel_text || activeRes?.notes || '').trim();
                   const timeMatch = rawTxt.match(/\b(\d{1,2}[.:]\d{2})\b/);
-                  const inTime = timeMatch ? timeMatch[1].replace('.', ':') : '13:00';
+                  const inTime = activeRes?.check_in_time || (timeMatch ? timeMatch[1].replace('.', ':') : '13:00');
+                  const outTime = activeRes?.check_out_time || '11:00';
                   return (
                     <button
                       key={rm.id}
@@ -1185,7 +1246,7 @@ export default function YonetimApp() {
                           <div className="rounded-xl bg-black/40 border border-white/5 px-2.5 py-2 space-y-1 text-[11px]">
                             <div className="flex justify-between items-center text-amber-200 font-semibold">
                               <span>📥 Giriş: {activeRes.check_in} ({inTime})</span>
-                              <span>📤 Çıkış: {activeRes.check_out} (11:00)</span>
+                              <span>📤 Çıkış: {activeRes.check_out} ({outTime})</span>
                             </div>
                             <div className="flex justify-between items-center text-gray-300">
                               <span className="px-2 py-0.5 rounded bg-white/10 text-amber-200 font-semibold">{channelLabel}</span>
