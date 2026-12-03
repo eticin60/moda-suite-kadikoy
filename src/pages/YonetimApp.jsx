@@ -706,7 +706,7 @@ export default function YonetimApp() {
                             <span className="text-emerald-300">Bahçe Hesabı: ₺{Number(activeRes.folio_extras_total || 0).toLocaleString('tr-TR')}</span>
                           </div>
                           <div className="flex justify-between text-[11px] text-gray-300">
-                            <span>{activeRes.guest_count} Kişi</span>
+                            <span>{activeRes.guest_count} Kişi • {activeRes.payment_collector === 'airbnb_payout' ? 'Airbnb Ödemesi' : activeRes.payment_collector === 'expedia_payout' ? 'Expedia Ödemesi' : activeRes.payment_collector === 'hotel_pos' ? 'Kredi/Banka Kartı' : activeRes.payment_collector === 'hotel_iban' ? 'Havale/IBAN' : 'Nakit'}</span>
                             <span>Kalan: <strong className="text-rose-300">₺{Number(activeRes.remaining_balance || 0).toLocaleString('tr-TR')}</strong></span>
                           </div>
                         </div>
@@ -717,7 +717,7 @@ export default function YonetimApp() {
                         </div>
                       )}
                       <div className="text-[10px] text-amber-300 pt-1 border-t border-white/10 flex justify-between">
-                        <span>HK: {rm.housekeeping_status}</span>
+                        <span>Temizlik: {rm.housekeeping_status === 'clean' ? 'Temiz ✓' : rm.housekeeping_status === 'dirty' ? 'Kirli 🧹' : 'Bakım 🔧'}</span>
                         <span className="underline font-semibold">Detay Box →</span>
                       </div>
                     </button>
