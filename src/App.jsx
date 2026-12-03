@@ -980,7 +980,12 @@ const GlassSelect = ({ value, onChange, options, className = '' }) => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.15 }}
-            className="absolute left-0 right-0 mt-1.5 z-50 rounded-2xl bg-[#0f1a33]/95 backdrop-blur-2xl border border-amber-400/40 shadow-[0_20px_50px_rgba(0,0,0,0.65)] p-1.5 max-h-56 overflow-y-auto"
+            className="absolute left-0 right-0 mt-1.5 z-50 rounded-2xl overflow-hidden bg-[#0f1a33]/85 backdrop-blur-2xl border border-amber-400/40 shadow-[0_20px_50px_rgba(0,0,0,0.65)] p-1.5 max-h-56 overflow-y-auto"
+            style={{
+              backgroundImage: 'linear-gradient(rgba(12, 20, 39, 0.82), rgba(12, 20, 39, 0.88)), url(assets/69258.jpg)',
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+            }}
           >
             {options.map((opt) => {
               const active = String(opt.value) === String(value);
@@ -1073,7 +1078,12 @@ const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '' }) => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.15 }}
-            className="absolute left-0 mt-1.5 z-50 w-72 rounded-2xl bg-[#0f1a33]/95 backdrop-blur-2xl border border-amber-400/40 shadow-[0_24px_60px_rgba(0,0,0,0.75)] p-3.5"
+            className="absolute left-0 mt-1.5 z-50 w-72 rounded-2xl overflow-hidden bg-[#0f1a33]/85 backdrop-blur-2xl border border-amber-400/40 shadow-[0_24px_60px_rgba(0,0,0,0.75)] p-3.5"
+            style={{
+              backgroundImage: 'linear-gradient(rgba(12, 20, 39, 0.84), rgba(12, 20, 39, 0.9)), url(assets/69258.jpg)',
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+            }}
           >
             <div className="flex items-center justify-between mb-3">
               <button
@@ -2809,10 +2819,10 @@ export default function App() {
                   {t.bahceSection.desc}
                 </p>
 
-                <div className="mt-6 grid sm:grid-cols-2 gap-3 w-full">
+                <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3 w-full">
                   <a
                     href="musteri.html"
-                    className="w-full px-5 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold text-xs sm:text-sm shadow-lg shadow-emerald-500/25 transition-all flex items-center justify-center gap-2"
+                    className="w-full px-4 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold text-xs sm:text-sm shadow-lg shadow-emerald-500/25 transition-all flex items-center justify-center text-center gap-2 whitespace-nowrap"
                   >
                     <Coffee className="w-4 h-4 shrink-0" />
                     <span>{t.bahceSection.qrBtn}</span>
@@ -2821,7 +2831,7 @@ export default function App() {
                     href={`https://wa.me/${HOTEL_INFO.whatsappNumber}?text=${encodeURIComponent('Merhaba, Arka Bahçe Kafe / Kahvaltı için masa ayırtmak istiyorum.')}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="w-full px-5 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-emerald-400/30 text-emerald-200 font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2"
+                    className="w-full px-4 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-emerald-400/30 text-emerald-200 font-semibold text-xs sm:text-sm transition-all flex items-center justify-center text-center gap-2 whitespace-nowrap"
                   >
                     <MessageCircle className="w-4 h-4 shrink-0" />
                     <span>{t.bahceSection.waBtn}</span>
@@ -3960,9 +3970,15 @@ export default function App() {
               exit={{ scale: 0.92, y: 16, opacity: 0 }}
               transition={{ type: 'spring', damping: 24, stiffness: 260 }}
               onClick={(e) => e.stopPropagation()}
-              className="max-w-3xl w-full rounded-3xl overflow-hidden bg-[#182746]/45 backdrop-blur-2xl border border-white/30 shadow-2xl"
+              className="relative max-w-3xl w-full rounded-3xl overflow-hidden bg-white/[0.12] backdrop-blur-2xl border border-white/30 shadow-2xl"
             >
-              <div className="max-h-[90vh] overflow-y-auto p-4 sm:p-6 space-y-3">
+              <img
+                src="assets/69258.jpg"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.22] saturate-115"
+              />
+              <div className="relative z-10 max-h-[90vh] overflow-y-auto p-4 sm:p-6 space-y-3">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <span className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
@@ -4052,9 +4068,15 @@ export default function App() {
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.94, y: 16, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="max-w-4xl w-full rounded-3xl overflow-hidden bg-[#16233f]/90 backdrop-blur-2xl border border-amber-400/40 shadow-2xl"
+              className="relative max-w-4xl w-full rounded-3xl overflow-hidden bg-white/[0.12] backdrop-blur-2xl border border-amber-400/40 shadow-2xl"
             >
-              <div className="max-h-[90vh] overflow-y-auto p-5 sm:p-7 space-y-5">
+              <img
+                src="assets/69258.jpg"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.22] saturate-115"
+              />
+              <div className="relative z-10 max-h-[90vh] overflow-y-auto p-5 sm:p-7 space-y-5">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <img
@@ -4321,9 +4343,15 @@ export default function App() {
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.94, y: 16, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="max-w-lg w-full rounded-3xl overflow-hidden bg-[#182746]/55 backdrop-blur-2xl border border-amber-400/45 shadow-2xl relative"
+              className="relative max-w-lg w-full rounded-3xl overflow-hidden bg-white/[0.12] backdrop-blur-2xl border border-amber-400/45 shadow-2xl"
             >
-              <div className="max-h-[90vh] overflow-y-auto p-5 sm:p-7 relative">
+              <img
+                src="assets/69258.jpg"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.24] saturate-115"
+              />
+              <div className="relative z-10 max-h-[90vh] overflow-y-auto p-5 sm:p-7 relative">
               <button
                 onClick={() => setBookingModalOpen(false)}
                 className="absolute top-5 right-5 w-9 h-9 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-stone-200 hover:text-white"
@@ -4516,8 +4544,15 @@ export default function App() {
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.94, y: 16, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="max-w-md w-full rounded-3xl overflow-hidden bg-[#16233f]/95 backdrop-blur-2xl border border-amber-400/40 p-6 shadow-2xl space-y-4"
+              className="relative max-w-md w-full rounded-3xl overflow-hidden bg-white/[0.12] backdrop-blur-2xl border border-amber-400/40 p-6 shadow-2xl space-y-4"
             >
+              <img
+                src="assets/69258.jpg"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.22] saturate-115"
+              />
+              <div className="relative z-10 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-full overflow-hidden shrink-0">
@@ -4573,6 +4608,7 @@ export default function App() {
               >
                 Tamam
               </button>
+              </div>
             </motion.div>
           </motion.div>
         )}
