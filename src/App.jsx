@@ -4488,9 +4488,9 @@ export default function App() {
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-[#fcf7ec] p-1 border border-amber-400/60 shrink-0">
+                  <div className="w-12 h-12 rounded-full overflow-hidden shrink-0">
                     <img
-                      src="assets/logo-monogram.png"
+                      src="icon-192.png"
                       alt="Moda Suite App Icon"
                       className="w-full h-full object-contain"
                     />
