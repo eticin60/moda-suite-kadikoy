@@ -605,8 +605,8 @@ export default function YonetimApp() {
         {/* TAB 1: PMS, KPI BARI, 10 ODA MATRİSİ, 7 GÜNLÜK GANTT & REZERVASYONLAR */}
         {activeTab === 'pms' && (
           <div className="space-y-6">
-            {/* 6 Kartlı KPI Barı + 1 Aralık+ Ciro Özeti (Mobil + Masaüstü) */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 text-xs">
+            {/* 9 Kartlı KPI Barı (Giriş Ayrı, Çıkış Ayrı) */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-2.5 text-xs">
               <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3.5">
                 <div className="text-gray-400">Toplam Oda</div>
                 <div className="font-serif text-xl font-bold text-white mt-1">{rooms.length || 10} Suit</div>
@@ -623,9 +623,13 @@ export default function YonetimApp() {
                 <div className="text-gray-400">Temizlik Bekleyen</div>
                 <div className="font-serif text-xl font-bold text-purple-300 mt-1">{dirtyCount} Oda</div>
               </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3.5">
-                <div className="text-gray-400">Bugün Giriş/Çıkış</div>
-                <div className="font-serif text-xl font-bold text-amber-300 mt-1">{todayInCount + todayOutCount} Hareket</div>
+              <div className="rounded-2xl bg-[#101915]/90 border border-amber-400/30 p-3.5">
+                <div className="text-gray-400">Bugün Giriş</div>
+                <div className="font-serif text-xl font-bold text-amber-300 mt-1">{todayInCount} Oda</div>
+              </div>
+              <div className="rounded-2xl bg-[#101915]/90 border border-sky-400/30 p-3.5">
+                <div className="text-gray-400">Bugün Çıkış</div>
+                <div className="font-serif text-xl font-bold text-sky-300 mt-1">{todayOutCount} Oda</div>
               </div>
               <div className="rounded-2xl bg-[#101915]/90 border border-emerald-400/30 p-3.5">
                 <div className="text-gray-400">Günlük Otel + Avlu</div>
