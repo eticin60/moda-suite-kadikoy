@@ -16,6 +16,23 @@ import {
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 
+function buildVipQrSvg(seed) {
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const rects = [];
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      const inCorner = (r < 3 && c < 3) || (r < 3 && c > 5) || (r > 5 && c < 3);
+      const bit = ((hash >> ((r * 9 + c) % 24)) ^ (r * 5 + c * 11)) & 1;
+      if (inCorner || bit) rects.push(`<rect x="${8 + c * 10}" y="${8 + r * 10}" width="8" height="8" rx="1.5" fill="#080c0a"/>`);
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 106 106" width="106" height="106"><rect width="106" height="106" rx="10" fill="#ffffff"/>${rects.join('')}</svg>`;
+}
+
 function parseMrzText(raw) {
   const lines = raw
     .split(/\r?\n/)
@@ -539,11 +556,30 @@ export default function MusteriApp() {
                   <span className="text-xs font-bold uppercase tracking-wider text-amber-300">Dijital Avlu Giriş Kartı</span>
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">{tableBookedCode}</span>
                 </div>
-                <div className="space-y-1.5 text-xs">
-                  <div className="text-lg font-bold text-white">{tableForm.guest_name || 'Değerli Misafirimiz'}</div>
-                  <div className="text-amber-300 font-semibold">{tableForm.zone_preference}</div>
-                  <div className="text-gray-300">{tableForm.guest_count} Kişi • {tableForm.reserved_date} • Saat {tableForm.reserved_time}</div>
-                  <div className="text-emerald-400 font-medium">{tableForm.guest_type}</div>
+                <div className="flex items-center gap-4">
+                  <div
+                    className="w-28 h-28 rounded-2xl bg-white p-2 shrink-0 flex items-center justify-center"
+                    dangerouslySetInnerHTML={{ __html: buildVipQrSvg(`${tableBookedCode}-${tableForm.guest_name}-${tableForm.reserved_time}`) }}
+                  />
+                  <div className="space-y-1.5 text-xs">
+                    <div className="text-base font-bold text-white">{tableForm.guest_name || 'Değerli Misafirimiz'}</div>
+                    <div className="text-amber-300 font-semibold">{tableForm.zone_preference}</div>
+                    <div className="text-gray-300">{tableForm.guest_count} Kişi • {tableForm.reserved_date} • Saat {tableForm.reserved_time}</div>
+                    <div className="text-emerald-400 font-medium">{tableForm.guest_type}</div>
+                  </div>
+                </div>
+                <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs text-gray-400">
+                  <span>📍 Caferağa Mah. Moda Suite Avlusu</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(`Arka Bahçe VIP Giriş Kartı ${tableBookedCode} • ${tableForm.guest_name || 'Misafir'} • ${tableForm.reserved_date} ${tableForm.reserved_time} • ${tableForm.zone_preference}`);
+                      setOrderNotice(`Dijital VIP Kart (${tableBookedCode}) kopyalandı!`);
+                    }}
+                    className="text-amber-300 hover:underline font-semibold"
+                  >
+                    Kopyala
+                  </button>
                 </div>
                 <div className="pt-3 border-t border-white/10 space-y-2 text-xs">
                   <div className="font-bold text-white flex items-center gap-1.5">
