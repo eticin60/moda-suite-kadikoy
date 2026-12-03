@@ -515,9 +515,9 @@ export default function YonetimApp() {
   const qrSvg = buildQrSvgMarkup(qrTargetUrl);
 
   return (
-    <div className="min-h-screen bg-[#080c0a] text-gray-100 pb-16">
+    <div className="min-h-screen bg-[#060a08] bg-[radial-gradient(ellipse_at_top,_rgba(16,185,129,0.12),_transparent_55%),radial-gradient(ellipse_at_bottom_right,_rgba(212,175,55,0.08),_transparent_50%)] text-gray-100 pb-16">
       {/* ÜST ROL & OTOMASYON ÇUBUĞU */}
-      <div className="bg-[#050807] border-b border-white/10 px-4 py-2">
+      <div className="bg-[#040706]/90 border-b border-amber-400/15 px-4 py-2">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2">
             <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-mono border border-emerald-500/30">
@@ -614,9 +614,9 @@ export default function YonetimApp() {
         {/* TAB 1: PMS, KPI BARI, 10 ODA MATRİSİ, 7 GÜNLÜK GANTT & REZERVASYONLAR */}
         {activeTab === 'pms' && (
           <div className="space-y-6">
-            {/* 10 Kartlı KPI Barı (2 x 5 Düzenli Kart Yerleşimi — Sıfır Taşma) */}
+            {/* 10 Kartlı KPI Barı (2 x 5 Düzenli Kart Yerleşimi — Lüks Cam Efekt) */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
-              <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3.5">
+              <div className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-white/10 hover:border-amber-400/35 p-3.5 shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5">
                 <div className="text-gray-400">Toplam Oda</div>
                 <div className="font-serif text-xl font-bold text-white mt-1 whitespace-nowrap">{rooms.length || 10} Suit</div>
               </div>
@@ -739,10 +739,11 @@ export default function YonetimApp() {
                         setNewRes({ ...newRes, room_id: rm.id, guest_paid_total: rm.weekday_price });
                         setSelectedRoomModal(rm.id);
                       }}
-                      className={`rounded-2xl p-4 text-left border transition space-y-2 ${
-                        activeRes ? 'bg-gradient-to-br from-[#1b1614] to-[#0e1512] border-amber-400/40 hover:border-amber-300' : 'bg-gradient-to-br from-[#102018] to-[#0e1512] border-emerald-400/35 hover:border-emerald-300'
+                      className={`rounded-2xl overflow-hidden p-4 text-left border shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5 space-y-2 relative ${
+                        activeRes ? 'bg-gradient-to-br from-[#1d1714]/95 to-[#0c1310]/95 border-amber-400/40 hover:border-amber-300' : 'bg-gradient-to-br from-[#10221a]/95 to-[#0b130f]/95 border-emerald-400/35 hover:border-emerald-300'
                       }`}
                     >
+                      <div className={`absolute top-0 left-0 right-0 h-1 ${activeRes ? 'bg-gradient-to-r from-amber-400 to-rose-400' : 'bg-gradient-to-r from-emerald-400 to-teal-400'}`} />
                       <div className="flex justify-between items-center gap-1">
                         <span className="font-serif font-bold text-white text-base">Oda {rm.room_number}</span>
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeRes ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'}`}>

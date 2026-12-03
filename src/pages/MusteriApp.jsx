@@ -310,9 +310,9 @@ export default function MusteriApp() {
   };
 
   return (
-    <div className="min-h-screen bg-[#080c0a] text-gray-100 pb-24">
+    <div className="min-h-screen bg-[#060a08] bg-[radial-gradient(ellipse_at_top,_rgba(16,185,129,0.12),_transparent_55%),radial-gradient(ellipse_at_bottom_right,_rgba(212,175,55,0.08),_transparent_50%)] text-gray-100 pb-24">
       {/* ÜST MARKA HEADER */}
-      <header className="sticky top-0 z-40 bg-[#0e1512]/85 backdrop-blur-xl border-b border-white/10 px-4 py-3">
+      <header className="sticky top-0 z-40 bg-[#0b120f]/90 backdrop-blur-xl border-b border-amber-400/20 px-4 py-3 shadow-lg shadow-black/30">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <img
@@ -646,7 +646,7 @@ export default function MusteriApp() {
               {visibleMenu.map((item) => {
                 const discountedPrice = isHotelGuest ? Math.round(Number(item.price) * 0.9) : Number(item.price);
                 return (
-                  <div key={item.id} className="rounded-2xl bg-[#101915]/85 border border-white/10 p-4 flex flex-col justify-between gap-3">
+                  <div key={item.id} className="rounded-2xl bg-gradient-to-br from-[#131d18]/90 to-[#0b110e]/95 border border-white/10 hover:border-amber-400/35 p-4 flex flex-col justify-between gap-3 shadow-lg shadow-black/25 transition-all duration-200 hover:-translate-y-0.5">
                     <div>
                       <div className="flex justify-between items-center gap-2">
                         <span className="text-[10px] uppercase tracking-wider text-emerald-400 font-semibold">{item.category}</span>
