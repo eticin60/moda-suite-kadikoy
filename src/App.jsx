@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {
   motion,
   useScroll,
+  useVelocity,
   useTransform,
   useSpring,
   useMotionValue,
@@ -1621,9 +1622,31 @@ export default function App() {
   const containerRef = useRef(null);
   const ambienceRef = useRef(null);
 
-  const { scrollYProgress } = useScroll({
+  const { scrollY, scrollYProgress } = useScroll({
     target: containerRef,
     offset: ['start start', 'end end'],
+  });
+
+  const scrollVelocity = useVelocity(scrollY);
+  const rawFocusOpacity = useTransform(
+    scrollVelocity,
+    [-3400, -1100, 0, 1100, 3400],
+    [0.18, 0.94, 1, 0.94, 0.18]
+  );
+  const contentFocusOpacity = useSpring(rawFocusOpacity, {
+    stiffness: 150,
+    damping: 26,
+    mass: 0.4,
+  });
+  const rawBgBoost = useTransform(
+    scrollVelocity,
+    [-3400, -1100, 0, 1100, 3400],
+    [0.88, 0.46, 0.4, 0.46, 0.88]
+  );
+  const bgBoostOpacity = useSpring(rawBgBoost, {
+    stiffness: 150,
+    damping: 26,
+    mass: 0.4,
   });
 
   const smoothProgress = useSpring(scrollYProgress, {
@@ -1910,8 +1933,9 @@ export default function App() {
             y: worldBgY,
             x: worldBgX,
             rotate: worldBgRotate,
+            opacity: bgBoostOpacity,
           }}
-          className="w-full h-full object-cover object-center opacity-[0.4] saturate-115 contrast-105 will-change-transform"
+          className="w-full h-full object-cover object-center saturate-115 contrast-105 will-change-transform"
         />
       </div>
       <div className="fixed inset-0 pointer-events-none z-0 bg-gradient-to-b from-[#0b1324]/45 via-[#0e172e]/35 to-[#080e1c]/65" />
@@ -2133,6 +2157,7 @@ export default function App() {
         </div>
       </aside>
 
+      <motion.main style={{ opacity: contentFocusOpacity }}>
       {/* =====================================================================
           BÖLÜM 1: HERO — KADIKÖY GÜN BATIMI & 3D DOLLY ZOOM
       ===================================================================== */}
@@ -3623,6 +3648,7 @@ export default function App() {
           </div>
         </div>
       </footer>
+      </motion.main>
 
       {/* --- YÜZEN ARAMA & WHATSAPP WEB BALONCUKLARI --- */}
       <div className="fixed bottom-4 sm:bottom-6 right-4 sm:right-6 z-40 flex flex-col items-end gap-2.5">
