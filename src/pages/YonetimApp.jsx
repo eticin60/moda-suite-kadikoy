@@ -133,6 +133,7 @@ export default function YonetimApp() {
   const [viewScope, setViewScope] = useState('from_dec1');
   const [roomFilter, setRoomFilter] = useState('all');
   const [showNewBookingForm, setShowNewBookingForm] = useState(false);
+  const [showRemainingModal, setShowRemainingModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
@@ -485,6 +486,9 @@ export default function YonetimApp() {
     const d = new Date(Date.now() + i * 86400000);
     return d.toISOString().slice(0, 10);
   });
+  const activeMonthPrefix = `${filterYear}-${String(filterMonth).padStart(2, '0')}`;
+  const monthlyRevenue = reservations.filter((r) => r.status !== 'cancelled' && String(r.check_in || '').startsWith(activeMonthPrefix)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
+  const remainingRows = reservations.filter((r) => r.status !== 'cancelled' && Number(r.remaining_balance || 0) > 0);
   const totalRevenue = reservations.reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
   const totalRemaining = reservations.reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
   const occupiedToday = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr)).length;
@@ -642,13 +646,18 @@ export default function YonetimApp() {
                 <div className="font-serif text-lg font-bold text-emerald-300 mt-1">₺{dailyIncome.toLocaleString('tr-TR')}</div>
               </div>
               <div className="rounded-2xl bg-[#101915]/90 border border-amber-400/30 p-3">
-                <div className="text-gray-400">1 Aralık+ Ciro</div>
-                <div className="font-serif text-lg font-bold text-amber-300 mt-1">₺{totalRevenue.toLocaleString('tr-TR')}</div>
+                <div className="text-gray-400">Aylık Ciro</div>
+                <div className="font-serif text-lg font-bold text-amber-300 mt-1">₺{monthlyRevenue.toLocaleString('tr-TR')}</div>
               </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-rose-400/30 p-3">
-                <div className="text-gray-400">Kalan Tahsilat</div>
+              <button
+                type="button"
+                onClick={() => setShowRemainingModal(true)}
+                className="rounded-2xl bg-[#101915]/90 border border-rose-400/30 hover:border-rose-300 p-3 text-left transition"
+              >
+                <div className="text-gray-400 flex justify-between"><span>Kalan Tahsilat</span><span className="text-[10px] underline text-rose-300">Detay →</span></div>
                 <div className="font-serif text-lg font-bold text-rose-300 mt-1">₺{totalRemaining.toLocaleString('tr-TR')}</div>
-              </div>
+                <div className="text-[10px] text-gray-400">{remainingRows.length} Rezervasyon</div>
+              </button>
             </div>
 
             {/* 10 Oda Matrisi */}
@@ -1624,6 +1633,39 @@ export default function YonetimApp() {
           </div>
         );
       })()}
+
+      {/* KALAN TAHSİLAT DETAY MODALI */}
+      {showRemainingModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="max-w-2xl w-full rounded-3xl bg-gradient-to-br from-[#16201b] to-[#0e1512] border border-rose-400/35 p-6 space-y-4 text-xs max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div>
+                <span className="text-[10px] uppercase tracking-widest text-rose-300 font-bold">ÖDEME BEKLEYEN KAYITLAR</span>
+                <h3 className="font-serif text-xl font-bold text-white">Kalan Tahsilat Detayı (₺{totalRemaining.toLocaleString('tr-TR')})</h3>
+              </div>
+              <button type="button" onClick={() => setShowRemainingModal(false)} className="w-8 h-8 rounded-full bg-white/10 text-white font-bold">✕</button>
+            </div>
+            {remainingRows.length === 0 ? (
+              <div className="rounded-xl bg-emerald-500/15 p-4 text-emerald-200">Tüm aktif rezervasyonların ödemesi tamamlanmış!</div>
+            ) : (
+              <div className="space-y-2">
+                {remainingRows.map((r) => (
+                  <div key={r.id} className="rounded-2xl bg-black/40 border border-white/10 p-3.5 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="font-bold text-white">Oda {r.rooms?.room_number} • {r.reservation_code}</div>
+                      <div className="text-gray-300">{r.check_in} → {r.check_out} • {r.raw_excel_text || r.notes}</div>
+                      <div className="text-gray-400">Toplam: ₺{r.guest_paid_total} • Alınan: ₺{r.paid_amount} • <strong className="text-rose-300">Kalan: ₺{r.remaining_balance}</strong></div>
+                    </div>
+                    <button type="button" onClick={() => collectReservationBalance(r)} className="px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-bold shrink-0">
+                      ₺{r.remaining_balance} Tahsil Et
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
