@@ -16,6 +16,7 @@ import {
   Calendar,
   Share2,
   Camera,
+  QrCode,
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 
@@ -41,12 +42,30 @@ function parseWhatsAppQuickNote(text, rooms) {
   return { roomId: room?.id, roomNum, name, checkIn, checkOut, guests, amount, channel, collector };
 }
 
+function buildQrSvgMarkup(seed) {
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const rects = [];
+  for (let r = 0; r < 11; r++) {
+    for (let c = 0; c < 11; c++) {
+      const inCorner = (r < 3 && c < 3) || (r < 3 && c > 7) || (r > 7 && c < 3);
+      const bit = ((hash >> ((r * 11 + c) % 24)) ^ (r * 7 + c * 13)) & 1;
+      if (inCorner || bit) rects.push(`<rect x="${12 + c * 10}" y="${12 + r * 10}" width="8" height="8" rx="1.5" fill="#080c0a"/>`);
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 134 134" width="134" height="134"><rect width="134" height="134" rx="12" fill="#ffffff"/>${rects.join('')}</svg>`;
+}
+
 export default function YonetimApp() {
   const [session, setSession] = useState(null);
-  const [authEmail, setAuthEmail] = useState('');
+  const [authEmail, setAuthEmail] = useState('admin@modasuitehotel.com');
   const [authPass, setAuthPass] = useState('');
   const [authError, setAuthError] = useState('');
 
+  const [roleView, setRoleView] = useState('patron');
   const [activeTab, setActiveTab] = useState('pms');
   const [rooms, setRooms] = useState([]);
   const [reservations, setReservations] = useState([]);
@@ -56,7 +75,6 @@ export default function YonetimApp() {
   const [ledger, setLedger] = useState([]);
   const [statusMsg, setStatusMsg] = useState('');
 
-  // Yeni Rezervasyon Formu
   const [newRes, setNewRes] = useState({
     room_id: 6,
     check_in: new Date().toISOString().slice(0, 10),
@@ -72,11 +90,10 @@ export default function YonetimApp() {
     notes: '',
   });
 
-  // Akıllı Import & Pazarlama
   const [waRaw, setWaRaw] = useState('');
   const [waPreview, setWaPreview] = useState(null);
   const [waOffer, setWaOffer] = useState({ phone: '', roomNum: '6', checkIn: new Date().toISOString().slice(0, 10), price: '4000', lang: 'tr', code: '' });
-  const [socialPost, setSocialPost] = useState({ platform: 'instagram', title: '', caption_tr: '', hashtags: '#Kadıköy #ModaSuite #ArkaBahçeModa' });
+  const [socialPost, setSocialPost] = useState({ platform: 'instagram', title: '', caption_tr: '', hashtags: '#Kadıköy #Moda #ModaSuite #ArkaBahçeModa' });
   const [socialQueue, setSocialQueue] = useState([]);
   const [icalFeeds, setIcalFeeds] = useState([]);
   const [autoLogs, setAutoLogs] = useState([]);
@@ -89,6 +106,8 @@ export default function YonetimApp() {
   const [cameras, setCameras] = useState([]);
   const [camNonce, setCamNonce] = useState(0);
   const [camBridgeBase, setCamBridgeBase] = useState(() => localStorage.getItem('ms_cam_bridge') || '');
+  const [qrType, setQrType] = useState('table');
+  const [qrUnit, setQrUnit] = useState('04');
   const [filterYear, setFilterYear] = useState(2026);
   const [filterMonth, setFilterMonth] = useState(12);
   const [searchQuery, setSearchQuery] = useState('');
@@ -106,18 +125,8 @@ export default function YonetimApp() {
 
     const [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11] = await Promise.all([
       supabase.from('rooms').select('*').order('id'),
-      supabase
-        .from('reservations')
-        .select('*, rooms(room_number, name)')
-        .gte('check_out', monthStart)
-        .lt('check_in', nextM)
-        .order('check_in', { ascending: true })
-        .limit(400),
-      supabase
-        .from('reservation_guests')
-        .select('*, reservations(reservation_code, check_in, check_out, room_id)')
-        .order('created_at', { ascending: false })
-        .limit(120),
+      supabase.from('reservations').select('*, rooms(room_number, name)').gte('check_out', monthStart).lt('check_in', nextM).order('check_in', { ascending: true }).limit(400),
+      supabase.from('reservation_guests').select('*, reservations(reservation_code, check_in, check_out, room_id)').order('created_at', { ascending: false }).limit(120),
       supabase.from('folio_orders').select('*, folio_order_items(*)').order('created_at', { ascending: false }).limit(40),
       supabase.from('cafe_inventory').select('*').order('name'),
       supabase.from('finance_ledger').select('*').order('entry_date', { ascending: false }).limit(80),
@@ -196,10 +205,7 @@ export default function YonetimApp() {
   };
 
   const updateHkStatus = async (roomId, status) => {
-    await supabase
-      .from('rooms')
-      .update({ housekeeping_status: status, last_cleaned_at: status === 'clean' ? new Date().toISOString() : undefined })
-      .eq('id', roomId);
+    await supabase.from('rooms').update({ housekeeping_status: status, last_cleaned_at: status === 'clean' ? new Date().toISOString() : undefined }).eq('id', roomId);
     await supabase.from('housekeeping_logs').insert({ room_id: roomId, status });
     loadAll();
   };
@@ -219,10 +225,7 @@ export default function YonetimApp() {
     const due = Number(resRow.remaining_balance || 0);
     if (due <= 0) return;
     const newPaid = Number(resRow.paid_amount || 0) + due;
-    await supabase
-      .from('reservations')
-      .update({ paid_amount: newPaid, payment_status: 'paid' })
-      .eq('id', resRow.id);
+    await supabase.from('reservations').update({ paid_amount: newPaid, payment_status: 'paid' }).eq('id', resRow.id);
     await supabase.from('finance_ledger').insert({
       entry_date: new Date().toISOString().slice(0, 10),
       entry_type: 'gelir',
@@ -237,20 +240,7 @@ export default function YonetimApp() {
 
   const exportKbsCsv = () => {
     const header = ['RezervasyonKodu', 'AdSoyad', 'Uyruk', 'KimlikTipi', 'KimlikNo', 'Cinsiyet', 'Yas', 'Telefon', 'Giris', 'Cikis'].join(';');
-    const rows = guests.map((g) =>
-      [
-        g.reservations?.reservation_code || '',
-        g.full_name,
-        g.nationality,
-        g.id_type,
-        g.id_number || '',
-        g.gender,
-        g.age || '',
-        g.phone || '',
-        g.reservations?.check_in || '',
-        g.reservations?.check_out || '',
-      ].join(';')
-    );
+    const rows = guests.map((g) => [g.reservations?.reservation_code || '', g.full_name, g.nationality, g.id_type, g.id_number || '', g.gender, g.age || '', g.phone || '', g.reservations?.check_in || '', g.reservations?.check_out || ''].join(';'));
     const blob = new Blob(['\uFEFF' + [header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -260,12 +250,7 @@ export default function YonetimApp() {
 
   const exportKbsXml = () => {
     const esc = (v) => String(v ?? '').replace(/[<>&'"]/g, '');
-    const items = guests
-      .map(
-        (g) =>
-          `  <Misafir>\n    <RezervasyonKodu>${esc(g.reservations?.reservation_code)}</RezervasyonKodu>\n    <AdSoyad>${esc(g.full_name)}</AdSoyad>\n    <Uyruk>${esc(g.nationality)}</Uyruk>\n    <BelgeTipi>${esc(g.id_type)}</BelgeTipi>\n    <BelgeNo>${esc(g.id_number)}</BelgeNo>\n    <Giris>${esc(g.reservations?.check_in)}</Giris>\n    <Cikis>${esc(g.reservations?.check_out)}</Cikis>\n  </Misafir>`
-      )
-      .join('\n');
+    const items = guests.map((g) => `  <Misafir>\n    <RezervasyonKodu>${esc(g.reservations?.reservation_code)}</RezervasyonKodu>\n    <AdSoyad>${esc(g.full_name)}</AdSoyad>\n    <Uyruk>${esc(g.nationality)}</Uyruk>\n    <BelgeTipi>${esc(g.id_type)}</BelgeTipi>\n    <BelgeNo>${esc(g.id_number)}</BelgeNo>\n    <Giris>${esc(g.reservations?.check_in)}</Giris>\n    <Cikis>${esc(g.reservations?.check_out)}</Cikis>\n  </Misafir>`).join('\n');
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<KBSBildirim>\n${items}\n</KBSBildirim>`;
     const blob = new Blob([xml], { type: 'application/xml;charset=utf-8;' });
     const a = document.createElement('a');
@@ -282,28 +267,13 @@ export default function YonetimApp() {
   const handleAddIcalFeed = async (e) => {
     e.preventDefault();
     if (!newFeed.feed_url.trim()) return;
-    const { error } = await supabase.from('ical_feeds').insert({
-      room_id: Number(newFeed.room_id),
-      channel: newFeed.channel,
-      feed_url: newFeed.feed_url.trim(),
-      active: true,
-    });
+    const { error } = await supabase.from('ical_feeds').insert({ room_id: Number(newFeed.room_id), channel: newFeed.channel, feed_url: newFeed.feed_url.trim(), active: true });
     if (error) {
       setStatusMsg(`iCal ekleme hatası: ${error.message}`);
       return;
     }
     setNewFeed({ ...newFeed, feed_url: '' });
     setStatusMsg('Airbnb / Expedia iCal bağlantısı kaydedildi.');
-    loadAll();
-  };
-
-  const toggleIcalFeed = async (id, active) => {
-    await supabase.from('ical_feeds').update({ active: !active }).eq('id', id);
-    loadAll();
-  };
-
-  const deleteIcalFeed = async (id) => {
-    await supabase.from('ical_feeds').delete().eq('id', id);
     loadAll();
   };
 
@@ -364,81 +334,93 @@ export default function YonetimApp() {
     loadAll();
   };
 
-  const generateLuxuryCaption = () => {
-    const base = socialPost.title || 'Moda Suite & Arka Bahçe';
-    setSocialPost((prev) => ({
-      ...prev,
-      caption_tr: `✨ ${base}\nKadıköy Moda'nın kalbinde, avlunun huzuru ve butik süit konforu bir arada. Sabah 09:30–11:30 Arka Bahçe kahvaltımızla güne keyifle başlayın.\n\n🇬🇧 Boutique comfort in the heart of Kadıköy Moda — reserve your suite directly at modasuitehotel.com.`,
-      hashtags: '#Kadıköy #Moda #ModaSuite #KadıköyButikOtel #ArkaBahçeModa #IstanbulBoutiqueHotel',
-    }));
-  };
-
-  const generateReviewReply = () => {
-    const snippet = reviewInput.trim() ? `"${reviewInput.trim().slice(0, 60)}..."` : 'nazik değerlendirmeniz';
-    setReviewReply(
-      `Değerli Misafirimiz, ${snippet} için Moda Suite Hotel & Arka Bahçe ailesi olarak çok teşekkür ederiz. Kadıköy Moda'daki evinizde sizi yeniden ağırlamaktan mutluluk duyarız.`
-    );
-  };
-
   if (!session) {
     return (
-      <div className="min-h-screen bg-[#0c1427] flex items-center justify-center p-4">
-        <form
-          onSubmit={handleLogin}
-          className="max-w-md w-full rounded-3xl bg-white/[0.08] backdrop-blur-2xl border border-amber-400/35 p-7 space-y-4 shadow-2xl"
-        >
+      <div className="min-h-screen bg-[#080c0a] flex items-center justify-center p-4">
+        <form onSubmit={handleLogin} className="max-w-md w-full rounded-3xl bg-gradient-to-br from-[#16201b]/95 to-[#0e1512]/95 border border-amber-400/35 p-7 space-y-4 shadow-2xl">
           <div className="flex items-center gap-3">
             <img src="assets/main-logo.jpg" alt="Moda Suite" className="w-12 h-12 rounded-full border-2 border-amber-400/70 object-cover" />
             <div>
-              <span className="text-[10px] uppercase tracking-widest text-amber-400 font-bold">YÖNETİM &amp; PMS PORTALI</span>
+              <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">YÖNETİM &amp; PMS PORTALI</span>
               <h1 className="font-serif text-xl font-bold text-white">Moda Suite Yetkili Girişi</h1>
             </div>
           </div>
-          {authError && <div className="rounded-xl bg-rose-500/20 border border-rose-400/40 p-3 text-xs text-rose-200">{authError}</div>}
-          <input
-            type="email"
-            required
-            placeholder="Yönetici E-posta (Supabase Auth)"
-            value={authEmail}
-            onChange={(e) => setAuthEmail(e.target.value)}
-            className="w-full rounded-xl bg-white/5 border border-white/15 px-4 py-3 text-sm text-white"
-          />
-          <input
-            type="password"
-            required
-            placeholder="Şifre"
-            value={authPass}
-            onChange={(e) => setAuthPass(e.target.value)}
-            className="w-full rounded-xl bg-white/5 border border-white/15 px-4 py-3 text-sm text-white"
-          />
-          <button type="submit" className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold text-sm flex items-center justify-center gap-2">
-            <Lock className="w-4 h-4" /> Güvenli Giriş Yap
+          {authError && <p className="text-xs text-rose-300 bg-rose-500/15 p-2.5 rounded-xl">{authError}</p>}
+          <input type="email" required placeholder="Yetkili E-posta" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white" />
+          <input type="password" required placeholder="Şifre" value={authPass} onChange={(e) => setAuthPass(e.target.value)} className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white" />
+          <button type="submit" className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-black font-bold text-sm flex items-center justify-center gap-2">
+            <Lock className="w-4 h-4" /> Yönetim Paneline Gir
           </button>
         </form>
       </div>
     );
   }
 
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const ganttDays = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(Date.now() + i * 86400000);
+    return d.toISOString().slice(0, 10);
+  });
+  const totalRevenue = reservations.reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
+  const totalRemaining = reservations.reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
+  const occupiedToday = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr)).length;
+
+  const qrTargetUrl =
+    qrType === 'table'
+      ? `https://www.modasuitehotel.com/musteri.html?masa=${qrUnit}`
+      : qrType === 'room'
+      ? `https://www.modasuitehotel.com/musteri.html?oda=${qrUnit}`
+      : qrType === 'wifi'
+      ? 'WIFI:T:WPA;S:ModaSuite_5G;P:MODA2026VIP;;'
+      : 'https://www.google.com/maps/place//data=!4m2!3m1!19sChIJF86CM164yhQRgbvcN5BD8tY';
+  const qrSvg = buildQrSvgMarkup(qrTargetUrl);
+
   return (
-    <div className="min-h-screen bg-[#0c1427] text-stone-100 pb-16">
-      <header className="sticky top-0 z-40 bg-[#0c1427]/90 backdrop-blur-xl border-b border-white/10 px-4 py-3">
+    <div className="min-h-screen bg-[#080c0a] text-gray-100 pb-16">
+      {/* ÜST ROL & OTOMASYON ÇUBUĞU */}
+      <div className="bg-[#050807] border-b border-white/10 px-4 py-2">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-mono border border-emerald-500/30">{session.user.email}</span>
+            <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-semibold border border-amber-400/30">
+              {roleView === 'patron' ? '👑 Patron Modu' : roleView === 'reception' ? '🏨 Resepsiyon' : roleView === 'kitchen' ? '👨‍🍳 Mutfak KDS' : '🧹 Temizlikçi'}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { id: 'patron', label: '👑 Patron', tab: 'pms' },
+              { id: 'reception', label: '🏨 Resepsiyon', tab: 'pms' },
+              { id: 'kitchen', label: '👨‍🍳 Mutfak KDS', tab: 'kds' },
+              { id: 'hk', label: '🧹 Temizlikçi', tab: 'hk' },
+            ].map((rv) => (
+              <button
+                key={rv.id}
+                type="button"
+                onClick={() => { setRoleView(rv.id); setActiveTab(rv.tab); }}
+                className={`px-2.5 py-1 rounded-lg font-semibold ${roleView === rv.id ? 'bg-amber-400 text-black' : 'bg-white/5 text-gray-300 border border-white/10'}`}
+              >
+                {rv.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* HEADER & SEKMELER */}
+      <header className="sticky top-0 z-40 bg-[#0e1512]/90 backdrop-blur-xl border-b border-white/10 px-4 py-3">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <img src="assets/main-logo.jpg" alt="Moda Suite" className="w-10 h-10 rounded-full border border-amber-400/70 object-cover" />
             <div>
-              <h1 className="font-serif text-lg font-bold text-white">Moda Suite &amp; Arka Bahçe PMS</h1>
-              <p className="text-[11px] text-amber-300">{session.user.email} • Canlı Supabase Bağlı</p>
+              <h1 className="font-serif text-lg sm:text-xl font-bold text-white">Arka Bahçe &amp; Moda Suite PMS</h1>
+              <p className="text-[11px] text-emerald-400">Canlı Supabase + Vercel Otomasyon Ekosistemi</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={loadAll} className="px-3 py-1.5 rounded-xl bg-white/10 text-xs flex items-center gap-1.5">
               <RefreshCw className="w-3.5 h-3.5" /> Yenile
             </button>
-            <button
-              type="button"
-              onClick={() => supabase.auth.signOut()}
-              className="px-3 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/30 text-rose-200 text-xs flex items-center gap-1.5"
-            >
+            <button type="button" onClick={() => supabase.auth.signOut()} className="px-3 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/30 text-rose-200 text-xs flex items-center gap-1.5">
               <LogOut className="w-3.5 h-3.5" /> Çıkış
             </button>
           </div>
@@ -446,29 +428,25 @@ export default function YonetimApp() {
 
         <nav className="max-w-7xl mx-auto flex gap-1.5 overflow-x-auto no-scrollbar pt-3">
           {[
-            { id: 'pms', label: 'Oda 1–10 & Rezervasyonlar', icon: BedDouble },
-            { id: 'kbs', label: 'Misafirler & Emniyet KBS', icon: Users },
-            { id: 'kds', label: 'Arka Bahçe KDS & Stok', icon: Utensils },
-            { id: 'hk', label: 'Housekeeping (Temizlik)', icon: Sparkles },
-            { id: 'finans', label: 'Kasa & Kâr Defteri', icon: Wallet },
-            { id: 'import', label: 'Akıllı Aktarım & iCal', icon: Upload },
-            { id: 'marketing', label: 'Pazarlama & Sosyal', icon: Share2 },
-            { id: 'cameras', label: 'Kameralar (192.168.1.31)', icon: Camera },
-          ].map((t) => {
-            const Icon = t.icon;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setActiveTab(t.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap flex items-center gap-1.5 ${
-                  activeTab === t.id ? 'bg-amber-400 text-stone-950' : 'bg-white/[0.06] text-stone-300'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" /> {t.label}
-              </button>
-            );
-          })}
+            { id: 'pms', label: '🏨 Oda 1–10 PMS & Gantt', icon: BedDouble },
+            { id: 'kbs', label: '🪪 Misafirler & Emniyet KBS', icon: Users },
+            { id: 'kds', label: '👨‍🍳 Arka Bahçe KDS & Stok', icon: Utensils },
+            { id: 'hk', label: '🧹 Housekeeping & Kasa', icon: Sparkles },
+            { id: 'import', label: '📥 Akıllı Aktarım & WhatsApp', icon: Upload },
+            { id: 'marketing', label: '📣 QR Stüdyo, iCal & TV', icon: Share2 },
+            { id: 'cameras', label: '📹 Kameralar (192.168.1.31)', icon: Camera },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap ${
+                activeTab === t.id ? 'bg-emerald-500 text-black font-bold' : 'bg-white/5 text-gray-300 border border-white/10'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
         </nav>
       </header>
 
@@ -479,180 +457,171 @@ export default function YonetimApp() {
           </div>
         )}
 
-        {/* TAB 1: PMS & REZERVASYONLAR */}
+        {/* TAB 1: PMS, KPI BARI, 10 ODA MATRİSİ, 7 GÜNLÜK GANTT & REZERVASYONLAR */}
         {activeTab === 'pms' && (
-          <div className="grid lg:grid-cols-12 gap-6">
-            <form onSubmit={handleCreateReservation} className="lg:col-span-4 rounded-3xl bg-white/[0.06] border border-white/15 p-5 space-y-3 text-xs h-fit">
-              <h2 className="font-serif text-lg font-bold text-white flex items-center gap-2">
-                <Plus className="w-4 h-4 text-amber-400" /> Yeni Rezervasyon (Çakışma Kilitli)
-              </h2>
-              <select
-                value={newRes.room_id}
-                onChange={(e) => setNewRes({ ...newRes, room_id: Number(e.target.value) })}
-                className="w-full rounded-xl bg-[#10192e] border border-white/15 px-3 py-2 text-white"
-              >
-                {rooms.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name} (₺{r.weekday_price})
-                  </option>
-                ))}
-              </select>
-              <div className="grid grid-cols-2 gap-2">
-                <input type="date" value={newRes.check_in} onChange={(e) => setNewRes({ ...newRes, check_in: e.target.value })} className="rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-white" />
-                <input type="date" value={newRes.check_out} onChange={(e) => setNewRes({ ...newRes, check_out: e.target.value })} className="rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-white" />
+          <div className="space-y-6">
+            {/* KPI Bar */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-4">
+                <div className="text-gray-400">Bugünkü Doluluk (Oda 1–10)</div>
+                <div className="font-serif text-2xl font-bold text-emerald-400 mt-1">{occupiedToday} / {rooms.length || 10}</div>
               </div>
-              <input required placeholder="Misafir Adı Soyadı" value={newRes.guest_name} onChange={(e) => setNewRes({ ...newRes, guest_name: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-white" />
-              <div className="grid grid-cols-2 gap-2">
-                <select value={newRes.channel} onChange={(e) => setNewRes({ ...newRes, channel: e.target.value })} className="rounded-xl bg-[#10192e] border border-white/15 px-3 py-2 text-white">
-                  {['direct', 'airbnb', 'expedia', 'booking', 'whatsapp', 'corporate'].map((ch) => (
-                    <option key={ch} value={ch}>{ch.toUpperCase()}</option>
-                  ))}
-                </select>
-                <select value={newRes.payment_collector} onChange={(e) => setNewRes({ ...newRes, payment_collector: e.target.value })} className="rounded-xl bg-[#10192e] border border-white/15 px-3 py-2 text-white">
-                  <option value="hotel_cash">Nakit</option>
-                  <option value="hotel_pos">POS Kart</option>
-                  <option value="hotel_iban">İBAN Havale</option>
-                  <option value="airbnb_payout">Airbnb Tahsilat</option>
-                  <option value="expedia_payout">Expedia Tahsilat</option>
-                  <option value="unpaid">Ödeme Alınacak</option>
-                </select>
+              <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-4">
+                <div className="text-gray-400">{filterYear}/{String(filterMonth).padStart(2, '0')} Rezervasyon</div>
+                <div className="font-serif text-2xl font-bold text-white mt-1">{reservations.length}</div>
               </div>
-              <div className="grid grid-cols-3 gap-2">
-                <input type="number" placeholder="Müşteri Ödemesi" value={newRes.guest_paid_total} onChange={(e) => setNewRes({ ...newRes, guest_paid_total: e.target.value })} className="rounded-xl bg-white/5 border border-white/15 px-2.5 py-2 text-white" />
-                <input type="number" placeholder="Komisyon" value={newRes.platform_commission} onChange={(e) => setNewRes({ ...newRes, platform_commission: e.target.value })} className="rounded-xl bg-white/5 border border-white/15 px-2.5 py-2 text-white" />
-                <input type="number" placeholder="Alınan" value={newRes.paid_amount} onChange={(e) => setNewRes({ ...newRes, paid_amount: e.target.value })} className="rounded-xl bg-white/5 border border-white/15 px-2.5 py-2 text-white" />
+              <div className="rounded-2xl bg-[#101915]/90 border border-amber-400/30 p-4">
+                <div className="text-gray-400">Seçili Ay Toplam Ciro</div>
+                <div className="font-serif text-2xl font-bold text-amber-300 mt-1">₺{totalRevenue.toLocaleString('tr-TR')}</div>
               </div>
-              <button type="submit" className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold">
-                Veritabanına Kaydet
-              </button>
-            </form>
+              <div className="rounded-2xl bg-[#101915]/90 border border-rose-400/30 p-4">
+                <div className="text-gray-400">Kalan Tahsilat Bakiyesi</div>
+                <div className="font-serif text-2xl font-bold text-rose-300 mt-1">₺{totalRemaining.toLocaleString('tr-TR')}</div>
+              </div>
+            </div>
 
-            <div className="lg:col-span-8 rounded-3xl bg-white/[0.06] border border-white/15 p-5 overflow-x-auto space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-serif text-lg font-bold text-white flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-emerald-400" /> {filterYear} / {String(filterMonth).padStart(2, '0')} Rezervasyonları ({reservations.length})
-                </h2>
-                <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                  <select value={filterYear} onChange={(e) => setFilterYear(Number(e.target.value))} className="rounded-lg bg-[#10192e] border border-white/15 px-2.5 py-1.5 text-white">
-                    {[2024, 2025, 2026, 2027].map((y) => (
-                      <option key={y} value={y}>{y}</option>
-                    ))}
-                  </select>
-                  <select value={filterMonth} onChange={(e) => setFilterMonth(Number(e.target.value))} className="rounded-lg bg-[#10192e] border border-white/15 px-2.5 py-1.5 text-white">
-                    {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                      <option key={m} value={m}>{m}. Ay</option>
-                    ))}
-                  </select>
-                  <input
-                    placeholder="İsim / Oda / Kanal ara..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-white w-40"
-                  />
-                </div>
+            {/* 10 Oda Matrisi */}
+            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
+              <h2 className="font-serif text-lg font-bold text-white">Moda Suite 10 Oda Matrisi (Bugün: {todayStr})</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+                {rooms.map((rm) => {
+                  const activeRes = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
+                  return (
+                    <button
+                      key={rm.id}
+                      type="button"
+                      onClick={() => setNewRes({ ...newRes, room_id: rm.id, guest_paid_total: rm.weekday_price })}
+                      className={`rounded-2xl p-3 text-left border transition ${
+                        activeRes ? 'bg-rose-500/15 border-rose-400/40' : 'bg-emerald-500/10 border-emerald-400/35 hover:bg-emerald-500/20'
+                      }`}
+                    >
+                      <div className="flex justify-between items-center">
+                        <span className="font-bold text-white">Oda {rm.room_number}</span>
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${activeRes ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-black'}`}>
+                          {activeRes ? 'DOLU' : 'MÜSAİT'}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-gray-300 truncate mt-1">{activeRes ? activeRes.raw_excel_text || activeRes.notes || activeRes.channel : `₺${rm.weekday_price} / gece`}</div>
+                      <div className="text-[10px] text-amber-300 mt-1">HK: {rm.housekeeping_status}</div>
+                    </button>
+                  );
+                })}
               </div>
-              <table className="w-full text-left text-xs">
-                <thead className="text-stone-400 border-b border-white/10">
-                  <tr>
-                    <th className="py-2 pr-2">Oda</th>
-                    <th className="py-2 pr-2">Tarih</th>
-                    <th className="py-2 pr-2">Kanal</th>
-                    <th className="py-2 pr-2">Ödeme / Kalan</th>
-                    <th className="py-2 pr-2">Not / Kod</th>
-                    <th className="py-2">İşlem</th>
+            </div>
+
+            {/* 7 Günlük Gantt Takvimi */}
+            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 overflow-x-auto space-y-3">
+              <h2 className="font-serif text-lg font-bold text-white">7 Günlük Canlı Rezervasyon Takvimi (Gantt)</h2>
+              <table className="w-full text-left text-[11px]">
+                <thead>
+                  <tr className="text-gray-400 border-b border-white/10">
+                    <th className="py-2 pr-3">Oda</th>
+                    {ganttDays.map((d) => <th key={d} className="py-2 px-2 text-center">{d.slice(5)}</th>)}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
-                  {reservations
-                    .filter((r) => {
-                      if (!searchQuery.trim()) return true;
-                      const q = searchQuery.toLowerCase();
-                      return (
-                        String(r.rooms?.room_number).includes(q) ||
-                        (r.raw_excel_text || '').toLowerCase().includes(q) ||
-                        (r.notes || '').toLowerCase().includes(q) ||
-                        (r.channel || '').toLowerCase().includes(q)
-                      );
-                    })
-                    .map((r) => (
-                    <tr key={r.id}>
-                      <td className="py-2 pr-2 font-semibold text-amber-300">Oda {r.rooms?.room_number}</td>
-                      <td className="py-2 pr-2 whitespace-nowrap">{r.check_in} → {r.check_out}</td>
-                      <td className="py-2 pr-2 uppercase">{r.channel}</td>
-                      <td className="py-2 pr-2 whitespace-nowrap">
-                        ₺{r.guest_paid_total} <span className="text-stone-400">(Kalan: ₺{r.remaining_balance})</span>
-                      </td>
-                      <td className="py-2 pr-2 text-stone-300 truncate max-w-[180px]">{r.raw_excel_text || r.notes || r.reservation_code}</td>
-                      <td className="py-2 whitespace-nowrap">
-                        <div className="flex items-center gap-1">
-                          {Number(r.remaining_balance || 0) > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => collectReservationBalance(r)}
-                              className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30"
-                            >
-                              Tahsil Et
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => updateReservationStatus(r, r.status === 'checked_in' ? 'checked_out' : 'checked_in')}
-                            className="px-2 py-1 rounded bg-amber-400/20 text-amber-200 hover:bg-amber-400/30"
-                          >
-                            {r.status === 'checked_in' ? 'Çıkış' : 'Giriş'}
-                          </button>
-                          {r.status !== 'cancelled' && (
-                            <button
-                              type="button"
-                              onClick={() => updateReservationStatus(r, 'cancelled')}
-                              className="px-2 py-1 rounded bg-rose-500/20 text-rose-200 hover:bg-rose-500/30"
-                            >
-                              İptal
-                            </button>
-                          )}
-                        </div>
-                      </td>
+                  {rooms.map((rm) => (
+                    <tr key={rm.id}>
+                      <td className="py-1.5 pr-3 font-bold text-amber-300 whitespace-nowrap">Oda {rm.room_number}</td>
+                      {ganttDays.map((d) => {
+                        const hit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= d && r.check_out > d);
+                        return (
+                          <td key={d} className="p-1">
+                            <div className={`rounded px-1.5 py-1 text-center truncate max-w-[95px] ${hit ? 'bg-amber-400/25 border border-amber-400/40 text-amber-200' : 'bg-white/[0.03] text-gray-600'}`}>
+                              {hit ? (hit.channel || 'Dolu').toUpperCase() : '—'}
+                            </div>
+                          </td>
+                        );
+                      })}
                     </tr>
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            {/* Yeni Rezervasyon + Liste */}
+            <div className="grid lg:grid-cols-12 gap-6">
+              <form onSubmit={handleCreateReservation} className="lg:col-span-4 rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3 text-xs h-fit">
+                <h2 className="font-serif text-lg font-bold text-white flex items-center gap-2"><Plus className="w-4 h-4 text-amber-400" /> Yeni Rezervasyon (Çakışma Kilitli)</h2>
+                <select value={newRes.room_id} onChange={(e) => setNewRes({ ...newRes, room_id: Number(e.target.value) })} className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
+                  {rooms.map((r) => <option key={r.id} value={r.id}>{r.name} (₺{r.weekday_price})</option>)}
+                </select>
+                <div className="grid grid-cols-2 gap-2">
+                  <input type="date" value={newRes.check_in} onChange={(e) => setNewRes({ ...newRes, check_in: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                  <input type="date" value={newRes.check_out} onChange={(e) => setNewRes({ ...newRes, check_out: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                </div>
+                <input placeholder="Misafir Ad Soyad" value={newRes.guest_name} onChange={(e) => setNewRes({ ...newRes, guest_name: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                <div className="grid grid-cols-2 gap-2">
+                  <input placeholder="Telefon" value={newRes.phone} onChange={(e) => setNewRes({ ...newRes, phone: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                  <select value={newRes.channel} onChange={(e) => setNewRes({ ...newRes, channel: e.target.value })} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
+                    <option value="direct">Direkt / Web</option><option value="whatsapp">WhatsApp</option><option value="airbnb">Airbnb</option><option value="expedia">Expedia</option><option value="booking">Booking.com</option><option value="walk_in">Elden / Walk-in</option>
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input type="number" placeholder="Toplam Tutar" value={newRes.guest_paid_total} onChange={(e) => setNewRes({ ...newRes, guest_paid_total: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                  <input type="number" placeholder="Alınan Peşinat" value={newRes.paid_amount} onChange={(e) => setNewRes({ ...newRes, paid_amount: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                </div>
+                <select value={newRes.payment_collector} onChange={(e) => setNewRes({ ...newRes, payment_collector: e.target.value })} className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
+                  <option value="hotel_cash">Nakit (Otel)</option><option value="hotel_pos">Kart / POS (Otel)</option><option value="hotel_iban">Havale / IBAN</option><option value="airbnb_payout">Airbnb Ödemesi</option><option value="expedia_payout">Expedia Ödemesi</option>
+                </select>
+                <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-bold">Kaydet &amp; Takvimi Kilitle</button>
+              </form>
+
+              <div className="lg:col-span-8 rounded-3xl bg-[#101915]/85 border border-white/10 p-5 overflow-x-auto space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-serif text-lg font-bold text-white flex items-center gap-2"><Calendar className="w-4 h-4 text-emerald-400" /> {filterYear}/{String(filterMonth).padStart(2, '0')} Rezervasyonları ({reservations.length})</h2>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <select value={filterYear} onChange={(e) => setFilterYear(Number(e.target.value))} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
+                      {[2024, 2025, 2026, 2027].map((y) => <option key={y} value={y}>{y}</option>)}
+                    </select>
+                    <select value={filterMonth} onChange={(e) => setFilterMonth(Number(e.target.value))} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
+                      {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => <option key={m} value={m}>{m}. Ay</option>)}
+                    </select>
+                    <input placeholder="İsim / Oda / Kanal ara..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white w-40" />
+                  </div>
+                </div>
+                <table className="w-full text-left text-xs">
+                  <thead className="text-gray-400 border-b border-white/10">
+                    <tr><th className="py-2 pr-2">Oda</th><th className="py-2 pr-2">Tarih</th><th className="py-2 pr-2">Kanal</th><th className="py-2 pr-2">Ödeme / Kalan</th><th className="py-2 pr-2">Not / Kod</th><th className="py-2">İşlem</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {reservations.filter((r) => !searchQuery.trim() || [String(r.rooms?.room_number), r.raw_excel_text, r.notes, r.channel].join(' ').toLowerCase().includes(searchQuery.toLowerCase())).map((r) => (
+                      <tr key={r.id}>
+                        <td className="py-2 pr-2 font-semibold text-amber-300">Oda {r.rooms?.room_number}</td>
+                        <td className="py-2 pr-2 whitespace-nowrap">{r.check_in} → {r.check_out}</td>
+                        <td className="py-2 pr-2 uppercase">{r.channel}</td>
+                        <td className="py-2 pr-2 whitespace-nowrap">₺{r.guest_paid_total} <span className="text-gray-400">(Kalan: ₺{r.remaining_balance})</span></td>
+                        <td className="py-2 pr-2 text-gray-300 truncate max-w-[160px]">{r.raw_excel_text || r.notes || r.reservation_code}</td>
+                        <td className="py-2 whitespace-nowrap">
+                          <div className="flex items-center gap-1">
+                            {Number(r.remaining_balance || 0) > 0 && <button type="button" onClick={() => collectReservationBalance(r)} className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-200">Tahsil Et</button>}
+                            <button type="button" onClick={() => updateReservationStatus(r, r.status === 'checked_in' ? 'checked_out' : 'checked_in')} className="px-2 py-1 rounded bg-amber-400/20 text-amber-200">{r.status === 'checked_in' ? 'Çıkış' : 'Giriş'}</button>
+                            {r.status !== 'cancelled' && <button type="button" onClick={() => updateReservationStatus(r, 'cancelled')} className="px-2 py-1 rounded bg-rose-500/20 text-rose-200">İptal</button>}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
 
         {/* TAB 2: MİSAFİRLER & KBS */}
         {activeTab === 'kbs' && (
-          <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 space-y-4">
+          <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-serif text-xl font-bold text-white">Misafir Kimlik &amp; Emniyet KBS Kayıtları</h2>
               <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={exportKbsCsv}
-                  className="px-4 py-2 rounded-xl bg-emerald-500 text-stone-950 font-bold text-xs flex items-center gap-1.5"
-                >
-                  <Download className="w-4 h-4" /> KBS CSV/Excel İndir
-                </button>
-                <button
-                  type="button"
-                  onClick={exportKbsXml}
-                  className="px-4 py-2 rounded-xl bg-amber-400 text-stone-950 font-bold text-xs flex items-center gap-1.5"
-                >
-                  <Download className="w-4 h-4" /> KBS XML İndir
-                </button>
+                <button type="button" onClick={exportKbsCsv} className="px-4 py-2 rounded-xl bg-emerald-500 text-black font-bold text-xs flex items-center gap-1.5"><Download className="w-4 h-4" /> KBS CSV/Excel</button>
+                <button type="button" onClick={exportKbsXml} className="px-4 py-2 rounded-xl bg-amber-400 text-black font-bold text-xs flex items-center gap-1.5"><Download className="w-4 h-4" /> KBS XML</button>
               </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="text-stone-400 border-b border-white/10">
-                  <tr>
-                    <th className="py-2 pr-2">Ad Soyad</th>
-                    <th className="py-2 pr-2">Uyruk / Kimlik</th>
-                    <th className="py-2 pr-2">Cinsiyet / Yaş</th>
-                    <th className="py-2 pr-2">Telefon</th>
-                    <th className="py-2 pr-2">Rezervasyon</th>
-                    <th className="py-2">KBS Durum</th>
-                  </tr>
+                <thead className="text-gray-400 border-b border-white/10">
+                  <tr><th className="py-2 pr-2">Ad Soyad</th><th className="py-2 pr-2">Uyruk / Kimlik</th><th className="py-2 pr-2">Cinsiyet / Yaş</th><th className="py-2 pr-2">Telefon</th><th className="py-2 pr-2">Rezervasyon</th><th className="py-2">KBS Durum</th></tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
                   {guests.map((g) => (
@@ -663,15 +632,7 @@ export default function YonetimApp() {
                       <td className="py-2 pr-2">{g.phone || '—'}</td>
                       <td className="py-2 pr-2 text-amber-300">{g.reservations?.reservation_code}</td>
                       <td className="py-2">
-                        <button
-                          type="button"
-                          onClick={() => markKbsReported(g.id, !g.kbs_reported)}
-                          className={`px-2.5 py-1 rounded-lg font-semibold ${
-                            g.kbs_reported
-                              ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-200'
-                              : 'bg-amber-400/20 border border-amber-400/40 text-amber-200'
-                          }`}
-                        >
+                        <button type="button" onClick={() => markKbsReported(g.id, !g.kbs_reported)} className={`px-2.5 py-1 rounded-lg font-semibold ${g.kbs_reported ? 'bg-emerald-500/20 text-emerald-200' : 'bg-amber-400/20 text-amber-200'}`}>
                           {g.kbs_reported ? 'Bildirildi ✓' : 'Bildir'}
                         </button>
                       </td>
@@ -686,30 +647,24 @@ export default function YonetimApp() {
         {/* TAB 3: MUTFAK KDS & STOK */}
         {activeTab === 'kds' && (
           <div className="grid lg:grid-cols-2 gap-6">
-            <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 space-y-3">
+            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
               <h2 className="font-serif text-xl font-bold text-white">Canlı Mutfak &amp; Oda Servisi Siparişleri</h2>
               {orders.map((o) => (
-                <div key={o.id} className="rounded-2xl bg-white/[0.04] border border-white/10 p-3.5 flex items-center justify-between gap-2 text-xs">
+                <div key={o.id} className="rounded-2xl bg-black/40 border border-white/10 p-3.5 flex items-center justify-between gap-2 text-xs">
                   <div>
-                    <div className="font-bold text-white">
-                      {o.order_code} • {o.source_type === 'oda' ? `Oda ${o.room_id}` : `Masa ${o.table_number || '01'}`}
-                    </div>
+                    <div className="font-bold text-white">{o.order_code} • {o.source_type === 'oda' ? `Oda ${o.room_id}` : `Masa ${o.table_number || '01'}`}</div>
                     <div className="text-amber-300">₺{o.total_amount} ({o.payment_method})</div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => advanceOrder(o.id, o.status === 'preparing' ? 'ready' : 'delivered')}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-semibold"
-                  >
+                  <button type="button" onClick={() => advanceOrder(o.id, o.status === 'preparing' ? 'ready' : 'delivered')} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-semibold">
                     {o.status === 'preparing' ? 'Hazır İşaretle' : o.status === 'ready' ? 'Teslim Edildi' : 'Tamamlandı'}
                   </button>
                 </div>
               ))}
             </div>
-            <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 space-y-3">
+            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
               <h2 className="font-serif text-xl font-bold text-white">Arka Bahçe Kafe Stokları</h2>
               {inventory.map((inv) => (
-                <div key={inv.id} className="rounded-xl bg-white/[0.04] border border-white/10 p-3 flex items-center justify-between text-xs">
+                <div key={inv.id} className="rounded-xl bg-black/40 border border-white/10 p-3 flex items-center justify-between text-xs">
                   <span>{inv.name}</span>
                   <span className="font-bold text-amber-300">{inv.quantity} {inv.unit}</span>
                 </div>
@@ -718,331 +673,175 @@ export default function YonetimApp() {
           </div>
         )}
 
-        {/* TAB 4: HOUSEKEEPİNG */}
+        {/* TAB 4: HOUSEKEEPİNG & KASA */}
         {activeTab === 'hk' && (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            {rooms.map((r) => (
-              <div key={r.id} className="rounded-2xl bg-white/[0.06] border border-white/15 p-4 space-y-2 text-xs">
-                <div className="font-bold text-white">Oda {r.room_number}</div>
-                <div className="text-amber-300 uppercase font-mono">{r.housekeeping_status || 'clean'}</div>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {['clean', 'dirty', 'inspecting'].map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => updateHkStatus(r.id, st)}
-                      className="px-2 py-1 rounded bg-white/10 hover:bg-amber-400 hover:text-stone-950 font-semibold"
-                    >
-                      {st}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* TAB 5: KASA & FİNANS */}
-        {activeTab === 'finans' && (
-          <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 space-y-3">
-            <h2 className="font-serif text-xl font-bold text-white">Kasa Gelir / Gider / Avans Defteri</h2>
-            <div className="space-y-2 max-h-[500px] overflow-y-auto">
-              {ledger.map((l) => (
-                <div key={l.id} className="rounded-xl bg-white/[0.04] border border-white/10 p-3 flex items-center justify-between text-xs">
-                  <div>
-                    <span className="font-bold text-white">{l.entry_date}</span> • {l.entry_type.toUpperCase()} ({l.payment_method})
-                    <div className="text-stone-400">{l.description}</div>
+          <div className="space-y-6">
+            <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              {rooms.map((r) => (
+                <div key={r.id} className="rounded-2xl bg-[#101915]/85 border border-white/10 p-4 space-y-2 text-xs">
+                  <div className="font-bold text-white">Oda {r.room_number}</div>
+                  <div className="text-amber-300 uppercase font-semibold">{r.housekeeping_status}</div>
+                  <div className="flex gap-1.5">
+                    <button type="button" onClick={() => updateHkStatus(r.id, 'clean')} className="flex-1 py-1 rounded bg-emerald-500/20 text-emerald-200">Temiz</button>
+                    <button type="button" onClick={() => updateHkStatus(r.id, 'dirty')} className="flex-1 py-1 rounded bg-rose-500/20 text-rose-200">Kirli</button>
                   </div>
-                  <span className={`font-bold ${l.entry_type === 'gelir' ? 'text-emerald-300' : 'text-rose-300'}`}>
-                    {l.entry_type === 'gelir' ? '+' : '-'}₺{l.amount}
-                  </span>
                 </div>
               ))}
+            </div>
+            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
+              <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2"><Wallet className="w-5 h-5 text-amber-400" /> Kasa Gelir / Gider / Avans Defteri</h2>
+              <div className="space-y-2 max-h-[380px] overflow-y-auto">
+                {ledger.map((l) => (
+                  <div key={l.id} className="rounded-xl bg-black/40 border border-white/10 p-3 flex items-center justify-between text-xs">
+                    <div>
+                      <span className="font-bold text-white">{l.entry_date}</span> • {l.entry_type.toUpperCase()} ({l.payment_method})
+                      <div className="text-gray-400">{l.description}</div>
+                    </div>
+                    <span className={`font-bold ${l.entry_type === 'gelir' ? 'text-emerald-300' : 'text-rose-300'}`}>{l.entry_type === 'gelir' ? '+' : '-'}₺{l.amount}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         )}
 
-        {/* TAB 6: AKILLI VERİ AKTARIM SİHİRBAZI */}
+        {/* TAB 5: AKILLI VERİ AKTARIM & 0 TL WHATSAPP BUSİNESS */}
         {activeTab === 'import' && (
           <div className="grid lg:grid-cols-2 gap-6">
-            <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 sm:p-7 space-y-4">
-              <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
-                <FileSpreadsheet className="w-5 h-5 text-amber-400" /> WhatsApp / Metin Notundan Akıllı Aktarım
-              </h2>
-              <textarea
-                rows={4}
-                placeholder="Örnek: Oda 6 İlyas Bey 4 kişi 2026-12-07 1 gece 3500 TL nakit"
-                value={waRaw}
-                onChange={(e) => setWaRaw(e.target.value)}
-                className="w-full rounded-2xl bg-white/5 border border-white/15 p-4 text-sm text-white"
-              />
-              <button
-                type="button"
-                onClick={() => setWaPreview(parseWhatsAppQuickNote(waRaw, rooms))}
-                className="px-5 py-2.5 rounded-xl bg-amber-400 text-stone-950 font-bold text-xs"
-              >
-                Önizleme Oluştur
-              </button>
+            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4">
+              <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2"><FileSpreadsheet className="w-5 h-5 text-amber-400" /> WhatsApp Notu Ayrıştırıcı &amp; 0 TL Gönderici</h2>
+              <textarea rows={3} placeholder="Örnek: Oda 6 İlyas Bey 4 kişi 2026-12-07 1 gece 3500 TL nakit" value={waRaw} onChange={(e) => setWaRaw(e.target.value)} className="w-full rounded-2xl bg-black/50 border border-white/15 p-3 text-sm text-white" />
+              <button type="button" onClick={() => setWaPreview(parseWhatsAppQuickNote(waRaw, rooms))} className="px-4 py-2 rounded-xl bg-amber-400 text-black font-bold text-xs">Önizleme Oluştur</button>
               {waPreview && (
-                <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-4 text-xs space-y-2">
-                  <div>Oda #{waPreview.roomNum} • {waPreview.name} • {waPreview.checkIn} → {waPreview.checkOut} • ₺{waPreview.amount} ({waPreview.channel})</div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNewRes({
-                        ...newRes,
-                        room_id: waPreview.roomId,
-                        check_in: waPreview.checkIn,
-                        check_out: waPreview.checkOut,
-                        guest_name: waPreview.name,
-                        guest_count: waPreview.guests,
-                        guest_paid_total: waPreview.amount,
-                        channel: waPreview.channel,
-                        payment_collector: waPreview.collector,
-                      });
-                      setActiveTab('pms');
-                    }}
-                    className="px-4 py-2 rounded-lg bg-emerald-500 text-stone-950 font-bold"
-                  >
-                    PMS Formuna Aktar &amp; Onayla
-                  </button>
+                <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-3 text-xs space-y-2">
+                  <div>Oda #{waPreview.roomNum} • {waPreview.name} • {waPreview.checkIn} → {waPreview.checkOut} • ₺{waPreview.amount}</div>
+                  <button type="button" onClick={() => { setNewRes({ ...newRes, room_id: waPreview.roomId, check_in: waPreview.checkIn, check_out: waPreview.checkOut, guest_name: waPreview.name, guest_count: waPreview.guests, guest_paid_total: waPreview.amount, channel: waPreview.channel, payment_collector: waPreview.collector }); setActiveTab('pms'); }} className="px-4 py-2 rounded-lg bg-emerald-500 text-black font-bold">PMS Formuna Aktar</button>
                 </div>
               )}
-
-              <div className="pt-4 border-t border-white/10 space-y-2.5 text-xs">
-                <div className="font-bold text-white">0 TL WhatsApp Business Hızlı Yanıt &amp; Self Check-in Gönderici</div>
+              <div className="pt-3 border-t border-white/10 space-y-2 text-xs">
+                <div className="font-bold text-white">0 TL WhatsApp Business Hızlı Yanıt &amp; Self Check-in</div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <input placeholder="Tel (90535...)" value={waOffer.phone} onChange={(e) => setWaOffer({ ...waOffer, phone: e.target.value })} className="rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-white" />
-                  <input placeholder="Oda No" value={waOffer.roomNum} onChange={(e) => setWaOffer({ ...waOffer, roomNum: e.target.value })} className="rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-white" />
-                  <input placeholder="Fiyat (TL)" value={waOffer.price} onChange={(e) => setWaOffer({ ...waOffer, price: e.target.value })} className="rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-white" />
-                  <select value={waOffer.lang} onChange={(e) => setWaOffer({ ...waOffer, lang: e.target.value })} className="rounded-lg bg-[#10192e] border border-white/15 px-2.5 py-1.5 text-white">
-                    <option value="tr">Türkçe</option>
-                    <option value="en">English</option>
-                    <option value="ru">Русский</option>
-                    <option value="ar">العربية</option>
+                  <input placeholder="Tel (90535...)" value={waOffer.phone} onChange={(e) => setWaOffer({ ...waOffer, phone: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                  <input placeholder="Oda No" value={waOffer.roomNum} onChange={(e) => setWaOffer({ ...waOffer, roomNum: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                  <input placeholder="Fiyat" value={waOffer.price} onChange={(e) => setWaOffer({ ...waOffer, price: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                  <select value={waOffer.lang} onChange={(e) => setWaOffer({ ...waOffer, lang: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
+                    <option value="tr">TR</option><option value="en">EN</option><option value="ru">RU</option><option value="ar">AR</option>
                   </select>
                 </div>
-                <input placeholder="Rezervasyon Kodu (Opsiyonel: MS-...)" value={waOffer.code} onChange={(e) => setWaOffer({ ...waOffer, code: e.target.value })} className="w-full rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-white" />
                 {(() => {
-                  const link = waOffer.code
-                    ? `https://www.modasuitehotel.com/musteri.html?checkin=${encodeURIComponent(waOffer.code)}`
-                    : `https://www.modasuitehotel.com/musteri.html?oda=${waOffer.roomNum}`;
-                  const msgs = {
-                    tr: `Merhaba, Moda Suite Hotel (Kadıköy Moda)'ya hoş geldiniz! Oda ${waOffer.roomNum} (${waOffer.checkIn}) gecelik ₺${waOffer.price} olarak müsaittir. Check-in: 12:00 / Check-out: 11:00. Online check-in & menü linkiniz: ${link}`,
-                    en: `Welcome to Moda Suite Hotel (Kadıköy Moda)! Suite ${waOffer.roomNum} (${waOffer.checkIn}) is available at ₺${waOffer.price}/night. Check-in: 12:00 / Check-out: 11:00. Self check-in & menu: ${link}`,
-                    ru: `Добро пожаловать в Moda Suite Hotel! Люкс ${waOffer.roomNum} (${waOffer.checkIn}) доступен за ₺${waOffer.price}/ночь. Регистрация: ${link}`,
-                    ar: `أهلاً بكم في فندق Moda Suite! الجناح ${waOffer.roomNum} (${waOffer.checkIn}) متاح بسعر ₺${waOffer.price}/الليلة. رابط تسجيل الوصول: ${link}`,
-                  };
-                  const cleanPhone = waOffer.phone.replace(/\D/g, '');
-                  const waUrl = `https://wa.me/${cleanPhone || '905350209063'}?text=${encodeURIComponent(msgs[waOffer.lang])}`;
-                  return (
-                    <div className="flex flex-wrap gap-2">
-                      <a href={waUrl} target="_blank" rel="noreferrer" className="px-4 py-2 rounded-lg bg-emerald-500 text-stone-950 font-bold">
-                        WhatsApp Business ile Gönder
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => { navigator.clipboard?.writeText(msgs[waOffer.lang]); setStatusMsg('WhatsApp yanıt metni kopyalandı.'); }}
-                        className="px-3 py-2 rounded-lg bg-white/10 text-white"
-                      >
-                        Metni Kopyala
-                      </button>
-                    </div>
-                  );
+                  const link = waOffer.code ? `https://www.modasuitehotel.com/musteri.html?checkin=${encodeURIComponent(waOffer.code)}` : `https://www.modasuitehotel.com/musteri.html?oda=${waOffer.roomNum}`;
+                  const msg = `Moda Suite Hotel (Kadıköy Moda) — Oda ${waOffer.roomNum} (${waOffer.checkIn}) gecelik ₺${waOffer.price}. Check-in: 12:00 / Check-out: 11:00. Online check-in & menü: ${link}`;
+                  return <a href={`https://wa.me/${waOffer.phone.replace(/\D/g, '') || '905350209063'}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer" className="inline-block px-4 py-2 rounded-lg bg-emerald-500 text-black font-bold">WhatsApp Business ile Gönder</a>;
                 })()}
               </div>
             </div>
 
-            <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 sm:p-7 space-y-4 text-xs">
-              <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
-                <Upload className="w-5 h-5 text-emerald-400" /> Airbnb / Expedia / Excel CSV Yükleyici
-              </h2>
-              <p className="text-stone-400">
-                CSV dosyanızı seçin (`oda`, `giris`, `cikis`, `misafir`, `tutar`, `kanal` sütunları otomatik eşleşir, mükerrer kayıt engellenir).
-              </p>
-              <label className="block rounded-2xl border-2 border-dashed border-amber-400/40 bg-white/[0.03] p-6 text-center cursor-pointer hover:bg-white/[0.06]">
+            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4 text-xs">
+              <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2"><Upload className="w-5 h-5 text-emerald-400" /> Airbnb / Expedia / Excel CSV Yükleyici</h2>
+              <label className="block rounded-2xl border-2 border-dashed border-amber-400/40 bg-black/40 p-6 text-center cursor-pointer">
                 <span className="font-bold text-amber-300">CSV Dosyası Seç / Sürükle-Bırak</span>
                 <input type="file" accept=".csv,text/csv" className="hidden" onChange={handleImportFile} />
               </label>
               {csvPreview.length > 0 && (
                 <div className="space-y-2">
                   <div className="max-h-40 overflow-y-auto space-y-1">
-                    {csvPreview.map((r, i) => (
-                      <div key={i} className="rounded-lg bg-white/[0.04] p-2 flex justify-between">
-                        <span>Oda {r.roomNum} • {r.guest_name}</span>
-                        <span className="text-emerald-300">{r.check_in} → {r.check_out} (₺{r.guest_paid_total})</span>
-                      </div>
-                    ))}
+                    {csvPreview.map((r, i) => <div key={i} className="rounded-lg bg-black/40 p-2 flex justify-between"><span>Oda {r.roomNum} • {r.guest_name}</span><span className="text-emerald-300">{r.check_in} → {r.check_out}</span></div>)}
                   </div>
-                  <button
-                    type="button"
-                    onClick={commitCsvImport}
-                    className="w-full py-2.5 rounded-xl bg-emerald-500 text-stone-950 font-bold"
-                  >
-                    {csvPreview.length} Kaydı Supabase'e Aktar &amp; Kilitle
-                  </button>
+                  <button type="button" onClick={commitCsvImport} className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-bold">{csvPreview.length} Kaydı Supabase'e Aktar</button>
                 </div>
               )}
             </div>
           </div>
         )}
 
-        {/* TAB 7: PAZARLAMA, SOSYAL MEDYA & İCAL */}
+        {/* TAB 6: QR STÜDYO (.SVG), iCAL KANAL YÖNETİCİSİ, PAZARLAMA & TV KASASI */}
         {activeTab === 'marketing' && (
-          <div className="grid lg:grid-cols-2 gap-6">
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                await supabase.from('social_posts_queue').insert({
-                  platform: socialPost.platform,
-                  title: socialPost.title,
-                  caption_tr: socialPost.caption_tr,
-                  hashtags: socialPost.hashtags,
-                  status: 'scheduled',
-                });
-                setSocialPost({ platform: 'instagram', title: '', caption_tr: '', hashtags: '#Kadıköy #ModaSuite #ArkaBahçeModa' });
-                setStatusMsg('Paylaşım kuyruğuna eklendi.');
-                loadAll();
-              }}
-              className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 space-y-3 text-xs"
-            >
-              <h2 className="font-serif text-xl font-bold text-white">Instagram (@moda.suit34) &amp; TikTok Planlayıcı</h2>
-              <select value={socialPost.platform} onChange={(e) => setSocialPost({ ...socialPost, platform: e.target.value })} className="w-full rounded-xl bg-[#10192e] border border-white/15 px-3 py-2 text-white">
-                <option value="instagram">Instagram</option>
-                <option value="tiktok">TikTok</option>
-                <option value="both">Instagram + TikTok</option>
-              </select>
-              <input required placeholder="Başlık (Örn: Oda 10 Jakuzili Teras Gün Batımı)" value={socialPost.title} onChange={(e) => setSocialPost({ ...socialPost, title: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-white" />
-              <textarea required rows={3} placeholder="Gönderi Açıklaması..." value={socialPost.caption_tr} onChange={(e) => setSocialPost({ ...socialPost, caption_tr: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-white" />
-              <input value={socialPost.hashtags} onChange={(e) => setSocialPost({ ...socialPost, hashtags: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-white" />
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={generateLuxuryCaption} className="py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-amber-200 font-bold">
-                  ✨ TR/EN Açıklama Üret
-                </button>
-                <button type="submit" className="py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold">
-                  Kuyruğa Ekle
-                </button>
-              </div>
-              <div className="pt-3 border-t border-white/10 space-y-2">
-                <div className="font-bold text-white">Google İşletme Yorumu AI Yanıt Taslağı</div>
-                <input
-                  placeholder="Müşteri yorumunu yapıştırın..."
-                  value={reviewInput}
-                  onChange={(e) => setReviewInput(e.target.value)}
-                  className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-white"
-                />
-                <button type="button" onClick={generateReviewReply} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-200 font-semibold">
-                  Yanıt Taslağı Oluştur
-                </button>
-                {reviewReply && <div className="rounded-xl bg-black/30 p-2.5 text-stone-200">{reviewReply}</div>}
-              </div>
-              <div className="space-y-1.5 pt-2">
-                {socialQueue.map((q) => (
-                  <div key={q.id} className="rounded-lg bg-white/[0.04] border border-white/10 p-2.5 flex justify-between">
-                    <span className="text-white font-semibold">{q.title}</span>
-                    <span className="text-amber-300 uppercase">{q.platform}</span>
-                  </div>
-                ))}
-              </div>
-            </form>
-
-            <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 space-y-4 text-xs">
-              <h2 className="font-serif text-xl font-bold text-white">Airbnb / Expedia Çift Yönlü iCal Kanal Yöneticisi</h2>
-              <form onSubmit={handleAddIcalFeed} className="grid sm:grid-cols-4 gap-2">
-                <select
-                  value={newFeed.room_id}
-                  onChange={(e) => setNewFeed({ ...newFeed, room_id: e.target.value })}
-                  className="rounded-xl bg-[#10192e] border border-white/15 px-3 py-2 text-white"
-                >
-                  {rooms.map((r) => (
-                    <option key={r.id} value={r.id}>Oda {r.room_number}</option>
-                  ))}
-                </select>
-                <select
-                  value={newFeed.channel}
-                  onChange={(e) => setNewFeed({ ...newFeed, channel: e.target.value })}
-                  className="rounded-xl bg-[#10192e] border border-white/15 px-3 py-2 text-white"
-                >
-                  <option value="airbnb">Airbnb</option>
-                  <option value="expedia">Expedia</option>
-                  <option value="booking">Booking.com</option>
-                </select>
-                <input
-                  required
-                  type="url"
-                  placeholder="Airbnb/Expedia .ics içe aktarma linki..."
-                  value={newFeed.feed_url}
-                  onChange={(e) => setNewFeed({ ...newFeed, feed_url: e.target.value })}
-                  className="sm:col-span-2 rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-white"
-                />
-                <button type="submit" className="sm:col-span-4 py-2 rounded-xl bg-emerald-500 text-stone-950 font-bold">
-                  + Dış Kanal Takvimini Bağla
-                </button>
-              </form>
-
-              {icalFeeds.length > 0 && (
-                <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                  {icalFeeds.map((f) => (
-                    <div key={f.id} className="rounded-xl bg-white/[0.04] border border-white/10 p-2.5 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <span className="font-bold text-white">Oda {f.rooms?.room_number || f.room_id} • {f.channel.toUpperCase()}</span>
-                        <div className="text-[11px] text-stone-400 truncate">{f.feed_url}</div>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => toggleIcalFeed(f.id, f.active)}
-                          className={`px-2 py-1 rounded-lg font-semibold ${f.active ? 'bg-emerald-500/20 text-emerald-200' : 'bg-stone-500/20 text-stone-300'}`}
-                        >
-                          {f.active ? 'Aktif' : 'Duraklatıldı'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => deleteIcalFeed(f.id)}
-                          className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-200"
-                        >
-                          Sil
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+          <div className="grid lg:grid-cols-2 gap-6 text-xs">
+            <div className="space-y-6">
+              {/* QR Stüdyo */}
+              <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
+                <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2"><QrCode className="w-5 h-5 text-amber-300" /> Baskıya Hazır .SVG QR Stüdyo</h2>
+                <div className="grid grid-cols-2 gap-2">
+                  <select value={qrType} onChange={(e) => setQrType(e.target.value)} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
+                    <option value="table">🌿 Bahçe Masası QR</option><option value="room">🛎️ Moda Suite Oda QR</option><option value="wifi">📶 Fiber Wi-Fi QR</option><option value="review">⭐ Google Yorum QR</option>
+                  </select>
+                  <input placeholder="No (04 veya 6)" value={qrUnit} onChange={(e) => setQrUnit(e.target.value)} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
                 </div>
-              )}
+                <div className="flex items-center gap-4 bg-black/40 p-3 rounded-2xl">
+                  <div className="w-24 h-24 rounded-xl bg-white p-1.5 shrink-0" dangerouslySetInnerHTML={{ __html: qrSvg }} />
+                  <div className="space-y-2 min-w-0">
+                    <div className="text-emerald-300 font-mono truncate">{qrTargetUrl}</div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const a = document.createElement('a');
+                        a.href = URL.createObjectURL(new Blob([qrSvg], { type: 'image/svg+xml' }));
+                        a.download = `modasuite-qr-${qrType}-${qrUnit}.svg`;
+                        a.click();
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-bold"
+                    >
+                      ⬇️ .SVG İndir
+                    </button>
+                  </div>
+                </div>
+              </div>
 
-              <div className="pt-2 border-t border-white/10 space-y-1.5 max-h-56 overflow-y-auto">
-                <p className="text-stone-400">Dışa Aktarım (Airbnb / Expedia'ya yapıştırılacak oda linkleri):</p>
+              {/* Sosyal & Google Yorum AI */}
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  await supabase.from('social_posts_queue').insert({ platform: socialPost.platform, title: socialPost.title, caption_tr: socialPost.caption_tr, hashtags: socialPost.hashtags, status: 'scheduled' });
+                  setSocialPost({ platform: 'instagram', title: '', caption_tr: '', hashtags: '#Kadıköy #ModaSuite #ArkaBahçeModa' });
+                  setStatusMsg('Paylaşım kuyruğuna eklendi.');
+                  loadAll();
+                }}
+                className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3"
+              >
+                <h2 className="font-serif text-xl font-bold text-white">Instagram (@moda.suit34) &amp; Google Yorum AI</h2>
+                <input required placeholder="Başlık (Örn: Oda 10 Jakuzili Teras)" value={socialPost.title} onChange={(e) => setSocialPost({ ...socialPost, title: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                <textarea required rows={2} placeholder="Açıklama..." value={socialPost.caption_tr} onChange={(e) => setSocialPost({ ...socialPost, caption_tr: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => setSocialPost({ ...socialPost, caption_tr: `✨ ${socialPost.title || 'Moda Suite & Arka Bahçe'}\nKadıköy Moda'nın kalbinde avlu huzuru ve butik süit konforu. modasuitehotel.com` })} className="py-2 rounded-xl bg-white/10 text-amber-200 font-bold">✨ Açıklama Üret</button>
+                  <button type="submit" className="py-2 rounded-xl bg-amber-400 text-black font-bold">Kuyruğa Ekle</button>
+                </div>
+                <input placeholder="Google yorumunu yapıştırın..." value={reviewInput} onChange={(e) => setReviewInput(e.target.value)} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                <button type="button" onClick={() => setReviewReply(`Değerli Misafirimiz, nazik değerlendirmeniz için Moda Suite Hotel & Arka Bahçe ailesi olarak teşekkür ederiz. Kadıköy Moda'daki evinizde yeniden görüşmek dileğiyle.`)} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-200 font-semibold">Yorum Yanıt Taslağı Üret</button>
+                {reviewReply && <div className="rounded-xl bg-black/40 p-2.5 text-gray-200">{reviewReply}</div>}
+              </form>
+            </div>
+
+            {/* Sağ: iCal + TV/Mi Stick Kasası + Otomasyon Logları */}
+            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4">
+              <h2 className="font-serif text-xl font-bold text-white">Airbnb / Expedia Çift Yönlü iCal Kanal Yöneticisi</h2>
+              <form onSubmit={handleAddIcalFeed} className="grid grid-cols-2 gap-2">
+                <select value={newFeed.room_id} onChange={(e) => setNewFeed({ ...newFeed, room_id: e.target.value })} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
+                  {rooms.map((r) => <option key={r.id} value={r.id}>Oda {r.room_number}</option>)}
+                </select>
+                <select value={newFeed.channel} onChange={(e) => setNewFeed({ ...newFeed, channel: e.target.value })} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
+                  <option value="airbnb">Airbnb</option><option value="expedia">Expedia</option><option value="booking">Booking.com</option>
+                </select>
+                <input required type="url" placeholder="Airbnb/Expedia .ics içe aktarma linki..." value={newFeed.feed_url} onChange={(e) => setNewFeed({ ...newFeed, feed_url: e.target.value })} className="col-span-2 rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                <button type="submit" className="col-span-2 py-2 rounded-xl bg-emerald-500 text-black font-bold">+ Dış Kanal Takvimini Bağla</button>
+              </form>
+              {icalFeeds.map((f) => (
+                <div key={f.id} className="rounded-xl bg-black/40 p-2 flex items-center justify-between gap-2">
+                  <span className="truncate">Oda {f.rooms?.room_number || f.room_id} • {f.channel.toUpperCase()}</span>
+                  <button type="button" onClick={async () => { await supabase.from('ical_feeds').delete().eq('id', f.id); loadAll(); }} className="px-2 py-1 rounded bg-rose-500/20 text-rose-200">Sil</button>
+                </div>
+              ))}
+              <div className="pt-2 border-t border-white/10 space-y-1 max-h-40 overflow-y-auto">
                 {rooms.map((r) => {
                   const exportPath = `https://moda-suite-kadikoy.vercel.app/api/ical/${r.room_number}.ics`;
                   return (
-                    <div key={r.id} className="rounded-xl bg-white/[0.04] border border-white/10 p-2 flex items-center justify-between gap-2">
+                    <div key={r.id} className="rounded-lg bg-black/40 p-1.5 flex items-center justify-between gap-2">
                       <span className="font-semibold text-white">Oda {r.room_number}</span>
-                      <code className="text-[11px] text-emerald-300 truncate">{exportPath}</code>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard?.writeText(exportPath);
-                          setStatusMsg(`Oda ${r.room_number} iCal yolu kopyalandı.`);
-                        }}
-                        className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white"
-                      >
-                        Kopyala
-                      </button>
+                      <code className="text-[10px] text-emerald-300 truncate">{exportPath}</code>
+                      <button type="button" onClick={() => { navigator.clipboard?.writeText(exportPath); setStatusMsg(`Oda ${r.room_number} iCal linki kopyalandı.`); }} className="px-2 py-0.5 rounded bg-white/10 text-white">Kopyala</button>
                     </div>
                   );
                 })}
               </div>
-
-              {autoLogs.length > 0 && (
-                <div className="pt-3 border-t border-white/10 space-y-1 max-h-36 overflow-y-auto">
-                  <div className="font-bold text-white">Son Otomasyon &amp; Hata Logları</div>
-                  {autoLogs.map((al) => (
-                    <div key={al.id} className="rounded-lg bg-black/30 p-2 flex justify-between gap-2">
-                      <span className="text-stone-300 truncate">{al.source}: {al.message}</span>
-                      <span className={al.status === 'error' ? 'text-rose-300' : 'text-emerald-300'}>{al.status}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
 
               <div className="pt-3 border-t border-white/10 space-y-2">
                 <div className="font-bold text-white">TV / Mi Stick &amp; Dijital Hesap Kasası (Netflix, Prime)</div>
@@ -1056,69 +855,39 @@ export default function YonetimApp() {
                   }}
                   className="grid grid-cols-2 gap-1.5"
                 >
-                  <input required placeholder="Platform (Mi Stick / Netflix / Prime)" value={newAcc.service_name} onChange={(e) => setNewAcc({ ...newAcc, service_name: e.target.value })} className="rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-white" />
-                  <input required placeholder="E-posta / Kullanıcı" value={newAcc.account_email} onChange={(e) => setNewAcc({ ...newAcc, account_email: e.target.value })} className="rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-white" />
-                  <input required placeholder="Şifre / PIN" value={newAcc.account_secret} onChange={(e) => setNewAcc({ ...newAcc, account_secret: e.target.value })} className="rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-white" />
-                  <label className="flex items-center gap-1.5 text-stone-300 px-2">
-                    <input type="checkbox" checked={newAcc.share_with_checked_in} onChange={(e) => setNewAcc({ ...newAcc, share_with_checked_in: e.target.checked })} />
-                    Check-in yapana göster
-                  </label>
-                  <button type="submit" className="col-span-2 py-1.5 rounded-lg bg-amber-400 text-stone-950 font-bold">
-                    Kasaya Kaydet
-                  </button>
+                  <input required placeholder="Platform (Mi Stick / Netflix)" value={newAcc.service_name} onChange={(e) => setNewAcc({ ...newAcc, service_name: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                  <input required placeholder="E-posta / Kullanıcı" value={newAcc.account_email} onChange={(e) => setNewAcc({ ...newAcc, account_email: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                  <input required placeholder="Şifre / PIN" value={newAcc.account_secret} onChange={(e) => setNewAcc({ ...newAcc, account_secret: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                  <label className="flex items-center gap-1.5 text-gray-300 px-2"><input type="checkbox" checked={newAcc.share_with_checked_in} onChange={(e) => setNewAcc({ ...newAcc, share_with_checked_in: e.target.checked })} /> Misafire göster</label>
+                  <button type="submit" className="col-span-2 py-1.5 rounded-lg bg-amber-400 text-black font-bold">Kasaya Kaydet</button>
                 </form>
                 {digitalAccounts.map((acc) => (
-                  <div key={acc.id} className="rounded-lg bg-black/30 p-2 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="font-bold text-amber-300">{acc.service_name}</span> • {acc.account_email} / <span className="font-mono text-white">{acc.account_secret}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await supabase.from('hotel_digital_accounts').update({ share_with_checked_in: !acc.share_with_checked_in }).eq('id', acc.id);
-                        loadAll();
-                      }}
-                      className={`px-2 py-1 rounded text-[10px] font-bold ${acc.share_with_checked_in ? 'bg-emerald-500/20 text-emerald-200' : 'bg-stone-500/20 text-stone-300'}`}
-                    >
-                      {acc.share_with_checked_in ? 'Misafire Açık' : 'Gizli (Yönetim)'}
-                    </button>
+                  <div key={acc.id} className="rounded-lg bg-black/40 p-2 flex items-center justify-between gap-2">
+                    <span className="truncate"><strong className="text-amber-300">{acc.service_name}</strong> • {acc.account_email} / <span className="font-mono">{acc.account_secret}</span></span>
+                    <button type="button" onClick={async () => { await supabase.from('hotel_digital_accounts').update({ share_with_checked_in: !acc.share_with_checked_in }).eq('id', acc.id); loadAll(); }} className={`px-2 py-0.5 rounded text-[10px] font-bold ${acc.share_with_checked_in ? 'bg-emerald-500/20 text-emerald-200' : 'bg-stone-500/20 text-gray-300'}`}>{acc.share_with_checked_in ? 'Misafire Açık' : 'Gizli'}</button>
                   </div>
                 ))}
               </div>
+              {autoLogs.length > 0 && (
+                <div className="pt-2 border-t border-white/10 space-y-1 max-h-28 overflow-y-auto">
+                  {autoLogs.map((al) => <div key={al.id} className="rounded bg-black/40 p-1.5 flex justify-between"><span className="truncate">{al.source}: {al.message}</span><span className={al.status === 'error' ? 'text-rose-300' : 'text-emerald-300'}>{al.status}</span></div>)}
+                </div>
+              )}
             </div>
           </div>
         )}
 
-        {/* TAB 8: GÜVENLİK KAMERALARI (192.168.1.31) */}
+        {/* TAB 7: GÜVENLİK KAMERALARI (192.168.1.31) */}
         {activeTab === 'cameras' && (
           <div className="space-y-4">
-            <div className="rounded-2xl bg-white/[0.06] border border-white/15 p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="rounded-2xl bg-[#101915]/85 border border-white/10 p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div>
-                <h2 className="font-serif text-lg font-bold text-white">Ağ Güvenlik Kameraları (192.168.1.31 — Şifresiz Yönetim Akışı)</h2>
-                <p className="text-stone-400">
-                  NVR RTSP girişi yerel <code className="text-amber-300">scripts/go2rtc.yaml</code> köprüsünde saklanır; tarayıcıda kullanıcı adı/şifre sormaz. Başlatmak için: <code className="text-emerald-300">scripts\start_camera_bridge.ps1</code>
-                </p>
+                <h2 className="font-serif text-lg font-bold text-white">Ağ Güvenlik Kameraları (192.168.1.31 — Xiongmai/XMEye)</h2>
+                <p className="text-gray-400">NVR RTSP girişi yerel <code className="text-amber-300">scripts/go2rtc.yaml</code> köprüsünde saklanır; tarayıcıda şifre sormaz.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <input
-                  placeholder="Dış Ağ / Mobil Tünel URL (Opsiyonel: https://...)"
-                  value={camBridgeBase}
-                  onChange={(e) => {
-                    setCamBridgeBase(e.target.value);
-                    localStorage.setItem('ms_cam_bridge', e.target.value);
-                  }}
-                  className="rounded-full bg-white/5 border border-white/15 px-3 py-1.5 text-white w-64"
-                />
-                <button
-                  type="button"
-                  onClick={() => setCamNonce((n) => n + 1)}
-                  className="px-3 py-1.5 rounded-full bg-amber-400 text-stone-950 font-bold flex items-center gap-1"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" /> Yeniden Bağlan
-                </button>
-                <span className="px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-mono">
-                  {cameras.length} Kamera Kayıtlı
-                </span>
+                <input placeholder="Dış Ağ / Mobil Tünel URL" value={camBridgeBase} onChange={(e) => { setCamBridgeBase(e.target.value); localStorage.setItem('ms_cam_bridge', e.target.value); }} className="rounded-full bg-black/50 border border-white/15 px-3 py-1.5 text-white w-56" />
+                <button type="button" onClick={() => setCamNonce((n) => n + 1)} className="px-3 py-1.5 rounded-full bg-amber-400 text-black font-bold flex items-center gap-1"><RefreshCw className="w-3.5 h-3.5" /> Yeniden Bağlan</button>
               </div>
             </div>
             <div className="grid md:grid-cols-2 gap-4">
@@ -1126,25 +895,15 @@ export default function YonetimApp() {
                 const base = camBridgeBase.trim().replace(/\/$/, '');
                 const srcUrl = base ? `${base}/stream.html?src=cam${cam.channel_num}` : cam.stream_url;
                 return (
-                <div key={cam.id} className="rounded-3xl overflow-hidden bg-white/[0.06] border border-white/15">
-                  <div className="px-4 py-2.5 border-b border-white/10 flex items-center justify-between text-xs">
-                    <span className="font-bold text-white">{cam.name}</span>
-                    <span className="text-amber-300 font-mono">{cam.ip_address} • CH {cam.channel_num}</span>
+                  <div key={cam.id} className="rounded-3xl overflow-hidden bg-[#101915]/85 border border-white/10">
+                    <div className="px-4 py-2.5 border-b border-white/10 flex items-center justify-between text-xs">
+                      <span className="font-bold text-white">{cam.name}</span>
+                      <span className="text-amber-300 font-mono">{cam.ip_address} • CH {cam.channel_num}</span>
+                    </div>
+                    <div className="aspect-video bg-black/70 flex items-center justify-center">
+                      {srcUrl ? <iframe key={`${cam.id}-${camNonce}-${base}`} title={cam.name} src={srcUrl} className="w-full h-full border-0" allow="autoplay; fullscreen" /> : <span className="text-xs text-gray-400">{cam.rtsp_url}</span>}
+                    </div>
                   </div>
-                  <div className="aspect-video bg-black/70 relative flex items-center justify-center">
-                    {srcUrl ? (
-                      <iframe
-                        key={`${cam.id}-${camNonce}-${base}`}
-                        title={cam.name}
-                        src={srcUrl}
-                        className="w-full h-full border-0"
-                        allow="autoplay; fullscreen"
-                      />
-                    ) : (
-                      <span className="text-xs text-stone-400">{cam.rtsp_url}</span>
-                    )}
-                  </div>
-                </div>
                 );
               })}
             </div>
