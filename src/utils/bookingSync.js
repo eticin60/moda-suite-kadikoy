@@ -45,7 +45,7 @@ if (typeof window !== 'undefined') {
       bar.className = 'pointer-events-auto liquid-glass-pill rounded-full px-2 py-1 flex items-center gap-1.5 shadow-lg';
       bar.innerHTML =
         '<a href="/musteri.html?tip=otel" style="color:#fcd34d;font-size:11px;font-weight:700;text-decoration:none;padding:4px 10px;border-radius:9999px;background:rgba(245,158,11,0.16);white-space:nowrap;">🏨 Otel Misafiri Girişi</a>' +
-        '<a href="/musteri.html?tip=kafe" style="color:#6ee7b7;font-size:11px;font-weight:700;text-decoration:none;padding:4px 10px;border-radius:9999px;background:rgba(16,185,129,0.16);white-space:nowrap;">🌿 Arka Bahçe Kafe Girişi</a>';
+        '<a href="/musteri.html?tip=kafe" style="color:#6ee7b7;font-size:11px;font-weight:700;text-decoration:none;padding:4px 10px;border-radius:9999px;background:rgba(16,185,129,0.16);white-space:nowrap;">🌿 Arka Bahçe Kafe Giriş / Kayıt</a>';
       header.appendChild(bar);
       return true;
     };

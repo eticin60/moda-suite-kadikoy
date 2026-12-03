@@ -327,7 +327,7 @@ export default function MusteriApp() {
               onClick={() => { setAuthMsg(''); setLoginModal('kafe'); }}
               className="px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-emerald-300 text-xs font-bold"
             >
-              🌿 Kafe Girişi
+              🌿 Kafe Giriş / Kayıt
             </button>
             {isHotelGuest && (
               <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-[11px] font-semibold">
@@ -1002,7 +1002,7 @@ export default function MusteriApp() {
                 <input required placeholder="Ad Soyad" value={cafeAuth.fullName} onChange={(e) => setCafeAuth({ ...cafeAuth, fullName: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
                 <input required placeholder="Telefon Numarası (05xx...)" value={cafeAuth.phone} onChange={(e) => setCafeAuth({ ...cafeAuth, phone: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
                 <input required type="email" placeholder="E-posta Adresi" value={cafeAuth.email} onChange={(e) => setCafeAuth({ ...cafeAuth, email: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
-                <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-bold">Arka Bahçe Kafe Girişi Yap</button>
+                <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-bold">Arka Bahçe Kafe Giriş / Kayıt Ol</button>
               </form>
             )}
           </div>
