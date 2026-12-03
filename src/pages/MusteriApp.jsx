@@ -73,6 +73,9 @@ export default function MusteriApp() {
     : 'Arka Bahçe @ Moda Suite';
 
   const [activeTab, setActiveTab] = useState(urlCheckin ? 'checkin' : 'vitrin');
+  const [deliveryMode, setDeliveryMode] = useState(urlRoom ? 'room' : 'garden');
+  const [selectedUnit, setSelectedUnit] = useState(urlRoom ? `Oda ${urlRoom}` : `Masa ${(urlTable || '04').padStart(2, '0')}`);
+  const [splitMode, setSplitMode] = useState('full');
   const [menuItems, setMenuItems] = useState([]);
   const [selectedCat, setSelectedCat] = useState('Tümü');
   const [cart, setCart] = useState([]);
@@ -569,6 +572,25 @@ export default function MusteriApp() {
         {/* TAB 2: QR MENÜ & ODA SERVİSİ */}
         {activeTab === 'menu' && (
           <section className="space-y-5">
+            <div className="rounded-2xl bg-[#101915]/85 border border-white/10 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => { setDeliveryMode('garden'); setSelectedUnit('Masa 04'); }} className={`px-3.5 py-2 rounded-xl text-xs font-bold ${deliveryMode === 'garden' ? 'bg-emerald-500 text-black' : 'bg-white/5 text-gray-300 border border-white/10'}`}>
+                  🌿 Bahçe Masa Servisi
+                </button>
+                <button type="button" onClick={() => { setDeliveryMode('room'); setSelectedUnit(`Oda ${activeRoomNum || '6'}`); }} className={`px-3.5 py-2 rounded-xl text-xs font-bold ${deliveryMode === 'room' ? 'bg-amber-400 text-black' : 'bg-white/5 text-gray-300 border border-white/10'}`}>
+                  🛎️ Otel Oda Servisi (%10 İndirim)
+                </button>
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                <span className="text-gray-400">Teslimat Noktası:</span>
+                <select value={selectedUnit} onChange={(e) => setSelectedUnit(e.target.value)} className="px-3 py-1.5 rounded-xl bg-black/60 border border-white/15 font-bold text-white">
+                  {deliveryMode === 'garden'
+                    ? Array.from({ length: 12 }, (_, i) => `Masa ${String(i + 1).padStart(2, '0')}`).map((u) => <option key={u} value={u}>{u}</option>)
+                    : Array.from({ length: 10 }, (_, i) => `Oda ${i + 1}`).map((u) => <option key={u} value={u}>{u}</option>)}
+                </select>
+              </div>
+            </div>
+
             <div className="flex flex-wrap gap-2">
               {categories.map((cat) => (
                 <button
@@ -590,7 +612,10 @@ export default function MusteriApp() {
                 return (
                   <div key={item.id} className="rounded-2xl bg-[#101915]/85 border border-white/10 p-4 flex flex-col justify-between gap-3">
                     <div>
-                      <span className="text-[10px] uppercase tracking-wider text-emerald-400 font-semibold">{item.category}</span>
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-[10px] uppercase tracking-wider text-emerald-400 font-semibold">{item.category}</span>
+                        {item.tag && <span className="px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 text-[10px] font-bold">{item.tag}</span>}
+                      </div>
                       <h3 className="font-serif text-lg font-bold text-white mt-0.5">{item.name}</h3>
                       <p className="text-xs text-gray-400 mt-1">{item.description}</p>
                     </div>
@@ -611,13 +636,43 @@ export default function MusteriApp() {
                 );
               })}
             </div>
+
+            {/* Alt Hızlı Sipariş Çubuğu */}
+            <div className="rounded-2xl bg-gradient-to-br from-[#16201b]/95 to-[#0e1512]/95 border border-amber-400/35 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div>
+                <span className="text-gray-300">Aktif Adisyon ({selectedUnit}):</span>{' '}
+                <strong className="text-white">{cart.reduce((s, c) => s + c.qty, 0)} Ürün • ₺{grandTotal}</strong>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={submitOrder} className="px-4 py-2 rounded-xl bg-amber-400 text-black font-bold">
+                  👨‍🍳 Mutfağa Gönder (KDS)
+                </button>
+                <button type="button" onClick={() => setActiveTab('odeme')} className="px-4 py-2 rounded-xl bg-emerald-500 text-black font-bold">
+                  💳 Ödemeye Geç →
+                </button>
+              </div>
+            </div>
           </section>
         )}
 
         {/* TAB 3: ADİSYON & HESAP BÖLÜŞME */}
         {activeTab === 'odeme' && (
           <section className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 sm:p-7 space-y-5">
-            <h2 className="font-serif text-2xl font-bold text-white">Adisyon Özeti &amp; Hesap Bölüşme</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-serif text-2xl font-bold text-white">🧾 Canlı Adisyon &amp; Hesap Bölüşme</h2>
+              <span className="text-xs font-bold text-amber-300">{selectedUnit}</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              {[
+                { id: 'full', label: 'Tamamını Öde' },
+                { id: 'equal', label: 'Eşit Böl' },
+                { id: 'items', label: 'Alman Usulü' },
+              ].map((sm) => (
+                <button key={sm.id} type="button" onClick={() => setSplitMode(sm.id)} className={`py-2 px-3 rounded-xl font-bold ${splitMode === sm.id ? 'bg-emerald-500 text-black' : 'bg-white/5 text-gray-300 border border-white/10'}`}>
+                  {sm.label}
+                </button>
+              ))}
+            </div>
             {cart.length === 0 ? (
               <p className="text-sm text-gray-400">Sepetiniz boş. QR Menü sekmesinden ürün ekleyebilirsiniz.</p>
             ) : (
@@ -665,9 +720,10 @@ export default function MusteriApp() {
 
                 <div className="flex flex-wrap gap-2">
                   {[
-                    { id: 'pos_kart', label: 'Masada Kredi Kartı / POS' },
-                    { id: 'nakit', label: 'Nakit' },
-                    ...(isHotelGuest ? [{ id: 'oda_folyo', label: 'Oda Folyosuna Yaz (Çıkışta Öde)' }] : []),
+                    { id: 'pos_kart', label: '💳 Kredi / Banka Kartı (POS)' },
+                    { id: 'iban', label: '🏦 Hızlı IBAN / FAST Transfer' },
+                    { id: 'nakit', label: '💵 Nakit' },
+                    ...(isHotelGuest ? [{ id: 'oda_folyo', label: '🛎️ Moda Suite Oda Hesabına Yansıt' }] : []),
                   ].map((pm) => (
                     <button key={pm.id} type="button" onClick={() => setPayMethod(pm.id)} className={`px-3.5 py-2 rounded-xl text-xs font-semibold border ${payMethod === pm.id ? 'bg-amber-400 text-black border-amber-300 font-bold' : 'bg-white/5 text-gray-300 border-white/10'}`}>{pm.label}</button>
                   ))}
