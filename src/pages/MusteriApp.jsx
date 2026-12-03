@@ -739,6 +739,45 @@ export default function MusteriApp() {
                   </button>
                 </form>
               )}
+
+              {/* MODÜL 11: ODA İÇİ AKILLI TABLET & NFC KAPI OTOMASYONU */}
+              <div className="pt-4 border-t border-white/10 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase text-amber-300">📱 Oda İçi Konsiyerj Tableti &amp; NFC Kapı Otomasyonu</span>
+                  <button
+                    type="button"
+                    onClick={() => setOrderNotice(`NFC Kapı doğrulandı! Oda ${urlRoom || '6'} Wi-Fi: ModaSuite_5G (MODA2026VIP) & %10 indirimli menü aktif.`)}
+                    className="px-3 py-1 rounded-lg bg-amber-400/20 text-amber-200 text-xs font-bold"
+                  >
+                    📡 NFC Kapı Okutmasını Simüle Et
+                  </button>
+                </div>
+                <div className="grid sm:grid-cols-4 gap-3 text-center text-xs">
+                  <div className="p-3 rounded-xl bg-black/45 border border-white/10 space-y-2">
+                    <div className="text-gray-400">❄️ Oda Kliması</div>
+                    <div className="flex items-center justify-center gap-3">
+                      <button type="button" onClick={() => setRoomTemp((t) => Math.max(17, t - 1))} className="w-7 h-7 rounded bg-white/10 font-bold">-</button>
+                      <span className="font-serif text-xl font-bold text-emerald-400">{roomTemp}°C</span>
+                      <button type="button" onClick={() => setRoomTemp((t) => Math.min(28, t + 1))} className="w-7 h-7 rounded bg-white/10 font-bold">+</button>
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-black/45 border border-white/10 space-y-1.5">
+                    <div className="text-gray-400">🧹 Kat Hizmetleri</div>
+                    <button type="button" onClick={() => setOrderNotice('Odanız için temizlik talebi housekeeping ekranına iletildi!')} className="w-full py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">Odamı Temizle</button>
+                    <button type="button" onClick={() => setOrderNotice('Rahatsız Etmeyin (DND) modu aktif edildi.')} className="w-full py-1 rounded-lg bg-white/5 text-gray-300 text-[11px]">⛔ Rahatsız Etmeyin</button>
+                  </div>
+                  <div className="p-3 rounded-xl bg-black/45 border border-white/10 space-y-1.5">
+                    <div className="text-gray-400">📶 Fiber Wi-Fi</div>
+                    <div className="font-mono text-amber-300 font-bold">MODA2026VIP</div>
+                    <button type="button" onClick={() => { navigator.clipboard?.writeText('MODA2026VIP'); setOrderNotice('Wi-Fi şifresi kopyalandı: MODA2026VIP'); }} className="w-full py-1.5 rounded-lg bg-amber-400 text-black font-bold">Şifreyi Kopyala</button>
+                  </div>
+                  <div className="p-3 rounded-xl bg-black/45 border border-white/10 space-y-1.5">
+                    <div className="text-gray-400">☎️ Konsiyerj</div>
+                    <button type="button" onClick={() => setActiveTab('menu')} className="w-full py-1.5 rounded-lg bg-emerald-500 text-black font-bold">🍽️ %10 Oda Servisi</button>
+                    <a href="https://wa.me/905350209063" target="_blank" rel="noreferrer" className="block w-full py-1 rounded-lg bg-white/10 text-white text-[11px]">Resepsiyon WhatsApp</a>
+                  </div>
+                </div>
+              </div>
             </div>
           </section>
         )}
