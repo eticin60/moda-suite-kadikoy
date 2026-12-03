@@ -1,0 +1,47 @@
+// Her oda (Oda 1-10) için Airbnb & Expedia'ya verilecek canlı .ics takvim çıktısı
+export default async function handler(req, res) {
+  const roomParam = String(req.query.room || '').replace(/\D/g, '');
+  if (!roomParam) return res.status(400).send('Room number required');
+
+  const baseUrl = process.env.VITE_SUPABASE_URL;
+  const secret = process.env.SUPABASE_SECRET_KEY;
+  const headers = { apikey: secret };
+
+  const roomResp = await fetch(`${baseUrl}/rest/v1/rooms?room_number=eq.${roomParam}&select=id,name`, { headers });
+  const rooms = await roomResp.json();
+  if (!rooms?.length) return res.status(404).send('Room not found');
+  const room = rooms[0];
+
+  const today = new Date().toISOString().slice(0, 10);
+  const resResp = await fetch(
+    `${baseUrl}/rest/v1/reservations?room_id=eq.${room.id}&check_out=gte.${today}&status=not.in.(cancelled,no_show)&select=reservation_code,check_in,check_out,channel,external_uid`,
+    { headers }
+  );
+  const rows = await resResp.json();
+
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Moda Suite Hotel//Kadikoy PMS//TR',
+    'CALSCALE:GREGORIAN',
+    `X-WR-CALNAME:Moda Suite Oda ${roomParam}`,
+  ];
+
+  for (const r of rows || []) {
+    const dtStart = r.check_in.replace(/-/g, '');
+    const dtEnd = r.check_out.replace(/-/g, '');
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${r.external_uid || r.reservation_code}@modasuitehotel.com`,
+      `DTSTART;VALUE=DATE:${dtStart}`,
+      `DTEND;VALUE=DATE:${dtEnd}`,
+      `SUMMARY:Moda Suite Oda ${roomParam} Dolu (${r.channel})`,
+      'END:VEVENT'
+    );
+  }
+  lines.push('END:VCALENDAR');
+
+  res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+  res.setHeader('Content-Disposition', `inline; filename="oda-${roomParam}.ics"`);
+  return res.status(200).send(lines.join('\r\n'));
+}

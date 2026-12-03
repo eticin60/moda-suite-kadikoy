@@ -1,0 +1,219 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Room {
+  id           Int           @id @default(autoincrement())
+  roomNumber   String        @unique @map("room_number")
+  slug         String        @unique
+  name         String
+  category     String        @default("standard")
+  areaM2       Int?          @map("area_m2")
+  capacity     Int           @default(2)
+  weekdayPrice Decimal       @default(0) @map("weekday_price") @db.Decimal(10, 2)
+  weekendPrice Decimal       @default(0) @map("weekend_price") @db.Decimal(10, 2)
+  isPublic     Boolean       @default(true) @map("is_public")
+  active       Boolean       @default(true)
+  icalToken    String?       @unique @map("ical_token")
+  reservations Reservation[]
+  folioOrders  FolioOrder[]
+  icalFeeds    IcalFeed[]
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  @@map("rooms")
+}
+
+model Reservation {
+  id                   String               @id @default(uuid()) @db.Uuid
+  reservationCode      String               @unique @map("reservation_code")
+  roomId               Int                  @map("room_id")
+  room                 Room                 @relation(fields: [roomId], references: [id])
+  checkIn              DateTime             @map("check_in") @db.Date
+  checkOut             DateTime             @map("check_out") @db.Date
+  checkInTime          String               @default("12:00") @map("check_in_time")
+  checkOutTime         String               @default("11:00") @map("check_out_time")
+  lateCheckoutAt       String?              @map("late_checkout_at")
+  lateCheckoutFee      Decimal              @default(0) @map("late_checkout_fee") @db.Decimal(10, 2)
+  channel              String               @default("direct")
+  externalReservationId String?             @map("external_reservation_id")
+  status               String               @default("confirmed")
+  guestCount           Int                  @default(1) @map("guest_count")
+  guestPaidTotal       Decimal              @default(0) @map("guest_paid_total") @db.Decimal(10, 2)
+  platformCommission   Decimal              @default(0) @map("platform_commission") @db.Decimal(10, 2)
+  netPayoutToHotel     Decimal              @default(0) @map("net_payout_to_hotel") @db.Decimal(10, 2)
+  folioExtrasTotal     Decimal              @default(0) @map("folio_extras_total") @db.Decimal(10, 2)
+  paidAmount           Decimal              @default(0) @map("paid_amount") @db.Decimal(10, 2)
+  paymentStatus        String               @default("unpaid") @map("payment_status")
+  paymentCollector     String               @default("hotel_cash") @map("payment_collector")
+  paymentBreakdown     Json                 @default("{}") @map("payment_breakdown")
+  currency             String               @default("TRY")
+  notes                String?
+  rawExcelText         String?              @map("raw_excel_text")
+  excelColor           String?              @map("excel_color")
+  externalUid          String?              @unique @map("external_uid")
+  guests               ReservationGuest[]
+  payments             ReservationPayment[]
+  folioOrders          FolioOrder[]
+  createdAt            DateTime             @default(now()) @map("created_at")
+  updatedAt            DateTime             @updatedAt @map("updated_at")
+
+  @@index([roomId, checkIn, checkOut])
+  @@index([channel, status])
+  @@map("reservations")
+}
+
+model ReservationGuest {
+  id                String      @id @default(uuid()) @db.Uuid
+  reservationId     String      @map("reservation_id") @db.Uuid
+  reservation       Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  isPrimaryGuest    Boolean     @default(false) @map("is_primary_guest")
+  firstName         String      @map("first_name")
+  lastName          String?     @map("last_name")
+  fullName          String      @map("full_name")
+  gender            String      @default("belirtilmedi")
+  age               Int?
+  birthDate         DateTime?   @map("birth_date") @db.Date
+  nationality       String      @default("TR")
+  idType            String      @default("TC_KIMLIK") @map("id_type")
+  idNumber          String?     @map("id_number")
+  phone             String?
+  email             String?
+  kbsReported       Boolean     @default(false) @map("kbs_reported")
+  kbsReportedAt     DateTime?   @map("kbs_reported_at")
+  idDocumentPath    String?     @map("id_document_path")
+  kvkkDeleteAfter   DateTime?   @map("kvkk_delete_after") @db.Date
+  createdAt         DateTime    @default(now()) @map("created_at")
+
+  @@index([reservationId])
+  @@map("reservation_guests")
+}
+
+model ReservationPayment {
+  id            String      @id @default(uuid()) @db.Uuid
+  reservationId String      @map("reservation_id") @db.Uuid
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  amount        Decimal     @db.Decimal(10, 2)
+  currency      String      @default("TRY")
+  paymentMethod String      @map("payment_method")
+  collectedBy   String      @default("otel") @map("collected_by")
+  paidAt        DateTime    @default(now()) @map("paid_at")
+  referenceNote String?     @map("reference_note")
+  createdAt     DateTime    @default(now()) @map("created_at")
+
+  @@index([reservationId])
+  @@map("reservation_payments")
+}
+
+model CafeMenuItem {
+  id             String           @id @default(uuid()) @db.Uuid
+  code           String           @unique
+  category       String
+  name           String
+  description    String?
+  price          Decimal          @db.Decimal(10, 2)
+  tag            String?
+  active         Boolean          @default(true)
+  inventoryId    String?          @map("inventory_id") @db.Uuid
+  inventory      CafeInventory?   @relation(fields: [inventoryId], references: [id])
+  stockDeduction Decimal          @default(1) @map("stock_deduction") @db.Decimal(10, 2)
+  orderItems     FolioOrderItem[]
+  createdAt      DateTime         @default(now()) @map("created_at")
+
+  @@map("cafe_menu_items")
+}
+
+model CafeInventory {
+  id        String         @id @default(uuid()) @db.Uuid
+  sku       String         @unique
+  name      String
+  unit      String         @default("adet")
+  quantity  Decimal        @default(0) @db.Decimal(10, 2)
+  minAlert  Decimal        @default(5) @map("min_alert") @db.Decimal(10, 2)
+  menuItems CafeMenuItem[]
+  updatedAt DateTime       @updatedAt @map("updated_at")
+
+  @@map("cafe_inventory")
+}
+
+model FolioOrder {
+  id            String           @id @default(uuid()) @db.Uuid
+  orderCode     String           @unique @map("order_code")
+  sourceType    String           @map("source_type")
+  tableNumber   String?          @map("table_number")
+  roomId        Int?             @map("room_id")
+  room          Room?            @relation(fields: [roomId], references: [id])
+  reservationId String?          @map("reservation_id") @db.Uuid
+  reservation   Reservation?     @relation(fields: [reservationId], references: [id])
+  status        String           @default("preparing")
+  subtotal      Decimal          @default(0) @db.Decimal(10, 2)
+  discountRate  Decimal          @default(0) @map("discount_rate") @db.Decimal(5, 2)
+  tipAmount     Decimal          @default(0) @map("tip_amount") @db.Decimal(10, 2)
+  totalAmount   Decimal          @default(0) @map("total_amount") @db.Decimal(10, 2)
+  paymentMethod String           @default("oda_folyo") @map("payment_method")
+  postedToFolio Boolean          @default(false) @map("posted_to_folio")
+  items         FolioOrderItem[]
+  createdAt     DateTime         @default(now()) @map("created_at")
+
+  @@index([reservationId, status])
+  @@map("folio_orders")
+}
+
+model FolioOrderItem {
+  id         String        @id @default(uuid()) @db.Uuid
+  orderId    String        @map("order_id") @db.Uuid
+  order      FolioOrder    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId String?       @map("menu_item_id") @db.Uuid
+  menuItem   CafeMenuItem? @relation(fields: [menuItemId], references: [id])
+  itemName   String        @map("item_name")
+  quantity   Int           @default(1)
+  unitPrice  Decimal       @map("unit_price") @db.Decimal(10, 2)
+  lineTotal  Decimal       @map("line_total") @db.Decimal(10, 2)
+
+  @@map("folio_order_items")
+}
+
+model FinanceLedger {
+  id            String   @id @default(uuid()) @db.Uuid
+  entryDate     DateTime @map("entry_date") @db.Date
+  entryType     String   @map("entry_type")
+  category      String
+  amount        Decimal  @db.Decimal(10, 2)
+  paymentMethod String?  @map("payment_method")
+  description   String?
+  externalUid   String?  @unique @map("external_uid")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([entryDate, entryType])
+  @@map("finance_ledger")
+}
+
+model IcalFeed {
+  id           String    @id @default(uuid()) @db.Uuid
+  roomId       Int       @map("room_id")
+  room         Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  channel      String
+  feedUrl      String    @map("feed_url")
+  lastSyncedAt DateTime? @map("last_synced_at")
+  lastStatus   String?   @map("last_status")
+  active       Boolean   @default(true)
+
+  @@unique([roomId, channel])
+  @@map("ical_feeds")
+}
+
+model AutomationLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  jobName   String   @map("job_name")
+  status    String
+  details   Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([jobName, createdAt])
+  @@map("automation_logs")
+}
