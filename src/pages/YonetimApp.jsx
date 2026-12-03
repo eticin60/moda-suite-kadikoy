@@ -157,6 +157,7 @@ export default function YonetimApp() {
   const [editingGuestId, setEditingGuestId] = useState(null);
   const [editGuestDraft, setEditGuestDraft] = useState({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', nationality: 'TÜRKİYE', vehicle_plate: '', phone: '', gender: 'kadin', age: '' });
   const [activeKpiModal, setActiveKpiModal] = useState(null);
+  const [confirmAction, setConfirmAction] = useState(null);
 
   const currencySymbol = (c) => (c === 'EUR' ? '€' : c === 'USD' ? '$' : '₺');
   const parseLedgerCurrency = (l) => {
@@ -284,6 +285,7 @@ export default function YonetimApp() {
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key !== 'Escape') return;
+      if (confirmAction) { setConfirmAction(null); return; }
       if (zoomedIdPhoto) { setZoomedIdPhoto(null); return; }
       if (editingGuestId) { setEditingGuestId(null); return; }
       if (showNewBookingForm) { setShowNewBookingForm(false); return; }
@@ -293,7 +295,7 @@ export default function YonetimApp() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [zoomedIdPhoto, editingGuestId, showNewBookingForm, selectedRoomModal, activeKpiModal, showRemainingModal]);
+  }, [confirmAction, zoomedIdPhoto, editingGuestId, showNewBookingForm, selectedRoomModal, activeKpiModal, showRemainingModal]);
 
   const recordStaffAction = async (actionType, targetRef, details) => {
     await supabase.rpc('log_staff_action', {
@@ -2040,7 +2042,14 @@ export default function YonetimApp() {
                           </a>
                           <button
                             type="button"
-                            onClick={() => updateReservationStatus(activeRes, 'cancelled')}
+                            onClick={() => setConfirmAction({
+                              title: `Rezervasyon İptal Onayı (Oda ${rm?.room_number})`,
+                              message: `${activeRes.reservation_code} kodlu rezervasyonu iptal etmek istediğinize emin misiniz?`,
+                              details: `${activeRes.check_in} → ${activeRes.check_out} • ${(activeRes.reservation_guests || []).map((g) => g.full_name).join(', ') || activeRes.raw_excel_text || activeRes.notes || 'Misafir'}`,
+                              confirmLabel: 'Evet, Rezervasyonu İptal Et',
+                              tone: 'rose',
+                              onConfirm: () => updateReservationStatus(activeRes, 'cancelled'),
+                            })}
                             className="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/35 text-rose-200 font-semibold"
                           >
                             ❌ İptal Et
@@ -2564,15 +2573,25 @@ export default function YonetimApp() {
                             ) : (
                               <button
                                 type="button"
-                                onClick={async () => {
+                                onClick={() => {
                                   if (selectedIds.length === 0) { setStatusMsg('Hedef odada zaten rezervasyon var; taşınacak kişi bulunamadı.'); return; }
-                                  await supabase.from('reservation_guests').update({ reservation_id: targetConflict.id, is_primary_guest: false }).in('id', selectedIds);
-                                  await supabase.from('reservations').update({ guest_count: Number(targetConflict.guest_count || 1) + selectedIds.length }).eq('id', targetConflict.id);
-                                  await recordStaffAction('ODA_BIRLESTIR', targetConflict.reservation_code, `${selectedIds.length} kişi Oda ${rm?.room_number} → Oda ${targetRoomObj?.room_number} eklendi`);
-                                  setMoveGuestIds([]);
-                                  setSelectedRoomModal(Number(moveTargetRoom));
-                                  setStatusMsg(`${selectedIds.length} kişi Oda ${targetRoomObj?.room_number}'deki ${targetGuestLabel} kaydına eklendi!`);
-                                  await loadAll();
+                                  const selectedNames = (activeRes.reservation_guests || []).filter((g) => selectedIds.includes(g.id)).map((g) => g.full_name).join(', ');
+                                  setConfirmAction({
+                                    title: `⚠️ Dolu Odaya Kişi Ekleme / Birleştirme`,
+                                    message: `Hedef oda (${targetRoomObj?.name || `Oda ${targetRoomObj?.room_number}`}) şu an "${targetGuestLabel}" tarafından dolu (${targetConflict.check_in} → ${targetConflict.check_out}).`,
+                                    details: `Taşınacak Kişiler (${selectedIds.length}): ${selectedNames}`,
+                                    confirmLabel: `Yine de Ekle / Birleştir (${selectedIds.length} Kişi)`,
+                                    tone: 'rose',
+                                    onConfirm: async () => {
+                                      await supabase.from('reservation_guests').update({ reservation_id: targetConflict.id, is_primary_guest: false }).in('id', selectedIds);
+                                      await supabase.from('reservations').update({ guest_count: Number(targetConflict.guest_count || 1) + selectedIds.length }).eq('id', targetConflict.id);
+                                      await recordStaffAction('ODA_BIRLESTIR', targetConflict.reservation_code, `${selectedIds.length} kişi Oda ${rm?.room_number} → Oda ${targetRoomObj?.room_number} eklendi`);
+                                      setMoveGuestIds([]);
+                                      setSelectedRoomModal(Number(moveTargetRoom));
+                                      setStatusMsg(`${selectedIds.length} kişi Oda ${targetRoomObj?.room_number}'deki ${targetGuestLabel} kaydına eklendi!`);
+                                      await loadAll();
+                                    },
+                                  });
                                 }}
                                 className="px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-white font-bold"
                               >
@@ -3261,6 +3280,39 @@ export default function YonetimApp() {
               ✅ Rezervasyonu Kaydet &amp; Takvimi Kilitle
             </button>
           </form>
+        </div>
+      )}
+
+      {/* AKILLI ONAY & UYARI POPUP MODALI */}
+      {confirmAction && (
+        <div className="fixed inset-0 z-[70] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+          <div className={`max-w-md w-full rounded-3xl bg-gradient-to-br from-[#19241f] to-[#0b120f] border p-6 space-y-4 text-xs shadow-2xl ${confirmAction.tone === 'rose' ? 'border-rose-400/50' : 'border-amber-400/45'}`}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <span className={`text-[10px] uppercase tracking-widest font-bold ${confirmAction.tone === 'rose' ? 'text-rose-300' : 'text-amber-300'}`}>İŞLEM ONAYI</span>
+                <h3 className="font-serif text-lg font-bold text-white mt-0.5">{confirmAction.title}</h3>
+              </div>
+              <button type="button" onClick={() => setConfirmAction(null)} className="w-8 h-8 rounded-full bg-white/10 hover:bg-rose-500/30 text-white font-bold flex items-center justify-center shrink-0" aria-label="Kapat">✕</button>
+            </div>
+            <p className="text-sm text-gray-200 leading-relaxed">{confirmAction.message}</p>
+            {confirmAction.details && (
+              <div className="rounded-xl bg-black/45 border border-white/10 p-3 text-amber-200 font-medium">{confirmAction.details}</div>
+            )}
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+              <button type="button" onClick={() => setConfirmAction(null)} className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-gray-200 font-semibold">Vazgeç (ESC)</button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const fn = confirmAction.onConfirm;
+                  setConfirmAction(null);
+                  if (fn) await fn();
+                }}
+                className={`px-4 py-2 rounded-xl font-bold shadow ${confirmAction.tone === 'rose' ? 'bg-rose-500 hover:bg-rose-400 text-white' : 'bg-emerald-500 hover:bg-emerald-400 text-black'}`}
+              >
+                {confirmAction.confirmLabel || 'Onayla'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
