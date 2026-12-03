@@ -697,8 +697,11 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isFullscreen, allPhotos.length]);
 
+  const hasDraggedRef = useRef(false);
+
   const handlePointerDown = (e) => {
     setIsDragging(true);
+    hasDraggedRef.current = false;
     dragStartRef.current = { x: e.clientX, y: e.clientY, panX, panY };
   };
 
@@ -706,6 +709,9 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
     if (!isDragging) return;
     const dx = e.clientX - dragStartRef.current.x;
     const dy = e.clientY - dragStartRef.current.y;
+    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+      hasDraggedRef.current = true;
+    }
     setPanX(Math.max(-95, Math.min(95, dragStartRef.current.panX + dx * 0.35)));
     setPanY(Math.max(-45, Math.min(45, dragStartRef.current.panY + dy * 0.25)));
   };
@@ -719,6 +725,10 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerUp}
+        onClick={(e) => {
+          if (e.target.closest('button') || hasDraggedRef.current) return;
+          setIsFullscreen(true);
+        }}
         className="relative h-44 sm:h-56 w-full rounded-2xl overflow-hidden border border-amber-400/35 bg-[#121c33] cursor-grab active:cursor-grabbing select-none touch-none"
         style={{ perspective: 1200 }}
       >
@@ -2091,50 +2101,6 @@ export default function App() {
           </div>
         </div>
       </aside>
-
-      {/* --- MOBİL ADAPTİF LIQUID GLASS ALT STATUS BAR (TELEFON & TABLET) --- */}
-      <div className="lg:hidden fixed bottom-3 left-3 right-3 z-40 safe-bottom pointer-events-none">
-        <div
-          style={{
-            background: `linear-gradient(135deg, ${activeTheme.glowBg} 0%, rgba(6, 8, 15, 0.22) 60%, rgba(255, 255, 255, 0.03) 100%)`,
-          }}
-          className={`relative overflow-hidden rounded-2xl liquid-glass ${activeTheme.borderClass} transition-all duration-700 px-3.5 py-2.5 flex items-center justify-between gap-2 pointer-events-auto`}
-        >
-          <motion.div
-            style={{ scaleX: smoothProgress, transformOrigin: '0% 50%' }}
-            className={`absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r ${activeTheme.progressGrad} opacity-85 pointer-events-none`}
-          />
-          <div className="min-w-0 flex-1">
-            <div className={`flex items-center gap-1.5 text-[10px] font-mono ${activeTheme.textAccent} transition-colors duration-500`}>
-              <Compass className="w-3 h-3 shrink-0" />
-              <span>{scrollMeters}m / 850m</span>
-              <span>•</span>
-              <span>{chaptersMeta[activeChapter]?.time}</span>
-            </div>
-            <div className="text-xs font-medium text-white truncate">
-              {chaptersMeta[activeChapter]?.label}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <a
-              href={whatsappBookingHref}
-              target="_blank"
-              rel="noreferrer"
-              className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 flex items-center justify-center"
-              aria-label="WhatsApp"
-            >
-              <MessageCircle className="w-4 h-4" />
-            </a>
-            <button
-              onClick={() => openBookingFor(null)}
-              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold text-xs shadow-md"
-            >
-              {t.nav.cta}
-            </button>
-          </div>
-        </div>
-      </div>
 
       {/* =====================================================================
           BÖLÜM 1: HERO — KADIKÖY GÜN BATIMI & 3D DOLLY ZOOM
@@ -3603,7 +3569,7 @@ export default function App() {
       </footer>
 
       {/* --- YÜZEN ARAMA & WHATSAPP WEB BALONCUKLARI --- */}
-      <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-40 flex flex-col items-end gap-2.5">
+      <div className="fixed bottom-4 sm:bottom-6 right-4 sm:right-6 z-40 flex flex-col items-end gap-2.5">
         <a
           href={HOTEL_INFO.phoneHref}
           aria-label="Hemen Ara +90 544 715 82 00"
