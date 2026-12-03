@@ -315,9 +315,11 @@ export default function MusteriApp() {
       <header className="sticky top-0 z-40 bg-[#0b120f]/95 backdrop-blur-xl border-b border-white/10 px-4 py-3.5 shadow-lg shadow-black/40">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 text-white font-serif font-bold text-lg shadow-lg shadow-emerald-500/25 flex items-center justify-center shrink-0">
-              AB
-            </div>
+            <img
+              src="assets/main-logo.jpg"
+              alt="Moda Suites & Arka Bahçe"
+              className="w-11 h-11 rounded-xl object-cover border-2 border-emerald-400/60 shadow-lg shadow-emerald-500/20 shrink-0"
+            />
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="font-serif text-xl sm:text-2xl font-bold text-white tracking-tight">Arka Bahçe</h1>

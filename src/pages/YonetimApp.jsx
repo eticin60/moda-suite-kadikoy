@@ -109,6 +109,36 @@ export default function YonetimApp() {
   const [selectedRoomModal, setSelectedRoomModal] = useState(null);
   const [extraGuest, setExtraGuest] = useState({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', vehicle_plate: '', gender: 'kadin', age: '', nationality: 'TÜRKİYE', phone: '' });
   const [moveTargetRoom, setMoveTargetRoom] = useState(7);
+  const [fxRates, setFxRates] = useState(() => {
+    try {
+      const saved = localStorage.getItem('ms_fx_rates');
+      return saved ? JSON.parse(saved) : { EUR: 38.5, USD: 35.5 };
+    } catch { return { EUR: 38.5, USD: 35.5 }; }
+  });
+  const [ledgerForm, setLedgerForm] = useState({
+    entry_type: 'gelir',
+    currency: 'TRY',
+    category: 'konaklama',
+    payment_method: 'Nakit',
+    amount: '',
+    description: '',
+    entry_date: new Date().toISOString().slice(0, 10),
+  });
+  const [roomPayForm, setRoomPayForm] = useState({ amount: '', currency: 'TRY', method: 'Nakit', note: '' });
+  const [roomExtraForm, setRoomExtraForm] = useState({ amount: '', label: '' });
+  const [roomPriceEdit, setRoomPriceEdit] = useState({ open: false, total: '', currency: 'TRY', notes: '' });
+  const [editingGuestId, setEditingGuestId] = useState(null);
+  const [editGuestDraft, setEditGuestDraft] = useState({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', nationality: 'TÜRKİYE', vehicle_plate: '', phone: '', gender: 'kadin', age: '' });
+  const [activeKpiModal, setActiveKpiModal] = useState(null);
+
+  const currencySymbol = (c) => (c === 'EUR' ? '€' : c === 'USD' ? '$' : '₺');
+  const parseLedgerCurrency = (l) => {
+    if (l?.currency === 'EUR' || l?.currency === 'USD' || l?.currency === 'TRY') return l.currency;
+    const txt = `${l?.payment_method || ''} ${l?.description || ''}`.toUpperCase();
+    if (txt.includes('[EUR]') || txt.includes('EUR') || txt.includes('€')) return 'EUR';
+    if (txt.includes('[USD]') || txt.includes('USD') || txt.includes('$')) return 'USD';
+    return 'TRY';
+  };
 
   const [waRaw, setWaRaw] = useState('');
   const [waPreview, setWaPreview] = useState(null);
@@ -487,11 +517,14 @@ export default function YonetimApp() {
     return d.toISOString().slice(0, 10);
   });
   const activeMonthPrefix = `${filterYear}-${String(filterMonth).padStart(2, '0')}`;
-  const monthlyRevenue = reservations.filter((r) => r.status !== 'cancelled' && r.currency !== 'EUR' && String(r.check_in || '').startsWith(activeMonthPrefix)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
+  const monthlyRevenue = reservations.filter((r) => r.status !== 'cancelled' && r.currency !== 'EUR' && r.currency !== 'USD' && String(r.check_in || '').startsWith(activeMonthPrefix)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
   const monthlyRevenueEur = reservations.filter((r) => r.status !== 'cancelled' && r.currency === 'EUR' && String(r.check_in || '').startsWith(activeMonthPrefix)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
+  const monthlyRevenueUsd = reservations.filter((r) => r.status !== 'cancelled' && r.currency === 'USD' && String(r.check_in || '').startsWith(activeMonthPrefix)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
   const remainingRows = reservations.filter((r) => r.status !== 'cancelled' && Number(r.remaining_balance || 0) > 0);
   const totalRevenue = reservations.reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
-  const totalRemaining = reservations.reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
+  const totalRemaining = reservations.filter((r) => r.status !== 'cancelled' && r.currency !== 'EUR' && r.currency !== 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
+  const totalRemainingEur = reservations.filter((r) => r.status !== 'cancelled' && r.currency === 'EUR').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
+  const totalRemainingUsd = reservations.filter((r) => r.status !== 'cancelled' && r.currency === 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
   const occupiedToday = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr)).length;
   const occupancyPct = Math.round((occupiedToday / (rooms.length || 10)) * 100);
   const vacantCleanCount = rooms.filter((rm) => rm.housekeeping_status === 'clean' && !reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr)).length;
@@ -553,9 +586,11 @@ export default function YonetimApp() {
       <header className="sticky top-0 z-40 bg-[#0b120f]/95 backdrop-blur-xl border-b border-white/10 px-4 py-3.5 shadow-lg shadow-black/40">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 text-white font-serif font-bold text-lg shadow-lg shadow-emerald-500/25 flex items-center justify-center shrink-0">
-              AB
-            </div>
+            <img
+              src="assets/main-logo.jpg"
+              alt="Moda Suites & Arka Bahçe"
+              className="w-11 h-11 rounded-xl object-cover border-2 border-emerald-400/60 shadow-lg shadow-emerald-500/20 shrink-0"
+            />
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="font-serif text-xl sm:text-2xl font-bold text-white tracking-tight">Arka Bahçe</h1>
@@ -628,54 +663,99 @@ export default function YonetimApp() {
         {/* TAB 1: PMS, KPI BARI, 10 ODA MATRİSİ, 7 GÜNLÜK GANTT & REZERVASYONLAR */}
         {activeTab === 'pms' && (
           <div className="space-y-6">
-            {/* 10 Kartlı KPI Barı (2 x 5 Düzenli Kart Yerleşimi — Lüks Cam Efekt) */}
+            {/* 10 Kartlı KPI Barı (2 x 5 Düzenli Kart Yerleşimi — Tıklanabilir Detaylı Cam Efekt) */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
-              <div className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-white/10 hover:border-amber-400/35 p-3.5 shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5">
-                <div className="text-gray-400">Toplam Oda</div>
+              <button
+                type="button"
+                onClick={() => setActiveKpiModal('rooms')}
+                className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-white/10 hover:border-amber-400/45 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
+              >
+                <div className="text-gray-400 flex justify-between items-center"><span>Toplam Oda</span><span className="text-[10px] text-amber-300/80">Detay →</span></div>
                 <div className="font-serif text-xl font-bold text-white mt-1 whitespace-nowrap">{rooms.length || 10} Suit</div>
-              </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-emerald-400/30 p-3.5">
-                <div className="text-gray-400">Doluluk</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveKpiModal('occupied')}
+                className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-emerald-400/30 hover:border-emerald-300 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
+              >
+                <div className="text-gray-400 flex justify-between items-center"><span>Doluluk</span><span className="text-[10px] text-emerald-300">Detay →</span></div>
                 <div className="font-serif text-xl font-bold text-emerald-400 mt-1 whitespace-nowrap">%{occupancyPct} ({occupiedToday}/{rooms.length || 10})</div>
-              </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3.5">
-                <div className="text-gray-400">Boş &amp; Temiz</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveKpiModal('vacant')}
+                className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-white/10 hover:border-emerald-400/45 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
+              >
+                <div className="text-gray-400 flex justify-between items-center"><span>Boş &amp; Temiz</span><span className="text-[10px] text-emerald-300">Detay →</span></div>
                 <div className="font-serif text-xl font-bold text-emerald-300 mt-1 whitespace-nowrap">{vacantCleanCount} Oda</div>
-              </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3.5">
-                <div className="text-gray-400">Temizlik</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveKpiModal('cleaning')}
+                className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-purple-400/25 hover:border-purple-300 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
+              >
+                <div className="text-gray-400 flex justify-between items-center"><span>Temizlik</span><span className="text-[10px] text-purple-300">Detay →</span></div>
                 <div className="font-serif text-xl font-bold text-purple-300 mt-1 whitespace-nowrap">{dirtyCount} Oda</div>
-              </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-amber-400/30 p-3.5">
-                <div className="text-gray-400">Bugün Giriş</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveKpiModal('checkin')}
+                className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-amber-400/30 hover:border-amber-300 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
+              >
+                <div className="text-gray-400 flex justify-between items-center"><span>Bugün Giriş</span><span className="text-[10px] text-amber-300">Detay →</span></div>
                 <div className="font-serif text-xl font-bold text-amber-300 mt-1 whitespace-nowrap">{todayInCount} Giriş</div>
-              </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-sky-400/30 p-3.5">
-                <div className="text-gray-400">Bugün Çıkış</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveKpiModal('checkout')}
+                className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-sky-400/30 hover:border-sky-300 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
+              >
+                <div className="text-gray-400 flex justify-between items-center"><span>Bugün Çıkış</span><span className="text-[10px] text-sky-300">Detay →</span></div>
                 <div className="font-serif text-xl font-bold text-sky-300 mt-1 whitespace-nowrap">{todayOutCount} Çıkış</div>
-              </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3.5">
-                <div className="text-gray-400">Toplam Hareket</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveKpiModal('movement')}
+                className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-white/10 hover:border-amber-400/45 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
+              >
+                <div className="text-gray-400 flex justify-between items-center"><span>Toplam Hareket</span><span className="text-[10px] text-gray-300">Detay →</span></div>
                 <div className="font-serif text-base font-bold text-white mt-1 whitespace-nowrap">{todayInCount} Giriş / {todayOutCount} Çıkış</div>
-              </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-emerald-400/30 p-3.5">
-                <div className="text-gray-400">Günlük Otel + Arka Bahçe</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveKpiModal('daily')}
+                className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-emerald-400/30 hover:border-emerald-300 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
+              >
+                <div className="text-gray-400 flex justify-between items-center"><span>Günlük Otel + Arka Bahçe</span><span className="text-[10px] text-emerald-300">Detay →</span></div>
                 <div className="font-serif text-xl font-bold text-emerald-300 mt-1 whitespace-nowrap">₺{dailyIncome.toLocaleString('tr-TR')}</div>
                 <div className="text-[10px] text-gray-300 mt-0.5 whitespace-nowrap">Otel: ₺{dailyHotelIncome.toLocaleString('tr-TR')} • Bahçe: ₺{dailyGardenIncome.toLocaleString('tr-TR')}</div>
-              </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-amber-400/30 p-3.5">
-                <div className="text-gray-400">Aylık Ciro</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveKpiModal('monthly')}
+                className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-amber-400/30 hover:border-amber-300 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
+              >
+                <div className="text-gray-400 flex justify-between items-center"><span>Aylık Ciro</span><span className="text-[10px] text-amber-300">Detay →</span></div>
                 <div className="font-serif text-xl font-bold text-amber-300 mt-1 whitespace-nowrap">₺{Math.round(monthlyRevenue).toLocaleString('tr-TR')}</div>
-                {monthlyRevenueEur > 0 && <div className="text-[10px] text-amber-200 mt-0.5">+ €{monthlyRevenueEur.toFixed(2)}</div>}
-              </div>
+                {(monthlyRevenueEur > 0 || monthlyRevenueUsd > 0) && (
+                  <div className="text-[10px] text-amber-200 mt-0.5">
+                    {monthlyRevenueEur > 0 ? `+ €${monthlyRevenueEur.toFixed(2)} ` : ''}
+                    {monthlyRevenueUsd > 0 ? `+ $${monthlyRevenueUsd.toFixed(2)}` : ''}
+                  </div>
+                )}
+              </button>
               <button
                 type="button"
                 onClick={() => setShowRemainingModal(true)}
-                className="rounded-2xl bg-[#101915]/90 border border-rose-400/30 hover:border-rose-300 p-3.5 text-left transition"
+                className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-rose-400/30 hover:border-rose-300 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
               >
                 <div className="text-gray-400 flex justify-between items-center"><span>Kalan Tahsilat</span><span className="text-[10px] underline text-rose-300">Detay →</span></div>
                 <div className="font-serif text-xl font-bold text-rose-300 mt-1 whitespace-nowrap">₺{totalRemaining.toLocaleString('tr-TR')}</div>
-                <div className="text-[10px] text-gray-400 mt-0.5">{remainingRows.length} Rezervasyon</div>
+                <div className="text-[10px] text-gray-400 mt-0.5">
+                  {remainingRows.length} Rezervasyon
+                  {totalRemainingEur > 0 ? ` • €${totalRemainingEur.toFixed(0)}` : ''}
+                  {totalRemainingUsd > 0 ? ` • $${totalRemainingUsd.toFixed(0)}` : ''}
+                </div>
               </button>
             </div>
 
@@ -1071,18 +1151,148 @@ export default function YonetimApp() {
                 </div>
               ))}
             </div>
-            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
-              <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2"><Wallet className="w-5 h-5 text-amber-400" /> Kasa Gelir / Gider / Avans Defteri</h2>
-              <div className="space-y-2 max-h-[380px] overflow-y-auto">
-                {ledger.map((l) => (
-                  <div key={l.id} className="rounded-xl bg-black/40 border border-white/10 p-3 flex items-center justify-between text-xs">
-                    <div>
-                      <span className="font-bold text-white">{l.entry_date}</span> • {l.entry_type.toUpperCase()} ({l.payment_method})
-                      <div className="text-gray-400">{l.description}</div>
+            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2"><Wallet className="w-5 h-5 text-amber-400" /> Kasa Gelir / Gider / Kâr Defteri (₺ TL • € EUR • $ USD)</h2>
+                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                  <span className="text-gray-400">Kurlar:</span>
+                  <label className="flex items-center gap-1 bg-black/40 border border-white/10 rounded-lg px-2 py-1">
+                    <span className="text-amber-300 font-bold">1 € =</span>
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={fxRates.EUR}
+                      onChange={(e) => {
+                        const next = { ...fxRates, EUR: Number(e.target.value) || 38.5 };
+                        setFxRates(next);
+                        localStorage.setItem('ms_fx_rates', JSON.stringify(next));
+                      }}
+                      className="w-14 bg-transparent text-white font-mono focus:outline-none"
+                    />
+                    <span className="text-gray-400">₺</span>
+                  </label>
+                  <label className="flex items-center gap-1 bg-black/40 border border-white/10 rounded-lg px-2 py-1">
+                    <span className="text-emerald-300 font-bold">1 $ =</span>
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={fxRates.USD}
+                      onChange={(e) => {
+                        const next = { ...fxRates, USD: Number(e.target.value) || 35.5 };
+                        setFxRates(next);
+                        localStorage.setItem('ms_fx_rates', JSON.stringify(next));
+                      }}
+                      className="w-14 bg-transparent text-white font-mono focus:outline-none"
+                    />
+                    <span className="text-gray-400">₺</span>
+                  </label>
+                </div>
+              </div>
+
+              {(() => {
+                const sums = { TRY: { in: 0, out: 0 }, EUR: { in: 0, out: 0 }, USD: { in: 0, out: 0 } };
+                ledger.forEach((l) => {
+                  const cur = parseLedgerCurrency(l);
+                  const amt = Number(l.amount || 0);
+                  if (l.entry_type === 'gelir') sums[cur].in += amt;
+                  else sums[cur].out += amt;
+                });
+                const netTryTotal =
+                  (sums.TRY.in - sums.TRY.out) +
+                  (sums.EUR.in - sums.EUR.out) * fxRates.EUR +
+                  (sums.USD.in - sums.USD.out) * fxRates.USD;
+                return (
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                    {[
+                      { code: 'TRY', sym: '₺', title: 'TL Kasa (₺)', border: 'border-emerald-400/30', accent: 'text-emerald-300' },
+                      { code: 'EUR', sym: '€', title: 'Euro Kasa (€)', border: 'border-amber-400/30', accent: 'text-amber-300' },
+                      { code: 'USD', sym: '$', title: 'Dolar Kasa ($)', border: 'border-sky-400/30', accent: 'text-sky-300' },
+                    ].map((c) => {
+                      const net = sums[c.code].in - sums[c.code].out;
+                      return (
+                        <div key={c.code} className={`rounded-2xl bg-black/45 border ${c.border} p-3.5 space-y-1`}>
+                          <div className="text-gray-400 font-semibold">{c.title}</div>
+                          <div className={`font-serif text-lg font-bold ${net >= 0 ? c.accent : 'text-rose-300'}`}>
+                            Net Kâr: {c.sym}{net.toLocaleString('tr-TR', { maximumFractionDigits: 2 })}
+                          </div>
+                          <div className="text-[11px] text-gray-300 flex justify-between">
+                            <span className="text-emerald-300">Gelir: +{c.sym}{sums[c.code].in.toLocaleString('tr-TR')}</span>
+                            <span className="text-rose-300">Gider: -{c.sym}{sums[c.code].out.toLocaleString('tr-TR')}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                    <div className="rounded-2xl bg-gradient-to-br from-emerald-950/60 to-black/60 border border-emerald-400/40 p-3.5 space-y-1">
+                      <div className="text-gray-300 font-semibold">Toplam Net Kâr (TL Bazlı)</div>
+                      <div className={`font-serif text-xl font-bold ${netTryTotal >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+                        ₺{Math.round(netTryTotal).toLocaleString('tr-TR')}
+                      </div>
+                      <div className="text-[10px] text-gray-400">₺ + € (×{fxRates.EUR}) + $ (×{fxRates.USD})</div>
                     </div>
-                    <span className={`font-bold ${l.entry_type === 'gelir' ? 'text-emerald-300' : 'text-rose-300'}`}>{l.entry_type === 'gelir' ? '+' : '-'}₺{l.amount}</span>
                   </div>
-                ))}
+                );
+              })()}
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const amt = Number(ledgerForm.amount);
+                  if (!amt || amt <= 0) return;
+                  const { error } = await supabase.from('finance_ledger').insert({
+                    entry_date: ledgerForm.entry_date || todayStr,
+                    entry_type: ledgerForm.entry_type,
+                    category: ledgerForm.category || 'genel',
+                    payment_method: `${ledgerForm.payment_method} [${ledgerForm.currency}]`,
+                    amount: amt,
+                    description: ledgerForm.description.trim() || `${ledgerForm.category} (${ledgerForm.currency})`,
+                  });
+                  if (error) { setStatusMsg(`Kasa kayıt hatası: ${error.message}`); return; }
+                  await recordStaffAction('KASA_HAREKET', ledgerForm.entry_type.toUpperCase(), `${currencySymbol(ledgerForm.currency)}${amt} - ${ledgerForm.description}`);
+                  setLedgerForm({ ...ledgerForm, amount: '', description: '' });
+                  setStatusMsg('Kasa hareketi kaydedildi.');
+                  loadAll();
+                }}
+                className="grid grid-cols-2 sm:grid-cols-6 gap-2 rounded-2xl bg-black/35 border border-white/10 p-3 text-xs"
+              >
+                <select value={ledgerForm.entry_type} onChange={(e) => setLedgerForm({ ...ledgerForm, entry_type: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-2 text-white">
+                  <option value="gelir">Gelir (+)</option>
+                  <option value="gider">Gider (-)</option>
+                  <option value="avans_maas">Avans / Maaş (-)</option>
+                </select>
+                <select value={ledgerForm.currency} onChange={(e) => setLedgerForm({ ...ledgerForm, currency: e.target.value })} className="rounded-lg bg-black/60 border border-amber-400/35 px-2.5 py-2 text-amber-300 font-bold">
+                  <option value="TRY">₺ TRY (TL)</option>
+                  <option value="EUR">€ EUR (Euro)</option>
+                  <option value="USD">$ USD (Dolar)</option>
+                </select>
+                <select value={ledgerForm.payment_method} onChange={(e) => setLedgerForm({ ...ledgerForm, payment_method: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-2 text-white">
+                  <option value="Nakit">Nakit</option>
+                  <option value="POS">POS / Kart</option>
+                  <option value="Havale/IBAN">Havale / IBAN</option>
+                  <option value="Airbnb">Airbnb</option>
+                  <option value="Expedia">Expedia</option>
+                </select>
+                <input required type="number" step="0.01" placeholder="Tutar" value={ledgerForm.amount} onChange={(e) => setLedgerForm({ ...ledgerForm, amount: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-2 text-white" />
+                <input required placeholder="Açıklama (ör. Oda 4 / Tedarik)" value={ledgerForm.description} onChange={(e) => setLedgerForm({ ...ledgerForm, description: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-2 text-white" />
+                <button type="submit" className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2">+ Kasa Kaydı Ekle</button>
+              </form>
+
+              <div className="space-y-2 max-h-[380px] overflow-y-auto">
+                {ledger.map((l) => {
+                  const cur = parseLedgerCurrency(l);
+                  const sym = currencySymbol(cur);
+                  return (
+                    <div key={l.id} className="rounded-xl bg-black/40 border border-white/10 p-3 flex items-center justify-between text-xs">
+                      <div>
+                        <span className="font-bold text-white">{l.entry_date}</span> • {l.entry_type.toUpperCase()} ({l.payment_method})
+                        <span className="ml-2 px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-mono text-amber-300">{cur}</span>
+                        <div className="text-gray-400">{l.description}</div>
+                      </div>
+                      <span className={`font-bold text-sm ${l.entry_type === 'gelir' ? 'text-emerald-300' : 'text-rose-300'}`}>
+                        {l.entry_type === 'gelir' ? '+' : '-'}{sym}{Number(l.amount).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -1513,46 +1723,313 @@ export default function YonetimApp() {
       {selectedRoomModal && (() => {
         const rm = rooms.find((x) => x.id === selectedRoomModal);
         const activeRes = reservations.find((r) => r.room_id === selectedRoomModal && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
-        const upcomingRes = reservations.filter((r) => r.room_id === selectedRoomModal && r.status !== 'cancelled' && r.check_in > todayStr).slice(0, 4);
+        const upcomingRes = reservations.filter((r) => r.room_id === selectedRoomModal && r.status !== 'cancelled' && r.check_in > todayStr).slice(0, 5);
+        const sym = activeRes ? currencySymbol(activeRes.currency) : '₺';
+        const nights = activeRes ? Math.max(1, Math.round((new Date(activeRes.check_out) - new Date(activeRes.check_in)) / 86400000)) : 1;
         return (
-          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="max-w-2xl w-full rounded-3xl bg-gradient-to-br from-[#16201b] to-[#0e1512] border border-amber-400/35 p-6 space-y-4 text-xs max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3">
+          <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+            <div className="max-w-4xl w-full rounded-3xl bg-gradient-to-br from-[#14201b] to-[#0b120f] border border-amber-400/35 p-5 sm:p-6 space-y-4 text-xs max-h-[92vh] overflow-y-auto shadow-2xl">
+              {/* Üst Başlık & Temizlik / Operasyon */}
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-3.5">
                 <div>
-                  <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">DETAYLI ODA İÇERİK KUTUSU</span>
-                  <h3 className="font-serif text-xl font-bold text-white">{rm?.name || `Oda ${selectedRoomModal}`}</h3>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">DETAYLI ODA İÇERİK KUTUSU</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${rm?.housekeeping_status === 'clean' ? 'bg-emerald-500/20 text-emerald-300' : rm?.housekeeping_status === 'dirty' ? 'bg-purple-500/20 text-purple-300' : 'bg-amber-500/20 text-amber-300'}`}>
+                      {rm?.housekeeping_status === 'clean' ? '✨ Temiz' : rm?.housekeeping_status === 'dirty' ? '🧹 Temizlik Bekliyor' : '🔧 Bakımda'}
+                    </span>
+                  </div>
+                  <h3 className="font-serif text-xl sm:text-2xl font-bold text-white mt-0.5">
+                    {rm?.name || `Oda ${selectedRoomModal}`} <span className="text-sm font-sans font-normal text-gray-400">• {rm?.capacity || 2} Kişilik • ₺{Number(rm?.weekday_price || 0).toLocaleString('tr-TR')}/gece</span>
+                  </h3>
                 </div>
-                <button type="button" onClick={() => setSelectedRoomModal(null)} className="w-8 h-8 rounded-full bg-white/10 text-white font-bold">✕</button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button type="button" onClick={() => updateHkStatus(rm.id, 'clean')} className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 font-semibold">✨ Temiz</button>
+                  <button type="button" onClick={() => updateHkStatus(rm.id, 'dirty')} className="px-2.5 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 font-semibold">🧹 Kirli</button>
+                  <button type="button" onClick={() => updateHkStatus(rm.id, 'maintenance')} className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-semibold">🔧 Bakım</button>
+                  <button type="button" onClick={() => { setEditingGuestId(null); setRoomPriceEdit({ open: false, total: '', currency: 'TRY', notes: '' }); setSelectedRoomModal(null); }} className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold ml-1">✕</button>
+                </div>
               </div>
 
               {activeRes ? (
                 <div className="space-y-4">
-                  <div className="rounded-2xl bg-black/40 border border-white/10 p-4 space-y-2">
-                    <div className="flex flex-wrap justify-between gap-2">
-                      <span className="font-bold text-emerald-300">{activeRes.reservation_code} • {(activeRes.channel === 'phone' ? 'Rezervasyon Hattı' : activeRes.channel).toUpperCase()}</span>
-                      <span className="text-amber-300 font-bold">{activeRes.check_in} → {activeRes.check_out}</span>
+                  {/* Rezervasyon Özeti & Hızlı Check-in / Check-out */}
+                  <div className="rounded-2xl bg-black/45 border border-white/10 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-emerald-300 font-mono">{activeRes.reservation_code}</span>
+                        <span className="px-2 py-0.5 rounded bg-white/10 text-amber-200 font-semibold uppercase">{activeRes.channel === 'phone' ? 'Rezervasyon Hattı' : activeRes.channel}</span>
+                        <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-semibold">{activeRes.status === 'checked_in' ? 'Giriş Yapıldı' : activeRes.status === 'checked_out' ? 'Çıkış Yapıldı' : 'Onaylı'}</span>
+                      </div>
+                      <span className="text-amber-300 font-bold">{activeRes.check_in} → {activeRes.check_out} ({nights} Gece • {activeRes.guest_count} Kişi)</span>
                     </div>
-                    <div className="text-gray-200">{activeRes.raw_excel_text || activeRes.notes}</div>
-                    <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/10">
-                      <div>Toplam: <strong className="text-white">{activeRes.currency === 'EUR' ? '€' : '₺'}{activeRes.guest_paid_total}</strong></div>
-                      <div>Alınan: <strong className="text-emerald-300">₺{activeRes.paid_amount}</strong></div>
-                      <div>Kalan: <strong className="text-rose-300">₺{activeRes.remaining_balance}</strong></div>
+                    {activeRes.notes && <div className="text-gray-300 bg-white/[0.03] rounded-lg px-3 py-2">{activeRes.raw_excel_text || activeRes.notes}</div>}
+
+                    <div className="flex flex-wrap gap-2">
+                      {activeRes.status !== 'checked_in' && (
+                        <button type="button" onClick={() => updateReservationStatus(activeRes, 'checked_in')} className="px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-bold">✅ Check-in Yap</button>
+                      )}
+                      {activeRes.status !== 'checked_out' && (
+                        <button type="button" onClick={() => updateReservationStatus(activeRes, 'checked_out')} className="px-3 py-1.5 rounded-lg bg-orange-400 text-black font-bold">🚪 Check-out Yap</button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setRoomPriceEdit({ open: !roomPriceEdit.open, total: String(activeRes.guest_paid_total || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '' })}
+                        className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white font-semibold"
+                      >
+                        ✏️ Fiyat / Döviz / Not Düzenle
+                      </button>
+                      <a
+                        href={`https://wa.me/${(activeRes.reservation_guests?.[0]?.phone || '905350209063').replace(/\D/g, '')}?text=${encodeURIComponent(`Moda Suite Hotel (Oda ${rm?.room_number}) — Rezervasyon: ${activeRes.reservation_code}. Online check-in & oda menüsü: https://www.modasuitehotel.com/musteri.html?oda=${rm?.room_number}`)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 font-semibold"
+                      >
+                        💬 WhatsApp Link Gönder
+                      </a>
+                    </div>
+
+                    {roomPriceEdit.open && (
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          const { error } = await supabase.from('reservations').update({
+                            guest_paid_total: Number(roomPriceEdit.total) || 0,
+                            currency: roomPriceEdit.currency,
+                            notes: roomPriceEdit.notes,
+                          }).eq('id', activeRes.id);
+                          if (error) { setStatusMsg(`Güncelleme hatası: ${error.message}`); return; }
+                          await recordStaffAction('REZERVASYON_DUZENLE', activeRes.reservation_code, `${roomPriceEdit.currency} ${roomPriceEdit.total}`);
+                          setRoomPriceEdit({ open: false, total: '', currency: 'TRY', notes: '' });
+                          setStatusMsg('Fiyat, para birimi ve oda notu güncellendi.');
+                          loadAll();
+                        }}
+                        className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-2 border-t border-white/10"
+                      >
+                        <select value={roomPriceEdit.currency} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, currency: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-amber-300 font-bold">
+                          <option value="TRY">₺ TRY</option><option value="EUR">€ EUR</option><option value="USD">$ USD</option>
+                        </select>
+                        <input type="number" step="0.01" placeholder="Toplam Fiyat" value={roomPriceEdit.total} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, total: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input placeholder="Oda Notu" value={roomPriceEdit.notes} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, notes: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <button type="submit" className="rounded-lg bg-amber-400 text-black font-bold py-1.5">Kaydet</button>
+                      </form>
+                    )}
+
+                    {/* 4'lü Finansal Kart */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-white/10">
+                      <div className="rounded-xl bg-white/[0.04] p-2.5">
+                        <div className="text-[10px] text-gray-400">Konaklama Tutarı</div>
+                        <div className="text-sm font-bold text-white">{sym}{Number(activeRes.guest_paid_total || 0).toLocaleString('tr-TR')}</div>
+                      </div>
+                      <div className="rounded-xl bg-white/[0.04] p-2.5">
+                        <div className="text-[10px] text-gray-400">Ekstra / Bahçe</div>
+                        <div className="text-sm font-bold text-amber-300">₺{Number(activeRes.folio_extras_total || 0).toLocaleString('tr-TR')}</div>
+                      </div>
+                      <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/20 p-2.5">
+                        <div className="text-[10px] text-emerald-300">Alınan (Ödenen)</div>
+                        <div className="text-sm font-bold text-emerald-300">{sym}{Number(activeRes.paid_amount || 0).toLocaleString('tr-TR')}</div>
+                      </div>
+                      <div className="rounded-xl bg-rose-500/10 border border-rose-400/20 p-2.5">
+                        <div className="text-[10px] text-rose-300">Kalan Bakiye</div>
+                        <div className="text-sm font-bold text-rose-300">{sym}{Number(activeRes.remaining_balance || 0).toLocaleString('tr-TR')}</div>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Odadaki Tüm Kişiler (Tam KBS Görünümü) */}
+                  {/* Alınan / Kısmi Ödeme & Odaya Ekstra Ekleme */}
+                  <div className="grid md:grid-cols-2 gap-3">
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        const payAmt = Number(roomPayForm.amount || activeRes.remaining_balance || 0);
+                        if (!payAmt || payAmt <= 0) return;
+                        const newPaid = Number(activeRes.paid_amount || 0) + payAmt;
+                        const isPaidFull = newPaid >= Number(activeRes.guest_paid_total || 0);
+                        await supabase.from('reservations').update({
+                          paid_amount: newPaid,
+                          payment_status: isPaidFull ? 'paid' : 'partial',
+                        }).eq('id', activeRes.id);
+                        await supabase.from('finance_ledger').insert({
+                          entry_date: todayStr,
+                          entry_type: 'gelir',
+                          category: 'konaklama',
+                          payment_method: `${roomPayForm.method} [${roomPayForm.currency}]`,
+                          amount: payAmt,
+                          description: `Oda ${rm?.room_number} Tahsilat (${activeRes.reservation_code}) ${roomPayForm.note ? `- ${roomPayForm.note}` : ''}`.trim(),
+                        });
+                        await recordStaffAction('ODA_TAHSILAT', activeRes.reservation_code, `${currencySymbol(roomPayForm.currency)}${payAmt} (${roomPayForm.method})`);
+                        setRoomPayForm({ amount: '', currency: activeRes.currency || 'TRY', method: 'Nakit', note: '' });
+                        setStatusMsg(`Oda ${rm?.room_number} için ${currencySymbol(roomPayForm.currency)}${payAmt} tahsilat işlendi.`);
+                        loadAll();
+                      }}
+                      className="rounded-2xl bg-black/40 border border-emerald-400/25 p-3.5 space-y-2"
+                    >
+                      <div className="font-bold text-emerald-300">💳 Ödeme / Tahsilat Al (Kısmi veya Tam)</div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <input
+                          type="number"
+                          step="0.01"
+                          placeholder={`Tutar (${activeRes.remaining_balance || 0})`}
+                          value={roomPayForm.amount}
+                          onChange={(e) => setRoomPayForm({ ...roomPayForm, amount: e.target.value })}
+                          className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white"
+                        />
+                        <select value={roomPayForm.currency} onChange={(e) => setRoomPayForm({ ...roomPayForm, currency: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-amber-300 font-bold">
+                          <option value="TRY">₺ TRY</option><option value="EUR">€ EUR</option><option value="USD">$ USD</option>
+                        </select>
+                        <select value={roomPayForm.method} onChange={(e) => setRoomPayForm({ ...roomPayForm, method: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
+                          <option value="Nakit">Nakit</option><option value="POS">POS / Kart</option><option value="Havale/IBAN">Havale / IBAN</option><option value="Airbnb">Airbnb</option><option value="Expedia">Expedia</option>
+                        </select>
+                      </div>
+                      <div className="flex gap-1.5">
+                        <input placeholder="Tahsilat notu (opsiyonel)" value={roomPayForm.note} onChange={(e) => setRoomPayForm({ ...roomPayForm, note: e.target.value })} className="flex-1 rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <button type="submit" className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold">Tahsil Et</button>
+                      </div>
+                    </form>
+
+                    <div className="rounded-2xl bg-black/40 border border-amber-400/25 p-3.5 space-y-2">
+                      <div className="font-bold text-amber-300">➕ Odaya Ekstra / Harcama Ekle</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { label: 'Kahvaltı', amt: 250 },
+                          { label: 'Minibar', amt: 200 },
+                          { label: 'Geç Çıkış', amt: 500 },
+                          { label: 'Coworking', amt: 350 },
+                        ].map((preset) => (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={async () => {
+                              const nextExtra = Number(activeRes.folio_extras_total || 0) + preset.amt;
+                              await supabase.from('reservations').update({
+                                folio_extras_total: nextExtra,
+                                notes: `${activeRes.notes || ''} | +₺${preset.amt} ${preset.label}`.trim(),
+                              }).eq('id', activeRes.id);
+                              await recordStaffAction('ODA_EKSTRA', activeRes.reservation_code, `+₺${preset.amt} ${preset.label}`);
+                              setStatusMsg(`Oda ${rm?.room_number} hesabına +₺${preset.amt} (${preset.label}) eklendi.`);
+                              loadAll();
+                            }}
+                            className="px-2 py-1 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/30 text-amber-200 font-semibold"
+                          >
+                            +₺{preset.amt} {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          const amt = Number(roomExtraForm.amount);
+                          if (!amt || amt <= 0) return;
+                          const nextExtra = Number(activeRes.folio_extras_total || 0) + amt;
+                          await supabase.from('reservations').update({
+                            folio_extras_total: nextExtra,
+                            notes: `${activeRes.notes || ''} | +₺${amt} ${roomExtraForm.label || 'Ekstra'}`.trim(),
+                          }).eq('id', activeRes.id);
+                          await recordStaffAction('ODA_EKSTRA', activeRes.reservation_code, `+₺${amt} ${roomExtraForm.label}`);
+                          setRoomExtraForm({ amount: '', label: '' });
+                          setStatusMsg(`Oda ${rm?.room_number} hesabına +₺${amt} ekstra eklendi.`);
+                          loadAll();
+                        }}
+                        className="flex gap-1.5"
+                      >
+                        <input type="number" placeholder="₺ Tutar" value={roomExtraForm.amount} onChange={(e) => setRoomExtraForm({ ...roomExtraForm, amount: e.target.value })} className="w-24 rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input placeholder="Açıklama (ör. Oda Servisi)" value={roomExtraForm.label} onChange={(e) => setRoomExtraForm({ ...roomExtraForm, label: e.target.value })} className="flex-1 rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <button type="submit" className="px-3 py-1.5 rounded-lg bg-amber-400 text-black font-bold">Ekle</button>
+                      </form>
+                    </div>
+                  </div>
+
+                  {/* Odadaki Tüm Kişiler (Tam KBS Kimlikleri: TC, Pasaport, ID, Plaka, Doğum, Tel Düzenleme) */}
                   <div className="space-y-2">
-                    <div className="font-bold text-white">Odadaki Kişiler &amp; KBS Kimlikleri ({activeRes.reservation_guests?.length || 0} / {activeRes.guest_count} Kişi)</div>
+                    <div className="flex items-center justify-between">
+                      <div className="font-bold text-white">🪪 Odadaki Kişiler &amp; Tam KBS Kimlikleri ({activeRes.reservation_guests?.length || 0} / {activeRes.guest_count} Kişi)</div>
+                      <span className="text-[10px] text-emerald-300">TC / Pasaport / ID düzenlemek için ✏️ tıklayın</span>
+                    </div>
                     <div className="space-y-1.5">
                       {(activeRes.reservation_guests || []).map((g) => (
-                        <div key={g.id} className="rounded-xl bg-black/40 border border-white/10 p-2.5 flex flex-wrap justify-between gap-2">
-                          <div>
-                            <span className="font-semibold text-white">{g.full_name} {g.is_primary_guest ? '★' : ''}</span>
-                            <div className="text-[11px] text-emerald-300 font-mono">
-                              {g.id_type === 'TC_KIMLIK' ? 'T.C.' : 'Belge'}: {g.id_number || 'Girilmedi'} {g.vehicle_plate ? `• Plaka: ${g.vehicle_plate}` : ''}
+                        <div key={g.id} className="rounded-xl bg-black/45 border border-white/10 p-2.5 space-y-2">
+                          {editingGuestId === g.id ? (
+                            <form
+                              onSubmit={async (e) => {
+                                e.preventDefault();
+                                const fullName = `${editGuestDraft.first_name} ${editGuestDraft.last_name}`.trim();
+                                await supabase.from('reservation_guests').update({
+                                  first_name: editGuestDraft.first_name.trim(),
+                                  last_name: editGuestDraft.last_name.trim() || null,
+                                  full_name: fullName,
+                                  id_type: editGuestDraft.id_type,
+                                  id_number: editGuestDraft.id_number.trim() || null,
+                                  nationality: editGuestDraft.nationality.trim().toUpperCase() || 'TÜRKİYE',
+                                  vehicle_plate: editGuestDraft.vehicle_plate.trim().toUpperCase() || null,
+                                  phone: editGuestDraft.phone.trim() || null,
+                                  gender: editGuestDraft.gender,
+                                  age: editGuestDraft.age ? Number(editGuestDraft.age) : null,
+                                }).eq('id', g.id);
+                                await recordStaffAction('KBS_KISI_GUNCELLE', activeRes.reservation_code, `${fullName} (${editGuestDraft.id_number || '—'})`);
+                                setEditingGuestId(null);
+                                setStatusMsg('Misafir kimlik bilgileri güncellendi.');
+                                loadAll();
+                              }}
+                              className="grid grid-cols-2 sm:grid-cols-4 gap-1.5"
+                            >
+                              <input required placeholder="Adı" value={editGuestDraft.first_name} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, first_name: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
+                              <input placeholder="Soyadı" value={editGuestDraft.last_name} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, last_name: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
+                              <select value={editGuestDraft.id_type} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, id_type: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white">
+                                <option value="TC_KIMLIK">T.C. Kimlik</option><option value="PASAPORT">Pasaport / ID</option>
+                              </select>
+                              <input placeholder="TC / Pasaport / ID No" value={editGuestDraft.id_number} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, id_number: e.target.value })} className="rounded-lg bg-black/60 border border-amber-400/35 px-2 py-1 text-white font-mono" />
+                              <input placeholder="Uyruk" value={editGuestDraft.nationality} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, nationality: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
+                              <input placeholder="Telefon" value={editGuestDraft.phone} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, phone: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
+                              <input placeholder="Araç Plaka" value={editGuestDraft.vehicle_plate} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, vehicle_plate: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
+                              <div className="flex gap-1">
+                                <button type="submit" className="flex-1 rounded-lg bg-emerald-500 text-black font-bold py-1">Kaydet</button>
+                                <button type="button" onClick={() => setEditingGuestId(null)} className="px-2 rounded-lg bg-white/10 text-white">İptal</button>
+                              </div>
+                            </form>
+                          ) : (
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                <span className="font-semibold text-white">{g.full_name} {g.is_primary_guest ? '★' : ''}</span>
+                                <div className="text-[11px] text-emerald-300 font-mono">
+                                  {g.id_type === 'TC_KIMLIK' ? 'T.C. Kimlik' : 'Pasaport / ID'}: <strong className={g.id_number ? 'text-emerald-200' : 'text-rose-300'}>{g.id_number || 'Girilmedi'}</strong>
+                                  {g.vehicle_plate ? ` • Plaka: ${g.vehicle_plate}` : ''}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="text-gray-300">{g.gender} • {g.age ? `${g.age} yaş` : 'Yetişkin'} • {g.nationality} • {g.phone || '—'}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingGuestId(g.id);
+                                    setEditGuestDraft({
+                                      first_name: g.first_name || (g.full_name || '').split(' ')[0] || '',
+                                      last_name: g.last_name || (g.full_name || '').split(' ').slice(1).join(' ') || '',
+                                      id_type: g.id_type || 'TC_KIMLIK',
+                                      id_number: g.id_number || '',
+                                      nationality: g.nationality || 'TÜRKİYE',
+                                      vehicle_plate: g.vehicle_plate || '',
+                                      phone: g.phone || '',
+                                      gender: g.gender || 'kadin',
+                                      age: g.age || '',
+                                    });
+                                  }}
+                                  className="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-amber-300 font-semibold"
+                                >
+                                  ✏️ Düzenle
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await supabase.from('reservation_guests').delete().eq('id', g.id);
+                                    setStatusMsg(`${g.full_name} odadan çıkarıldı.`);
+                                    loadAll();
+                                  }}
+                                  className="px-2 py-1 rounded bg-rose-500/15 hover:bg-rose-500/30 text-rose-300"
+                                >
+                                  🗑️
+                                </button>
+                              </div>
                             </div>
-                          </div>
-                          <span className="text-gray-300">{g.gender} • {g.age ? `${g.age} yaş` : 'Yetişkin'} • {g.nationality} • {g.phone || '—'}</span>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -1581,16 +2058,18 @@ export default function YonetimApp() {
                         setStatusMsg('Misafir KBS bilgileriyle odaya eklendi.');
                         loadAll();
                       }}
-                      className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1"
+                      className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 pt-1"
                     >
                       <input required placeholder="Adı" value={extraGuest.first_name} onChange={(e) => setExtraGuest({ ...extraGuest, first_name: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
                       <input required placeholder="Soyadı" value={extraGuest.last_name} onChange={(e) => setExtraGuest({ ...extraGuest, last_name: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
                       <select value={extraGuest.id_type} onChange={(e) => setExtraGuest({ ...extraGuest, id_type: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
-                        <option value="TC_KIMLIK">T.C. Kimlik</option><option value="PASAPORT">Geçerli Belge / Pasaport</option>
+                        <option value="TC_KIMLIK">T.C. Kimlik</option><option value="PASAPORT">Pasaport / ID</option>
                       </select>
-                      <input required placeholder="T.C. veya Belge No" value={extraGuest.id_number} onChange={(e) => setExtraGuest({ ...extraGuest, id_number: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                      <input placeholder="Uyruk (TÜRKİYE, AUSTRIA...)" value={extraGuest.nationality} onChange={(e) => setExtraGuest({ ...extraGuest, nationality: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                      <input required placeholder="T.C. / Pasaport / ID No" value={extraGuest.id_number} onChange={(e) => setExtraGuest({ ...extraGuest, id_number: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                      <input placeholder="Uyruk (TÜRKİYE...)" value={extraGuest.nationality} onChange={(e) => setExtraGuest({ ...extraGuest, nationality: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                      <input placeholder="Telefon" value={extraGuest.phone} onChange={(e) => setExtraGuest({ ...extraGuest, phone: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
                       <input placeholder="Araç Plaka (Ops.)" value={extraGuest.vehicle_plate} onChange={(e) => setExtraGuest({ ...extraGuest, vehicle_plate: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                      <input type="number" placeholder="Yaş" value={extraGuest.age} onChange={(e) => setExtraGuest({ ...extraGuest, age: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
                       <select value={extraGuest.gender} onChange={(e) => setExtraGuest({ ...extraGuest, gender: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
                         <option value="kadin">Kadın / Kız</option><option value="erkek">Erkek</option><option value="belirtilmedi">Diğer</option>
                       </select>
@@ -1620,7 +2099,7 @@ export default function YonetimApp() {
                     </div>
                     {Number(activeRes.remaining_balance || 0) > 0 && (
                       <button type="button" onClick={() => collectReservationBalance(activeRes)} className="px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-bold">
-                        Kalan ₺{activeRes.remaining_balance} Tahsil Et
+                        Kalan {sym}{activeRes.remaining_balance} Tam Tahsil Et
                       </button>
                     )}
                   </div>
@@ -1693,6 +2172,153 @@ export default function YonetimApp() {
                       <span className="text-white truncate">{u.raw_excel_text || u.notes || u.reservation_code}</span>
                     </div>
                   ))}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* KPI KUTU DETAY MODALI (TÜM 9 KUTU İÇİN ŞIK DETAY) */}
+      {activeKpiModal && (() => {
+        const occupiedRooms = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr));
+        const vacantRooms = rooms.filter((rm) => rm.housekeeping_status === 'clean' && !reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr));
+        const cleaningRooms = rooms.filter((rm) => rm.housekeeping_status !== 'clean');
+        const todayInRows = reservations.filter((r) => r.status !== 'cancelled' && r.check_in === todayStr);
+        const todayOutRows = reservations.filter((r) => r.status !== 'cancelled' && r.check_out === todayStr);
+        const todayOrders = orders.filter((o) => String(o.created_at || '').slice(0, 10) === todayStr);
+        const todayLedgerIn = ledger.filter((l) => l.entry_date === todayStr && l.entry_type === 'gelir');
+        const monthRes = reservations.filter((r) => r.status !== 'cancelled' && String(r.check_in || '').startsWith(activeMonthPrefix));
+        const titleMap = {
+          rooms: `Toplam Oda Listesi (${rooms.length} Suit)`,
+          occupied: `Bugün Dolu Odalar (${occupiedToday}/${rooms.length || 10} • %${occupancyPct})`,
+          vacant: `Boş & Temiz Hazır Odalar (${vacantCleanCount} Oda)`,
+          cleaning: `Temizlik / Bakım Bekleyen Odalar (${dirtyCount} Oda)`,
+          checkin: `Bugün Giriş Yapacaklar (${todayInCount} Giriş)`,
+          checkout: `Bugün Çıkış Yapacaklar (${todayOutCount} Çıkış)`,
+          movement: `Bugünkü Tüm Hareket (${todayInCount} Giriş / ${todayOutCount} Çıkış)`,
+          daily: `Günlük Otel + Arka Bahçe Gelir Detayı (₺${dailyIncome.toLocaleString('tr-TR')})`,
+          monthly: `Aylık Ciro & Döviz Dağılımı (${activeMonthPrefix})`,
+        };
+        return (
+          <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+            <div className="max-w-3xl w-full rounded-3xl bg-gradient-to-br from-[#14201b] to-[#0b120f] border border-amber-400/35 p-6 space-y-4 text-xs max-h-[88vh] overflow-y-auto shadow-2xl">
+              <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                <div>
+                  <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">CANLI ÖZET DETAYI</span>
+                  <h3 className="font-serif text-xl font-bold text-white">{titleMap[activeKpiModal]}</h3>
+                </div>
+                <button type="button" onClick={() => setActiveKpiModal(null)} className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold">✕</button>
+              </div>
+
+              {(activeKpiModal === 'rooms' || activeKpiModal === 'occupied' || activeKpiModal === 'vacant' || activeKpiModal === 'cleaning') && (
+                <div className="grid sm:grid-cols-2 gap-2.5">
+                  {(activeKpiModal === 'rooms' ? rooms : activeKpiModal === 'occupied' ? occupiedRooms : activeKpiModal === 'vacant' ? vacantRooms : cleaningRooms).map((rm) => {
+                    const rRes = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
+                    const gNames = rRes ? (guests.filter((g) => g.reservation_id === rRes.id).map((g) => g.full_name).join(' & ') || rRes.raw_excel_text || rRes.notes) : 'Müsait Oda';
+                    return (
+                      <div key={rm.id} onClick={() => { setActiveKpiModal(null); setSelectedRoomModal(rm.id); }} className="rounded-2xl bg-black/45 border border-white/10 hover:border-amber-400/40 p-3.5 cursor-pointer transition flex justify-between items-center gap-2">
+                        <div>
+                          <div className="font-bold text-white text-sm">Oda {rm.room_number} • <span className="text-amber-300">₺{rm.weekday_price}/gece</span></div>
+                          <div className="text-gray-300 truncate max-w-[240px]">{gNames}</div>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${rm.housekeeping_status === 'clean' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-purple-500/20 text-purple-300'}`}>{rm.housekeeping_status}</span>
+                          {activeKpiModal === 'cleaning' && (
+                            <button type="button" onClick={(e) => { e.stopPropagation(); updateHkStatus(rm.id, 'clean'); }} className="px-2 py-1 rounded bg-emerald-500 text-black font-bold">Temizle ✓</button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {activeKpiModal === 'cleaning' && cleaningRooms.length === 0 && (
+                    <div className="sm:col-span-2 rounded-xl bg-emerald-500/15 p-4 text-emerald-200">Temizlik veya bakım bekleyen oda yok — tüm odalar hazır!</div>
+                  )}
+                </div>
+              )}
+
+              {(activeKpiModal === 'checkin' || activeKpiModal === 'checkout' || activeKpiModal === 'movement') && (
+                <div className="space-y-3">
+                  {(activeKpiModal === 'checkin' || activeKpiModal === 'movement') && (
+                    <div className="space-y-2">
+                      <div className="font-bold text-amber-300">Bugün Giriş ({todayInRows.length})</div>
+                      {todayInRows.length === 0 ? <div className="text-gray-400">Bugün giriş kaydı yok.</div> : todayInRows.map((r) => (
+                        <div key={r.id} className="rounded-xl bg-black/45 border border-white/10 p-3 flex flex-wrap justify-between items-center gap-2">
+                          <div>
+                            <span className="font-bold text-white">Oda {r.rooms?.room_number}</span> • <span className="text-amber-300">{r.reservation_code}</span> ({r.channel})
+                            <div className="text-gray-300">{r.raw_excel_text || r.notes || 'Misafir'} • {r.check_in} → {r.check_out}</div>
+                          </div>
+                          <button type="button" onClick={() => updateReservationStatus(r, 'checked_in')} className="px-3 py-1 rounded-lg bg-emerald-500 text-black font-bold">Check-in Yap</button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {(activeKpiModal === 'checkout' || activeKpiModal === 'movement') && (
+                    <div className="space-y-2">
+                      <div className="font-bold text-sky-300">Bugün Çıkış ({todayOutRows.length})</div>
+                      {todayOutRows.length === 0 ? <div className="text-gray-400">Bugün çıkış kaydı yok.</div> : todayOutRows.map((r) => (
+                        <div key={r.id} className="rounded-xl bg-black/45 border border-white/10 p-3 flex flex-wrap justify-between items-center gap-2">
+                          <div>
+                            <span className="font-bold text-white">Oda {r.rooms?.room_number}</span> • <span className="text-sky-300">{r.reservation_code}</span>
+                            <div className="text-gray-300">{r.raw_excel_text || r.notes || 'Misafir'} • Kalan: <strong className="text-rose-300">{currencySymbol(r.currency)}{r.remaining_balance}</strong></div>
+                          </div>
+                          <button type="button" onClick={() => updateReservationStatus(r, 'checked_out')} className="px-3 py-1 rounded-lg bg-orange-400 text-black font-bold">Check-out Yap</button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeKpiModal === 'daily' && (
+                <div className="grid md:grid-cols-2 gap-4">
+                  <div className="rounded-2xl bg-black/40 border border-emerald-400/25 p-3.5 space-y-2">
+                    <div className="font-bold text-emerald-300">🏨 Otel Günlük Geliri: ₺{dailyHotelIncome.toLocaleString('tr-TR')}</div>
+                    {todayLedgerIn.length === 0 ? <div className="text-gray-400">Bugün kasa girişi yok.</div> : todayLedgerIn.map((l) => (
+                      <div key={l.id} className="flex justify-between border-b border-white/5 pb-1">
+                        <span className="text-gray-300 truncate max-w-[200px]">{l.description}</span>
+                        <span className="text-emerald-300 font-bold">+{currencySymbol(parseLedgerCurrency(l))}{l.amount}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="rounded-2xl bg-black/40 border border-amber-400/25 p-3.5 space-y-2">
+                    <div className="font-bold text-amber-300">🌿 Arka Bahçe Günlük Geliri: ₺{dailyGardenIncome.toLocaleString('tr-TR')}</div>
+                    {todayOrders.length === 0 ? <div className="text-gray-400">Bugün bahçe/oda servisi siparişi yok.</div> : todayOrders.map((o) => (
+                      <div key={o.id} className="flex justify-between border-b border-white/5 pb-1">
+                        <span className="text-gray-300">{o.source_unit || 'Bahçe'}</span>
+                        <span className="text-amber-300 font-bold">₺{o.total_amount}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {activeKpiModal === 'monthly' && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="rounded-2xl bg-black/45 border border-emerald-400/30 p-3">
+                      <div className="text-gray-400">TL Ciro (₺)</div>
+                      <div className="font-serif text-lg font-bold text-emerald-300">₺{Math.round(monthlyRevenue).toLocaleString('tr-TR')}</div>
+                    </div>
+                    <div className="rounded-2xl bg-black/45 border border-amber-400/30 p-3">
+                      <div className="text-gray-400">Euro Ciro (€)</div>
+                      <div className="font-serif text-lg font-bold text-amber-300">€{monthlyRevenueEur.toFixed(2)}</div>
+                    </div>
+                    <div className="rounded-2xl bg-black/45 border border-sky-400/30 p-3">
+                      <div className="text-gray-400">Dolar Ciro ($)</div>
+                      <div className="font-serif text-lg font-bold text-sky-300">${monthlyRevenueUsd.toFixed(2)}</div>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5 max-h-[300px] overflow-y-auto">
+                    {monthRes.map((r) => (
+                      <div key={r.id} className="rounded-xl bg-black/40 border border-white/10 p-2.5 flex justify-between items-center">
+                        <div>
+                          <span className="font-bold text-white">Oda {r.rooms?.room_number}</span> • <span className="text-amber-300">{r.check_in} → {r.check_out}</span> • <span className="uppercase text-gray-400">{r.channel}</span>
+                        </div>
+                        <span className="font-bold text-emerald-300">{currencySymbol(r.currency)}{Number(r.guest_paid_total || 0).toLocaleString('tr-TR')}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
