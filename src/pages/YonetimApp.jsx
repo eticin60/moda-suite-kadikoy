@@ -60,13 +60,24 @@ function buildQrSvgMarkup(seed) {
 }
 
 export default function YonetimApp() {
+  const portalParam = new URLSearchParams(window.location.search).get('portal');
+  const expectedStaffRole =
+    portalParam === 'resepsiyon' ? 'reception' : portalParam === 'mutfak' ? 'kitchen' : portalParam === 'hizmetli' ? 'housekeeping' : null;
+
   const [session, setSession] = useState(null);
+  const [staffSession, setStaffSession] = useState(null);
+  const [staffLoginForm, setStaffLoginForm] = useState({ code: '', pin: '' });
   const [authEmail, setAuthEmail] = useState('admin@modasuitehotel.com');
   const [authPass, setAuthPass] = useState('');
   const [authError, setAuthError] = useState('');
 
-  const [roleView, setRoleView] = useState('patron');
-  const [activeTab, setActiveTab] = useState('pms');
+  const [roleView, setRoleView] = useState(expectedStaffRole || 'patron');
+  const [activeTab, setActiveTab] = useState(
+    expectedStaffRole === 'kitchen' ? 'kds' : expectedStaffRole === 'housekeeping' ? 'hk' : 'pms'
+  );
+  const [staffList, setStaffList] = useState([]);
+  const [staffLogs, setStaffLogs] = useState([]);
+  const [newStaff, setNewStaff] = useState({ staff_code: '', full_name: '', role: 'reception', pin_code: '' });
   const [rooms, setRooms] = useState([]);
   const [reservations, setReservations] = useState([]);
   const [guests, setGuests] = useState([]);
@@ -144,7 +155,7 @@ export default function YonetimApp() {
         ? supabase.from('finance_ledger').select('*').gte('entry_date', '2026-12-01').order('entry_date', { ascending: false }).limit(120)
         : supabase.from('finance_ledger').select('*').order('entry_date', { ascending: false }).limit(80);
 
-    const [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11] = await Promise.all([
+    const [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13] = await Promise.all([
       supabase.from('rooms').select('*').order('id'),
       resQuery,
       supabase.from('reservation_guests').select('*, reservations(reservation_code, check_in, check_out, room_id)').order('created_at', { ascending: false }).limit(120),
@@ -156,6 +167,8 @@ export default function YonetimApp() {
       supabase.from('ical_feeds').select('*, rooms(room_number, name)').order('room_id'),
       supabase.from('automation_logs').select('*').order('created_at', { ascending: false }).limit(20),
       supabase.from('hotel_digital_accounts').select('*').order('service_name'),
+      supabase.from('staff_members').select('*').order('staff_code'),
+      supabase.from('staff_action_logs').select('*').order('created_at', { ascending: false }).limit(60),
     ]);
     if (r1.data) setRooms(r1.data);
     if (r2.data) setReservations(r2.data);
@@ -168,11 +181,25 @@ export default function YonetimApp() {
     if (r9.data) setIcalFeeds(r9.data);
     if (r10.data) setAutoLogs(r10.data);
     if (r11?.data) setDigitalAccounts(r11.data);
+    if (r12?.data) setStaffList(r12.data);
+    if (r13?.data) setStaffLogs(r13.data);
   };
 
   useEffect(() => {
-    if (session) loadAll();
-  }, [session, filterYear, filterMonth, viewScope]);
+    if (session || staffSession) loadAll();
+  }, [session, staffSession, filterYear, filterMonth, viewScope]);
+
+  const recordStaffAction = async (actionType, targetRef, details) => {
+    await supabase.rpc('log_staff_action', {
+      p_staff_id: staffSession?.id || null,
+      p_staff_code: staffSession?.staff_code || 'ADMIN',
+      p_staff_name: staffSession?.full_name || session?.user?.email || 'Yönetici',
+      p_staff_role: staffSession?.role || 'patron',
+      p_action_type: actionType,
+      p_target_ref: targetRef || null,
+      p_details: details || null,
+    });
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -239,22 +266,26 @@ export default function YonetimApp() {
       await supabase.from('reservation_guests').insert(guestRows);
     }
     setStatusMsg(`Rezervasyon kaydedildi: ${code}`);
+    await recordStaffAction('REZERVASYON_OLUSTUR', code, `Oda ${newRes.room_id} • ${newRes.guest_name}`);
     loadAll();
   };
 
   const updateHkStatus = async (roomId, status) => {
     await supabase.from('rooms').update({ housekeeping_status: status, last_cleaned_at: status === 'clean' ? new Date().toISOString() : undefined }).eq('id', roomId);
     await supabase.from('housekeeping_logs').insert({ room_id: roomId, status });
+    await recordStaffAction('HOUSEKEEPING', `Oda ${roomId}`, `Durum: ${status}`);
     loadAll();
   };
 
   const advanceOrder = async (orderId, nextStatus) => {
     await supabase.from('folio_orders').update({ status: nextStatus }).eq('id', orderId);
+    await recordStaffAction('MUTFAK_KDS', orderId, `Sipariş: ${nextStatus}`);
     loadAll();
   };
 
   const updateReservationStatus = async (resRow, nextStatus) => {
     await supabase.from('reservations').update({ status: nextStatus }).eq('id', resRow.id);
+    await recordStaffAction('REZERVASYON_DURUM', resRow.reservation_code, `Yeni durum: ${nextStatus}`);
     setStatusMsg(`Oda ${resRow.rooms?.room_number} (${resRow.reservation_code}) durumu: ${nextStatus}`);
     loadAll();
   };
@@ -272,6 +303,7 @@ export default function YonetimApp() {
       description: `Oda ${resRow.rooms?.room_number} Kalan Tahsilat (${resRow.reservation_code})`,
       reservation_id: resRow.id,
     });
+    await recordStaffAction('TAHSILAT', resRow.reservation_code, `₺${due} tahsil edildi`);
     setStatusMsg(`₺${due} tahsil edildi ve Kasa Defteri'ne işlendi.`);
     loadAll();
   };
@@ -372,7 +404,43 @@ export default function YonetimApp() {
     loadAll();
   };
 
-  if (!session) {
+  if (!session && !staffSession) {
+    if (expectedStaffRole) {
+      return (
+        <div className="min-h-screen bg-[#080c0a] flex items-center justify-center p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setAuthError('');
+              const { data, error } = await supabase.rpc('staff_pin_login', {
+                p_staff_code: staffLoginForm.code,
+                p_pin_code: staffLoginForm.pin,
+                p_expected_role: expectedStaffRole,
+              });
+              if (error) { setAuthError(error.message); return; }
+              setStaffSession(data);
+            }}
+            className="max-w-md w-full rounded-3xl bg-gradient-to-br from-[#16201b]/95 to-[#0e1512]/95 border border-emerald-400/35 p-7 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center gap-3">
+              <img src="assets/main-logo.jpg" alt="Moda Suite" className="w-12 h-12 rounded-full border-2 border-emerald-400/70 object-cover" />
+              <div>
+                <span className="text-[10px] uppercase tracking-widest text-emerald-300 font-bold">DEPARTMAN PERSONEL GİRİŞİ</span>
+                <h1 className="font-serif text-xl font-bold text-white">
+                  {expectedStaffRole === 'reception' ? '🏨 Resepsiyon Paneli' : expectedStaffRole === 'kitchen' ? '👨‍🍳 Mutfak KDS Paneli' : '🧹 Hizmetli / Kat Hizmetleri'}
+                </h1>
+              </div>
+            </div>
+            {authError && <p className="text-xs text-rose-300 bg-rose-500/15 p-2.5 rounded-xl">{authError}</p>}
+            <input required placeholder="Çalışan ID (Örn: RS-01, MK-01, HZ-01)" value={staffLoginForm.code} onChange={(e) => setStaffLoginForm({ ...staffLoginForm, code: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white" />
+            <input type="password" required placeholder="4 Haneli Personel PIN" value={staffLoginForm.pin} onChange={(e) => setStaffLoginForm({ ...staffLoginForm, pin: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white" />
+            <button type="submit" className="w-full py-3 rounded-xl bg-emerald-500 text-black font-bold text-sm flex items-center justify-center gap-2">
+              <Lock className="w-4 h-4" /> Personel Girişi Yap
+            </button>
+          </form>
+        </div>
+      );
+    }
     return (
       <div className="min-h-screen bg-[#080c0a] flex items-center justify-center p-4">
         <form onSubmit={handleLogin} className="max-w-md w-full rounded-3xl bg-gradient-to-br from-[#16201b]/95 to-[#0e1512]/95 border border-amber-400/35 p-7 space-y-4 shadow-2xl">
@@ -419,28 +487,32 @@ export default function YonetimApp() {
       <div className="bg-[#050807] border-b border-white/10 px-4 py-2">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-mono border border-emerald-500/30">{session.user.email}</span>
+            <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-mono border border-emerald-500/30">
+              {session ? session.user.email : `${staffSession?.full_name} (${staffSession?.staff_code})`}
+            </span>
             <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-semibold border border-amber-400/30">
               {roleView === 'patron' ? '👑 Patron Modu' : roleView === 'reception' ? '🏨 Resepsiyon' : roleView === 'kitchen' ? '👨‍🍳 Mutfak KDS' : '🧹 Temizlikçi'}
             </span>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {[
-              { id: 'patron', label: '👑 Patron', tab: 'pms' },
-              { id: 'reception', label: '🏨 Resepsiyon', tab: 'pms' },
-              { id: 'kitchen', label: '👨‍🍳 Mutfak KDS', tab: 'kds' },
-              { id: 'hk', label: '🧹 Temizlikçi', tab: 'hk' },
-            ].map((rv) => (
-              <button
-                key={rv.id}
-                type="button"
-                onClick={() => { setRoleView(rv.id); setActiveTab(rv.tab); }}
-                className={`px-2.5 py-1 rounded-lg font-semibold ${roleView === rv.id ? 'bg-amber-400 text-black' : 'bg-white/5 text-gray-300 border border-white/10'}`}
-              >
-                {rv.label}
-              </button>
-            ))}
-          </div>
+          {!expectedStaffRole && (
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { id: 'patron', label: '👑 Patron', tab: 'pms' },
+                { id: 'reception', label: '🏨 Resepsiyon', tab: 'pms' },
+                { id: 'kitchen', label: '👨‍🍳 Mutfak KDS', tab: 'kds' },
+                { id: 'hk', label: '🧹 Temizlikçi', tab: 'hk' },
+              ].map((rv) => (
+                <button
+                  key={rv.id}
+                  type="button"
+                  onClick={() => { setRoleView(rv.id); setActiveTab(rv.tab); }}
+                  className={`px-2.5 py-1 rounded-lg font-semibold ${roleView === rv.id ? 'bg-amber-400 text-black' : 'bg-white/5 text-gray-300 border border-white/10'}`}
+                >
+                  {rv.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -458,7 +530,14 @@ export default function YonetimApp() {
             <button type="button" onClick={loadAll} className="px-3 py-1.5 rounded-xl bg-white/10 text-xs flex items-center gap-1.5">
               <RefreshCw className="w-3.5 h-3.5" /> Yenile
             </button>
-            <button type="button" onClick={() => supabase.auth.signOut()} className="px-3 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/30 text-rose-200 text-xs flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (session) supabase.auth.signOut();
+                setStaffSession(null);
+              }}
+              className="px-3 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/30 text-rose-200 text-xs flex items-center gap-1.5"
+            >
               <LogOut className="w-3.5 h-3.5" /> Çıkış
             </button>
           </div>
@@ -466,14 +545,17 @@ export default function YonetimApp() {
 
         <nav className="max-w-7xl mx-auto flex gap-1.5 overflow-x-auto no-scrollbar pt-3">
           {[
-            { id: 'pms', label: '🏨 Oda 1–10 PMS & Gantt', icon: BedDouble },
-            { id: 'kbs', label: '🪪 Misafirler & Emniyet KBS', icon: Users },
-            { id: 'kds', label: '👨‍🍳 Arka Bahçe KDS & Stok', icon: Utensils },
-            { id: 'hk', label: '🧹 Housekeeping & Kasa', icon: Sparkles },
-            { id: 'import', label: '📥 Akıllı Aktarım & WhatsApp', icon: Upload },
-            { id: 'marketing', label: '📣 QR Stüdyo, iCal & TV', icon: Share2 },
-            { id: 'cameras', label: '📹 Kameralar (192.168.1.31)', icon: Camera },
-          ].map((t) => (
+            { id: 'pms', label: '🏨 Oda 1–10 PMS & Gantt', roles: ['patron', 'reception'] },
+            { id: 'kbs', label: '🪪 Misafirler & Emniyet KBS', roles: ['patron', 'reception'] },
+            { id: 'kds', label: '👨‍🍳 Arka Bahçe KDS & Stok', roles: ['patron', 'kitchen'] },
+            { id: 'hk', label: '🧹 Housekeeping & Kasa', roles: ['patron', 'housekeeping'] },
+            { id: 'import', label: '📥 Akıllı Aktarım & WhatsApp', roles: ['patron'] },
+            { id: 'marketing', label: '📣 QR Stüdyo, iCal & TV', roles: ['patron'] },
+            { id: 'cameras', label: '📹 Kameralar (192.168.1.31)', roles: ['patron'] },
+            { id: 'staff', label: '👥 Çalışanlar & Departman Linkleri', roles: ['patron'] },
+          ]
+            .filter((t) => !expectedStaffRole || t.roles.includes(expectedStaffRole))
+            .map((t) => (
             <button
               key={t.id}
               type="button"
@@ -1104,6 +1186,83 @@ export default function YonetimApp() {
                   </div>
                 );
               })}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 8: ÇALIŞANLAR, İZOLE DEPARTMAN LİNKLERİ & İŞLEM LOGLARI (YALNIZCA ADMİN) */}
+        {activeTab === 'staff' && !expectedStaffRole && (
+          <div className="grid lg:grid-cols-12 gap-6 text-xs">
+            <div className="lg:col-span-5 space-y-5">
+              <div className="rounded-3xl bg-[#101915]/85 border border-amber-400/30 p-5 space-y-3">
+                <h2 className="font-serif text-lg font-bold text-white">🔗 İzole Departman Giriş Linkleri (Sitede Görünmez)</h2>
+                <p className="text-gray-400">Bu linkleri yalnızca ilgili çalışanlarınıza verin; admin paneline erişemezler:</p>
+                {[
+                  { label: '🏨 Resepsiyon Linki', url: 'https://www.modasuitehotel.com/yonetim.html?portal=resepsiyon' },
+                  { label: '👨‍🍳 Mutfak KDS Linki', url: 'https://www.modasuitehotel.com/yonetim.html?portal=mutfak' },
+                  { label: '🧹 Hizmetli / Temizlik Linki', url: 'https://www.modasuitehotel.com/yonetim.html?portal=hizmetli' },
+                ].map((dl) => (
+                  <div key={dl.url} className="rounded-xl bg-black/40 border border-white/10 p-2.5 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-amber-300">{dl.label}</div>
+                      <div className="text-[10px] text-emerald-300 truncate">{dl.url}</div>
+                    </div>
+                    <button type="button" onClick={() => { navigator.clipboard?.writeText(dl.url); setStatusMsg(`${dl.label} kopyalandı.`); }} className="px-2.5 py-1 rounded bg-white/10 text-white shrink-0">Kopyala</button>
+                  </div>
+                ))}
+              </div>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const { error } = await supabase.from('staff_members').insert({
+                    staff_code: newStaff.staff_code.toUpperCase().trim(),
+                    full_name: newStaff.full_name.trim(),
+                    role: newStaff.role,
+                    pin_code: newStaff.pin_code.trim(),
+                    active: true,
+                  });
+                  if (error) { setStatusMsg(`Çalışan ekleme hatası: ${error.message}`); return; }
+                  setNewStaff({ staff_code: '', full_name: '', role: 'reception', pin_code: '' });
+                  setStatusMsg('Yeni çalışan ve ID/PIN tanımlandı.');
+                  loadAll();
+                }}
+                className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3"
+              >
+                <h2 className="font-serif text-lg font-bold text-white">👥 Çalışan Ekle (ID + İsim + PIN)</h2>
+                <div className="grid grid-cols-2 gap-2">
+                  <input required placeholder="Çalışan ID (Örn: RS-01)" value={newStaff.staff_code} onChange={(e) => setNewStaff({ ...newStaff, staff_code: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                  <input required placeholder="Ad Soyad" value={newStaff.full_name} onChange={(e) => setNewStaff({ ...newStaff, full_name: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                  <select value={newStaff.role} onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value })} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
+                    <option value="reception">Resepsiyonist</option><option value="kitchen">Mutfak Çalışanı</option><option value="housekeeping">Hizmetli / Kat Görevlisi</option><option value="patron">Yönetici</option>
+                  </select>
+                  <input required placeholder="4 Haneli PIN" value={newStaff.pin_code} onChange={(e) => setNewStaff({ ...newStaff, pin_code: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                </div>
+                <button type="submit" className="w-full py-2 rounded-xl bg-emerald-500 text-black font-bold">+ Çalışanı Kaydet</button>
+                <div className="space-y-1.5 pt-2">
+                  {staffList.map((st) => (
+                    <div key={st.id} className="rounded-lg bg-black/40 p-2 flex justify-between items-center">
+                      <span><strong className="text-amber-300">{st.staff_code}</strong> • {st.full_name} ({st.role})</span>
+                      <span className="font-mono text-gray-400">PIN: {st.pin_code}</span>
+                    </div>
+                  ))}
+                </div>
+              </form>
+            </div>
+
+            <div className="lg:col-span-7 rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
+              <h2 className="font-serif text-lg font-bold text-white">📋 Hangi Çalışan Ne Yaptı? (Canlı İşlem Denetimi)</h2>
+              <div className="space-y-1.5 max-h-[520px] overflow-y-auto">
+                {staffLogs.map((lg) => (
+                  <div key={lg.id} className="rounded-xl bg-black/40 border border-white/10 p-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="font-bold text-amber-300">{lg.staff_code} ({lg.staff_name})</span> • <span className="text-emerald-300 font-semibold">{lg.action_type}</span>
+                      <div className="text-gray-300">{lg.target_ref} {lg.details ? `— ${lg.details}` : ''}</div>
+                    </div>
+                    <span className="text-[10px] text-gray-400">{new Date(lg.created_at).toLocaleString('tr-TR')}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         )}
