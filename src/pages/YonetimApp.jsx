@@ -79,6 +79,9 @@ export default function YonetimApp() {
   const [socialQueue, setSocialQueue] = useState([]);
   const [icalFeeds, setIcalFeeds] = useState([]);
   const [newFeed, setNewFeed] = useState({ room_id: 6, channel: 'airbnb', feed_url: '' });
+  const [csvPreview, setCsvPreview] = useState([]);
+  const [reviewInput, setReviewInput] = useState('');
+  const [reviewReply, setReviewReply] = useState('');
   const [cameras, setCameras] = useState([]);
   const [camNonce, setCamNonce] = useState(0);
   const [filterYear, setFilterYear] = useState(2026);
@@ -267,6 +270,79 @@ export default function YonetimApp() {
   const deleteIcalFeed = async (id) => {
     await supabase.from('ical_feeds').delete().eq('id', id);
     loadAll();
+  };
+
+  const handleImportFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    const lines = text.split(/\r?\n/).filter((l) => l.trim());
+    if (lines.length < 2) return;
+    const sep = lines[0].includes(';') ? ';' : ',';
+    const headers = lines[0].split(sep).map((h) => h.trim().toLowerCase());
+    const parsed = lines.slice(1, 51).map((line, idx) => {
+      const cols = line.split(sep).map((c) => c.trim().replace(/^"|"$/g, ''));
+      const row = Object.fromEntries(headers.map((h, i) => [h, cols[i] || '']));
+      const roomNum = Number(String(row.oda || row.room || row.room_number || '6').replace(/\D/g, '')) || 6;
+      const room = rooms.find((r) => r.room_number === roomNum) || rooms[0];
+      const checkIn = (row.giris || row.check_in || row.checkin || new Date().toISOString().slice(0, 10)).slice(0, 10);
+      const checkOut = (row.cikis || row.check_out || row.checkout || checkIn).slice(0, 10);
+      const amount = Number(String(row.tutar || row.fiyat || row.total || row.amount || '4000').replace(/[^\d.]/g, '')) || 4000;
+      const channel = (row.kanal || row.channel || 'excel_import').toLowerCase();
+      return {
+        room_id: room?.id || 6,
+        roomNum,
+        check_in: checkIn,
+        check_out: checkOut > checkIn ? checkOut : new Date(new Date(checkIn).getTime() + 86400000).toISOString().slice(0, 10),
+        guest_name: row.misafir || row.ad || row.guest || row.name || `İçe Aktarılan #${idx + 1}`,
+        guest_paid_total: amount,
+        channel: ['direct', 'airbnb', 'expedia', 'booking', 'whatsapp'].includes(channel) ? channel : 'excel_import',
+        external_uid: `import-${file.name}-${roomNum}-${checkIn}-${idx}`,
+      };
+    });
+    setCsvPreview(parsed);
+    setStatusMsg(`${parsed.length} satır önizlemeye alındı.`);
+  };
+
+  const commitCsvImport = async () => {
+    if (!csvPreview.length) return;
+    let okCount = 0;
+    for (const item of csvPreview) {
+      const { error } = await supabase.from('reservations').upsert(
+        {
+          reservation_code: `IMP-${item.check_in.replace(/-/g, '')}-R${item.roomNum}-${Math.floor(100 + Math.random() * 899)}`,
+          room_id: item.room_id,
+          check_in: item.check_in,
+          check_out: item.check_out,
+          channel: item.channel,
+          guest_paid_total: item.guest_paid_total,
+          net_payout_to_hotel: item.guest_paid_total,
+          notes: `CSV Aktarım: ${item.guest_name}`,
+          external_uid: item.external_uid,
+        },
+        { onConflict: 'external_uid', ignoreDuplicates: true }
+      );
+      if (!error) okCount++;
+    }
+    setCsvPreview([]);
+    setStatusMsg(`${okCount} rezervasyon mükerrer korumalı olarak Supabase'e işlendi.`);
+    loadAll();
+  };
+
+  const generateLuxuryCaption = () => {
+    const base = socialPost.title || 'Moda Suite & Arka Bahçe';
+    setSocialPost((prev) => ({
+      ...prev,
+      caption_tr: `✨ ${base}\nKadıköy Moda'nın kalbinde, avlunun huzuru ve butik süit konforu bir arada. Sabah 09:30–11:30 Arka Bahçe kahvaltımızla güne keyifle başlayın.\n\n🇬🇧 Boutique comfort in the heart of Kadıköy Moda — reserve your suite directly at modasuitehotel.com.`,
+      hashtags: '#Kadıköy #Moda #ModaSuite #KadıköyButikOtel #ArkaBahçeModa #IstanbulBoutiqueHotel',
+    }));
+  };
+
+  const generateReviewReply = () => {
+    const snippet = reviewInput.trim() ? `"${reviewInput.trim().slice(0, 60)}..."` : 'nazik değerlendirmeniz';
+    setReviewReply(
+      `Değerli Misafirimiz, ${snippet} için Moda Suite Hotel & Arka Bahçe ailesi olarak çok teşekkür ederiz. Kadıköy Moda'daki evinizde sizi yeniden ağırlamaktan mutluluk duyarız.`
+    );
   };
 
   if (!session) {
@@ -623,49 +699,83 @@ export default function YonetimApp() {
 
         {/* TAB 6: AKILLI VERİ AKTARIM SİHİRBAZI */}
         {activeTab === 'import' && (
-          <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 sm:p-7 space-y-4">
-            <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
-              <FileSpreadsheet className="w-5 h-5 text-amber-400" /> WhatsApp / Metin Notundan Akıllı Aktarım
-            </h2>
-            <textarea
-              rows={4}
-              placeholder="Örnek: Oda 6 İlyas Bey 4 kişi 2026-12-07 1 gece 3500 TL nakit"
-              value={waRaw}
-              onChange={(e) => setWaRaw(e.target.value)}
-              className="w-full rounded-2xl bg-white/5 border border-white/15 p-4 text-sm text-white"
-            />
-            <button
-              type="button"
-              onClick={() => setWaPreview(parseWhatsAppQuickNote(waRaw, rooms))}
-              className="px-5 py-2.5 rounded-xl bg-amber-400 text-stone-950 font-bold text-xs"
-            >
-              Önizleme Oluştur
-            </button>
-            {waPreview && (
-              <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-4 text-xs space-y-2">
-                <div>Oda #{waPreview.roomNum} • {waPreview.name} • {waPreview.checkIn} → {waPreview.checkOut} • ₺{waPreview.amount} ({waPreview.channel})</div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNewRes({
-                      ...newRes,
-                      room_id: waPreview.roomId,
-                      check_in: waPreview.checkIn,
-                      check_out: waPreview.checkOut,
-                      guest_name: waPreview.name,
-                      guest_count: waPreview.guests,
-                      guest_paid_total: waPreview.amount,
-                      channel: waPreview.channel,
-                      payment_collector: waPreview.collector,
-                    });
-                    setActiveTab('pms');
-                  }}
-                  className="px-4 py-2 rounded-lg bg-emerald-500 text-stone-950 font-bold"
-                >
-                  PMS Formuna Aktar &amp; Onayla
-                </button>
-              </div>
-            )}
+          <div className="grid lg:grid-cols-2 gap-6">
+            <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 sm:p-7 space-y-4">
+              <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
+                <FileSpreadsheet className="w-5 h-5 text-amber-400" /> WhatsApp / Metin Notundan Akıllı Aktarım
+              </h2>
+              <textarea
+                rows={4}
+                placeholder="Örnek: Oda 6 İlyas Bey 4 kişi 2026-12-07 1 gece 3500 TL nakit"
+                value={waRaw}
+                onChange={(e) => setWaRaw(e.target.value)}
+                className="w-full rounded-2xl bg-white/5 border border-white/15 p-4 text-sm text-white"
+              />
+              <button
+                type="button"
+                onClick={() => setWaPreview(parseWhatsAppQuickNote(waRaw, rooms))}
+                className="px-5 py-2.5 rounded-xl bg-amber-400 text-stone-950 font-bold text-xs"
+              >
+                Önizleme Oluştur
+              </button>
+              {waPreview && (
+                <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-4 text-xs space-y-2">
+                  <div>Oda #{waPreview.roomNum} • {waPreview.name} • {waPreview.checkIn} → {waPreview.checkOut} • ₺{waPreview.amount} ({waPreview.channel})</div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewRes({
+                        ...newRes,
+                        room_id: waPreview.roomId,
+                        check_in: waPreview.checkIn,
+                        check_out: waPreview.checkOut,
+                        guest_name: waPreview.name,
+                        guest_count: waPreview.guests,
+                        guest_paid_total: waPreview.amount,
+                        channel: waPreview.channel,
+                        payment_collector: waPreview.collector,
+                      });
+                      setActiveTab('pms');
+                    }}
+                    className="px-4 py-2 rounded-lg bg-emerald-500 text-stone-950 font-bold"
+                  >
+                    PMS Formuna Aktar &amp; Onayla
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 sm:p-7 space-y-4 text-xs">
+              <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
+                <Upload className="w-5 h-5 text-emerald-400" /> Airbnb / Expedia / Excel CSV Yükleyici
+              </h2>
+              <p className="text-stone-400">
+                CSV dosyanızı seçin (`oda`, `giris`, `cikis`, `misafir`, `tutar`, `kanal` sütunları otomatik eşleşir, mükerrer kayıt engellenir).
+              </p>
+              <label className="block rounded-2xl border-2 border-dashed border-amber-400/40 bg-white/[0.03] p-6 text-center cursor-pointer hover:bg-white/[0.06]">
+                <span className="font-bold text-amber-300">CSV Dosyası Seç / Sürükle-Bırak</span>
+                <input type="file" accept=".csv,text/csv" className="hidden" onChange={handleImportFile} />
+              </label>
+              {csvPreview.length > 0 && (
+                <div className="space-y-2">
+                  <div className="max-h-40 overflow-y-auto space-y-1">
+                    {csvPreview.map((r, i) => (
+                      <div key={i} className="rounded-lg bg-white/[0.04] p-2 flex justify-between">
+                        <span>Oda {r.roomNum} • {r.guest_name}</span>
+                        <span className="text-emerald-300">{r.check_in} → {r.check_out} (₺{r.guest_paid_total})</span>
+                      </div>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={commitCsvImport}
+                    className="w-full py-2.5 rounded-xl bg-emerald-500 text-stone-950 font-bold"
+                  >
+                    {csvPreview.length} Kaydı Supabase'e Aktar &amp; Kilitle
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -697,9 +807,27 @@ export default function YonetimApp() {
               <input required placeholder="Başlık (Örn: Oda 10 Jakuzili Teras Gün Batımı)" value={socialPost.title} onChange={(e) => setSocialPost({ ...socialPost, title: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-white" />
               <textarea required rows={3} placeholder="Gönderi Açıklaması..." value={socialPost.caption_tr} onChange={(e) => setSocialPost({ ...socialPost, caption_tr: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-white" />
               <input value={socialPost.hashtags} onChange={(e) => setSocialPost({ ...socialPost, hashtags: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-white" />
-              <button type="submit" className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold">
-                Kuyruğa Ekle
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={generateLuxuryCaption} className="py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-amber-200 font-bold">
+                  ✨ TR/EN Açıklama Üret
+                </button>
+                <button type="submit" className="py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold">
+                  Kuyruğa Ekle
+                </button>
+              </div>
+              <div className="pt-3 border-t border-white/10 space-y-2">
+                <div className="font-bold text-white">Google İşletme Yorumu AI Yanıt Taslağı</div>
+                <input
+                  placeholder="Müşteri yorumunu yapıştırın..."
+                  value={reviewInput}
+                  onChange={(e) => setReviewInput(e.target.value)}
+                  className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-white"
+                />
+                <button type="button" onClick={generateReviewReply} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-200 font-semibold">
+                  Yanıt Taslağı Oluştur
+                </button>
+                {reviewReply && <div className="rounded-xl bg-black/30 p-2.5 text-stone-200">{reviewReply}</div>}
+              </div>
               <div className="space-y-1.5 pt-2">
                 {socialQueue.map((q) => (
                   <div key={q.id} className="rounded-lg bg-white/[0.04] border border-white/10 p-2.5 flex justify-between">
