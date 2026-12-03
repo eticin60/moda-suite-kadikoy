@@ -32,6 +32,27 @@ if (typeof window !== 'undefined') {
       }
     })
     .catch(() => {});
+
+  // Ana vitrin sitesinde yalnızca Müşteri Girişleri (Otel & Arka Bahçe Kafe) gösterilir; yönetim asla görünmez
+  const path = window.location.pathname || '';
+  if (!path.includes('yonetim') && !path.includes('musteri')) {
+    const mountGuestBar = () => {
+      if (document.getElementById('ms-guest-entry-pill')) return;
+      const bar = document.createElement('div');
+      bar.id = 'ms-guest-entry-pill';
+      bar.style.cssText =
+        'position:fixed;bottom:16px;left:16px;z-index:9999;display:flex;gap:8px;flex-wrap:wrap;background:rgba(8,12,10,0.88);backdrop-filter:blur(12px);border:1px solid rgba(212,175,55,0.4);padding:8px 12px;border-radius:9999px;box-shadow:0 10px 30px rgba(0,0,0,0.45);font-family:Inter,sans-serif;';
+      bar.innerHTML =
+        '<a href="/musteri.html?tip=otel" style="color:#fcd34d;font-size:12px;font-weight:700;text-decoration:none;padding:4px 8px;border-radius:9999px;background:rgba(245,158,11,0.14);">🏨 Otel Misafiri Girişi</a>' +
+        '<a href="/musteri.html?tip=kafe" style="color:#6ee7b7;font-size:12px;font-weight:700;text-decoration:none;padding:4px 8px;border-radius:9999px;background:rgba(16,185,129,0.14);">🌿 Arka Bahçe Kafe Girişi</a>';
+      document.body.appendChild(bar);
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', mountGuestBar);
+    } else {
+      mountGuestBar();
+    }
+  }
 }
 
 // 10 Gerçek Otel Odası ve Web Sitesi Süit Eşleşmesi

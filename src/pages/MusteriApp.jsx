@@ -51,9 +51,22 @@ export default function MusteriApp() {
   const urlTable = params.get('masa');
   const urlRoom = params.get('oda');
   const urlCheckin = params.get('checkin');
+  const urlTip = params.get('tip');
 
-  const isHotelGuest = Boolean(urlRoom);
-  const unitLabel = urlRoom
+  const [hotelSession, setHotelSession] = useState(null);
+  const [cafeSession, setCafeSession] = useState(null);
+  const [loginModal, setLoginModal] = useState(urlTip === 'otel' || urlTip === 'kafe' ? urlTip : '');
+  const [hotelAuth, setHotelAuth] = useState({ docKind: 'TC', idNumber: '', password: '' });
+  const [cafeAuth, setCafeAuth] = useState({ fullName: '', phone: '', email: '' });
+  const [authMsg, setAuthMsg] = useState('');
+
+  const activeRoomNum = hotelSession?.room_number || urlRoom;
+  const isHotelGuest = Boolean(activeRoomNum);
+  const unitLabel = hotelSession
+    ? `${hotelSession.full_name} • Oda ${hotelSession.room_number} (%10 İndirim)`
+    : cafeSession
+    ? `🌿 ${cafeSession.full_name} (Arka Bahçe Üyesi)`
+    : urlRoom
     ? `Oda ${urlRoom} (Moda Suite • %10 İndirim)`
     : urlTable
     ? `Bahçe Masa ${urlTable.padStart(2, '0')}`
@@ -298,7 +311,21 @@ export default function MusteriApp() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => { setAuthMsg(''); setLoginModal('otel'); }}
+              className="px-3 py-1.5 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-200 text-xs font-bold"
+            >
+              🏨 Otel Misafiri Girişi
+            </button>
+            <button
+              type="button"
+              onClick={() => { setAuthMsg(''); setLoginModal('kafe'); }}
+              className="px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-emerald-300 text-xs font-bold"
+            >
+              🌿 Kafe Girişi
+            </button>
             {isHotelGuest && (
               <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-[11px] font-semibold">
                 ✨ Otel Misafiri %10 İndirim
@@ -855,6 +882,76 @@ export default function MusteriApp() {
           </section>
         )}
       </main>
+
+      {/* OTEL & KAFE MÜŞTERİ GİRİŞ MODALI */}
+      {loginModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="max-w-md w-full rounded-3xl bg-gradient-to-br from-[#16201b] to-[#0e1512] border border-amber-400/35 p-6 space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex gap-2">
+                <button type="button" onClick={() => { setAuthMsg(''); setLoginModal('otel'); }} className={`px-3 py-1.5 rounded-lg font-bold ${loginModal === 'otel' ? 'bg-amber-400 text-black' : 'bg-white/10 text-gray-300'}`}>🏨 Otel Misafiri</button>
+                <button type="button" onClick={() => { setAuthMsg(''); setLoginModal('kafe'); }} className={`px-3 py-1.5 rounded-lg font-bold ${loginModal === 'kafe' ? 'bg-emerald-500 text-black' : 'bg-white/10 text-gray-300'}`}>🌿 Arka Bahçe Kafe</button>
+              </div>
+              <button type="button" onClick={() => setLoginModal('')} className="w-7 h-7 rounded-full bg-white/10 text-white font-bold">✕</button>
+            </div>
+
+            {authMsg && <div className="rounded-xl bg-rose-500/15 border border-rose-400/35 p-2.5 text-rose-200">{authMsg}</div>}
+
+            {loginModal === 'otel' ? (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setAuthMsg('');
+                  const { data, error } = await supabase.rpc('hotel_guest_login', {
+                    p_id_number: hotelAuth.idNumber,
+                    p_password: hotelAuth.password,
+                  });
+                  if (error) { setAuthMsg(error.message); return; }
+                  setHotelSession(data);
+                  setPayMethod('oda_folyo');
+                  setLoginModal('');
+                  setOrderNotice(`Hoş geldiniz ${data.full_name}! Oda ${data.room_number} (%10 indirim & Oda Tableti) açıldı.`);
+                  const { data: am } = await supabase.rpc('get_guest_digital_amenities', { p_reservation_code: data.reservation_code });
+                  if (am) setGuestAmenities(am);
+                }}
+                className="space-y-3"
+              >
+                <p className="text-gray-300">Resepsiyona bildirdiğiniz <strong>T.C. Kimlik</strong> veya <strong>Pasaport / Yabancı ID</strong> numaranızla giriş yapın. Çıkış yapıldığında erişiminiz otomatik kapanır.</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => setHotelAuth({ ...hotelAuth, docKind: 'TC' })} className={`py-2 rounded-lg font-bold border ${hotelAuth.docKind === 'TC' ? 'bg-amber-400/20 border-amber-400 text-amber-200' : 'bg-black/40 border-white/10 text-gray-400'}`}>🇹🇷 T.C. Kimlik No</button>
+                  <button type="button" onClick={() => setHotelAuth({ ...hotelAuth, docKind: 'PASSPORT' })} className={`py-2 rounded-lg font-bold border ${hotelAuth.docKind === 'PASSPORT' ? 'bg-amber-400/20 border-amber-400 text-amber-200' : 'bg-black/40 border-white/10 text-gray-400'}`}>🌍 Pasaport / Yabancı ID</button>
+                </div>
+                <input required placeholder={hotelAuth.docKind === 'TC' ? 'T.C. Kimlik Numaranız' : 'Pasaport veya Yabancı ID No'} value={hotelAuth.idNumber} onChange={(e) => setHotelAuth({ ...hotelAuth, idNumber: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
+                <input required type="password" placeholder="Standart Otel Şifresi (modasuite)" value={hotelAuth.password} onChange={(e) => setHotelAuth({ ...hotelAuth, password: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
+                <button type="submit" className="w-full py-2.5 rounded-xl bg-amber-400 text-black font-bold">Otel Misafiri Olarak Gir</button>
+              </form>
+            ) : (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setAuthMsg('');
+                  const { data, error } = await supabase.rpc('cafe_customer_auth', {
+                    p_full_name: cafeAuth.fullName,
+                    p_phone: cafeAuth.phone,
+                    p_email: cafeAuth.email,
+                  });
+                  if (error) { setAuthMsg(error.message); return; }
+                  setCafeSession(data);
+                  setLoginModal('');
+                  setOrderNotice(`Hoş geldiniz ${data.full_name}! Arka Bahçe Kafe hesabınız aktif.`);
+                }}
+                className="space-y-3"
+              >
+                <p className="text-gray-300">Arka Bahçe Kafe'ye dışarıdan gelen misafirlerimiz Ad Soyad, Telefon ve E-posta ile hızlıca giriş/kayıt olabilir.</p>
+                <input required placeholder="Ad Soyad" value={cafeAuth.fullName} onChange={(e) => setCafeAuth({ ...cafeAuth, fullName: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
+                <input required placeholder="Telefon Numarası (05xx...)" value={cafeAuth.phone} onChange={(e) => setCafeAuth({ ...cafeAuth, phone: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
+                <input required type="email" placeholder="E-posta Adresi" value={cafeAuth.email} onChange={(e) => setCafeAuth({ ...cafeAuth, email: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
+                <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-bold">Arka Bahçe Kafe Girişi Yap</button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
