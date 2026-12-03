@@ -139,6 +139,9 @@ export default function YonetimApp() {
     if (txt.includes('[USD]') || txt.includes('USD') || txt.includes('$')) return 'USD';
     return 'TRY';
   };
+  const [resFilterStatus, setResFilterStatus] = useState('all');
+  const [resFilterRoom, setResFilterRoom] = useState('all');
+  const [resFilterChannel, setResFilterChannel] = useState('all');
 
   const [waRaw, setWaRaw] = useState('');
   const [waPreview, setWaPreview] = useState(null);
@@ -1026,74 +1029,138 @@ export default function YonetimApp() {
               </form>
               )}
 
-              <div className={`${showNewBookingForm ? 'lg:col-span-8' : 'lg:col-span-12'} rounded-3xl bg-[#101915]/85 border border-white/10 p-4 sm:p-5 overflow-x-auto space-y-3`}>
+              {(() => {
+                const filteredReservations = reservations.filter((r) => {
+                  if (resFilterRoom !== 'all' && String(r.room_id) !== resFilterRoom) return false;
+                  if (resFilterChannel !== 'all' && (r.channel || '').toLowerCase() !== resFilterChannel) return false;
+                  if (resFilterStatus === 'active' && !(r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr)) return false;
+                  if (resFilterStatus === 'upcoming' && !(r.status !== 'cancelled' && r.check_in > todayStr)) return false;
+                  if (resFilterStatus === 'unpaid' && !(r.status !== 'cancelled' && Number(r.remaining_balance || 0) > 0)) return false;
+                  if (resFilterStatus === 'checked_in' && r.status !== 'checked_in') return false;
+                  if (searchQuery.trim() && ![String(r.rooms?.room_number), r.rooms?.name, r.raw_excel_text, r.notes, r.channel, r.reservation_code].join(' ').toLowerCase().includes(searchQuery.toLowerCase())) return false;
+                  return true;
+                });
+                return (
+              <div className={`${showNewBookingForm ? 'lg:col-span-8' : 'lg:col-span-12'} rounded-3xl bg-[#101915]/85 border border-white/10 p-4 sm:p-5 space-y-3`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-serif text-lg font-bold text-white flex items-center gap-2"><Calendar className="w-4 h-4 text-emerald-400" /> {viewScope === 'from_dec1' ? '1 Aralık 2026 ve Sonrası' : `${filterYear}/${String(filterMonth).padStart(2, '0')}`} ({reservations.length})</h2>
+                  <h2 className="font-serif text-lg font-bold text-white flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-emerald-400" />
+                    <span>Rezervasyonlar</span>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-mono">
+                      {filteredReservations.length} / {reservations.length}
+                    </span>
+                  </h2>
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">
                     <button
                       type="button"
                       onClick={() => setViewScope(viewScope === 'from_dec1' ? 'month' : 'from_dec1')}
                       className={`px-2.5 py-1.5 rounded-lg font-bold ${viewScope === 'from_dec1' ? 'bg-emerald-500 text-black' : 'bg-white/10 text-gray-200'}`}
                     >
-                      {viewScope === 'from_dec1' ? '✓ 1 Aralık+ Aktif' : '1 Aralık+ Göster'}
+                      {viewScope === 'from_dec1' ? '✓ Aralık+ Tümü' : 'Aylık Görünüm'}
                     </button>
                     {viewScope === 'month' && (
                       <>
-                        <select value={filterYear} onChange={(e) => setFilterYear(Number(e.target.value))} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
+                        <select value={filterYear} onChange={(e) => setFilterYear(Number(e.target.value))} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
                           {[2024, 2025, 2026, 2027].map((y) => <option key={y} value={y}>{y}</option>)}
                         </select>
-                        <select value={filterMonth} onChange={(e) => setFilterMonth(Number(e.target.value))} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
+                        <select value={filterMonth} onChange={(e) => setFilterMonth(Number(e.target.value))} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
                           {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => <option key={m} value={m}>{m}. Ay</option>)}
                         </select>
                       </>
                     )}
-                    <input placeholder="İsim / Oda / Kanal ara..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white w-40" />
+                    <select value={resFilterRoom} onChange={(e) => setResFilterRoom(e.target.value)} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
+                      <option value="all">Tüm Odalar</option>
+                      {rooms.map((rm) => <option key={rm.id} value={String(rm.id)}>Oda {rm.room_number}</option>)}
+                    </select>
+                    <select value={resFilterChannel} onChange={(e) => setResFilterChannel(e.target.value)} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
+                      <option value="all">Tüm Kanallar</option>
+                      <option value="airbnb">Airbnb</option>
+                      <option value="expedia">Expedia</option>
+                      <option value="booking">Booking</option>
+                      <option value="whatsapp">WhatsApp</option>
+                      <option value="phone">Tel/Rez</option>
+                      <option value="direct">Direkt</option>
+                    </select>
+                    <input placeholder="İsim / Oda / Not ara..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white w-40" />
                   </div>
                 </div>
-                {/* Mobil Kart Görünümü */}
-                <div className="md:hidden space-y-2.5 text-xs">
-                  {reservations.filter((r) => !searchQuery.trim() || [String(r.rooms?.room_number), r.raw_excel_text, r.notes, r.channel].join(' ').toLowerCase().includes(searchQuery.toLowerCase())).map((r) => (
-                    <div key={r.id} className="rounded-2xl bg-black/40 border border-white/10 p-3.5 space-y-2">
-                      <div className="flex justify-between items-center">
-                        <span className="font-bold text-amber-300 text-sm">Oda {r.rooms?.room_number} • <span className="uppercase text-emerald-300">{r.channel}</span></span>
-                        <span className="text-[11px] text-gray-300">{r.check_in} → {r.check_out}</span>
-                      </div>
-                      <div className="text-white font-medium">{r.raw_excel_text || r.notes || r.reservation_code}</div>
-                      <div className="flex justify-between items-center pt-1 border-t border-white/10">
-                        <span>Toplam: <strong>₺{r.guest_paid_total}</strong> • Kalan: <strong className="text-rose-300">₺{r.remaining_balance}</strong></span>
-                        <div className="flex gap-1">
-                          {Number(r.remaining_balance || 0) > 0 && <button type="button" onClick={() => collectReservationBalance(r)} className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-200 font-bold">Tahsil</button>}
-                          <button type="button" onClick={() => updateReservationStatus(r, r.status === 'checked_in' ? 'checked_out' : 'checked_in')} className="px-2 py-1 rounded bg-amber-400/20 text-amber-200 font-bold">{r.status === 'checked_in' ? 'Çıkış' : 'Giriş'}</button>
-                        </div>
-                      </div>
-                    </div>
+
+                {/* Hızlı Durum Filtreleri */}
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  {[
+                    { id: 'all', label: `Tümü (${reservations.length})` },
+                    { id: 'active', label: '🟢 Bugün Aktif' },
+                    { id: 'upcoming', label: '📅 Yaklaşan' },
+                    { id: 'unpaid', label: '💳 Kalan Ödemeli' },
+                    { id: 'checked_in', label: '✅ Giriş Yapılan' },
+                  ].map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setResFilterStatus(st.id)}
+                      className={`px-3 py-1 rounded-full font-semibold transition ${
+                        resFilterStatus === st.id
+                          ? 'bg-emerald-500 text-black font-bold'
+                          : 'bg-white/[0.05] text-gray-300 border border-white/10 hover:bg-white/10'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
                   ))}
                 </div>
-                {/* Masaüstü Tablo Görünümü */}
-                <table className="hidden md:table w-full text-left text-xs">
-                  <thead className="text-gray-400 border-b border-white/10">
-                    <tr><th className="py-2 pr-2">Oda</th><th className="py-2 pr-2">Tarih</th><th className="py-2 pr-2">Kanal</th><th className="py-2 pr-2">Ödeme / Kalan</th><th className="py-2 pr-2">Not / Kod</th><th className="py-2">İşlem</th></tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/5">
-                    {reservations.filter((r) => !searchQuery.trim() || [String(r.rooms?.room_number), r.raw_excel_text, r.notes, r.channel].join(' ').toLowerCase().includes(searchQuery.toLowerCase())).map((r) => (
-                      <tr key={r.id}>
-                        <td className="py-2 pr-2 font-semibold text-amber-300">Oda {r.rooms?.room_number}</td>
-                        <td className="py-2 pr-2 whitespace-nowrap">{r.check_in} → {r.check_out}</td>
-                        <td className="py-2 pr-2 uppercase">{r.channel}</td>
-                        <td className="py-2 pr-2 whitespace-nowrap">₺{r.guest_paid_total} <span className="text-gray-400">(Kalan: ₺{r.remaining_balance})</span></td>
-                        <td className="py-2 pr-2 text-gray-300 truncate max-w-[160px]">{r.raw_excel_text || r.notes || r.reservation_code}</td>
-                        <td className="py-2 whitespace-nowrap">
-                          <div className="flex items-center gap-1">
-                            {Number(r.remaining_balance || 0) > 0 && <button type="button" onClick={() => collectReservationBalance(r)} className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-200">Tahsil Et</button>}
-                            <button type="button" onClick={() => updateReservationStatus(r, r.status === 'checked_in' ? 'checked_out' : 'checked_in')} className="px-2 py-1 rounded bg-amber-400/20 text-amber-200">{r.status === 'checked_in' ? 'Çıkış' : 'Giriş'}</button>
-                            {r.status !== 'cancelled' && <button type="button" onClick={() => updateReservationStatus(r, 'cancelled')} className="px-2 py-1 rounded bg-rose-500/20 text-rose-200">İptal</button>}
+
+                {/* Kaydırılabilir Kompakt Liste (Sayfayı Uzatmaz) */}
+                <div className="max-h-[430px] overflow-y-auto pr-1 space-y-2">
+                  {/* Mobil Kart Görünümü */}
+                  <div className="md:hidden space-y-2 text-xs">
+                    {filteredReservations.map((r) => (
+                      <div key={r.id} className="rounded-2xl bg-black/40 border border-white/10 p-3 space-y-1.5">
+                        <div className="flex justify-between items-center">
+                          <span className="font-bold text-amber-300 text-sm">Oda {r.rooms?.room_number} • <span className="uppercase text-emerald-300">{r.channel}</span></span>
+                          <span className="text-[11px] text-gray-300">{r.check_in} → {r.check_out}</span>
+                        </div>
+                        <div className="text-white font-medium truncate">{r.raw_excel_text || r.notes || r.reservation_code}</div>
+                        <div className="flex justify-between items-center pt-1 border-t border-white/10">
+                          <span>Toplam: <strong>{currencySymbol(r.currency)}{r.guest_paid_total}</strong> • Kalan: <strong className="text-rose-300">{currencySymbol(r.currency)}{r.remaining_balance}</strong></span>
+                          <div className="flex gap-1">
+                            {Number(r.remaining_balance || 0) > 0 && <button type="button" onClick={() => collectReservationBalance(r)} className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-200 font-bold">Tahsil</button>}
+                            <button type="button" onClick={() => updateReservationStatus(r, r.status === 'checked_in' ? 'checked_out' : 'checked_in')} className="px-2 py-1 rounded bg-amber-400/20 text-amber-200 font-bold">{r.status === 'checked_in' ? 'Çıkış' : 'Giriş'}</button>
                           </div>
-                        </td>
-                      </tr>
+                        </div>
+                      </div>
                     ))}
-                  </tbody>
-                </table>
+                  </div>
+                  {/* Masaüstü Tablo Görünümü */}
+                  <table className="hidden md:table w-full text-left text-xs">
+                    <thead className="text-gray-400 border-b border-white/10 sticky top-0 bg-[#101915] z-10">
+                      <tr><th className="py-2 pr-2">Oda</th><th className="py-2 pr-2">Tarih</th><th className="py-2 pr-2">Kanal</th><th className="py-2 pr-2">Ödeme / Kalan</th><th className="py-2 pr-2">Misafir / Not</th><th className="py-2">İşlem</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {filteredReservations.map((r) => (
+                        <tr key={r.id} className="hover:bg-white/[0.03] transition">
+                          <td className="py-2 pr-2 font-semibold text-amber-300 whitespace-nowrap cursor-pointer" onClick={() => setSelectedRoomModal(r.room_id)}>Oda {r.rooms?.room_number}</td>
+                          <td className="py-2 pr-2 whitespace-nowrap">{r.check_in} → {r.check_out}</td>
+                          <td className="py-2 pr-2 uppercase">{r.channel}</td>
+                          <td className="py-2 pr-2 whitespace-nowrap">{currencySymbol(r.currency)}{r.guest_paid_total} <span className={Number(r.remaining_balance || 0) > 0 ? 'text-rose-300 font-semibold' : 'text-emerald-400'}>(Kalan: {currencySymbol(r.currency)}{r.remaining_balance})</span></td>
+                          <td className="py-2 pr-2 text-gray-300 truncate max-w-[200px]" title={r.raw_excel_text || r.notes || r.reservation_code}>{r.raw_excel_text || r.notes || r.reservation_code}</td>
+                          <td className="py-2 whitespace-nowrap">
+                            <div className="flex items-center gap-1">
+                              {Number(r.remaining_balance || 0) > 0 && <button type="button" onClick={() => collectReservationBalance(r)} className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-200">Tahsil Et</button>}
+                              <button type="button" onClick={() => updateReservationStatus(r, r.status === 'checked_in' ? 'checked_out' : 'checked_in')} className="px-2 py-1 rounded bg-amber-400/20 text-amber-200">{r.status === 'checked_in' ? 'Çıkış' : 'Giriş'}</button>
+                              {r.status !== 'cancelled' && <button type="button" onClick={() => updateReservationStatus(r, 'cancelled')} className="px-2 py-1 rounded bg-rose-500/20 text-rose-200">İptal</button>}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {filteredReservations.length === 0 && (
+                    <div className="rounded-xl bg-black/30 p-6 text-center text-gray-400">Seçili filtrelere uygun rezervasyon bulunamadı.</div>
+                  )}
+                </div>
               </div>
+                );
+              })()}
             </div>
           </div>
         )}
@@ -1766,8 +1833,8 @@ export default function YonetimApp() {
           <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
             <div className="max-w-4xl w-full rounded-3xl bg-gradient-to-br from-[#14201b] to-[#0b120f] border border-amber-400/35 p-5 sm:p-6 space-y-4 text-xs max-h-[92vh] overflow-y-auto shadow-2xl">
               {/* Üst Başlık & Temizlik / Operasyon */}
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-3.5">
-                <div>
+              <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3.5">
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">DETAYLI ODA İÇERİK KUTUSU</span>
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${rm?.housekeeping_status === 'clean' ? 'bg-emerald-500/20 text-emerald-300' : rm?.housekeeping_status === 'dirty' ? 'bg-purple-500/20 text-purple-300' : 'bg-amber-500/20 text-amber-300'}`}>
@@ -1777,13 +1844,13 @@ export default function YonetimApp() {
                   <h3 className="font-serif text-xl sm:text-2xl font-bold text-white mt-0.5">
                     {rm?.name || `Oda ${selectedRoomModal}`} <span className="text-sm font-sans font-normal text-gray-400">• {rm?.capacity || 2} Kişilik • ₺{Number(rm?.weekday_price || 0).toLocaleString('tr-TR')}/gece</span>
                   </h3>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                    <button type="button" onClick={() => updateHkStatus(rm.id, 'clean')} className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 font-semibold">✨ Temiz</button>
+                    <button type="button" onClick={() => updateHkStatus(rm.id, 'dirty')} className="px-2.5 py-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 font-semibold">🧹 Kirli</button>
+                    <button type="button" onClick={() => updateHkStatus(rm.id, 'maintenance')} className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-semibold">🔧 Bakım</button>
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button type="button" onClick={() => updateHkStatus(rm.id, 'clean')} className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 font-semibold">✨ Temiz</button>
-                  <button type="button" onClick={() => updateHkStatus(rm.id, 'dirty')} className="px-2.5 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 font-semibold">🧹 Kirli</button>
-                  <button type="button" onClick={() => updateHkStatus(rm.id, 'maintenance')} className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-semibold">🔧 Bakım</button>
-                  <button type="button" onClick={() => { setEditingGuestId(null); setRoomPriceEdit({ open: false, total: '', currency: 'TRY', notes: '' }); setSelectedRoomModal(null); }} className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold ml-1">✕</button>
-                </div>
+                <button type="button" onClick={() => { setEditingGuestId(null); setRoomPriceEdit({ open: false, total: '', currency: 'TRY', notes: '' }); setSelectedRoomModal(null); }} className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-500/30 text-white font-bold flex items-center justify-center shrink-0 transition" aria-label="Kapat">✕</button>
               </div>
 
               {activeRes ? (
@@ -2238,69 +2305,132 @@ export default function YonetimApp() {
         };
         return (
           <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-            <div className="max-w-3xl w-full rounded-3xl bg-gradient-to-br from-[#14201b] to-[#0b120f] border border-amber-400/35 p-6 space-y-4 text-xs max-h-[88vh] overflow-y-auto shadow-2xl">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                <div>
-                  <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">CANLI ÖZET DETAYI</span>
+            <div className="max-w-5xl w-full rounded-3xl bg-gradient-to-br from-[#14201b] to-[#0b120f] border border-amber-400/35 p-6 space-y-4 text-xs max-h-[88vh] overflow-y-auto shadow-2xl">
+              <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+                <div className="min-w-0 flex-1">
+                  <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">CANLI ÖZET TABLOSU</span>
                   <h3 className="font-serif text-xl font-bold text-white">{titleMap[activeKpiModal]}</h3>
                 </div>
-                <button type="button" onClick={() => setActiveKpiModal(null)} className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold">✕</button>
+                <button type="button" onClick={() => setActiveKpiModal(null)} className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-500/30 text-white font-bold flex items-center justify-center shrink-0 transition" aria-label="Kapat">✕</button>
               </div>
 
-              {(activeKpiModal === 'rooms' || activeKpiModal === 'occupied' || activeKpiModal === 'vacant' || activeKpiModal === 'cleaning') && (
-                <div className="grid sm:grid-cols-2 gap-2.5">
-                  {(activeKpiModal === 'rooms' ? rooms : activeKpiModal === 'occupied' ? occupiedRooms : activeKpiModal === 'vacant' ? vacantRooms : cleaningRooms).map((rm) => {
-                    const rRes = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
-                    const gNames = rRes ? (guests.filter((g) => g.reservation_id === rRes.id).map((g) => g.full_name).join(' & ') || rRes.raw_excel_text || rRes.notes) : 'Müsait Oda';
-                    return (
-                      <div key={rm.id} onClick={() => { setActiveKpiModal(null); setSelectedRoomModal(rm.id); }} className="rounded-2xl bg-black/45 border border-white/10 hover:border-amber-400/40 p-3.5 cursor-pointer transition flex justify-between items-center gap-2">
-                        <div>
-                          <div className="font-bold text-white text-sm">Oda {rm.room_number} • <span className="text-amber-300">₺{rm.weekday_price}/gece</span></div>
-                          <div className="text-gray-300 truncate max-w-[240px]">{gNames}</div>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${rm.housekeeping_status === 'clean' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-purple-500/20 text-purple-300'}`}>{rm.housekeeping_status}</span>
-                          {activeKpiModal === 'cleaning' && (
-                            <button type="button" onClick={(e) => { e.stopPropagation(); updateHkStatus(rm.id, 'clean'); }} className="px-2 py-1 rounded bg-emerald-500 text-black font-bold">Temizle ✓</button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                  {activeKpiModal === 'cleaning' && cleaningRooms.length === 0 && (
-                    <div className="sm:col-span-2 rounded-xl bg-emerald-500/15 p-4 text-emerald-200">Temizlik veya bakım bekleyen oda yok — tüm odalar hazır!</div>
-                  )}
-                </div>
-              )}
+              {(activeKpiModal === 'rooms' || activeKpiModal === 'occupied' || activeKpiModal === 'vacant' || activeKpiModal === 'cleaning') && (() => {
+                const list = activeKpiModal === 'rooms' ? rooms : activeKpiModal === 'occupied' ? occupiedRooms : activeKpiModal === 'vacant' ? vacantRooms : cleaningRooms;
+                return list.length === 0 ? (
+                  <div className="rounded-xl bg-emerald-500/15 p-4 text-emerald-200">Bu kategoride bekleyen oda bulunmuyor — tüm odalar hazır!</div>
+                ) : (
+                  <div className="overflow-x-auto rounded-2xl border border-white/10 bg-black/35">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead className="bg-white/[0.04] text-gray-300 border-b border-white/10">
+                        <tr>
+                          <th className="py-2.5 px-3">Oda Adı</th>
+                          <th className="py-2.5 px-3">Durum</th>
+                          <th className="py-2.5 px-3">Misafir / Konaklayan</th>
+                          <th className="py-2.5 px-3">Çıkış Tarihi</th>
+                          <th className="py-2.5 px-3">Fiyat / Kalan</th>
+                          <th className="py-2.5 px-3 text-right">İşlem</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {list.map((rm) => {
+                          const rRes = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
+                          const gNames = rRes ? (guests.filter((g) => g.reservation_id === rRes.id).map((g) => g.full_name).join(' & ') || rRes.raw_excel_text || rRes.notes) : 'Müsait Suit';
+                          return (
+                            <tr key={rm.id} onClick={() => { setActiveKpiModal(null); setSelectedRoomModal(rm.id); }} className="hover:bg-white/[0.04] cursor-pointer transition">
+                              <td className="py-2.5 px-3 font-bold text-white whitespace-nowrap">{rm.name || `Oda ${rm.room_number}`}</td>
+                              <td className="py-2.5 px-3 whitespace-nowrap">
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${rRes ? 'bg-amber-400/20 text-amber-300' : rm.housekeeping_status === 'clean' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-purple-500/20 text-purple-300'}`}>
+                                  {rRes ? 'Dolu' : rm.housekeeping_status === 'clean' ? 'Boş & Temiz' : 'Temizlik'}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-3 text-gray-200 max-w-[230px] truncate">{gNames}</td>
+                              <td className="py-2.5 px-3 text-amber-200 whitespace-nowrap">{rRes ? rRes.check_out : '—'}</td>
+                              <td className="py-2.5 px-3 whitespace-nowrap">
+                                {rRes ? (
+                                  <span className={Number(rRes.remaining_balance || 0) > 0 ? 'text-rose-300 font-bold' : 'text-emerald-300'}>
+                                    Kalan: {currencySymbol(rRes.currency)}{rRes.remaining_balance}
+                                  </span>
+                                ) : (
+                                  <span className="text-gray-300">₺{rm.weekday_price}/gece</span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                                {activeKpiModal === 'cleaning' ? (
+                                  <button type="button" onClick={(e) => { e.stopPropagation(); updateHkStatus(rm.id, 'clean'); }} className="px-2.5 py-1 rounded-lg bg-emerald-500 text-black font-bold">Temizle ✓</button>
+                                ) : (
+                                  <span className="text-amber-300 underline font-semibold">Oda Detayı →</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()}
 
               {(activeKpiModal === 'checkin' || activeKpiModal === 'checkout' || activeKpiModal === 'movement') && (
-                <div className="space-y-3">
-                  {(activeKpiModal === 'checkin' || activeKpiModal === 'movement') && (
-                    <div className="space-y-2">
-                      <div className="font-bold text-amber-300">Bugün Giriş ({todayInRows.length})</div>
-                      {todayInRows.length === 0 ? <div className="text-gray-400">Bugün giriş kaydı yok.</div> : todayInRows.map((r) => (
-                        <div key={r.id} className="rounded-xl bg-black/45 border border-white/10 p-3 flex flex-wrap justify-between items-center gap-2">
-                          <div>
-                            <span className="font-bold text-white">Oda {r.rooms?.room_number}</span> • <span className="text-amber-300">{r.reservation_code}</span> ({r.channel})
-                            <div className="text-gray-300">{r.raw_excel_text || r.notes || 'Misafir'} • {r.check_in} → {r.check_out}</div>
-                          </div>
-                          <button type="button" onClick={() => updateReservationStatus(r, 'checked_in')} className="px-3 py-1 rounded-lg bg-emerald-500 text-black font-bold">Check-in Yap</button>
-                        </div>
-                      ))}
+                <div className={activeKpiModal === 'movement' ? 'grid lg:grid-cols-2 gap-4' : 'space-y-3'}>
+                  {/* SOLDA: BUGÜN ÇIKIŞ YAPACAKLAR */}
+                  {(activeKpiModal === 'checkout' || activeKpiModal === 'movement') && (
+                    <div className="rounded-2xl border border-sky-400/25 bg-black/35 overflow-hidden">
+                      <div className="px-4 py-2.5 bg-sky-500/10 border-b border-sky-400/20 font-bold text-sky-300 flex justify-between">
+                        <span>🚪 Bugün Çıkış Yapacaklar</span>
+                        <span>{todayOutRows.length} Oda</span>
+                      </div>
+                      {todayOutRows.length === 0 ? (
+                        <div className="p-4 text-gray-400">Bugün çıkış kaydı yok.</div>
+                      ) : (
+                        <table className="w-full text-left text-xs">
+                          <thead className="text-gray-400 border-b border-white/10">
+                            <tr><th className="py-2 px-3">Oda</th><th className="py-2 px-3">Misafir</th><th className="py-2 px-3">Kalan</th><th className="py-2 px-3 text-right">İşlem</th></tr>
+                          </thead>
+                          <tbody className="divide-y divide-white/5">
+                            {todayOutRows.map((r) => (
+                              <tr key={r.id} className="hover:bg-white/[0.03]">
+                                <td className="py-2 px-3 font-bold text-white whitespace-nowrap">Oda {r.rooms?.room_number}</td>
+                                <td className="py-2 px-3 text-gray-200 max-w-[150px] truncate">{r.raw_excel_text || r.notes || r.reservation_code}</td>
+                                <td className="py-2 px-3 font-bold text-rose-300 whitespace-nowrap">{currencySymbol(r.currency)}{r.remaining_balance}</td>
+                                <td className="py-2 px-3 text-right whitespace-nowrap">
+                                  <button type="button" onClick={() => updateReservationStatus(r, 'checked_out')} className="px-2.5 py-1 rounded-lg bg-orange-400 text-black font-bold">Check-out</button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
                     </div>
                   )}
-                  {(activeKpiModal === 'checkout' || activeKpiModal === 'movement') && (
-                    <div className="space-y-2">
-                      <div className="font-bold text-sky-300">Bugün Çıkış ({todayOutRows.length})</div>
-                      {todayOutRows.length === 0 ? <div className="text-gray-400">Bugün çıkış kaydı yok.</div> : todayOutRows.map((r) => (
-                        <div key={r.id} className="rounded-xl bg-black/45 border border-white/10 p-3 flex flex-wrap justify-between items-center gap-2">
-                          <div>
-                            <span className="font-bold text-white">Oda {r.rooms?.room_number}</span> • <span className="text-sky-300">{r.reservation_code}</span>
-                            <div className="text-gray-300">{r.raw_excel_text || r.notes || 'Misafir'} • Kalan: <strong className="text-rose-300">{currencySymbol(r.currency)}{r.remaining_balance}</strong></div>
-                          </div>
-                          <button type="button" onClick={() => updateReservationStatus(r, 'checked_out')} className="px-3 py-1 rounded-lg bg-orange-400 text-black font-bold">Check-out Yap</button>
-                        </div>
-                      ))}
+
+                  {/* SAĞDA: BUGÜN GİRİŞ YAPACAKLAR */}
+                  {(activeKpiModal === 'checkin' || activeKpiModal === 'movement') && (
+                    <div className="rounded-2xl border border-amber-400/25 bg-black/35 overflow-hidden">
+                      <div className="px-4 py-2.5 bg-amber-500/10 border-b border-amber-400/20 font-bold text-amber-300 flex justify-between">
+                        <span>🛎️ Bugün Giriş Yapacaklar</span>
+                        <span>{todayInRows.length} Oda</span>
+                      </div>
+                      {todayInRows.length === 0 ? (
+                        <div className="p-4 text-gray-400">Bugün giriş kaydı yok.</div>
+                      ) : (
+                        <table className="w-full text-left text-xs">
+                          <thead className="text-gray-400 border-b border-white/10">
+                            <tr><th className="py-2 px-3">Oda</th><th className="py-2 px-3">Misafir / Kanal</th><th className="py-2 px-3">Çıkış</th><th className="py-2 px-3 text-right">İşlem</th></tr>
+                          </thead>
+                          <tbody className="divide-y divide-white/5">
+                            {todayInRows.map((r) => (
+                              <tr key={r.id} className="hover:bg-white/[0.03]">
+                                <td className="py-2 px-3 font-bold text-white whitespace-nowrap">Oda {r.rooms?.room_number}</td>
+                                <td className="py-2 px-3 text-gray-200 max-w-[160px] truncate">{r.raw_excel_text || r.notes || r.channel}</td>
+                                <td className="py-2 px-3 text-amber-200 whitespace-nowrap">{r.check_out.slice(5)}</td>
+                                <td className="py-2 px-3 text-right whitespace-nowrap">
+                                  <button type="button" onClick={() => updateReservationStatus(r, 'checked_in')} className="px-2.5 py-1 rounded-lg bg-emerald-500 text-black font-bold">Check-in</button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
                     </div>
                   )}
                 </div>
@@ -2308,23 +2438,31 @@ export default function YonetimApp() {
 
               {activeKpiModal === 'daily' && (
                 <div className="grid md:grid-cols-2 gap-4">
-                  <div className="rounded-2xl bg-black/40 border border-emerald-400/25 p-3.5 space-y-2">
-                    <div className="font-bold text-emerald-300">🏨 Otel Günlük Geliri: ₺{dailyHotelIncome.toLocaleString('tr-TR')}</div>
-                    {todayLedgerIn.length === 0 ? <div className="text-gray-400">Bugün kasa girişi yok.</div> : todayLedgerIn.map((l) => (
-                      <div key={l.id} className="flex justify-between border-b border-white/5 pb-1">
-                        <span className="text-gray-300 truncate max-w-[200px]">{l.description}</span>
-                        <span className="text-emerald-300 font-bold">+{currencySymbol(parseLedgerCurrency(l))}{l.amount}</span>
-                      </div>
-                    ))}
+                  <div className="rounded-2xl bg-black/40 border border-emerald-400/25 overflow-hidden">
+                    <div className="px-4 py-2.5 bg-emerald-500/10 border-b border-emerald-400/20 font-bold text-emerald-300">🏨 Otel Günlük Geliri: ₺{dailyHotelIncome.toLocaleString('tr-TR')}</div>
+                    {todayLedgerIn.length === 0 ? <div className="p-4 text-gray-400">Bugün kasa girişi yok.</div> : (
+                      <table className="w-full text-left text-xs">
+                        <thead className="text-gray-400 border-b border-white/10"><tr><th className="py-2 px-3">Açıklama</th><th className="py-2 px-3">Yöntem</th><th className="py-2 px-3 text-right">Tutar</th></tr></thead>
+                        <tbody className="divide-y divide-white/5">
+                          {todayLedgerIn.map((l) => (
+                            <tr key={l.id}><td className="py-2 px-3 text-gray-200">{l.description}</td><td className="py-2 px-3 text-gray-400">{l.payment_method}</td><td className="py-2 px-3 text-right text-emerald-300 font-bold">+{currencySymbol(parseLedgerCurrency(l))}{l.amount}</td></tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
                   </div>
-                  <div className="rounded-2xl bg-black/40 border border-amber-400/25 p-3.5 space-y-2">
-                    <div className="font-bold text-amber-300">🌿 Arka Bahçe Günlük Geliri: ₺{dailyGardenIncome.toLocaleString('tr-TR')}</div>
-                    {todayOrders.length === 0 ? <div className="text-gray-400">Bugün bahçe/oda servisi siparişi yok.</div> : todayOrders.map((o) => (
-                      <div key={o.id} className="flex justify-between border-b border-white/5 pb-1">
-                        <span className="text-gray-300">{o.source_unit || 'Bahçe'}</span>
-                        <span className="text-amber-300 font-bold">₺{o.total_amount}</span>
-                      </div>
-                    ))}
+                  <div className="rounded-2xl bg-black/40 border border-amber-400/25 overflow-hidden">
+                    <div className="px-4 py-2.5 bg-amber-500/10 border-b border-amber-400/20 font-bold text-amber-300">🌿 Arka Bahçe Günlük Geliri: ₺{dailyGardenIncome.toLocaleString('tr-TR')}</div>
+                    {todayOrders.length === 0 ? <div className="p-4 text-gray-400">Bugün bahçe/oda servisi siparişi yok.</div> : (
+                      <table className="w-full text-left text-xs">
+                        <thead className="text-gray-400 border-b border-white/10"><tr><th className="py-2 px-3">Birim</th><th className="py-2 px-3">Durum</th><th className="py-2 px-3 text-right">Tutar</th></tr></thead>
+                        <tbody className="divide-y divide-white/5">
+                          {todayOrders.map((o) => (
+                            <tr key={o.id}><td className="py-2 px-3 text-gray-200">{o.source_unit || 'Bahçe'}</td><td className="py-2 px-3 text-gray-400">{o.status}</td><td className="py-2 px-3 text-right text-amber-300 font-bold">₺{o.total_amount}</td></tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
                   </div>
                 </div>
               )}
@@ -2345,15 +2483,23 @@ export default function YonetimApp() {
                       <div className="font-serif text-lg font-bold text-sky-300">${monthlyRevenueUsd.toFixed(2)}</div>
                     </div>
                   </div>
-                  <div className="space-y-1.5 max-h-[300px] overflow-y-auto">
-                    {monthRes.map((r) => (
-                      <div key={r.id} className="rounded-xl bg-black/40 border border-white/10 p-2.5 flex justify-between items-center">
-                        <div>
-                          <span className="font-bold text-white">Oda {r.rooms?.room_number}</span> • <span className="text-amber-300">{r.check_in} → {r.check_out}</span> • <span className="uppercase text-gray-400">{r.channel}</span>
-                        </div>
-                        <span className="font-bold text-emerald-300">{currencySymbol(r.currency)}{Number(r.guest_paid_total || 0).toLocaleString('tr-TR')}</span>
-                      </div>
-                    ))}
+                  <div className="max-h-[340px] overflow-y-auto rounded-2xl border border-white/10 bg-black/35">
+                    <table className="w-full text-left text-xs">
+                      <thead className="text-gray-400 border-b border-white/10 sticky top-0 bg-[#0d1511]">
+                        <tr><th className="py-2 px-3">Oda</th><th className="py-2 px-3">Tarih</th><th className="py-2 px-3">Kanal</th><th className="py-2 px-3">Misafir / Kod</th><th className="py-2 px-3 text-right">Tutar</th></tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {monthRes.map((r) => (
+                          <tr key={r.id} className="hover:bg-white/[0.03]">
+                            <td className="py-2 px-3 font-bold text-white whitespace-nowrap">Oda {r.rooms?.room_number}</td>
+                            <td className="py-2 px-3 text-amber-200 whitespace-nowrap">{r.check_in} → {r.check_out}</td>
+                            <td className="py-2 px-3 uppercase text-gray-300">{r.channel}</td>
+                            <td className="py-2 px-3 text-gray-300 max-w-[200px] truncate">{r.raw_excel_text || r.notes || r.reservation_code}</td>
+                            <td className="py-2 px-3 text-right font-bold text-emerald-300 whitespace-nowrap">{currencySymbol(r.currency)}{Number(r.guest_paid_total || 0).toLocaleString('tr-TR')}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
               )}
@@ -2362,33 +2508,43 @@ export default function YonetimApp() {
         );
       })()}
 
-      {/* KALAN TAHSİLAT DETAY MODALI */}
+      {/* KALAN TAHSİLAT DETAY MODALI (TABLO GÖRÜNÜMÜ) */}
       {showRemainingModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="max-w-2xl w-full rounded-3xl bg-gradient-to-br from-[#16201b] to-[#0e1512] border border-rose-400/35 p-6 space-y-4 text-xs max-h-[85vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <div>
+          <div className="max-w-4xl w-full rounded-3xl bg-gradient-to-br from-[#16201b] to-[#0e1512] border border-rose-400/35 p-6 space-y-4 text-xs max-h-[85vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+              <div className="min-w-0 flex-1">
                 <span className="text-[10px] uppercase tracking-widest text-rose-300 font-bold">ÖDEME BEKLEYEN KAYITLAR</span>
-                <h3 className="font-serif text-xl font-bold text-white">Kalan Tahsilat Detayı (₺{totalRemaining.toLocaleString('tr-TR')})</h3>
+                <h3 className="font-serif text-xl font-bold text-white">Kalan Tahsilat Detayı (₺{totalRemaining.toLocaleString('tr-TR')}{totalRemainingEur > 0 ? ` + €${totalRemainingEur.toFixed(0)}` : ''}{totalRemainingUsd > 0 ? ` + $${totalRemainingUsd.toFixed(0)}` : ''})</h3>
               </div>
-              <button type="button" onClick={() => setShowRemainingModal(false)} className="w-8 h-8 rounded-full bg-white/10 text-white font-bold">✕</button>
+              <button type="button" onClick={() => setShowRemainingModal(false)} className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-500/30 text-white font-bold flex items-center justify-center shrink-0 transition" aria-label="Kapat">✕</button>
             </div>
             {remainingRows.length === 0 ? (
               <div className="rounded-xl bg-emerald-500/15 p-4 text-emerald-200">Tüm aktif rezervasyonların ödemesi tamamlanmış!</div>
             ) : (
-              <div className="space-y-2">
-                {remainingRows.map((r) => (
-                  <div key={r.id} className="rounded-2xl bg-black/40 border border-white/10 p-3.5 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <div className="font-bold text-white">Oda {r.rooms?.room_number} • {r.reservation_code}</div>
-                      <div className="text-gray-300">{r.check_in} → {r.check_out} • {r.raw_excel_text || r.notes}</div>
-                      <div className="text-gray-400">Toplam: ₺{r.guest_paid_total} • Alınan: ₺{r.paid_amount} • <strong className="text-rose-300">Kalan: ₺{r.remaining_balance}</strong></div>
-                    </div>
-                    <button type="button" onClick={() => collectReservationBalance(r)} className="px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-bold shrink-0">
-                      ₺{r.remaining_balance} Tahsil Et
-                    </button>
-                  </div>
-                ))}
+              <div className="overflow-x-auto rounded-2xl border border-white/10 bg-black/35">
+                <table className="w-full text-left text-xs">
+                  <thead className="text-gray-400 border-b border-white/10 bg-white/[0.03]">
+                    <tr><th className="py-2.5 px-3">Oda</th><th className="py-2.5 px-3">Tarih</th><th className="py-2.5 px-3">Misafir / Not</th><th className="py-2.5 px-3">Toplam</th><th className="py-2.5 px-3">Alınan</th><th className="py-2.5 px-3">Kalan</th><th className="py-2.5 px-3 text-right">İşlem</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {remainingRows.map((r) => (
+                      <tr key={r.id} className="hover:bg-white/[0.03]">
+                        <td className="py-2.5 px-3 font-bold text-white whitespace-nowrap">Oda {r.rooms?.room_number}</td>
+                        <td className="py-2.5 px-3 text-amber-200 whitespace-nowrap">{r.check_in} → {r.check_out}</td>
+                        <td className="py-2.5 px-3 text-gray-300 max-w-[180px] truncate">{r.raw_excel_text || r.notes || r.reservation_code}</td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">{currencySymbol(r.currency)}{r.guest_paid_total}</td>
+                        <td className="py-2.5 px-3 text-emerald-300 whitespace-nowrap">{currencySymbol(r.currency)}{r.paid_amount}</td>
+                        <td className="py-2.5 px-3 font-bold text-rose-300 whitespace-nowrap">{currencySymbol(r.currency)}{r.remaining_balance}</td>
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                          <button type="button" onClick={() => collectReservationBalance(r)} className="px-3 py-1 rounded-lg bg-emerald-500 text-black font-bold">
+                            Tahsil Et
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>
