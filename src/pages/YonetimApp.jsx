@@ -158,6 +158,11 @@ export default function YonetimApp() {
   const [editGuestDraft, setEditGuestDraft] = useState({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', nationality: 'TÜRKİYE', vehicle_plate: '', phone: '', gender: 'kadin', age: '' });
   const [activeKpiModal, setActiveKpiModal] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
+  const [focusedResId, setFocusedResId] = useState(null);
+  const [menuItems, setMenuItems] = useState([]);
+  const [newMenuItem, setNewMenuItem] = useState({ category: 'Oda Servisi', name: '', description: '', price: '', tag: 'Özel' });
+  const [hkLogs, setHkLogs] = useState([]);
+  const [qcForm, setQcForm] = useState({ room_id: 1, linen: true, bathroom: true, minibar: true, electronics: true, note: '' });
 
   const currencySymbol = (c) => (c === 'EUR' ? '€' : c === 'USD' ? '$' : '₺');
   const parseLedgerCurrency = (l) => {
@@ -236,7 +241,7 @@ export default function YonetimApp() {
         ? supabase.from('folio_orders').select('*, folio_order_items(*)').gte('created_at', '2026-12-01T00:00:00Z').order('created_at', { ascending: false }).limit(60)
         : supabase.from('folio_orders').select('*, folio_order_items(*)').order('created_at', { ascending: false }).limit(40);
 
-    const [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13] = await Promise.all([
+    const [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15] = await Promise.all([
       supabase.from('rooms').select('*').order('id'),
       resQuery,
       supabase.from('reservation_guests').select('*, reservations(reservation_code, check_in, check_out, room_id, rooms(room_number))').order('created_at', { ascending: false }).limit(200),
@@ -250,6 +255,8 @@ export default function YonetimApp() {
       supabase.from('hotel_digital_accounts').select('*').order('service_name'),
       supabase.from('staff_members').select('*').order('staff_code'),
       supabase.from('staff_action_logs').select('*').order('created_at', { ascending: false }).limit(60),
+      supabase.from('cafe_menu_items').select('*').order('category'),
+      supabase.from('housekeeping_logs').select('*').order('created_at', { ascending: false }).limit(25),
     ]);
     if (r1.data) setRooms(r1.data);
     if (r2.data) setReservations(r2.data);
@@ -264,6 +271,8 @@ export default function YonetimApp() {
     if (r11?.data) setDigitalAccounts(r11.data);
     if (r12?.data) setStaffList(r12.data);
     if (r13?.data) setStaffLogs(r13.data);
+    if (r14?.data) setMenuItems(r14.data);
+    if (r15?.data) setHkLogs(r15.data);
   };
 
   useEffect(() => {
@@ -1335,31 +1344,134 @@ export default function YonetimApp() {
           </div>
         )}
 
-        {/* TAB 3: MUTFAK KDS & STOK */}
+        {/* TAB 3: MUTFAK KDS, TEMİZLİK BİLDİRİMLERİ & QR MENÜ ÜRÜN YÖNETİMİ */}
         {activeTab === 'kds' && (
-          <div className="grid lg:grid-cols-2 gap-6">
-            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
-              <h2 className="font-serif text-xl font-bold text-white">Canlı Mutfak &amp; Oda Servisi Siparişleri</h2>
-              {orders.map((o) => (
-                <div key={o.id} className="rounded-2xl bg-black/40 border border-white/10 p-3.5 flex items-center justify-between gap-2 text-xs">
-                  <div>
-                    <div className="font-bold text-white">{o.order_code} • {o.source_type === 'oda' ? `Oda ${o.room_id}` : `Masa ${o.table_number || '01'}`}</div>
-                    <div className="text-amber-300">₺{o.total_amount} ({o.payment_method})</div>
+          <div className="space-y-6">
+            <div className="grid lg:grid-cols-3 gap-5">
+              <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
+                <h2 className="font-serif text-lg font-bold text-white">👨‍🍳 Canlı Mutfak &amp; Oda Servisi Siparişleri</h2>
+                {orders.length === 0 ? <div className="text-xs text-gray-400">Aktif sipariş yok.</div> : orders.map((o) => (
+                  <div key={o.id} className="rounded-2xl bg-black/40 border border-white/10 p-3 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                      <div className="font-bold text-white">{o.order_code} • {o.source_type === 'oda' ? `Oda ${o.room_id}` : `Masa ${o.table_number || '01'}`}</div>
+                      <div className="text-amber-300">₺{o.total_amount} ({o.payment_method})</div>
+                    </div>
+                    <button type="button" onClick={() => advanceOrder(o.id, o.status === 'preparing' ? 'ready' : 'delivered')} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-semibold">
+                      {o.status === 'preparing' ? 'Hazır İşaretle' : o.status === 'ready' ? 'Teslim Edildi' : 'Tamamlandı'}
+                    </button>
                   </div>
-                  <button type="button" onClick={() => advanceOrder(o.id, o.status === 'preparing' ? 'ready' : 'delivered')} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-semibold">
-                    {o.status === 'preparing' ? 'Hazır İşaretle' : o.status === 'ready' ? 'Teslim Edildi' : 'Tamamlandı'}
-                  </button>
+                ))}
+              </div>
+
+              <div className="rounded-3xl bg-[#101915]/85 border border-purple-400/25 p-5 space-y-3">
+                <h2 className="font-serif text-lg font-bold text-white">🧹 Canlı Temizlik &amp; Kalite Bildirimleri</h2>
+                <div className="space-y-2 max-h-[260px] overflow-y-auto text-xs">
+                  {rooms.filter((r) => r.housekeeping_status !== 'clean').map((r) => (
+                    <div key={r.id} className="rounded-xl bg-purple-500/15 border border-purple-400/35 p-2.5 flex items-center justify-between">
+                      <span className="font-bold text-white">{r.name || `Oda ${r.room_number}`} <span className="text-purple-300">({r.housekeeping_status})</span></span>
+                      <button type="button" onClick={() => updateHkStatus(r.id, 'clean')} className="px-2.5 py-1 rounded-lg bg-emerald-500 text-black font-bold">Temiz ✓</button>
+                    </div>
+                  ))}
+                  {hkLogs.slice(0, 8).map((hl) => (
+                    <div key={hl.id} className="rounded-xl bg-black/40 border border-white/10 p-2.5">
+                      <div className="flex justify-between text-[11px]">
+                        <span className="font-bold text-amber-300">Oda {hl.room_id} • {hl.status?.toUpperCase()}</span>
+                        <span className="text-gray-400">{new Date(hl.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span>
+                      </div>
+                      {hl.notes && <div className="text-gray-200 mt-0.5">{hl.notes}</div>}
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </div>
+
+              <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
+                <h2 className="font-serif text-lg font-bold text-white">📦 Arka Bahçe Kafe Stokları</h2>
+                <div className="space-y-2 max-h-[260px] overflow-y-auto">
+                  {inventory.map((inv) => (
+                    <div key={inv.id} className="rounded-xl bg-black/40 border border-white/10 p-2.5 flex items-center justify-between text-xs">
+                      <span>{inv.name}</span>
+                      <span className="font-bold text-amber-300">{inv.quantity} {inv.unit}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
-            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
-              <h2 className="font-serif text-xl font-bold text-white">Arka Bahçe Kafe Stokları</h2>
-              {inventory.map((inv) => (
-                <div key={inv.id} className="rounded-xl bg-black/40 border border-white/10 p-3 flex items-center justify-between text-xs">
-                  <span>{inv.name}</span>
-                  <span className="font-bold text-amber-300">{inv.quantity} {inv.unit}</span>
-                </div>
-              ))}
+
+            {/* QR Menü, Oda Servisi & Arka Bahçe Ürün Yönetimi */}
+            <div className="rounded-3xl bg-[#101915]/85 border border-amber-400/25 p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-serif text-xl font-bold text-white">🍽️ QR Menü, Oda Servisi &amp; Arka Bahçe Ürün Yönetimi ({menuItems.length} Ürün)</h2>
+                <span className="text-xs text-emerald-300">Eklenen ürünler müşteri QR menüsünde anında görünür</span>
+              </div>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!newMenuItem.name.trim() || !newMenuItem.price) return;
+                  const code = `m-${Date.now().toString().slice(-6)}`;
+                  const { error } = await supabase.from('cafe_menu_items').insert({
+                    code,
+                    category: newMenuItem.category,
+                    name: newMenuItem.name.trim(),
+                    description: newMenuItem.description.trim() || null,
+                    price: Number(newMenuItem.price),
+                    tag: newMenuItem.tag.trim() || null,
+                    active: true,
+                  });
+                  if (error) { setStatusMsg(`Menü ürün ekleme hatası: ${error.message}`); return; }
+                  await recordStaffAction('MENU_URUN_EKLE', code, `${newMenuItem.name} (₺${newMenuItem.price})`);
+                  setNewMenuItem({ category: 'Oda Servisi', name: '', description: '', price: '', tag: 'Özel' });
+                  setStatusMsg('Yeni QR Menü / Oda Servisi ürünü eklendi!');
+                  await loadAll();
+                }}
+                className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs bg-black/35 border border-white/10 rounded-2xl p-3"
+              >
+                <select value={newMenuItem.category} onChange={(e) => setNewMenuItem({ ...newMenuItem, category: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-2 text-white">
+                  <option value="Oda Servisi">Oda Servisi</option>
+                  <option value="Serpme & Kahvaltı">Serpme &amp; Kahvaltı</option>
+                  <option value="Ana Yemek & Taş Fırın">Ana Yemek &amp; Taş Fırın</option>
+                  <option value="3. Nesil Kahve & İçecek">3. Nesil Kahve &amp; İçecek</option>
+                  <option value="Tatlı & Lounge">Tatlı &amp; Lounge</option>
+                </select>
+                <input required placeholder="Ürün Adı" value={newMenuItem.name} onChange={(e) => setNewMenuItem({ ...newMenuItem, name: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-2 text-white" />
+                <input required type="number" step="0.01" placeholder="Fiyat (₺)" value={newMenuItem.price} onChange={(e) => setNewMenuItem({ ...newMenuItem, price: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-2 text-white" />
+                <input placeholder="Etiket (Örn: İmza, Sıcak)" value={newMenuItem.tag} onChange={(e) => setNewMenuItem({ ...newMenuItem, tag: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-2 text-white" />
+                <input placeholder="Açıklama" value={newMenuItem.description} onChange={(e) => setNewMenuItem({ ...newMenuItem, description: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-2 text-white" />
+                <button type="submit" className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2">+ Ürün Ekle</button>
+              </form>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                {menuItems.map((mi) => (
+                  <div key={mi.id} className={`rounded-2xl border p-3 space-y-1.5 ${mi.active ? 'bg-black/45 border-white/10' : 'bg-black/25 border-rose-500/25 opacity-60'}`}>
+                    <div className="flex justify-between items-start gap-2">
+                      <span className="text-[10px] px-2 py-0.5 rounded bg-amber-400/15 text-amber-300 font-semibold">{mi.category}</span>
+                      <span className="font-bold text-emerald-300">₺{mi.price}</span>
+                    </div>
+                    <div className="font-bold text-white">{mi.name}</div>
+                    {mi.description && <div className="text-[11px] text-gray-400 line-clamp-2">{mi.description}</div>}
+                    <div className="flex justify-between items-center pt-1 border-t border-white/10">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await supabase.from('cafe_menu_items').update({ active: !mi.active }).eq('id', mi.id);
+                          await loadAll();
+                        }}
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${mi.active ? 'bg-emerald-500/20 text-emerald-200' : 'bg-rose-500/20 text-rose-200'}`}
+                      >
+                        {mi.active ? 'Menüde Aktif ✓' : 'Pasif'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await supabase.from('cafe_menu_items').delete().eq('id', mi.id);
+                          await loadAll();
+                        }}
+                        className="px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 text-[10px]"
+                      >
+                        Sil
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         )}
@@ -1367,13 +1479,57 @@ export default function YonetimApp() {
         {/* TAB 4: HOUSEKEEPİNG & KASA */}
         {activeTab === 'hk' && (
           <div className="space-y-6">
-            <div className="rounded-2xl bg-[#101915]/85 border border-white/10 p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-bold text-white">🧹 Oda Kalite Kontrol Checklist (Temizlik Onayı Öncesi):</span>
-              <div className="flex flex-wrap gap-3 text-emerald-300">
-                <label className="flex items-center gap-1"><input type="checkbox" defaultChecked /> Çarşaf &amp; Havlu</label>
-                <label className="flex items-center gap-1"><input type="checkbox" defaultChecked /> Banyo Dezenfeksiyon</label>
-                <label className="flex items-center gap-1"><input type="checkbox" defaultChecked /> Minibar &amp; İkram</label>
-                <label className="flex items-center gap-1"><input type="checkbox" defaultChecked /> TV/Mi Stick &amp; Klima</label>
+            <div className="rounded-3xl bg-[#101915]/85 border border-amber-400/25 p-5 space-y-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-serif text-base font-bold text-white">🧹 Oda Kalite Kontrol &amp; Hizmetli / Mutfak Bildirimi</span>
+                <span className="text-emerald-300">Eksik veya sorun işaretlendiğinde anında Mutfak (KDS) ve Kat Hizmetlerine düşer</span>
+              </div>
+              <div className="grid sm:grid-cols-6 gap-2 items-center">
+                <select value={qcForm.room_id} onChange={(e) => setQcForm({ ...qcForm, room_id: Number(e.target.value) })} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
+                  {rooms.map((r) => <option key={r.id} value={r.id}>{r.name || `Oda ${r.room_number}`}</option>)}
+                </select>
+                <label className="flex items-center gap-1.5 text-emerald-300"><input type="checkbox" checked={qcForm.linen} onChange={(e) => setQcForm({ ...qcForm, linen: e.target.checked })} /> Çarşaf &amp; Havlu</label>
+                <label className="flex items-center gap-1.5 text-emerald-300"><input type="checkbox" checked={qcForm.bathroom} onChange={(e) => setQcForm({ ...qcForm, bathroom: e.target.checked })} /> Banyo Dezenfeksiyon</label>
+                <label className="flex items-center gap-1.5 text-emerald-300"><input type="checkbox" checked={qcForm.minibar} onChange={(e) => setQcForm({ ...qcForm, minibar: e.target.checked })} /> Minibar &amp; İkram</label>
+                <label className="flex items-center gap-1.5 text-emerald-300"><input type="checkbox" checked={qcForm.electronics} onChange={(e) => setQcForm({ ...qcForm, electronics: e.target.checked })} /> TV/Mi Stick &amp; Klima</label>
+                <input placeholder="Eksik / Arıza Notu..." value={qcForm.note} onChange={(e) => setQcForm({ ...qcForm, note: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const missing = [
+                      !qcForm.linen && 'Çarşaf/Havlu',
+                      !qcForm.bathroom && 'Banyo',
+                      !qcForm.minibar && 'Minibar/İkram',
+                      !qcForm.electronics && 'TV/Klima',
+                    ].filter(Boolean);
+                    const detail = [missing.length ? `Eksik: ${missing.join(', ')}` : '', qcForm.note.trim()].filter(Boolean).join(' • ') || 'Kalite kontrol bildirimi';
+                    await supabase.from('rooms').update({ housekeeping_status: 'dirty' }).eq('id', qcForm.room_id);
+                    await supabase.from('housekeeping_logs').insert({ room_id: qcForm.room_id, status: 'dirty', notes: detail });
+                    await recordStaffAction('KALITE_KONTROL_SORUN', `Oda ${qcForm.room_id}`, detail);
+                    setQcForm({ ...qcForm, note: '' });
+                    setStatusMsg(`Oda ${qcForm.room_id} için hizmetli ve mutfağa bildirim gönderildi!`);
+                    await loadAll();
+                  }}
+                  className="px-4 py-2 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/40 text-rose-200 font-bold"
+                >
+                  🚨 Eksik / Sorun Bildir (Hizmetli &amp; Mutfağa İlet)
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await supabase.from('rooms').update({ housekeeping_status: 'clean', last_cleaned_at: new Date().toISOString() }).eq('id', qcForm.room_id);
+                    await supabase.from('housekeeping_logs').insert({ room_id: qcForm.room_id, status: 'clean', notes: qcForm.note.trim() || 'Kalite kontrol tam onay ✓' });
+                    await recordStaffAction('KALITE_KONTROL_ONAY', `Oda ${qcForm.room_id}`, 'Tüm maddeler onaylandı');
+                    setQcForm({ ...qcForm, note: '' });
+                    setStatusMsg(`Oda ${qcForm.room_id} kalite kontrolü onaylandı (Temiz ✓).`);
+                    await loadAll();
+                  }}
+                  className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold"
+                >
+                  ✅ Kalite Onayı Ver (Temiz)
+                </button>
               </div>
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -1720,8 +1876,52 @@ export default function YonetimApp() {
                 </div>
               )}
 
-              <div className="pt-3 border-t border-white/10 space-y-3">
-                <div className="font-bold text-white">💻 Coworking &amp; Otel VIP Upsell + Hızlı Linkler</div>
+                <div className="pt-3 border-t border-white/10 space-y-2">
+                  <div className="font-bold text-white">📱 11. Oda Tableti &amp; NFC Akıllı Oda Linkleri + Sosyal Durum</div>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-[10px]">
+                    {rooms.map((r) => {
+                      const nfcUrl = `https://www.modasuitehotel.com/musteri.html?oda=${r.room_number}&tab=checkin`;
+                      return (
+                        <button
+                          key={r.id}
+                          type="button"
+                          onClick={() => { navigator.clipboard?.writeText(nfcUrl); setStatusMsg(`Oda ${r.room_number} NFC/Tablet linki kopyalandı.`); }}
+                          className="p-2 rounded-lg bg-black/45 border border-white/10 hover:border-emerald-400/40 text-left"
+                        >
+                          <div className="font-bold text-emerald-300">Oda {r.room_number} NFC</div>
+                          <div className="text-gray-400 truncate">Kopyala →</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {socialQueue.length > 0 && (
+                  <div className="pt-3 border-t border-white/10 space-y-1.5">
+                    <div className="font-bold text-white">📸 Instagram &amp; TikTok Son Durumlar ({socialQueue.length})</div>
+                    <div className="space-y-1 max-h-36 overflow-y-auto">
+                      {socialQueue.map((sp) => (
+                        <div key={sp.id} className="rounded-lg bg-black/40 p-2 flex items-center justify-between gap-2 text-[11px]">
+                          <span className="truncate"><strong className="text-amber-300 uppercase">{sp.platform}</strong> • {sp.title || sp.caption_tr}</span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const nextSt = sp.status === 'draft' ? 'scheduled' : sp.status === 'scheduled' ? 'published' : 'draft';
+                              await supabase.from('social_posts_queue').update({ status: nextSt }).eq('id', sp.id);
+                              await loadAll();
+                            }}
+                            className={`px-2 py-0.5 rounded font-bold shrink-0 ${sp.status === 'published' ? 'bg-emerald-500/20 text-emerald-300' : sp.status === 'scheduled' ? 'bg-amber-400/20 text-amber-300' : 'bg-white/10 text-gray-300'}`}
+                          >
+                            {sp.status}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="pt-3 border-t border-white/10 space-y-3">
+                  <div className="font-bold text-white">💻 Coworking &amp; Otel VIP Upsell + Hızlı Linkler</div>
                 <div className="grid sm:grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -1959,8 +2159,10 @@ export default function YonetimApp() {
       {/* DETAYLI ODA İÇERİK MODALI */}
       {selectedRoomModal && (() => {
         const rm = rooms.find((x) => x.id === selectedRoomModal);
-        const activeRes = reservations.find((r) => r.room_id === selectedRoomModal && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
-        const upcomingRes = reservations.filter((r) => r.room_id === selectedRoomModal && r.status !== 'cancelled' && r.check_in > todayStr).slice(0, 5);
+        const todayActiveRes = reservations.find((r) => r.room_id === selectedRoomModal && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
+        const focusedRes = focusedResId ? reservations.find((r) => r.id === focusedResId && r.status !== 'cancelled') : null;
+        const activeRes = focusedRes || todayActiveRes;
+        const upcomingRes = reservations.filter((r) => r.room_id === selectedRoomModal && r.status !== 'cancelled' && r.check_in > todayStr && r.id !== focusedRes?.id).slice(0, 8);
         const sym = activeRes ? currencySymbol(activeRes.currency) : '₺';
         const nights = activeRes ? Math.max(1, Math.round((new Date(activeRes.check_out) - new Date(activeRes.check_in)) / 86400000)) : 1;
         return (
@@ -1984,8 +2186,17 @@ export default function YonetimApp() {
                     <button type="button" onClick={() => updateHkStatus(rm.id, 'maintenance')} className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-semibold">🔧 Bakım</button>
                   </div>
                 </div>
-                <button type="button" onClick={() => { setEditingGuestId(null); setRoomPriceEdit({ open: false, total: '', currency: 'TRY', notes: '' }); setSelectedRoomModal(null); }} className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-500/30 text-white font-bold flex items-center justify-center shrink-0 transition" aria-label="Kapat">✕</button>
+                <button type="button" onClick={() => { setEditingGuestId(null); setFocusedResId(null); setRoomPriceEdit({ open: false, total: '', currency: 'TRY', notes: '' }); setSelectedRoomModal(null); }} className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-500/30 text-white font-bold flex items-center justify-center shrink-0 transition" aria-label="Kapat">✕</button>
               </div>
+
+              {focusedRes && (
+                <div className="rounded-2xl bg-amber-400/15 border border-amber-400/40 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-amber-200">📅 Seçili Yaklaşan Rezervasyon Detayı: {focusedRes.reservation_code} ({focusedRes.check_in} → {focusedRes.check_out})</span>
+                  <button type="button" onClick={() => setFocusedResId(null)} className="px-3 py-1 rounded-lg bg-amber-400 text-black font-bold">
+                    ← Bugüne / Oda Özeti'ne Dön
+                  </button>
+                </div>
+              )}
 
               {activeRes ? (
                 <div className="space-y-4">
@@ -2734,18 +2945,27 @@ export default function YonetimApp() {
                       const uGuests = u.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || u.raw_excel_text || u.notes || u.reservation_code;
                       const uNights = Math.max(1, Math.round((new Date(u.check_out) - new Date(u.check_in)) / 86400000));
                       return (
-                        <div key={u.id} className="rounded-2xl bg-gradient-to-br from-amber-500/15 to-black/50 border border-amber-400/40 p-3 space-y-1.5 shadow">
+                        <button
+                          key={u.id}
+                          type="button"
+                          onClick={() => setFocusedResId(u.id)}
+                          className="rounded-2xl bg-gradient-to-br from-amber-500/15 to-black/50 border border-amber-400/40 hover:border-amber-300 hover:-translate-y-0.5 p-3.5 space-y-1.5 shadow text-left transition cursor-pointer"
+                        >
                           <div className="flex items-center justify-between gap-2">
                             <span className="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-bold text-[10px]">{u.check_in} → {u.check_out} ({uNights} Gece)</span>
                             <span className="px-2 py-0.5 rounded bg-white/10 text-emerald-300 font-bold uppercase text-[10px]">{u.channel}</span>
                           </div>
                           <div className="font-bold text-white truncate" title={uGuests}>{uGuests}</div>
+                          <div className="text-[10px] text-gray-300 flex justify-between">
+                            <span>👥 {u.guest_count || 1} Kişi • {u.status === 'blocked' ? '🔒 Blokaj' : '📅 Onaylı'}</span>
+                            <span className="text-amber-300 underline font-semibold">Detay &amp; Düzenle →</span>
+                          </div>
                           <div className="flex items-center justify-between text-[11px] text-gray-300 pt-1 border-t border-white/10">
                             <span>Toplam: <strong className="text-white">{currencySymbol(u.currency)}{u.guest_paid_total}</strong></span>
                             <span>Alınan: <strong className="text-emerald-300">{currencySymbol(u.currency)}{u.paid_amount}</strong></span>
                             <span>Kalan: <strong className={Number(u.remaining_balance || 0) > 0 ? 'text-rose-300' : 'text-emerald-300'}>{currencySymbol(u.currency)}{u.remaining_balance}</strong></span>
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
