@@ -824,7 +824,7 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
               const delta = e.deltaY < 0 ? 0.2 : -0.2;
               setFsZoom((z) => Math.max(1, Math.min(2.5, Number((z + delta).toFixed(2)))));
             }}
-            className="fixed inset-0 z-[80] bg-[#040710]/85 backdrop-blur-2xl flex flex-col justify-between p-3 sm:p-6"
+            className="fixed inset-0 z-[80] bg-[#040710]/92 flex flex-col justify-between p-3 sm:p-6"
             onClick={() => setIsFullscreen(false)}
           >
             <div
@@ -960,7 +960,7 @@ const GlassSelect = ({ value, onChange, options, className = '' }) => {
   const current = options.find((o) => String(o.value) === String(value)) || options[0];
 
   return (
-    <div ref={ref} className={`relative ${className}`}>
+    <div ref={ref} className={`relative min-w-0 w-full ${className}`}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -1062,7 +1062,7 @@ const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '' }) => {
   };
 
   return (
-    <div ref={ref} className={`relative ${className}`}>
+    <div ref={ref} className={`relative min-w-0 w-full ${className}`}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -1078,7 +1078,7 @@ const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '' }) => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.15 }}
-            className="absolute left-0 mt-1.5 z-50 w-72 rounded-2xl overflow-hidden bg-[#0f1a33]/85 backdrop-blur-2xl border border-amber-400/40 shadow-[0_24px_60px_rgba(0,0,0,0.75)] p-3.5"
+            className="absolute left-0 right-0 sm:right-auto mt-1.5 z-50 sm:w-72 rounded-2xl overflow-hidden bg-[#0f1a33]/85 backdrop-blur-2xl border border-amber-400/40 shadow-[0_24px_60px_rgba(0,0,0,0.75)] p-3.5"
             style={{
               backgroundImage: 'linear-gradient(rgba(12, 20, 39, 0.84), rgba(12, 20, 39, 0.9)), url(assets/69258.jpg)',
               backgroundSize: 'cover',
@@ -2955,100 +2955,6 @@ export default function App() {
           </div>
         </div>
       </section>
-
-      {/* =====================================================================
-          BÖLÜM 4: DOĞRULANMIŞ MİSAFİR DENEYİMLERİ & AIRBNB / GOOGLE VİTRİNİ
-      ===================================================================== */}
-      <section id="yorumlar" className="relative py-24 sm:py-32 px-4 sm:px-8 z-20">
-        <div className="max-w-7xl mx-auto">
-          <div className="overflow-hidden rounded-3xl bg-white/[0.08] backdrop-blur-xl border border-white/25 p-6 sm:p-8 mb-10 flex flex-col xl:flex-row xl:items-center justify-between gap-6">
-            <div className="flex items-center gap-4 sm:gap-5 min-w-0">
-              <img
-                src="assets/logo-crest.png"
-                alt="Moda Suite Kadıköy Onaylı Arması"
-                className="hidden sm:block w-20 h-20 md:w-24 md:h-24 object-contain shrink-0 drop-shadow-[0_10px_24px_rgba(251,191,36,0.35)]"
-              />
-              <div className="min-w-0">
-                <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
-                  {t.reviewsSection.eyebrow}
-                </span>
-                <h2 className="font-serif text-3xl sm:text-5xl font-bold text-white mt-2">
-                  {t.reviewsSection.title1} <span className="text-amber-300">{t.reviewsSection.title2}</span>
-                </h2>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2 w-full xl:w-auto xl:max-w-[680px] xl:justify-end">
-              {[
-                { name: 'Google (350+)', score: '4.0 ★', url: HOTEL_INFO.mapsUrl },
-                { name: 'TripAdvisor', score: '4.0 ★' },
-                { name: 'Obilet', score: '7.3/10' },
-                { name: 'Hotels.com', score: '7.2/10' },
-                { name: 'Trip.com', score: '6.7–8.0' },
-                { name: 'Airbnb', score: 'Süper Ev Sahibi', url: HOTEL_INFO.airbnbUrl },
-                { name: 'Yandex', score: '4.5 ★' },
-                { name: 'Expedia', score: '7.2/10' },
-              ].map((p) =>
-                p.url ? (
-                  <a
-                    key={p.name}
-                    href={p.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] sm:text-xs flex items-center gap-1.5 whitespace-nowrap transition-colors"
-                  >
-                    <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span className="text-stone-300">{p.name}</span>
-                    <span className="font-bold text-amber-300">{p.score}</span>
-                    <ExternalLink className="w-3 h-3 text-stone-400 shrink-0" />
-                  </a>
-                ) : (
-                  <div
-                    key={p.name}
-                    className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] sm:text-xs flex items-center gap-1.5 whitespace-nowrap"
-                  >
-                    <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span className="text-stone-300">{p.name}</span>
-                    <span className="font-bold text-amber-300">{p.score}</span>
-                  </div>
-                )
-              )}
-            </div>
-          </div>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {(t.reviewsSection.items || GUEST_REVIEWS).map((rev, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 28 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.15 }}
-                transition={{ duration: 0.55, delay: i * 0.07 }}
-              >
-                <SpatialGlassCard className="h-full rounded-3xl bg-gradient-to-br from-white/[0.1] via-[#1b2b4d]/40 to-white/[0.04] backdrop-blur-xl border border-white/20 p-6 shadow-2xl flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <span className="px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-[11px] font-semibold text-amber-300">
-                        {rev.platform}
-                      </span>
-                      <span className="text-xs font-mono font-bold text-emerald-400">
-                        {rev.rating}
-                      </span>
-                    </div>
-                    <Quote className="w-5 h-5 text-amber-400/40 mb-2" />
-                    <p className="text-sm text-stone-200 leading-relaxed">“{rev.comment}”</p>
-                  </div>
-                  <div className="mt-5 pt-3 border-t border-white/10 flex items-center justify-between text-xs text-stone-400">
-                    <span className="font-semibold text-white">{rev.author}</span>
-                    <span>{rev.date}</span>
-                  </div>
-                </SpatialGlassCard>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* =====================================================================
           BÖLÜM 6: KONUM, İLETİŞİM & DOĞRUDAN REZERVASYON
       ===================================================================== */}
@@ -3408,6 +3314,100 @@ export default function App() {
           </div>
         </div>
       </section>
+
+      {/* =====================================================================
+          BÖLÜM 4: DOĞRULANMIŞ MİSAFİR DENEYİMLERİ & AIRBNB / GOOGLE VİTRİNİ
+      ===================================================================== */}
+      <section id="yorumlar" className="relative py-24 sm:py-32 px-4 sm:px-8 z-20">
+        <div className="max-w-7xl mx-auto">
+          <div className="overflow-hidden rounded-3xl bg-white/[0.08] backdrop-blur-xl border border-white/25 p-6 sm:p-8 mb-10 flex flex-col xl:flex-row xl:items-center justify-between gap-6">
+            <div className="flex items-center gap-4 sm:gap-5 min-w-0">
+              <img
+                src="assets/logo-crest.png"
+                alt="Moda Suite Kadıköy Onaylı Arması"
+                className="hidden sm:block w-20 h-20 md:w-24 md:h-24 object-contain shrink-0 drop-shadow-[0_10px_24px_rgba(251,191,36,0.35)]"
+              />
+              <div className="min-w-0">
+                <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
+                  {t.reviewsSection.eyebrow}
+                </span>
+                <h2 className="font-serif text-3xl sm:text-5xl font-bold text-white mt-2">
+                  {t.reviewsSection.title1} <span className="text-amber-300">{t.reviewsSection.title2}</span>
+                </h2>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full xl:w-auto xl:max-w-[680px] xl:justify-end">
+              {[
+                { name: 'Google (350+)', score: '4.0 ★', url: HOTEL_INFO.mapsUrl },
+                { name: 'TripAdvisor', score: '4.0 ★' },
+                { name: 'Obilet', score: '7.3/10' },
+                { name: 'Hotels.com', score: '7.2/10' },
+                { name: 'Trip.com', score: '6.7–8.0' },
+                { name: 'Airbnb', score: 'Süper Ev Sahibi', url: HOTEL_INFO.airbnbUrl },
+                { name: 'Yandex', score: '4.5 ★' },
+                { name: 'Expedia', score: '7.2/10' },
+              ].map((p) =>
+                p.url ? (
+                  <a
+                    key={p.name}
+                    href={p.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3 py-2 rounded-xl bg-[#0d162c]/70 hover:bg-[#132040]/85 border border-white/25 text-[11px] sm:text-xs flex items-center justify-center sm:justify-start gap-1.5 whitespace-nowrap shadow-sm transition-colors"
+                  >
+                    <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span className="text-stone-100 font-medium">{p.name}</span>
+                    <span className="font-bold text-amber-300">{p.score}</span>
+                    <ExternalLink className="w-3 h-3 text-stone-300 shrink-0" />
+                  </a>
+                ) : (
+                  <div
+                    key={p.name}
+                    className="px-3 py-2 rounded-xl bg-[#0d162c]/65 border border-white/20 text-[11px] sm:text-xs flex items-center justify-center sm:justify-start gap-1.5 whitespace-nowrap shadow-sm"
+                  >
+                    <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span className="text-stone-100 font-medium">{p.name}</span>
+                    <span className="font-bold text-amber-300">{p.score}</span>
+                  </div>
+                )
+              )}
+            </div>
+          </div>
+
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {(t.reviewsSection.items || GUEST_REVIEWS).map((rev, i) => (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, y: 28 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.55, delay: i * 0.07 }}
+              >
+                <SpatialGlassCard className="h-full rounded-3xl bg-gradient-to-br from-white/[0.1] via-[#1b2b4d]/40 to-white/[0.04] backdrop-blur-xl border border-white/20 p-6 shadow-2xl flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-[11px] font-semibold text-amber-300">
+                        {rev.platform}
+                      </span>
+                      <span className="text-xs font-mono font-bold text-emerald-400">
+                        {rev.rating}
+                      </span>
+                    </div>
+                    <Quote className="w-5 h-5 text-amber-400/40 mb-2" />
+                    <p className="text-sm text-stone-200 leading-relaxed">“{rev.comment}”</p>
+                  </div>
+                  <div className="mt-5 pt-3 border-t border-white/10 flex items-center justify-between text-xs text-stone-400">
+                    <span className="font-semibold text-white">{rev.author}</span>
+                    <span>{rev.date}</span>
+                  </div>
+                </SpatialGlassCard>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
 
       {/* --- YENİ NESİL TRANSPARAN LIQUID GLASS FOOTER (logo-banner.png ARKA PLANLI) --- */}
       <footer className="relative z-20 px-4 sm:px-8 pt-4 pb-24 lg:pb-16">
@@ -4184,7 +4184,7 @@ export default function App() {
                               initial={{ opacity: 0 }}
                               animate={{ opacity: 1 }}
                               exit={{ opacity: 0 }}
-                              className="fixed inset-0 z-[80] bg-black/92 backdrop-blur-2xl flex flex-col justify-between p-4 sm:p-6"
+                              className="fixed inset-0 z-[80] bg-black/92 flex flex-col justify-between p-4 sm:p-6"
                               onClick={() => setGalleryLightboxIdx(null)}
                             >
                               <div
@@ -4351,7 +4351,7 @@ export default function App() {
                 aria-hidden="true"
                 className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.24] saturate-115"
               />
-              <div className="relative z-10 max-h-[90vh] overflow-y-auto p-5 sm:p-7 relative">
+              <div className="relative z-10 max-h-[90vh] overflow-y-auto overflow-x-hidden p-4 sm:p-7">
               <button
                 onClick={() => setBookingModalOpen(false)}
                 className="absolute top-5 right-5 w-9 h-9 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-stone-200 hover:text-white"
@@ -4385,9 +4385,9 @@ export default function App() {
                           : `✕ ${bookingSuite.roomNum} ${t.suitesSection.full}`}
                       </span>
                     </div>
-                    <div className="grid sm:grid-cols-3 gap-2 mt-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
                       <GlassSelect
-                        className="sm:col-span-3"
+                        className="col-span-2 sm:col-span-3"
                         value={bookingSuite.id}
                         onChange={(val) => {
                           const found = SUITES_DATA.find((s) => s.id === val);
@@ -4403,6 +4403,7 @@ export default function App() {
                         })}
                       />
                       <GlassDatePicker
+                        className="col-span-2 sm:col-span-1"
                         value={checkInDate}
                         onChange={setCheckInDate}
                         lang={lang}
