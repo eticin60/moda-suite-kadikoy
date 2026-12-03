@@ -1,0 +1,15 @@
+# Moda Suite Hotel — go2rtc Kamera Köprüsü (192.168.1.31 -> Tarayıcı Canlı İzleme)
+# Kullanım: scripts/start_camera_bridge.ps1 veya go2rtc.exe -config scripts/go2rtc.yaml
+api:
+  listen: ":1984"
+  origin: "*"
+
+streams:
+  cam1:
+    - rtsp://admin:SIFRENIZ@192.168.1.31:554/cam/realmonitor?channel=1&subtype=1
+  cam2:
+    - rtsp://admin:SIFRENIZ@192.168.1.31:554/cam/realmonitor?channel=2&subtype=1
+  cam3:
+    - rtsp://admin:SIFRENIZ@192.168.1.31:554/cam/realmonitor?channel=3&subtype=1
+  cam4:
+    - rtsp://admin:SIFRENIZ@192.168.1.31:554/cam/realmonitor?channel=4&subtype=1
