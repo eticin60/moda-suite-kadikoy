@@ -2259,7 +2259,7 @@ export default function App() {
                   accent: 'border-amber-400/40',
                 },
                 {
-                  img: 'assets/logo-banner.png',
+                  img: 'assets/logo-banner.png?v=2',
                   isLogo: true,
                   tag: 'MODA SUITE HOTEL',
                   title: t.suitesSection.filters.all,
@@ -2293,7 +2293,7 @@ export default function App() {
                     decoding="async"
                     className={
                       card.isLogo
-                        ? 'w-full h-full object-contain px-1.5 pt-1.5 pb-8 opacity-95 group-hover:scale-[1.03] transition-transform duration-700 drop-shadow-[0_6px_18px_rgba(251,191,36,0.35)]'
+                        ? 'w-full h-full object-contain px-1 pt-1 pb-6 opacity-95 group-hover:scale-[1.03] transition-transform duration-700 drop-shadow-[0_6px_18px_rgba(251,191,36,0.35)]'
                         : 'w-full h-full object-cover group-hover:scale-110 transition-transform duration-700'
                     }
                   />
@@ -3347,7 +3347,7 @@ export default function App() {
         <div className="relative max-w-7xl mx-auto rounded-3xl liquid-glass overflow-hidden border border-white/15 p-5 sm:p-7">
           {/* Transparan Kadıköy & Boğaz İllüstrasyon Arka Planı */}
           <img
-            src="assets/logo-banner.png"
+            src="assets/logo-banner.png?v=2"
             alt=""
             aria-hidden="true"
             className="pointer-events-none select-none absolute right-0 bottom-0 w-full md:w-2/3 h-full object-contain object-right-bottom opacity-[0.14] mix-blend-screen"
