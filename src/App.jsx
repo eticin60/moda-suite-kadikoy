@@ -2943,7 +2943,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full xl:w-auto xl:max-w-[650px]">
+            <div className="flex flex-wrap gap-2 w-full xl:w-auto xl:max-w-[680px] xl:justify-end">
               {[
                 { name: 'Google (350+)', score: '4.0 ★', url: HOTEL_INFO.mapsUrl },
                 { name: 'TripAdvisor', score: '4.0 ★' },
@@ -2960,21 +2960,21 @@ export default function App() {
                     href={p.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="px-2.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] flex items-center gap-1.5 min-w-0 transition-colors"
+                    className="px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] sm:text-xs flex items-center gap-1.5 whitespace-nowrap transition-colors"
                   >
                     <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span className="text-stone-300 truncate">{p.name}</span>
-                    <span className="font-bold text-amber-300 shrink-0">{p.score}</span>
+                    <span className="text-stone-300">{p.name}</span>
+                    <span className="font-bold text-amber-300">{p.score}</span>
                     <ExternalLink className="w-3 h-3 text-stone-400 shrink-0" />
                   </a>
                 ) : (
                   <div
                     key={p.name}
-                    className="px-2.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] flex items-center gap-1.5 min-w-0"
+                    className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] sm:text-xs flex items-center gap-1.5 whitespace-nowrap"
                   >
                     <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span className="text-stone-300 truncate">{p.name}</span>
-                    <span className="font-bold text-amber-300 shrink-0">{p.score}</span>
+                    <span className="text-stone-300">{p.name}</span>
+                    <span className="font-bold text-amber-300">{p.score}</span>
                   </div>
                 )
               )}
