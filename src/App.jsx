@@ -2174,7 +2174,7 @@ export default function App() {
       ===================================================================== */}
       <section id="hero" className="relative h-[122vh] w-full">
         <div
-          className="sticky top-0 min-h-screen w-full overflow-hidden flex items-start justify-center pt-28 sm:pt-32 lg:pt-36 pb-8"
+          className="sticky top-0 min-h-screen w-full overflow-hidden flex items-start justify-center pt-36 sm:pt-36 lg:pt-36 pb-8"
           style={{ perspective: 1400 }}
         >
           <motion.div
