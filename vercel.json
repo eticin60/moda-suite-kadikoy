@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/sync-ota",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/nightly-backup",
+      "schedule": "0 0 * * *"
+    }
+  ]
+}

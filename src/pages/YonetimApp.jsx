@@ -1,0 +1,608 @@
+import React, { useEffect, useState } from 'react';
+import {
+  BedDouble,
+  Users,
+  Utensils,
+  Sparkles,
+  Wallet,
+  Upload,
+  Download,
+  LogOut,
+  Lock,
+  CheckCircle2,
+  Plus,
+  RefreshCw,
+  FileSpreadsheet,
+  Calendar,
+  Share2,
+} from 'lucide-react';
+import { supabase } from '../lib/supabaseClient';
+
+function parseWhatsAppQuickNote(text, rooms) {
+  const roomMatch = text.match(/(?:oda\s*#?|room\s*)(\d{1,2})/i) || text.match(/\b([2-9]|10)\s*(?:nolu|numara|numaralı)/i);
+  const roomNum = roomMatch ? roomMatch[1] : '6';
+  const room = rooms.find((r) => String(r.room_number) === String(roomNum)) || rooms[0];
+  const priceMatch = text.match(/(\d{1,3}(?:[.,]\d{3})+|\d{3,6})\s*(?:tl|₺|try|eur|€)?/i);
+  const amount = priceMatch ? Number(priceMatch[1].replace(/[.,]/g, '')) : Number(room?.weekday_price || 4000);
+  const guestsMatch = text.match(/(\d+)\s*(?:kişi|kisi|yetişkin)/i);
+  const guests = guestsMatch ? Number(guestsMatch[1]) : 2;
+  const nightsMatch = text.match(/(\d+)\s*gece/i);
+  const nights = nightsMatch ? Number(nightsMatch[1]) : 1;
+  const isoMatch = text.match(/(\d{4}-\d{2}-\d{2})/);
+  const checkIn = isoMatch ? isoMatch[1] : new Date().toISOString().slice(0, 10);
+  const outDt = new Date(`${checkIn}T12:00:00`);
+  outDt.setDate(outDt.getDate() + nights);
+  const checkOut = outDt.toISOString().slice(0, 10);
+  const low = text.toLowerCase();
+  const channel = low.includes('airbnb') ? 'airbnb' : low.includes('expedia') ? 'expedia' : low.includes('booking') ? 'booking' : 'whatsapp';
+  const collector = low.includes('iban') ? 'hotel_iban' : low.includes('kart') || low.includes('pos') ? 'hotel_pos' : low.includes('nakit') ? 'hotel_cash' : 'unpaid';
+  const name = text.replace(/(\+?\d[\d\s\-]{8,14}\d)/g, '').replace(/\d+\s*(gece|kişi|kisi|tl|₺|oda)/gi, '').trim().split(/\s+/).slice(0, 3).join(' ') || 'WhatsApp Misafiri';
+  return { roomId: room?.id, roomNum, name, checkIn, checkOut, guests, amount, channel, collector };
+}
+
+export default function YonetimApp() {
+  const [session, setSession] = useState(null);
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPass, setAuthPass] = useState('');
+  const [authError, setAuthError] = useState('');
+
+  const [activeTab, setActiveTab] = useState('pms');
+  const [rooms, setRooms] = useState([]);
+  const [reservations, setReservations] = useState([]);
+  const [guests, setGuests] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [inventory, setInventory] = useState([]);
+  const [ledger, setLedger] = useState([]);
+  const [statusMsg, setStatusMsg] = useState('');
+
+  // Yeni Rezervasyon Formu
+  const [newRes, setNewRes] = useState({
+    room_id: 6,
+    check_in: new Date().toISOString().slice(0, 10),
+    check_out: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+    channel: 'direct',
+    guest_name: '',
+    phone: '',
+    guest_count: 2,
+    guest_paid_total: 4000,
+    platform_commission: 0,
+    paid_amount: 0,
+    payment_collector: 'hotel_cash',
+    notes: '',
+  });
+
+  // Akıllı Import & Pazarlama
+  const [waRaw, setWaRaw] = useState('');
+  const [waPreview, setWaPreview] = useState(null);
+  const [socialPost, setSocialPost] = useState({ platform: 'instagram', title: '', caption_tr: '', hashtags: '#Kadıköy #ModaSuite #ArkaBahçeModa' });
+  const [socialQueue, setSocialQueue] = useState([]);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data: listener } = supabase.auth.onAuthStateChange((_ev, s) => setSession(s));
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  const loadAll = async () => {
+    const [r1, r2, r3, r4, r5, r6, r7] = await Promise.all([
+      supabase.from('rooms').select('*').order('id'),
+      supabase
+        .from('reservations')
+        .select('*, rooms(room_number, name)')
+        .order('check_in', { ascending: false })
+        .limit(120),
+      supabase
+        .from('reservation_guests')
+        .select('*, reservations(reservation_code, check_in, check_out, room_id)')
+        .order('created_at', { ascending: false })
+        .limit(100),
+      supabase.from('folio_orders').select('*, folio_order_items(*)').order('created_at', { ascending: false }).limit(40),
+      supabase.from('cafe_inventory').select('*').order('name'),
+      supabase.from('finance_ledger').select('*').order('entry_date', { ascending: false }).limit(80),
+      supabase.from('social_posts_queue').select('*').order('created_at', { ascending: false }).limit(20),
+    ]);
+    if (r1.data) setRooms(r1.data);
+    if (r2.data) setReservations(r2.data);
+    if (r3.data) setGuests(r3.data);
+    if (r4.data) setOrders(r4.data);
+    if (r5.data) setInventory(r5.data);
+    if (r6.data) setLedger(r6.data);
+    if (r7.data) setSocialQueue(r7.data);
+  };
+
+  useEffect(() => {
+    if (session) loadAll();
+  }, [session]);
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    const { error } = await supabase.auth.signInWithPassword({ email: authEmail, password: authPass });
+    if (error) setAuthError(error.message);
+  };
+
+  const handleCreateReservation = async (e) => {
+    e.preventDefault();
+    const total = Number(newRes.guest_paid_total || 0);
+    const comm = Number(newRes.platform_commission || 0);
+    const paid = Number(newRes.paid_amount || 0);
+    const code = `MS-${newRes.check_in.replace(/-/g, '')}-R${newRes.room_id}-${Math.floor(100 + Math.random() * 899)}`;
+    const { data, error } = await supabase
+      .from('reservations')
+      .insert({
+        reservation_code: code,
+        room_id: Number(newRes.room_id),
+        check_in: newRes.check_in,
+        check_out: newRes.check_out,
+        channel: newRes.channel,
+        guest_count: Number(newRes.guest_count),
+        guest_paid_total: total,
+        platform_commission: comm,
+        net_payout_to_hotel: Math.max(0, total - comm),
+        paid_amount: paid,
+        payment_status: paid >= total && total > 0 ? 'paid' : paid > 0 ? 'partial' : 'unpaid',
+        payment_collector: newRes.payment_collector,
+        notes: newRes.notes,
+      })
+      .select()
+      .single();
+
+    if (error) {
+      setStatusMsg(`Hata (Tarih çakışması veya yetki): ${error.message}`);
+      return;
+    }
+    if (data && newRes.guest_name) {
+      await supabase.from('reservation_guests').insert({
+        reservation_id: data.id,
+        is_primary_guest: true,
+        first_name: newRes.guest_name.split(' ')[0],
+        last_name: newRes.guest_name.split(' ').slice(1).join(' ') || null,
+        full_name: newRes.guest_name,
+        phone: newRes.phone || null,
+      });
+    }
+    setStatusMsg(`Rezervasyon kaydedildi: ${code}`);
+    loadAll();
+  };
+
+  const updateHkStatus = async (roomId, status) => {
+    await supabase
+      .from('rooms')
+      .update({ housekeeping_status: status, last_cleaned_at: status === 'clean' ? new Date().toISOString() : undefined })
+      .eq('id', roomId);
+    await supabase.from('housekeeping_logs').insert({ room_id: roomId, status });
+    loadAll();
+  };
+
+  const advanceOrder = async (orderId, nextStatus) => {
+    await supabase.from('folio_orders').update({ status: nextStatus }).eq('id', orderId);
+    loadAll();
+  };
+
+  const exportKbsCsv = () => {
+    const header = ['RezervasyonKodu', 'AdSoyad', 'Uyruk', 'KimlikTipi', 'KimlikNo', 'Cinsiyet', 'Yas', 'Telefon', 'Giris', 'Cikis'].join(';');
+    const rows = guests.map((g) =>
+      [
+        g.reservations?.reservation_code || '',
+        g.full_name,
+        g.nationality,
+        g.id_type,
+        g.id_number || '',
+        g.gender,
+        g.age || '',
+        g.phone || '',
+        g.reservations?.check_in || '',
+        g.reservations?.check_out || '',
+      ].join(';')
+    );
+    const blob = new Blob(['\uFEFF' + [header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `modasuite-emniyet-kbs-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  };
+
+  if (!session) {
+    return (
+      <div className="min-h-screen bg-[#0c1427] flex items-center justify-center p-4">
+        <form
+          onSubmit={handleLogin}
+          className="max-w-md w-full rounded-3xl bg-white/[0.08] backdrop-blur-2xl border border-amber-400/35 p-7 space-y-4 shadow-2xl"
+        >
+          <div className="flex items-center gap-3">
+            <img src="assets/main-logo.jpg" alt="Moda Suite" className="w-12 h-12 rounded-full border-2 border-amber-400/70 object-cover" />
+            <div>
+              <span className="text-[10px] uppercase tracking-widest text-amber-400 font-bold">YÖNETİM &amp; PMS PORTALI</span>
+              <h1 className="font-serif text-xl font-bold text-white">Moda Suite Yetkili Girişi</h1>
+            </div>
+          </div>
+          {authError && <div className="rounded-xl bg-rose-500/20 border border-rose-400/40 p-3 text-xs text-rose-200">{authError}</div>}
+          <input
+            type="email"
+            required
+            placeholder="Yönetici E-posta (Supabase Auth)"
+            value={authEmail}
+            onChange={(e) => setAuthEmail(e.target.value)}
+            className="w-full rounded-xl bg-white/5 border border-white/15 px-4 py-3 text-sm text-white"
+          />
+          <input
+            type="password"
+            required
+            placeholder="Şifre"
+            value={authPass}
+            onChange={(e) => setAuthPass(e.target.value)}
+            className="w-full rounded-xl bg-white/5 border border-white/15 px-4 py-3 text-sm text-white"
+          />
+          <button type="submit" className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold text-sm flex items-center justify-center gap-2">
+            <Lock className="w-4 h-4" /> Güvenli Giriş Yap
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#0c1427] text-stone-100 pb-16">
+      <header className="sticky top-0 z-40 bg-[#0c1427]/90 backdrop-blur-xl border-b border-white/10 px-4 py-3">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <img src="assets/main-logo.jpg" alt="Moda Suite" className="w-10 h-10 rounded-full border border-amber-400/70 object-cover" />
+            <div>
+              <h1 className="font-serif text-lg font-bold text-white">Moda Suite &amp; Arka Bahçe PMS</h1>
+              <p className="text-[11px] text-amber-300">{session.user.email} • Canlı Supabase Bağlı</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={loadAll} className="px-3 py-1.5 rounded-xl bg-white/10 text-xs flex items-center gap-1.5">
+              <RefreshCw className="w-3.5 h-3.5" /> Yenile
+            </button>
+            <button
+              type="button"
+              onClick={() => supabase.auth.signOut()}
+              className="px-3 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/30 text-rose-200 text-xs flex items-center gap-1.5"
+            >
+              <LogOut className="w-3.5 h-3.5" /> Çıkış
+            </button>
+          </div>
+        </div>
+
+        <nav className="max-w-7xl mx-auto flex gap-1.5 overflow-x-auto no-scrollbar pt-3">
+          {[
+            { id: 'pms', label: 'Oda 1–10 & Rezervasyonlar', icon: BedDouble },
+            { id: 'kbs', label: 'Misafirler & Emniyet KBS', icon: Users },
+            { id: 'kds', label: 'Arka Bahçe KDS & Stok', icon: Utensils },
+            { id: 'hk', label: 'Housekeeping (Temizlik)', icon: Sparkles },
+            { id: 'finans', label: 'Kasa & Kâr Defteri', icon: Wallet },
+            { id: 'import', label: 'Akıllı Aktarım & iCal', icon: Upload },
+            { id: 'marketing', label: 'Pazarlama & Sosyal', icon: Share2 },
+          ].map((t) => {
+            const Icon = t.icon;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap flex items-center gap-1.5 ${
+                  activeTab === t.id ? 'bg-amber-400 text-stone-950' : 'bg-white/[0.06] text-stone-300'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" /> {t.label}
+              </button>
+            );
+          })}
+        </nav>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 pt-6 space-y-6">
+        {statusMsg && (
+          <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-3.5 text-xs text-emerald-200 flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" /> {statusMsg}
+          </div>
+        )}
+
+        {/* TAB 1: PMS & REZERVASYONLAR */}
+        {activeTab === 'pms' && (
+          <div className="grid lg:grid-cols-12 gap-6">
+            <form onSubmit={handleCreateReservation} className="lg:col-span-4 rounded-3xl bg-white/[0.06] border border-white/15 p-5 space-y-3 text-xs h-fit">
+              <h2 className="font-serif text-lg font-bold text-white flex items-center gap-2">
+                <Plus className="w-4 h-4 text-amber-400" /> Yeni Rezervasyon (Çakışma Kilitli)
+              </h2>
+              <select
+                value={newRes.room_id}
+                onChange={(e) => setNewRes({ ...newRes, room_id: Number(e.target.value) })}
+                className="w-full rounded-xl bg-[#10192e] border border-white/15 px-3 py-2 text-white"
+              >
+                {rooms.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} (₺{r.weekday_price})
+                  </option>
+                ))}
+              </select>
+              <div className="grid grid-cols-2 gap-2">
+                <input type="date" value={newRes.check_in} onChange={(e) => setNewRes({ ...newRes, check_in: e.target.value })} className="rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-white" />
+                <input type="date" value={newRes.check_out} onChange={(e) => setNewRes({ ...newRes, check_out: e.target.value })} className="rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-white" />
+              </div>
+              <input required placeholder="Misafir Adı Soyadı" value={newRes.guest_name} onChange={(e) => setNewRes({ ...newRes, guest_name: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-white" />
+              <div className="grid grid-cols-2 gap-2">
+                <select value={newRes.channel} onChange={(e) => setNewRes({ ...newRes, channel: e.target.value })} className="rounded-xl bg-[#10192e] border border-white/15 px-3 py-2 text-white">
+                  {['direct', 'airbnb', 'expedia', 'booking', 'whatsapp', 'corporate'].map((ch) => (
+                    <option key={ch} value={ch}>{ch.toUpperCase()}</option>
+                  ))}
+                </select>
+                <select value={newRes.payment_collector} onChange={(e) => setNewRes({ ...newRes, payment_collector: e.target.value })} className="rounded-xl bg-[#10192e] border border-white/15 px-3 py-2 text-white">
+                  <option value="hotel_cash">Nakit</option>
+                  <option value="hotel_pos">POS Kart</option>
+                  <option value="hotel_iban">İBAN Havale</option>
+                  <option value="airbnb_payout">Airbnb Tahsilat</option>
+                  <option value="expedia_payout">Expedia Tahsilat</option>
+                  <option value="unpaid">Ödeme Alınacak</option>
+                </select>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <input type="number" placeholder="Müşteri Ödemesi" value={newRes.guest_paid_total} onChange={(e) => setNewRes({ ...newRes, guest_paid_total: e.target.value })} className="rounded-xl bg-white/5 border border-white/15 px-2.5 py-2 text-white" />
+                <input type="number" placeholder="Komisyon" value={newRes.platform_commission} onChange={(e) => setNewRes({ ...newRes, platform_commission: e.target.value })} className="rounded-xl bg-white/5 border border-white/15 px-2.5 py-2 text-white" />
+                <input type="number" placeholder="Alınan" value={newRes.paid_amount} onChange={(e) => setNewRes({ ...newRes, paid_amount: e.target.value })} className="rounded-xl bg-white/5 border border-white/15 px-2.5 py-2 text-white" />
+              </div>
+              <button type="submit" className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold">
+                Veritabanına Kaydet
+              </button>
+            </form>
+
+            <div className="lg:col-span-8 rounded-3xl bg-white/[0.06] border border-white/15 p-5 overflow-x-auto">
+              <h2 className="font-serif text-lg font-bold text-white mb-3 flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-emerald-400" /> Son Rezervasyonlar ({reservations.length})
+              </h2>
+              <table className="w-full text-left text-xs">
+                <thead className="text-stone-400 border-b border-white/10">
+                  <tr>
+                    <th className="py-2 pr-2">Oda</th>
+                    <th className="py-2 pr-2">Tarih</th>
+                    <th className="py-2 pr-2">Kanal</th>
+                    <th className="py-2 pr-2">Ödeme / Kalan</th>
+                    <th className="py-2">Not / Kod</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {reservations.map((r) => (
+                    <tr key={r.id}>
+                      <td className="py-2 pr-2 font-semibold text-amber-300">Oda {r.rooms?.room_number}</td>
+                      <td className="py-2 pr-2 whitespace-nowrap">{r.check_in} → {r.check_out}</td>
+                      <td className="py-2 pr-2 uppercase">{r.channel}</td>
+                      <td className="py-2 pr-2 whitespace-nowrap">
+                        ₺{r.guest_paid_total} <span className="text-stone-400">(Kalan: ₺{r.remaining_balance})</span>
+                      </td>
+                      <td className="py-2 text-stone-300 truncate max-w-[220px]">{r.raw_excel_text || r.notes || r.reservation_code}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: MİSAFİRLER & KBS */}
+        {activeTab === 'kbs' && (
+          <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-serif text-xl font-bold text-white">Misafir Kimlik &amp; Emniyet KBS Kayıtları</h2>
+              <button
+                type="button"
+                onClick={exportKbsCsv}
+                className="px-4 py-2 rounded-xl bg-emerald-500 text-stone-950 font-bold text-xs flex items-center gap-1.5"
+              >
+                <Download className="w-4 h-4" /> Emniyet KBS CSV/Excel İndir
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="text-stone-400 border-b border-white/10">
+                  <tr>
+                    <th className="py-2 pr-2">Ad Soyad</th>
+                    <th className="py-2 pr-2">Uyruk / Kimlik</th>
+                    <th className="py-2 pr-2">Cinsiyet / Yaş</th>
+                    <th className="py-2 pr-2">Telefon</th>
+                    <th className="py-2">Rezervasyon</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {guests.map((g) => (
+                    <tr key={g.id}>
+                      <td className="py-2 pr-2 font-semibold text-white">{g.full_name}</td>
+                      <td className="py-2 pr-2">{g.nationality} • {g.id_type} {g.id_number || '—'}</td>
+                      <td className="py-2 pr-2">{g.gender} / {g.age || '—'}</td>
+                      <td className="py-2 pr-2">{g.phone || '—'}</td>
+                      <td className="py-2 text-amber-300">{g.reservations?.reservation_code}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: MUTFAK KDS & STOK */}
+        {activeTab === 'kds' && (
+          <div className="grid lg:grid-cols-2 gap-6">
+            <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 space-y-3">
+              <h2 className="font-serif text-xl font-bold text-white">Canlı Mutfak &amp; Oda Servisi Siparişleri</h2>
+              {orders.map((o) => (
+                <div key={o.id} className="rounded-2xl bg-white/[0.04] border border-white/10 p-3.5 flex items-center justify-between gap-2 text-xs">
+                  <div>
+                    <div className="font-bold text-white">
+                      {o.order_code} • {o.source_type === 'oda' ? `Oda ${o.room_id}` : `Masa ${o.table_number || '01'}`}
+                    </div>
+                    <div className="text-amber-300">₺{o.total_amount} ({o.payment_method})</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => advanceOrder(o.id, o.status === 'preparing' ? 'ready' : 'delivered')}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-semibold"
+                  >
+                    {o.status === 'preparing' ? 'Hazır İşaretle' : o.status === 'ready' ? 'Teslim Edildi' : 'Tamamlandı'}
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 space-y-3">
+              <h2 className="font-serif text-xl font-bold text-white">Arka Bahçe Kafe Stokları</h2>
+              {inventory.map((inv) => (
+                <div key={inv.id} className="rounded-xl bg-white/[0.04] border border-white/10 p-3 flex items-center justify-between text-xs">
+                  <span>{inv.name}</span>
+                  <span className="font-bold text-amber-300">{inv.quantity} {inv.unit}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: HOUSEKEEPİNG */}
+        {activeTab === 'hk' && (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            {rooms.map((r) => (
+              <div key={r.id} className="rounded-2xl bg-white/[0.06] border border-white/15 p-4 space-y-2 text-xs">
+                <div className="font-bold text-white">Oda {r.room_number}</div>
+                <div className="text-amber-300 uppercase font-mono">{r.housekeeping_status || 'clean'}</div>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {['clean', 'dirty', 'inspecting'].map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => updateHkStatus(r.id, st)}
+                      className="px-2 py-1 rounded bg-white/10 hover:bg-amber-400 hover:text-stone-950 font-semibold"
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* TAB 5: KASA & FİNANS */}
+        {activeTab === 'finans' && (
+          <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 space-y-3">
+            <h2 className="font-serif text-xl font-bold text-white">Kasa Gelir / Gider / Avans Defteri</h2>
+            <div className="space-y-2 max-h-[500px] overflow-y-auto">
+              {ledger.map((l) => (
+                <div key={l.id} className="rounded-xl bg-white/[0.04] border border-white/10 p-3 flex items-center justify-between text-xs">
+                  <div>
+                    <span className="font-bold text-white">{l.entry_date}</span> • {l.entry_type.toUpperCase()} ({l.payment_method})
+                    <div className="text-stone-400">{l.description}</div>
+                  </div>
+                  <span className={`font-bold ${l.entry_type === 'gelir' ? 'text-emerald-300' : 'text-rose-300'}`}>
+                    {l.entry_type === 'gelir' ? '+' : '-'}₺{l.amount}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 6: AKILLI VERİ AKTARIM SİHİRBAZI */}
+        {activeTab === 'import' && (
+          <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 sm:p-7 space-y-4">
+            <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
+              <FileSpreadsheet className="w-5 h-5 text-amber-400" /> WhatsApp / Metin Notundan Akıllı Aktarım
+            </h2>
+            <textarea
+              rows={4}
+              placeholder="Örnek: Oda 6 İlyas Bey 4 kişi 2026-12-07 1 gece 3500 TL nakit"
+              value={waRaw}
+              onChange={(e) => setWaRaw(e.target.value)}
+              className="w-full rounded-2xl bg-white/5 border border-white/15 p-4 text-sm text-white"
+            />
+            <button
+              type="button"
+              onClick={() => setWaPreview(parseWhatsAppQuickNote(waRaw, rooms))}
+              className="px-5 py-2.5 rounded-xl bg-amber-400 text-stone-950 font-bold text-xs"
+            >
+              Önizleme Oluştur
+            </button>
+            {waPreview && (
+              <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-4 text-xs space-y-2">
+                <div>Oda #{waPreview.roomNum} • {waPreview.name} • {waPreview.checkIn} → {waPreview.checkOut} • ₺{waPreview.amount} ({waPreview.channel})</div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNewRes({
+                      ...newRes,
+                      room_id: waPreview.roomId,
+                      check_in: waPreview.checkIn,
+                      check_out: waPreview.checkOut,
+                      guest_name: waPreview.name,
+                      guest_count: waPreview.guests,
+                      guest_paid_total: waPreview.amount,
+                      channel: waPreview.channel,
+                      payment_collector: waPreview.collector,
+                    });
+                    setActiveTab('pms');
+                  }}
+                  className="px-4 py-2 rounded-lg bg-emerald-500 text-stone-950 font-bold"
+                >
+                  PMS Formuna Aktar &amp; Onayla
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 7: PAZARLAMA, SOSYAL MEDYA & İCAL */}
+        {activeTab === 'marketing' && (
+          <div className="grid lg:grid-cols-2 gap-6">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                await supabase.from('social_posts_queue').insert({
+                  platform: socialPost.platform,
+                  title: socialPost.title,
+                  caption_tr: socialPost.caption_tr,
+                  hashtags: socialPost.hashtags,
+                  status: 'scheduled',
+                });
+                setSocialPost({ platform: 'instagram', title: '', caption_tr: '', hashtags: '#Kadıköy #ModaSuite #ArkaBahçeModa' });
+                setStatusMsg('Paylaşım kuyruğuna eklendi.');
+                loadAll();
+              }}
+              className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 space-y-3 text-xs"
+            >
+              <h2 className="font-serif text-xl font-bold text-white">Instagram (@moda.suit34) &amp; TikTok Planlayıcı</h2>
+              <select value={socialPost.platform} onChange={(e) => setSocialPost({ ...socialPost, platform: e.target.value })} className="w-full rounded-xl bg-[#10192e] border border-white/15 px-3 py-2 text-white">
+                <option value="instagram">Instagram</option>
+                <option value="tiktok">TikTok</option>
+                <option value="both">Instagram + TikTok</option>
+              </select>
+              <input required placeholder="Başlık (Örn: Oda 10 Jakuzili Teras Gün Batımı)" value={socialPost.title} onChange={(e) => setSocialPost({ ...socialPost, title: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-white" />
+              <textarea required rows={3} placeholder="Gönderi Açıklaması..." value={socialPost.caption_tr} onChange={(e) => setSocialPost({ ...socialPost, caption_tr: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-white" />
+              <input value={socialPost.hashtags} onChange={(e) => setSocialPost({ ...socialPost, hashtags: e.target.value })} className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-white" />
+              <button type="submit" className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold">
+                Kuyruğa Ekle
+              </button>
+              <div className="space-y-1.5 pt-2">
+                {socialQueue.map((q) => (
+                  <div key={q.id} className="rounded-lg bg-white/[0.04] border border-white/10 p-2.5 flex justify-between">
+                    <span className="text-white font-semibold">{q.title}</span>
+                    <span className="text-amber-300 uppercase">{q.platform}</span>
+                  </div>
+                ))}
+              </div>
+            </form>
+
+            <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 space-y-3 text-xs">
+              <h2 className="font-serif text-xl font-bold text-white">Oda Bazlı iCal Çift Yönlü Takvim Linkleri</h2>
+              <p className="text-stone-400">Airbnb / Expedia takvim içe aktarma kısmına her odanın .ics linkini ekleyebilirsiniz:</p>
+              <div className="space-y-1.5 max-h-80 overflow-y-auto">
+                {rooms.map((r) => (
+                  <div key={r.id} className="rounded-xl bg-white/[0.04] border border-white/10 p-2.5 flex items-center justify-between gap-2">
+                    <span className="font-semibold text-white">Oda {r.room_number}</span>
+                    <code className="text-[11px] text-emerald-300 truncate">/api/ical/{r.room_number}.ics</code>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
