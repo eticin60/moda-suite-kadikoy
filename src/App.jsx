@@ -3669,9 +3669,9 @@ export default function App() {
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <img
-                    src="assets/logo-crest.png"
+                    src="assets/main-logo.jpg"
                     alt="Moda Suite Resmi Politikalar"
-                    className="hidden sm:block w-14 h-14 object-contain shrink-0 drop-shadow-[0_6px_16px_rgba(251,191,36,0.3)]"
+                    className="hidden sm:block w-14 h-14 rounded-full object-cover border-2 border-amber-400/70 shrink-0 shadow-[0_6px_16px_rgba(251,191,36,0.3)]"
                   />
                   <div className="min-w-0">
                     <span className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
