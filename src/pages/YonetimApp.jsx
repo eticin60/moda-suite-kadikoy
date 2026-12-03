@@ -716,17 +716,17 @@ export default function YonetimApp() {
           </div>
         </div>
 
-        <nav className="max-w-7xl mx-auto flex gap-1.5 overflow-x-auto no-scrollbar pt-3.5">
+        <nav className="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 pt-3.5">
           {[
-            { id: 'pms', label: '1. Moda Suites PMS & Doluluk', roles: ['patron', 'reception'] },
+            { id: 'pms', label: '1. PMS & Doluluk', roles: ['patron', 'reception'] },
             { id: 'kbs', label: '2. Emniyet KBS', roles: ['patron', 'reception'] },
-            { id: 'kds', label: '3. Mutfak Sipariş (KDS)', roles: ['patron', 'kitchen'] },
-            { id: 'hk', label: '4. Oda Kalite Kontrol & Kasa', roles: ['patron', 'housekeeping'] },
-            { id: 'import', label: '5. Akıllı Aktarım & WhatsApp', roles: ['patron'] },
-            { id: 'marketing', label: '6. QR Stüdyo, iCal & Insta', roles: ['patron'] },
-            { id: 'coworking', label: '7. Coworking & Yönetici Özeti', roles: ['patron'] },
-            { id: 'cameras', label: '8. Patron Komuta & Kameralar', roles: ['patron'] },
-            { id: 'staff', label: '9. Çalışanlar & Loglar', roles: ['patron'] },
+            { id: 'kds', label: '3. Mutfak (KDS)', roles: ['patron', 'kitchen'] },
+            { id: 'hk', label: '4. Kalite & Kasa', roles: ['patron', 'housekeeping'] },
+            { id: 'import', label: '5. Aktarım & WA', roles: ['patron'] },
+            { id: 'marketing', label: '6. QR & iCal', roles: ['patron'] },
+            { id: 'coworking', label: '7. Coworking & Özet', roles: ['patron'] },
+            { id: 'cameras', label: '8. Kameralar', roles: ['patron'] },
+            { id: 'staff', label: '9. Personel & Log', roles: ['patron'] },
           ]
             .filter((t) => !expectedStaffRole || t.roles.includes(expectedStaffRole))
             .map((t) => (
@@ -734,10 +734,10 @@ export default function YonetimApp() {
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`px-4 py-2 rounded-full text-xs whitespace-nowrap transition ${
+              className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition ${
                 activeTab === t.id
                   ? 'bg-emerald-500 text-black font-bold shadow-lg shadow-emerald-500/25'
-                  : 'text-gray-300 hover:text-white hover:bg-white/[0.06] font-medium'
+                  : 'bg-white/[0.04] border border-white/10 text-gray-300 hover:text-white hover:border-amber-400/35 font-medium'
               }`}
             >
               {t.label}
@@ -2468,19 +2468,23 @@ export default function YonetimApp() {
                       <button
                         type="button"
                         onClick={async () => {
-                          await supabase.from('reservations').insert({
-                            reservation_code: `BLK-${todayStr.replace(/-/g, '')}-R${rm.room_number}`,
+                          const ci = newRes.check_in || todayStr;
+                          const co = newRes.check_out && newRes.check_out > ci ? newRes.check_out : new Date(new Date(`${ci}T12:00:00`).getTime() + 86400000).toISOString().slice(0, 10);
+                          const { error } = await supabase.from('reservations').insert({
+                            reservation_code: `BLK-${ci.replace(/-/g, '')}-R${rm.room_number}-${Math.floor(100 + Math.random() * 899)}`,
                             room_id: rm.id,
-                            check_in: newRes.check_in,
-                            check_out: newRes.check_out,
+                            check_in: ci,
+                            check_out: co,
                             channel: 'walk_in',
                             status: 'blocked',
                             notes: 'Yönetim tarafından satışa kapatıldı (Blokaj)',
                           });
-                          setStatusMsg(`Oda ${rm.room_number} seçili tarihlerde satışa kapatıldı.`);
-                          loadAll();
+                          if (error) { setStatusMsg(`Blokaj hatası: ${error.message}`); return; }
+                          await recordStaffAction('BLOKAJ_KAPAT', `Oda ${rm.room_number}`, `${ci} → ${co}`);
+                          setStatusMsg(`Oda ${rm.room_number} (${ci} → ${co}) satışa kapatıldı.`);
+                          await loadAll();
                         }}
-                        className="px-2.5 py-1 rounded bg-rose-500/20 text-rose-200 font-semibold"
+                        className="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 font-semibold"
                       >
                         🔒 Satışa Kapat
                       </button>
