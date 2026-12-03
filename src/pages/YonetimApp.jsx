@@ -1184,8 +1184,61 @@ export default function YonetimApp() {
                   </div>
                 </div>
               ) : (
-                <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-4 text-emerald-200">
-                  Bu oda bugün ({todayStr}) müsait görünüyor. Sol formdan doğrudan rezervasyon açabilirsiniz.
+                <div className="space-y-4">
+                  <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-3 flex flex-wrap items-center justify-between gap-2 text-emerald-200">
+                    <span>Bu oda bugün ({todayStr}) müsait • ₺{rm?.weekday_price}/gece</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button type="button" onClick={() => updateHkStatus(rm.id, 'clean')} className="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-200 font-semibold">✨ Temiz</button>
+                      <button type="button" onClick={() => updateHkStatus(rm.id, 'dirty')} className="px-2.5 py-1 rounded bg-amber-400/20 text-amber-200 font-semibold">🧹 Temizliğe Al</button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await supabase.from('reservations').insert({
+                            reservation_code: `BLK-${todayStr.replace(/-/g, '')}-R${rm.room_number}`,
+                            room_id: rm.id,
+                            check_in: newRes.check_in,
+                            check_out: newRes.check_out,
+                            channel: 'walk_in',
+                            status: 'blocked',
+                            notes: 'Yönetim tarafından satışa kapatıldı (Blokaj)',
+                          });
+                          setStatusMsg(`Oda ${rm.room_number} seçili tarihlerde satışa kapatıldı.`);
+                          loadAll();
+                        }}
+                        className="px-2.5 py-1 rounded bg-rose-500/20 text-rose-200 font-semibold"
+                      >
+                        🔒 Satışa Kapat
+                      </button>
+                    </div>
+                  </div>
+
+                  <form
+                    onSubmit={async (e) => {
+                      await handleCreateReservation(e);
+                      setSelectedRoomModal(null);
+                    }}
+                    className="rounded-2xl bg-black/40 border border-white/10 p-4 space-y-2.5"
+                  >
+                    <div className="font-bold text-amber-300">⚡ Oda {rm?.room_number} İçin Hızlı Rezervasyon / Giriş Aç</div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input type="date" value={newRes.check_in} onChange={(e) => setNewRes({ ...newRes, check_in: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                      <input type="date" value={newRes.check_out} onChange={(e) => setNewRes({ ...newRes, check_out: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                      <input required placeholder="Misafir Ad Soyad" value={newRes.guest_name} onChange={(e) => setNewRes({ ...newRes, guest_name: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                      <input placeholder="Telefon" value={newRes.phone} onChange={(e) => setNewRes({ ...newRes, phone: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                      <select value={newRes.channel} onChange={(e) => setNewRes({ ...newRes, channel: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
+                        <option value="phone">Rezervasyon Hattı</option><option value="whatsapp">WhatsApp</option><option value="walk_in">Elden / Walk-in</option><option value="airbnb">Airbnb</option><option value="expedia">Expedia</option><option value="booking">Booking.com</option>
+                      </select>
+                      <select value={newRes.payment_collector} onChange={(e) => setNewRes({ ...newRes, payment_collector: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
+                        <option value="hotel_cash">Nakit</option><option value="hotel_pos">POS / Kart</option><option value="hotel_iban">Havale / IBAN</option>
+                      </select>
+                      <input type="number" placeholder="Toplam Tutar (₺)" value={newRes.guest_paid_total} onChange={(e) => setNewRes({ ...newRes, guest_paid_total: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                      <input type="number" placeholder="Alınan Peşinat (₺)" value={newRes.paid_amount} onChange={(e) => setNewRes({ ...newRes, paid_amount: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                    </div>
+                    <input placeholder="Odadaki Diğer Kişiler (virgülle ayırın)" value={newRes.other_guests} onChange={(e) => setNewRes({ ...newRes, other_guests: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                    <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-bold">
+                      Oda {rm?.room_number}'i Doldur &amp; Takvimi Kilitle
+                    </button>
+                  </form>
                 </div>
               )}
 
