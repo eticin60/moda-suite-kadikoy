@@ -19,6 +19,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
+import { scanIdDocument } from '../lib/idScanner';
 
 function parseWhatsAppQuickNote(text, rooms) {
   const roomMatch = text.match(/(?:oda\s*#?|room\s*)(\d{1,2})/i) || text.match(/\b([2-9]|10)\s*(?:nolu|numara|numaralı)/i);
@@ -101,13 +102,37 @@ export default function YonetimApp() {
     female_count: 1,
     other_guests: '',
     guest_paid_total: 4000,
+    currency: 'TRY',
     platform_commission: 0,
     paid_amount: 0,
     payment_collector: 'hotel_cash',
     notes: '',
   });
+  const [newResGuests, setNewResGuests] = useState([
+    { first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', nationality: 'TÜRKİYE', birth_date: '', phone: '', gender: 'belirtilmedi', id_document_path: '' },
+  ]);
+  const readIdImageAsDataUrl = (file, onDone) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 640;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        onDone(canvas.toDataURL('image/jpeg', 0.75));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  };
   const [selectedRoomModal, setSelectedRoomModal] = useState(null);
-  const [extraGuest, setExtraGuest] = useState({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', vehicle_plate: '', gender: 'kadin', age: '', nationality: 'TÜRKİYE', phone: '' });
+  const [extraGuest, setExtraGuest] = useState({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', vehicle_plate: '', gender: 'kadin', age: '', birth_date: '', nationality: 'TÜRKİYE', phone: '', id_document_path: '' });
+  const [scanProgress, setScanProgress] = useState('');
+  const [zoomedIdPhoto, setZoomedIdPhoto] = useState(null);
   const [moveTargetRoom, setMoveTargetRoom] = useState(7);
   const [fxRates, setFxRates] = useState(() => {
     try {
@@ -142,6 +167,19 @@ export default function YonetimApp() {
   const [resFilterStatus, setResFilterStatus] = useState('all');
   const [resFilterRoom, setResFilterRoom] = useState('all');
   const [resFilterChannel, setResFilterChannel] = useState('all');
+  const getDateConflict = (roomId, checkIn, checkOut) => {
+    if (!roomId || !checkIn || !checkOut) return null;
+    if (checkOut <= checkIn) return { reason: 'Çıkış tarihi giriş tarihinden sonra olmalıdır.' };
+    const hit = reservations.find(
+      (r) => r.room_id === Number(roomId) && r.status !== 'cancelled' && r.check_in < checkOut && r.check_out > checkIn
+    );
+    if (!hit) return null;
+    const gName = hit.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || hit.raw_excel_text || hit.notes || hit.reservation_code;
+    return {
+      hit,
+      reason: `${hit.status === 'blocked' ? 'SATIŞA KAPALI (BLOKAJ)' : 'DOLU / REZERVE'}: ${gName} (${hit.check_in} → ${hit.check_out} • ${(hit.channel || 'direct').toUpperCase()}) ile tarih çakışması var!`,
+    };
+  };
 
   const [waRaw, setWaRaw] = useState('');
   const [waPreview, setWaPreview] = useState(null);
@@ -267,6 +305,7 @@ export default function YonetimApp() {
         channel: newRes.channel,
         guest_count: totalPeople,
         guest_paid_total: total,
+        currency: newRes.currency || 'TRY',
         platform_commission: comm,
         net_payout_to_hotel: Math.max(0, total - comm),
         paid_amount: paid,
@@ -281,31 +320,49 @@ export default function YonetimApp() {
       setStatusMsg(`Hata (Tarih çakışması veya yetki): ${error.message}`);
       return;
     }
-    if (data && newRes.guest_name) {
-      const guestRows = [
-        {
-          reservation_id: data.id,
-          is_primary_guest: true,
-          first_name: newRes.guest_name.split(' ')[0],
-          last_name: newRes.guest_name.split(' ').slice(1).join(' ') || null,
-          full_name: newRes.guest_name,
-          phone: newRes.phone || null,
-        },
-        ...String(newRes.other_guests || '')
-          .split(',')
-          .map((n) => n.trim())
-          .filter(Boolean)
-          .map((fullName) => ({
+    const structuredGuests = newResGuests.filter((g) => (g.first_name || g.last_name || '').trim());
+    if (data && (structuredGuests.length > 0 || newRes.guest_name)) {
+      const guestRows = structuredGuests.length > 0
+        ? structuredGuests.map((g, idx) => ({
             reservation_id: data.id,
-            is_primary_guest: false,
-            first_name: fullName.split(' ')[0],
-            last_name: fullName.split(' ').slice(1).join(' ') || null,
-            full_name: fullName,
-          })),
-      ];
+            is_primary_guest: idx === 0,
+            first_name: g.first_name.trim() || newRes.guest_name.split(' ')[0] || 'Misafir',
+            last_name: g.last_name.trim() || null,
+            full_name: `${g.first_name} ${g.last_name}`.trim(),
+            id_type: g.id_type || 'TC_KIMLIK',
+            id_number: g.id_number?.trim() || null,
+            nationality: g.nationality?.trim().toUpperCase() || 'TÜRKİYE',
+            birth_date: g.birth_date || null,
+            phone: g.phone?.trim() || newRes.phone || null,
+            gender: g.gender || 'belirtilmedi',
+            id_document_path: g.id_document_path || null,
+          }))
+        : [
+            {
+              reservation_id: data.id,
+              is_primary_guest: true,
+              first_name: newRes.guest_name.split(' ')[0],
+              last_name: newRes.guest_name.split(' ').slice(1).join(' ') || null,
+              full_name: newRes.guest_name,
+              phone: newRes.phone || null,
+            },
+            ...String(newRes.other_guests || '')
+              .split(',')
+              .map((n) => n.trim())
+              .filter(Boolean)
+              .map((fullName) => ({
+                reservation_id: data.id,
+                is_primary_guest: false,
+                first_name: fullName.split(' ')[0],
+                last_name: fullName.split(' ').slice(1).join(' ') || null,
+                full_name: fullName,
+              })),
+          ];
       await supabase.from('reservation_guests').insert(guestRows);
     }
     setStatusMsg(`Rezervasyon kaydedildi: ${code}`);
+    setShowNewBookingForm(false);
+    setNewResGuests([{ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', nationality: 'TÜRKİYE', birth_date: '', phone: '', gender: 'belirtilmedi', id_document_path: '' }]);
     await recordStaffAction('REZERVASYON_OLUSTUR', code, `Oda ${newRes.room_id} • ${newRes.guest_name}`);
     loadAll();
   };
@@ -769,16 +826,19 @@ export default function YonetimApp() {
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
                   {[
                     { id: 'all', label: `Tümü (${rooms.length})` },
-                    { id: 'occupied', label: '🟢 Dolu' },
-                    { id: 'vacant', label: '⚪ Boş & Temiz' },
+                    { id: 'occupied', label: `🟢 Dolu (${occupiedToday})` },
+                    { id: 'vacant', label: `⚪ Boş & Temiz (${vacantCleanCount})` },
+                    { id: 'today_in', label: `🛎️ Bugün Girecekler (${todayInCount})` },
+                    { id: 'today_out', label: `🚪 Bugün Çıkacaklar (${todayOutCount})` },
                     { id: 'today', label: '🔔 Giriş/Çıkış' },
-                    { id: 'cleaning', label: '🧹 Temizlikte' },
+                    { id: 'cleaning', label: `🧹 Temizlikte (${dirtyCount})` },
+                    { id: 'unpaid', label: '💳 Kalan Ödemeli' },
                   ].map((f) => (
                     <button
                       key={f.id}
                       type="button"
                       onClick={() => setRoomFilter(f.id)}
-                      className={`px-2.5 py-1.5 rounded-lg font-semibold ${roomFilter === f.id ? 'bg-emerald-500 text-black font-bold' : 'bg-white/5 text-gray-300 border border-white/10'}`}
+                      className={`px-2.5 py-1.5 rounded-lg font-semibold transition ${roomFilter === f.id ? 'bg-emerald-500 text-black font-bold shadow' : 'bg-white/5 hover:bg-white/10 text-gray-300 border border-white/10'}`}
                     >
                       {f.label}
                     </button>
@@ -792,30 +852,35 @@ export default function YonetimApp() {
                   </button>
                 </div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 text-xs">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 text-xs">
                 {rooms
                   .filter((rm) => {
                     const activeRes = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
                     if (roomFilter === 'occupied') return Boolean(activeRes);
                     if (roomFilter === 'vacant') return !activeRes && rm.housekeeping_status === 'clean';
+                    if (roomFilter === 'today_in') return reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in === todayStr);
+                    if (roomFilter === 'today_out') return reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_out === todayStr);
                     if (roomFilter === 'today') return reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && (r.check_in === todayStr || r.check_out === todayStr));
                     if (roomFilter === 'cleaning') return rm.housekeeping_status === 'dirty';
+                    if (roomFilter === 'unpaid') return Boolean(activeRes && Number(activeRes.remaining_balance || 0) > 0);
                     return true;
                   })
                   .map((rm) => {
                   const activeRes = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
-                  const primaryGuest = activeRes?.reservation_guests?.find((g) => g.is_primary_guest) || activeRes?.reservation_guests?.[0];
-                  const guestNames = activeRes?.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(', ');
+                  const resGuests = activeRes?.reservation_guests || [];
+                  const primaryGuest = resGuests.find((g) => g.is_primary_guest) || resGuests[0];
+                  const guestNames = resGuests.map((g) => g.full_name).filter(Boolean).join(' & ');
                   const nat = (primaryGuest?.nationality || 'TR').toUpperCase();
-                  const flag = nat === 'TR' ? '🇹🇷' : nat === 'RU' ? '🇷🇺' : nat === 'DE' ? '🇩🇪' : nat === 'US' ? '🇺🇸' : nat === 'GB' ? '🇬🇧' : nat === 'FR' ? '🇫🇷' : nat === 'SA' ? '🇸🇦' : '🌍';
+                  const flag = nat.includes('TR') || nat.includes('TÜRK') ? '🇹🇷' : nat.includes('RU') ? '🇷🇺' : nat.includes('DE') || nat.includes('ALM') ? '🇩🇪' : nat.includes('US') || nat.includes('ABD') ? '🇺🇸' : nat.includes('GB') || nat.includes('İNG') ? '🇬🇧' : nat.includes('FR') ? '🇫🇷' : nat.includes('SA') ? '🇸🇦' : '🌍';
+                  const maleCnt = resGuests.filter((g) => g.gender === 'erkek').length;
+                  const femaleCnt = resGuests.filter((g) => g.gender === 'kadin').length;
                   const statusBadge = !activeRes
                     ? rm.housekeeping_status === 'dirty'
-                      ? '🧹 Temizlik'
+                      ? '🧹 Temizlik Bekliyor'
                       : '🟢 Müsait'
                     : activeRes.status === 'checked_in'
                     ? '🔴 İçeride'
-                    : '🔔 Giriş';
-                  const suiteSub = rm.name.includes('—') ? rm.name.split('—')[1].trim() : rm.name;
+                    : '🔔 Giriş Bekliyor';
                   const channelLabel =
                     activeRes?.channel === 'phone'
                       ? 'Tel/Rez'
@@ -828,6 +893,9 @@ export default function YonetimApp() {
                       : activeRes?.channel === 'booking'
                       ? 'Booking'
                       : activeRes?.channel || 'Direkt';
+                  const rawTxt = (activeRes?.raw_excel_text || activeRes?.notes || '').trim();
+                  const timeMatch = rawTxt.match(/\b(\d{1,2}[.:]\d{2})\b/);
+                  const inTime = timeMatch ? timeMatch[1].replace('.', ':') : '13:00';
                   return (
                     <button
                       key={rm.id}
@@ -836,46 +904,79 @@ export default function YonetimApp() {
                         setNewRes({ ...newRes, room_id: rm.id, guest_paid_total: rm.weekday_price });
                         setSelectedRoomModal(rm.id);
                       }}
-                      className={`rounded-2xl overflow-hidden p-3.5 text-left border shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between min-h-[188px] relative ${
+                      className={`rounded-3xl overflow-hidden p-5 text-left border shadow-xl shadow-black/40 transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between min-h-[255px] relative ${
                         activeRes ? 'bg-gradient-to-br from-[#1d1714]/95 to-[#0c1310]/95 border-amber-400/40 hover:border-amber-300' : 'bg-gradient-to-br from-[#10221a]/95 to-[#0b130f]/95 border-emerald-400/35 hover:border-emerald-300'
                       }`}
                     >
-                      <div className={`absolute top-0 left-0 right-0 h-1 ${activeRes ? 'bg-gradient-to-r from-amber-400 to-rose-400' : 'bg-gradient-to-r from-emerald-400 to-teal-400'}`} />
+                      <div className={`absolute top-0 left-0 right-0 h-1.5 ${activeRes ? 'bg-gradient-to-r from-amber-400 to-rose-400' : 'bg-gradient-to-r from-emerald-400 to-teal-400'}`} />
                       <div className="space-y-1.5">
-                        <div className="flex justify-between items-center gap-1">
-                          <span className="font-serif font-bold text-white text-base">Oda {rm.room_number}</span>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${activeRes ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'}`}>
+                        <div className="flex justify-between items-start gap-2">
+                          <div>
+                            <div className="font-serif font-bold text-white text-base sm:text-lg leading-snug">{rm.name || `Oda ${rm.room_number}`}</div>
+                            <div className="text-[11px] text-gray-300">Kapasite: {rm.capacity} Kişi • <strong className="text-amber-300">₺{Number(rm.weekday_price).toLocaleString('tr-TR')}/gece</strong></div>
+                          </div>
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${activeRes ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'}`}>
                             {statusBadge}
                           </span>
                         </div>
-                        <div className="text-[11px] text-gray-300 truncate">{suiteSub} • <strong className="text-white">₺{Number(rm.weekday_price).toLocaleString('tr-TR')}/g</strong></div>
                       </div>
+
                       {activeRes ? (
-                        <div className="space-y-1.5 pt-2 border-t border-white/10">
-                          <div className="font-bold text-white text-xs truncate">
-                            {guestNames || activeRes.raw_excel_text || activeRes.notes} {flag}
+                        <div className="space-y-2.5 pt-2.5 border-t border-white/10">
+                          {/* Mini Müşteri Kimlik Fotoları + İsimler */}
+                          <div className="flex items-center gap-2.5">
+                            <div className="flex -space-x-2 shrink-0">
+                              {(resGuests.length > 0 ? resGuests.slice(0, 3) : [{ id: 'g0', full_name: guestNames || 'M' }]).map((g, gi) =>
+                                g.id_document_path ? (
+                                  <img key={g.id || gi} src={g.id_document_path} alt={g.full_name} className="w-10 h-10 rounded-xl object-cover border-2 border-emerald-400/60 shadow" />
+                                ) : (
+                                  <div key={g.id || gi} className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500/30 to-emerald-600/30 border border-amber-400/40 flex items-center justify-center text-[11px] font-bold text-white">
+                                    {(g.full_name || 'M').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()}
+                                  </div>
+                                )
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="font-bold text-white text-sm truncate">{guestNames || rawTxt || activeRes.reservation_code} {flag}</div>
+                              <div className="text-[11px] text-emerald-300 flex flex-wrap gap-x-2">
+                                <span>👥 {activeRes.guest_count || resGuests.length || 1} Kişi</span>
+                                {(maleCnt > 0 || femaleCnt > 0) && <span>(👨 {maleCnt} Erkek • 👩 {femaleCnt} Kadın)</span>}
+                              </div>
+                            </div>
                           </div>
-                          <div className="flex items-center justify-between text-[10px] gap-1">
-                            <span className="px-1.5 py-0.5 rounded bg-white/10 text-amber-200 font-semibold truncate">{channelLabel}</span>
-                            <span className="text-emerald-300 whitespace-nowrap">Bahçe: ₺{Number(activeRes.folio_extras_total || 0).toLocaleString('tr-TR')}</span>
+
+                          {/* Giriş / Çıkış & Kanal */}
+                          <div className="rounded-xl bg-black/40 border border-white/5 px-2.5 py-2 space-y-1 text-[11px]">
+                            <div className="flex justify-between items-center text-amber-200 font-semibold">
+                              <span>📥 Giriş: {activeRes.check_in} ({inTime})</span>
+                              <span>📤 Çıkış: {activeRes.check_out} (11:00)</span>
+                            </div>
+                            <div className="flex justify-between items-center text-gray-300">
+                              <span className="px-2 py-0.5 rounded bg-white/10 text-amber-200 font-semibold">{channelLabel}</span>
+                              <span className="text-emerald-300">Bahçe: ₺{Number(activeRes.folio_extras_total || 0).toLocaleString('tr-TR')}</span>
+                              <span>Kalan: <strong className={Number(activeRes.remaining_balance || 0) > 0 ? 'text-rose-300' : 'text-emerald-300'}>{currencySymbol(activeRes.currency)}{Number(activeRes.remaining_balance || 0).toLocaleString('tr-TR')}</strong></span>
+                            </div>
                           </div>
-                          <div className="flex justify-between text-[10px] text-gray-300">
-                            <span>{activeRes.guest_count} Kişi • {activeRes.check_out.slice(5)} Çıkış</span>
-                            <span>Kalan: <strong className="text-rose-300">{currencySymbol(activeRes.currency)}{Number(activeRes.remaining_balance || 0).toLocaleString('tr-TR')}</strong></span>
-                          </div>
+
+                          {rawTxt && rawTxt !== guestNames && (
+                            <div className="text-[10px] text-gray-300 truncate bg-white/[0.03] rounded-lg px-2 py-1" title={rawTxt}>📝 {rawTxt}</div>
+                          )}
                         </div>
                       ) : (
-                        <div className="space-y-1.5 pt-2 border-t border-white/10 text-[11px]">
-                          <div className="font-semibold text-emerald-300">Müsait Suit • Hazır</div>
-                          <div className="flex justify-between text-[10px] text-gray-300">
-                            <span>Kapasite: {rm.capacity} Kişi</span>
-                            <span>Bahçe: ₺0</span>
+                        <div className="space-y-2 pt-3 border-t border-white/10">
+                          <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/20 p-3 flex items-center justify-between">
+                            <div>
+                              <div className="font-bold text-emerald-300 text-sm">Müsait Suit • Hemen Girişe Hazır</div>
+                              <div className="text-[11px] text-gray-300 mt-0.5">Walk-in / WhatsApp / OTA için anında açılabilir</div>
+                            </div>
+                            <span className="text-emerald-300 font-bold text-xs">Bahçe: ₺0</span>
                           </div>
                         </div>
                       )}
-                      <div className="text-[10px] text-amber-300 pt-2 border-t border-white/10 flex justify-between items-center">
-                        <span>{rm.housekeeping_status === 'clean' ? 'Temiz ✓' : rm.housekeeping_status === 'dirty' ? 'Kirli 🧹' : 'Bakım 🔧'}</span>
-                        <span className="underline font-semibold">Detay Box →</span>
+
+                      <div className="text-[11px] text-amber-300 pt-2.5 border-t border-white/10 flex justify-between items-center">
+                        <span>{rm.housekeeping_status === 'clean' ? '✨ Temiz & Hazır' : rm.housekeeping_status === 'dirty' ? '🧹 Temizlik Bekliyor' : '🔧 Bakımda'}</span>
+                        <span className="underline font-semibold">Detay &amp; Kimlik Box →</span>
                       </div>
                     </button>
                   );
@@ -990,44 +1091,8 @@ export default function YonetimApp() {
               </table>
             </div>
 
-            {/* Yeni Rezervasyon (Mobilde açılır/kapanır) + Rezervasyon Listesi */}
+            {/* Rezervasyon Listesi */}
             <div className="grid lg:grid-cols-12 gap-6">
-              {showNewBookingForm && (
-              <form onSubmit={handleCreateReservation} className="lg:col-span-4 rounded-3xl bg-[#101915]/85 border border-amber-400/35 p-5 space-y-3 text-xs h-fit">
-                <h2 className="font-serif text-lg font-bold text-white flex items-center gap-2"><Plus className="w-4 h-4 text-amber-400" /> Yeni Rezervasyon (Çakışma Kilitli)</h2>
-                <select value={newRes.room_id} onChange={(e) => setNewRes({ ...newRes, room_id: Number(e.target.value) })} className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
-                  {rooms.map((r) => <option key={r.id} value={r.id}>{r.name} (₺{r.weekday_price})</option>)}
-                </select>
-                <div className="grid grid-cols-2 gap-2">
-                  <input type="date" value={newRes.check_in} onChange={(e) => setNewRes({ ...newRes, check_in: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
-                  <input type="date" value={newRes.check_out} onChange={(e) => setNewRes({ ...newRes, check_out: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
-                </div>
-                <input placeholder="Misafir Ad Soyad" value={newRes.guest_name} onChange={(e) => setNewRes({ ...newRes, guest_name: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
-                <div className="grid grid-cols-2 gap-2">
-                  <input placeholder="Telefon" value={newRes.phone} onChange={(e) => setNewRes({ ...newRes, phone: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
-                  <select value={newRes.channel} onChange={(e) => setNewRes({ ...newRes, channel: e.target.value })} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
-                    <option value="phone">Rezervasyon Hattı</option><option value="whatsapp">WhatsApp</option><option value="direct">Direkt / Web</option><option value="airbnb">Airbnb</option><option value="expedia">Expedia</option><option value="booking">Booking.com</option><option value="walk_in">Elden / Walk-in</option>
-                  </select>
-                </div>
-                <div className="grid grid-cols-5 gap-1.5 text-[11px]">
-                  <label className="space-y-0.5"><span className="text-gray-400">Yetişkin</span><input type="number" min="0" value={newRes.adults} onChange={(e) => setNewRes({ ...newRes, adults: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" /></label>
-                  <label className="space-y-0.5"><span className="text-gray-400">Çocuk</span><input type="number" min="0" value={newRes.children} onChange={(e) => setNewRes({ ...newRes, children: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" /></label>
-                  <label className="space-y-0.5"><span className="text-gray-400">Bebek</span><input type="number" min="0" value={newRes.infants} onChange={(e) => setNewRes({ ...newRes, infants: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" /></label>
-                  <label className="space-y-0.5"><span className="text-gray-400">Erkek</span><input type="number" min="0" value={newRes.male_count} onChange={(e) => setNewRes({ ...newRes, male_count: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" /></label>
-                  <label className="space-y-0.5"><span className="text-gray-400">Kadın</span><input type="number" min="0" value={newRes.female_count} onChange={(e) => setNewRes({ ...newRes, female_count: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" /></label>
-                </div>
-                <input placeholder="Odadaki Diğer Kişiler (virgülle ayırın)" value={newRes.other_guests} onChange={(e) => setNewRes({ ...newRes, other_guests: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
-                <input placeholder="Özel Not (örn: günlük 4000 TL, erken giriş)" value={newRes.notes} onChange={(e) => setNewRes({ ...newRes, notes: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
-                <div className="grid grid-cols-2 gap-2">
-                  <input type="number" placeholder="Toplam Tutar" value={newRes.guest_paid_total} onChange={(e) => setNewRes({ ...newRes, guest_paid_total: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
-                  <input type="number" placeholder="Alınan Peşinat" value={newRes.paid_amount} onChange={(e) => setNewRes({ ...newRes, paid_amount: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
-                </div>
-                <select value={newRes.payment_collector} onChange={(e) => setNewRes({ ...newRes, payment_collector: e.target.value })} className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
-                  <option value="hotel_cash">Nakit (Otel)</option><option value="hotel_pos">Kart / POS (Otel)</option><option value="hotel_iban">Havale / IBAN</option><option value="airbnb_payout">Airbnb Ödemesi</option><option value="expedia_payout">Expedia Ödemesi</option>
-                </select>
-                <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-bold">Kaydet &amp; Takvimi Kilitle</button>
-              </form>
-              )}
 
               {(() => {
                 const filteredReservations = reservations.filter((r) => {
@@ -2041,15 +2106,15 @@ export default function YonetimApp() {
                     </div>
                   </div>
 
-                  {/* Odadaki Tüm Kişiler (Tam KBS Kimlikleri: TC, Pasaport, ID, Plaka, Doğum, Tel Düzenleme) */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="font-bold text-white">🪪 Odadaki Kişiler &amp; Tam KBS Kimlikleri ({activeRes.reservation_guests?.length || 0} / {activeRes.guest_count} Kişi)</div>
-                      <span className="text-[10px] text-emerald-300">TC / Pasaport / ID düzenlemek için ✏️ tıklayın</span>
+                  {/* Odadaki Tüm Kişiler (Kişi Boxları + Kimlik Fotoğrafı & Kamera OCR Tarama) */}
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="font-bold text-white">🪪 Odadaki Kişi Boxları &amp; Kimlik Fotoğrafları ({activeRes.reservation_guests?.length || 0} / {activeRes.guest_count} Kişi)</div>
+                      {scanProgress && <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-bold animate-pulse">{scanProgress}</span>}
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="grid sm:grid-cols-2 gap-3">
                       {(activeRes.reservation_guests || []).map((g) => (
-                        <div key={g.id} className="rounded-xl bg-black/45 border border-white/10 p-2.5 space-y-2">
+                        <div key={g.id} className="rounded-2xl bg-black/50 border border-white/10 p-3 space-y-2.5">
                           {editingGuestId === g.id ? (
                             <form
                               onSubmit={async (e) => {
@@ -2066,76 +2131,166 @@ export default function YonetimApp() {
                                   phone: editGuestDraft.phone.trim() || null,
                                   gender: editGuestDraft.gender,
                                   age: editGuestDraft.age ? Number(editGuestDraft.age) : null,
+                                  birth_date: editGuestDraft.birth_date || null,
+                                  id_document_path: editGuestDraft.id_document_path || g.id_document_path || null,
                                 }).eq('id', g.id);
                                 await recordStaffAction('KBS_KISI_GUNCELLE', activeRes.reservation_code, `${fullName} (${editGuestDraft.id_number || '—'})`);
                                 setEditingGuestId(null);
                                 setStatusMsg('Misafir kimlik bilgileri güncellendi.');
                                 loadAll();
                               }}
-                              className="grid grid-cols-2 sm:grid-cols-4 gap-1.5"
+                              className="space-y-1.5"
                             >
-                              <input required placeholder="Adı" value={editGuestDraft.first_name} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, first_name: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
-                              <input placeholder="Soyadı" value={editGuestDraft.last_name} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, last_name: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
-                              <select value={editGuestDraft.id_type} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, id_type: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white">
-                                <option value="TC_KIMLIK">T.C. Kimlik</option><option value="PASAPORT">Pasaport / ID</option>
-                              </select>
-                              <input placeholder="TC / Pasaport / ID No" value={editGuestDraft.id_number} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, id_number: e.target.value })} className="rounded-lg bg-black/60 border border-amber-400/35 px-2 py-1 text-white font-mono" />
-                              <input placeholder="Uyruk" value={editGuestDraft.nationality} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, nationality: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
-                              <input placeholder="Telefon" value={editGuestDraft.phone} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, phone: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
-                              <input placeholder="Araç Plaka" value={editGuestDraft.vehicle_plate} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, vehicle_plate: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
-                              <div className="flex gap-1">
-                                <button type="submit" className="flex-1 rounded-lg bg-emerald-500 text-black font-bold py-1">Kaydet</button>
-                                <button type="button" onClick={() => setEditingGuestId(null)} className="px-2 rounded-lg bg-white/10 text-white">İptal</button>
+                              <div className="flex items-center justify-between">
+                                <span className="font-bold text-amber-300">Kişi Düzenle</span>
+                                <label className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-bold cursor-pointer flex items-center gap-1">
+                                  <Camera className="w-3.5 h-3.5" /> Kimlik Tara
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    capture="environment"
+                                    className="hidden"
+                                    onChange={async (ev) => {
+                                      const file = ev.target.files?.[0];
+                                      if (!file) return;
+                                      try {
+                                        const res = await scanIdDocument(file, setScanProgress);
+                                        setScanProgress('');
+                                        setEditGuestDraft((prev) => ({
+                                          ...prev,
+                                          first_name: res.first_name || prev.first_name,
+                                          last_name: res.last_name || prev.last_name,
+                                          id_type: res.id_type || prev.id_type,
+                                          id_number: res.id_number || prev.id_number,
+                                          birth_date: res.birth_date || prev.birth_date,
+                                          gender: res.gender !== 'belirtilmedi' ? res.gender : prev.gender,
+                                          nationality: res.nationality || prev.nationality,
+                                          id_document_path: res.id_document_path || prev.id_document_path,
+                                        }));
+                                      } catch { setScanProgress(''); }
+                                    }}
+                                  />
+                                </label>
+                              </div>
+                              <div className="grid grid-cols-2 gap-1.5">
+                                <input required placeholder="Adı" value={editGuestDraft.first_name} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, first_name: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
+                                <input placeholder="Soyadı" value={editGuestDraft.last_name} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, last_name: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
+                                <select value={editGuestDraft.id_type} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, id_type: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white">
+                                  <option value="TC_KIMLIK">T.C. Kimlik</option><option value="PASAPORT">Pasaport / ID</option><option value="EHLIYET">Ehliyet</option>
+                                </select>
+                                <input placeholder="TC / Pasaport No" value={editGuestDraft.id_number} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, id_number: e.target.value })} className="rounded-lg bg-black/60 border border-amber-400/35 px-2 py-1 text-white font-mono" />
+                                <input type="date" value={editGuestDraft.birth_date || ''} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, birth_date: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
+                                <select value={editGuestDraft.gender} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, gender: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white">
+                                  <option value="kadin">Kadın</option><option value="erkek">Erkek</option><option value="belirtilmedi">Belirtilmedi</option>
+                                </select>
+                                <input placeholder="Uyruk" value={editGuestDraft.nationality} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, nationality: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
+                                <input placeholder="Telefon" value={editGuestDraft.phone} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, phone: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
+                              </div>
+                              <div className="flex gap-1.5">
+                                <button type="submit" className="flex-1 rounded-lg bg-emerald-500 text-black font-bold py-1.5">Kaydet</button>
+                                <button type="button" onClick={() => setEditingGuestId(null)} className="px-3 rounded-lg bg-white/10 text-white">İptal</button>
                               </div>
                             </form>
                           ) : (
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div>
-                                <span className="font-semibold text-white">{g.full_name} {g.is_primary_guest ? '★' : ''}</span>
-                                <div className="text-[11px] text-emerald-300 font-mono">
-                                  {g.id_type === 'TC_KIMLIK' ? 'T.C. Kimlik' : 'Pasaport / ID'}: <strong className={g.id_number ? 'text-emerald-200' : 'text-rose-300'}>{g.id_number || 'Girilmedi'}</strong>
-                                  {g.vehicle_plate ? ` • Plaka: ${g.vehicle_plate}` : ''}
+                            <>
+                              {/* Kimlik Fotoğrafı veya Otomatik Dijital Kimlik Kartı */}
+                              {g.id_document_path ? (
+                                <div className="relative group">
+                                  <img
+                                    src={g.id_document_path}
+                                    alt={g.full_name}
+                                    onClick={() => setZoomedIdPhoto(g.id_document_path)}
+                                    className="w-full h-28 object-cover rounded-xl border border-emerald-400/40 cursor-zoom-in"
+                                  />
+                                  <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded bg-black/75 text-[10px] text-emerald-300 font-semibold">🔍 Büyüt</span>
+                                </div>
+                              ) : (
+                                <div className="rounded-xl bg-gradient-to-br from-[#192822] to-[#0d1512] border border-amber-400/25 p-2.5 flex items-center justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <div className="text-[9px] uppercase tracking-widest text-amber-300 font-bold">MODA SUITES KBS KİMLİK</div>
+                                    <div className="font-bold text-white truncate">{g.full_name}</div>
+                                    <div className="text-[10px] font-mono text-emerald-300">{g.id_type}: {g.id_number || 'Bekleniyor'}</div>
+                                  </div>
+                                  <label className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold cursor-pointer shrink-0 flex items-center gap-1">
+                                    <Camera className="w-3.5 h-3.5" /> Tara
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      capture="environment"
+                                      className="hidden"
+                                      onChange={async (ev) => {
+                                        const file = ev.target.files?.[0];
+                                        if (!file) return;
+                                        try {
+                                          const res = await scanIdDocument(file, setScanProgress);
+                                          setScanProgress('');
+                                          await supabase.from('reservation_guests').update({
+                                            id_document_path: res.id_document_path,
+                                            id_number: res.id_number || g.id_number,
+                                            id_type: res.id_type || g.id_type,
+                                            birth_date: res.birth_date || g.birth_date,
+                                            gender: res.gender !== 'belirtilmedi' ? res.gender : g.gender,
+                                            nationality: res.nationality || g.nationality,
+                                          }).eq('id', g.id);
+                                          setStatusMsg(`${g.full_name} kimliği tarandı & fotoğrafı kaydedildi.`);
+                                          loadAll();
+                                        } catch { setScanProgress(''); }
+                                      }}
+                                    />
+                                  </label>
+                                </div>
+                              )}
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <div className="font-bold text-white truncate">{g.full_name} {g.is_primary_guest ? '★' : ''}</div>
+                                  <div className="text-[10px] text-gray-300">
+                                    {g.gender === 'erkek' ? '👨 Erkek' : g.gender === 'kadin' ? '👩 Kadın' : '👤 Misafir'} • {g.nationality} {g.birth_date ? `• 🎂 ${g.birth_date}` : g.age ? `• ${g.age} yaş` : ''}
+                                  </div>
+                                  <div className="text-[10px] text-gray-400">📞 {g.phone || '—'} {g.vehicle_plate ? `• 🚗 ${g.vehicle_plate}` : ''}</div>
+                                </div>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingGuestId(g.id);
+                                      setEditGuestDraft({
+                                        first_name: g.first_name || (g.full_name || '').split(' ')[0] || '',
+                                        last_name: g.last_name || (g.full_name || '').split(' ').slice(1).join(' ') || '',
+                                        id_type: g.id_type || 'TC_KIMLIK',
+                                        id_number: g.id_number || '',
+                                        nationality: g.nationality || 'TÜRKİYE',
+                                        vehicle_plate: g.vehicle_plate || '',
+                                        phone: g.phone || '',
+                                        gender: g.gender || 'kadin',
+                                        age: g.age || '',
+                                        birth_date: g.birth_date || '',
+                                        id_document_path: g.id_document_path || '',
+                                      });
+                                    }}
+                                    className="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-amber-300 font-semibold"
+                                  >
+                                    ✏️
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      await supabase.from('reservation_guests').delete().eq('id', g.id);
+                                      setStatusMsg(`${g.full_name} odadan çıkarıldı.`);
+                                      loadAll();
+                                    }}
+                                    className="px-2 py-1 rounded bg-rose-500/15 hover:bg-rose-500/30 text-rose-300"
+                                  >
+                                    🗑️
+                                  </button>
                                 </div>
                               </div>
-                              <div className="flex items-center gap-2">
-                                <span className="text-gray-300">{g.gender} • {g.age ? `${g.age} yaş` : 'Yetişkin'} • {g.nationality} • {g.phone || '—'}</span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingGuestId(g.id);
-                                    setEditGuestDraft({
-                                      first_name: g.first_name || (g.full_name || '').split(' ')[0] || '',
-                                      last_name: g.last_name || (g.full_name || '').split(' ').slice(1).join(' ') || '',
-                                      id_type: g.id_type || 'TC_KIMLIK',
-                                      id_number: g.id_number || '',
-                                      nationality: g.nationality || 'TÜRKİYE',
-                                      vehicle_plate: g.vehicle_plate || '',
-                                      phone: g.phone || '',
-                                      gender: g.gender || 'kadin',
-                                      age: g.age || '',
-                                    });
-                                  }}
-                                  className="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-amber-300 font-semibold"
-                                >
-                                  ✏️ Düzenle
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={async () => {
-                                    await supabase.from('reservation_guests').delete().eq('id', g.id);
-                                    setStatusMsg(`${g.full_name} odadan çıkarıldı.`);
-                                    loadAll();
-                                  }}
-                                  className="px-2 py-1 rounded bg-rose-500/15 hover:bg-rose-500/30 text-rose-300"
-                                >
-                                  🗑️
-                                </button>
-                              </div>
-                            </div>
+                            </>
                           )}
                         </div>
                       ))}
                     </div>
+
+                    {/* + Yeni KBS Kişisi Ekle (Kamera OCR Tarama Destekli) */}
                     <form
                       onSubmit={async (e) => {
                         e.preventDefault();
@@ -2153,30 +2308,65 @@ export default function YonetimApp() {
                           arrival_at: new Date().toISOString(),
                           gender: extraGuest.gender,
                           age: extraGuest.age ? Number(extraGuest.age) : null,
+                          birth_date: extraGuest.birth_date || null,
                           nationality: extraGuest.nationality.trim().toUpperCase() || 'TÜRKİYE',
                           phone: extraGuest.phone.trim() || null,
+                          id_document_path: extraGuest.id_document_path || null,
                         });
                         await recordStaffAction('KBS_KISI_EKLE', activeRes.reservation_code, `${fullName} (${extraGuest.id_number || 'Kimliksiz'})`);
-                        setExtraGuest({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', vehicle_plate: '', gender: 'kadin', age: '', nationality: 'TÜRKİYE', phone: '' });
+                        setExtraGuest({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', vehicle_plate: '', gender: 'kadin', age: '', birth_date: '', nationality: 'TÜRKİYE', phone: '', id_document_path: '' });
                         setStatusMsg('Misafir KBS bilgileriyle odaya eklendi.');
                         loadAll();
                       }}
-                      className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 pt-1"
+                      className="rounded-2xl bg-black/35 border border-emerald-400/20 p-3 space-y-2"
                     >
-                      <input required placeholder="Adı" value={extraGuest.first_name} onChange={(e) => setExtraGuest({ ...extraGuest, first_name: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                      <input required placeholder="Soyadı" value={extraGuest.last_name} onChange={(e) => setExtraGuest({ ...extraGuest, last_name: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                      <select value={extraGuest.id_type} onChange={(e) => setExtraGuest({ ...extraGuest, id_type: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
-                        <option value="TC_KIMLIK">T.C. Kimlik</option><option value="PASAPORT">Pasaport / ID</option>
-                      </select>
-                      <input required placeholder="T.C. / Pasaport / ID No" value={extraGuest.id_number} onChange={(e) => setExtraGuest({ ...extraGuest, id_number: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                      <input placeholder="Uyruk (TÜRKİYE...)" value={extraGuest.nationality} onChange={(e) => setExtraGuest({ ...extraGuest, nationality: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                      <input placeholder="Telefon" value={extraGuest.phone} onChange={(e) => setExtraGuest({ ...extraGuest, phone: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                      <input placeholder="Araç Plaka (Ops.)" value={extraGuest.vehicle_plate} onChange={(e) => setExtraGuest({ ...extraGuest, vehicle_plate: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                      <input type="number" placeholder="Yaş" value={extraGuest.age} onChange={(e) => setExtraGuest({ ...extraGuest, age: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                      <select value={extraGuest.gender} onChange={(e) => setExtraGuest({ ...extraGuest, gender: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
-                        <option value="kadin">Kadın / Kız</option><option value="erkek">Erkek</option><option value="belirtilmedi">Diğer</option>
-                      </select>
-                      <button type="submit" className="rounded-lg bg-emerald-500 text-black font-bold py-1.5">+ KBS Kişi Ekle</button>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold text-emerald-300">+ Yeni Misafir / KBS Kişi Box Ekle</span>
+                        <label className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold cursor-pointer flex items-center gap-1.5">
+                          <Camera className="w-3.5 h-3.5" /> 📷 Kimlik / Pasaport Tara (Oto-Doldur)
+                          <input
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            className="hidden"
+                            onChange={async (ev) => {
+                              const file = ev.target.files?.[0];
+                              if (!file) return;
+                              try {
+                                const res = await scanIdDocument(file, setScanProgress);
+                                setScanProgress('');
+                                setExtraGuest((prev) => ({
+                                  ...prev,
+                                  first_name: res.first_name || prev.first_name,
+                                  last_name: res.last_name || prev.last_name,
+                                  id_type: res.id_type || prev.id_type,
+                                  id_number: res.id_number || prev.id_number,
+                                  birth_date: res.birth_date || prev.birth_date,
+                                  gender: res.gender !== 'belirtilmedi' ? res.gender : prev.gender,
+                                  nationality: res.nationality || prev.nationality,
+                                  id_document_path: res.id_document_path || prev.id_document_path,
+                                }));
+                              } catch { setScanProgress(''); }
+                            }}
+                          />
+                        </label>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                        <input required placeholder="Adı" value={extraGuest.first_name} onChange={(e) => setExtraGuest({ ...extraGuest, first_name: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input required placeholder="Soyadı" value={extraGuest.last_name} onChange={(e) => setExtraGuest({ ...extraGuest, last_name: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <select value={extraGuest.id_type} onChange={(e) => setExtraGuest({ ...extraGuest, id_type: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
+                          <option value="TC_KIMLIK">T.C. Kimlik</option><option value="PASAPORT">Pasaport / ID</option><option value="EHLIYET">Ehliyet</option>
+                        </select>
+                        <input required placeholder="T.C. / Pasaport / ID No" value={extraGuest.id_number} onChange={(e) => setExtraGuest({ ...extraGuest, id_number: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white font-mono" />
+                        <input type="date" value={extraGuest.birth_date || ''} onChange={(e) => setExtraGuest({ ...extraGuest, birth_date: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input placeholder="Uyruk (TÜRKİYE...)" value={extraGuest.nationality} onChange={(e) => setExtraGuest({ ...extraGuest, nationality: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input placeholder="Telefon" value={extraGuest.phone} onChange={(e) => setExtraGuest({ ...extraGuest, phone: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input placeholder="Araç Plaka (Ops.)" value={extraGuest.vehicle_plate} onChange={(e) => setExtraGuest({ ...extraGuest, vehicle_plate: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <select value={extraGuest.gender} onChange={(e) => setExtraGuest({ ...extraGuest, gender: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
+                          <option value="kadin">Kadın / Kız</option><option value="erkek">Erkek</option><option value="belirtilmedi">Diğer</option>
+                        </select>
+                        <button type="submit" className="rounded-lg bg-emerald-500 text-black font-bold py-1.5">+ Kişi Ekle</button>
+                      </div>
                     </form>
                   </div>
 
@@ -2250,7 +2440,7 @@ export default function YonetimApp() {
                       <input required placeholder="Misafir Ad Soyad" value={newRes.guest_name} onChange={(e) => setNewRes({ ...newRes, guest_name: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
                       <input placeholder="Telefon" value={newRes.phone} onChange={(e) => setNewRes({ ...newRes, phone: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
                       <select value={newRes.channel} onChange={(e) => setNewRes({ ...newRes, channel: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
-                        <option value="phone">Rezervasyon Hattı</option><option value="whatsapp">WhatsApp</option><option value="walk_in">Elden / Walk-in</option><option value="airbnb">Airbnb</option><option value="expedia">Expedia</option><option value="booking">Booking.com</option>
+                        <option value="direct">Otel Müşterisi</option><option value="phone">Rezervasyon Hattı</option><option value="whatsapp">WhatsApp</option><option value="walk_in">Elden / Walk-in</option><option value="airbnb">Airbnb</option><option value="expedia">Expedia</option><option value="booking">Booking.com</option><option value="corporate">Kurumsal / VIP</option>
                       </select>
                       <select value={newRes.payment_collector} onChange={(e) => setNewRes({ ...newRes, payment_collector: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
                         <option value="hotel_cash">Nakit</option><option value="hotel_pos">POS / Kart</option><option value="hotel_iban">Havale / IBAN</option>
@@ -2259,7 +2449,15 @@ export default function YonetimApp() {
                       <input type="number" placeholder="Alınan Peşinat (₺)" value={newRes.paid_amount} onChange={(e) => setNewRes({ ...newRes, paid_amount: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
                     </div>
                     <input placeholder="Odadaki Diğer Kişiler (virgülle ayırın)" value={newRes.other_guests} onChange={(e) => setNewRes({ ...newRes, other_guests: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                    <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-bold">
+                    {(() => {
+                      const conflict = getDateConflict(rm?.id, newRes.check_in, newRes.check_out);
+                      return conflict ? (
+                        <div className="rounded-xl bg-rose-500/20 border border-rose-400/50 p-2.5 text-rose-200 font-semibold">
+                          ⚠️ {conflict.reason}
+                        </div>
+                      ) : null;
+                    })()}
+                    <button type="submit" disabled={Boolean(getDateConflict(rm?.id, newRes.check_in, newRes.check_out))} className="w-full py-2.5 rounded-xl bg-emerald-500 disabled:bg-gray-600 disabled:text-gray-300 text-black font-bold">
                       Oda {rm?.room_number}'i Doldur &amp; Takvimi Kilitle
                     </button>
                   </form>
@@ -2267,14 +2465,31 @@ export default function YonetimApp() {
               )}
 
               {upcomingRes.length > 0 && (
-                <div className="pt-2 border-t border-white/10 space-y-1">
-                  <div className="font-bold text-gray-300">Yaklaşan Rezervasyonlar</div>
-                  {upcomingRes.map((u) => (
-                    <div key={u.id} className="rounded-lg bg-black/35 p-2 flex justify-between gap-2">
-                      <span className="text-amber-300">{u.check_in} → {u.check_out}</span>
-                      <span className="text-white truncate">{u.raw_excel_text || u.notes || u.reservation_code}</span>
-                    </div>
-                  ))}
+                <div className="pt-3 border-t border-amber-400/25 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="font-bold text-amber-300 text-sm flex items-center gap-1.5">📅 Yaklaşan Rezervasyonlar ({upcomingRes.length})</div>
+                    <span className="text-[10px] text-amber-200/80">Bu tarihler takvimde kilitlidir</span>
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-2.5">
+                    {upcomingRes.map((u) => {
+                      const uGuests = u.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || u.raw_excel_text || u.notes || u.reservation_code;
+                      const uNights = Math.max(1, Math.round((new Date(u.check_out) - new Date(u.check_in)) / 86400000));
+                      return (
+                        <div key={u.id} className="rounded-2xl bg-gradient-to-br from-amber-500/15 to-black/50 border border-amber-400/40 p-3 space-y-1.5 shadow">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-bold text-[10px]">{u.check_in} → {u.check_out} ({uNights} Gece)</span>
+                            <span className="px-2 py-0.5 rounded bg-white/10 text-emerald-300 font-bold uppercase text-[10px]">{u.channel}</span>
+                          </div>
+                          <div className="font-bold text-white truncate" title={uGuests}>{uGuests}</div>
+                          <div className="flex items-center justify-between text-[11px] text-gray-300 pt-1 border-t border-white/10">
+                            <span>Toplam: <strong className="text-white">{currencySymbol(u.currency)}{u.guest_paid_total}</strong></span>
+                            <span>Alınan: <strong className="text-emerald-300">{currencySymbol(u.currency)}{u.paid_amount}</strong></span>
+                            <span>Kalan: <strong className={Number(u.remaining_balance || 0) > 0 ? 'text-rose-300' : 'text-emerald-300'}>{currencySymbol(u.currency)}{u.remaining_balance}</strong></span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
@@ -2507,6 +2722,181 @@ export default function YonetimApp() {
           </div>
         );
       })()}
+
+      {/* YENİ OTEL REZERVASYONU MODALI (DETAYLI KİŞİ BOXLARI + KAMERA KİMLİK TARAMA) */}
+      {showNewBookingForm && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+          <form onSubmit={handleCreateReservation} className="max-w-4xl w-full rounded-3xl bg-gradient-to-br from-[#14201b] to-[#0b120f] border border-amber-400/40 p-5 sm:p-6 space-y-4 text-xs max-h-[92vh] overflow-y-auto shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+              <div>
+                <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">ÇAKIŞMA KİLİTLİ REZERVASYON &amp; KAMERA KİMLİK OKUMA</span>
+                <h3 className="font-serif text-xl font-bold text-white flex items-center gap-2"><Plus className="w-5 h-5 text-emerald-400" /> Yeni Otel Rezervasyonu</h3>
+              </div>
+              <button type="button" onClick={() => setShowNewBookingForm(false)} className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-500/30 text-white font-bold flex items-center justify-center shrink-0 transition" aria-label="Kapat">✕</button>
+            </div>
+
+            {scanProgress && <div className="rounded-xl bg-amber-400/20 border border-amber-400/40 px-3 py-2 text-amber-200 font-bold animate-pulse">{scanProgress}</div>}
+
+            <div className="grid sm:grid-cols-4 gap-2.5">
+              <label className="sm:col-span-2 space-y-1">
+                <span className="text-gray-400">Oda Seçimi</span>
+                <select value={newRes.room_id} onChange={(e) => setNewRes({ ...newRes, room_id: Number(e.target.value) })} className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
+                  {rooms.map((r) => <option key={r.id} value={r.id}>{r.name} (₺{r.weekday_price}/gece)</option>)}
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="text-gray-400">Giriş Tarihi</span>
+                <input type="date" value={newRes.check_in} onChange={(e) => setNewRes({ ...newRes, check_in: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-gray-400">Çıkış Tarihi</span>
+                <input type="date" value={newRes.check_out} onChange={(e) => setNewRes({ ...newRes, check_out: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+              </label>
+            </div>
+
+            <div className="grid sm:grid-cols-4 gap-2.5">
+              <label className="space-y-1">
+                <span className="text-gray-400">Kanal</span>
+                <select value={newRes.channel} onChange={(e) => setNewRes({ ...newRes, channel: e.target.value })} className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
+                  <option value="direct">Otel Müşterisi</option><option value="phone">Rezervasyon Hattı</option><option value="whatsapp">WhatsApp</option><option value="airbnb">Airbnb</option><option value="expedia">Expedia</option><option value="booking">Booking.com</option><option value="walk_in">Elden / Walk-in</option><option value="corporate">Kurumsal / VIP</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="text-gray-400">Para Birimi</span>
+                <select value={newRes.currency} onChange={(e) => setNewRes({ ...newRes, currency: e.target.value })} className="w-full rounded-xl bg-black/60 border border-amber-400/35 px-3 py-2 text-amber-300 font-bold">
+                  <option value="TRY">₺ TRY (TL)</option><option value="EUR">€ EUR (Euro)</option><option value="USD">$ USD (Dolar)</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="text-gray-400">Toplam Tutar</span>
+                <input type="number" step="0.01" value={newRes.guest_paid_total} onChange={(e) => setNewRes({ ...newRes, guest_paid_total: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-gray-400">Alınan Peşinat</span>
+                <input type="number" step="0.01" value={newRes.paid_amount} onChange={(e) => setNewRes({ ...newRes, paid_amount: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-[11px]">
+              <label className="space-y-0.5"><span className="text-gray-400">Yetişkin</span><input type="number" min="0" value={newRes.adults} onChange={(e) => setNewRes({ ...newRes, adults: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" /></label>
+              <label className="space-y-0.5"><span className="text-gray-400">Çocuk</span><input type="number" min="0" value={newRes.children} onChange={(e) => setNewRes({ ...newRes, children: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" /></label>
+              <label className="space-y-0.5"><span className="text-gray-400">Bebek</span><input type="number" min="0" value={newRes.infants} onChange={(e) => setNewRes({ ...newRes, infants: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" /></label>
+              <label className="space-y-0.5"><span className="text-gray-400">Erkek</span><input type="number" min="0" value={newRes.male_count} onChange={(e) => setNewRes({ ...newRes, male_count: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" /></label>
+              <label className="space-y-0.5"><span className="text-gray-400">Kadın</span><input type="number" min="0" value={newRes.female_count} onChange={(e) => setNewRes({ ...newRes, female_count: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" /></label>
+              <label className="space-y-0.5">
+                <span className="text-gray-400">Tahsilat Yöntemi</span>
+                <select value={newRes.payment_collector} onChange={(e) => setNewRes({ ...newRes, payment_collector: e.target.value })} className="w-full rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
+                  <option value="hotel_cash">Nakit</option><option value="hotel_pos">POS / Kart</option><option value="hotel_iban">Havale/IBAN</option><option value="airbnb_payout">Airbnb</option><option value="expedia_payout">Expedia</option>
+                </select>
+              </label>
+            </div>
+
+            {/* Detaylı Kişi Boxları + Kamera Kimlik Tarama */}
+            <div className="space-y-2.5 pt-2 border-t border-white/10">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-emerald-300">🪪 Konaklayacak Kişi Boxları ({newResGuests.length} Kişi — Kamera ile Oto-Doldur)</span>
+                <button
+                  type="button"
+                  onClick={() => setNewResGuests([...newResGuests, { first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', nationality: 'TÜRKİYE', birth_date: '', phone: '', gender: 'belirtilmedi', id_document_path: '' }])}
+                  className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-amber-300 font-bold"
+                >
+                  + Kişi Box Ekle
+                </button>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-3">
+                {newResGuests.map((ng, idx) => (
+                  <div key={idx} className="rounded-2xl bg-black/45 border border-white/10 p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-white">{idx + 1}. Kişi {idx === 0 ? '(Ana Misafir)' : ''}</span>
+                      <label className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold cursor-pointer flex items-center gap-1">
+                        <Camera className="w-3.5 h-3.5" /> 📷 Kimlik Tara
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          className="hidden"
+                          onChange={async (ev) => {
+                            const file = ev.target.files?.[0];
+                            if (!file) return;
+                            try {
+                              const res = await scanIdDocument(file, setScanProgress);
+                              setScanProgress('');
+                              const updated = newResGuests.map((item, i) => i === idx ? {
+                                ...item,
+                                first_name: res.first_name || item.first_name,
+                                last_name: res.last_name || item.last_name,
+                                id_type: res.id_type || item.id_type,
+                                id_number: res.id_number || item.id_number,
+                                birth_date: res.birth_date || item.birth_date,
+                                gender: res.gender !== 'belirtilmedi' ? res.gender : item.gender,
+                                nationality: res.nationality || item.nationality,
+                                id_document_path: res.id_document_path || item.id_document_path,
+                              } : item);
+                              setNewResGuests(updated);
+                              if (idx === 0 && (res.first_name || res.last_name)) {
+                                setNewRes((prev) => ({ ...prev, guest_name: `${res.first_name} ${res.last_name}`.trim() }));
+                              }
+                            } catch { setScanProgress(''); }
+                          }}
+                        />
+                      </label>
+                    </div>
+                    {ng.id_document_path && (
+                      <img src={ng.id_document_path} alt="Kimlik" className="w-full h-24 object-cover rounded-xl border border-emerald-400/40" />
+                    )}
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input required={idx === 0} placeholder="Adı" value={ng.first_name} onChange={(e) => {
+                        const next = [...newResGuests]; next[idx].first_name = e.target.value; setNewResGuests(next);
+                        if (idx === 0) setNewRes((p) => ({ ...p, guest_name: `${e.target.value} ${ng.last_name}`.trim() }));
+                      }} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white" />
+                      <input placeholder="Soyadı" value={ng.last_name} onChange={(e) => {
+                        const next = [...newResGuests]; next[idx].last_name = e.target.value; setNewResGuests(next);
+                        if (idx === 0) setNewRes((p) => ({ ...p, guest_name: `${ng.first_name} ${e.target.value}`.trim() }));
+                      }} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white" />
+                      <select value={ng.id_type} onChange={(e) => { const next = [...newResGuests]; next[idx].id_type = e.target.value; setNewResGuests(next); }} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
+                        <option value="TC_KIMLIK">T.C. Kimlik</option><option value="PASAPORT">Pasaport / Yabancı ID</option><option value="EHLIYET">Ehliyet</option>
+                      </select>
+                      <input placeholder="TC / Pasaport No" value={ng.id_number} onChange={(e) => { const next = [...newResGuests]; next[idx].id_number = e.target.value; setNewResGuests(next); }} className="rounded-lg bg-black/60 border border-amber-400/30 px-2.5 py-1.5 text-white font-mono" />
+                      <input type="date" value={ng.birth_date} onChange={(e) => { const next = [...newResGuests]; next[idx].birth_date = e.target.value; setNewResGuests(next); }} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white" />
+                      <select value={ng.gender} onChange={(e) => { const next = [...newResGuests]; next[idx].gender = e.target.value; setNewResGuests(next); }} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
+                        <option value="kadin">Kadın</option><option value="erkek">Erkek</option><option value="belirtilmedi">Diğer</option>
+                      </select>
+                      <input placeholder="Uyruk" value={ng.nationality} onChange={(e) => { const next = [...newResGuests]; next[idx].nationality = e.target.value; setNewResGuests(next); }} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white" />
+                      <input placeholder="Telefon" value={ng.phone} onChange={(e) => { const next = [...newResGuests]; next[idx].phone = e.target.value; setNewResGuests(next); }} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <input placeholder="Özel Not (örn: 13:00 erken giriş, kredi kartı ödeme)" value={newRes.notes} onChange={(e) => setNewRes({ ...newRes, notes: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+
+            {(() => {
+              const conflict = getDateConflict(newRes.room_id, newRes.check_in, newRes.check_out);
+              return conflict ? (
+                <div className="rounded-2xl bg-rose-500/20 border border-rose-400/50 p-3 text-rose-200 font-semibold flex items-center gap-2">
+                  <span>⚠️</span>
+                  <span>{conflict.reason}</span>
+                </div>
+              ) : null;
+            })()}
+
+            <button type="submit" disabled={Boolean(getDateConflict(newRes.room_id, newRes.check_in, newRes.check_out))} className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:bg-gray-600 disabled:text-gray-300 text-black font-bold text-sm shadow-lg shadow-emerald-500/20">
+              ✅ Rezervasyonu Kaydet &amp; Takvimi Kilitle
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* KİMLİK FOTOĞRAFI BÜYÜTME MODALI */}
+      {zoomedIdPhoto && (
+        <div onClick={() => setZoomedIdPhoto(null)} className="fixed inset-0 z-[60] bg-black/90 backdrop-blur-md flex items-center justify-center p-4 cursor-zoom-out">
+          <div className="relative max-w-2xl w-full">
+            <button type="button" onClick={() => setZoomedIdPhoto(null)} className="absolute -top-3 -right-3 w-9 h-9 rounded-full bg-rose-500 text-white font-bold flex items-center justify-center shadow-lg">✕</button>
+            <img src={zoomedIdPhoto} alt="Kimlik Belgesi" className="w-full max-h-[85vh] object-contain rounded-2xl border border-amber-400/40" />
+          </div>
+        </div>
+      )}
 
       {/* KALAN TAHSİLAT DETAY MODALI (TABLO GÖRÜNÜMÜ) */}
       {showRemainingModal && (
