@@ -107,7 +107,7 @@ export default function YonetimApp() {
     notes: '',
   });
   const [selectedRoomModal, setSelectedRoomModal] = useState(null);
-  const [extraGuest, setExtraGuest] = useState({ full_name: '', gender: 'kadin', age: '', nationality: 'TR', phone: '' });
+  const [extraGuest, setExtraGuest] = useState({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', vehicle_plate: '', gender: 'kadin', age: '', nationality: 'TÜRKİYE', phone: '' });
   const [moveTargetRoom, setMoveTargetRoom] = useState(7);
 
   const [waRaw, setWaRaw] = useState('');
@@ -158,7 +158,7 @@ export default function YonetimApp() {
     const [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13] = await Promise.all([
       supabase.from('rooms').select('*').order('id'),
       resQuery,
-      supabase.from('reservation_guests').select('*, reservations(reservation_code, check_in, check_out, room_id)').order('created_at', { ascending: false }).limit(120),
+      supabase.from('reservation_guests').select('*, reservations(reservation_code, check_in, check_out, room_id, rooms(room_number))').order('created_at', { ascending: false }).limit(200),
       supabase.from('folio_orders').select('*, folio_order_items(*)').order('created_at', { ascending: false }).limit(40),
       supabase.from('cafe_inventory').select('*').order('name'),
       ledgerQuery,
@@ -309,8 +309,20 @@ export default function YonetimApp() {
   };
 
   const exportKbsCsv = () => {
-    const header = ['RezervasyonKodu', 'AdSoyad', 'Uyruk', 'KimlikTipi', 'KimlikNo', 'Cinsiyet', 'Yas', 'Telefon', 'Giris', 'Cikis'].join(';');
-    const rows = guests.map((g) => [g.reservations?.reservation_code || '', g.full_name, g.nationality, g.id_type, g.id_number || '', g.gender, g.age || '', g.phone || '', g.reservations?.check_in || '', g.reservations?.check_out || ''].join(';'));
+    const header = ['Tc Kimlik No', 'Geçerli Belge', 'Adı', 'Soyadı', 'Araç Plaka', 'Geliş Tarihi', 'Uyruğu', 'Verilen Oda'].join(',');
+    const rows = guests.map((g) => {
+      const isTc = g.id_type === 'TC_KIMLIK' || (g.nationality || '').toUpperCase().includes('TÜRK') || g.nationality === 'TR';
+      const tc = isTc ? (g.id_number || '') : '';
+      const belge = !isTc ? (g.id_number || '') : '';
+      const ad = g.first_name || (g.full_name || '').split(' ')[0] || '';
+      const soyad = g.last_name || (g.full_name || '').split(' ').slice(1).join(' ') || '';
+      const dt = g.arrival_at
+        ? new Date(g.arrival_at).toISOString().replace('T', ' ').slice(0, 19)
+        : `${g.reservations?.check_in || new Date().toISOString().slice(0, 10)} 12:00:00`;
+      const uyruk = (g.nationality || 'TÜRKİYE') === 'TR' ? 'TÜRKİYE' : g.nationality || 'TÜRKİYE';
+      const oda = g.reservations?.rooms?.room_number || g.reservations?.room_id || '';
+      return [tc, belge, ad, soyad, g.vehicle_plate || '', dt, uyruk, oda].map((v) => String(v).replace(/,/g, ' ')).join(',');
+    });
     const blob = new Blob(['\uFEFF' + [header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -1299,44 +1311,61 @@ export default function YonetimApp() {
                     </div>
                   </div>
 
-                  {/* Odadaki Tüm Kişiler */}
+                  {/* Odadaki Tüm Kişiler (Tam KBS Görünümü) */}
                   <div className="space-y-2">
-                    <div className="font-bold text-white">Odadaki Kişiler ({activeRes.reservation_guests?.length || 0} / {activeRes.guest_count} Kişi)</div>
+                    <div className="font-bold text-white">Odadaki Kişiler &amp; KBS Kimlikleri ({activeRes.reservation_guests?.length || 0} / {activeRes.guest_count} Kişi)</div>
                     <div className="space-y-1.5">
                       {(activeRes.reservation_guests || []).map((g) => (
                         <div key={g.id} className="rounded-xl bg-black/40 border border-white/10 p-2.5 flex flex-wrap justify-between gap-2">
-                          <span className="font-semibold text-white">{g.full_name} {g.is_primary_guest ? '★' : ''}</span>
-                          <span className="text-gray-300">{g.gender} • {g.age ? `${g.age} yaş` : 'Yetişkin'} • {g.nationality} • {g.phone || g.id_number || 'Kimlik bekleniyor'}</span>
+                          <div>
+                            <span className="font-semibold text-white">{g.full_name} {g.is_primary_guest ? '★' : ''}</span>
+                            <div className="text-[11px] text-emerald-300 font-mono">
+                              {g.id_type === 'TC_KIMLIK' ? 'T.C.' : 'Belge'}: {g.id_number || 'Girilmedi'} {g.vehicle_plate ? `• Plaka: ${g.vehicle_plate}` : ''}
+                            </div>
+                          </div>
+                          <span className="text-gray-300">{g.gender} • {g.age ? `${g.age} yaş` : 'Yetişkin'} • {g.nationality} • {g.phone || '—'}</span>
                         </div>
                       ))}
                     </div>
                     <form
                       onSubmit={async (e) => {
                         e.preventDefault();
-                        if (!extraGuest.full_name.trim()) return;
+                        const fullName = `${extraGuest.first_name} ${extraGuest.last_name}`.trim();
+                        if (!fullName) return;
                         await supabase.from('reservation_guests').insert({
                           reservation_id: activeRes.id,
                           is_primary_guest: false,
-                          first_name: extraGuest.full_name.split(' ')[0],
-                          last_name: extraGuest.full_name.split(' ').slice(1).join(' ') || null,
-                          full_name: extraGuest.full_name,
+                          first_name: extraGuest.first_name.trim(),
+                          last_name: extraGuest.last_name.trim() || null,
+                          full_name: fullName,
+                          id_type: extraGuest.id_type,
+                          id_number: extraGuest.id_number.trim() || null,
+                          vehicle_plate: extraGuest.vehicle_plate.trim().toUpperCase() || null,
+                          arrival_at: new Date().toISOString(),
                           gender: extraGuest.gender,
                           age: extraGuest.age ? Number(extraGuest.age) : null,
-                          nationality: extraGuest.nationality || 'TR',
-                          phone: extraGuest.phone || null,
+                          nationality: extraGuest.nationality.trim().toUpperCase() || 'TÜRKİYE',
+                          phone: extraGuest.phone.trim() || null,
                         });
-                        setExtraGuest({ full_name: '', gender: 'kadin', age: '', nationality: 'TR', phone: '' });
-                        setStatusMsg('Odaya yeni kişi eklendi.');
+                        await recordStaffAction('KBS_KISI_EKLE', activeRes.reservation_code, `${fullName} (${extraGuest.id_number || 'Kimliksiz'})`);
+                        setExtraGuest({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', vehicle_plate: '', gender: 'kadin', age: '', nationality: 'TÜRKİYE', phone: '' });
+                        setStatusMsg('Misafir KBS bilgileriyle odaya eklendi.');
                         loadAll();
                       }}
-                      className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 pt-1"
+                      className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1"
                     >
-                      <input required placeholder="Ad Soyad" value={extraGuest.full_name} onChange={(e) => setExtraGuest({ ...extraGuest, full_name: e.target.value })} className="sm:col-span-2 rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                      <input required placeholder="Adı" value={extraGuest.first_name} onChange={(e) => setExtraGuest({ ...extraGuest, first_name: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                      <input required placeholder="Soyadı" value={extraGuest.last_name} onChange={(e) => setExtraGuest({ ...extraGuest, last_name: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                      <select value={extraGuest.id_type} onChange={(e) => setExtraGuest({ ...extraGuest, id_type: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
+                        <option value="TC_KIMLIK">T.C. Kimlik</option><option value="PASAPORT">Geçerli Belge / Pasaport</option>
+                      </select>
+                      <input required placeholder="T.C. veya Belge No" value={extraGuest.id_number} onChange={(e) => setExtraGuest({ ...extraGuest, id_number: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                      <input placeholder="Uyruk (TÜRKİYE, AUSTRIA...)" value={extraGuest.nationality} onChange={(e) => setExtraGuest({ ...extraGuest, nationality: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                      <input placeholder="Araç Plaka (Ops.)" value={extraGuest.vehicle_plate} onChange={(e) => setExtraGuest({ ...extraGuest, vehicle_plate: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
                       <select value={extraGuest.gender} onChange={(e) => setExtraGuest({ ...extraGuest, gender: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
                         <option value="kadin">Kadın / Kız</option><option value="erkek">Erkek</option><option value="belirtilmedi">Diğer</option>
                       </select>
-                      <input type="number" placeholder="Yaş" value={extraGuest.age} onChange={(e) => setExtraGuest({ ...extraGuest, age: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" />
-                      <button type="submit" className="rounded-lg bg-emerald-500 text-black font-bold py-1.5">+ Kişi Ekle</button>
+                      <button type="submit" className="rounded-lg bg-emerald-500 text-black font-bold py-1.5">+ KBS Kişi Ekle</button>
                     </form>
                   </div>
 
