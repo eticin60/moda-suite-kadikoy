@@ -74,7 +74,8 @@ const HOTEL_INFO = {
   whatsappNumber: '905350209063',
   email: 'rezervasyon@modasuitehotel.com',
   contactEmail: 'iletisim@modasuitehotel.com',
-  mapsUrl: 'https://share.google/1x5O0dVjI0omEJDDd',
+  mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Kad%C4%B1k%C3%B6y+Moda+Suite+Cafera%C4%9Fa+R%C4%B1za+Pa%C5%9Fa+Sok+33+Moda+Kad%C4%B1k%C3%B6y',
+  googleProfileUrl: 'https://share.google/1x5O0dVjI0omEJDDd',
   airbnbUrl: 'https://www.airbnb.com.tr/users/show/1779634924903614075',
   instagramUrl: 'https://www.instagram.com/moda.suit34/',
   tiktokUrl: 'https://www.tiktok.com/@moda.suite',
@@ -3339,7 +3340,7 @@ export default function App() {
 
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full xl:w-auto xl:max-w-[680px] xl:justify-end">
               {[
-                { name: 'Google (350+)', score: '4.0 ★', url: HOTEL_INFO.mapsUrl },
+                { name: 'Google (350+)', score: '4.0 ★', url: HOTEL_INFO.googleProfileUrl },
                 { name: 'TripAdvisor', score: '4.0 ★' },
                 { name: 'Obilet', score: '7.3/10' },
                 { name: 'Hotels.com', score: '7.2/10' },
