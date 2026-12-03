@@ -789,7 +789,7 @@ export default function YonetimApp() {
                   </button>
                 </div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 text-xs">
                 {rooms
                   .filter((rm) => {
                     const activeRes = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
@@ -811,11 +811,11 @@ export default function YonetimApp() {
                       : '🟢 Müsait'
                     : activeRes.status === 'checked_in'
                     ? '🔴 İçeride'
-                    : '🔔 Giriş Bekliyor';
+                    : '🔔 Giriş';
                   const suiteSub = rm.name.includes('—') ? rm.name.split('—')[1].trim() : rm.name;
                   const channelLabel =
                     activeRes?.channel === 'phone'
-                      ? 'Rezervasyon Hattı'
+                      ? 'Tel/Rez'
                       : activeRes?.channel === 'whatsapp'
                       ? 'WhatsApp'
                       : activeRes?.channel === 'airbnb'
@@ -823,7 +823,7 @@ export default function YonetimApp() {
                       : activeRes?.channel === 'expedia'
                       ? 'Expedia'
                       : activeRes?.channel === 'booking'
-                      ? 'Booking.com'
+                      ? 'Booking'
                       : activeRes?.channel || 'Direkt';
                   return (
                     <button
@@ -833,40 +833,45 @@ export default function YonetimApp() {
                         setNewRes({ ...newRes, room_id: rm.id, guest_paid_total: rm.weekday_price });
                         setSelectedRoomModal(rm.id);
                       }}
-                      className={`rounded-2xl overflow-hidden p-4 text-left border shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5 space-y-2 relative ${
+                      className={`rounded-2xl overflow-hidden p-3.5 text-left border shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between min-h-[188px] relative ${
                         activeRes ? 'bg-gradient-to-br from-[#1d1714]/95 to-[#0c1310]/95 border-amber-400/40 hover:border-amber-300' : 'bg-gradient-to-br from-[#10221a]/95 to-[#0b130f]/95 border-emerald-400/35 hover:border-emerald-300'
                       }`}
                     >
                       <div className={`absolute top-0 left-0 right-0 h-1 ${activeRes ? 'bg-gradient-to-r from-amber-400 to-rose-400' : 'bg-gradient-to-r from-emerald-400 to-teal-400'}`} />
-                      <div className="flex justify-between items-center gap-1">
-                        <span className="font-serif font-bold text-white text-base">Oda {rm.room_number}</span>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeRes ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'}`}>
-                          {statusBadge}
-                        </span>
+                      <div className="space-y-1.5">
+                        <div className="flex justify-between items-center gap-1">
+                          <span className="font-serif font-bold text-white text-base">Oda {rm.room_number}</span>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${activeRes ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'}`}>
+                            {statusBadge}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-gray-300 truncate">{suiteSub} • <strong className="text-white">₺{Number(rm.weekday_price).toLocaleString('tr-TR')}/g</strong></div>
                       </div>
-                      <div className="text-[11px] text-gray-300 truncate">{suiteSub} • <strong className="text-white">₺{Number(rm.weekday_price).toLocaleString('tr-TR')}/gece</strong></div>
                       {activeRes ? (
-                        <div className="space-y-1 pt-1 border-t border-white/10">
-                          <div className="font-bold text-white text-sm truncate">
+                        <div className="space-y-1.5 pt-2 border-t border-white/10">
+                          <div className="font-bold text-white text-xs truncate">
                             {guestNames || activeRes.raw_excel_text || activeRes.notes} {flag}
                           </div>
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span className="px-2 py-0.5 rounded bg-white/10 text-amber-200 font-semibold">{channelLabel}</span>
-                            <span className="text-emerald-300">Bahçe Hesabı: ₺{Number(activeRes.folio_extras_total || 0).toLocaleString('tr-TR')}</span>
+                          <div className="flex items-center justify-between text-[10px] gap-1">
+                            <span className="px-1.5 py-0.5 rounded bg-white/10 text-amber-200 font-semibold truncate">{channelLabel}</span>
+                            <span className="text-emerald-300 whitespace-nowrap">Bahçe: ₺{Number(activeRes.folio_extras_total || 0).toLocaleString('tr-TR')}</span>
                           </div>
-                          <div className="flex justify-between text-[11px] text-gray-300">
-                            <span>{activeRes.guest_count} Kişi • {activeRes.payment_collector === 'airbnb_payout' ? 'Airbnb Ödemesi' : activeRes.payment_collector === 'expedia_payout' ? 'Expedia Ödemesi' : activeRes.payment_collector === 'hotel_pos' ? 'Kredi/Banka Kartı' : activeRes.payment_collector === 'hotel_iban' ? 'Havale/IBAN' : 'Nakit'}</span>
-                            <span>Kalan: <strong className="text-rose-300">₺{Number(activeRes.remaining_balance || 0).toLocaleString('tr-TR')}</strong></span>
+                          <div className="flex justify-between text-[10px] text-gray-300">
+                            <span>{activeRes.guest_count} Kişi • {activeRes.check_out.slice(5)} Çıkış</span>
+                            <span>Kalan: <strong className="text-rose-300">{currencySymbol(activeRes.currency)}{Number(activeRes.remaining_balance || 0).toLocaleString('tr-TR')}</strong></span>
                           </div>
                         </div>
                       ) : (
-                        <div className="pt-1 border-t border-white/10 text-[11px] text-emerald-300 flex justify-between">
-                          <span>Kapasite: {rm.capacity} Kişi</span>
-                          <span>Bahçe Hesabı: ₺0</span>
+                        <div className="space-y-1.5 pt-2 border-t border-white/10 text-[11px]">
+                          <div className="font-semibold text-emerald-300">Müsait Suit • Hazır</div>
+                          <div className="flex justify-between text-[10px] text-gray-300">
+                            <span>Kapasite: {rm.capacity} Kişi</span>
+                            <span>Bahçe: ₺0</span>
+                          </div>
                         </div>
                       )}
-                      <div className="text-[10px] text-amber-300 pt-1 border-t border-white/10 flex justify-between">
-                        <span>Temizlik: {rm.housekeeping_status === 'clean' ? 'Temiz ✓' : rm.housekeeping_status === 'dirty' ? 'Kirli 🧹' : 'Bakım 🔧'}</span>
+                      <div className="text-[10px] text-amber-300 pt-2 border-t border-white/10 flex justify-between items-center">
+                        <span>{rm.housekeeping_status === 'clean' ? 'Temiz ✓' : rm.housekeeping_status === 'dirty' ? 'Kirli 🧹' : 'Bakım 🔧'}</span>
                         <span className="underline font-semibold">Detay Box →</span>
                       </div>
                     </button>
