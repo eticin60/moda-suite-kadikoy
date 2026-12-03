@@ -46,6 +46,8 @@ import {
   Mail,
   LayoutDashboard,
   Globe,
+  Download,
+  Smartphone,
 } from 'lucide-react';
 import {
   loadSyncedBookings,
@@ -1687,6 +1689,42 @@ export default function App() {
   const [arkaBahceIndex, setArkaBahceIndex] = useState(0);
   const [syncedBookings, setSyncedBookings] = useState(() => loadSyncedBookings());
   const [audioActive, setAudioActive] = useState(false);
+  const [installPromptEvent, setInstallPromptEvent] = useState(null);
+  const [installModalOpen, setInstallModalOpen] = useState(false);
+  const [isStandalone, setIsStandalone] = useState(false);
+
+  useEffect(() => {
+    const standalone =
+      window.matchMedia?.('(display-mode: standalone)')?.matches ||
+      window.navigator?.standalone === true;
+    setIsStandalone(Boolean(standalone));
+    const onBeforeInstall = (e) => {
+      e.preventDefault();
+      setInstallPromptEvent(e);
+    };
+    const onAppInstalled = () => {
+      setInstallPromptEvent(null);
+      setIsStandalone(true);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (installPromptEvent) {
+      installPromptEvent.prompt();
+      const res = await installPromptEvent.userChoice.catch(() => null);
+      if (res?.outcome === 'accepted') {
+        setInstallPromptEvent(null);
+      }
+      return;
+    }
+    setInstallModalOpen(true);
+  };
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -2888,14 +2926,14 @@ export default function App() {
       ===================================================================== */}
       <section id="yorumlar" className="relative py-24 sm:py-32 px-4 sm:px-8 z-20">
         <div className="max-w-7xl mx-auto">
-          <div className="rounded-3xl bg-white/[0.08] backdrop-blur-xl border border-white/25 p-6 sm:p-8 mb-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="flex items-center gap-4 sm:gap-5">
+          <div className="overflow-hidden rounded-3xl bg-white/[0.08] backdrop-blur-xl border border-white/25 p-6 sm:p-8 mb-10 flex flex-col xl:flex-row xl:items-center justify-between gap-6">
+            <div className="flex items-center gap-4 sm:gap-5 min-w-0">
               <img
                 src="assets/logo-crest.png"
                 alt="Moda Suite Kadıköy Onaylı Arması"
                 className="hidden sm:block w-20 h-20 md:w-24 md:h-24 object-contain shrink-0 drop-shadow-[0_10px_24px_rgba(251,191,36,0.35)]"
               />
-              <div>
+              <div className="min-w-0">
                 <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
                   {t.reviewsSection.eyebrow}
                 </span>
@@ -2905,7 +2943,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full lg:w-auto lg:shrink-0">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full xl:w-auto xl:max-w-[650px]">
               {[
                 { name: 'Google (350+)', score: '4.0 ★', url: HOTEL_INFO.mapsUrl },
                 { name: 'TripAdvisor', score: '4.0 ★' },
@@ -2922,21 +2960,21 @@ export default function App() {
                     href={p.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs flex items-center gap-2 transition-colors"
+                    className="px-2.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] flex items-center gap-1.5 min-w-0 transition-colors"
                   >
-                    <Award className="w-3.5 h-3.5 text-amber-400" />
-                    <span className="text-stone-300">{p.name}</span>
-                    <span className="font-bold text-amber-300">{p.score}</span>
-                    <ExternalLink className="w-3 h-3 text-stone-400" />
+                    <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span className="text-stone-300 truncate">{p.name}</span>
+                    <span className="font-bold text-amber-300 shrink-0">{p.score}</span>
+                    <ExternalLink className="w-3 h-3 text-stone-400 shrink-0" />
                   </a>
                 ) : (
                   <div
                     key={p.name}
-                    className="px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-xs flex items-center gap-2"
+                    className="px-2.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] flex items-center gap-1.5 min-w-0"
                   >
-                    <Award className="w-3.5 h-3.5 text-amber-400" />
-                    <span className="text-stone-300">{p.name}</span>
-                    <span className="font-bold text-amber-300">{p.score}</span>
+                    <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span className="text-stone-300 truncate">{p.name}</span>
+                    <span className="font-bold text-amber-300 shrink-0">{p.score}</span>
                   </div>
                 )
               )}
@@ -3373,14 +3411,25 @@ export default function App() {
                 <p className="text-xs text-stone-200 leading-relaxed max-w-md">
                   <strong className="text-amber-300">{t.footer.addressLabel}</strong> {HOTEL_INFO.address}
                 </p>
-                <a
-                  href={HOTEL_INFO.mapsUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-xs font-semibold text-amber-300 shadow-md transition mx-auto"
-                >
-                  <MapPin className="w-3.5 h-3.5" /> {t.footer.mapsBtn}
-                </a>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <a
+                    href={HOTEL_INFO.mapsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-xs font-semibold text-amber-300 shadow-md transition"
+                  >
+                    <MapPin className="w-3.5 h-3.5" /> {t.footer.mapsBtn}
+                  </a>
+                  {!isStandalone && (
+                    <button
+                      type="button"
+                      onClick={handleInstallApp}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-semibold text-emerald-200 shadow-md transition"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Uygulamayı Yükle (iOS / Android / PC)
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 w-full max-w-md">
@@ -4340,6 +4389,84 @@ export default function App() {
                 </div>
               )}
               </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {/* =====================================================================
+          MODAL 4: UYGULAMAYI YÜKLE (ANDROID / iOS / MASAÜSTÜ PWA REHBERİ)
+      ===================================================================== */}
+      <AnimatePresence>
+        {installModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xl flex items-center justify-center p-4"
+            onClick={() => setInstallModalOpen(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.94, y: 16, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.94, y: 16, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-md w-full rounded-3xl overflow-hidden bg-[#16233f]/95 backdrop-blur-2xl border border-amber-400/40 p-6 shadow-2xl space-y-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-2xl bg-[#fcf7ec] p-1 border border-amber-400/60 shrink-0">
+                    <img
+                      src="assets/logo-monogram.png"
+                      alt="Moda Suite App Icon"
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase tracking-widest text-amber-400 font-semibold">
+                      MODA SUITE APP
+                    </span>
+                    <h3 className="font-serif text-xl font-bold text-white">
+                      Uygulamayı Yükle
+                    </h3>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setInstallModalOpen(false)}
+                  className="w-8 h-8 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-stone-200 hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-2.5 text-xs text-stone-200">
+                <div className="rounded-2xl bg-white/[0.05] border border-white/10 p-3.5 space-y-1">
+                  <div className="font-semibold text-amber-300 flex items-center gap-1.5">
+                    <Smartphone className="w-3.5 h-3.5" /> iPhone / iPad (Safari)
+                  </div>
+                  <p>
+                    Alt ortadaki <strong className="text-white">Paylaş (⎙)</strong> simgesine dokunun ve{' '}
+                    <strong className="text-emerald-300">“Ana Ekrana Ekle”</strong> seçeneğini seçin. Tam ekran & şeffaf durum çubuğuyla açılır.
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-white/[0.05] border border-white/10 p-3.5 space-y-1">
+                  <div className="font-semibold text-emerald-300 flex items-center gap-1.5">
+                    <Download className="w-3.5 h-3.5" /> Android (Chrome) & Masaüstü (Chrome / Edge)
+                  </div>
+                  <p>
+                    Tarayıcı menüsünden (<strong className="text-white">⋮</strong>) veya adres çubuğundaki yükleme simgesinden{' '}
+                    <strong className="text-amber-300">“Uygulamayı Yükle / Ana Ekrana Ekle”</strong> butonuna tıklayın.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setInstallModalOpen(false)}
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold text-xs"
+              >
+                Tamam
+              </button>
             </motion.div>
           </motion.div>
         )}
