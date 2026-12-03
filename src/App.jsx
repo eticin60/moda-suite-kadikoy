@@ -4557,7 +4557,7 @@ export default function App() {
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-full overflow-hidden shrink-0">
                     <img
-                      src="icon-192.png?v=2"
+                      src="app-icon-192.png"
                       alt="Moda Suite App Icon"
                       className="w-full h-full object-contain"
                     />
