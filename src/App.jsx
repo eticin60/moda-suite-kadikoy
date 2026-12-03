@@ -2399,7 +2399,7 @@ export default function App() {
                   <img
                     src="assets/logo-badge.png"
                     alt="Moda Suite Kadıköy & Boğaz Rozeti"
-                    className="hidden sm:block w-24 h-24 md:w-28 md:h-28 lg:w-32 lg:h-32 object-contain shrink-0 drop-shadow-[0_12px_28px_rgba(251,191,36,0.35)]"
+                    className="hidden sm:block w-28 h-28 md:w-36 md:h-36 lg:w-44 lg:h-44 object-contain shrink-0 drop-shadow-[0_14px_32px_rgba(251,191,36,0.4)]"
                   />
                 </div>
                 <p className="text-stone-300 text-sm sm:text-base mt-3 leading-relaxed">
