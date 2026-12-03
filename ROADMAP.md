@@ -11,7 +11,10 @@
 - [x] **Vercel Serverless & Cron API (`api/*`, `vercel.json`):** Çift yönlü `.ics` (`api/ical/[room].js`), 5 dk OTA tarama (`api/cron/sync-ota.js`), gece `03:00` Resend yedeği (`api/cron/nightly-backup.js`), WhatsApp AI webhook (`api/webhooks/whatsapp.js`), Gemini AI metin ayrıştırıcı (`api/ai-parse.js`), Resend bildirim (`api/send-email.js`), Gmail rezervasyon okuyucu (`api/gmail-import.js`).
 
 ## Sizin Tarafınızda Yapılacak Son Kurulumlar (Harici Hesap & Cihaz Bağlantıları)
-1. **Supabase SQL (`004_checkin_and_ical_rls.sql`):** `supabase/migrations/004_checkin_and_ical_rls.sql` dosyasını Supabase SQL Editor'de çalıştırın (Self Check-in RPC + RLS aktif olur).
-2. **Kamera Şifresiz Köprü (`192.168.1.31`):** `scripts/go2rtc.yaml` içindeki `SIFRENIZ` alanına NVR RTSP şifresini bir kez yazıp `scripts\start_camera_bridge.ps1` betiğini çalıştırın — `yonetim.html` tarayıcıda bir daha kullanıcı adı/şifre sormaz.
+1. **Supabase SQL (`004` & `005`):** `supabase/migrations/004_checkin_and_ical_rls.sql` ve `supabase/migrations/005_folio_and_inventory_triggers.sql` dosyalarını Supabase SQL Editor'de çalıştırın (Self Check-in RPC, RLS, oda folyosu borç ekleme ve otomatik stok düşüm trigger'ı aktif olur).
+2. **Kamera Şifresiz Köprü (`192.168.1.31` — Xiongmai / XMEye NVR):**
+   - NVR şifresi eski işletmeciden/cihazdan alındıktan sonra `scripts/go2rtc.yaml` içindeki `SIFRENIZ` alanına 1 kez yazılacak.
+   - Windows açılışında otomatik başlaması için `.\scripts\install_camera_autostart.ps1` çalıştırılacak.
+   - Mobil veriden/dış ağdan izlemek için `.\scripts\start_camera_bridge.ps1 -WithTunnel` (veya PC kapalıyken telefondan **XMEye / iCSee** P2P uygulaması) kullanılacak.
 3. **Airbnb / Expedia iCal & Vercel Cron:** Projeyi Vercel'e bağlayıp `.env.local` değişkenlerini (`VITE_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `RESEND_API_KEY`, `CRONJOB_SECRET`, `VERCEL_AI_GATEWAY_API_KEY`) ekleyin; ardından `yonetim.html → Pazarlama & Sosyal` sekmesinden odaların `.ics` linklerini karşılıklı girin ve `cron-job.org` üzerinden 5 dk `/api/cron/sync-ota` tetikleyin.
-4. **Meta WhatsApp Cloud API:** Onaylı `WHATSAPP_VERIFY_TOKEN` ve `WHATSAPP_ACCESS_TOKEN` anahtarlarını Vercel Environment Variables'a ekleyip Meta Webhook URL'ini `https://<vercel-domain>/api/webhooks/whatsapp` olarak tanımlayın.
+4. **WhatsApp Business (0 TL Hazır / Opsiyonel Meta API):** `yonetim.html → Akıllı Aktarım` içindeki 0 TL WhatsApp Business gönderici canlıda hazır. İleride tam insansız bot istenirse Meta Webhook veya yerel WhatsApp Web QR köprüsü bağlanabilir.

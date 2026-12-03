@@ -202,6 +202,32 @@ export default function YonetimApp() {
     loadAll();
   };
 
+  const updateReservationStatus = async (resRow, nextStatus) => {
+    await supabase.from('reservations').update({ status: nextStatus }).eq('id', resRow.id);
+    setStatusMsg(`Oda ${resRow.rooms?.room_number} (${resRow.reservation_code}) durumu: ${nextStatus}`);
+    loadAll();
+  };
+
+  const collectReservationBalance = async (resRow) => {
+    const due = Number(resRow.remaining_balance || 0);
+    if (due <= 0) return;
+    const newPaid = Number(resRow.paid_amount || 0) + due;
+    await supabase
+      .from('reservations')
+      .update({ paid_amount: newPaid, payment_status: 'paid' })
+      .eq('id', resRow.id);
+    await supabase.from('finance_ledger').insert({
+      entry_date: new Date().toISOString().slice(0, 10),
+      entry_type: 'gelir',
+      payment_method: resRow.payment_collector === 'hotel_pos' ? 'POS' : resRow.payment_collector === 'hotel_iban' ? 'Havale/IBAN' : 'Nakit',
+      amount: due,
+      description: `Oda ${resRow.rooms?.room_number} Kalan Tahsilat (${resRow.reservation_code})`,
+      reservation_id: resRow.id,
+    });
+    setStatusMsg(`₺${due} tahsil edildi ve Kasa Defteri'ne işlendi.`);
+    loadAll();
+  };
+
   const exportKbsCsv = () => {
     const header = ['RezervasyonKodu', 'AdSoyad', 'Uyruk', 'KimlikTipi', 'KimlikNo', 'Cinsiyet', 'Yas', 'Telefon', 'Giris', 'Cikis'].join(';');
     const rows = guests.map((g) =>
@@ -525,7 +551,8 @@ export default function YonetimApp() {
                     <th className="py-2 pr-2">Tarih</th>
                     <th className="py-2 pr-2">Kanal</th>
                     <th className="py-2 pr-2">Ödeme / Kalan</th>
-                    <th className="py-2">Not / Kod</th>
+                    <th className="py-2 pr-2">Not / Kod</th>
+                    <th className="py-2">İşlem</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
@@ -548,7 +575,36 @@ export default function YonetimApp() {
                       <td className="py-2 pr-2 whitespace-nowrap">
                         ₺{r.guest_paid_total} <span className="text-stone-400">(Kalan: ₺{r.remaining_balance})</span>
                       </td>
-                      <td className="py-2 text-stone-300 truncate max-w-[220px]">{r.raw_excel_text || r.notes || r.reservation_code}</td>
+                      <td className="py-2 pr-2 text-stone-300 truncate max-w-[180px]">{r.raw_excel_text || r.notes || r.reservation_code}</td>
+                      <td className="py-2 whitespace-nowrap">
+                        <div className="flex items-center gap-1">
+                          {Number(r.remaining_balance || 0) > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => collectReservationBalance(r)}
+                              className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30"
+                            >
+                              Tahsil Et
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => updateReservationStatus(r, r.status === 'checked_in' ? 'checked_out' : 'checked_in')}
+                            className="px-2 py-1 rounded bg-amber-400/20 text-amber-200 hover:bg-amber-400/30"
+                          >
+                            {r.status === 'checked_in' ? 'Çıkış' : 'Giriş'}
+                          </button>
+                          {r.status !== 'cancelled' && (
+                            <button
+                              type="button"
+                              onClick={() => updateReservationStatus(r, 'cancelled')}
+                              className="px-2 py-1 rounded bg-rose-500/20 text-rose-200 hover:bg-rose-500/30"
+                            >
+                              İptal
+                            </button>
+                          )}
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
