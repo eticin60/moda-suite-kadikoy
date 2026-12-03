@@ -779,10 +779,10 @@ export default function YonetimApp() {
           {[
             { id: 'pms', label: '1. PMS & Doluluk', roles: ['patron', 'reception'] },
             { id: 'kbs', label: '2. Emniyet KBS', roles: ['patron', 'reception'] },
-            { id: 'kds', label: '3. Mutfak (KDS)', roles: ['patron', 'kitchen'] },
-            { id: 'hk', label: '4. Kalite & Kasa', roles: ['patron', 'housekeeping'] },
+            { id: 'kds', label: '3. Mutfak & Menü', roles: ['patron', 'kitchen'] },
+            { id: 'hk', label: '4. Temizlik, Kalite & Kasa', roles: ['patron', 'housekeeping'] },
             { id: 'import', label: '5. Aktarım & WA', roles: ['patron'] },
-            { id: 'marketing', label: '6. QR & iCal', roles: ['patron'] },
+            { id: 'marketing', label: '6. QR, Tablet/NFC & Sosyal', roles: ['patron'] },
             { id: 'coworking', label: '7. Coworking & Özet', roles: ['patron'] },
             { id: 'cameras', label: '8. Kameralar', roles: ['patron'] },
             { id: 'staff', label: '9. Personel & Log', roles: ['patron'] },
@@ -1453,10 +1453,10 @@ export default function YonetimApp() {
           </div>
         )}
 
-        {/* TAB 3: MUTFAK KDS, TEMİZLİK BİLDİRİMLERİ & QR MENÜ ÜRÜN YÖNETİMİ */}
+        {/* TAB 3: MUTFAK KDS & QR MENÜ ÜRÜN YÖNETİMİ */}
         {activeTab === 'kds' && (
           <div className="space-y-6">
-            <div className="grid lg:grid-cols-3 gap-5">
+            <div className="grid lg:grid-cols-2 gap-5">
               <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
                 <h2 className="font-serif text-lg font-bold text-white">👨‍🍳 Canlı Mutfak &amp; Oda Servisi Siparişleri</h2>
                 {orders.length === 0 ? <div className="text-xs text-gray-400">Aktif sipariş yok.</div> : orders.map((o) => (
@@ -1470,27 +1470,6 @@ export default function YonetimApp() {
                     </button>
                   </div>
                 ))}
-              </div>
-
-              <div className="rounded-3xl bg-[#101915]/85 border border-purple-400/25 p-5 space-y-3">
-                <h2 className="font-serif text-lg font-bold text-white">🧹 Canlı Temizlik &amp; Kalite Bildirimleri</h2>
-                <div className="space-y-2 max-h-[260px] overflow-y-auto text-xs">
-                  {rooms.filter((r) => r.housekeeping_status !== 'clean').map((r) => (
-                    <div key={r.id} className="rounded-xl bg-purple-500/15 border border-purple-400/35 p-2.5 flex items-center justify-between">
-                      <span className="font-bold text-white">{r.name || `Oda ${r.room_number}`} <span className="text-purple-300">({r.housekeeping_status})</span></span>
-                      <button type="button" onClick={() => updateHkStatus(r.id, 'clean')} className="px-2.5 py-1 rounded-lg bg-emerald-500 text-black font-bold">Temiz ✓</button>
-                    </div>
-                  ))}
-                  {hkLogs.slice(0, 8).map((hl) => (
-                    <div key={hl.id} className="rounded-xl bg-black/40 border border-white/10 p-2.5">
-                      <div className="flex justify-between text-[11px]">
-                        <span className="font-bold text-amber-300">Oda {hl.room_id} • {hl.status?.toUpperCase()}</span>
-                        <span className="text-gray-400">{new Date(hl.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span>
-                      </div>
-                      {hl.notes && <div className="text-gray-200 mt-0.5">{hl.notes}</div>}
-                    </div>
-                  ))}
-                </div>
               </div>
 
               <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
@@ -1639,6 +1618,20 @@ export default function YonetimApp() {
                 >
                   ✅ Kalite Onayı Ver (Temiz)
                 </button>
+              </div>
+            </div>
+            <div className="rounded-3xl bg-[#101915]/85 border border-purple-400/25 p-5 space-y-3">
+              <h2 className="font-serif text-lg font-bold text-white">🧹 Canlı Temizlik &amp; Kalite Bildirimleri</h2>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[220px] overflow-y-auto text-xs">
+                {hkLogs.slice(0, 12).map((hl) => (
+                  <div key={hl.id} className="rounded-xl bg-black/40 border border-white/10 p-2.5">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold text-amber-300">Oda {hl.room_id} • {hl.status?.toUpperCase()}</span>
+                      <span className="text-gray-400">{new Date(hl.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span>
+                    </div>
+                    {hl.notes && <div className="text-gray-200 mt-0.5">{hl.notes}</div>}
+                  </div>
+                ))}
               </div>
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
