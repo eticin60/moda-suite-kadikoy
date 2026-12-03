@@ -267,6 +267,20 @@ export default function YonetimApp() {
     if (session || staffSession) loadAll();
   }, [session, staffSession, filterYear, filterMonth, viewScope]);
 
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key !== 'Escape') return;
+      if (zoomedIdPhoto) { setZoomedIdPhoto(null); return; }
+      if (editingGuestId) { setEditingGuestId(null); return; }
+      if (showNewBookingForm) { setShowNewBookingForm(false); return; }
+      if (selectedRoomModal) { setSelectedRoomModal(null); return; }
+      if (activeKpiModal) { setActiveKpiModal(null); return; }
+      if (showRemainingModal) { setShowRemainingModal(false); }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [zoomedIdPhoto, editingGuestId, showNewBookingForm, selectedRoomModal, activeKpiModal, showRemainingModal]);
+
   const recordStaffAction = async (actionType, targetRef, details) => {
     await supabase.rpc('log_staff_action', {
       p_staff_id: staffSession?.id || null,
