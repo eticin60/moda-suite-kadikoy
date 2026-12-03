@@ -3681,7 +3681,7 @@ export default function App() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/65 backdrop-blur-lg flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-[#091122]/35 backdrop-blur-md flex items-center justify-center p-4"
             onClick={() => setLegalModal(null)}
           >
             <motion.div
@@ -3689,7 +3689,7 @@ export default function App() {
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.94, y: 16, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="max-w-2xl w-full rounded-3xl overflow-hidden bg-gradient-to-br from-white/[0.11] via-[#1b2b4d]/45 to-white/[0.04] backdrop-blur-2xl border border-amber-400/35 shadow-[0_24px_70px_rgba(0,0,0,0.45)] my-4"
+              className="max-w-2xl w-full rounded-3xl overflow-hidden bg-white/[0.12] backdrop-blur-2xl border border-white/30 shadow-[0_24px_70px_rgba(0,0,0,0.38)] my-4"
             >
               <div className="p-6 sm:p-8 space-y-5">
               <div className="flex items-start justify-between gap-4">
