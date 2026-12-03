@@ -85,6 +85,7 @@ export default function YonetimApp() {
   const [reviewReply, setReviewReply] = useState('');
   const [cameras, setCameras] = useState([]);
   const [camNonce, setCamNonce] = useState(0);
+  const [camBridgeBase, setCamBridgeBase] = useState(() => localStorage.getItem('ms_cam_bridge') || '');
   const [filterYear, setFilterYear] = useState(2026);
   const [filterMonth, setFilterMonth] = useState(12);
   const [searchQuery, setSearchQuery] = useState('');
@@ -981,7 +982,16 @@ export default function YonetimApp() {
                   NVR RTSP girişi yerel <code className="text-amber-300">scripts/go2rtc.yaml</code> köprüsünde saklanır; tarayıcıda kullanıcı adı/şifre sormaz. Başlatmak için: <code className="text-emerald-300">scripts\start_camera_bridge.ps1</code>
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  placeholder="Dış Ağ / Mobil Tünel URL (Opsiyonel: https://...)"
+                  value={camBridgeBase}
+                  onChange={(e) => {
+                    setCamBridgeBase(e.target.value);
+                    localStorage.setItem('ms_cam_bridge', e.target.value);
+                  }}
+                  className="rounded-full bg-white/5 border border-white/15 px-3 py-1.5 text-white w-64"
+                />
                 <button
                   type="button"
                   onClick={() => setCamNonce((n) => n + 1)}
@@ -995,18 +1005,21 @@ export default function YonetimApp() {
               </div>
             </div>
             <div className="grid md:grid-cols-2 gap-4">
-              {cameras.map((cam) => (
+              {cameras.map((cam) => {
+                const base = camBridgeBase.trim().replace(/\/$/, '');
+                const srcUrl = base ? `${base}/stream.html?src=cam${cam.channel_num}` : cam.stream_url;
+                return (
                 <div key={cam.id} className="rounded-3xl overflow-hidden bg-white/[0.06] border border-white/15">
                   <div className="px-4 py-2.5 border-b border-white/10 flex items-center justify-between text-xs">
                     <span className="font-bold text-white">{cam.name}</span>
                     <span className="text-amber-300 font-mono">{cam.ip_address} • CH {cam.channel_num}</span>
                   </div>
                   <div className="aspect-video bg-black/70 relative flex items-center justify-center">
-                    {cam.stream_url ? (
+                    {srcUrl ? (
                       <iframe
-                        key={`${cam.id}-${camNonce}`}
+                        key={`${cam.id}-${camNonce}-${base}`}
                         title={cam.name}
-                        src={cam.stream_url}
+                        src={srcUrl}
                         className="w-full h-full border-0"
                         allow="autoplay; fullscreen"
                       />
@@ -1015,7 +1028,8 @@ export default function YonetimApp() {
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
