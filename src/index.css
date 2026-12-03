@@ -25,8 +25,8 @@
 }
 
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-button {
@@ -37,17 +37,21 @@
 
 ::-webkit-scrollbar-track {
   background: transparent;
-  margin-block: 18px;
+  margin-block: 22px;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(251, 191, 36, 0.42);
+  background: rgba(251, 191, 36, 0.45);
   border-radius: 9999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(251, 191, 36, 0.75);
+  background: rgba(251, 191, 36, 0.8);
+  border: 3px solid transparent;
+  background-clip: padding-box;
 }
 
 /* iOS Notch / Safe Area Şeffaf Status Bar Desteği */
