@@ -264,7 +264,19 @@ export default function YonetimApp() {
   };
 
   useEffect(() => {
-    if (session || staffSession) loadAll();
+    if (!session && !staffSession) return undefined;
+    loadAll();
+    const channel = supabase
+      .channel('pms-live-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, () => loadAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reservations' }, () => loadAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reservation_guests' }, () => loadAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'finance_ledger' }, () => loadAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'folio_orders' }, () => loadAll())
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [session, staffSession, filterYear, filterMonth, viewScope]);
 
   useEffect(() => {
@@ -382,23 +394,30 @@ export default function YonetimApp() {
   };
 
   const updateHkStatus = async (roomId, status) => {
-    await supabase.from('rooms').update({ housekeeping_status: status, last_cleaned_at: status === 'clean' ? new Date().toISOString() : undefined }).eq('id', roomId);
+    const { error } = await supabase.from('rooms').update({ housekeeping_status: status, last_cleaned_at: status === 'clean' ? new Date().toISOString() : undefined }).eq('id', roomId);
+    if (error) { setStatusMsg(`Temizlik güncelleme hatası: ${error.message}`); return; }
     await supabase.from('housekeeping_logs').insert({ room_id: roomId, status });
     await recordStaffAction('HOUSEKEEPING', `Oda ${roomId}`, `Durum: ${status}`);
-    loadAll();
+    setStatusMsg(`Oda ${roomId} temizlik durumu güncellendi: ${status === 'clean' ? 'Temiz' : status === 'dirty' ? 'Kirli' : 'Bakım'}`);
+    await loadAll();
   };
 
   const advanceOrder = async (orderId, nextStatus) => {
-    await supabase.from('folio_orders').update({ status: nextStatus }).eq('id', orderId);
+    const { error } = await supabase.from('folio_orders').update({ status: nextStatus }).eq('id', orderId);
+    if (error) { setStatusMsg(`Sipariş güncelleme hatası: ${error.message}`); return; }
     await recordStaffAction('MUTFAK_KDS', orderId, `Sipariş: ${nextStatus}`);
-    loadAll();
+    await loadAll();
   };
 
   const updateReservationStatus = async (resRow, nextStatus) => {
-    await supabase.from('reservations').update({ status: nextStatus }).eq('id', resRow.id);
+    const { error } = await supabase.from('reservations').update({ status: nextStatus }).eq('id', resRow.id);
+    if (error) { setStatusMsg(`Durum güncelleme hatası: ${error.message}`); return; }
+    if (nextStatus === 'checked_out' && resRow.room_id) {
+      await supabase.from('rooms').update({ housekeeping_status: 'dirty' }).eq('id', resRow.room_id);
+    }
     await recordStaffAction('REZERVASYON_DURUM', resRow.reservation_code, `Yeni durum: ${nextStatus}`);
-    setStatusMsg(`Oda ${resRow.rooms?.room_number} (${resRow.reservation_code}) durumu: ${nextStatus}`);
-    loadAll();
+    setStatusMsg(`Oda ${resRow.rooms?.room_number || resRow.room_id} (${resRow.reservation_code}) durumu: ${nextStatus}`);
+    await loadAll();
   };
 
   const collectReservationBalance = async (resRow) => {
