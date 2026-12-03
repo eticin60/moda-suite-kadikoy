@@ -1,4 +1,49 @@
-// Booking / Expedia / Hotels.com / Acente onay e-postalarını ayrıştırıp Supabase'e işler
+// Airbnb / Expedia / Booking.com / Hotels.com onay e-postalarını ayrıştırıp Supabase'e işler
+function parseOtaEmail(subject = '', body = '') {
+  const full = `${subject}\n${body}`;
+  const lower = full.toLowerCase();
+
+  let channel = 'direct';
+  let payment_collector = 'hotel_cash';
+  if (lower.includes('airbnb')) {
+    channel = 'airbnb';
+    payment_collector = 'airbnb_payout';
+  } else if (lower.includes('expedia') || lower.includes('hotels.com')) {
+    channel = 'expedia';
+    payment_collector = 'expedia_payout';
+  } else if (lower.includes('booking.com')) {
+    channel = 'booking';
+    payment_collector = 'booking_payout';
+  }
+
+  // Tarihler (YYYY-MM-DD veya DD.MM.YYYY / DD/MM/YYYY)
+  const isoDates = [...full.matchAll(/\b(202\d-\d{2}-\d{2})\b/g)].map((m) => m[1]);
+  const trDates = [...full.matchAll(/\b(\d{2})[./](\d{2})[./](202\d)\b/g)].map((m) => `${m[3]}-${m[2]}-${m[1]}`);
+  const dates = isoDates.length >= 2 ? isoDates : trDates;
+  const check_in = dates[0] || null;
+  const check_out = dates[1] || null;
+
+  // Oda numarası (Oda 6, Suite 7, Room 10 vb.)
+  const roomMatch = full.match(/\b(?:oda|suite|suit|room)\s*#?\s*(10|[1-9])\b/i);
+  const room_id = roomMatch ? Number(roomMatch[1]) : null;
+
+  // Tutar (₺, TL, EUR, €, USD, $)
+  let currency = 'TRY';
+  if (/€|\bEUR\b/i.test(full)) currency = 'EUR';
+  else if (/\$|\bUSD\b/i.test(full)) currency = 'USD';
+
+  const payoutMatch = full.match(/(?:net\s*kazanç|payout|you\s*earn|alacağınız|ödenen)[^\d]{0,20}(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?|\d{3,6})/i);
+  const anyAmountMatch = full.match(/(?:₺|€|\$|TL|TRY|EUR|USD)\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?)/i);
+  const rawAmt = (payoutMatch?.[1] || anyAmountMatch?.[1] || '0').replace(/\.(?=\d{3})/g, '').replace(',', '.');
+  const amount = Number(rawAmt) || 0;
+
+  // Misafir adı
+  const guestMatch = full.match(/(?:misafir|guest|konuk|rezervasyon\s*sahibi)\s*[:\-]\s*([A-ZÇĞİÖŞÜa-zçğıöşü\s]{3,45})/i);
+  const guest_name = guestMatch ? guestMatch[1].trim() : '';
+
+  return { channel, payment_collector, check_in, check_out, room_id, currency, amount, guest_name };
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   const auth = req.headers.authorization || '';
@@ -9,16 +54,94 @@ export default async function handler(req, res) {
   const { subject = '', body = '', messageId = '' } = req.body || {};
   const baseUrl = process.env.VITE_SUPABASE_URL;
   const secret = process.env.SUPABASE_SECRET_KEY;
+  const headers = { apikey: secret, Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' };
+
+  const parsed = parseOtaEmail(subject, body);
+  let resAction = 'logged_only';
+
+  if (baseUrl && secret && parsed.room_id && parsed.check_in && parsed.check_out && parsed.check_out > parsed.check_in) {
+    // Mevcut iCal rezervasyonu varsa güncelle, yoksa yeni oluştur
+    const existingResp = await fetch(
+      `${baseUrl}/rest/v1/reservations?room_id=eq.${parsed.room_id}&check_in=eq.${parsed.check_in}&check_out=eq.${parsed.check_out}&status=neq.cancelled&select=id,reservation_code`,
+      { headers }
+    );
+    const existing = await existingResp.json();
+    if (Array.isArray(existing) && existing.length > 0) {
+      await fetch(`${baseUrl}/rest/v1/reservations?id=eq.${existing[0].id}`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({
+          channel: parsed.channel,
+          currency: parsed.currency,
+          guest_paid_total: parsed.amount || undefined,
+          net_payout_to_hotel: parsed.amount || undefined,
+          paid_amount: parsed.amount || undefined,
+          payment_collector: parsed.payment_collector,
+          notes: `Gmail Oto-Aktarım: ${parsed.guest_name || subject}`.slice(0, 220),
+        }),
+      });
+      if (parsed.guest_name) {
+        await fetch(`${baseUrl}/rest/v1/reservation_guests`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            reservation_id: existing[0].id,
+            is_primary_guest: true,
+            first_name: parsed.guest_name.split(' ')[0],
+            last_name: parsed.guest_name.split(' ').slice(1).join(' ') || null,
+            full_name: parsed.guest_name,
+          }),
+        });
+      }
+      resAction = 'enriched_existing';
+    } else {
+      const code = `MAIL-${parsed.room_id}-${parsed.check_in.replace(/-/g, '')}`;
+      const insResp = await fetch(`${baseUrl}/rest/v1/reservations`, {
+        method: 'POST',
+        headers: { ...headers, Prefer: 'return=representation' },
+        body: JSON.stringify({
+          reservation_code: code,
+          room_id: parsed.room_id,
+          check_in: parsed.check_in,
+          check_out: parsed.check_out,
+          channel: parsed.channel,
+          currency: parsed.currency,
+          guest_paid_total: parsed.amount,
+          net_payout_to_hotel: parsed.amount,
+          paid_amount: parsed.amount,
+          payment_status: parsed.amount > 0 ? 'paid' : 'unpaid',
+          payment_collector: parsed.payment_collector,
+          external_uid: messageId ? `gmail-${messageId}` : null,
+          notes: `Gmail Oto-Aktarım: ${parsed.guest_name || subject}`.slice(0, 220),
+        }),
+      });
+      const created = await insResp.json();
+      if (Array.isArray(created) && created[0]?.id && parsed.guest_name) {
+        await fetch(`${baseUrl}/rest/v1/reservation_guests`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            reservation_id: created[0].id,
+            is_primary_guest: true,
+            first_name: parsed.guest_name.split(' ')[0],
+            last_name: parsed.guest_name.split(' ').slice(1).join(' ') || null,
+            full_name: parsed.guest_name,
+          }),
+        });
+      }
+      resAction = 'created_new';
+    }
+  }
 
   await fetch(`${baseUrl}/rest/v1/automation_logs`, {
     method: 'POST',
-    headers: { apikey: secret, 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify({
       job_name: 'gmail-import',
-      status: 'received',
-      details: { messageId, subject, preview: body.slice(0, 240) },
+      status: resAction,
+      details: { messageId, subject, parsed },
     }),
   });
 
-  return res.status(200).json({ ok: true, messageId });
+  return res.status(200).json({ ok: true, messageId, action: resAction, parsed });
 }
