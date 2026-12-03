@@ -19,7 +19,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
-import { scanIdDocument, scanIdDocuments } from '../lib/idScanner';
+import { scanIdDocument, scanIdDocuments, parseGuestImages } from '../lib/idScanner';
 import { downloadCsv, printHtmlReport } from '../lib/exportUtils';
 
 function parseWhatsAppQuickNote(text, rooms) {
@@ -161,6 +161,10 @@ export default function YonetimApp() {
   const [confirmAction, setConfirmAction] = useState(null);
   const [focusedResId, setFocusedResId] = useState(null);
   const roomModalBodyRef = useRef(null);
+  const isFetchingRef = useRef(false);
+  const pendingReloadRef = useRef(false);
+  const [ganttSpan, setGanttSpan] = useState(7);
+  const [ganttOffset, setGanttOffset] = useState(0);
   const [menuItems, setMenuItems] = useState([]);
   const [newMenuItem, setNewMenuItem] = useState({ category: 'Oda Servisi', name: '', description: '', price: '', tag: 'Özel' });
   const [hkLogs, setHkLogs] = useState([]);
@@ -181,7 +185,7 @@ export default function YonetimApp() {
     if (!roomId || !checkIn || !checkOut) return null;
     if (checkOut <= checkIn) return { reason: 'Çıkış tarihi giriş tarihinden sonra olmalıdır.' };
     const hit = reservations.find(
-      (r) => r.room_id === Number(roomId) && r.status !== 'cancelled' && r.check_in < checkOut && r.check_out > checkIn
+      (r) => r.room_id === Number(roomId) && r.status !== 'cancelled' && r.status !== 'checked_out' && r.check_in < checkOut && r.check_out > checkIn
     );
     if (!hit) return null;
     const gName = hit.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || hit.raw_excel_text || hit.notes || hit.reservation_code;
@@ -224,6 +228,12 @@ export default function YonetimApp() {
   }, []);
 
   const loadAll = async () => {
+    if (isFetchingRef.current) {
+      pendingReloadRef.current = true;
+      return;
+    }
+    isFetchingRef.current = true;
+    try {
     const monthStr = `${filterYear}-${String(filterMonth).padStart(2, '0')}`;
     const monthStart = `${monthStr}-01`;
     const nextM = filterMonth === 12 ? `${filterYear + 1}-01-01` : `${filterYear}-${String(filterMonth + 1).padStart(2, '0')}-01`;
@@ -275,6 +285,13 @@ export default function YonetimApp() {
     if (r13?.data) setStaffLogs(r13.data);
     if (r14?.data) setMenuItems(r14.data);
     if (r15?.data) setHkLogs(r15.data);
+    } finally {
+      isFetchingRef.current = false;
+      if (pendingReloadRef.current) {
+        pendingReloadRef.current = false;
+        loadAll();
+      }
+    }
   };
 
   useEffect(() => {
@@ -425,17 +442,52 @@ export default function YonetimApp() {
     await loadAll();
   };
 
-  const updateReservationStatus = async (resRow, nextStatus) => {
-    const { error } = await supabase.from('reservations').update({ status: nextStatus }).eq('id', resRow.id);
+  const updateReservationStatus = async (resRow, nextStatus, forceUnpaidCheckout = false) => {
+    const nowLocal = new Date();
+    const todayLocal = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
+    const roomNum = resRow.rooms?.room_number || resRow.room_id;
+
+    // Çıkış esnasında ödenmemiş bakiye kontrolü
+    if (nextStatus === 'checked_out' && !forceUnpaidCheckout && Number(resRow.remaining_balance || 0) > 0) {
+      const sym = currencySymbol(resRow.currency);
+      setConfirmAction({
+        title: `💳 Kalan Bakiye Uyarısı (Oda ${roomNum})`,
+        message: `Oda ${roomNum} çıkış yapıyor ancak ${sym}${Number(resRow.remaining_balance).toLocaleString('tr-TR')} bakiye henüz tahsil edilmedi!`,
+        details: `Tahsil edip kasaya işleyerek güvenli çıkış vermek ister misiniz?`,
+        confirmLabel: `💳 ${sym}${resRow.remaining_balance} Tahsil Et & Çıkış Ver`,
+        tone: 'amber',
+        onConfirm: async () => {
+          await collectReservationBalance(resRow);
+          await updateReservationStatus({ ...resRow, remaining_balance: 0 }, 'checked_out', true);
+        },
+      });
+      return;
+    }
+
+    const patch = { status: nextStatus };
+    // A1: Erken çıkışta kalan gelecek günleri takvimde boşa düşür
+    if (nextStatus === 'checked_out' && resRow.check_out > todayLocal && todayLocal > resRow.check_in) {
+      patch.check_out = todayLocal;
+    }
+    const { error } = await supabase.from('reservations').update(patch).eq('id', resRow.id);
     if (error) { setStatusMsg(`Durum güncelleme hatası: ${error.message}`); return; }
     if (nextStatus === 'checked_out' && resRow.room_id) {
       await supabase.from('rooms').update({ housekeeping_status: 'dirty' }).eq('id', resRow.room_id);
     }
-    await recordStaffAction('REZERVASYON_DURUM', resRow.reservation_code, `Yeni durum: ${nextStatus}`);
-    setStatusMsg(`Oda ${resRow.rooms?.room_number || resRow.room_id} (${resRow.reservation_code}) durumu: ${nextStatus}`);
+    // KVKK: Çıkışta tam kimlik belgesi görselini (doc) sil, mini kartlık portresini (face) ve misafir kaydını koru
+    if (nextStatus === 'checked_out') {
+      const outGuests = resRow.reservation_guests || guests.filter((g) => g.reservation_id === resRow.id);
+      for (const g of outGuests) {
+        if (!g.id_document_path) continue;
+        const { face } = parseGuestImages(g.id_document_path);
+        const keptFaceOnly = face ? JSON.stringify({ face, doc: '' }) : null;
+        await supabase.from('reservation_guests').update({ id_document_path: keptFaceOnly }).eq('id', g.id);
+      }
+    }
+    await recordStaffAction('REZERVASYON_DURUM', resRow.reservation_code, `Yeni durum: ${nextStatus}${patch.check_out ? ` (Erken çıkış: ${patch.check_out})` : ''}`);
+    setStatusMsg(`Oda ${roomNum} (${resRow.reservation_code}) durumu: ${nextStatus}`);
     await loadAll();
 
-    const roomNum = resRow.rooms?.room_number || resRow.room_id;
     const resGuests = resRow.reservation_guests || guests.filter((g) => g.reservation_id === resRow.id);
     if (nextStatus === 'checked_in') {
       const missingCount = resGuests.filter((g) => !g.id_number).length;
@@ -452,7 +504,7 @@ export default function YonetimApp() {
     } else if (nextStatus === 'checked_out') {
       setConfirmAction({
         title: `🚪 Çıkış Yapıldı — KBS Çıkış Hatırlatması (Oda ${roomNum})`,
-        message: `Oda ${roomNum} erken/normal çıkış (Check-out) yapıldı ve oda temizliğe alındı. Emniyet KBS sisteminden de çıkış bildirimini yapmayı unutmayın!`,
+        message: `Oda ${roomNum} çıkış (Check-out) yapıldı ve oda temizliğe alındı. Emniyet KBS sisteminden de çıkış bildirimini yapmayı unutmayın!`,
         details: `${resGuests.map((g) => g.full_name).join(', ') || resRow.reservation_code}`,
         confirmLabel: 'KBS Çıkışı Tamam / Sekmeye Git',
         tone: 'rose',
@@ -464,19 +516,23 @@ export default function YonetimApp() {
   const collectReservationBalance = async (resRow) => {
     const due = Number(resRow.remaining_balance || 0);
     if (due <= 0) return;
+    const cur = resRow.currency || 'TRY';
+    const sym = currencySymbol(cur);
+    const methodBase = resRow.payment_collector === 'hotel_pos' ? 'POS' : resRow.payment_collector === 'hotel_iban' ? 'Havale/IBAN' : resRow.payment_collector === 'airbnb_payout' ? 'Airbnb' : resRow.payment_collector === 'expedia_payout' ? 'Expedia' : 'Nakit';
     const newPaid = Number(resRow.paid_amount || 0) + due;
-    await supabase.from('reservations').update({ paid_amount: newPaid, payment_status: 'paid' }).eq('id', resRow.id);
+    const { error } = await supabase.from('reservations').update({ paid_amount: newPaid, payment_status: 'paid' }).eq('id', resRow.id);
+    if (error) { setStatusMsg(`Tahsilat hatası: ${error.message}`); return; }
     await supabase.from('finance_ledger').insert({
       entry_date: new Date().toISOString().slice(0, 10),
       entry_type: 'gelir',
-      payment_method: resRow.payment_collector === 'hotel_pos' ? 'POS' : resRow.payment_collector === 'hotel_iban' ? 'Havale/IBAN' : 'Nakit',
+      category: 'konaklama',
+      payment_method: `${methodBase} [${cur}]`,
       amount: due,
-      description: `Oda ${resRow.rooms?.room_number} Kalan Tahsilat (${resRow.reservation_code})`,
-      reservation_id: resRow.id,
+      description: `Oda ${resRow.rooms?.room_number || resRow.room_id} Kalan Tahsilat (${resRow.reservation_code})`,
     });
-    await recordStaffAction('TAHSILAT', resRow.reservation_code, `₺${due} tahsil edildi`);
-    setStatusMsg(`₺${due} tahsil edildi ve Kasa Defteri'ne işlendi.`);
-    loadAll();
+    await recordStaffAction('TAHSILAT', resRow.reservation_code, `${sym}${due} tahsil edildi`);
+    setStatusMsg(`${sym}${due} tahsil edildi ve Kasa Defteri'ne (${cur}) işlendi.`);
+    await loadAll();
   };
 
   const exportKbsCsv = (modeOrGuests = false, customLabel = '') => {
@@ -668,25 +724,29 @@ export default function YonetimApp() {
     if (r.check_out < todayStr && r.status === 'checked_in') return true;
     return false;
   };
-  const ganttDays = Array.from({ length: 7 }, (_, i) => toLocalDateStr(new Date(nowObj.getTime() + i * 86400000)));
+  const ganttDays = Array.from({ length: ganttSpan }, (_, i) => toLocalDateStr(new Date(nowObj.getTime() + (ganttOffset + i) * 86400000)));
   const activeMonthPrefix = `${filterYear}-${String(filterMonth).padStart(2, '0')}`;
-  const monthlyRevenue = reservations.filter((r) => r.status !== 'cancelled' && r.currency !== 'EUR' && r.currency !== 'USD' && String(r.check_in || '').startsWith(activeMonthPrefix)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
-  const monthlyRevenueEur = reservations.filter((r) => r.status !== 'cancelled' && r.currency === 'EUR' && String(r.check_in || '').startsWith(activeMonthPrefix)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
-  const monthlyRevenueUsd = reservations.filter((r) => r.status !== 'cancelled' && r.currency === 'USD' && String(r.check_in || '').startsWith(activeMonthPrefix)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
-  const remainingRows = reservations.filter((r) => r.status !== 'cancelled' && Number(r.remaining_balance || 0) > 0);
+  const monthlyRevenue = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency !== 'EUR' && r.currency !== 'USD' && String(r.check_in || '').startsWith(activeMonthPrefix)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
+  const monthlyRevenueEur = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency === 'EUR' && String(r.check_in || '').startsWith(activeMonthPrefix)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
+  const monthlyRevenueUsd = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency === 'USD' && String(r.check_in || '').startsWith(activeMonthPrefix)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
+  const remainingRows = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && Number(r.remaining_balance || 0) > 0);
   const totalRevenue = reservations.reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
-  const totalRemaining = reservations.filter((r) => r.status !== 'cancelled' && r.currency !== 'EUR' && r.currency !== 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
-  const totalRemainingEur = reservations.filter((r) => r.status !== 'cancelled' && r.currency === 'EUR').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
-  const totalRemainingUsd = reservations.filter((r) => r.status !== 'cancelled' && r.currency === 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
-  const occupiedToday = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && isResActiveNow(r))).length;
-  const occupancyPct = Math.round((occupiedToday / (rooms.length || 10)) * 100);
+  const totalRemaining = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency !== 'EUR' && r.currency !== 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
+  const totalRemainingEur = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency === 'EUR').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
+  const totalRemainingUsd = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency === 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
+  // A4: Gerçek müşteri doluluğu blokajlı odaları hariç tutar
+  const occupiedToday = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && isResActiveNow(r) && r.status !== 'blocked')).length;
+  const blockedToday = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && isResActiveNow(r) && r.status === 'blocked')).length;
+  const sellableRoomCount = Math.max(1, (rooms.length || 10) - blockedToday);
+  const occupancyPct = Math.round((occupiedToday / sellableRoomCount) * 100);
   const vacantCleanCount = rooms.filter((rm) => rm.housekeeping_status === 'clean' && !reservations.some((r) => r.room_id === rm.id && isResActiveNow(r))).length;
   const dirtyCount = rooms.filter((rm) => rm.housekeeping_status === 'dirty').length;
-  const todayInCount = reservations.filter((r) => r.status !== 'cancelled' && r.check_in === todayStr).length;
-  const todayOutCount = reservations.filter((r) => r.status !== 'cancelled' && r.check_out === todayStr).length;
-  const todayResPaid = reservations.filter((r) => r.status !== 'cancelled' && r.currency !== 'EUR' && r.check_in === todayStr).reduce((s, r) => s + Number(r.paid_amount || 0), 0);
-  const ledgerToday = ledger.filter((l) => l.entry_date === todayStr && l.entry_type === 'gelir').reduce((s, l) => s + Number(l.amount || 0), 0);
-  const dailyHotelIncome = Math.max(ledgerToday, todayResPaid);
+  const todayInCount = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.check_in === todayStr).length;
+  const todayOutCount = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.check_out === todayStr).length;
+  // A7: Kasa defterindeki gerçek bugünkü TL gelirleri + kasaya düşmemiş bugünkü peşinatlar
+  const ledgerTodayTry = ledger.filter((l) => l.entry_date === todayStr && l.entry_type === 'gelir' && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
+  const todayResPaidTry = reservations.filter((r) => r.status !== 'cancelled' && r.currency !== 'EUR' && r.currency !== 'USD' && r.check_in === todayStr).reduce((s, r) => s + Number(r.paid_amount || 0), 0);
+  const dailyHotelIncome = ledgerTodayTry > 0 ? ledgerTodayTry : todayResPaidTry;
   const dailyGardenIncome = orders.filter((o) => String(o.created_at || '').slice(0, 10) === todayStr).reduce((s, o) => s + Number(o.total_amount || 0), 0);
   const dailyIncome = dailyHotelIncome + dailyGardenIncome;
 
@@ -1070,6 +1130,7 @@ export default function YonetimApp() {
                       key={rm.id}
                       type="button"
                       onClick={() => {
+                        setFocusedResId(null);
                         setNewRes({ ...newRes, room_id: rm.id, guest_paid_total: rm.weekday_price });
                         setSelectedRoomModal(rm.id);
                       }}
@@ -1092,24 +1153,30 @@ export default function YonetimApp() {
 
                       {activeRes ? (
                         <div className="space-y-2.5 pt-2.5 border-t border-white/10">
-                          {/* Mini Müşteri Kimlik Fotoları + İsimler */}
+                          {/* Mini Müşteri Yüz Portreleri + İsimler */}
                           <div className="flex items-center gap-2.5">
                             <div className="flex -space-x-2 shrink-0">
-                              {(resGuests.length > 0 ? resGuests.slice(0, 3) : [{ id: 'g0', full_name: guestNames || 'M' }]).map((g, gi) =>
-                                g.id_document_path ? (
-                                  <img key={g.id || gi} src={g.id_document_path} alt={g.full_name} className="w-10 h-10 rounded-xl object-cover border-2 border-emerald-400/60 shadow" />
+                              {(resGuests.length > 0 ? resGuests.slice(0, 3) : [{ id: 'g0', full_name: guestNames || 'M' }]).map((g, gi) => {
+                                const gImgs = parseGuestImages(g.id_document_path);
+                                return gImgs.face ? (
+                                  <img key={g.id || gi} src={gImgs.face} alt={g.full_name} className="w-11 h-12 rounded-xl object-cover border-2 border-emerald-400/70 shadow-md" />
                                 ) : (
-                                  <div key={g.id || gi} className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500/30 to-emerald-600/30 border border-amber-400/40 flex items-center justify-center text-[11px] font-bold text-white">
+                                  <div key={g.id || gi} className="w-11 h-12 rounded-xl bg-gradient-to-br from-amber-500/30 to-emerald-600/30 border border-amber-400/40 flex items-center justify-center text-[11px] font-bold text-white">
                                     {(g.full_name || 'M').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()}
                                   </div>
-                                )
-                              )}
+                                );
+                              })}
                             </div>
                             <div className="min-w-0 flex-1">
                               <div className="font-bold text-white text-sm truncate">{guestNames || rawTxt || activeRes.reservation_code} {flag}</div>
-                              <div className="text-[11px] text-emerald-300 flex flex-wrap gap-x-2">
+                              <div className="text-[11px] text-emerald-300 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                                 <span>👥 {activeRes.guest_count || resGuests.length || 1} Kişi</span>
-                                {(maleCnt > 0 || femaleCnt > 0) && <span>(👨 {maleCnt} Erkek • 👩 {femaleCnt} Kadın)</span>}
+                                {(maleCnt > 0 || femaleCnt > 0) && <span>(👨 {maleCnt}E • 👩 {femaleCnt}K)</span>}
+                                {activeRes.status !== 'blocked' && (resGuests.length === 0 || resGuests.some((g) => !g.id_number)) && (
+                                  <span className="px-1.5 py-0.5 rounded bg-rose-500/25 border border-rose-400/40 text-rose-200 text-[9px] font-bold">
+                                    🪪 Kimlik Eksik
+                                  </span>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -1156,11 +1223,28 @@ export default function YonetimApp() {
             {/* 7 Günlük Moda Suites Doluluk & Blokaj Çizelgesi */}
             <div className="rounded-3xl bg-[#101915]/90 border border-white/10 p-6 overflow-x-auto space-y-4 shadow-2xl">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
-                  <span>📅</span> 7 Günlük Moda Suites Doluluk &amp; Blokaj Çizelgesi
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
+                    <span>📅</span> {ganttSpan} Günlük Moda Suites Doluluk &amp; Blokaj Çizelgesi
+                  </h2>
+                  <div className="flex items-center gap-1 text-[11px]">
+                    <button type="button" onClick={() => setGanttOffset((v) => v - ganttSpan)} className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold">◀</button>
+                    <button type="button" onClick={() => setGanttOffset(0)} className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-emerald-500 hover:text-black text-emerald-300 font-bold">Bugün</button>
+                    <button type="button" onClick={() => setGanttOffset((v) => v + ganttSpan)} className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold">▶</button>
+                    {[7, 14, 30].map((sp) => (
+                      <button
+                        key={sp}
+                        type="button"
+                        onClick={() => setGanttSpan(sp)}
+                        className={`px-2 py-1 rounded-lg font-bold ${ganttSpan === sp ? 'bg-emerald-500 text-black' : 'bg-white/5 text-gray-300 border border-white/10'}`}
+                      >
+                        {sp}G
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="text-gray-400 hidden sm:inline">Oda detayına tıklayarak Check-in / Check-out yapabilirsiniz</span>
+                  <span className="text-gray-400 hidden xl:inline">Hücreye tıklayarak o tarih için hızlı rezervasyon veya oda detayı açabilirsiniz</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -1245,7 +1329,15 @@ export default function YonetimApp() {
                     const todayRes = reservations.find((r) => r.room_id === rm.id && isResActiveNow(r));
                     const todayMini = getResMini(todayRes);
                     return (
-                      <tr key={rm.id} onClick={() => setSelectedRoomModal(rm.id)} className="hover:bg-white/[0.03] cursor-pointer transition">
+                      <tr
+                        key={rm.id}
+                        onClick={() => {
+                          setFocusedResId(null);
+                          setNewRes((prev) => ({ ...prev, room_id: rm.id, guest_paid_total: rm.weekday_price }));
+                          setSelectedRoomModal(rm.id);
+                        }}
+                        className="hover:bg-white/[0.03] cursor-pointer transition"
+                      >
                         <td className="py-3 pr-4 min-w-[235px] max-w-[260px]">
                           <div className="font-bold text-white text-sm truncate" title={rm.name}>{rm.name || `Oda ${rm.room_number}`}</div>
                           {todayRes && todayMini ? (
@@ -1265,17 +1357,21 @@ export default function YonetimApp() {
                           )}
                         </td>
                         {ganttDays.map((d) => {
-                          const stayHit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= d && r.check_out > d);
+                          const stayHit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && !(r.status === 'checked_out' && d >= todayStr) && r.check_in <= d && r.check_out > d);
                           const checkoutHit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_out === d);
                           let label = 'Boş';
                           let subLine = '';
-                          let tooltip = `${rm.name || `Oda ${rm.room_number}`} — Müsait`;
+                          let tooltip = `${rm.name || `Oda ${rm.room_number}`} — ${d} Müsait (Tıkla & Rezerve Et)`;
                           let pillClass = 'bg-white/[0.04] border border-white/[0.06] text-gray-500';
                           if (stayHit) {
                             const m = getResMini(stayHit);
                             const shortWho = m.who.split(' ')[0];
                             tooltip = `${m.who} | ${stayHit.check_in} (${m.timeStr}) → ${stayHit.check_out} | ${m.ch}${m.raw ? ` | ${m.raw}` : ''}`;
-                            if (stayHit.status === 'checked_in' || stayHit.check_in <= todayStr) {
+                            if (stayHit.status === 'blocked') {
+                              label = 'Blokaj';
+                              subLine = 'Satışa Kapalı';
+                              pillClass = 'bg-rose-500/20 border border-rose-400/35 text-rose-300 font-bold';
+                            } else if (stayHit.status === 'checked_in' || stayHit.check_in <= todayStr) {
                               label = 'Dolu';
                               subLine = `${shortWho} • ${m.ch}`;
                               pillClass = 'bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 font-bold';
@@ -1296,7 +1392,17 @@ export default function YonetimApp() {
                             pillClass = 'bg-purple-500/20 border border-purple-400/35 text-purple-300 font-bold';
                           }
                           return (
-                            <td key={d} className="p-1.5 min-w-[115px]">
+                            <td
+                              key={d}
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                const nextDay = toLocalDateStr(new Date(new Date(`${d}T12:00:00`).getTime() + 86400000));
+                                setNewRes((prev) => ({ ...prev, room_id: rm.id, check_in: d, check_out: nextDay, guest_paid_total: rm.weekday_price }));
+                                setFocusedResId(stayHit && stayHit.check_in > todayStr ? stayHit.id : null);
+                                setSelectedRoomModal(rm.id);
+                              }}
+                              className="p-1.5 min-w-[115px]"
+                            >
                               <div title={tooltip} className={`rounded-lg py-1.5 px-2 text-center transition hover:brightness-125 ${pillClass}`}>
                                 <div className="text-xs leading-tight">{label}</div>
                                 {subLine && <div className="text-[9px] font-normal opacity-85 truncate mt-0.5">{subLine}</div>}
@@ -1522,6 +1628,128 @@ export default function YonetimApp() {
                 </tbody>
               </table>
             </div>
+
+            {/* MÜŞTERİ PORTFÖYÜ & KONAKLAMA GEÇMİŞİ (Silinmeyen Portreler + Uyruk/Yaş/Cinsiyet + Birlikte Konakladıkları) */}
+            {(() => {
+              const resById = Object.fromEntries(reservations.map((r) => [r.id, r]));
+              const guestsByRes = {};
+              guests.forEach((g) => {
+                if (!g.reservation_id) return;
+                if (!guestsByRes[g.reservation_id]) guestsByRes[g.reservation_id] = [];
+                guestsByRes[g.reservation_id].push(g);
+              });
+
+              const portfolioMap = {};
+              guests.forEach((g) => {
+                const key = (g.id_number && g.id_number.trim()) || (g.full_name || '').trim().toLowerCase();
+                if (!key) return;
+                const res = resById[g.reservation_id];
+                const roomNum = res?.rooms?.room_number || res?.room_id;
+                const { face } = parseGuestImages(g.id_document_path);
+                const coList = (guestsByRes[g.reservation_id] || [])
+                  .filter((other) => other.id !== g.id)
+                  .map((other) => other.full_name)
+                  .filter(Boolean);
+
+                if (!portfolioMap[key]) {
+                  portfolioMap[key] = {
+                    key,
+                    full_name: g.full_name,
+                    nationality: g.nationality || 'TÜRKİYE',
+                    gender: g.gender || 'belirtilmedi',
+                    birth_date: g.birth_date || '',
+                    age: g.age || null,
+                    phone: g.phone || '',
+                    id_number: g.id_number || '',
+                    face: face || '',
+                    stays: 0,
+                    rooms: new Set(),
+                    coGuests: new Set(),
+                    lastCheckIn: '',
+                  };
+                }
+                const entry = portfolioMap[key];
+                entry.stays += 1;
+                if (!entry.face && face) entry.face = face;
+                if (!entry.phone && g.phone) entry.phone = g.phone;
+                if (!entry.birth_date && g.birth_date) entry.birth_date = g.birth_date;
+                if (!entry.age && g.age) entry.age = g.age;
+                if (roomNum) entry.rooms.add(`Oda ${roomNum}`);
+                coList.forEach((cn) => entry.coGuests.add(cn));
+                if (res?.check_in && res.check_in > entry.lastCheckIn) entry.lastCheckIn = res.check_in;
+              });
+
+              const portfolio = Object.values(portfolioMap).sort((a, b) => b.stays - a.stays || (b.lastCheckIn || '').localeCompare(a.lastCheckIn || ''));
+              const repeatCount = portfolio.filter((p) => p.stays > 1).length;
+              const natCounts = {};
+              portfolio.forEach((p) => { natCounts[p.nationality] = (natCounts[p.nationality] || 0) + 1; });
+              const topNats = Object.entries(natCounts).sort((a, b) => b[1] - a[1]).slice(0, 4);
+
+              return (
+                <div className="pt-4 border-t border-white/10 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-serif text-lg font-bold text-amber-300">👥 Müşteri Portföyü &amp; Konaklama Geçmişi</h3>
+                      <p className="text-[11px] text-gray-400">Çıkış sonrası tam kimlik belgesi KVKK gereği silinir; mini portre, iletişim, uyruk, geçmiş odalar ve birlikte konakladığı kişiler korunur.</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2 text-[11px]">
+                      <span className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-gray-200">Toplam Kişi: <strong className="text-white">{portfolio.length}</strong></span>
+                      <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-200">Tekrar Gelen: <strong>{repeatCount}</strong></span>
+                      {topNats.map(([nat, cnt]) => (
+                        <span key={nat} className="px-2 py-1 rounded-lg bg-amber-400/10 border border-amber-400/20 text-amber-200">{nat}: <strong>{cnt}</strong></span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto max-h-[340px] overflow-y-auto rounded-2xl border border-white/10 bg-black/30">
+                    <table className="w-full text-left text-xs">
+                      <thead className="text-gray-400 border-b border-white/10 bg-black/50 sticky top-0">
+                        <tr>
+                          <th className="py-2 px-3">Portre &amp; Misafir</th>
+                          <th className="py-2 px-2">Uyruk / Yaş / Cinsiyet</th>
+                          <th className="py-2 px-2">Konaklama</th>
+                          <th className="py-2 px-2">Kaldığı Odalar</th>
+                          <th className="py-2 px-2">Birlikte Konakladığı</th>
+                          <th className="py-2 px-2">Son Giriş</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {portfolio.slice(0, 60).map((p) => (
+                          <tr key={p.key} className="hover:bg-white/[0.03]">
+                            <td className="py-2 px-3">
+                              <div className="flex items-center gap-2">
+                                {p.face ? (
+                                  <img src={p.face} alt={p.full_name} className="w-8 h-8 rounded-lg object-cover border border-amber-400/35 shrink-0" />
+                                ) : (
+                                  <div className="w-8 h-8 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center text-[11px] font-bold text-gray-300 shrink-0">
+                                    {(p.full_name || '?')[0]}
+                                  </div>
+                                )}
+                                <div>
+                                  <div className="font-semibold text-white">{p.full_name}</div>
+                                  <div className="text-[10px] text-gray-400">{p.phone || p.id_number || '—'}</div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-2 px-2 text-gray-300">
+                              <div>{p.nationality}</div>
+                              <div className="text-[10px] text-gray-400">{p.birth_date || (p.age ? `${p.age} yaş` : '—')} • {p.gender}</div>
+                            </td>
+                            <td className="py-2 px-2">
+                              <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${p.stays > 1 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-gray-300'}`}>
+                                {p.stays}x
+                              </span>
+                            </td>
+                            <td className="py-2 px-2 text-amber-200">{Array.from(p.rooms).join(', ') || '—'}</td>
+                            <td className="py-2 px-2 text-gray-300 max-w-[200px] truncate">{Array.from(p.coGuests).join(', ') || 'Tek'}</td>
+                            <td className="py-2 px-2 text-gray-400">{p.lastCheckIn || '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
 
@@ -2794,51 +3022,60 @@ export default function YonetimApp() {
                             </form>
                           ) : (
                             <>
-                              {/* Kimlik Fotoğrafı veya Otomatik Dijital Kimlik Kartı */}
-                              {g.id_document_path ? (
-                                <div className="relative group">
-                                  <img
-                                    src={g.id_document_path}
-                                    alt={g.full_name}
-                                    onClick={() => setZoomedIdPhoto(g.id_document_path)}
-                                    className="w-full h-28 object-cover rounded-xl border border-emerald-400/40 cursor-zoom-in"
-                                  />
-                                  <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded bg-black/75 text-[10px] text-emerald-300 font-semibold pointer-events-none">🔍 Büyüt</span>
-                                  <label className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded bg-black/80 hover:bg-emerald-500 hover:text-black text-[10px] text-amber-300 font-bold cursor-pointer flex items-center gap-1 transition">
-                                    <Camera className="w-3 h-3" /> Yeniden Tara
-                                    <input
-                                      type="file"
-                                      accept="image/*"
-                                      multiple
-                                      className="hidden"
-                                      onChange={async (ev) => {
-                                        const files = ev.target.files;
-                                        if (!files?.length) return;
-                                        try {
-                                          const res = await scanIdDocuments(files, setScanProgress);
-                                          setScanProgress('');
-                                          if (!res) return;
-                                          await supabase.from('reservation_guests').update({
-                                            id_document_path: res.id_document_path || g.id_document_path,
-                                            id_number: res.id_number || g.id_number,
-                                            id_type: res.id_type || g.id_type,
-                                            birth_date: res.birth_date || g.birth_date,
-                                            gender: res.gender !== 'belirtilmedi' ? res.gender : g.gender,
-                                            nationality: res.nationality || g.nationality,
-                                          }).eq('id', g.id);
-                                          setStatusMsg(res.id_number ? `✅ ${g.full_name} kimliği tarandı (${res.id_number})!` : `📷 ${g.full_name} fotoğrafı kaydedildi.`);
-                                          await loadAll();
-                                        } catch (err) {
-                                          setScanProgress('');
-                                          setStatusMsg(`Tarama hatası: ${err?.message || 'Görsel okunamadı'}`);
-                                        } finally {
-                                          ev.target.value = '';
-                                        }
-                                      }}
-                                    />
-                                  </label>
-                                </div>
-                              ) : (
+                              {/* Kimlik Fotoğrafı veya Mini Portre (Çıkışta belge silinir, portre korunur) */}
+                              {(() => {
+                                const gImgs = parseGuestImages(g.id_document_path);
+                                const previewSrc = gImgs.doc || gImgs.face;
+                                if (previewSrc) {
+                                  return (
+                                    <div className="relative group">
+                                      <img
+                                        src={previewSrc}
+                                        alt={g.full_name}
+                                        onClick={() => setZoomedIdPhoto(previewSrc)}
+                                        className="w-full h-28 object-cover rounded-xl border border-emerald-400/40 cursor-zoom-in"
+                                      />
+                                      <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded bg-black/75 text-[10px] text-emerald-300 font-semibold pointer-events-none">
+                                        {gImgs.doc ? '🔍 Büyüt' : '🪪 Portre (KVKK)'}
+                                      </span>
+                                      <label className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded bg-black/80 hover:bg-emerald-500 hover:text-black text-[10px] text-amber-300 font-bold cursor-pointer flex items-center gap-1 transition">
+                                        <Camera className="w-3 h-3" /> Yeniden Tara
+                                        <input
+                                          type="file"
+                                          accept="image/*"
+                                          multiple
+                                          className="hidden"
+                                          onChange={async (ev) => {
+                                            const files = ev.target.files;
+                                            if (!files?.length) return;
+                                            try {
+                                              const res = await scanIdDocuments(files, setScanProgress);
+                                              setScanProgress('');
+                                              if (!res) return;
+                                              await supabase.from('reservation_guests').update({
+                                                id_document_path: res.id_document_path || g.id_document_path,
+                                                id_number: res.id_number || g.id_number,
+                                                id_type: res.id_type || g.id_type,
+                                                birth_date: res.birth_date || g.birth_date,
+                                                gender: res.gender !== 'belirtilmedi' ? res.gender : g.gender,
+                                                nationality: res.nationality || g.nationality,
+                                              }).eq('id', g.id);
+                                              setStatusMsg(res.id_number ? `✅ ${g.full_name} kimliği tarandı (${res.id_number})!` : `📷 ${g.full_name} fotoğrafı kaydedildi.`);
+                                              await loadAll();
+                                            } catch (err) {
+                                              setScanProgress('');
+                                              setStatusMsg(`Tarama hatası: ${err?.message || 'Görsel okunamadı'}`);
+                                            } finally {
+                                              ev.target.value = '';
+                                            }
+                                          }}
+                                        />
+                                      </label>
+                                    </div>
+                                  );
+                                }
+                                return null;
+                              })() || (
                                 <div className="rounded-xl bg-gradient-to-br from-[#192822] to-[#0d1512] border border-amber-400/25 p-2.5 flex items-center justify-between gap-2">
                                   <div className="min-w-0">
                                     <div className="text-[9px] uppercase tracking-widest text-amber-300 font-bold">MODA SUITES KBS KİMLİK</div>
@@ -3789,9 +4026,11 @@ export default function YonetimApp() {
                         )}
                       </div>
                     </div>
-                    {ng.id_document_path && (
-                      <img src={ng.id_document_path} alt="Kimlik" className="w-full h-24 object-cover rounded-xl border border-emerald-400/40" />
-                    )}
+                    {ng.id_document_path && (() => {
+                      const ngImgs = parseGuestImages(ng.id_document_path);
+                      const ngPreview = ngImgs.doc || ngImgs.face;
+                      return ngPreview ? <img src={ngPreview} alt="Kimlik" className="w-full h-24 object-cover rounded-xl border border-emerald-400/40" /> : null;
+                    })()}
                     <div className="grid grid-cols-2 gap-1.5">
                       <input required={idx === 0} placeholder="Adı" value={ng.first_name} onChange={(e) => {
                         const next = [...newResGuests]; next[idx].first_name = e.target.value; setNewResGuests(next);
