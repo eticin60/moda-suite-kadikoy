@@ -110,6 +110,7 @@ export default function YonetimApp() {
   const [qrUnit, setQrUnit] = useState('04');
   const [filterYear, setFilterYear] = useState(2026);
   const [filterMonth, setFilterMonth] = useState(12);
+  const [viewScope, setViewScope] = useState('from_dec1');
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
@@ -123,13 +124,23 @@ export default function YonetimApp() {
     const monthStart = `${monthStr}-01`;
     const nextM = filterMonth === 12 ? `${filterYear + 1}-01-01` : `${filterYear}-${String(filterMonth + 1).padStart(2, '0')}-01`;
 
+    const resQuery =
+      viewScope === 'from_dec1'
+        ? supabase.from('reservations').select('*, rooms(room_number, name)').gte('check_out', '2026-12-01').order('check_in', { ascending: true }).limit(500)
+        : supabase.from('reservations').select('*, rooms(room_number, name)').gte('check_out', monthStart).lt('check_in', nextM).order('check_in', { ascending: true }).limit(400);
+
+    const ledgerQuery =
+      viewScope === 'from_dec1'
+        ? supabase.from('finance_ledger').select('*').gte('entry_date', '2026-12-01').order('entry_date', { ascending: false }).limit(120)
+        : supabase.from('finance_ledger').select('*').order('entry_date', { ascending: false }).limit(80);
+
     const [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11] = await Promise.all([
       supabase.from('rooms').select('*').order('id'),
-      supabase.from('reservations').select('*, rooms(room_number, name)').gte('check_out', monthStart).lt('check_in', nextM).order('check_in', { ascending: true }).limit(400),
+      resQuery,
       supabase.from('reservation_guests').select('*, reservations(reservation_code, check_in, check_out, room_id)').order('created_at', { ascending: false }).limit(120),
       supabase.from('folio_orders').select('*, folio_order_items(*)').order('created_at', { ascending: false }).limit(40),
       supabase.from('cafe_inventory').select('*').order('name'),
-      supabase.from('finance_ledger').select('*').order('entry_date', { ascending: false }).limit(80),
+      ledgerQuery,
       supabase.from('social_posts_queue').select('*').order('created_at', { ascending: false }).limit(20),
       supabase.from('cameras').select('*').eq('active', true).order('channel_num'),
       supabase.from('ical_feeds').select('*, rooms(room_number, name)').order('room_id'),
@@ -151,7 +162,7 @@ export default function YonetimApp() {
 
   useEffect(() => {
     if (session) loadAll();
-  }, [session, filterYear, filterMonth]);
+  }, [session, filterYear, filterMonth, viewScope]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -467,7 +478,7 @@ export default function YonetimApp() {
                 <div className="font-serif text-2xl font-bold text-emerald-400 mt-1">{occupiedToday} / {rooms.length || 10}</div>
               </div>
               <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-4">
-                <div className="text-gray-400">{filterYear}/{String(filterMonth).padStart(2, '0')} Rezervasyon</div>
+                <div className="text-gray-400">{viewScope === 'from_dec1' ? '1 Aralık 2026+ Rezervasyon' : `${filterYear}/${String(filterMonth).padStart(2, '0')} Rezervasyon`}</div>
                 <div className="font-serif text-2xl font-bold text-white mt-1">{reservations.length}</div>
               </div>
               <div className="rounded-2xl bg-[#101915]/90 border border-amber-400/30 p-4">
@@ -569,14 +580,25 @@ export default function YonetimApp() {
 
               <div className="lg:col-span-8 rounded-3xl bg-[#101915]/85 border border-white/10 p-5 overflow-x-auto space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-serif text-lg font-bold text-white flex items-center gap-2"><Calendar className="w-4 h-4 text-emerald-400" /> {filterYear}/{String(filterMonth).padStart(2, '0')} Rezervasyonları ({reservations.length})</h2>
+                  <h2 className="font-serif text-lg font-bold text-white flex items-center gap-2"><Calendar className="w-4 h-4 text-emerald-400" /> {viewScope === 'from_dec1' ? '1 Aralık 2026 ve Sonrası' : `${filterYear}/${String(filterMonth).padStart(2, '0')}`} ({reservations.length})</h2>
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                    <select value={filterYear} onChange={(e) => setFilterYear(Number(e.target.value))} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
-                      {[2024, 2025, 2026, 2027].map((y) => <option key={y} value={y}>{y}</option>)}
-                    </select>
-                    <select value={filterMonth} onChange={(e) => setFilterMonth(Number(e.target.value))} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
-                      {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => <option key={m} value={m}>{m}. Ay</option>)}
-                    </select>
+                    <button
+                      type="button"
+                      onClick={() => setViewScope(viewScope === 'from_dec1' ? 'month' : 'from_dec1')}
+                      className={`px-2.5 py-1.5 rounded-lg font-bold ${viewScope === 'from_dec1' ? 'bg-emerald-500 text-black' : 'bg-white/10 text-gray-200'}`}
+                    >
+                      {viewScope === 'from_dec1' ? '✓ 1 Aralık+ Aktif' : '1 Aralık+ Göster'}
+                    </button>
+                    {viewScope === 'month' && (
+                      <>
+                        <select value={filterYear} onChange={(e) => setFilterYear(Number(e.target.value))} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
+                          {[2024, 2025, 2026, 2027].map((y) => <option key={y} value={y}>{y}</option>)}
+                        </select>
+                        <select value={filterMonth} onChange={(e) => setFilterMonth(Number(e.target.value))} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
+                          {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => <option key={m} value={m}>{m}. Ay</option>)}
+                        </select>
+                      </>
+                    )}
                     <input placeholder="İsim / Oda / Kanal ara..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white w-40" />
                   </div>
                 </div>
