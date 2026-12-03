@@ -3569,7 +3569,7 @@ export default function App() {
           </div>
 
           <div className="relative z-10 mt-5 pt-4 border-t border-white/10 flex flex-col items-center justify-center gap-2 text-center text-[11px] text-stone-400">
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5">
               <button
                 type="button"
                 onClick={() => setLegalModal('privacy')}
@@ -3592,6 +3592,22 @@ export default function App() {
                 className="hover:text-amber-300 underline-offset-4 hover:underline"
               >
                 {t.footer.legalRefund}
+              </button>
+              <span>•</span>
+              <button
+                type="button"
+                onClick={() => setLegalModal('cookies')}
+                className="hover:text-amber-300 underline-offset-4 hover:underline"
+              >
+                Çerez Politikası
+              </button>
+              <span>•</span>
+              <button
+                type="button"
+                onClick={() => setLegalModal('corporate')}
+                className="hover:text-amber-300 underline-offset-4 hover:underline"
+              >
+                Kurumsal &amp; E-Fatura
               </button>
             </div>
             <div className="space-y-1 text-center">
@@ -3647,42 +3663,54 @@ export default function App() {
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.94, y: 16, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="max-w-2xl w-full rounded-3xl liquid-glass-card border border-amber-400/35 p-6 sm:p-8 shadow-2xl space-y-5 my-8"
+              className="max-w-2xl w-full rounded-3xl overflow-hidden bg-[#16233f]/90 backdrop-blur-2xl border border-amber-400/40 shadow-2xl my-8"
             >
+              <div className="p-6 sm:p-8 space-y-5">
               <div className="flex items-start justify-between gap-4">
-                <div>
-                  <span className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
-                    MODA SUITE HOTEL &amp; ARKA BAHÇE • RESMİ POLİTİKALAR
-                  </span>
-                  <h3 className="font-serif text-2xl font-bold text-white mt-1">
-                    {legalModal === 'privacy' && 'Gizlilik Politikası & KVKK Aydınlatma Metni'}
-                    {legalModal === 'terms' && 'Kullanım Koşulları & Konaklama Kuralları'}
-                    {legalModal === 'refund' && 'İptal, Değişiklik & İade Politikası'}
-                  </h3>
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <img
+                    src="assets/logo-crest.png"
+                    alt="Moda Suite Resmi Politikalar"
+                    className="hidden sm:block w-14 h-14 object-contain shrink-0 drop-shadow-[0_6px_16px_rgba(251,191,36,0.3)]"
+                  />
+                  <div className="min-w-0">
+                    <span className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
+                      MODA SUITE HOTEL &amp; ARKA BAHÇE • RESMİ POLİTİKALAR
+                    </span>
+                    <h3 className="font-serif text-xl sm:text-2xl font-bold text-white mt-0.5">
+                      {legalModal === 'privacy' && 'Gizlilik Politikası & KVKK Aydınlatma Metni'}
+                      {legalModal === 'terms' && 'Kullanım Koşulları & Konaklama Kuralları'}
+                      {legalModal === 'refund' && 'İptal, Değişiklik & İade Politikası'}
+                      {legalModal === 'cookies' && 'Çerez (Cookie) & Yerel Depolama Politikası'}
+                      {legalModal === 'corporate' && 'Kurumsal Konaklama & E-Fatura Esasları'}
+                    </h3>
+                  </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setLegalModal(null)}
-                  className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white shrink-0"
+                  className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white shrink-0 transition"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="flex flex-wrap gap-2 border-b border-white/10 pb-3">
+              <div className="flex flex-wrap gap-2 border-b border-white/10 pb-3.5">
                 {[
                   { id: 'privacy', label: 'Gizlilik & KVKK' },
                   { id: 'terms', label: 'Kullanım Koşulları' },
                   { id: 'refund', label: 'İptal & İade' },
+                  { id: 'cookies', label: 'Çerez Politikası' },
+                  { id: 'corporate', label: 'Kurumsal & E-Fatura' },
                 ].map((tab) => (
                   <button
                     key={tab.id}
                     type="button"
                     onClick={() => setLegalModal(tab.id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${
                       legalModal === tab.id
-                        ? 'bg-amber-400 text-stone-950'
-                        : 'bg-white/5 text-stone-300 hover:bg-white/10'
+                        ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 shadow-md shadow-amber-500/20'
+                        : 'bg-white/[0.06] border border-white/10 text-stone-200 hover:bg-white/[0.12]'
                     }`}
                   >
                     {tab.label}
@@ -3690,7 +3718,7 @@ export default function App() {
                 ))}
               </div>
 
-              <div className="text-xs sm:text-sm text-stone-300 leading-relaxed space-y-3 max-h-[55vh] overflow-y-auto pr-1">
+              <div className="text-xs sm:text-sm text-stone-200 leading-relaxed space-y-3 max-h-[52vh] overflow-y-auto pr-2 rounded-2xl bg-white/[0.03] border border-white/10 p-4 sm:p-5">
                 {legalModal === 'privacy' && (
                   <ol className="list-decimal pl-4 space-y-2.5">
                     <li>
@@ -3820,16 +3848,62 @@ export default function App() {
                     </li>
                   </ol>
                 )}
+
+                {legalModal === 'cookies' && (
+                  <ol className="list-decimal pl-4 space-y-2.5">
+                    <li>
+                      <strong className="text-white">Çerezlerin Kullanım Amacı:</strong> Web sitemiz ve PWA
+                      uygulamamız (modasuitehotel.com), rezervasyon tarih ve oda tercihlerinizin korunması, seçtiğiniz
+                      dil ayarının (<strong className="text-amber-300">TR / EN / RU / DE</strong>) hatırlanması ve
+                      sayfa hızının optimize edilmesi için yalnızca zorunlu/işlevsel tarayıcı depolaması kullanır.
+                    </li>
+                    <li>
+                      <strong className="text-white">Üçüncü Taraf Reklam Çerezi Yoktur:</strong> Kişisel verilerinizi
+                      izleyen veya profilleyen üçüncü taraf takip çerezleri tarayıcınıza yerleştirilmez; harita ve
+                      WhatsApp bağlantıları yalnızca sizin tıklamanızla ilgili platformlara yönlenir.
+                    </li>
+                    <li>
+                      <strong className="text-white">Tarayıcı Kontrolleri:</strong> Çerez ve yerel depolama
+                      tercihlerinizi dilediğiniz zaman tarayıcı ayarlarınızdan silebilir veya kısıtlayabilirsiniz.
+                    </li>
+                  </ol>
+                )}
+
+                {legalModal === 'corporate' && (
+                  <ol className="list-decimal pl-4 space-y-2.5">
+                    <li>
+                      <strong className="text-white">Kurumsal &amp; Uzun Dönem Konaklama:</strong> Şirket yöneticileri,
+                      proje ekipleri, yabancı misafirler ve haftalık/aylık konaklama talepleri için{' '}
+                      <strong className="text-emerald-300">1+1 ve 2+1 mutfaklı / teraslı süitlerde</strong> kurumsal
+                      sözleşmeli özel fiyatlandırma sunulmaktadır.
+                    </li>
+                    <li>
+                      <strong className="text-white">E-Fatura &amp; Kurumsal Faturalandırma:</strong> Tüm konaklama
+                      ve Arka Bahçe kafe-restoran harcamaları için geçerli T.C. vergi mevzuatına uygun{' '}
+                      <strong className="text-amber-300">E-Fatura / E-Arşiv Fatura</strong> düzenlenir. Vergi unvanı,
+                      vergi dairesi ve vergi numarası bilgilerinin giriş öncesinde iletilmesi yeterlidir.
+                    </li>
+                    <li>
+                      <strong className="text-white">1774 Sayılı KBS Bildirimi &amp; Sözleşme:</strong> Kurumsal
+                      konaklamalarda da konaklayacak her misafirin girişte geçerli kimlik/pasaport ibrazı yasal
+                      zorunluluktur. Kurumsal teklif ve sözleşme talepleri için{' '}
+                      <strong className="text-amber-300">{HOTEL_INFO.contactEmail}</strong> veya{' '}
+                      <strong className="text-amber-300">{HOTEL_INFO.phoneDisplay}</strong> üzerinden bize
+                      ulaşabilirsiniz.
+                    </li>
+                  </ol>
+                )}
               </div>
 
               <div className="pt-3 border-t border-white/10 flex justify-end">
                 <button
                   type="button"
                   onClick={() => setLegalModal(null)}
-                  className="px-5 py-2.5 rounded-xl bg-amber-400 text-stone-950 font-bold text-xs"
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold text-xs shadow-md hover:brightness-110 transition"
                 >
                   Anladım, Kapat
                 </button>
+              </div>
               </div>
             </motion.div>
           </motion.div>
