@@ -2592,34 +2592,47 @@ export default function YonetimApp() {
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-3 flex flex-wrap items-center justify-between gap-2 text-emerald-200">
-                    <span>Bu oda bugün ({todayStr}) müsait • ₺{rm?.weekday_price}/gece</span>
-                    <div className="flex flex-wrap gap-1.5">
-                      <button type="button" onClick={() => updateHkStatus(rm.id, 'clean')} className="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-200 font-semibold">✨ Temiz</button>
-                      <button type="button" onClick={() => updateHkStatus(rm.id, 'dirty')} className="px-2.5 py-1 rounded bg-amber-400/20 text-amber-200 font-semibold">🧹 Temizliğe Al</button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const ci = newRes.check_in || todayStr;
-                          const co = newRes.check_out && newRes.check_out > ci ? newRes.check_out : new Date(new Date(`${ci}T12:00:00`).getTime() + 86400000).toISOString().slice(0, 10);
-                          const { error } = await supabase.from('reservations').insert({
-                            reservation_code: `BLK-${ci.replace(/-/g, '')}-R${rm.room_number}-${Math.floor(100 + Math.random() * 899)}`,
-                            room_id: rm.id,
-                            check_in: ci,
-                            check_out: co,
-                            channel: 'walk_in',
-                            status: 'blocked',
-                            notes: 'Yönetim tarafından satışa kapatıldı (Blokaj)',
-                          });
-                          if (error) { setStatusMsg(`Blokaj hatası: ${error.message}`); return; }
-                          await recordStaffAction('BLOKAJ_KAPAT', `Oda ${rm.room_number}`, `${ci} → ${co}`);
-                          setStatusMsg(`Oda ${rm.room_number} (${ci} → ${co}) satışa kapatıldı.`);
-                          await loadAll();
-                        }}
-                        className="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 font-semibold"
-                      >
-                        🔒 Satışa Kapat
-                      </button>
+                  <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-3.5 space-y-2.5 text-emerald-200">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span>Bu oda bugün ({todayStr}) müsait • ₺{rm?.weekday_price}/gece</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button type="button" onClick={() => updateHkStatus(rm.id, 'clean')} className="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-200 font-semibold">✨ Temiz</button>
+                        <button type="button" onClick={() => updateHkStatus(rm.id, 'dirty')} className="px-2.5 py-1 rounded bg-amber-400/20 text-amber-200 font-semibold">🧹 Temizliğe Al</button>
+                      </div>
+                    </div>
+                    <div className="pt-2 border-t border-emerald-400/20 flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <span className="text-rose-200 font-bold">🔒 Satışa Kapat (Blokaj):</span>
+                      {[
+                        { label: '1 Gün', days: 1 },
+                        { label: '1 Hafta', days: 7 },
+                        { label: '1 Ay (30 Gün)', days: 30 },
+                        { label: '3 Ay (90 Gün)', days: 90 },
+                      ].map((blk) => (
+                        <button
+                          key={blk.label}
+                          type="button"
+                          onClick={async () => {
+                            const ci = newRes.check_in || todayStr;
+                            const co = new Date(new Date(`${ci}T12:00:00`).getTime() + blk.days * 86400000).toISOString().slice(0, 10);
+                            const { error } = await supabase.from('reservations').insert({
+                              reservation_code: `BLK-${ci.replace(/-/g, '')}-R${rm.room_number}-${Math.floor(100 + Math.random() * 899)}`,
+                              room_id: rm.id,
+                              check_in: ci,
+                              check_out: co,
+                              channel: 'walk_in',
+                              status: 'blocked',
+                              notes: `Yönetim Blokajı (${blk.label})`,
+                            });
+                            if (error) { setStatusMsg(`Blokaj hatası: ${error.message}`); return; }
+                            await recordStaffAction('BLOKAJ_KAPAT', `Oda ${rm.room_number}`, `${blk.label} (${ci} → ${co})`);
+                            setStatusMsg(`Oda ${rm.room_number} ${blk.label} boyunca (${ci} → ${co}) satışa kapatıldı.`);
+                            await loadAll();
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/35 text-rose-200 font-semibold"
+                        >
+                          {blk.label}
+                        </button>
+                      ))}
                     </div>
                   </div>
 
@@ -2630,7 +2643,37 @@ export default function YonetimApp() {
                     }}
                     className="rounded-2xl bg-black/40 border border-white/10 p-4 space-y-2.5"
                   >
-                    <div className="font-bold text-amber-300">⚡ Oda {rm?.room_number} İçin Hızlı Rezervasyon / Giriş Aç</div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="font-bold text-amber-300">⚡ Oda {rm?.room_number} İçin Hızlı Satış / Aylık &amp; Günlük Rezervasyon</div>
+                      <div className="flex flex-wrap gap-1 text-[10px]">
+                        {[
+                          { label: '1 Gece', days: 1 },
+                          { label: '3 Gece', days: 3 },
+                          { label: '1 Hafta', days: 7 },
+                          { label: '1 Ay (30g)', days: 30 },
+                          { label: '3 Ay (90g)', days: 90 },
+                        ].map((dur) => (
+                          <button
+                            key={dur.label}
+                            type="button"
+                            onClick={() => {
+                              const ci = newRes.check_in || todayStr;
+                              const co = new Date(new Date(`${ci}T12:00:00`).getTime() + dur.days * 86400000).toISOString().slice(0, 10);
+                              setNewRes({
+                                ...newRes,
+                                room_id: rm.id,
+                                check_in: ci,
+                                check_out: co,
+                                guest_paid_total: Number(rm?.weekday_price || 0) * dur.days,
+                              });
+                            }}
+                            className="px-2 py-1 rounded bg-white/10 hover:bg-emerald-500 hover:text-black text-emerald-200 font-bold transition"
+                          >
+                            {dur.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                     <div className="grid grid-cols-2 gap-2">
                       <input type="date" value={newRes.check_in} onChange={(e) => setNewRes({ ...newRes, check_in: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
                       <input type="date" value={newRes.check_out} onChange={(e) => setNewRes({ ...newRes, check_out: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
@@ -3037,6 +3080,37 @@ export default function YonetimApp() {
                   className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white"
                 />
               </label>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="text-gray-400">Hızlı Süre (Oto Fiyat):</span>
+              {[
+                { label: '1 Gece', days: 1 },
+                { label: '3 Gece', days: 3 },
+                { label: '1 Hafta (7g)', days: 7 },
+                { label: '2 Hafta (14g)', days: 14 },
+                { label: '1 Ay (30g)', days: 30 },
+                { label: '3 Ay (90g)', days: 90 },
+              ].map((dur) => (
+                <button
+                  key={dur.label}
+                  type="button"
+                  onClick={() => {
+                    const ci = newRes.check_in || todayStr;
+                    const co = new Date(new Date(`${ci}T12:00:00`).getTime() + dur.days * 86400000).toISOString().slice(0, 10);
+                    const selRoom = rooms.find((x) => x.id === Number(newRes.room_id));
+                    setNewRes({
+                      ...newRes,
+                      check_in: ci,
+                      check_out: co,
+                      guest_paid_total: selRoom ? Number(selRoom.weekday_price) * dur.days : newRes.guest_paid_total,
+                    });
+                  }}
+                  className="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-emerald-500 hover:text-black border border-white/10 text-emerald-200 font-semibold transition"
+                >
+                  {dur.label}
+                </button>
+              ))}
             </div>
 
             <div className="grid sm:grid-cols-4 gap-2.5">
