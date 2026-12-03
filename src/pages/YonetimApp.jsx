@@ -625,11 +625,18 @@ export default function YonetimApp() {
     );
   }
 
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const ganttDays = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(Date.now() + i * 86400000);
-    return d.toISOString().slice(0, 10);
-  });
+  const toLocalDateStr = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  const nowObj = new Date();
+  const todayStr = toLocalDateStr(nowObj);
+  const isCheckoutPastCutoff = nowObj.getHours() >= 11;
+  const isResActiveNow = (r) => {
+    if (!r || r.status === 'cancelled' || r.status === 'checked_out') return false;
+    if (r.check_in <= todayStr && r.check_out > todayStr) return true;
+    // Çıkış günü sabah 11:00'e kadar (ve henüz Check-out yapılmamışsa) oda hâlâ doludur
+    if (r.check_out === todayStr && !isCheckoutPastCutoff) return true;
+    return false;
+  };
+  const ganttDays = Array.from({ length: 7 }, (_, i) => toLocalDateStr(new Date(nowObj.getTime() + i * 86400000)));
   const activeMonthPrefix = `${filterYear}-${String(filterMonth).padStart(2, '0')}`;
   const monthlyRevenue = reservations.filter((r) => r.status !== 'cancelled' && r.currency !== 'EUR' && r.currency !== 'USD' && String(r.check_in || '').startsWith(activeMonthPrefix)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
   const monthlyRevenueEur = reservations.filter((r) => r.status !== 'cancelled' && r.currency === 'EUR' && String(r.check_in || '').startsWith(activeMonthPrefix)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
@@ -639,9 +646,9 @@ export default function YonetimApp() {
   const totalRemaining = reservations.filter((r) => r.status !== 'cancelled' && r.currency !== 'EUR' && r.currency !== 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
   const totalRemainingEur = reservations.filter((r) => r.status !== 'cancelled' && r.currency === 'EUR').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
   const totalRemainingUsd = reservations.filter((r) => r.status !== 'cancelled' && r.currency === 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
-  const occupiedToday = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr)).length;
+  const occupiedToday = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && isResActiveNow(r))).length;
   const occupancyPct = Math.round((occupiedToday / (rooms.length || 10)) * 100);
-  const vacantCleanCount = rooms.filter((rm) => rm.housekeeping_status === 'clean' && !reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr)).length;
+  const vacantCleanCount = rooms.filter((rm) => rm.housekeeping_status === 'clean' && !reservations.some((r) => r.room_id === rm.id && isResActiveNow(r))).length;
   const dirtyCount = rooms.filter((rm) => rm.housekeeping_status === 'dirty').length;
   const todayInCount = reservations.filter((r) => r.status !== 'cancelled' && r.check_in === todayStr).length;
   const todayOutCount = reservations.filter((r) => r.status !== 'cancelled' && r.check_out === todayStr).length;
@@ -909,7 +916,7 @@ export default function YonetimApp() {
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 text-xs">
                 {rooms
                   .filter((rm) => {
-                    const activeRes = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
+                    const activeRes = reservations.find((r) => r.room_id === rm.id && isResActiveNow(r));
                     if (roomFilter === 'occupied') return Boolean(activeRes);
                     if (roomFilter === 'vacant') return !activeRes && rm.housekeeping_status === 'clean';
                     if (roomFilter === 'today_in') return reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in === todayStr);
@@ -920,7 +927,7 @@ export default function YonetimApp() {
                     return true;
                   })
                   .map((rm) => {
-                  const activeRes = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
+                  const activeRes = reservations.find((r) => r.room_id === rm.id && isResActiveNow(r));
                   const resGuests = activeRes?.reservation_guests || [];
                   const primaryGuest = resGuests.find((g) => g.is_primary_guest) || resGuests[0];
                   const guestNames = resGuests.map((g) => g.full_name).filter(Boolean).join(' & ');
@@ -934,6 +941,8 @@ export default function YonetimApp() {
                       : '🟢 Müsait'
                     : activeRes.status === 'blocked'
                     ? '🔒 Satışa Kapalı'
+                    : activeRes.check_out === todayStr
+                    ? '🚪 Bugün 11:00 Çıkış'
                     : activeRes.status === 'checked_in'
                     ? '🔴 İçeride'
                     : '🔔 Giriş Bekliyor';
@@ -1078,7 +1087,7 @@ export default function YonetimApp() {
                       const ch = res.channel === 'phone' ? 'Tel/Rez' : (res.channel || 'Direkt').toUpperCase();
                       return { who, raw, timeStr, ch };
                     };
-                    const todayRes = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
+                    const todayRes = reservations.find((r) => r.room_id === rm.id && isResActiveNow(r));
                     const todayMini = getResMini(todayRes);
                     return (
                       <tr key={rm.id} onClick={() => setSelectedRoomModal(rm.id)} className="hover:bg-white/[0.03] cursor-pointer transition">
@@ -1154,7 +1163,7 @@ export default function YonetimApp() {
                 const filteredReservations = reservations.filter((r) => {
                   if (resFilterRoom !== 'all' && String(r.room_id) !== resFilterRoom) return false;
                   if (resFilterChannel !== 'all' && (r.channel || '').toLowerCase() !== resFilterChannel) return false;
-                  if (resFilterStatus === 'active' && !(r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr)) return false;
+                  if (resFilterStatus === 'active' && !isResActiveNow(r)) return false;
                   if (resFilterStatus === 'upcoming' && !(r.status !== 'cancelled' && r.check_in > todayStr)) return false;
                   if (resFilterStatus === 'unpaid' && !(r.status !== 'cancelled' && Number(r.remaining_balance || 0) > 0)) return false;
                   if (resFilterStatus === 'checked_in' && r.status !== 'checked_in') return false;
@@ -2159,7 +2168,7 @@ export default function YonetimApp() {
       {/* DETAYLI ODA İÇERİK MODALI */}
       {selectedRoomModal && (() => {
         const rm = rooms.find((x) => x.id === selectedRoomModal);
-        const todayActiveRes = reservations.find((r) => r.room_id === selectedRoomModal && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
+        const todayActiveRes = reservations.find((r) => r.room_id === selectedRoomModal && isResActiveNow(r));
         const focusedRes = focusedResId ? reservations.find((r) => r.id === focusedResId && r.status !== 'cancelled') : null;
         const activeRes = focusedRes || todayActiveRes;
         const upcomingRes = reservations.filter((r) => r.room_id === selectedRoomModal && r.status !== 'cancelled' && r.check_in > todayStr && r.id !== focusedRes?.id).slice(0, 8);
@@ -2978,8 +2987,8 @@ export default function YonetimApp() {
 
       {/* KPI KUTU DETAY MODALI (TÜM 9 KUTU İÇİN ŞIK DETAY) */}
       {activeKpiModal && (() => {
-        const occupiedRooms = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr));
-        const vacantRooms = rooms.filter((rm) => rm.housekeeping_status === 'clean' && !reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr));
+        const occupiedRooms = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && isResActiveNow(r)));
+        const vacantRooms = rooms.filter((rm) => rm.housekeeping_status === 'clean' && !reservations.some((r) => r.room_id === rm.id && isResActiveNow(r)));
         const cleaningRooms = rooms.filter((rm) => rm.housekeeping_status !== 'clean');
         const todayInRows = reservations.filter((r) => r.status !== 'cancelled' && r.check_in === todayStr);
         const todayOutRows = reservations.filter((r) => r.status !== 'cancelled' && r.check_out === todayStr);
@@ -3055,7 +3064,7 @@ export default function YonetimApp() {
                       </thead>
                       <tbody className="divide-y divide-white/5">
                         {list.map((rm) => {
-                          const rRes = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
+                          const rRes = reservations.find((r) => r.room_id === rm.id && isResActiveNow(r));
                           const gNames = rRes ? (guests.filter((g) => g.reservation_id === rRes.id).map((g) => g.full_name).join(' & ') || rRes.raw_excel_text || rRes.notes) : 'Müsait Suit';
                           return (
                             <tr key={rm.id} onClick={() => { setActiveKpiModal(null); setSelectedRoomModal(rm.id); }} className="hover:bg-white/[0.04] cursor-pointer transition">
