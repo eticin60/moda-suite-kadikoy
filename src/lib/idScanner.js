@@ -44,17 +44,21 @@ export function compressIdImage(file) {
       const img = new Image();
       img.onerror = () => reject(new Error('Geçersiz görsel'));
       img.onload = () => {
-        const makeDataUrl = (maxW, quality) => {
+        const makeDataUrl = (maxW, quality, enhanceOcr = false) => {
           const scale = img.width > maxW ? maxW / img.width : 1;
           const canvas = document.createElement('canvas');
           canvas.width = Math.round(img.width * scale);
           canvas.height = Math.round(img.height * scale);
-          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          const ctx = canvas.getContext('2d');
+          if (enhanceOcr && 'filter' in ctx) {
+            ctx.filter = 'contrast(1.35) brightness(1.05) grayscale(1)';
+          }
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
           return canvas.toDataURL('image/jpeg', quality);
         };
         resolve({
-          ocrDataUrl: makeDataUrl(1200, 0.88),
-          thumbDataUrl: makeDataUrl(640, 0.72),
+          ocrDataUrl: makeDataUrl(1400, 0.9, true),
+          thumbDataUrl: makeDataUrl(640, 0.75, false),
         });
       };
       img.src = reader.result;
@@ -191,24 +195,41 @@ function parseIdText(rawText) {
 export async function scanIdDocument(file, onProgress) {
   const { ocrDataUrl, thumbDataUrl } = await compressIdImage(file);
   if (onProgress) onProgress('OCR motoru hazırlanıyor...');
-  const { createWorker } = await import('tesseract.js');
-  const worker = await createWorker('eng+tur', 1, {
-    logger: (m) => {
-      if (m.status === 'recognizing text' && onProgress) {
-        onProgress(`Kimlik taranıyor... %${Math.round((m.progress || 0) * 100)}`);
-      }
-    },
-  });
   try {
-    const { data } = await worker.recognize(ocrDataUrl);
-    const parsed = parseIdText(data?.text || '');
+    const { createWorker } = await import('tesseract.js');
+    const worker = await createWorker('tur+eng', 1, {
+      logger: (m) => {
+        if (m.status === 'recognizing text' && onProgress) {
+          onProgress(`Kimlik taranıyor... %${Math.round((m.progress || 0) * 100)}`);
+        }
+      },
+    });
+    try {
+      const { data } = await worker.recognize(ocrDataUrl);
+      const parsed = parseIdText(data?.text || '');
+      return {
+        ...parsed,
+        id_document_path: thumbDataUrl,
+        raw_text: data?.text || '',
+        ocr_ok: true,
+      };
+    } finally {
+      await worker.terminate();
+    }
+  } catch (err) {
     return {
-      ...parsed,
+      first_name: '',
+      last_name: '',
+      id_type: 'TC_KIMLIK',
+      id_number: '',
+      birth_date: '',
+      gender: 'belirtilmedi',
+      nationality: 'TÜRKİYE',
       id_document_path: thumbDataUrl,
-      raw_text: data?.text || '',
+      raw_text: '',
+      ocr_ok: false,
+      ocr_error: err?.message || 'OCR okunamadı',
     };
-  } finally {
-    await worker.terminate();
   }
 }
 
