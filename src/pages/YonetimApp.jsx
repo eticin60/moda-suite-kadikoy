@@ -717,8 +717,8 @@ export default function YonetimApp() {
               {[
                 { id: 'patron', label: '👑 Patron', tab: 'pms' },
                 { id: 'reception', label: '🏨 Resepsiyon', tab: 'pms' },
-                { id: 'kitchen', label: '👨‍🍳 Mutfak KDS', tab: 'kds' },
-                { id: 'hk', label: '🧹 Temizlikçi', tab: 'hk' },
+                { id: 'kitchen', label: '👨‍🍳 Mutfak & Menü', tab: 'kds' },
+                { id: 'housekeeping', label: '🧹 Temizlikçi', tab: 'hk' },
               ].map((rv) => (
                 <button
                   key={rv.id}
@@ -787,7 +787,10 @@ export default function YonetimApp() {
             { id: 'cameras', label: '8. Kameralar', roles: ['patron'] },
             { id: 'staff', label: '9. Personel & Log', roles: ['patron'] },
           ]
-            .filter((t) => !expectedStaffRole || t.roles.includes(expectedStaffRole))
+            .filter((t) => {
+              const activeRole = expectedStaffRole || roleView || 'patron';
+              return activeRole === 'patron' || t.roles.includes(activeRole);
+            })
             .map((t) => (
             <button
               key={t.id}
