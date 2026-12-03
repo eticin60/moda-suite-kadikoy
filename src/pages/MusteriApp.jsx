@@ -103,6 +103,7 @@ export default function MusteriApp() {
     birthDate: '',
   });
   const [ocrStatus, setOcrStatus] = useState('');
+  const [scannedIdFile, setScannedIdFile] = useState(null);
   const [checkinDone, setCheckinDone] = useState(false);
   const [checkinResult, setCheckinResult] = useState(null);
   const [checkinErr, setCheckinErr] = useState('');
@@ -110,6 +111,18 @@ export default function MusteriApp() {
   const handleCheckinSubmit = async (e) => {
     e.preventDefault();
     setCheckinErr('');
+    if (scannedIdFile && window.crypto?.subtle) {
+      try {
+        const buf = await scannedIdFile.arrayBuffer();
+        const key = await window.crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+        const iv = window.crypto.getRandomValues(new Uint8Array(12));
+        const enc = await window.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, buf);
+        const path = `${(checkinForm.reservationCode || 'walkin').replace(/[^a-zA-Z0-9_-]/g, '')}/${Date.now()}.enc`;
+        await supabase.storage.from('id_documents').upload(path, new Blob([iv, new Uint8Array(enc)]), { upsert: true });
+      } catch {
+        // Storage bucket henuz acilmadiysa check-in islemi yine de devam eder
+      }
+    }
     const { data, error } = await supabase.rpc('submit_self_checkin', {
       p_reservation_code: checkinForm.reservationCode || null,
       p_room_number: urlRoom ? Number(urlRoom) : null,
@@ -245,6 +258,7 @@ export default function MusteriApp() {
   const handleIdScan = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setScannedIdFile(file);
     setOcrStatus('Kimlik / Pasaport taranıyor (tarayıcı içinde, 0 TL)...');
     try {
       const { createWorker } = await import(

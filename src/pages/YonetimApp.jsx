@@ -79,6 +79,7 @@ export default function YonetimApp() {
   const [socialPost, setSocialPost] = useState({ platform: 'instagram', title: '', caption_tr: '', hashtags: '#Kadıköy #ModaSuite #ArkaBahçeModa' });
   const [socialQueue, setSocialQueue] = useState([]);
   const [icalFeeds, setIcalFeeds] = useState([]);
+  const [autoLogs, setAutoLogs] = useState([]);
   const [newFeed, setNewFeed] = useState({ room_id: 6, channel: 'airbnb', feed_url: '' });
   const [csvPreview, setCsvPreview] = useState([]);
   const [reviewInput, setReviewInput] = useState('');
@@ -101,7 +102,7 @@ export default function YonetimApp() {
     const monthStart = `${monthStr}-01`;
     const nextM = filterMonth === 12 ? `${filterYear + 1}-01-01` : `${filterYear}-${String(filterMonth + 1).padStart(2, '0')}-01`;
 
-    const [r1, r2, r3, r4, r5, r6, r7, r8, r9] = await Promise.all([
+    const [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10] = await Promise.all([
       supabase.from('rooms').select('*').order('id'),
       supabase
         .from('reservations')
@@ -121,6 +122,7 @@ export default function YonetimApp() {
       supabase.from('social_posts_queue').select('*').order('created_at', { ascending: false }).limit(20),
       supabase.from('cameras').select('*').eq('active', true).order('channel_num'),
       supabase.from('ical_feeds').select('*, rooms(room_number, name)').order('room_id'),
+      supabase.from('automation_logs').select('*').order('created_at', { ascending: false }).limit(20),
     ]);
     if (r1.data) setRooms(r1.data);
     if (r2.data) setReservations(r2.data);
@@ -131,6 +133,7 @@ export default function YonetimApp() {
     if (r7.data) setSocialQueue(r7.data);
     if (r8.data) setCameras(r8.data);
     if (r9.data) setIcalFeeds(r9.data);
+    if (r10.data) setAutoLogs(r10.data);
   };
 
   useEffect(() => {
@@ -1024,6 +1027,18 @@ export default function YonetimApp() {
                   );
                 })}
               </div>
+
+              {autoLogs.length > 0 && (
+                <div className="pt-3 border-t border-white/10 space-y-1 max-h-36 overflow-y-auto">
+                  <div className="font-bold text-white">Son Otomasyon &amp; Hata Logları</div>
+                  {autoLogs.map((al) => (
+                    <div key={al.id} className="rounded-lg bg-black/30 p-2 flex justify-between gap-2">
+                      <span className="text-stone-300 truncate">{al.source}: {al.message}</span>
+                      <span className={al.status === 'error' ? 'text-rose-300' : 'text-emerald-300'}>{al.status}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}

@@ -11,7 +11,7 @@
 - [x] **Vercel Serverless & Cron API (`api/*`, `vercel.json`):** Çift yönlü `.ics` (`api/ical/[room].js`), 5 dk OTA tarama (`api/cron/sync-ota.js`), gece `03:00` Resend yedeği (`api/cron/nightly-backup.js`), WhatsApp AI webhook (`api/webhooks/whatsapp.js`), Gemini AI metin ayrıştırıcı (`api/ai-parse.js`), Resend bildirim (`api/send-email.js`), Gmail rezervasyon okuyucu (`api/gmail-import.js`).
 
 ## Sizin Tarafınızda Yapılacak Son Kurulumlar (Harici Hesap & Cihaz Bağlantıları)
-1. **Supabase SQL (`004` & `005`):** `supabase/migrations/004_checkin_and_ical_rls.sql` ve `supabase/migrations/005_folio_and_inventory_triggers.sql` dosyalarını Supabase SQL Editor'de çalıştırın (Self Check-in RPC, RLS, oda folyosu borç ekleme ve otomatik stok düşüm trigger'ı aktif olur).
+1. **Supabase SQL (`004`, `005`, `006`):** `supabase/migrations/004_checkin_and_ical_rls.sql`, `005_folio_and_inventory_triggers.sql` ve `006_kvkk_storage_and_checkout.sql` dosyalarını Supabase SQL Editor'de çalıştırın (Self Check-in RPC, RLS, oda folyosu borç ekleme, stok düşümü ve KVKK AES-256 `id_documents` Storage aktif olur).
 2. **Kamera Şifresiz Köprü (`192.168.1.31` — Xiongmai / XMEye NVR):**
    - NVR şifresi eski işletmeciden/cihazdan alındıktan sonra `scripts/go2rtc.yaml` içindeki `SIFRENIZ` alanına 1 kez yazılacak.
    - Windows açılışında otomatik başlaması için `.\scripts\install_camera_autostart.ps1` çalıştırılacak.
