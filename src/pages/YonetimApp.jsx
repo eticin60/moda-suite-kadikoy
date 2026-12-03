@@ -550,17 +550,29 @@ export default function YonetimApp() {
       </div>
 
       {/* HEADER & SEKMELER */}
-      <header className="sticky top-0 z-40 bg-[#0e1512]/90 backdrop-blur-xl border-b border-white/10 px-4 py-3">
+      <header className="sticky top-0 z-40 bg-[#0b120f]/95 backdrop-blur-xl border-b border-white/10 px-4 py-3.5 shadow-lg shadow-black/40">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <img src="assets/main-logo.jpg" alt="Moda Suite" className="w-10 h-10 rounded-full border border-amber-400/70 object-cover" />
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 text-white font-serif font-bold text-lg shadow-lg shadow-emerald-500/25 flex items-center justify-center shrink-0">
+              AB
+            </div>
             <div>
-              <h1 className="font-serif text-lg sm:text-xl font-bold text-white">Arka Bahçe &amp; Moda Suite PMS</h1>
-              <p className="text-[11px] text-emerald-400">Canlı Supabase + Vercel Otomasyon Ekosistemi</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-serif text-xl sm:text-2xl font-bold text-white tracking-tight">Arka Bahçe</h1>
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[10px] font-bold tracking-wider uppercase">
+                  @ MODA SUİTES KADIKÖY
+                </span>
+              </div>
+              <p className="text-xs text-gray-400">Caferağa • Moda Suites Gizli Avlu Restoranı &amp; Tam Otomatik Otel Ekosistemi</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={loadAll} className="px-3 py-1.5 rounded-xl bg-white/10 text-xs flex items-center gap-1.5">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={loadAll}
+              className="px-3.5 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/10 border border-white/10 text-gray-200 text-xs font-medium flex items-center gap-2 transition"
+            >
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <RefreshCw className="w-3.5 h-3.5" /> Yenile
             </button>
             <button
@@ -569,24 +581,24 @@ export default function YonetimApp() {
                 if (session) supabase.auth.signOut();
                 setStaffSession(null);
               }}
-              className="px-3 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/30 text-rose-200 text-xs flex items-center gap-1.5"
+              className="px-4 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 transition"
             >
               <LogOut className="w-3.5 h-3.5" /> Çıkış
             </button>
           </div>
         </div>
 
-        <nav className="max-w-7xl mx-auto flex gap-1.5 overflow-x-auto no-scrollbar pt-3">
+        <nav className="max-w-7xl mx-auto flex gap-1.5 overflow-x-auto no-scrollbar pt-3.5">
           {[
-            { id: 'pms', label: '🏨 PMS & Doluluk', roles: ['patron', 'reception'] },
-            { id: 'kbs', label: '🪪 Emniyet KBS', roles: ['patron', 'reception'] },
-            { id: 'kds', label: '👨‍🍳 Mutfak KDS & Stok', roles: ['patron', 'kitchen'] },
-            { id: 'hk', label: '🧹 Oda Kalite Kontrol & Kasa', roles: ['patron', 'housekeeping'] },
-            { id: 'import', label: '📥 Akıllı Aktarım & WhatsApp', roles: ['patron'] },
-            { id: 'marketing', label: '📣 QR Stüdyo, iCal & Insta', roles: ['patron'] },
-            { id: 'coworking', label: '💻 Coworking & Yönetici Özeti', roles: ['patron'] },
-            { id: 'cameras', label: '👑 Patron Komuta & Kameralar', roles: ['patron'] },
-            { id: 'staff', label: '👥 Çalışanlar & Loglar', roles: ['patron'] },
+            { id: 'pms', label: '1. Moda Suites PMS & Doluluk', roles: ['patron', 'reception'] },
+            { id: 'kbs', label: '2. Emniyet KBS', roles: ['patron', 'reception'] },
+            { id: 'kds', label: '3. Mutfak Sipariş (KDS)', roles: ['patron', 'kitchen'] },
+            { id: 'hk', label: '4. Oda Kalite Kontrol & Kasa', roles: ['patron', 'housekeeping'] },
+            { id: 'import', label: '5. Akıllı Aktarım & WhatsApp', roles: ['patron'] },
+            { id: 'marketing', label: '6. QR Stüdyo, iCal & Insta', roles: ['patron'] },
+            { id: 'coworking', label: '7. Coworking & Yönetici Özeti', roles: ['patron'] },
+            { id: 'cameras', label: '8. Patron Komuta & Kameralar', roles: ['patron'] },
+            { id: 'staff', label: '9. Çalışanlar & Loglar', roles: ['patron'] },
           ]
             .filter((t) => !expectedStaffRole || t.roles.includes(expectedStaffRole))
             .map((t) => (
@@ -594,8 +606,10 @@ export default function YonetimApp() {
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap ${
-                activeTab === t.id ? 'bg-emerald-500 text-black font-bold' : 'bg-white/5 text-gray-300 border border-white/10'
+              className={`px-4 py-2 rounded-full text-xs whitespace-nowrap transition ${
+                activeTab === t.id
+                  ? 'bg-emerald-500 text-black font-bold shadow-lg shadow-emerald-500/25'
+                  : 'text-gray-300 hover:text-white hover:bg-white/[0.06] font-medium'
               }`}
             >
               {t.label}
@@ -781,32 +795,78 @@ export default function YonetimApp() {
               </div>
             </div>
 
-            {/* 7 Günlük Gantt Takvimi */}
-            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 overflow-x-auto space-y-3">
-              <h2 className="font-serif text-lg font-bold text-white">7 Günlük Canlı Rezervasyon Takvimi (Gantt)</h2>
-              <table className="w-full text-left text-[11px]">
+            {/* 7 Günlük Moda Suites Doluluk & Blokaj Çizelgesi */}
+            <div className="rounded-3xl bg-[#101915]/90 border border-white/10 p-6 overflow-x-auto space-y-4 shadow-2xl">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
+                  <span>📅</span> 7 Günlük Moda Suites Doluluk &amp; Blokaj Çizelgesi
+                </h2>
+                <span className="text-xs text-gray-400">Oda detayına tıklayarak Check-in / Check-out yapabilirsiniz</span>
+              </div>
+              <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="text-gray-400 border-b border-white/10">
-                    <th className="py-2 pr-3">Oda</th>
-                    {ganttDays.map((d) => <th key={d} className="py-2 px-2 text-center">{d.slice(5)}</th>)}
+                  <tr className="border-b border-white/10">
+                    <th className="py-3 pr-4 text-gray-400 font-semibold">Oda</th>
+                    {ganttDays.map((d) => {
+                      const dt = new Date(`${d}T12:00:00`);
+                      const mon = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'][dt.getMonth()];
+                      const wk = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'][dt.getDay()];
+                      const dayNum = String(dt.getDate()).padStart(2, '0');
+                      const isToday = d === todayStr;
+                      return (
+                        <th key={d} className={`py-3 px-2 text-center whitespace-nowrap ${isToday ? 'text-emerald-400 font-bold' : 'text-gray-300 font-semibold'}`}>
+                          {isToday ? `Bugün (${dayNum} ${mon})` : `${dayNum} ${mon} ${wk}`}
+                        </th>
+                      );
+                    })}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
-                  {rooms.map((rm) => (
-                    <tr key={rm.id}>
-                      <td className="py-1.5 pr-3 font-bold text-amber-300 whitespace-nowrap">Oda {rm.room_number}</td>
-                      {ganttDays.map((d) => {
-                        const hit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= d && r.check_out > d);
-                        return (
-                          <td key={d} className="p-1">
-                            <div className={`rounded px-1.5 py-1 text-center truncate max-w-[95px] ${hit ? 'bg-amber-400/25 border border-amber-400/40 text-amber-200' : 'bg-white/[0.03] text-gray-600'}`}>
-                              {hit ? (hit.channel || 'Dolu').toUpperCase() : '—'}
-                            </div>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
+                  {rooms.map((rm) => {
+                    const todayRes = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
+                    const todayGuest = todayRes
+                      ? guests.filter((g) => g.reservation_id === todayRes.id).map((g) => g.full_name).join(' & ') || todayRes.raw_excel_text || todayRes.notes || 'Misafir'
+                      : null;
+                    const subtitle = todayGuest || (rm.housekeeping_status === 'dirty' ? 'Temizlik Bekliyor (Çıkış Yapıldı)' : 'Müsait Oda');
+                    return (
+                      <tr key={rm.id} onClick={() => setSelectedRoomModal(rm.id)} className="hover:bg-white/[0.03] cursor-pointer transition">
+                        <td className="py-3 pr-4 whitespace-nowrap min-w-[175px]">
+                          <div className="font-bold text-white text-sm">Oda {rm.room_number}</div>
+                          <div className={`text-[11px] truncate max-w-[170px] ${todayGuest ? 'text-gray-400' : rm.housekeeping_status === 'dirty' ? 'text-purple-300' : 'text-gray-400'}`}>
+                            {subtitle}
+                          </div>
+                        </td>
+                        {ganttDays.map((d) => {
+                          const stayHit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= d && r.check_out > d);
+                          const checkoutHit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_out === d);
+                          let label = 'Boş';
+                          let pillClass = 'bg-white/[0.04] border border-white/[0.06] text-gray-500';
+                          if (stayHit) {
+                            if (stayHit.status === 'checked_in' || stayHit.check_in <= todayStr) {
+                              label = 'Dolu';
+                              pillClass = 'bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 font-bold';
+                            } else {
+                              label = 'Rezerve';
+                              pillClass = 'bg-amber-500/20 border border-amber-400/35 text-amber-300 font-bold';
+                            }
+                          } else if (checkoutHit) {
+                            label = 'Çıkış';
+                            pillClass = 'bg-orange-500/20 border border-orange-400/35 text-orange-300 font-bold';
+                          } else if (d === todayStr && rm.housekeeping_status === 'dirty') {
+                            label = 'Temizlik';
+                            pillClass = 'bg-purple-500/20 border border-purple-400/35 text-purple-300 font-bold';
+                          }
+                          return (
+                            <td key={d} className="p-1.5 min-w-[105px]">
+                              <div className={`rounded-lg py-1.5 px-2 text-center text-xs transition hover:brightness-125 ${pillClass}`}>
+                                {label}
+                              </div>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

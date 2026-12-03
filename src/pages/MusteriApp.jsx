@@ -312,63 +312,68 @@ export default function MusteriApp() {
   return (
     <div className="min-h-screen bg-[#060a08] bg-[radial-gradient(ellipse_at_top,_rgba(16,185,129,0.12),_transparent_55%),radial-gradient(ellipse_at_bottom_right,_rgba(212,175,55,0.08),_transparent_50%)] text-gray-100 pb-24">
       {/* ÜST MARKA HEADER */}
-      <header className="sticky top-0 z-40 bg-[#0b120f]/90 backdrop-blur-xl border-b border-amber-400/20 px-4 py-3 shadow-lg shadow-black/30">
+      <header className="sticky top-0 z-40 bg-[#0b120f]/95 backdrop-blur-xl border-b border-white/10 px-4 py-3.5 shadow-lg shadow-black/40">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <img
-              src="assets/main-logo.jpg"
-              alt="Moda Suite & Arka Bahçe"
-              className="w-10 h-10 rounded-full object-cover border-2 border-amber-400/70"
-            />
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 text-white font-serif font-bold text-lg shadow-lg shadow-emerald-500/25 flex items-center justify-center shrink-0">
+              AB
+            </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-serif text-xl font-bold text-white">Arka Bahçe</h1>
-                <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30 font-semibold">
-                  @ Moda Suite Kadıköy
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-serif text-xl sm:text-2xl font-bold text-white tracking-tight">Arka Bahçe</h1>
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[10px] font-bold tracking-wider uppercase">
+                  @ MODA SUİTES KADIKÖY
                 </span>
               </div>
-              <p className="text-[11px] text-emerald-400 font-medium">{unitLabel}</p>
+              <p className="text-xs text-gray-400">Caferağa • Moda Suites Gizli Avlu Restoranı &amp; Tam Otomatik Otel Ekosistemi</p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <span className="px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/10 text-gray-200 text-xs font-medium flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              {unitLabel}
+            </span>
             <button
               type="button"
               onClick={() => { setAuthMsg(''); setLoginModal('otel'); }}
-              className="px-3 py-1.5 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-200 text-xs font-bold"
+              className="px-3 py-1.5 rounded-full bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-amber-200 text-xs font-semibold transition"
             >
-              🏨 Otel Misafiri Girişi
+              🏨 Otel Girişi
             </button>
             <button
               type="button"
               onClick={() => { setAuthMsg(''); setLoginModal('kafe'); }}
-              className="px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-emerald-300 text-xs font-bold"
+              className="px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/10 border border-white/10 text-emerald-300 text-xs font-semibold transition"
             >
-              🌿 Kafe Giriş / Kayıt
+              🌿 Kafe Giriş
             </button>
             {isHotelGuest && (
               <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-[11px] font-semibold">
-                ✨ Otel Misafiri %10 İndirim
+                ✨ %10 İndirim
               </span>
             )}
             <button
               type="button"
               onClick={() => setActiveTab('odeme')}
-              className="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs flex items-center gap-1.5"
+              className="px-4 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs flex items-center gap-2 shadow-lg shadow-emerald-500/25 transition"
             >
               <ShoppingBag className="w-3.5 h-3.5" />
-              <span>Sepet ({cart.reduce((s, c) => s + c.qty, 0)})</span>
+              <span>Adisyon</span>
+              <span className="px-1.5 py-0.5 rounded-full bg-black/20 text-white text-[10px] font-bold">
+                {cart.reduce((s, c) => s + c.qty, 0)}
+              </span>
             </button>
           </div>
         </div>
 
-        <nav className="max-w-6xl mx-auto flex gap-1.5 overflow-x-auto no-scrollbar pt-3">
+        <nav className="max-w-6xl mx-auto flex gap-1.5 overflow-x-auto no-scrollbar pt-3.5">
           {[
-            { id: 'vitrin', label: '🌿 Arka Bahçe & Avlu', icon: Sparkles },
-            { id: 'menu', label: '🍽️ QR Menü & Oda Servisi', icon: Coffee },
-            { id: 'odeme', label: '💳 Adisyon & Hesap Bölüşme', icon: CreditCard },
-            { id: 'checkin', label: '🪪 Self Check-in & Oda Tableti', icon: ScanLine },
-            { id: 'yorum', label: '⭐ Google Yorum & Ödül', icon: Star },
+            { id: 'vitrin', label: '1. Vitrin & Arka Bahçe', icon: Sparkles },
+            { id: 'menu', label: '2. QR Menü & Oda Servisi', icon: Coffee },
+            { id: 'odeme', label: '3. QR Ödeme & Hesap', icon: CreditCard },
+            { id: 'checkin', label: '4. Self Check-in & Oda Tableti', icon: ScanLine },
+            { id: 'yorum', label: '5. Google Yorum & Ödül', icon: Star },
           ].map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -376,10 +381,10 @@ export default function MusteriApp() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
+                className={`px-4 py-2 rounded-full text-xs whitespace-nowrap transition ${
                   active
-                    ? 'bg-emerald-500 text-black font-bold shadow'
-                    : 'bg-white/5 hover:bg-white/10 text-gray-200 border border-white/10'
+                    ? 'bg-emerald-500 text-black font-bold shadow-lg shadow-emerald-500/25'
+                    : 'text-gray-300 hover:text-white hover:bg-white/[0.06] font-medium'
                 }`}
               >
                 {tab.label}
