@@ -132,6 +132,7 @@ export default function YonetimApp() {
   const [filterMonth, setFilterMonth] = useState(12);
   const [viewScope, setViewScope] = useState('from_dec1');
   const [roomFilter, setRoomFilter] = useState('all');
+  const [showNewBookingForm, setShowNewBookingForm] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
@@ -598,31 +599,39 @@ export default function YonetimApp() {
         {/* TAB 1: PMS, KPI BARI, 10 ODA MATRİSİ, 7 GÜNLÜK GANTT & REZERVASYONLAR */}
         {activeTab === 'pms' && (
           <div className="space-y-6">
-            {/* KPI Bar */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-              <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-4">
-                <div className="text-gray-400">Bugünkü Doluluk (Oda 1–10)</div>
-                <div className="font-serif text-2xl font-bold text-emerald-400 mt-1">{occupiedToday} / {rooms.length || 10}</div>
+            {/* 6 Kartlı KPI Barı (Mobil + Masaüstü) */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+              <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3.5">
+                <div className="text-gray-400">Bugünkü Doluluk</div>
+                <div className="font-serif text-xl sm:text-2xl font-bold text-emerald-400 mt-1">{occupiedToday} / {rooms.length || 10}</div>
               </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-4">
-                <div className="text-gray-400">{viewScope === 'from_dec1' ? '1 Aralık 2026+ Rezervasyon' : `${filterYear}/${String(filterMonth).padStart(2, '0')} Rezervasyon`}</div>
-                <div className="font-serif text-2xl font-bold text-white mt-1">{reservations.length}</div>
+              <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3.5">
+                <div className="text-gray-400">Bugün Giriş</div>
+                <div className="font-serif text-xl sm:text-2xl font-bold text-amber-300 mt-1">{reservations.filter((r) => r.status !== 'cancelled' && r.check_in === todayStr).length}</div>
               </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-amber-400/30 p-4">
-                <div className="text-gray-400">Seçili Ay Toplam Ciro</div>
-                <div className="font-serif text-2xl font-bold text-amber-300 mt-1">₺{totalRevenue.toLocaleString('tr-TR')}</div>
+              <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3.5">
+                <div className="text-gray-400">Bugün Çıkış</div>
+                <div className="font-serif text-xl sm:text-2xl font-bold text-sky-300 mt-1">{reservations.filter((r) => r.status !== 'cancelled' && r.check_out === todayStr).length}</div>
               </div>
-              <div className="rounded-2xl bg-[#101915]/90 border border-rose-400/30 p-4">
-                <div className="text-gray-400">Kalan Tahsilat Bakiyesi</div>
-                <div className="font-serif text-2xl font-bold text-rose-300 mt-1">₺{totalRemaining.toLocaleString('tr-TR')}</div>
+              <div className="rounded-2xl bg-[#101915]/90 border border-white/10 p-3.5">
+                <div className="text-gray-400">{viewScope === 'from_dec1' ? '1 Aralık+ Rez.' : `${filterYear}/${String(filterMonth).padStart(2, '0')} Rez.`}</div>
+                <div className="font-serif text-xl sm:text-2xl font-bold text-white mt-1">{reservations.length}</div>
+              </div>
+              <div className="rounded-2xl bg-[#101915]/90 border border-amber-400/30 p-3.5">
+                <div className="text-gray-400">1 Aralık+ Ciro</div>
+                <div className="font-serif text-xl sm:text-2xl font-bold text-amber-300 mt-1">₺{totalRevenue.toLocaleString('tr-TR')}</div>
+              </div>
+              <div className="rounded-2xl bg-[#101915]/90 border border-rose-400/30 p-3.5">
+                <div className="text-gray-400">Kalan Tahsilat</div>
+                <div className="font-serif text-xl sm:text-2xl font-bold text-rose-300 mt-1">₺{totalRemaining.toLocaleString('tr-TR')}</div>
               </div>
             </div>
 
             {/* 10 Oda Matrisi */}
-            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
+            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-serif text-lg font-bold text-white">Moda Suite 10 Oda Detaylı Matrisi (Bugün: {todayStr})</h2>
-                <div className="flex flex-wrap gap-1.5 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
                   {[
                     { id: 'all', label: `Tümü (${rooms.length})` },
                     { id: 'occupied', label: '🟢 Dolu' },
@@ -634,14 +643,21 @@ export default function YonetimApp() {
                       key={f.id}
                       type="button"
                       onClick={() => setRoomFilter(f.id)}
-                      className={`px-2.5 py-1 rounded-lg font-semibold ${roomFilter === f.id ? 'bg-emerald-500 text-black font-bold' : 'bg-white/5 text-gray-300 border border-white/10'}`}
+                      className={`px-2.5 py-1.5 rounded-lg font-semibold ${roomFilter === f.id ? 'bg-emerald-500 text-black font-bold' : 'bg-white/5 text-gray-300 border border-white/10'}`}
                     >
                       {f.label}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    onClick={() => setShowNewBookingForm((v) => !v)}
+                    className="px-3 py-1.5 rounded-lg bg-amber-400 text-black font-bold"
+                  >
+                    {showNewBookingForm ? '✕ Formu Gizle' : '+ Yeni Otel Rezervasyonu'}
+                  </button>
                 </div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
                 {rooms
                   .filter((rm) => {
                     const activeRes = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
@@ -756,9 +772,10 @@ export default function YonetimApp() {
               </table>
             </div>
 
-            {/* Yeni Rezervasyon + Liste */}
+            {/* Yeni Rezervasyon (Mobilde açılır/kapanır) + Rezervasyon Listesi */}
             <div className="grid lg:grid-cols-12 gap-6">
-              <form onSubmit={handleCreateReservation} className="lg:col-span-4 rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3 text-xs h-fit">
+              {showNewBookingForm && (
+              <form onSubmit={handleCreateReservation} className="lg:col-span-4 rounded-3xl bg-[#101915]/85 border border-amber-400/35 p-5 space-y-3 text-xs h-fit">
                 <h2 className="font-serif text-lg font-bold text-white flex items-center gap-2"><Plus className="w-4 h-4 text-amber-400" /> Yeni Rezervasyon (Çakışma Kilitli)</h2>
                 <select value={newRes.room_id} onChange={(e) => setNewRes({ ...newRes, room_id: Number(e.target.value) })} className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
                   {rooms.map((r) => <option key={r.id} value={r.id}>{r.name} (₺{r.weekday_price})</option>)}
@@ -792,8 +809,9 @@ export default function YonetimApp() {
                 </select>
                 <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-bold">Kaydet &amp; Takvimi Kilitle</button>
               </form>
+              )}
 
-              <div className="lg:col-span-8 rounded-3xl bg-[#101915]/85 border border-white/10 p-5 overflow-x-auto space-y-3">
+              <div className={`${showNewBookingForm ? 'lg:col-span-8' : 'lg:col-span-12'} rounded-3xl bg-[#101915]/85 border border-white/10 p-4 sm:p-5 overflow-x-auto space-y-3`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="font-serif text-lg font-bold text-white flex items-center gap-2"><Calendar className="w-4 h-4 text-emerald-400" /> {viewScope === 'from_dec1' ? '1 Aralık 2026 ve Sonrası' : `${filterYear}/${String(filterMonth).padStart(2, '0')}`} ({reservations.length})</h2>
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -817,7 +835,27 @@ export default function YonetimApp() {
                     <input placeholder="İsim / Oda / Kanal ara..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white w-40" />
                   </div>
                 </div>
-                <table className="w-full text-left text-xs">
+                {/* Mobil Kart Görünümü */}
+                <div className="md:hidden space-y-2.5 text-xs">
+                  {reservations.filter((r) => !searchQuery.trim() || [String(r.rooms?.room_number), r.raw_excel_text, r.notes, r.channel].join(' ').toLowerCase().includes(searchQuery.toLowerCase())).map((r) => (
+                    <div key={r.id} className="rounded-2xl bg-black/40 border border-white/10 p-3.5 space-y-2">
+                      <div className="flex justify-between items-center">
+                        <span className="font-bold text-amber-300 text-sm">Oda {r.rooms?.room_number} • <span className="uppercase text-emerald-300">{r.channel}</span></span>
+                        <span className="text-[11px] text-gray-300">{r.check_in} → {r.check_out}</span>
+                      </div>
+                      <div className="text-white font-medium">{r.raw_excel_text || r.notes || r.reservation_code}</div>
+                      <div className="flex justify-between items-center pt-1 border-t border-white/10">
+                        <span>Toplam: <strong>₺{r.guest_paid_total}</strong> • Kalan: <strong className="text-rose-300">₺{r.remaining_balance}</strong></span>
+                        <div className="flex gap-1">
+                          {Number(r.remaining_balance || 0) > 0 && <button type="button" onClick={() => collectReservationBalance(r)} className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-200 font-bold">Tahsil</button>}
+                          <button type="button" onClick={() => updateReservationStatus(r, r.status === 'checked_in' ? 'checked_out' : 'checked_in')} className="px-2 py-1 rounded bg-amber-400/20 text-amber-200 font-bold">{r.status === 'checked_in' ? 'Çıkış' : 'Giriş'}</button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {/* Masaüstü Tablo Görünümü */}
+                <table className="hidden md:table w-full text-left text-xs">
                   <thead className="text-gray-400 border-b border-white/10">
                     <tr><th className="py-2 pr-2">Oda</th><th className="py-2 pr-2">Tarih</th><th className="py-2 pr-2">Kanal</th><th className="py-2 pr-2">Ödeme / Kalan</th><th className="py-2 pr-2">Not / Kod</th><th className="py-2">İşlem</th></tr>
                   </thead>
