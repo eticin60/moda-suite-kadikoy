@@ -147,7 +147,7 @@ export default function YonetimApp() {
 
     const resQuery =
       viewScope === 'from_dec1'
-        ? supabase.from('reservations').select('*, rooms(room_number, name), reservation_guests(*)').gte('check_out', '2026-12-01').order('check_in', { ascending: true }).limit(500)
+        ? supabase.from('reservations').select('*, rooms(room_number, name), reservation_guests(*)').gte('check_in', '2026-12-01').order('check_in', { ascending: true }).limit(500)
         : supabase.from('reservations').select('*, rooms(room_number, name), reservation_guests(*)').gte('check_out', monthStart).lt('check_in', nextM).order('check_in', { ascending: true }).limit(400);
 
     const ledgerQuery =
@@ -155,11 +155,16 @@ export default function YonetimApp() {
         ? supabase.from('finance_ledger').select('*').gte('entry_date', '2026-12-01').order('entry_date', { ascending: false }).limit(120)
         : supabase.from('finance_ledger').select('*').order('entry_date', { ascending: false }).limit(80);
 
+    const ordersQuery =
+      viewScope === 'from_dec1'
+        ? supabase.from('folio_orders').select('*, folio_order_items(*)').gte('created_at', '2026-12-01T00:00:00Z').order('created_at', { ascending: false }).limit(60)
+        : supabase.from('folio_orders').select('*, folio_order_items(*)').order('created_at', { ascending: false }).limit(40);
+
     const [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13] = await Promise.all([
       supabase.from('rooms').select('*').order('id'),
       resQuery,
       supabase.from('reservation_guests').select('*, reservations(reservation_code, check_in, check_out, room_id, rooms(room_number))').order('created_at', { ascending: false }).limit(200),
-      supabase.from('folio_orders').select('*, folio_order_items(*)').order('created_at', { ascending: false }).limit(40),
+      ordersQuery,
       supabase.from('cafe_inventory').select('*').order('name'),
       ledgerQuery,
       supabase.from('social_posts_queue').select('*').order('created_at', { ascending: false }).limit(20),
