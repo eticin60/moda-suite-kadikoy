@@ -3689,9 +3689,15 @@ export default function App() {
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.94, y: 16, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="max-w-2xl w-full rounded-3xl overflow-hidden bg-white/[0.12] backdrop-blur-2xl border border-white/30 shadow-[0_24px_70px_rgba(0,0,0,0.38)] my-4"
+              className="relative max-w-2xl w-full rounded-3xl overflow-hidden bg-white/[0.12] backdrop-blur-2xl border border-white/30 shadow-[0_24px_70px_rgba(0,0,0,0.38)] my-4"
             >
-              <div className="p-6 sm:p-8 space-y-5">
+              <img
+                src="assets/logo-banner.png?v=2"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute right-0 bottom-0 w-full sm:w-4/5 h-full object-contain object-right-bottom opacity-[0.16] mix-blend-screen"
+              />
+              <div className="relative z-10 p-6 sm:p-8 space-y-5">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <img
