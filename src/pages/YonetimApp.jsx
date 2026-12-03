@@ -75,6 +75,7 @@ export default function YonetimApp() {
   // Akıllı Import & Pazarlama
   const [waRaw, setWaRaw] = useState('');
   const [waPreview, setWaPreview] = useState(null);
+  const [waOffer, setWaOffer] = useState({ phone: '', roomNum: '6', checkIn: new Date().toISOString().slice(0, 10), price: '4000', lang: 'tr', code: '' });
   const [socialPost, setSocialPost] = useState({ platform: 'instagram', title: '', caption_tr: '', hashtags: '#Kadıköy #ModaSuite #ArkaBahçeModa' });
   const [socialQueue, setSocialQueue] = useState([]);
   const [icalFeeds, setIcalFeeds] = useState([]);
@@ -743,6 +744,49 @@ export default function YonetimApp() {
                   </button>
                 </div>
               )}
+
+              <div className="pt-4 border-t border-white/10 space-y-2.5 text-xs">
+                <div className="font-bold text-white">0 TL WhatsApp Business Hızlı Yanıt &amp; Self Check-in Gönderici</div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <input placeholder="Tel (90535...)" value={waOffer.phone} onChange={(e) => setWaOffer({ ...waOffer, phone: e.target.value })} className="rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-white" />
+                  <input placeholder="Oda No" value={waOffer.roomNum} onChange={(e) => setWaOffer({ ...waOffer, roomNum: e.target.value })} className="rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-white" />
+                  <input placeholder="Fiyat (TL)" value={waOffer.price} onChange={(e) => setWaOffer({ ...waOffer, price: e.target.value })} className="rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-white" />
+                  <select value={waOffer.lang} onChange={(e) => setWaOffer({ ...waOffer, lang: e.target.value })} className="rounded-lg bg-[#10192e] border border-white/15 px-2.5 py-1.5 text-white">
+                    <option value="tr">Türkçe</option>
+                    <option value="en">English</option>
+                    <option value="ru">Русский</option>
+                    <option value="ar">العربية</option>
+                  </select>
+                </div>
+                <input placeholder="Rezervasyon Kodu (Opsiyonel: MS-...)" value={waOffer.code} onChange={(e) => setWaOffer({ ...waOffer, code: e.target.value })} className="w-full rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-white" />
+                {(() => {
+                  const link = waOffer.code
+                    ? `https://www.modasuitehotel.com/musteri.html?checkin=${encodeURIComponent(waOffer.code)}`
+                    : `https://www.modasuitehotel.com/musteri.html?oda=${waOffer.roomNum}`;
+                  const msgs = {
+                    tr: `Merhaba, Moda Suite Hotel (Kadıköy Moda)'ya hoş geldiniz! Oda ${waOffer.roomNum} (${waOffer.checkIn}) gecelik ₺${waOffer.price} olarak müsaittir. Check-in: 12:00 / Check-out: 11:00. Online check-in & menü linkiniz: ${link}`,
+                    en: `Welcome to Moda Suite Hotel (Kadıköy Moda)! Suite ${waOffer.roomNum} (${waOffer.checkIn}) is available at ₺${waOffer.price}/night. Check-in: 12:00 / Check-out: 11:00. Self check-in & menu: ${link}`,
+                    ru: `Добро пожаловать в Moda Suite Hotel! Люкс ${waOffer.roomNum} (${waOffer.checkIn}) доступен за ₺${waOffer.price}/ночь. Регистрация: ${link}`,
+                    ar: `أهلاً بكم في فندق Moda Suite! الجناح ${waOffer.roomNum} (${waOffer.checkIn}) متاح بسعر ₺${waOffer.price}/الليلة. رابط تسجيل الوصول: ${link}`,
+                  };
+                  const cleanPhone = waOffer.phone.replace(/\D/g, '');
+                  const waUrl = `https://wa.me/${cleanPhone || '905350209063'}?text=${encodeURIComponent(msgs[waOffer.lang])}`;
+                  return (
+                    <div className="flex flex-wrap gap-2">
+                      <a href={waUrl} target="_blank" rel="noreferrer" className="px-4 py-2 rounded-lg bg-emerald-500 text-stone-950 font-bold">
+                        WhatsApp Business ile Gönder
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => { navigator.clipboard?.writeText(msgs[waOffer.lang]); setStatusMsg('WhatsApp yanıt metni kopyalandı.'); }}
+                        className="px-3 py-2 rounded-lg bg-white/10 text-white"
+                      >
+                        Metni Kopyala
+                      </button>
+                    </div>
+                  );
+                })()}
+              </div>
             </div>
 
             <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-5 sm:p-7 space-y-4 text-xs">
