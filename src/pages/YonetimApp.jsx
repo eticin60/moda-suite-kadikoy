@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BedDouble,
   Users,
@@ -159,6 +159,7 @@ export default function YonetimApp() {
   const [activeKpiModal, setActiveKpiModal] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
   const [focusedResId, setFocusedResId] = useState(null);
+  const roomModalBodyRef = useRef(null);
   const [menuItems, setMenuItems] = useState([]);
   const [newMenuItem, setNewMenuItem] = useState({ category: 'Oda Servisi', name: '', description: '', price: '', tag: 'Özel' });
   const [hkLogs, setHkLogs] = useState([]);
@@ -1664,6 +1665,46 @@ export default function YonetimApp() {
                 );
               })()}
 
+              {/* Kanal & Tahsilat Kaynağı Bakiyesi Ayrımı (Otel Kasası • Airbnb • Expedia / Booking) */}
+              {(() => {
+                const chBuckets = {
+                  hotel: { paid: 0, rem: 0, count: 0 },
+                  airbnb: { paid: 0, rem: 0, count: 0 },
+                  expedia: { paid: 0, rem: 0, count: 0 },
+                };
+                reservations.filter((r) => r.status !== 'cancelled').forEach((r) => {
+                  const key = r.channel === 'airbnb' || r.payment_collector === 'airbnb_payout'
+                    ? 'airbnb'
+                    : r.channel === 'expedia' || r.channel === 'booking' || r.payment_collector === 'expedia_payout'
+                    ? 'expedia'
+                    : 'hotel';
+                  const mult = r.currency === 'EUR' ? fxRates.EUR : r.currency === 'USD' ? fxRates.USD : 1;
+                  chBuckets[key].paid += Number(r.paid_amount || 0) * mult;
+                  chBuckets[key].rem += Number(r.remaining_balance || 0) * mult;
+                  chBuckets[key].count += 1;
+                });
+                return (
+                  <div className="grid sm:grid-cols-3 gap-3 text-xs">
+                    {[
+                      { id: 'hotel', title: '🏨 Otel Kasası (Nakit / POS / IBAN)', border: 'border-emerald-400/25', accent: 'text-emerald-300' },
+                      { id: 'airbnb', title: '🏠 Airbnb Bakiyesi', border: 'border-rose-400/25', accent: 'text-rose-300' },
+                      { id: 'expedia', title: '✈️ Expedia / Booking Bakiyesi', border: 'border-amber-400/25', accent: 'text-amber-300' },
+                    ].map((b) => (
+                      <div key={b.id} className={`rounded-2xl bg-black/40 border ${b.border} p-3 flex items-center justify-between gap-2`}>
+                        <div>
+                          <div className="text-gray-400 font-semibold">{b.title} ({chBuckets[b.id].count})</div>
+                          <div className={`font-bold text-sm mt-0.5 ${b.accent}`}>Tahsil: ₺{Math.round(chBuckets[b.id].paid).toLocaleString('tr-TR')}</div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-[10px] text-gray-400">Bekleyen</div>
+                          <div className="font-bold text-rose-300">₺{Math.round(chBuckets[b.id].rem).toLocaleString('tr-TR')}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
@@ -2205,7 +2246,7 @@ export default function YonetimApp() {
         const nights = activeRes ? Math.max(1, Math.round((new Date(activeRes.check_out) - new Date(activeRes.check_in)) / 86400000)) : 1;
         return (
           <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
-            <div className="max-w-4xl w-full rounded-3xl bg-gradient-to-br from-[#14201b] to-[#0b120f] border border-amber-400/35 p-5 sm:p-6 space-y-4 text-xs max-h-[92vh] overflow-y-auto shadow-2xl">
+            <div ref={roomModalBodyRef} className="max-w-4xl w-full rounded-3xl bg-gradient-to-br from-[#14201b] to-[#0b120f] border border-amber-400/35 p-5 sm:p-6 space-y-4 text-xs max-h-[92vh] overflow-y-auto shadow-2xl">
               {/* Üst Başlık & Temizlik / Operasyon */}
               <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3.5">
                 <div className="min-w-0 flex-1">
@@ -3001,7 +3042,10 @@ export default function YonetimApp() {
                         <button
                           key={u.id}
                           type="button"
-                          onClick={() => setFocusedResId(u.id)}
+                          onClick={() => {
+                            setFocusedResId(u.id);
+                            roomModalBodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
                           className="rounded-2xl bg-gradient-to-br from-amber-500/15 to-black/50 border border-amber-400/40 hover:border-amber-300 hover:-translate-y-0.5 p-3.5 space-y-1.5 shadow text-left transition cursor-pointer"
                         >
                           <div className="flex items-center justify-between gap-2">
