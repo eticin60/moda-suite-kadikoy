@@ -432,6 +432,31 @@ export default function YonetimApp() {
     await recordStaffAction('REZERVASYON_DURUM', resRow.reservation_code, `Yeni durum: ${nextStatus}`);
     setStatusMsg(`Oda ${resRow.rooms?.room_number || resRow.room_id} (${resRow.reservation_code}) durumu: ${nextStatus}`);
     await loadAll();
+
+    const roomNum = resRow.rooms?.room_number || resRow.room_id;
+    const resGuests = resRow.reservation_guests || guests.filter((g) => g.reservation_id === resRow.id);
+    if (nextStatus === 'checked_in') {
+      const missingCount = resGuests.filter((g) => !g.id_number).length;
+      setConfirmAction({
+        title: `🪪 Emniyet KBS Giriş Hatırlatması (Oda ${roomNum})`,
+        message: `Oda ${roomNum} girişi (Check-in) yapıldı! Emniyet KBS sistemine misafir girişini bildirmeyi unutmayın.`,
+        details: missingCount > 0
+          ? `⚠️ ${missingCount} misafirin TC / Pasaport numarası eksik — Oda Detayı'ndan kamera ile tarayıp tamamlayabilirsiniz.`
+          : `✅ ${resGuests.length} misafir KBS Excel çıktısı için hazır.`,
+        confirmLabel: '📥 Bu Odanın KBS Excel\'ini İndir',
+        tone: 'amber',
+        onConfirm: () => exportKbsCsv(resGuests.map((g) => ({ ...g, reservations: resRow })), `oda-${roomNum}`),
+      });
+    } else if (nextStatus === 'checked_out') {
+      setConfirmAction({
+        title: `🚪 Çıkış Yapıldı — KBS Çıkış Hatırlatması (Oda ${roomNum})`,
+        message: `Oda ${roomNum} erken/normal çıkış (Check-out) yapıldı ve oda temizliğe alındı. Emniyet KBS sisteminden de çıkış bildirimini yapmayı unutmayın!`,
+        details: `${resGuests.map((g) => g.full_name).join(', ') || resRow.reservation_code}`,
+        confirmLabel: 'KBS Çıkışı Tamam / Sekmeye Git',
+        tone: 'rose',
+        onConfirm: () => setActiveTab('kbs'),
+      });
+    }
   };
 
   const collectReservationBalance = async (resRow) => {
@@ -452,9 +477,12 @@ export default function YonetimApp() {
     loadAll();
   };
 
-  const exportKbsCsv = (onlyToday = false) => {
-    const todayIso = new Date().toISOString().slice(0, 10);
-    const list = onlyToday
+  const exportKbsCsv = (modeOrGuests = false, customLabel = '') => {
+    const now = new Date();
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const list = Array.isArray(modeOrGuests)
+      ? modeOrGuests
+      : modeOrGuests === true
       ? guests.filter((g) => g.reservations?.check_in === todayIso || String(g.arrival_at || '').slice(0, 10) === todayIso)
       : guests;
     const header = ['Tc Kimlik No', 'Geçerli Belge', 'Adı', 'Soyadı', 'Araç Plaka', 'Geliş Tarihi', 'Uyruğu', 'Verilen Oda'].join(',');
@@ -476,7 +504,8 @@ export default function YonetimApp() {
     const blob = new Blob(['\uFEFF' + [header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `modasuite-emniyet-kbs-${onlyToday ? 'bugun-giris-' : ''}${todayIso}.csv`;
+    const suffix = customLabel ? `${customLabel}-` : modeOrGuests === true ? 'bugun-giris-' : '';
+    a.download = `modasuite-emniyet-kbs-${suffix}${todayIso}.csv`;
     a.click();
     setStatusMsg(`${list.length} misafir Emniyet KBS Excel (CSV) olarak indirildi.`);
   };
@@ -2262,6 +2291,13 @@ export default function YonetimApp() {
                           </a>
                           <button
                             type="button"
+                            onClick={() => exportKbsCsv((activeRes.reservation_guests || []).map((g) => ({ ...g, reservations: { ...activeRes, rooms: rm } })), `oda-${rm?.room_number}`)}
+                            className="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/35 text-sky-200 font-semibold"
+                          >
+                            📥 Oda KBS Excel
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => setConfirmAction({
                               title: `Rezervasyon İptal Onayı (Oda ${rm?.room_number})`,
                               message: `${activeRes.reservation_code} kodlu rezervasyonu iptal etmek istediğinize emin misiniz?`,
@@ -2571,6 +2607,14 @@ export default function YonetimApp() {
                                   <div className="text-[10px] text-gray-400">📞 {g.phone || '—'} {g.vehicle_plate ? `• 🚗 ${g.vehicle_plate}` : ''}</div>
                                 </div>
                                 <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    title="Bu Kişi İçin KBS Excel İndir"
+                                    onClick={() => exportKbsCsv([{ ...g, reservations: { ...activeRes, rooms: rm } }], `kisi-${(g.first_name || 'misafir').toLowerCase()}`)}
+                                    className="px-2 py-1 rounded bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 font-semibold"
+                                  >
+                                    📥
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => {
