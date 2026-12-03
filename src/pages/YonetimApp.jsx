@@ -83,12 +83,21 @@ export default function YonetimApp() {
     guest_name: '',
     phone: '',
     guest_count: 2,
+    adults: 2,
+    children: 0,
+    infants: 0,
+    male_count: 1,
+    female_count: 1,
+    other_guests: '',
     guest_paid_total: 4000,
     platform_commission: 0,
     paid_amount: 0,
     payment_collector: 'hotel_cash',
     notes: '',
   });
+  const [selectedRoomModal, setSelectedRoomModal] = useState(null);
+  const [extraGuest, setExtraGuest] = useState({ full_name: '', gender: 'kadin', age: '', nationality: 'TR', phone: '' });
+  const [moveTargetRoom, setMoveTargetRoom] = useState(7);
 
   const [waRaw, setWaRaw] = useState('');
   const [waPreview, setWaPreview] = useState(null);
@@ -126,8 +135,8 @@ export default function YonetimApp() {
 
     const resQuery =
       viewScope === 'from_dec1'
-        ? supabase.from('reservations').select('*, rooms(room_number, name)').gte('check_out', '2026-12-01').order('check_in', { ascending: true }).limit(500)
-        : supabase.from('reservations').select('*, rooms(room_number, name)').gte('check_out', monthStart).lt('check_in', nextM).order('check_in', { ascending: true }).limit(400);
+        ? supabase.from('reservations').select('*, rooms(room_number, name), reservation_guests(*)').gte('check_out', '2026-12-01').order('check_in', { ascending: true }).limit(500)
+        : supabase.from('reservations').select('*, rooms(room_number, name), reservation_guests(*)').gte('check_out', monthStart).lt('check_in', nextM).order('check_in', { ascending: true }).limit(400);
 
     const ledgerQuery =
       viewScope === 'from_dec1'
@@ -176,6 +185,9 @@ export default function YonetimApp() {
     const total = Number(newRes.guest_paid_total || 0);
     const comm = Number(newRes.platform_commission || 0);
     const paid = Number(newRes.paid_amount || 0);
+    const totalPeople = Math.max(1, Number(newRes.adults || 0) + Number(newRes.children || 0) + Number(newRes.infants || 0) || Number(newRes.guest_count || 1));
+    const groupMeta = `${newRes.adults} Yetişkin, ${newRes.children} Çocuk, ${newRes.infants} Bebek • ${newRes.male_count} Erkek / ${newRes.female_count} Kadın`;
+    const fullNotes = [newRes.notes, groupMeta, newRes.other_guests ? `Diğer Kişiler: ${newRes.other_guests}` : ''].filter(Boolean).join(' | ');
     const code = `MS-${newRes.check_in.replace(/-/g, '')}-R${newRes.room_id}-${Math.floor(100 + Math.random() * 899)}`;
     const { data, error } = await supabase
       .from('reservations')
@@ -185,14 +197,14 @@ export default function YonetimApp() {
         check_in: newRes.check_in,
         check_out: newRes.check_out,
         channel: newRes.channel,
-        guest_count: Number(newRes.guest_count),
+        guest_count: totalPeople,
         guest_paid_total: total,
         platform_commission: comm,
         net_payout_to_hotel: Math.max(0, total - comm),
         paid_amount: paid,
         payment_status: paid >= total && total > 0 ? 'paid' : paid > 0 ? 'partial' : 'unpaid',
         payment_collector: newRes.payment_collector,
-        notes: newRes.notes,
+        notes: fullNotes,
       })
       .select()
       .single();
@@ -202,14 +214,28 @@ export default function YonetimApp() {
       return;
     }
     if (data && newRes.guest_name) {
-      await supabase.from('reservation_guests').insert({
-        reservation_id: data.id,
-        is_primary_guest: true,
-        first_name: newRes.guest_name.split(' ')[0],
-        last_name: newRes.guest_name.split(' ').slice(1).join(' ') || null,
-        full_name: newRes.guest_name,
-        phone: newRes.phone || null,
-      });
+      const guestRows = [
+        {
+          reservation_id: data.id,
+          is_primary_guest: true,
+          first_name: newRes.guest_name.split(' ')[0],
+          last_name: newRes.guest_name.split(' ').slice(1).join(' ') || null,
+          full_name: newRes.guest_name,
+          phone: newRes.phone || null,
+        },
+        ...String(newRes.other_guests || '')
+          .split(',')
+          .map((n) => n.trim())
+          .filter(Boolean)
+          .map((fullName) => ({
+            reservation_id: data.id,
+            is_primary_guest: false,
+            first_name: fullName.split(' ')[0],
+            last_name: fullName.split(' ').slice(1).join(' ') || null,
+            full_name: fullName,
+          })),
+      ];
+      await supabase.from('reservation_guests').insert(guestRows);
     }
     setStatusMsg(`Rezervasyon kaydedildi: ${code}`);
     loadAll();
@@ -493,27 +519,50 @@ export default function YonetimApp() {
 
             {/* 10 Oda Matrisi */}
             <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
-              <h2 className="font-serif text-lg font-bold text-white">Moda Suite 10 Oda Matrisi (Bugün: {todayStr})</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-serif text-lg font-bold text-white">Moda Suite 10 Oda Detaylı Matrisi (Bugün: {todayStr})</h2>
+                <span className="text-[11px] text-amber-300">Oda kutusuna tıklayarak odadaki tüm kişileri, ödemeyi ve oda taşımayı açabilirsiniz.</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
                 {rooms.map((rm) => {
                   const activeRes = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
+                  const guestNames = activeRes?.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(', ');
                   return (
                     <button
                       key={rm.id}
                       type="button"
-                      onClick={() => setNewRes({ ...newRes, room_id: rm.id, guest_paid_total: rm.weekday_price })}
-                      className={`rounded-2xl p-3 text-left border transition ${
-                        activeRes ? 'bg-rose-500/15 border-rose-400/40' : 'bg-emerald-500/10 border-emerald-400/35 hover:bg-emerald-500/20'
+                      onClick={() => {
+                        setNewRes({ ...newRes, room_id: rm.id, guest_paid_total: rm.weekday_price });
+                        setSelectedRoomModal(rm.id);
+                      }}
+                      className={`rounded-2xl p-3.5 text-left border transition space-y-1.5 ${
+                        activeRes ? 'bg-rose-500/15 border-rose-400/40 hover:bg-rose-500/20' : 'bg-emerald-500/10 border-emerald-400/35 hover:bg-emerald-500/20'
                       }`}
                     >
                       <div className="flex justify-between items-center">
-                        <span className="font-bold text-white">Oda {rm.room_number}</span>
-                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${activeRes ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-black'}`}>
+                        <span className="font-bold text-white text-sm">Oda {rm.room_number}</span>
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${activeRes ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-black'}`}>
                           {activeRes ? 'DOLU' : 'MÜSAİT'}
                         </span>
                       </div>
-                      <div className="text-[11px] text-gray-300 truncate mt-1">{activeRes ? activeRes.raw_excel_text || activeRes.notes || activeRes.channel : `₺${rm.weekday_price} / gece`}</div>
-                      <div className="text-[10px] text-amber-300 mt-1">HK: {rm.housekeeping_status}</div>
+                      {activeRes ? (
+                        <>
+                          <div className="font-semibold text-amber-200 truncate">{guestNames || activeRes.raw_excel_text || activeRes.notes}</div>
+                          <div className="flex justify-between text-[11px] text-gray-300">
+                            <span className="uppercase">{activeRes.channel === 'phone' ? 'REZ. HATTI' : activeRes.channel}</span>
+                            <span>{activeRes.guest_count} Kişi</span>
+                          </div>
+                          <div className="text-[11px] text-emerald-300">
+                            {activeRes.currency === 'EUR' ? `€${activeRes.guest_paid_total}` : `₺${activeRes.guest_paid_total}`} • Kalan: ₺{activeRes.remaining_balance}
+                          </div>
+                        </>
+                      ) : (
+                        <div className="text-[11px] text-gray-300">₺{rm.weekday_price} / gece • Kapasite {rm.capacity}</div>
+                      )}
+                      <div className="text-[10px] text-amber-300 pt-1 border-t border-white/10 flex justify-between">
+                        <span>HK: {rm.housekeeping_status}</span>
+                        <span className="underline">Detay Box →</span>
+                      </div>
                     </button>
                   );
                 })}
@@ -565,9 +614,18 @@ export default function YonetimApp() {
                 <div className="grid grid-cols-2 gap-2">
                   <input placeholder="Telefon" value={newRes.phone} onChange={(e) => setNewRes({ ...newRes, phone: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
                   <select value={newRes.channel} onChange={(e) => setNewRes({ ...newRes, channel: e.target.value })} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
-                    <option value="direct">Direkt / Web</option><option value="whatsapp">WhatsApp</option><option value="airbnb">Airbnb</option><option value="expedia">Expedia</option><option value="booking">Booking.com</option><option value="walk_in">Elden / Walk-in</option>
+                    <option value="phone">Rezervasyon Hattı</option><option value="whatsapp">WhatsApp</option><option value="direct">Direkt / Web</option><option value="airbnb">Airbnb</option><option value="expedia">Expedia</option><option value="booking">Booking.com</option><option value="walk_in">Elden / Walk-in</option>
                   </select>
                 </div>
+                <div className="grid grid-cols-5 gap-1.5 text-[11px]">
+                  <label className="space-y-0.5"><span className="text-gray-400">Yetişkin</span><input type="number" min="0" value={newRes.adults} onChange={(e) => setNewRes({ ...newRes, adults: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" /></label>
+                  <label className="space-y-0.5"><span className="text-gray-400">Çocuk</span><input type="number" min="0" value={newRes.children} onChange={(e) => setNewRes({ ...newRes, children: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" /></label>
+                  <label className="space-y-0.5"><span className="text-gray-400">Bebek</span><input type="number" min="0" value={newRes.infants} onChange={(e) => setNewRes({ ...newRes, infants: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" /></label>
+                  <label className="space-y-0.5"><span className="text-gray-400">Erkek</span><input type="number" min="0" value={newRes.male_count} onChange={(e) => setNewRes({ ...newRes, male_count: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" /></label>
+                  <label className="space-y-0.5"><span className="text-gray-400">Kadın</span><input type="number" min="0" value={newRes.female_count} onChange={(e) => setNewRes({ ...newRes, female_count: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" /></label>
+                </div>
+                <input placeholder="Odadaki Diğer Kişiler (virgülle ayırın)" value={newRes.other_guests} onChange={(e) => setNewRes({ ...newRes, other_guests: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                <input placeholder="Özel Not (örn: günlük 4000 TL, erken giriş)" value={newRes.notes} onChange={(e) => setNewRes({ ...newRes, notes: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
                 <div className="grid grid-cols-2 gap-2">
                   <input type="number" placeholder="Toplam Tutar" value={newRes.guest_paid_total} onChange={(e) => setNewRes({ ...newRes, guest_paid_total: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
                   <input type="number" placeholder="Alınan Peşinat" value={newRes.paid_amount} onChange={(e) => setNewRes({ ...newRes, paid_amount: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
@@ -932,6 +990,127 @@ export default function YonetimApp() {
           </div>
         )}
       </main>
+
+      {/* DETAYLI ODA İÇERİK MODALI */}
+      {selectedRoomModal && (() => {
+        const rm = rooms.find((x) => x.id === selectedRoomModal);
+        const activeRes = reservations.find((r) => r.room_id === selectedRoomModal && r.status !== 'cancelled' && r.check_in <= todayStr && r.check_out > todayStr);
+        const upcomingRes = reservations.filter((r) => r.room_id === selectedRoomModal && r.status !== 'cancelled' && r.check_in > todayStr).slice(0, 4);
+        return (
+          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="max-w-2xl w-full rounded-3xl bg-gradient-to-br from-[#16201b] to-[#0e1512] border border-amber-400/35 p-6 space-y-4 text-xs max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                <div>
+                  <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">DETAYLI ODA İÇERİK KUTUSU</span>
+                  <h3 className="font-serif text-xl font-bold text-white">{rm?.name || `Oda ${selectedRoomModal}`}</h3>
+                </div>
+                <button type="button" onClick={() => setSelectedRoomModal(null)} className="w-8 h-8 rounded-full bg-white/10 text-white font-bold">✕</button>
+              </div>
+
+              {activeRes ? (
+                <div className="space-y-4">
+                  <div className="rounded-2xl bg-black/40 border border-white/10 p-4 space-y-2">
+                    <div className="flex flex-wrap justify-between gap-2">
+                      <span className="font-bold text-emerald-300">{activeRes.reservation_code} • {(activeRes.channel === 'phone' ? 'Rezervasyon Hattı' : activeRes.channel).toUpperCase()}</span>
+                      <span className="text-amber-300 font-bold">{activeRes.check_in} → {activeRes.check_out}</span>
+                    </div>
+                    <div className="text-gray-200">{activeRes.raw_excel_text || activeRes.notes}</div>
+                    <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/10">
+                      <div>Toplam: <strong className="text-white">{activeRes.currency === 'EUR' ? '€' : '₺'}{activeRes.guest_paid_total}</strong></div>
+                      <div>Alınan: <strong className="text-emerald-300">₺{activeRes.paid_amount}</strong></div>
+                      <div>Kalan: <strong className="text-rose-300">₺{activeRes.remaining_balance}</strong></div>
+                    </div>
+                  </div>
+
+                  {/* Odadaki Tüm Kişiler */}
+                  <div className="space-y-2">
+                    <div className="font-bold text-white">Odadaki Kişiler ({activeRes.reservation_guests?.length || 0} / {activeRes.guest_count} Kişi)</div>
+                    <div className="space-y-1.5">
+                      {(activeRes.reservation_guests || []).map((g) => (
+                        <div key={g.id} className="rounded-xl bg-black/40 border border-white/10 p-2.5 flex flex-wrap justify-between gap-2">
+                          <span className="font-semibold text-white">{g.full_name} {g.is_primary_guest ? '★' : ''}</span>
+                          <span className="text-gray-300">{g.gender} • {g.age ? `${g.age} yaş` : 'Yetişkin'} • {g.nationality} • {g.phone || g.id_number || 'Kimlik bekleniyor'}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!extraGuest.full_name.trim()) return;
+                        await supabase.from('reservation_guests').insert({
+                          reservation_id: activeRes.id,
+                          is_primary_guest: false,
+                          first_name: extraGuest.full_name.split(' ')[0],
+                          last_name: extraGuest.full_name.split(' ').slice(1).join(' ') || null,
+                          full_name: extraGuest.full_name,
+                          gender: extraGuest.gender,
+                          age: extraGuest.age ? Number(extraGuest.age) : null,
+                          nationality: extraGuest.nationality || 'TR',
+                          phone: extraGuest.phone || null,
+                        });
+                        setExtraGuest({ full_name: '', gender: 'kadin', age: '', nationality: 'TR', phone: '' });
+                        setStatusMsg('Odaya yeni kişi eklendi.');
+                        loadAll();
+                      }}
+                      className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 pt-1"
+                    >
+                      <input required placeholder="Ad Soyad" value={extraGuest.full_name} onChange={(e) => setExtraGuest({ ...extraGuest, full_name: e.target.value })} className="sm:col-span-2 rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                      <select value={extraGuest.gender} onChange={(e) => setExtraGuest({ ...extraGuest, gender: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
+                        <option value="kadin">Kadın / Kız</option><option value="erkek">Erkek</option><option value="belirtilmedi">Diğer</option>
+                      </select>
+                      <input type="number" placeholder="Yaş" value={extraGuest.age} onChange={(e) => setExtraGuest({ ...extraGuest, age: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" />
+                      <button type="submit" className="rounded-lg bg-emerald-500 text-black font-bold py-1.5">+ Kişi Ekle</button>
+                    </form>
+                  </div>
+
+                  {/* Oda Taşıma & Hızlı İşlem */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10">
+                    <div className="flex items-center gap-1.5">
+                      <select value={moveTargetRoom} onChange={(e) => setMoveTargetRoom(Number(e.target.value))} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
+                        {rooms.map((r) => <option key={r.id} value={r.id}>Oda {r.room_number}'e Taşı</option>)}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const { error } = await supabase.from('reservations').update({ room_id: moveTargetRoom, notes: `${activeRes.notes || ''} | Oda ${rm?.room_number} -> ${moveTargetRoom} taşındı` }).eq('id', activeRes.id);
+                          if (error) { setStatusMsg(`Taşıma hatası (hedef oda dolu olabilir): ${error.message}`); return; }
+                          setSelectedRoomModal(moveTargetRoom);
+                          setStatusMsg(`Misafir Oda ${moveTargetRoom} numaraya taşındı.`);
+                          loadAll();
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-amber-400 text-black font-bold"
+                      >
+                        Odayı Taşı
+                      </button>
+                    </div>
+                    {Number(activeRes.remaining_balance || 0) > 0 && (
+                      <button type="button" onClick={() => collectReservationBalance(activeRes)} className="px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-bold">
+                        Kalan ₺{activeRes.remaining_balance} Tahsil Et
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-4 text-emerald-200">
+                  Bu oda bugün ({todayStr}) müsait görünüyor. Sol formdan doğrudan rezervasyon açabilirsiniz.
+                </div>
+              )}
+
+              {upcomingRes.length > 0 && (
+                <div className="pt-2 border-t border-white/10 space-y-1">
+                  <div className="font-bold text-gray-300">Yaklaşan Rezervasyonlar</div>
+                  {upcomingRes.map((u) => (
+                    <div key={u.id} className="rounded-lg bg-black/35 p-2 flex justify-between gap-2">
+                      <span className="text-amber-300">{u.check_in} → {u.check_out}</span>
+                      <span className="text-white truncate">{u.raw_excel_text || u.notes || u.reservation_code}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
