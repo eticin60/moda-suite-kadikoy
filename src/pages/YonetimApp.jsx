@@ -2617,7 +2617,6 @@ export default function YonetimApp() {
                                   <input
                                     type="file"
                                     accept="image/*"
-                                    capture="environment"
                                     multiple
                                     className="hidden"
                                     onChange={async (ev) => {
@@ -2672,7 +2671,40 @@ export default function YonetimApp() {
                                     onClick={() => setZoomedIdPhoto(g.id_document_path)}
                                     className="w-full h-28 object-cover rounded-xl border border-emerald-400/40 cursor-zoom-in"
                                   />
-                                  <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded bg-black/75 text-[10px] text-emerald-300 font-semibold">🔍 Büyüt</span>
+                                  <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded bg-black/75 text-[10px] text-emerald-300 font-semibold pointer-events-none">🔍 Büyüt</span>
+                                  <label className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded bg-black/80 hover:bg-emerald-500 hover:text-black text-[10px] text-amber-300 font-bold cursor-pointer flex items-center gap-1 transition">
+                                    <Camera className="w-3 h-3" /> Yeniden Tara
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      multiple
+                                      className="hidden"
+                                      onChange={async (ev) => {
+                                        const files = ev.target.files;
+                                        if (!files?.length) return;
+                                        try {
+                                          const res = await scanIdDocuments(files, setScanProgress);
+                                          setScanProgress('');
+                                          if (!res) return;
+                                          await supabase.from('reservation_guests').update({
+                                            id_document_path: res.id_document_path || g.id_document_path,
+                                            id_number: res.id_number || g.id_number,
+                                            id_type: res.id_type || g.id_type,
+                                            birth_date: res.birth_date || g.birth_date,
+                                            gender: res.gender !== 'belirtilmedi' ? res.gender : g.gender,
+                                            nationality: res.nationality || g.nationality,
+                                          }).eq('id', g.id);
+                                          setStatusMsg(res.id_number ? `✅ ${g.full_name} kimliği tarandı (${res.id_number})!` : `📷 ${g.full_name} fotoğrafı kaydedildi.`);
+                                          await loadAll();
+                                        } catch (err) {
+                                          setScanProgress('');
+                                          setStatusMsg(`Tarama hatası: ${err?.message || 'Görsel okunamadı'}`);
+                                        } finally {
+                                          ev.target.value = '';
+                                        }
+                                      }}
+                                    />
+                                  </label>
                                 </div>
                               ) : (
                                 <div className="rounded-xl bg-gradient-to-br from-[#192822] to-[#0d1512] border border-amber-400/25 p-2.5 flex items-center justify-between gap-2">
@@ -2682,17 +2714,17 @@ export default function YonetimApp() {
                                     <div className="text-[10px] font-mono text-emerald-300">{g.id_type}: {g.id_number || 'Bekleniyor'}</div>
                                   </div>
                                   <label className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold cursor-pointer shrink-0 flex items-center gap-1">
-                                    <Camera className="w-3.5 h-3.5" /> Tara
+                                    <Camera className="w-3.5 h-3.5" /> Ön/Arka Tara
                                     <input
                                       type="file"
                                       accept="image/*"
-                                      capture="environment"
                                       multiple
                                       className="hidden"
                                       onChange={async (ev) => {
-                                        if (!ev.target.files?.length) return;
+                                        const files = ev.target.files;
+                                        if (!files?.length) return;
                                         try {
-                                          const res = await scanIdDocuments(ev.target.files, setScanProgress);
+                                          const res = await scanIdDocuments(files, setScanProgress);
                                           setScanProgress('');
                                           if (!res) return;
                                           await supabase.from('reservation_guests').update({
@@ -2703,9 +2735,14 @@ export default function YonetimApp() {
                                             gender: res.gender !== 'belirtilmedi' ? res.gender : g.gender,
                                             nationality: res.nationality || g.nationality,
                                           }).eq('id', g.id);
-                                          setStatusMsg(`${g.full_name} kimliği tarandı & fotoğrafı kaydedildi.`);
-                                          loadAll();
-                                        } catch { setScanProgress(''); }
+                                          setStatusMsg(res.id_number ? `✅ ${g.full_name} kimliği tarandı (${res.id_number})!` : `📷 ${g.full_name} fotoğrafı kaydedildi; net ön/arka çekim ile OCR otomatik okur.`);
+                                          await loadAll();
+                                        } catch (err) {
+                                          setScanProgress('');
+                                          setStatusMsg(`Tarama hatası: ${err?.message || 'Görsel okunamadı'}`);
+                                        } finally {
+                                          ev.target.value = '';
+                                        }
                                       }}
                                     />
                                   </label>
@@ -2806,7 +2843,6 @@ export default function YonetimApp() {
                           <input
                             type="file"
                             accept="image/*"
-                            capture="environment"
                             multiple
                             className="hidden"
                             onChange={async (ev) => {
@@ -3582,7 +3618,6 @@ export default function YonetimApp() {
                           <input
                             type="file"
                             accept="image/*"
-                            capture="environment"
                             multiple
                             className="hidden"
                             onChange={async (ev) => {
