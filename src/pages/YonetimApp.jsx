@@ -1462,7 +1462,7 @@ export default function YonetimApp() {
                       }}
                       className={`rounded-3xl overflow-hidden p-5 text-left border shadow-xl shadow-black/40 transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between min-h-[255px] relative ${
                         activeRes
-                          ? 'bg-gradient-to-br from-[#1d1714]/95 to-[#0c1310]/95 border-amber-400/40 hover:border-amber-300'
+                          ? 'bg-gradient-to-br from-[#281216]/95 to-[#120b0d]/95 border-rose-500/50 hover:border-rose-400'
                           : todayIncoming
                           ? 'bg-gradient-to-br from-[#0e1b28]/95 to-[#0b1318]/95 border-sky-400/45 hover:border-sky-300'
                           : rm.housekeeping_status === 'dirty'
@@ -1470,14 +1470,14 @@ export default function YonetimApp() {
                           : 'bg-gradient-to-br from-[#10221a]/95 to-[#0b130f]/95 border-emerald-400/35 hover:border-emerald-300'
                       }`}
                     >
-                      <div className={`absolute top-0 left-0 right-0 h-1.5 ${activeRes ? 'bg-gradient-to-r from-amber-400 to-rose-400' : todayIncoming ? 'bg-gradient-to-r from-sky-400 to-cyan-400' : rm.housekeeping_status === 'dirty' ? 'bg-gradient-to-r from-purple-400 to-fuchsia-500' : 'bg-gradient-to-r from-emerald-400 to-teal-400'}`} />
+                      <div className={`absolute top-0 left-0 right-0 h-1.5 ${activeRes ? 'bg-gradient-to-r from-rose-500 to-red-500' : todayIncoming ? 'bg-gradient-to-r from-sky-400 to-cyan-400' : rm.housekeeping_status === 'dirty' ? 'bg-gradient-to-r from-purple-400 to-fuchsia-500' : 'bg-gradient-to-r from-emerald-400 to-teal-400'}`} />
                       <div className="space-y-1.5">
                         <div className="flex justify-between items-start gap-2">
                           <div>
                             <div className="font-serif font-bold text-white text-base sm:text-lg leading-snug">{rm.name || `Oda ${rm.room_number}`}</div>
                             <div className="text-[11px] text-gray-300">Kapasite: {rm.capacity} Kişi • <strong className="text-amber-300">₺{Number(rm.weekday_price).toLocaleString('tr-TR')}/gece</strong></div>
                           </div>
-                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${activeRes ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' : todayIncoming ? 'bg-sky-500/20 text-sky-200 border border-sky-400/40' : rm.housekeeping_status === 'dirty' ? 'bg-purple-500/25 text-purple-200 border border-purple-400/45' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'}`}>
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${activeRes ? 'bg-rose-500/20 text-rose-200 border border-rose-400/40' : todayIncoming ? 'bg-sky-500/20 text-sky-200 border border-sky-400/40' : rm.housekeeping_status === 'dirty' ? 'bg-purple-500/25 text-purple-200 border border-purple-400/45' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'}`}>
                             {statusBadge}
                           </span>
                         </div>
@@ -1798,17 +1798,18 @@ export default function YonetimApp() {
                           )}
                         </td>
                         {ganttDays.map((d) => {
+                          const isSingleDay = ganttDays.length === 1;
                           const stayHits = reservations.filter((r) => r.room_id === rm.id && r.status !== 'cancelled' && !(r.status === 'checked_out' && d >= todayStr) && r.check_in <= d && r.check_out > d);
                           const stayHit = stayHits[0];
                           const checkoutHit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_out === d);
-                          let label = 'Boş';
-                          let subLine = '';
+                          let label = '🟢 Boş';
+                          let subLine = isSingleDay ? `Müsait • ₺${Number(rm.weekday_price || 0).toLocaleString('tr-TR')}/gece (Tıkla & Rezerve Et)` : '';
                           let tooltip = `${rm.name || `Oda ${rm.room_number}`} — ${d} Müsait (Tıkla & Rezerve Et)`;
-                          let pillClass = 'bg-white/[0.04] border border-white/[0.06] text-gray-500';
+                          let pillClass = 'bg-emerald-500/12 border border-emerald-400/30 text-emerald-300 font-semibold';
                           if (stayHits.length > 1) {
                             const names = stayHits.map((s) => `${getResMini(s).who} (${getResMini(s).ch})`).join(' ⚡ ');
                             label = `⚠️ ÇAKIŞMA (${stayHits.length})`;
-                            subLine = names.slice(0, 26);
+                            subLine = isSingleDay ? names : names.slice(0, 26);
                             tooltip = `ODA ${rm.room_number} ÇAKIŞMASI: ${names}`;
                             pillClass = 'bg-rose-600/35 border border-rose-400 text-rose-100 font-bold animate-pulse';
                           } else if (stayHit) {
@@ -1820,18 +1821,22 @@ export default function YonetimApp() {
                             const outInfo = checkoutHit ? ` (← ${getResMini(checkoutHit).who.split(' ')[0]} ${checkoutHit.check_out_time || '11:00'} Çıkış)` : '';
                             tooltip = `${m.who} (${stayHit.guest_count || 1} kişi) | 📥 ${stayHit.check_in} ${inT} → 📤 ${stayHit.check_out} ${outT} | ${m.ch}${outInfo}${m.raw ? ` | ${m.raw}` : ''}`;
                             if (stayHit.status === 'blocked') {
-                              label = 'Blokaj';
+                              label = '🔒 Blokaj';
                               subLine = 'Satışa Kapalı';
-                              pillClass = 'bg-rose-500/20 border border-rose-400/35 text-rose-300 font-bold';
+                              pillClass = 'bg-stone-800/80 border border-rose-500/50 text-rose-300 font-bold';
                             } else if (stayHit.status === 'checked_in') {
-                              label = checkoutHit ? '🔄 Dolu' : hasFlag ? '⚠️ Dolu' : 'Dolu';
-                              subLine = `${shortWho} • ${m.ch}`;
+                              label = checkoutHit ? '🔄 Dolu' : hasFlag ? '⚠️ Dolu' : '🔴 Dolu';
+                              subLine = isSingleDay
+                                ? `${m.who} • 👥 ${stayHit.guest_count || 1} Kişi • 📥 ${stayHit.check_in} (${inT}) → 📤 ${stayHit.check_out} (${outT}) • ${m.ch}`
+                                : `${shortWho} • ${m.ch}`;
                               pillClass = hasFlag
-                                ? 'bg-amber-500/25 border border-rose-400 text-amber-200 font-bold'
-                                : 'bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 font-bold';
+                                ? 'bg-rose-600/30 border border-amber-400 text-rose-100 font-bold'
+                                : 'bg-rose-500/25 border border-rose-400/45 text-rose-200 font-bold';
                             } else {
-                              label = checkoutHit ? `🚪 ${getResMini(checkoutHit).who.split(' ')[0]} Çıkış (${checkoutHit.check_out_time || '11:00'})` : hasFlag ? '⚠️ Rezerve' : 'Rezerve';
-                              subLine = checkoutHit
+                              label = checkoutHit ? `🚪 ${getResMini(checkoutHit).who.split(' ')[0]} Çıkış (${checkoutHit.check_out_time || '11:00'})` : hasFlag ? '⚠️ Rezerve' : '🟡 Rezerve';
+                              subLine = isSingleDay
+                                ? `${m.who} • 👥 ${stayHit.guest_count || 1} Kişi • 📥 ${stayHit.check_in} (${inT}) → 📤 ${stayHit.check_out} (${outT}) • ${m.ch}`
+                                : checkoutHit
                                 ? `🛎️ ${shortWho} Giriş (${inT})`
                                 : d === todayStr
                                 ? `${shortWho} • ${inT} • ${m.ch}`
@@ -1848,9 +1853,10 @@ export default function YonetimApp() {
                             tooltip = `Çıkış: ${m.who} (${checkoutHit.check_out} ${outT}) — ${outT} sonrası oda BOŞ & MÜSAİT`;
                             pillClass = 'bg-gradient-to-r from-orange-500/25 to-emerald-500/20 border border-orange-400/40 text-orange-200 font-bold';
                           } else if (d === todayStr && rm.housekeeping_status === 'dirty') {
-                            label = 'Temizlik';
+                            label = '🧹 Temizlik';
+                            subLine = isSingleDay ? 'Temizlik bekliyor — tamamlanınca yeşile döner' : '';
                             tooltip = 'Temizlik bekliyor';
-                            pillClass = 'bg-purple-500/20 border border-purple-400/35 text-purple-300 font-bold';
+                            pillClass = 'bg-purple-500/25 border border-purple-400/45 text-purple-200 font-bold';
                           }
                           return (
                             <td
@@ -1867,7 +1873,7 @@ export default function YonetimApp() {
                                   setShowNewBookingForm(true);
                                 }
                               }}
-                              className="p-1.5 min-w-[115px]"
+                              className={`p-1.5 ${isSingleDay ? 'min-w-[320px] w-full' : 'min-w-[115px]'}`}
                             >
                               <div title={tooltip} className={`rounded-lg py-1.5 px-2 text-center transition hover:brightness-125 ${pillClass}`}>
                                 <div className="text-xs leading-tight">{label}</div>
