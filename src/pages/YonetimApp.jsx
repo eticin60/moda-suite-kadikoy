@@ -204,6 +204,8 @@ export default function YonetimApp() {
   const [monthlyPayFilter, setMonthlyPayFilter] = useState('all');
   const [monthlyChannelFilter, setMonthlyChannelFilter] = useState('all');
   const [monthlySearch, setMonthlySearch] = useState('');
+  const [remainingSearch, setRemainingSearch] = useState('');
+  const [remainingCategory, setRemainingCategory] = useState('all');
   const [kbsSearch, setKbsSearch] = useState('');
   const [kbsStatusFilter, setKbsStatusFilter] = useState('all');
   const [editingLedgerId, setEditingLedgerId] = useState(null);
@@ -330,8 +332,8 @@ export default function YonetimApp() {
 
     const resQuery =
       viewScope === 'from_dec1'
-        ? supabase.from('reservations').select('*, rooms(room_number, name), reservation_guests(*)').gte('check_in', '2026-12-01').order('check_in', { ascending: true }).limit(500)
-        : supabase.from('reservations').select('*, rooms(room_number, name), reservation_guests(*)').gte('check_out', monthStart).lt('check_in', nextM).order('check_in', { ascending: true }).limit(400);
+        ? supabase.from('reservations').select('*, rooms(room_number, name), reservation_guests(*)').or('check_in.gte.2026-12-01,check_out.gte.2026-12-01,status.eq.checked_in').order('check_in', { ascending: true }).limit(500)
+        : supabase.from('reservations').select('*, rooms(room_number, name), reservation_guests(*)').or(`and(check_out.gte.${monthStart},check_in.lt.${nextM}),status.eq.checked_in`).order('check_in', { ascending: true }).limit(400);
 
     const ledgerQuery =
       viewScope === 'from_dec1'
@@ -1858,7 +1860,7 @@ export default function YonetimApp() {
                                 <div className={`font-bold ${isOverdue ? 'text-rose-300' : 'text-amber-200'}`}>
                                   {isOverdue ? '🚨 Çıkış Saati Geldi/Geçti!' : `🚪 ${outT} Çıkış`} — Oda {r.rooms?.room_number || r.room_id}
                                 </div>
-                                <div className="text-white truncate">{fmtG(r)} • 👥 {r.guest_count || 1} kişi • {getChannelLabel(r.channel)}</div>
+                                <div className="text-white truncate">{fmtG(r)} • 👥 {Math.max(Number(r.guest_count || 0), (r.reservation_guests?.length || guests.filter((g) => g.reservation_id === r.id).length || 0), 1)} kişi • {getChannelLabel(r.channel)}</div>
                               </div>
                               <button type="button" onClick={() => updateReservationStatus(r, 'checked_out')} className="px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold shrink-0">
                                 🚪 Çıkış Ver
@@ -1895,7 +1897,7 @@ export default function YonetimApp() {
                                     </span>
                                   )}
                                 </div>
-                                <div className="text-white truncate">{fmtG(r)} • 👥 {r.guest_count || 1} kişi • {getChannelLabel(r.channel)}</div>
+                                <div className="text-white truncate">{fmtG(r)} • 👥 {Math.max(Number(r.guest_count || 0), (r.reservation_guests?.length || guests.filter((g) => g.reservation_id === r.id).length || 0), 1)} kişi • {getChannelLabel(r.channel)}</div>
                               </div>
                               <button type="button" onClick={() => updateReservationStatus(r, 'checked_in')} className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold shrink-0">
                                 ✅ Giriş Ver
@@ -2163,8 +2165,8 @@ export default function YonetimApp() {
                     : '🔔 Giriş Bekliyor';
                   const channelLabel = getChannelLabel(activeRes?.channel);
                   const rawTxt = (activeRes?.raw_excel_text || activeRes?.notes || '').trim();
-                  const timeMatch = rawTxt.match(/\b(\d{1,2}[.:]\d{2})\b/);
-                  const inTime = activeRes?.check_in_time || (timeMatch ? timeMatch[1].replace('.', ':') : '13:00');
+                  const timeMatch = rawTxt.match(/(?:saat\s*)?\b([01]?\d|2[0-3]):([0-5]\d)\b|\bsaat\s*\b([01]?\d|2[0-3])\.([0-5]\d)\b/i);
+                  const inTime = activeRes?.check_in_time || (timeMatch ? `${(timeMatch[1] || timeMatch[3]).padStart(2, '0')}:${timeMatch[2] || timeMatch[4]}` : '13:00');
                   const outTime = activeRes?.check_out_time || '11:00';
                   return (
                     <button
@@ -2232,7 +2234,7 @@ export default function YonetimApp() {
                             <div className="min-w-0 flex-1 space-y-1">
                               <div className="font-bold text-white text-sm truncate">{guestNames || rawTxt || activeRes.reservation_code} {flag}</div>
                               <div className="text-[11px] text-emerald-300 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                <span>👥 {activeRes.guest_count || resGuests.length || 1} Kişi</span>
+                                <span>👥 {Math.max(Number(activeRes.guest_count || 0), resGuests.length || 0, 1)} Kişi</span>
                                 {(maleCnt > 0 || femaleCnt > 0) && <span>(👨 {maleCnt}E • 👩 {femaleCnt}K)</span>}
                                 {activeRes.status !== 'blocked' && (resGuests.length === 0 || resGuests.some((g) => !g.id_number)) && (
                                   <span className="px-1.5 py-0.5 rounded bg-rose-500/25 border border-rose-400/40 text-rose-200 text-[9px] font-bold">
@@ -2606,7 +2608,7 @@ export default function YonetimApp() {
                 </div>
               </div>
 
-              <div ref={ganttScrollRef} className={`hidden md:block overflow-auto pb-2 ${ganttFullscreen ? 'max-h-[82vh]' : 'max-h-[70vh]'}`}>
+              <div ref={ganttScrollRef} className={`hidden md:block overflow-x-auto pb-2 ${ganttFullscreen ? 'max-h-[86vh] overflow-y-auto' : ''}`}>
               <table className={`w-full text-left text-xs border-collapse ${ganttDays.length > 1 ? 'table-fixed' : ''}`}>
                 <thead className="sticky top-0 z-30 bg-[#16274a] shadow-md">
                   <tr className="border-b border-white/15">
@@ -2635,8 +2637,8 @@ export default function YonetimApp() {
                       const raw = (res.raw_excel_text || res.notes || '').trim();
                       const who = gNames || raw.split(/\s+/).slice(0, 2).join(' ') || res.reservation_code;
                       const compactWho = validNames.length > 1 ? `${validNames[0]} (+${validNames.length - 1})` : who;
-                      const timeMatch = raw.match(/\b(\d{1,2}[.:]\d{2})\b/);
-                      const timeStr = timeMatch ? timeMatch[1].replace('.', ':') : '12:00';
+                      const timeMatch = raw.match(/(?:saat\s*)?\b([01]?\d|2[0-3]):([0-5]\d)\b|\bsaat\s*\b([01]?\d|2[0-3])\.([0-5]\d)\b/i);
+                      const timeStr = res.check_in_time || (timeMatch ? `${(timeMatch[1] || timeMatch[3]).padStart(2, '0')}:${timeMatch[2] || timeMatch[4]}` : '12:00');
                       const ch = getChannelLabel(res.channel);
                       return { who, compactWho, raw, timeStr, ch };
                     };
@@ -2929,24 +2931,43 @@ export default function YonetimApp() {
                 </div>
 
                 {/* Kaydırılabilir Kompakt Liste (Sayfayı Uzatmaz) */}
-                <div className="max-h-[430px] overflow-y-auto pr-1 space-y-2">
+                <div className="max-h-[680px] overflow-y-auto pr-1 space-y-2">
                   {/* Mobil Kart Görünümü */}
                   <div className="md:hidden space-y-2 text-xs">
                     {filteredReservations.map((r) => {
                       const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
                       const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
+                      const gCnt = Math.max(Number(r.guest_count || 0), rGuests.length || 0, 1);
+                      const isPast = isPastRes(r);
+                      const isCancelled = r.status === 'cancelled';
+                      const isBlocked = r.status === 'blocked';
+                      const isFuture = !isPast && !isCancelled && !isBlocked && r.check_in > todayStr;
                       return (
                       <div key={r.id} className="rounded-2xl bg-white/[0.06] border border-white/10 p-3 space-y-1.5">
-                        <div className="flex justify-between items-center">
+                        <div className="flex justify-between items-center gap-2">
                           <span className="font-bold text-amber-300 text-sm">Oda {r.rooms?.room_number} • <span className="uppercase text-emerald-300">{getChannelLabel(r.channel)}</span></span>
-                          <span className="text-[11px] text-gray-300">{fmtDateTR(r.check_in)} → {fmtDateTR(r.check_out)}</span>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            isCancelled ? 'bg-gray-500/20 text-gray-300' :
+                            isBlocked ? 'bg-slate-600/30 text-slate-300' :
+                            isPast ? 'bg-emerald-500/15 text-emerald-300' :
+                            r.status === 'checked_in' ? 'bg-rose-500/25 text-rose-200' :
+                            'bg-amber-400/15 text-amber-200'
+                          }`}>
+                            {isCancelled ? 'İptal' : isBlocked ? 'Blokaj' : isPast ? 'Çıkış Yaptı' : r.status === 'checked_in' ? '🔴 Odada' : isFuture ? 'Gelecek' : 'Giriş Bekliyor'}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-gray-300">
+                          <span>📅 {fmtDateTR(r.check_in)} → {fmtDateTR(r.check_out)}</span>
+                          <span>👥 {gCnt} Kişi</span>
                         </div>
                         <div className="text-white font-semibold">{gFull}</div>
                         <div className="flex justify-between items-center pt-1 border-t border-white/10">
-                          <span>Toplam: <strong>{currencySymbol(r.currency)}{r.guest_paid_total}</strong> • Kalan: <strong className="text-rose-300">{currencySymbol(r.currency)}{r.remaining_balance}</strong></span>
+                          <span>Toplam: <strong>{currencySymbol(r.currency)}{r.guest_paid_total}</strong> • Kalan: <strong className={Number(r.remaining_balance || 0) > 0 ? 'text-rose-300' : 'text-emerald-300'}>{currencySymbol(r.currency)}{r.remaining_balance}</strong></span>
                           <div className="flex gap-1">
-                            {Number(r.remaining_balance || 0) > 0 && <button type="button" onClick={() => collectReservationBalance(r)} className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-200 font-bold">Tahsil</button>}
-                            <button type="button" onClick={() => updateReservationStatus(r, r.status === 'checked_in' ? 'checked_out' : 'checked_in')} className="px-2 py-1 rounded bg-amber-400/20 text-amber-200 font-bold">{r.status === 'checked_in' ? 'Çıkış' : 'Giriş'}</button>
+                            {Number(r.remaining_balance || 0) > 0 && !isCancelled && !isBlocked && <button type="button" onClick={() => collectReservationBalance(r)} className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-200 font-bold">Tahsil</button>}
+                            {!isPast && !isCancelled && !isBlocked && (
+                              <button type="button" onClick={() => updateReservationStatus(r, r.status === 'checked_in' ? 'checked_out' : 'checked_in')} className="px-2 py-1 rounded bg-amber-400/20 text-amber-200 font-bold">{r.status === 'checked_in' ? 'Çıkış' : 'Giriş'}</button>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -2976,19 +2997,30 @@ export default function YonetimApp() {
                           </td>
                           <td className="py-2 pr-2 text-white font-semibold min-w-[170px]">
                             <div>{gFull}</div>
-                            <span className={`inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                              isCancelled ? 'bg-gray-500/20 text-gray-300' :
-                              isBlocked ? 'bg-slate-600/30 text-slate-300' :
-                              isPast ? 'bg-emerald-500/15 text-emerald-300' :
-                              r.status === 'checked_in' ? 'bg-rose-500/20 text-rose-200' :
-                              'bg-amber-400/15 text-amber-200'
-                            }`}>
-                              {isCancelled ? 'İptal' : isBlocked ? 'Blokaj' : isPast ? 'Çıkış Yaptı' : r.status === 'checked_in' ? 'Odada' : isFuture ? 'Gelecek' : 'Giriş Bekliyor'}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                              <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                isCancelled ? 'bg-gray-500/20 text-gray-300' :
+                                isBlocked ? 'bg-slate-600/30 text-slate-300' :
+                                isPast ? 'bg-emerald-500/15 text-emerald-300' :
+                                r.status === 'checked_in' ? 'bg-rose-500/20 text-rose-200' :
+                                'bg-amber-400/15 text-amber-200'
+                              }`}>
+                                {isCancelled ? 'İptal' : isBlocked ? 'Blokaj' : isPast ? 'Çıkış Yaptı' : r.status === 'checked_in' ? 'Odada' : isFuture ? 'Gelecek' : 'Giriş Bekliyor'}
+                              </span>
+                              <span className="text-[10px] text-emerald-300 font-semibold">
+                                👥 {Math.max(Number(r.guest_count || 0), rGuests.length || 0, 1)} Kişi
+                              </span>
+                            </div>
                           </td>
                           <td className="py-2 pr-2 whitespace-nowrap text-gray-200">{fmtDateTR(r.check_in)} → {fmtDateTR(r.check_out)}</td>
                           <td className="py-2 pr-2 uppercase">{getChannelLabel(r.channel)}</td>
-                          <td className="py-2 pr-2 whitespace-nowrap">{currencySymbol(r.currency)}{r.guest_paid_total} <span className={Number(r.remaining_balance || 0) > 0 ? 'text-rose-300 font-semibold' : 'text-emerald-400'}>(Kalan: {currencySymbol(r.currency)}{r.remaining_balance})</span></td>
+                          <td className="py-2 pr-2 whitespace-nowrap">
+                            {currencySymbol(r.currency)}{r.guest_paid_total}
+                            {Number(r.folio_extras_total || 0) > 0 && (
+                              <span className="ml-1 text-[10px] text-amber-300 font-semibold">+ ₺{r.folio_extras_total} Ekstra</span>
+                            )}{' '}
+                            <span className={Number(r.remaining_balance || 0) > 0 ? 'text-rose-300 font-semibold' : 'text-emerald-400'}>(Kalan: {currencySymbol(r.currency)}{r.remaining_balance})</span>
+                          </td>
                           <td className="py-2 whitespace-nowrap">
                             <div className="flex items-center gap-1">
                               {Number(r.remaining_balance || 0) > 0 && !isCancelled && !isBlocked && (
@@ -5865,19 +5897,61 @@ export default function YonetimApp() {
                     <form
                       onSubmit={async (e) => {
                         e.preventDefault();
-                        const payAmt = Number(roomPayForm.amount || activeRes.remaining_balance || 0);
+                        const cat = roomPayForm.category || 'konaklama';
+                        const isExtraCat = cat === 'bahce' || cat === 'oda_ekstra';
+                        const payCur = isExtraCat ? 'TRY' : (roomPayForm.currency || activeRes.currency || 'TRY');
+                        const defaultAmt = isExtraCat ? Number(activeRes.folio_extras_total || 0) : Number(activeRes.remaining_balance || 0);
+                        const payAmt = Number(roomPayForm.amount || defaultAmt || 0);
                         if (!payAmt || payAmt <= 0) return;
+
+                        const desc = `Oda ${rm?.room_number} ${cat === 'bahce' ? 'Arka Bahçe' : cat === 'oda_ekstra' ? 'Oda Ekstra' : 'Konaklama'} Tahsilat (${activeRes.reservation_code}) ${roomPayForm.note ? `- ${roomPayForm.note}` : ''}`.replace(/\s+/g, ' ').trim();
+
+                        if (isExtraCat) {
+                          // Ekstra / Arka Bahçe ödemeleri her zaman TL (₺) olarak folio_extras_total'dan düşer, konaklama dövizine (EUR/USD) karışmaz
+                          const nextExtras = Math.max(0, Number(activeRes.folio_extras_total || 0) - payAmt);
+                          const pRes = await portalExec('update_res_details', {
+                            reservation_id: activeRes.id,
+                            folio_extras_total: nextExtras,
+                          });
+                          if (pRes?.error) { setStatusMsg(`Tahsilat hatası: ${pRes.error.message}`); return; }
+                          if (!pRes) {
+                            await supabase.from('reservations').update({ folio_extras_total: nextExtras }).eq('id', activeRes.id);
+                          }
+                          const ledPayload = {
+                            entry_date: todayStr,
+                            entry_type: 'gelir',
+                            category: cat,
+                            payment_method: `${roomPayForm.method} [TRY]`,
+                            amount: payAmt,
+                            description: desc,
+                          };
+                          const pLed = await portalExec('add_ledger', ledPayload);
+                          if (!pLed) {
+                            await supabase.from('finance_ledger').insert(ledPayload);
+                            await recordStaffAction('EKSTRA_TAHSILAT', activeRes.reservation_code, `₺${payAmt} (${roomPayForm.method})`);
+                          }
+                          setRoomPayForm({ amount: '', currency: activeRes.currency || 'TRY', method: 'Nakit', category: 'konaklama', note: '' });
+                          setStatusMsg(`Oda ${rm?.room_number} için ₺${payAmt} ${cat === 'bahce' ? 'Arka Bahçe' : 'Ekstra'} tahsilatı TL kasasına işlendi.`);
+                          loadAll();
+                          return;
+                        }
+
+                        // Konaklama tahsilatı: oda dövizi EUR/USD iken ₺ TRY girilirse kurdan çevir
+                        const resCur = activeRes.currency || 'TRY';
+                        const fxDiv = resCur === 'EUR' ? Number(fxRates?.EUR || 38.5) : resCur === 'USD' ? Number(fxRates?.USD || 35.5) : 1;
+                        const creditedAmt = payCur === resCur ? payAmt : (payCur === 'TRY' && fxDiv > 1 ? Number((payAmt / fxDiv).toFixed(2)) : payAmt);
+
                         const pRes = await portalExec('collect_payment', {
                           reservation_id: activeRes.id,
-                          amount: payAmt,
-                          category: roomPayForm.category || 'konaklama',
-                          payment_method: `${roomPayForm.method} [${roomPayForm.currency}]`,
-                          description: `Oda ${rm?.room_number} ${roomPayForm.category === 'bahce' ? 'Bahçe' : roomPayForm.category === 'oda_ekstra' ? 'Ekstra' : ''} Tahsilat (${activeRes.reservation_code}) ${roomPayForm.note ? `- ${roomPayForm.note}` : ''}`.replace(/\s+/g, ' ').trim(),
+                          amount: creditedAmt,
+                          category: cat,
+                          payment_method: `${roomPayForm.method} [${payCur}]`,
+                          description: `${desc}${payCur !== resCur ? ` (₺${payAmt} ≈ ${currencySymbol(resCur)}${creditedAmt})` : ''}`,
                         });
                         if (pRes) {
                           if (pRes.error) { setStatusMsg(`Tahsilat hatası: ${pRes.error.message}`); return; }
                         } else {
-                          const newPaid = Number(activeRes.paid_amount || 0) + payAmt;
+                          const newPaid = Number(activeRes.paid_amount || 0) + creditedAmt;
                           const isPaidFull = newPaid >= Number(activeRes.guest_paid_total || 0);
                           await supabase.from('reservations').update({
                             paid_amount: newPaid,
@@ -5886,23 +5960,23 @@ export default function YonetimApp() {
                           await supabase.from('finance_ledger').insert({
                             entry_date: todayStr,
                             entry_type: 'gelir',
-                            category: roomPayForm.category || 'konaklama',
-                            payment_method: `${roomPayForm.method} [${roomPayForm.currency}]`,
+                            category: cat,
+                            payment_method: `${roomPayForm.method} [${payCur}]`,
                             amount: payAmt,
-                            description: `Oda ${rm?.room_number} ${roomPayForm.category === 'bahce' ? 'Bahçe' : roomPayForm.category === 'oda_ekstra' ? 'Ekstra' : ''} Tahsilat (${activeRes.reservation_code}) ${roomPayForm.note ? `- ${roomPayForm.note}` : ''}`.replace(/\s+/g, ' ').trim(),
+                            description: desc,
                           });
-                          await recordStaffAction('ODA_TAHSILAT', activeRes.reservation_code, `${currencySymbol(roomPayForm.currency)}${payAmt} (${roomPayForm.method})`);
+                          await recordStaffAction('ODA_TAHSILAT', activeRes.reservation_code, `${currencySymbol(payCur)}${payAmt} (${roomPayForm.method})`);
                         }
                         setLastCollectedUndo({
                           resId: activeRes.id,
                           prevPaid: Number(activeRes.paid_amount || 0),
-                          addedAmt: payAmt,
+                          addedAmt: creditedAmt,
                           code: activeRes.reservation_code,
-                          cur: roomPayForm.currency,
+                          cur: resCur,
                           roomNum: rm?.room_number,
                         });
-                        setRoomPayForm({ amount: '', currency: activeRes.currency || 'TRY', method: 'Nakit', note: '' });
-                        setStatusMsg(`Oda ${rm?.room_number} için ${currencySymbol(roomPayForm.currency)}${payAmt} tahsilat işlendi.`);
+                        setRoomPayForm({ amount: '', currency: activeRes.currency || 'TRY', method: 'Nakit', category: 'konaklama', note: '' });
+                        setStatusMsg(`Oda ${rm?.room_number} için ${currencySymbol(payCur)}${payAmt} tahsilat işlendi.`);
                         loadAll();
                       }}
                       className="min-w-0 rounded-2xl bg-white/[0.06] border border-emerald-400/25 p-3 sm:p-3.5 space-y-2"
@@ -5912,17 +5986,37 @@ export default function YonetimApp() {
                         <input
                           type="number"
                           step="0.01"
-                          placeholder={`Tutar (${activeRes.remaining_balance || 0})`}
+                          placeholder={
+                            roomPayForm.category === 'bahce' || roomPayForm.category === 'oda_ekstra'
+                              ? `Ekstra (₺${activeRes.folio_extras_total || 0})`
+                              : `Tutar (${activeRes.remaining_balance || 0})`
+                          }
                           value={roomPayForm.amount}
                           onChange={(e) => setRoomPayForm({ ...roomPayForm, amount: e.target.value })}
                           className="w-full min-w-0 rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white"
                         />
-                        <select value={roomPayForm.category || 'konaklama'} onChange={(e) => setRoomPayForm({ ...roomPayForm, category: e.target.value })} className="w-full min-w-0 rounded-lg bg-[#101c36] border border-sky-400/30 px-2 py-1.5 text-sky-200 font-semibold">
+                        <select
+                          value={roomPayForm.category || 'konaklama'}
+                          onChange={(e) => {
+                            const nextCat = e.target.value;
+                            setRoomPayForm({
+                              ...roomPayForm,
+                              category: nextCat,
+                              currency: nextCat === 'bahce' || nextCat === 'oda_ekstra' ? 'TRY' : (activeRes.currency || roomPayForm.currency || 'TRY'),
+                            });
+                          }}
+                          className="w-full min-w-0 rounded-lg bg-[#101c36] border border-sky-400/30 px-2 py-1.5 text-sky-200 font-semibold"
+                        >
                           <option value="konaklama">🏨 Otel Tahsilat</option>
-                          <option value="oda_ekstra">➕ Odaya Ekstra</option>
-                          <option value="bahce">🌿 Arka Bahçe</option>
+                          <option value="oda_ekstra">➕ Odaya Ekstra (₺)</option>
+                          <option value="bahce">🌿 Arka Bahçe (₺)</option>
                         </select>
-                        <select value={roomPayForm.currency} onChange={(e) => setRoomPayForm({ ...roomPayForm, currency: e.target.value })} className="w-full min-w-0 rounded-lg bg-[#101c36] border border-white/15 px-2 py-1.5 text-amber-300 font-bold">
+                        <select
+                          value={roomPayForm.category === 'bahce' || roomPayForm.category === 'oda_ekstra' ? 'TRY' : roomPayForm.currency}
+                          disabled={roomPayForm.category === 'bahce' || roomPayForm.category === 'oda_ekstra'}
+                          onChange={(e) => setRoomPayForm({ ...roomPayForm, currency: e.target.value })}
+                          className="w-full min-w-0 rounded-lg bg-[#101c36] border border-white/15 px-2 py-1.5 text-amber-300 font-bold disabled:opacity-70"
+                        >
                           <option value="TRY">₺ TRY</option><option value="EUR">€ EUR</option><option value="USD">$ USD</option>
                         </select>
                         <select value={roomPayForm.method} onChange={(e) => setRoomPayForm({ ...roomPayForm, method: e.target.value })} className="w-full min-w-0 rounded-lg bg-[#101c36] border border-white/15 px-2 py-1.5 text-white">
@@ -6283,6 +6377,11 @@ export default function YonetimApp() {
                                       } else {
                                         await supabase.from('reservation_guests').delete().eq('id', g.id);
                                       }
+                                      const remCnt = Math.max(1, (activeRes.reservation_guests?.length || guests.filter((gx) => gx.reservation_id === activeRes.id).length) - 1);
+                                      const syncRes = await portalExec('update_res_details', { reservation_id: activeRes.id, guest_count: remCnt });
+                                      if (!syncRes) {
+                                        await supabase.from('reservations').update({ guest_count: remCnt }).eq('id', activeRes.id);
+                                      }
                                       setStatusMsg(`${g.full_name} odadan çıkarıldı.`);
                                       loadAll();
                                     }}
@@ -6327,6 +6426,13 @@ export default function YonetimApp() {
                         } else {
                           await supabase.from('reservation_guests').insert(guestPayload);
                           await recordStaffAction('KBS_KISI_EKLE', activeRes.reservation_code, `${fullName} (${extraGuest.id_number || 'Kimliksiz'})`);
+                        }
+                        const nextCnt = Math.max(1, (activeRes.reservation_guests?.length || guests.filter((gx) => gx.reservation_id === activeRes.id).length) + 1);
+                        if (nextCnt > Number(activeRes.guest_count || 0)) {
+                          const syncRes = await portalExec('update_res_details', { reservation_id: activeRes.id, guest_count: nextCnt });
+                          if (!syncRes) {
+                            await supabase.from('reservations').update({ guest_count: nextCnt }).eq('id', activeRes.id);
+                          }
                         }
                         setExtraGuest({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', vehicle_plate: '', gender: 'kadin', age: '', birth_date: '', nationality: 'TÜRKİYE', phone: '', id_document_path: '' });
                         setStatusMsg('Misafir KBS bilgileriyle odaya eklendi.');
@@ -7066,12 +7172,24 @@ export default function YonetimApp() {
                     </div>
                   )}
                   {(() => {
-                    const mPaidTry = monthRes.filter((r) => r.currency !== 'EUR' && r.currency !== 'USD').reduce((s, r) => s + Number(r.paid_amount || 0), 0) + standaloneMonthLedgerIn.filter((l) => parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
-                    const mRemTry = monthRes.filter((r) => r.currency !== 'EUR' && r.currency !== 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
-                    const mPaidEur = monthRes.filter((r) => r.currency === 'EUR').reduce((s, r) => s + Number(r.paid_amount || 0), 0) + standaloneMonthLedgerIn.filter((l) => parseLedgerCurrency(l) === 'EUR').reduce((s, l) => s + Number(l.amount || 0), 0);
-                    const mRemEur = monthRes.filter((r) => r.currency === 'EUR').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
-                    const paidCnt = monthRes.filter((r) => Number(r.remaining_balance || 0) <= 0 && Number(r.guest_paid_total || 0) > 0).length + standaloneMonthLedgerIn.length;
-                    const remCnt = monthRes.filter((r) => Number(r.remaining_balance || 0) > 0).length;
+                    const effPaid = (r) => {
+                      const ch = String(r.channel || '').toLowerCase();
+                      const tot = Number(r.guest_paid_total || 0);
+                      if (ch === 'airbnb') return (r.status === 'checked_in' || r.status === 'checked_out') ? tot : 0;
+                      return Number(r.paid_amount || 0);
+                    };
+                    const effRem = (r) => {
+                      const ch = String(r.channel || '').toLowerCase();
+                      const tot = Number(r.guest_paid_total || 0);
+                      if (ch === 'airbnb') return (r.status === 'checked_in' || r.status === 'checked_out') ? 0 : tot;
+                      return Number(r.remaining_balance || 0);
+                    };
+                    const mPaidTry = monthRes.filter((r) => r.currency !== 'EUR' && r.currency !== 'USD').reduce((s, r) => s + effPaid(r), 0) + standaloneMonthLedgerIn.filter((l) => parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
+                    const mRemTry = monthRes.filter((r) => r.currency !== 'EUR' && r.currency !== 'USD').reduce((s, r) => s + effRem(r), 0);
+                    const mPaidEur = monthRes.filter((r) => r.currency === 'EUR').reduce((s, r) => s + effPaid(r), 0) + standaloneMonthLedgerIn.filter((l) => parseLedgerCurrency(l) === 'EUR').reduce((s, l) => s + Number(l.amount || 0), 0);
+                    const mRemEur = monthRes.filter((r) => r.currency === 'EUR').reduce((s, r) => s + effRem(r), 0);
+                    const paidCnt = monthRes.filter((r) => effRem(r) <= 0 && Number(r.guest_paid_total || 0) > 0).length + standaloneMonthLedgerIn.length;
+                    const remCnt = monthRes.filter((r) => effRem(r) > 0).length;
                     return (
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div className="flex flex-wrap gap-2">
@@ -7158,11 +7276,13 @@ export default function YonetimApp() {
                           );
                         })}
                         {monthRes.filter((r) => {
-                          const rem = Number(r.remaining_balance || 0);
+                          const ch = String(r.channel || '').toLowerCase();
                           const tot = Number(r.guest_paid_total || 0);
+                          const isAbnb = ch === 'airbnb';
+                          const abnbCollected = isAbnb && (r.status === 'checked_in' || r.status === 'checked_out');
+                          const rem = isAbnb ? (abnbCollected ? 0 : tot) : Number(r.remaining_balance || 0);
                           if (monthlyPayFilter === 'paid' && !(rem <= 0 && tot > 0)) return false;
                           if (monthlyPayFilter === 'unpaid' && !(rem > 0)) return false;
-                          const ch = String(r.channel || '').toLowerCase();
                           const pc = String(r.payment_collector || '').toLowerCase();
                           if (monthlyChannelFilter === 'airbnb' && ch !== 'airbnb') return false;
                           if (monthlyChannelFilter === 'expedia' && ch !== 'expedia' && ch !== 'hotels_com') return false;
@@ -7182,8 +7302,10 @@ export default function YonetimApp() {
                           const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
                           const symR = currencySymbol(r.currency);
                           const tot = Number(r.guest_paid_total || 0);
-                          const paid = Number(r.paid_amount || 0);
-                          const rem = Number(r.remaining_balance || 0);
+                          const isAbnb = String(r.channel || '').toLowerCase() === 'airbnb';
+                          const abnbCollected = isAbnb && (r.status === 'checked_in' || r.status === 'checked_out');
+                          const paid = isAbnb ? (abnbCollected ? tot : 0) : Number(r.paid_amount || 0);
+                          const rem = isAbnb ? (abnbCollected ? 0 : tot) : Number(r.remaining_balance || 0);
                           return (
                             <tr key={r.id} className="hover:bg-white/[0.03]">
                               <td className="py-2 px-3 font-bold text-white whitespace-nowrap">
@@ -7198,8 +7320,14 @@ export default function YonetimApp() {
                               <td className="py-2 px-3 whitespace-nowrap">
                                 {tot <= 0 ? (
                                   <span className="px-2 py-0.5 rounded-full bg-white/10 text-gray-300 text-[10px]">⚪ 0₺</span>
+                                ) : isAbnb && !abnbCollected ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/35 text-amber-200 font-bold text-[10px]">
+                                    ⏳ Check-in Sonrası Alınacak
+                                  </span>
                                 ) : rem <= 0 ? (
-                                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 font-bold text-[10px]">✅ Ödemesi Alındı</span>
+                                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 font-bold text-[10px]">
+                                    {isAbnb ? '✅ Ödemesi Alındı (Airbnb)' : '✅ Ödemesi Alındı'}
+                                  </span>
                                 ) : paid > 0 ? (
                                   <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/35 text-amber-200 font-bold text-[10px]">
                                     💳 Alınan: {symR}{paid.toLocaleString('tr-TR')} • Alınacak: {symR}{rem.toLocaleString('tr-TR')}
@@ -7220,7 +7348,23 @@ export default function YonetimApp() {
                 </div>
               )}
 
-              {activeKpiModal === 'remaining' && (
+              {activeKpiModal === 'remaining' && (() => {
+                const airbnbPendingRows = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.status !== 'checked_in' && r.status !== 'checked_out' && String(r.channel || '').toLowerCase() === 'airbnb' && Number(r.guest_paid_total || 0) > 0);
+                const baseRemRows = remainingCategory === 'airbnb' ? airbnbPendingRows : remainingRows;
+                const filteredRemRows = baseRemRows.filter((r) => {
+                  const ch = String(r.channel || '').toLowerCase();
+                  if (remainingCategory === 'due_now' && !(r.check_in <= todayStr)) return false;
+                  if (remainingCategory === 'future' && !(r.check_in > todayStr)) return false;
+                  if (remainingCategory === 'direct' && !['direct', 'walk_in', 'phone', 'whatsapp'].includes(ch)) return false;
+                  if (remainingSearch.trim()) {
+                    const q = remainingSearch.toLowerCase();
+                    const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                    const hay = [r.reservation_code, r.rooms?.name, `oda ${r.rooms?.room_number || r.room_id}`, r.notes, r.raw_excel_text, ...rGuests.map((g) => g.full_name)].filter(Boolean).join(' ').toLowerCase();
+                    if (!hay.includes(q)) return false;
+                  }
+                  return true;
+                });
+                return (
                 <>
                 {lastCollectedUndo && (
                   <div className="rounded-xl bg-amber-400/15 border border-amber-400/40 p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -7230,16 +7374,82 @@ export default function YonetimApp() {
                     </button>
                   </div>
                 )}
-                {remainingRows.length === 0 ? (
-                  <div className="rounded-xl bg-emerald-500/15 p-4 text-emerald-200">Tüm aktif rezervasyonların ödemesi tamamlanmış!</div>
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      value={remainingSearch}
+                      onChange={(e) => setRemainingSearch(e.target.value)}
+                      placeholder="🔍 Misafir, Oda, Not veya Kod ara..."
+                      className="flex-1 min-w-[200px] rounded-xl bg-white/[0.07] border border-white/15 px-3 py-1.5 text-xs text-white"
+                    />
+                    {remainingSearch && (
+                      <button type="button" onClick={() => setRemainingSearch('')} className="px-2.5 py-1.5 rounded-xl bg-white/10 text-gray-200 text-[11px] font-bold">
+                        Temizle ✕
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 text-[11px]">
+                    {[
+                      { id: 'all', label: `📊 Tümü (${remainingRows.length})` },
+                      { id: 'due_now', label: `🏨 Bugün / İçeride (${remainingRows.filter((r) => r.check_in <= todayStr).length})` },
+                      { id: 'future', label: `📅 İleri Tarih (${remainingRows.filter((r) => r.check_in > todayStr).length})` },
+                      { id: 'direct', label: `💵 Otel / Direkt (${remainingRows.filter((r) => ['direct', 'walk_in', 'phone', 'whatsapp'].includes(String(r.channel || '').toLowerCase())).length})` },
+                      { id: 'airbnb', label: `🏠 Airbnb Bekleyen (${airbnbPendingRows.length})` },
+                    ].map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setRemainingCategory(cat.id)}
+                        className={`px-2.5 py-1 rounded-full font-bold transition ${remainingCategory === cat.id ? 'bg-amber-400 text-slate-950 shadow' : 'bg-white/[0.06] border border-white/15 text-gray-300 hover:bg-white/[0.12]'}`}
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {filteredRemRows.length === 0 ? (
+                  <div className="rounded-xl bg-emerald-500/15 p-4 text-emerald-200">Seçili kategoride kalan tahsilat kaydı bulunamadı.</div>
                 ) : (
-                  <div className="overflow-x-auto max-h-[380px] overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.06]">
+                  <>
+                  {/* Mobil Kart Görünümü */}
+                  <div className="md:hidden space-y-2 max-h-[380px] overflow-y-auto text-xs">
+                    {filteredRemRows.map((r) => {
+                      const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                      const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
+                      const isAbnb = String(r.channel || '').toLowerCase() === 'airbnb';
+                      return (
+                        <div key={`rem-mob-${r.id}`} className="rounded-2xl bg-white/[0.06] border border-white/10 p-3 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-amber-300">Oda {r.rooms?.room_number || r.room_id} • {getChannelLabel(r.channel)}</span>
+                            <span className="text-[11px] text-gray-300">{fmtDateTR(r.check_in)} → {fmtDateTR(r.check_out)}</span>
+                          </div>
+                          <div className="text-white font-semibold">{gFull}</div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-white/10">
+                            <span>
+                              Toplam: <strong>{currencySymbol(r.currency)}{r.guest_paid_total}</strong> • Kalan:{' '}
+                              <strong className={isAbnb ? 'text-amber-300' : 'text-rose-300'}>
+                                {isAbnb ? `${currencySymbol(r.currency)}${r.guest_paid_total} (Check-in)` : `${currencySymbol(r.currency)}${r.remaining_balance}`}
+                              </strong>
+                            </span>
+                            <div className="flex gap-1.5">
+                              {!isAbnb && (
+                                <button type="button" onClick={() => collectReservationBalance(r)} className="px-2.5 py-1 rounded-lg bg-emerald-500 text-black font-bold">✅ Tahsil</button>
+                              )}
+                              <button type="button" onClick={() => { setActiveKpiModal(null); setFocusedResId(r.id); setSelectedRoomModal(r.room_id); }} className="px-2.5 py-1 rounded-lg bg-sky-500/20 border border-sky-400/35 text-sky-200 font-semibold">✏️ Detay</button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {/* Masaüstü Tablo */}
+                  <div className="hidden md:block overflow-x-auto max-h-[380px] overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.06]">
                     <table className="w-full text-left text-xs">
                       <thead className="text-gray-400 border-b border-white/10 sticky top-0 bg-[#152547]">
                         <tr><th className="py-2.5 px-3">Oda</th><th className="py-2.5 px-3">Tarih</th><th className="py-2.5 px-3">Misafir / Not</th><th className="py-2.5 px-3">Toplam</th><th className="py-2.5 px-3">Alınan</th><th className="py-2.5 px-3">Kalan</th><th className="py-2.5 px-3 text-right">İşlem</th></tr>
                       </thead>
                       <tbody className="divide-y divide-white/5">
-                        {remainingRows.map((r) => {
+                        {filteredRemRows.map((r) => {
                           const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
                           const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
                           return (
@@ -7330,9 +7540,11 @@ export default function YonetimApp() {
                       </tbody>
                     </table>
                   </div>
+                  </>
                 )}
                 </>
-              )}
+                );
+              })()}
             </div>
           </div>
         );
