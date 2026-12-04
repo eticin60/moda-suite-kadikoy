@@ -200,6 +200,7 @@ export default function YonetimApp() {
   const [editingGuestId, setEditingGuestId] = useState(null);
   const [editGuestDraft, setEditGuestDraft] = useState({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', nationality: 'TÜRKİYE', vehicle_plate: '', phone: '', gender: 'kadin', age: '' });
   const [activeKpiModal, setActiveKpiModal] = useState(null);
+  const [lastCollectedUndo, setLastCollectedUndo] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
   const [focusedResId, setFocusedResId] = useState(null);
   const roomModalBodyRef = useRef(null);
@@ -826,7 +827,42 @@ export default function YonetimApp() {
       });
       await recordStaffAction('TAHSILAT', resRow.reservation_code, `${sym}${due} tahsil edildi`);
     }
+    setLastCollectedUndo({
+      resId: resRow.id,
+      prevPaid: Number(resRow.paid_amount || 0),
+      addedAmt: due,
+      code: resRow.reservation_code,
+      cur,
+      roomNum: resRow.rooms?.room_number || resRow.room_id,
+    });
     setStatusMsg(`${sym}${due} tahsil edildi ve Kasa Defteri'ne (${cur}) işlendi.`);
+    await loadAll();
+  };
+
+  const undoLastCollection = async () => {
+    if (!lastCollectedUndo) return;
+    const u = lastCollectedUndo;
+    const pRes = await portalExec('update_res_details', {
+      reservation_id: u.resId,
+      paid_amount: u.prevPaid,
+    });
+    if (!pRes) {
+      await supabase.from('reservations').update({
+        paid_amount: u.prevPaid,
+        payment_status: u.prevPaid > 0 ? 'partial' : 'unpaid',
+      }).eq('id', u.resId);
+    }
+    const matchingLedger = ledger.find(
+      (l) => l.entry_type === 'gelir' && Number(l.amount) === Number(u.addedAmt) && String(l.description || '').includes(u.code)
+    );
+    if (matchingLedger) {
+      const lRes = await portalExec('ledger_delete', { id: matchingLedger.id });
+      if (!lRes) {
+        await supabase.from('finance_ledger').delete().eq('id', matchingLedger.id);
+      }
+    }
+    setLastCollectedUndo(null);
+    setStatusMsg(`↩️ Oda ${u.roomNum} (${currencySymbol(u.cur)}${u.addedAmt}) tahsilatı geri alındı — günlük ciro ve kalan bakiye eski hâline döndü.`);
     await loadAll();
   };
 
@@ -1362,8 +1398,17 @@ export default function YonetimApp() {
 
       <main className="relative z-10 w-full px-3 sm:px-6 pt-6 space-y-6">
         {statusMsg && (
-          <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-3.5 text-xs text-emerald-200 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0" /> {statusMsg}
+          <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-3.5 text-xs text-emerald-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 shrink-0" /> {statusMsg}</div>
+            {lastCollectedUndo && (
+              <button
+                type="button"
+                onClick={undoLastCollection}
+                className="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11px] shadow"
+              >
+                ↩️ Son Tahsilatı Geri Al ({currencySymbol(lastCollectedUndo.cur)}{lastCollectedUndo.addedAmt})
+              </button>
+            )}
           </div>
         )}
 
@@ -5170,6 +5215,14 @@ export default function YonetimApp() {
                           });
                           await recordStaffAction('ODA_TAHSILAT', activeRes.reservation_code, `${currencySymbol(roomPayForm.currency)}${payAmt} (${roomPayForm.method})`);
                         }
+                        setLastCollectedUndo({
+                          resId: activeRes.id,
+                          prevPaid: Number(activeRes.paid_amount || 0),
+                          addedAmt: payAmt,
+                          code: activeRes.reservation_code,
+                          cur: roomPayForm.currency,
+                          roomNum: rm?.room_number,
+                        });
                         setRoomPayForm({ amount: '', currency: activeRes.currency || 'TRY', method: 'Nakit', note: '' });
                         setStatusMsg(`Oda ${rm?.room_number} için ${currencySymbol(roomPayForm.currency)}${payAmt} tahsilat işlendi.`);
                         loadAll();
@@ -6258,7 +6311,16 @@ export default function YonetimApp() {
               )}
 
               {activeKpiModal === 'remaining' && (
-                remainingRows.length === 0 ? (
+                <>
+                {lastCollectedUndo && (
+                  <div className="rounded-xl bg-amber-400/15 border border-amber-400/40 p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-amber-200 font-semibold">Son tahsilat: Oda {lastCollectedUndo.roomNum} — {currencySymbol(lastCollectedUndo.cur)}{lastCollectedUndo.addedAmt}</span>
+                    <button type="button" onClick={undoLastCollection} className="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold">
+                      ↩️ Yanlışlıkla Bastım, Geri Al
+                    </button>
+                  </div>
+                )}
+                {remainingRows.length === 0 ? (
                   <div className="rounded-xl bg-emerald-500/15 p-4 text-emerald-200">Tüm aktif rezervasyonların ödemesi tamamlanmış!</div>
                 ) : (
                   <div className="overflow-x-auto max-h-[380px] overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.06]">
@@ -6355,7 +6417,8 @@ export default function YonetimApp() {
                       </tbody>
                     </table>
                   </div>
-                )
+                )}
+                </>
               )}
             </div>
           </div>
