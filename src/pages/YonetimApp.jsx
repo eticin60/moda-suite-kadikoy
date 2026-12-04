@@ -2296,7 +2296,6 @@ export default function YonetimApp() {
                     const fullRoomObj = rooms.find((rm) => rm.id === (parentRes?.room_id || g.reservations?.room_id));
                     const rNum = fullRoomObj?.room_number || g.reservations?.rooms?.room_number || g.reservations?.room_id;
                     const rName = fullRoomObj?.name || `Oda ${rNum || '—'}`;
-                    const rLogo = getRoomLogo(rNum);
                     const { face } = parseGuestImages(g.id_document_path);
                     return (
                     <tr key={g.id} className="hover:bg-white/[0.02]">
@@ -2323,11 +2322,11 @@ export default function YonetimApp() {
                       <td className="py-2 pr-2 text-gray-300">{g.birth_date || (g.age ? `${g.age} yaş` : '—')} • {g.gender}</td>
                       <td className="py-2 pr-2 text-gray-300">{g.phone || '—'} {g.vehicle_plate ? `• 🚗 ${g.vehicle_plate}` : ''}</td>
                       <td className="py-2 pr-2">
-                        <div className="flex items-center gap-1.5">
-                          <span className="w-6 h-6 rounded-md bg-black/50 border border-amber-400/30 flex items-center justify-center text-xs shrink-0">{rLogo.icon}</span>
+                        <div className="flex items-center gap-2">
+                          {renderRoomThumb(rNum, 'w-7 h-7')}
                           <div className="min-w-0">
                             <div className="text-amber-300 font-semibold truncate max-w-[180px]" title={rName}>{rName}</div>
-                            <div className="text-[10px] text-gray-400">{g.reservations?.check_in} → {g.reservations?.check_out || parentRes?.check_out || ''}</div>
+                            <div className="text-[10px] text-gray-400">{fmtDateTR(g.reservations?.check_in)} → {fmtDateTR(g.reservations?.check_out || parentRes?.check_out || '')}</div>
                           </div>
                         </div>
                       </td>
@@ -2827,7 +2826,6 @@ export default function YonetimApp() {
                     const fullRoomObj = rooms.find((rm) => rm.id === r.room_id);
                     const rNum = fullRoomObj?.room_number || r.rooms?.room_number || r.room_id;
                     const rName = fullRoomObj?.name || r.rooms?.name || `Oda ${rNum}`;
-                    const rLogo = getRoomLogo(rNum);
                     const period = classifyPeriod(r);
                     const nights = Math.max(1, Math.round((new Date(`${r.check_out}T12:00:00`) - new Date(`${r.check_in}T12:00:00`)) / 86400000));
                     const { face } = parseGuestImages(primary?.id_document_path);
@@ -2863,12 +2861,10 @@ export default function YonetimApp() {
                         {/* Kart Üst Şerit: Oda & Durum */}
                         <div className="space-y-3">
                           <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className="w-8 h-8 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center text-base shrink-0">
-                                {rLogo.icon}
-                              </span>
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {renderRoomThumb(rNum, 'w-10 h-10')}
                               <div className="min-w-0">
-                                <div className="text-xs font-bold text-amber-200 truncate">Oda {rNum} • {rName}</div>
+                                <div className="text-xs font-bold text-amber-200 truncate">{String(rName).startsWith('Oda ') ? rName : `Oda ${rNum} • ${rName}`}</div>
                                 <div className="text-[11px] text-gray-400 flex items-center gap-1.5">
                                   <span>{getChannelLabel(r.channel)}</span>
                                   <span>•</span>
@@ -3918,9 +3914,12 @@ export default function YonetimApp() {
                       {rm?.housekeeping_status === 'clean' ? '✨ Temiz' : rm?.housekeeping_status === 'dirty' ? '🧹 Temizlik Bekliyor' : '🔧 Bakımda'}
                     </span>
                   </div>
-                  <h3 className="font-serif text-xl sm:text-2xl font-bold text-white mt-0.5">
-                    {rm?.name || `Oda ${selectedRoomModal}`} <span className="text-sm font-sans font-normal text-gray-400">• {rm?.capacity || 2} Kişilik • ₺{Number(rm?.weekday_price || 0).toLocaleString('tr-TR')}/gece</span>
-                  </h3>
+                  <div className="flex items-center gap-3 mt-1">
+                    {renderRoomThumb(rm?.room_number || selectedRoomModal, 'w-12 h-12')}
+                    <h3 className="font-serif text-xl sm:text-2xl font-bold text-white">
+                      {rm?.name || `Oda ${selectedRoomModal}`} <span className="text-sm font-sans font-normal text-gray-400">• {rm?.capacity || 2} Kişilik • ₺{Number(rm?.weekday_price || 0).toLocaleString('tr-TR')}/gece</span>
+                    </h3>
+                  </div>
                   <div className="flex flex-wrap items-center gap-1.5 mt-2">
                     <button type="button" onClick={() => updateHkStatus(rm.id, 'clean')} className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 font-semibold">✨ Temiz</button>
                     <button type="button" onClick={() => updateHkStatus(rm.id, 'dirty')} className="px-2.5 py-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 font-semibold">🧹 Kirli</button>
