@@ -1466,7 +1466,17 @@ export default function YonetimApp() {
                       )}
 
                       <div className="text-[11px] text-amber-300 pt-2.5 border-t border-white/10 flex justify-between items-center">
-                        <span>{rm.housekeeping_status === 'clean' ? '✨ Temiz & Hazır' : rm.housekeeping_status === 'dirty' ? '🧹 Temizlik Bekliyor' : '🔧 Bakımda'}</span>
+                        <span>
+                          {activeRes
+                            ? activeRes.status === 'blocked'
+                              ? '🔒 Satışa Kapalı (Blokaj)'
+                              : '🛏️ Konaklamada (Dolu)'
+                            : rm.housekeeping_status === 'clean'
+                            ? '✨ Temiz & Hazır'
+                            : rm.housekeeping_status === 'dirty'
+                            ? '🧹 Temizlik Bekliyor'
+                            : '🔧 Bakımda'}
+                        </span>
                         <span className="underline font-semibold">Detay &amp; Kimlik Box →</span>
                       </div>
                     </button>
