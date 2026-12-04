@@ -1694,6 +1694,18 @@ export default function YonetimApp() {
                     >
                       ▶
                     </button>
+                    <input
+                      type="date"
+                      title="Nokta Atışı Tarihe Git"
+                      value={ganttDays[0] || todayStr}
+                      onChange={(e) => {
+                        if (!e.target.value) return;
+                        const diff = Math.round((new Date(`${e.target.value}T12:00:00`) - new Date(`${todayStr}T12:00:00`)) / 86400000);
+                        setGanttMode('span');
+                        setGanttOffset(diff);
+                      }}
+                      className="rounded-lg bg-black/60 border border-emerald-400/40 px-2 py-0.5 text-emerald-200 font-semibold"
+                    />
                     {[1, 7, 14, 30].map((sp) => (
                       <button
                         key={sp}
@@ -1858,8 +1870,15 @@ export default function YonetimApp() {
                           const stayHits = reservations.filter((r) => r.room_id === rm.id && r.status !== 'cancelled' && !(r.status === 'checked_out' && d >= todayStr) && r.check_in <= d && r.check_out > d);
                           const stayHit = stayHits[0];
                           const checkoutHit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_out === d);
+                          const nextUpcoming = isSingleDay
+                            ? reservations
+                                .filter((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in >= (stayHit ? stayHit.check_out : d) && r.id !== stayHit?.id)
+                                .sort((a, b) => a.check_in.localeCompare(b.check_in))[0]
+                            : null;
                           let label = '🟢 Boş';
-                          let subLine = isSingleDay ? `Müsait • ₺${Number(rm.weekday_price || 0).toLocaleString('tr-TR')}/gece (Tıkla & Rezerve Et)` : '';
+                          let subLine = isSingleDay
+                            ? `Müsait • ₺${Number(rm.weekday_price || 0).toLocaleString('tr-TR')}/gece${nextUpcoming ? ` • ⏭️ ${nextUpcoming.check_in}'e kadar boş (${getResMini(nextUpcoming).who.split(' ')[0]})` : ' • Önü Açık'}`
+                            : '';
                           let tooltip = `${rm.name || `Oda ${rm.room_number}`} — ${d} Müsait (Tıkla & Rezerve Et)`;
                           let pillClass = 'bg-emerald-500/12 border border-emerald-400/30 text-emerald-300 font-semibold';
                           if (stayHits.length > 1) {
@@ -1874,6 +1893,9 @@ export default function YonetimApp() {
                             const hasFlag = /çakış|yerleştirildi|oda değiş/i.test(stayHit.notes || '');
                             const inT = stayHit.check_in_time || m.timeStr || '13:00';
                             const outT = stayHit.check_out_time || '11:00';
+                            const totalN = Math.max(1, Math.round((new Date(`${stayHit.check_out}T12:00:00`) - new Date(`${stayHit.check_in}T12:00:00`)) / 86400000));
+                            const remN = Math.max(1, Math.round((new Date(`${stayHit.check_out}T12:00:00`) - new Date(`${d}T12:00:00`)) / 86400000));
+                            const nextInfo = nextUpcoming ? ` | ⏭️ Sonraki: ${getResMini(nextUpcoming).who.split(' ')[0]} (${nextUpcoming.check_in})` : '';
                             const outInfo = checkoutHit ? ` (← ${getResMini(checkoutHit).who.split(' ')[0]} ${checkoutHit.check_out_time || '11:00'} Çıkış)` : '';
                             tooltip = `${m.who} (${stayHit.guest_count || 1} kişi) | 📥 ${stayHit.check_in} ${inT} → 📤 ${stayHit.check_out} ${outT} | ${m.ch}${outInfo}${m.raw ? ` | ${m.raw}` : ''}`;
                             if (stayHit.status === 'blocked') {
@@ -1883,7 +1905,7 @@ export default function YonetimApp() {
                             } else if (stayHit.status === 'checked_in') {
                               label = checkoutHit ? '🔄 Dolu' : hasFlag ? '⚠️ Dolu' : '🔴 Dolu';
                               subLine = isSingleDay
-                                ? `${m.who} • 👥 ${stayHit.guest_count || 1} Kişi • 📥 ${stayHit.check_in} (${inT}) → 📤 ${stayHit.check_out} (${outT}) • ${m.ch}`
+                                ? `${m.who} • ${totalN}g (Kalan ${remN}g) • 📥 ${stayHit.check_in} (${inT}) → 📤 ${stayHit.check_out} (${outT}) • ${m.ch}${nextInfo}`
                                 : `${shortWho} • ${m.ch}`;
                               pillClass = hasFlag
                                 ? 'bg-rose-600/30 border border-amber-400 text-rose-100 font-bold'
@@ -1891,7 +1913,7 @@ export default function YonetimApp() {
                             } else {
                               label = checkoutHit ? `🚪 ${getResMini(checkoutHit).who.split(' ')[0]} Çıkış (${checkoutHit.check_out_time || '11:00'})` : hasFlag ? '⚠️ Rezerve' : '🟡 Rezerve';
                               subLine = isSingleDay
-                                ? `${m.who} • 👥 ${stayHit.guest_count || 1} Kişi • 📥 ${stayHit.check_in} (${inT}) → 📤 ${stayHit.check_out} (${outT}) • ${m.ch}`
+                                ? `${m.who} • ${totalN}g (Kalan ${remN}g) • 📥 ${stayHit.check_in} (${inT}) → 📤 ${stayHit.check_out} (${outT}) • ${m.ch}${nextInfo}`
                                 : checkoutHit
                                 ? `🛎️ ${shortWho} Giriş (${inT})`
                                 : d === todayStr
