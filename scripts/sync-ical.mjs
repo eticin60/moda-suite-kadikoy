@@ -85,8 +85,13 @@ async function main() {
 
         const codeMatch = ev.description.match(/details\/([A-Z0-9]+)/i) || ev.summary.match(/\b(HM[A-Z0-9]{6,12})\b/);
         const extCode = codeMatch ? codeMatch[1].toUpperCase() : '';
+        const isRealReservation = /\breserved\b/i.test(ev.summary) || Boolean(extCode) || /reservation url/i.test(ev.description);
+        // "Not available" / manuel kapalı günleri asla blokaj olarak ekleme — yalnızca onaylı rezervasyonları al
+        if (!isRealReservation) {
+          skippedCount += 1;
+          continue;
+        }
         const extUid = `ical-${feed.room_id}-${ev.uid || `${ev.dtStart}-${ev.dtEnd}`}`;
-        const isBlocked = /not available|blocked|closed|kapalı/i.test(ev.summary) && !extCode;
 
         const duplicate = (existing || []).some(
           (r) =>
@@ -113,16 +118,14 @@ async function main() {
           channel: ch,
           external_reservation_id: extCode || null,
           external_uid: extUid,
-          status: isBlocked ? 'blocked' : 'confirmed',
+          status: 'confirmed',
           guest_count: 1,
           guest_paid_total: 0,
           paid_amount: 0,
           currency: 'TRY',
-          payment_status: isBlocked ? 'unpaid' : 'ota_collected',
+          payment_status: 'ota_collected',
           payment_collector: ch === 'airbnb' ? 'airbnb_payout' : ch === 'expedia' ? 'expedia_payout' : 'hotel_cash',
-          notes: isBlocked
-            ? `iCal Blokaj (${ev.summary || 'Kapalı'})`
-            : `${ch.toUpperCase()} iCal${extCode ? ` • Kod: ${extCode}` : ''}${phoneLast4 ? ` • Tel Son 4: ${phoneLast4}` : ''}`,
+          notes: `${ch.toUpperCase()} iCal${extCode ? ` • Kod: ${extCode}` : ''}${phoneLast4 ? ` • Tel Son 4: ${phoneLast4}` : ''}`,
           raw_excel_text: `${ev.summary}${extCode ? ` (${extCode})` : ''}`.trim(),
         };
 
