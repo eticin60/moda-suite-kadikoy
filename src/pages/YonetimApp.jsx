@@ -3028,9 +3028,12 @@ export default function YonetimApp() {
             if (kbsDateMode === 'from_dec1') return co >= '2026-12-01' || ci >= '2026-12-01';
             return ci === kbsTargetDate || (ci <= kbsTargetDate && co > kbsTargetDate);
           };
-          const kbsFilteredGuests = guests.filter(matchesKbsDate);
           const allResPool = historyReservations.length > 0 ? historyReservations : reservations;
           const findResForGuest = (g) => reservations.find((r) => r.id === g.reservation_id) || allResPool.find((r) => r.id === g.reservation_id);
+          const kbsFilteredGuests = guests.filter((g) => {
+            const st = findResForGuest(g)?.status;
+            return st !== 'cancelled' && st !== 'blocked' && matchesKbsDate(g);
+          });
           const inHouseKbsGuests = guests.filter((g) => findResForGuest(g)?.status === 'checked_in');
           const inHouseIdSet = new Set(inHouseKbsGuests.map((g) => g.id));
           const dateOnlyKbsGuests = kbsFilteredGuests.filter((g) => !inHouseIdSet.has(g.id));
