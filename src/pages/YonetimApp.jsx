@@ -423,6 +423,17 @@ export default function YonetimApp() {
           ];
       await supabase.from('reservation_guests').insert(guestRows);
     }
+    if (data && paid > 0) {
+      const mBase = newRes.payment_collector === 'hotel_pos' ? 'POS' : newRes.payment_collector === 'hotel_iban' ? 'Havale/IBAN' : newRes.payment_collector === 'airbnb_payout' ? 'Airbnb' : newRes.payment_collector === 'expedia_payout' ? 'Expedia' : 'Nakit';
+      await supabase.from('finance_ledger').insert({
+        entry_date: new Date().toISOString().slice(0, 10),
+        entry_type: 'gelir',
+        category: 'konaklama',
+        payment_method: `${mBase} [${newRes.currency || 'TRY'}]`,
+        amount: paid,
+        description: `Oda ${newRes.room_id} Rezervasyon Peşinatı (${code})`,
+      });
+    }
     setStatusMsg(`Rezervasyon kaydedildi: ${code}`);
     setShowNewBookingForm(false);
     setNewResGuests([{ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', nationality: 'TÜRKİYE', birth_date: '', phone: '', gender: 'belirtilmedi', id_document_path: '' }]);
@@ -1365,8 +1376,11 @@ export default function YonetimApp() {
                               <span>📥 Giriş: {activeRes.check_in} ({inTime})</span>
                               <span>📤 Çıkış: {activeRes.check_out} ({outTime})</span>
                             </div>
-                            <div className="flex justify-between items-center text-gray-300">
+                            <div className="flex justify-between items-center text-gray-300 gap-1 flex-wrap">
                               <span className="px-2 py-0.5 rounded bg-white/10 text-amber-200 font-semibold">{channelLabel}</span>
+                              <span className="px-1.5 py-0.5 rounded bg-white/5 text-sky-200 text-[10px]">
+                                {activeRes.payment_collector === 'hotel_pos' ? '💳 POS' : activeRes.payment_collector === 'hotel_iban' ? '🏦 IBAN' : activeRes.payment_collector === 'airbnb_payout' || activeRes.payment_collector === 'expedia_payout' || !isHotelCollectedChannel(activeRes.channel) ? '🌐 Platform' : '💵 Nakit'}
+                              </span>
                               <span className="text-emerald-300">Bahçe: ₺{Number(activeRes.folio_extras_total || 0).toLocaleString('tr-TR')}</span>
                               <span>
                                 {!isHotelCollectedChannel(activeRes.channel) ? (
