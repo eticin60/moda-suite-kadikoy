@@ -202,7 +202,7 @@ export default function YonetimApp() {
     if (txt.includes('[USD]') || txt.includes('USD') || txt.includes('$')) return 'USD';
     return 'TRY';
   };
-  const [resFilterStatus, setResFilterStatus] = useState('all');
+  const [resFilterStatus, setResFilterStatus] = useState('current_upcoming');
   const [resFilterRoom, setResFilterRoom] = useState('all');
   const [resFilterChannel, setResFilterChannel] = useState('all');
   const getDateConflict = (roomId, checkIn, checkOut) => {
@@ -2019,24 +2019,33 @@ export default function YonetimApp() {
             <div className="grid lg:grid-cols-12 gap-6">
 
               {(() => {
+                const isPastRes = (r) => r.status === 'checked_out' || (r.status !== 'checked_in' && r.status !== 'cancelled' && r.check_out <= todayStr);
                 const filteredReservations = reservations.filter((r) => {
                   if (resFilterRoom !== 'all' && String(r.room_id) !== resFilterRoom) return false;
                   if (resFilterChannel !== 'all' && (r.channel || '').toLowerCase() !== resFilterChannel) return false;
+                  if (resFilterStatus === 'current_upcoming' && (r.status === 'cancelled' || isPastRes(r))) return false;
                   if (resFilterStatus === 'active' && !isResActiveNow(r)) return false;
                   if (resFilterStatus === 'upcoming' && !(r.status !== 'cancelled' && r.check_in > todayStr)) return false;
                   if (resFilterStatus === 'unpaid' && !(r.status !== 'cancelled' && Number(r.remaining_balance || 0) > 0)) return false;
                   if (resFilterStatus === 'checked_in' && r.status !== 'checked_in') return false;
-                  if (searchQuery.trim() && ![String(r.rooms?.room_number), r.rooms?.name, r.raw_excel_text, r.notes, r.channel, r.reservation_code].join(' ').toLowerCase().includes(searchQuery.toLowerCase())) return false;
+                  if (resFilterStatus === 'past' && !isPastRes(r)) return false;
+                  if (resFilterStatus === 'cancelled' && r.status !== 'cancelled') return false;
+                  if (searchQuery.trim()) {
+                    const gNames = (r.reservation_guests || []).map((g) => g.full_name).join(' ');
+                    if (![String(r.rooms?.room_number), r.rooms?.name, gNames, r.raw_excel_text, r.notes, r.channel, r.reservation_code].join(' ').toLowerCase().includes(searchQuery.toLowerCase())) return false;
+                  }
                   return true;
                 });
+                const currentUpcomingCount = reservations.filter((r) => r.status !== 'cancelled' && !isPastRes(r)).length;
+                const pastResCount = reservations.filter((r) => isPastRes(r)).length;
                 return (
               <div className={`${showNewBookingForm ? 'lg:col-span-8' : 'lg:col-span-12'} rounded-3xl bg-[#101915]/85 border border-white/10 p-4 sm:p-5 space-y-3`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="font-serif text-lg font-bold text-white flex items-center gap-2">
                     <Calendar className="w-4 h-4 text-emerald-400" />
                     <span>Rezervasyonlar</span>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-mono">
-                      {filteredReservations.length} / {reservations.length}
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-mono">
+                      Gösterilen: {filteredReservations.length} / Toplam: {reservations.length}
                     </span>
                   </h2>
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -2094,11 +2103,14 @@ export default function YonetimApp() {
                 {/* Hızlı Durum Filtreleri */}
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                   {[
-                    { id: 'all', label: `Tümü (${reservations.length})` },
-                    { id: 'active', label: '🟢 Bugün Aktif' },
+                    { id: 'current_upcoming', label: `✨ Aktif & Gelecek (${currentUpcomingCount})` },
+                    { id: 'active', label: '🟢 Bugün Odada' },
                     { id: 'upcoming', label: '📅 Yaklaşan' },
                     { id: 'unpaid', label: '💳 Kalan Ödemeli' },
                     { id: 'checked_in', label: '✅ Giriş Yapılan' },
+                    { id: 'past', label: `🗂️ Geçmiş / Çıkış (${pastResCount})` },
+                    { id: 'cancelled', label: '❌ İptaller' },
+                    { id: 'all', label: `Tümü (${reservations.length})` },
                   ].map((st) => (
                     <button
                       key={st.id}
@@ -2149,6 +2161,10 @@ export default function YonetimApp() {
                       {filteredReservations.map((r) => {
                         const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
                         const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
+                        const isPast = isPastRes(r);
+                        const isCancelled = r.status === 'cancelled';
+                        const isBlocked = r.status === 'blocked';
+                        const isFuture = !isPast && !isCancelled && !isBlocked && r.check_in > todayStr;
                         return (
                         <tr key={r.id} className="hover:bg-white/[0.03] transition">
                           <td className="py-2 pr-2 font-semibold text-amber-300 whitespace-nowrap cursor-pointer" onClick={() => setSelectedRoomModal(r.room_id)}>
@@ -2157,15 +2173,41 @@ export default function YonetimApp() {
                               <span>Oda {r.rooms?.room_number}</span>
                             </div>
                           </td>
-                          <td className="py-2 pr-2 text-white font-semibold min-w-[170px]">{gFull}</td>
+                          <td className="py-2 pr-2 text-white font-semibold min-w-[170px]">
+                            <div>{gFull}</div>
+                            <span className={`inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                              isCancelled ? 'bg-gray-500/20 text-gray-300' :
+                              isBlocked ? 'bg-slate-600/30 text-slate-300' :
+                              isPast ? 'bg-emerald-500/15 text-emerald-300' :
+                              r.status === 'checked_in' ? 'bg-rose-500/20 text-rose-200' :
+                              'bg-amber-400/15 text-amber-200'
+                            }`}>
+                              {isCancelled ? 'İptal' : isBlocked ? 'Blokaj' : isPast ? 'Çıkış Yaptı' : r.status === 'checked_in' ? 'Odada' : isFuture ? 'Gelecek' : 'Giriş Bekliyor'}
+                            </span>
+                          </td>
                           <td className="py-2 pr-2 whitespace-nowrap text-gray-200">{fmtDateTR(r.check_in)} → {fmtDateTR(r.check_out)}</td>
                           <td className="py-2 pr-2 uppercase">{getChannelLabel(r.channel)}</td>
                           <td className="py-2 pr-2 whitespace-nowrap">{currencySymbol(r.currency)}{r.guest_paid_total} <span className={Number(r.remaining_balance || 0) > 0 ? 'text-rose-300 font-semibold' : 'text-emerald-400'}>(Kalan: {currencySymbol(r.currency)}{r.remaining_balance})</span></td>
                           <td className="py-2 whitespace-nowrap">
                             <div className="flex items-center gap-1">
-                              {Number(r.remaining_balance || 0) > 0 && <button type="button" onClick={() => collectReservationBalance(r)} className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-200">Tahsil Et</button>}
-                              <button type="button" onClick={() => updateReservationStatus(r, r.status === 'checked_in' ? 'checked_out' : 'checked_in')} className="px-2 py-1 rounded bg-amber-400/20 text-amber-200">{r.status === 'checked_in' ? 'Çıkış' : 'Giriş'}</button>
-                              {isPatron && r.status !== 'cancelled' && <button type="button" onClick={() => updateReservationStatus(r, 'cancelled')} className="px-2 py-1 rounded bg-rose-500/20 text-rose-200">İptal</button>}
+                              {Number(r.remaining_balance || 0) > 0 && !isCancelled && !isBlocked && (
+                                <button type="button" onClick={() => collectReservationBalance(r)} className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-200 font-semibold">Tahsil Et</button>
+                              )}
+                              {!isPast && !isCancelled && !isBlocked && (
+                                r.status === 'checked_in' ? (
+                                  <button type="button" onClick={() => updateReservationStatus(r, 'checked_out')} className="px-2 py-1 rounded bg-rose-500/20 text-rose-200 font-semibold">Çıkış Ver</button>
+                                ) : !isFuture ? (
+                                  <button type="button" onClick={() => updateReservationStatus(r, 'checked_in')} className="px-2 py-1 rounded bg-emerald-500/25 text-emerald-200 font-semibold">Giriş Ver</button>
+                                ) : (
+                                  <button type="button" onClick={() => { setFocusedResId(r.id); setSelectedRoomModal(r.room_id); }} className="px-2 py-1 rounded bg-white/10 text-gray-200">Detay</button>
+                                )
+                              )}
+                              {isPast && (
+                                <button type="button" onClick={() => { setFocusedResId(r.id); setSelectedRoomModal(r.room_id); }} className="px-2 py-1 rounded bg-white/5 text-gray-300">Geçmiş Detay</button>
+                              )}
+                              {isPatron && !isPast && !isCancelled && !isBlocked && (
+                                <button type="button" onClick={() => updateReservationStatus(r, 'cancelled')} className="px-2 py-1 rounded bg-rose-500/20 text-rose-200">İptal</button>
+                              )}
                             </div>
                           </td>
                         </tr>
