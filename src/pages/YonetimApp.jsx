@@ -719,13 +719,13 @@ export default function YonetimApp() {
   const toLocalDateStr = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
   const nowObj = new Date();
   const todayStr = toLocalDateStr(nowObj);
-  const isCheckoutPastCutoff = nowObj.getHours() >= 11;
+  const nowHHMM = `${String(nowObj.getHours()).padStart(2, '0')}:${String(nowObj.getMinutes()).padStart(2, '0')}`;
   const isResActiveNow = (r) => {
     if (!r || r.status === 'cancelled' || r.status === 'checked_out') return false;
-    if (r.check_in <= todayStr && r.check_out > todayStr) return true;
-    // Çıkış günü sabah 11:00'e kadar (veya hâlâ checked_in ise çıkış yapılana kadar) oda doludur
-    if (r.check_out === todayStr && (!isCheckoutPastCutoff || r.status === 'checked_in')) return true;
-    if (r.check_out < todayStr && r.status === 'checked_in') return true;
+    // Oda yalnızca misafir gerçekten giriş yaptıysa (checked_in) doludur — saat 11:00 geçse bile personel çıkış verene kadar boşa düşmez!
+    if (r.status === 'checked_in') return true;
+    // Blokajlı odalar tarih aralığı boyunca kapalıdır
+    if (r.status === 'blocked' && r.check_in <= todayStr && r.check_out > todayStr) return true;
     return false;
   };
   const ganttDays = Array.from({ length: ganttSpan }, (_, i) => toLocalDateStr(new Date(nowObj.getTime() + (ganttOffset + i) * 86400000)));
@@ -1048,6 +1048,57 @@ export default function YonetimApp() {
               </button>
             </div>
 
+            {/* Canlı Giriş / Çıkış Saat Hatırlatmaları (Saat 11:00 & 12:00/13:00 Kurallı) */}
+            {(() => {
+              const dueCheckouts = reservations.filter((r) => r.status === 'checked_in' && r.check_out <= todayStr);
+              const todayCheckins = reservations.filter((r) => r.status === 'confirmed' && r.check_in === todayStr);
+              if (dueCheckouts.length === 0 && todayCheckins.length === 0) return null;
+              const fmtG = (r) => r.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.reservation_code;
+              return (
+                <div className="rounded-3xl bg-[#111c17]/90 border border-amber-400/35 p-4 space-y-2.5">
+                  <div className="font-bold text-amber-300 text-sm flex items-center gap-2">
+                    ⏰ Canlı Giriş / Çıkış Hatırlatmaları (Şu an: {nowHHMM})
+                  </div>
+                  <div className="grid md:grid-cols-2 gap-2.5 text-xs">
+                    {dueCheckouts.map((r) => {
+                      const outT = r.check_out_time || '11:00';
+                      const isOverdue = r.check_out < todayStr || nowHHMM >= outT;
+                      return (
+                        <div key={`co-${r.id}`} className={`rounded-2xl p-3 border flex items-center justify-between gap-2 ${isOverdue ? 'bg-rose-950/40 border-rose-400/45' : 'bg-black/40 border-amber-400/25'}`}>
+                          <div className="space-y-0.5 min-w-0">
+                            <div className={`font-bold ${isOverdue ? 'text-rose-300' : 'text-amber-200'}`}>
+                              {isOverdue ? '🚨 Çıkış Saati Geldi/Geçti!' : `🚪 Bugün ${outT} Çıkış`} — Oda {r.rooms?.room_number || r.room_id}
+                            </div>
+                            <div className="text-white truncate">{fmtG(r)} • 👥 {r.guest_count || 1} kişi • Çıkış: {r.check_out} {outT}</div>
+                          </div>
+                          <button type="button" onClick={() => updateReservationStatus(r, 'checked_out')} className="px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold shrink-0">
+                            🚪 Çıkış Ver
+                          </button>
+                        </div>
+                      );
+                    })}
+                    {todayCheckins.map((r) => {
+                      const inT = r.check_in_time || '13:00';
+                      const isArrivingNow = nowHHMM >= inT;
+                      return (
+                        <div key={`ci-${r.id}`} className={`rounded-2xl p-3 border flex items-center justify-between gap-2 ${isArrivingNow ? 'bg-emerald-950/40 border-emerald-400/45' : 'bg-black/40 border-white/15'}`}>
+                          <div className="space-y-0.5 min-w-0">
+                            <div className={`font-bold ${isArrivingNow ? 'text-emerald-300' : 'text-sky-200'}`}>
+                              {isArrivingNow ? `🔔 Giriş Saati Geldi (${inT})!` : `⏳ Bugün ${inT} Giriş Bekliyor`} — Oda {r.rooms?.room_number || r.room_id}
+                            </div>
+                            <div className="text-white truncate">{fmtG(r)} • 👥 {r.guest_count || 1} kişi • {(r.channel || 'direct').toUpperCase()}</div>
+                          </div>
+                          <button type="button" onClick={() => updateReservationStatus(r, 'checked_in')} className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold shrink-0">
+                            ✅ Giriş Ver
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Çakışma & Oda Değişimi Uyarı Merkezi */}
             {(() => {
               const activePool = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'checked_out');
@@ -1200,6 +1251,9 @@ export default function YonetimApp() {
                 {rooms
                   .filter((rm) => {
                     const activeRes = reservations.find((r) => r.room_id === rm.id && isResActiveNow(r));
+                  const todayIncoming = !activeRes
+                    ? reservations.find((r) => r.room_id === rm.id && r.status === 'confirmed' && r.check_in === todayStr)
+                    : null;
                     if (roomFilter === 'occupied') return Boolean(activeRes);
                     if (roomFilter === 'vacant') return !activeRes && rm.housekeeping_status === 'clean';
                     if (roomFilter === 'today_in') return reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in === todayStr);
@@ -1211,6 +1265,9 @@ export default function YonetimApp() {
                   })
                   .map((rm) => {
                   const activeRes = reservations.find((r) => r.room_id === rm.id && isResActiveNow(r));
+                  const todayIncoming = !activeRes
+                    ? reservations.find((r) => r.room_id === rm.id && r.status === 'confirmed' && r.check_in === todayStr)
+                    : null;
                   const resGuests = activeRes?.reservation_guests || [];
                   const primaryGuest = resGuests.find((g) => g.is_primary_guest) || resGuests[0];
                   const guestNames = resGuests.map((g) => g.full_name).filter(Boolean).join(' & ');
@@ -1320,12 +1377,18 @@ export default function YonetimApp() {
                         </div>
                       ) : (
                         <div className="space-y-2 pt-3 border-t border-white/10">
-                          <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/20 p-3 flex items-center justify-between">
-                            <div>
-                              <div className="font-bold text-emerald-300 text-sm">Müsait Suit • Hemen Girişe Hazır</div>
-                              <div className="text-[11px] text-gray-300 mt-0.5">Walk-in / WhatsApp / OTA için anında açılabilir</div>
+                          <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/20 p-3 flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="font-bold text-emerald-300 text-sm">
+                                {todayIncoming ? `Şu An Boş • 🛎️ Bugün ${todayIncoming.check_in_time || '13:00'} Giriş` : 'Müsait Suit • Hemen Girişe Hazır'}
+                              </div>
+                              <div className="text-[11px] text-gray-300 mt-0.5 truncate">
+                                {todayIncoming
+                                  ? `${todayIncoming.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || todayIncoming.reservation_code} (${todayIncoming.guest_count || 1} kişi • ${(todayIncoming.channel || 'direct').toUpperCase()})`
+                                  : 'Walk-in / WhatsApp / OTA için anında açılabilir'}
+                              </div>
                             </div>
-                            <span className="text-emerald-300 font-bold text-xs">Bahçe: ₺0</span>
+                            <span className="text-emerald-300 font-bold text-xs shrink-0">Bahçe: ₺0</span>
                           </div>
                         </div>
                       )}
@@ -1477,28 +1540,42 @@ export default function YonetimApp() {
                           )}
                         </td>
                         {ganttDays.map((d) => {
-                          const stayHit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && !(r.status === 'checked_out' && d >= todayStr) && r.check_in <= d && r.check_out > d);
+                          const stayHits = reservations.filter((r) => r.room_id === rm.id && r.status !== 'cancelled' && !(r.status === 'checked_out' && d >= todayStr) && r.check_in <= d && r.check_out > d);
+                          const stayHit = stayHits[0];
                           const checkoutHit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_out === d);
                           let label = 'Boş';
                           let subLine = '';
                           let tooltip = `${rm.name || `Oda ${rm.room_number}`} — ${d} Müsait (Tıkla & Rezerve Et)`;
                           let pillClass = 'bg-white/[0.04] border border-white/[0.06] text-gray-500';
-                          if (stayHit) {
+                          if (stayHits.length > 1) {
+                            const names = stayHits.map((s) => `${getResMini(s).who} (${getResMini(s).ch})`).join(' ⚡ ');
+                            label = `⚠️ ÇAKIŞMA (${stayHits.length})`;
+                            subLine = names.slice(0, 26);
+                            tooltip = `ODA ${rm.room_number} ÇAKIŞMASI: ${names}`;
+                            pillClass = 'bg-rose-600/35 border border-rose-400 text-rose-100 font-bold animate-pulse';
+                          } else if (stayHit) {
                             const m = getResMini(stayHit);
                             const shortWho = m.who.split(' ')[0];
-                            tooltip = `${m.who} | ${stayHit.check_in} (${m.timeStr}) → ${stayHit.check_out} | ${m.ch}${m.raw ? ` | ${m.raw}` : ''}`;
+                            const hasFlag = /çakış|yerleştirildi|oda değiş/i.test(stayHit.notes || '');
+                            const inT = stayHit.check_in_time || m.timeStr || '13:00';
+                            const outT = stayHit.check_out_time || '11:00';
+                            tooltip = `${m.who} (${stayHit.guest_count || 1} kişi) | 📥 ${stayHit.check_in} ${inT} → 📤 ${stayHit.check_out} ${outT} | ${m.ch}${m.raw ? ` | ${m.raw}` : ''}`;
                             if (stayHit.status === 'blocked') {
                               label = 'Blokaj';
                               subLine = 'Satışa Kapalı';
                               pillClass = 'bg-rose-500/20 border border-rose-400/35 text-rose-300 font-bold';
-                            } else if (stayHit.status === 'checked_in' || stayHit.check_in <= todayStr) {
-                              label = 'Dolu';
+                            } else if (stayHit.status === 'checked_in') {
+                              label = hasFlag ? '⚠️ Dolu' : 'Dolu';
                               subLine = `${shortWho} • ${m.ch}`;
-                              pillClass = 'bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 font-bold';
+                              pillClass = hasFlag
+                                ? 'bg-amber-500/25 border border-rose-400 text-amber-200 font-bold'
+                                : 'bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 font-bold';
                             } else {
-                              label = 'Rezerve';
-                              subLine = `${shortWho} • ${stayHit.check_in.slice(5)}→${stayHit.check_out.slice(5)}`;
-                              pillClass = 'bg-amber-500/20 border border-amber-400/35 text-amber-300 font-bold';
+                              label = hasFlag ? '⚠️ Rezerve' : 'Rezerve';
+                              subLine = d === todayStr ? `${shortWho} • ${inT} • ${m.ch}` : `${shortWho} • ${m.ch}`;
+                              pillClass = hasFlag
+                                ? 'bg-rose-500/25 border border-amber-400 text-amber-200 font-bold'
+                                : 'bg-amber-500/20 border border-amber-400/35 text-amber-300 font-bold';
                             }
                           } else if (checkoutHit) {
                             const m = getResMini(checkoutHit);
