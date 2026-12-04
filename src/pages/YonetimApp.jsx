@@ -1202,9 +1202,29 @@ export default function YonetimApp() {
     const ci = String(r?.check_in || '').slice(0, 10);
     return ci >= '2026-12-01';
   };
-  const monthlyRevenue = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency !== 'EUR' && r.currency !== 'USD' && String(r.check_in || '').startsWith(activeMonthPrefix) && isRevenueSinceTakeover(r)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
-  const monthlyRevenueEur = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency === 'EUR' && String(r.check_in || '').startsWith(activeMonthPrefix) && isRevenueSinceTakeover(r)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
-  const monthlyRevenueUsd = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency === 'USD' && String(r.check_in || '').startsWith(activeMonthPrefix) && isRevenueSinceTakeover(r)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
+  const monthResCodes = new Set(
+    reservations
+      .filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && String(r.check_in || '').startsWith(activeMonthPrefix) && isRevenueSinceTakeover(r))
+      .map((r) => r.reservation_code)
+      .filter(Boolean)
+  );
+  const standaloneMonthLedgerIn = ledger.filter((l) => {
+    if (l.entry_type !== 'gelir') return false;
+    const dt = String(l.entry_date || '');
+    if (!dt.startsWith(activeMonthPrefix) || dt < '2026-12-01') return false;
+    const codeMatch = String(l.description || '').match(/\(([A-Z0-9-]+)\)/);
+    if (codeMatch && monthResCodes.has(codeMatch[1])) return false;
+    return true;
+  });
+  const monthlyRevenue =
+    reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency !== 'EUR' && r.currency !== 'USD' && String(r.check_in || '').startsWith(activeMonthPrefix) && isRevenueSinceTakeover(r)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0)
+    + standaloneMonthLedgerIn.filter((l) => parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
+  const monthlyRevenueEur =
+    reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency === 'EUR' && String(r.check_in || '').startsWith(activeMonthPrefix) && isRevenueSinceTakeover(r)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0)
+    + standaloneMonthLedgerIn.filter((l) => parseLedgerCurrency(l) === 'EUR').reduce((s, l) => s + Number(l.amount || 0), 0);
+  const monthlyRevenueUsd =
+    reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency === 'USD' && String(r.check_in || '').startsWith(activeMonthPrefix) && isRevenueSinceTakeover(r)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0)
+    + standaloneMonthLedgerIn.filter((l) => parseLedgerCurrency(l) === 'USD').reduce((s, l) => s + Number(l.amount || 0), 0);
   const isHotelCollectedChannel = (ch) => !['airbnb', 'expedia', 'booking'].includes((ch || '').toLowerCase());
   const getChannelLabel = (ch) => ({
     direct: 'Otel Müşterisi',
@@ -6360,6 +6380,18 @@ export default function YonetimApp() {
                         <tr><th className="py-2 px-3">Oda</th><th className="py-2 px-3">Tarih</th><th className="py-2 px-3">Kanal</th><th className="py-2 px-3">Misafir / Kod</th><th className="py-2 px-3 text-right">Tutar</th></tr>
                       </thead>
                       <tbody className="divide-y divide-white/5">
+                        {standaloneMonthLedgerIn.map((l) => {
+                          const cur = parseLedgerCurrency(l);
+                          return (
+                            <tr key={`led-${l.id}`} className="hover:bg-white/[0.03] bg-emerald-500/[0.04]">
+                              <td className="py-2 px-3 font-bold text-emerald-300 whitespace-nowrap">💵 Kasa Gelir</td>
+                              <td className="py-2 px-3 text-amber-200 whitespace-nowrap">{fmtDateTR(l.entry_date)}</td>
+                              <td className="py-2 px-3 uppercase text-gray-300">{l.payment_method}</td>
+                              <td className="py-2 px-3 text-white font-medium min-w-[180px]">{l.description}</td>
+                              <td className="py-2 px-3 text-right font-bold text-emerald-300 whitespace-nowrap">{currencySymbol(cur)}{Number(l.amount || 0).toLocaleString('tr-TR')}</td>
+                            </tr>
+                          );
+                        })}
                         {monthRes.map((r) => {
                           const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
                           const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
