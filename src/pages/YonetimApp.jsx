@@ -1600,7 +1600,7 @@ export default function YonetimApp() {
     if (rLogo.cover) {
       return (
         <div className={`${sizeClass} rounded-xl overflow-hidden border border-amber-400/40 relative shrink-0 shadow-md bg-white/[0.07]`} title={`Oda ${num}`}>
-          <img src={rLogo.cover} alt={`Oda ${num}`} className="w-full h-full object-cover" loading="lazy" />
+          <img src={rLogo.cover} alt="" className="w-full h-full object-cover" loading="lazy" />
           <span className="absolute bottom-0.5 right-0.5 px-1 rounded bg-[#0b1326]/70 text-[9px] font-mono font-bold text-amber-300 leading-tight">{rLogo.tag}</span>
         </div>
       );
@@ -5039,125 +5039,123 @@ export default function YonetimApp() {
               )}
             </div>
 
-            {/* Alt: Canlı Temizlik & Kalite Bildirim Geçmişi (Tam Ekran, Dolu / Boş Durumlu) */}
+            {/* Alt: Tüm Odalar (1–10) Canlı Temizlik, Doluluk & Son İşlem Özeti */}
             <div id="hk-logs-section" className="rounded-3xl bg-[#182a50]/85 border border-purple-400/25 p-4 sm:p-5 space-y-3 scroll-mt-16">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-serif text-base sm:text-lg font-bold text-white">
-                  {isEn ? '📋 Live Cleaning & Quality Log History' : '📋 Canlı Temizlik & Kalite Bildirim Geçmişi'}
+                  {isEn ? `📋 Live Room Status & Cleaning Summary (${rooms.length} Rooms)` : `📋 Canlı Oda Durumu & Temizlik Özeti (${rooms.length} Oda)`}
                 </h2>
                 <span className="text-[11px] text-gray-300">
-                  {isEn ? 'Tap any card to open room checklist' : 'Oda kontrolünü açmak için karta dokunun'}
+                  {isEn ? 'Tap any room to open checklist' : 'Oda kontrolünü açmak için karta dokunun'}
                 </span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 text-xs">
-                {(() => {
-                  const dedupedLogs = [];
-                  for (const hl of hkLogs) {
-                    const prev = dedupedLogs[dedupedLogs.length - 1];
-                    if (prev && prev.room_id === hl.room_id && prev.status === hl.status && (prev.note || '') === (hl.note || '')) continue;
-                    dedupedLogs.push(hl);
-                    if (dedupedLogs.length >= 24) break;
-                  }
-                  return dedupedLogs.map((hl) => {
-                  const hlRoom = rooms.find((rm) => Number(rm.id) === Number(hl.room_id));
-                  const roomNum = hlRoom?.room_number || hl.room_id;
-                  const roomName = hlRoom?.name || 'Suit';
-                  const hlActive = hlRoom ? reservations.find((r) => Number(r.room_id) === Number(hlRoom.id) && isResActiveNow(r)) : null;
-                  const hlInToday = hlRoom && !hlActive ? reservations.find((r) => Number(r.room_id) === Number(hlRoom.id) && r.status === 'confirmed' && r.check_in === todayStr) : null;
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5 text-xs">
+                {[...rooms]
+                  .sort((a, b) => Number(a.room_number || a.id) - Number(b.room_number || b.id))
+                  .map((hlRoom) => {
+                  const roomNum = hlRoom.room_number || hlRoom.id;
+                  const rawName = String(hlRoom.name || '').trim();
+                  const cleanSub = rawName.replace(new RegExp(`^(Oda|Room)\\s*${roomNum}\\s*[—–\\-•:]?\\s*`, 'i'), '').trim();
+                  const latestLog = hkLogs.find((l) => Number(l.room_id) === Number(hlRoom.id)) || null;
+                  const hlActive = reservations.find((r) => Number(r.room_id) === Number(hlRoom.id) && isResActiveNow(r));
+                  const hlInToday = !hlActive ? reservations.find((r) => Number(r.room_id) === Number(hlRoom.id) && r.status === 'confirmed' && r.check_in === todayStr) : null;
                   const hlGuestCnt = hlActive ? Math.max(Number(hlActive.guest_count || 0), hlActive.reservation_guests?.length || 0, 1) : 0;
-                  const curHk = hlRoom?.housekeeping_status || 'clean';
+                  const curHk = hlRoom.housekeeping_status || 'clean';
                   const curHkLabel = curHk === 'dirty'
-                    ? (isEn ? '🧹 Needs Cleaning' : '🧹 Temizlenecek')
+                    ? (isEn ? '🧹 Needs Cleaning' : '🧹 Temizlik Bekliyor')
                     : curHk === 'maintenance'
                     ? (isEn ? '🔧 Maintenance' : '🔧 Bakımda')
                     : curHk === 'inspecting'
-                    ? (isEn ? '🛎️ Request Open' : '🛎️ İstek Açık')
-                    : (isEn ? '✅ Clean & Ready' : '✅ Temiz & Hazır');
-                  const stLabel = hl.status === 'clean'
-                    ? (isEn ? '✅ Cleaned' : '✅ Temizlendi')
-                    : hl.status === 'dirty'
-                    ? (isEn ? '🧹 Cleaning Req' : '🧹 Temizlik İstendi')
-                    : hl.status === 'inspecting'
                     ? (isEn ? '🛎️ Room Request' : '🛎️ Oda İsteği')
-                    : (isEn ? '🔧 Maintenance' : '🔧 Bakım');
+                    : (isEn ? '✅ Clean & Ready' : '✅ Temiz & Hazır');
+                  const lastTime = latestLog?.created_at || hlRoom.last_cleaned_at;
                   return (
                   <div
-                    key={hl.id}
+                    key={`hk-live-${hlRoom.id}`}
                     role="button"
                     tabIndex={0}
                     onClick={() => {
-                      if (!hlRoom) return;
                       setQcForm((prev) => ({ ...prev, room_id: hlRoom.id }));
                       setTimeout(() => hkChecklistRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
                     }}
                     onKeyDown={(e) => {
-                      if ((e.key === 'Enter' || e.key === ' ') && hlRoom) {
+                      if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         setQcForm((prev) => ({ ...prev, room_id: hlRoom.id }));
                         setTimeout(() => hkChecklistRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
                       }
                     }}
-                    className={`rounded-xl border p-3 space-y-2 cursor-pointer transition hover:border-amber-400/50 active:scale-[0.99] ${hl.status === 'inspecting' ? 'bg-amber-400/10 border-amber-400/40' : 'bg-white/[0.06] border-white/10'}`}
+                    className={`rounded-xl border p-3 space-y-2 cursor-pointer transition hover:border-amber-400/50 active:scale-[0.99] ${
+                      curHk === 'inspecting'
+                        ? 'bg-amber-400/10 border-amber-400/45'
+                        : curHk === 'dirty'
+                        ? 'bg-purple-500/10 border-purple-400/40'
+                        : 'bg-white/[0.06] border-white/10'
+                    }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        {renderRoomThumb(roomNum, 'w-9 h-9')}
+                        {renderRoomThumb(roomNum, 'w-10 h-10')}
                         <div className="min-w-0">
                           <div className="font-bold text-amber-300 text-xs leading-tight truncate">
-                            {isEn ? `Room ${roomNum}` : `Oda ${roomNum}`} • <span className="text-white">{roomName}</span>
+                            {isEn ? `Room ${roomNum}` : `Oda ${roomNum}`}
                           </div>
-                          <div className="flex flex-wrap items-center gap-1 mt-1">
-                            <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
-                              hlActive?.status === 'blocked'
-                                ? 'bg-slate-500/30 text-slate-200'
-                                : hlActive
-                                ? 'bg-rose-500/25 text-rose-200'
-                                : hlInToday
-                                ? 'bg-sky-500/25 text-sky-200'
-                                : 'bg-emerald-500/20 text-emerald-200'
-                            }`}>
-                              {hlActive?.status === 'blocked'
-                                ? (isEn ? '🔒 Blocked' : '🔒 Kapalı')
-                                : hlActive
-                                ? (isEn ? `🔴 Occupied (${hlGuestCnt})` : `🔴 Dolu (${hlGuestCnt} Kişi)`)
-                                : hlInToday
-                                ? (isEn ? '🛎️ Arrival Today' : '🛎️ Bugün Giriş')
-                                : (isEn ? '🟢 Vacant' : '🟢 Boş')}
-                            </span>
-                            <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
-                              curHk === 'dirty'
-                                ? 'bg-purple-500/30 text-purple-200'
-                                : curHk === 'maintenance'
-                                ? 'bg-amber-500/25 text-amber-200'
-                                : curHk === 'inspecting'
-                                ? 'bg-amber-400/30 text-amber-100'
-                                : 'bg-emerald-500/25 text-emerald-200'
-                            }`}>
-                              {curHkLabel}
-                            </span>
-                          </div>
+                          {cleanSub && (
+                            <div className="text-[11px] text-white/90 font-medium truncate">{cleanSub}</div>
+                          )}
                         </div>
                       </div>
-                      <span className="text-[10px] text-gray-400 shrink-0">{new Date(hl.created_at).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
+                      {lastTime && (
+                        <span className="text-[10px] text-gray-400 shrink-0">
+                          {new Date(lastTime).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                      <span className={`px-1.5 py-0.5 rounded font-bold ${
-                        hl.status === 'clean' ? 'bg-emerald-500/15 text-emerald-300' : hl.status === 'dirty' ? 'bg-purple-500/20 text-purple-200' : hl.status === 'inspecting' ? 'bg-amber-400/25 text-amber-200' : 'bg-amber-500/20 text-amber-200'
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                        hlActive?.status === 'blocked'
+                          ? 'bg-slate-500/30 text-slate-200'
+                          : hlActive
+                          ? 'bg-rose-500/25 text-rose-200'
+                          : hlInToday
+                          ? 'bg-sky-500/25 text-sky-200'
+                          : 'bg-emerald-500/20 text-emerald-200'
                       }`}>
-                        {stLabel}
+                        {hlActive?.status === 'blocked'
+                          ? (isEn ? '🔒 Blocked' : '🔒 Kapalı')
+                          : hlActive
+                          ? (isEn ? `🔴 Occupied (${hlGuestCnt})` : `🔴 Dolu (${hlGuestCnt} Kişi)`)
+                          : hlInToday
+                          ? (isEn ? '🛎️ Arrival Today' : '🛎️ Bugün Giriş')
+                          : (isEn ? '🟢 Vacant' : '🟢 Boş')}
                       </span>
-                      {(hl.note || hl.notes) && <span className="text-gray-200">{hl.note || hl.notes}</span>}
+                      <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                        curHk === 'dirty'
+                          ? 'bg-purple-500/30 text-purple-200'
+                          : curHk === 'maintenance'
+                          ? 'bg-amber-500/25 text-amber-200'
+                          : curHk === 'inspecting'
+                          ? 'bg-amber-400/30 text-amber-100'
+                          : 'bg-emerald-500/25 text-emerald-200'
+                      }`}>
+                        {curHkLabel}
+                      </span>
                     </div>
-                    <div className="flex items-center justify-between gap-2">
-                      {hl.staff_name && <div className="text-[10px] text-gray-400">👤 {hl.staff_name}</div>}
-                      {hl.status === 'inspecting' && (
+                    {(latestLog?.note || latestLog?.notes) && (
+                      <div className="text-[11px] text-gray-200 line-clamp-2">{latestLog.note || latestLog.notes}</div>
+                    )}
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <div className="text-[10px] text-gray-400 truncate">
+                        {latestLog?.staff_name ? `👤 ${latestLog.staff_name}` : (isEn ? 'No active request' : 'Aktif talep yok')}
+                      </div>
+                      {curHk === 'inspecting' && (
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            updateHkStatus(hl.room_id, 'clean', isEn ? 'Request Completed / Delivered ✓' : 'İstek Teslim Edildi / Tamamlandı ✓');
+                            updateHkStatus(hlRoom.id, 'clean', isEn ? 'Request Completed / Delivered ✓' : 'İstek Teslim Edildi / Tamamlandı ✓');
                           }}
-                          className="min-h-[34px] px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[10px]"
+                          className="min-h-[34px] px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[10px] shrink-0"
                         >
                           {isEn ? '✅ Done' : '✅ Teslim Edildi'}
                         </button>
@@ -5165,8 +5163,7 @@ export default function YonetimApp() {
                     </div>
                   </div>
                   );
-                });
-                })()}
+                })}
               </div>
             </div>
           </div>
