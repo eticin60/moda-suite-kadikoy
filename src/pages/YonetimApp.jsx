@@ -1532,13 +1532,15 @@ export default function YonetimApp() {
                         const todayRes = reservations.find((r) => r.room_id === rm.id && isResActiveNow(r));
                         const whoToday = todayRes ? (guests.filter((g) => g.reservation_id === todayRes.id).map((g) => g.full_name).join(' & ') || todayRes.raw_excel_text || todayRes.notes || todayRes.reservation_code) : 'Müsait';
                         const cells = ganttDays.map((d) => {
-                          const stay = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= d && r.check_out > d);
+                          const stay = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && !(r.status === 'checked_out' && d >= todayStr) && r.check_in <= d && r.check_out > d);
                           const out = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_out === d);
+                          const outName = out ? (guests.filter((g) => g.reservation_id === out.id).map((g) => g.full_name).join(' & ') || out.raw_excel_text || out.reservation_code) : '';
                           if (stay) {
-                            const gN = guests.filter((g) => g.reservation_id === stay.id).map((g) => g.full_name).join(' & ') || stay.raw_excel_text || stay.channel;
-                            return `${stay.status === 'blocked' ? 'Blokaj' : (stay.status === 'checked_in' || stay.check_in <= todayStr) ? 'Dolu' : 'Rezerve'} (${gN})`;
+                            const gN = guests.filter((g) => g.reservation_id === stay.id).map((g) => g.full_name).join(' & ') || stay.raw_excel_text || getChannelLabel(stay.channel);
+                            const lbl = stay.status === 'blocked' ? 'Blokaj' : stay.status === 'checked_in' ? 'Dolu' : 'Rezerve';
+                            return out ? `Çıkış (${outName} ${out.check_out_time || '11:00'}) → ${lbl} (${gN} ${stay.check_in_time || '13:00'})` : `${lbl} (${gN})`;
                           }
-                          if (out) return `Çıkış (11:00)`;
+                          if (out) return `Çıkış: ${outName} (${out.check_out_time || '11:00'} Sonrası BOŞ)`;
                           return d === todayStr && rm.housekeeping_status === 'dirty' ? 'Temizlik' : 'Boş';
                         });
                         return [rm.name || `Oda ${rm.room_number}`, whoToday, ...cells];
@@ -1555,14 +1557,18 @@ export default function YonetimApp() {
                       const ths = ganttDays.map((d) => `<th>${d.slice(5)}</th>`).join('');
                       const trs = rooms.map((rm) => {
                         const tds = ganttDays.map((d) => {
-                          const stay = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in <= d && r.check_out > d);
+                          const stay = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && !(r.status === 'checked_out' && d >= todayStr) && r.check_in <= d && r.check_out > d);
                           const out = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_out === d);
+                          const outName = out ? (guests.filter((g) => g.reservation_id === out.id).map((g) => g.full_name).join(' & ') || out.raw_excel_text || out.reservation_code) : '';
                           if (stay) {
-                            const gN = guests.filter((g) => g.reservation_id === stay.id).map((g) => g.full_name).join(' & ') || stay.raw_excel_text || stay.channel;
-                            const lbl = stay.status === 'blocked' ? 'Blokaj' : (stay.status === 'checked_in' || stay.check_in <= todayStr) ? 'Dolu' : 'Rezerve';
+                            const gN = guests.filter((g) => g.reservation_id === stay.id).map((g) => g.full_name).join(' & ') || stay.raw_excel_text || getChannelLabel(stay.channel);
+                            const lbl = stay.status === 'blocked' ? 'Blokaj' : stay.status === 'checked_in' ? 'Dolu' : 'Rezerve';
+                            if (out) {
+                              return `<td><div style="color:#b45309;font-size:10px;"><strong>Çıkış (${out.check_out_time || '11:00'}):</strong> ${outName}</div><div style="margin-top:2px;"><strong>${lbl} (${stay.check_in_time || '13:00'}):</strong> ${gN}</div></td>`;
+                            }
                             return `<td><strong>${lbl}</strong><br/><small>${gN}</small></td>`;
                           }
-                          if (out) return `<td><strong>Çıkış</strong><br/><small>11:00</small></td>`;
+                          if (out) return `<td><strong>Çıkış (${out.check_out_time || '11:00'})</strong><br/><small>${outName}</small><br/><small style="color:#059669;font-weight:700;">11:00 Sonrası BOŞ</small></td>`;
                           return `<td style="color:#888">${d === todayStr && rm.housekeeping_status === 'dirty' ? 'Temizlik' : 'Boş'}</td>`;
                         }).join('');
                         return `<tr><td><strong>${rm.name || `Oda ${rm.room_number}`}</strong></td>${tds}</tr>`;
