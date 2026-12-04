@@ -4494,7 +4494,13 @@ export default function YonetimApp() {
           const selRoom = rooms.find((r) => Number(r.id) === Number(qcForm.room_id)) || rooms[0];
           const selActiveRes = selRoom ? reservations.find((r) => r.room_id === selRoom.id && isResActiveNow(r)) : null;
           const selTodayIn = selRoom && !selActiveRes ? reservations.find((r) => r.room_id === selRoom.id && r.status === 'confirmed' && r.check_in === todayStr) : null;
-          const selUpcoming = selRoom ? reservations.find((r) => r.room_id === selRoom.id && r.status !== 'cancelled' && r.status !== 'blocked' && r.check_in > todayStr) : null;
+          const selUpcomingList = selRoom
+            ? reservations
+                .filter((r) => r.room_id === selRoom.id && r.status !== 'cancelled' && r.status !== 'blocked' && r.id !== selActiveRes?.id && r.id !== selTodayIn?.id && r.check_in >= (selActiveRes?.check_out || todayStr))
+                .sort((a, b) => String(a.check_in).localeCompare(String(b.check_in)))
+            : [];
+          const selUpcoming = selUpcomingList[0] || null;
+          const selSameDayTurnover = Boolean(selActiveRes && selUpcoming && selUpcoming.check_in === selActiveRes.check_out);
           const selGuestsCnt = selActiveRes ? Math.max(Number(selActiveRes.guest_count || 0), selActiveRes.reservation_guests?.length || 0, 1) : 0;
           const qcItems = [
             { key: 'linen', label: '1. Nevresim, Yastık & Havlu Takımı Yenilendi' },
@@ -4541,11 +4547,15 @@ export default function YonetimApp() {
                   const isSel = selRoom && Number(r.id) === Number(selRoom.id);
                   const rActive = reservations.find((res) => res.room_id === r.id && isResActiveNow(res));
                   const rInToday = !rActive ? reservations.find((res) => res.room_id === r.id && res.status === 'confirmed' && res.check_in === todayStr) : null;
-                  const rNext = reservations.find((res) => res.room_id === r.id && res.status !== 'cancelled' && res.status !== 'blocked' && res.check_in > todayStr);
+                  const rNext = reservations
+                    .filter((res) => res.room_id === r.id && res.status !== 'cancelled' && res.status !== 'blocked' && res.id !== rActive?.id && res.id !== rInToday?.id && res.check_in >= (rActive?.check_out || todayStr))
+                    .sort((a, b) => String(a.check_in).localeCompare(String(b.check_in)))[0] || null;
                   const isDirty = r.housekeeping_status === 'dirty';
                   const isMaint = r.housekeeping_status === 'maintenance';
                   const isOutToday = rActive && rActive.check_out === todayStr;
+                  const isSameDayTurn = Boolean(rActive && rNext && rNext.check_in === rActive.check_out);
                   const gCnt = rActive ? Math.max(Number(rActive.guest_count || 0), rActive.reservation_guests?.length || 0, 1) : 0;
+                  const inCnt = rInToday ? Math.max(Number(rInToday.guest_count || 0), rInToday.reservation_guests?.length || 0, 1) : 0;
                   return (
                     <button
                       key={`hk-rm-${r.id}`}
@@ -4565,27 +4575,30 @@ export default function YonetimApp() {
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-serif font-bold text-white text-sm">Oda {r.room_number}</span>
-                        {isOutToday && <span className="px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200 text-[9px] font-bold">🚪 Çıkış</span>}
-                        {!isOutToday && rInToday && <span className="px-1.5 py-0.5 rounded bg-sky-400/25 text-sky-200 text-[9px] font-bold">🛎️ Giriş</span>}
+                        <div className="flex items-center gap-1">
+                          {isDirty && <span className="px-1.5 py-0.5 rounded bg-purple-500/30 text-purple-200 text-[9px] font-bold">🧹 Kirli</span>}
+                          {isOutToday && <span className="px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200 text-[9px] font-bold">🚪 Çıkış</span>}
+                          {!isOutToday && rInToday && <span className="px-1.5 py-0.5 rounded bg-sky-400/25 text-sky-200 text-[9px] font-bold">🛎️ Giriş</span>}
+                        </div>
                       </div>
                       <div className={`text-[11px] font-bold ${
-                        isDirty ? 'text-purple-300' : isMaint ? 'text-amber-300' : rActive ? 'text-rose-300' : rInToday ? 'text-sky-300' : 'text-emerald-300'
+                        rActive ? 'text-rose-300' : isDirty ? 'text-purple-300' : isMaint ? 'text-amber-300' : rInToday ? 'text-sky-300' : 'text-emerald-300'
                       }`}>
-                        {isDirty
+                        {rActive
+                          ? (rActive.status === 'blocked' ? '🔒 Satışa Kapalı' : `🔴 Dolu (${gCnt} Kişi)`)
+                          : isDirty
                           ? '🧹 Temizlik Bekliyor'
                           : isMaint
                           ? '🔧 Bakımda'
-                          : rActive
-                          ? (rActive.status === 'blocked' ? '🔒 Satışa Kapalı' : `🔴 Dolu (${gCnt} Kişi)`)
                           : rInToday
                           ? `🛎️ Giriş (${rInToday.check_in_time || '13:00'})`
                           : '✅ Temiz & Hazır'}
                       </div>
                       <div className="text-[10px] text-gray-400 truncate">
                         {rActive
-                          ? `Çıkış: ${fmtShortDateTR(rActive.check_out)} (${rActive.check_out_time || '11:00'})`
+                          ? (isSameDayTurn ? `🔄 ${fmtShortDateTR(rActive.check_out)} Çıkış + Giriş` : `Çıkış: ${fmtShortDateTR(rActive.check_out)} (${rActive.check_out_time || '11:00'})`)
                           : rInToday
-                          ? `Bugün ${rInToday.guest_count || 1} kişi gelecek`
+                          ? `Bugün ${inCnt} kişi gelecek`
                           : rNext
                           ? `Rezerve: ${fmtShortDateTR(rNext.check_in)}`
                           : 'Müsait'}
@@ -4630,20 +4643,24 @@ export default function YonetimApp() {
                         <div className="mt-1 font-bold text-emerald-300">🟢 Oda Şu An Boş</div>
                       )}
                     </div>
-                    <div className={`rounded-2xl p-3 border ${selTodayIn ? 'bg-sky-500/15 border-sky-400/40' : 'bg-white/[0.04] border-white/10'}`}>
+                    <div className={`rounded-2xl p-3 border ${selTodayIn || selSameDayTurnover ? 'bg-sky-500/15 border-sky-400/40' : 'bg-white/[0.04] border-white/10'}`}>
                       <div className="text-[10px] uppercase tracking-wider text-gray-400 font-bold">Sıradaki Rezervasyon</div>
                       {selTodayIn ? (
                         <div className="mt-1 space-y-0.5">
                           <div className="font-bold text-sky-200">🚨 Bugün {selTodayIn.check_in_time || '13:00'} Giriş Bekliyor!</div>
-                          <div className="text-gray-300">{selTodayIn.guest_count || 1} Kişi • Çıkış: {fmtDateTR(selTodayIn.check_out)}</div>
+                          <div className="text-gray-300">{Math.max(Number(selTodayIn.guest_count || 0), selTodayIn.reservation_guests?.length || 0, 1)} Kişi • Çıkış: {fmtDateTR(selTodayIn.check_out)}</div>
                         </div>
                       ) : selUpcoming ? (
                         <div className="mt-1 space-y-0.5">
-                          <div className="font-bold text-amber-200">🟡 Rezerve: {fmtDateTR(selUpcoming.check_in)} ({selUpcoming.check_in_time || '13:00'})</div>
-                          <div className="text-gray-300">{selUpcoming.guest_count || 1} Kişi • Çıkış: {fmtDateTR(selUpcoming.check_out)}</div>
+                          <div className={`font-bold ${selSameDayTurnover ? 'text-sky-200' : 'text-amber-200'}`}>
+                            {selSameDayTurnover ? '🔄 Aynı Gün Devir!' : '🟡 Rezerve:'} {fmtDateTR(selUpcoming.check_in)} ({selUpcoming.check_in_time || '13:00'})
+                          </div>
+                          <div className="text-gray-300">{Math.max(Number(selUpcoming.guest_count || 0), selUpcoming.reservation_guests?.length || 0, 1)} Kişi • Çıkış: {fmtDateTR(selUpcoming.check_out)}</div>
                         </div>
+                      ) : selActiveRes ? (
+                        <div className="mt-1 text-gray-300">Çıkış ({fmtDateTR(selActiveRes.check_out)}) sonrası rezervasyon yok</div>
                       ) : (
-                        <div className="mt-1 text-gray-300">Yaklaşan rezervasyon yok (Müsait)</div>
+                        <div className="mt-1 text-emerald-300 font-semibold">Yaklaşan rezervasyon yok (Müsait)</div>
                       )}
                     </div>
                   </div>
@@ -4729,16 +4746,19 @@ export default function YonetimApp() {
             <div className="rounded-3xl bg-[#182a50]/85 border border-purple-400/25 p-4 sm:p-5 space-y-3">
               <h2 className="font-serif text-base font-bold text-white">📋 Canlı Temizlik &amp; Kalite Bildirim Geçmişi</h2>
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[220px] overflow-y-auto text-xs">
-                {hkLogs.slice(0, 12).map((hl) => (
+                {hkLogs.slice(0, 12).map((hl) => {
+                  const hlRoom = rooms.find((rm) => rm.id === hl.room_id);
+                  return (
                   <div key={hl.id} className="rounded-xl bg-white/[0.06] border border-white/10 p-2.5">
                     <div className="flex justify-between text-[11px]">
-                      <span className="font-bold text-amber-300">Oda {hl.room_id} • {hl.status?.toUpperCase()}</span>
-                      <span className="text-gray-400">{new Date(hl.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span>
+                      <span className="font-bold text-amber-300">Oda {hlRoom?.room_number || hl.room_id} • {hl.status?.toUpperCase()}</span>
+                      <span className="text-gray-400">{new Date(hl.created_at).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
                     {(hl.note || hl.notes) && <div className="text-gray-200 mt-0.5">{hl.note || hl.notes}</div>}
                     {hl.staff_name && <div className="text-[10px] text-gray-400 mt-0.5">👤 {hl.staff_name}</div>}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
