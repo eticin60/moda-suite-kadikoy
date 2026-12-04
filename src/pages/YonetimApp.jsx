@@ -200,6 +200,7 @@ export default function YonetimApp() {
   const [editingGuestId, setEditingGuestId] = useState(null);
   const [editGuestDraft, setEditGuestDraft] = useState({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', nationality: 'TÜRKİYE', vehicle_plate: '', phone: '', gender: 'kadin', age: '' });
   const [activeKpiModal, setActiveKpiModal] = useState(null);
+  const [ledgerTypeFilter, setLedgerTypeFilter] = useState('all');
   const [lastCollectedUndo, setLastCollectedUndo] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
   const [focusedResId, setFocusedResId] = useState(null);
@@ -4243,8 +4244,59 @@ export default function YonetimApp() {
                 <button type="submit" className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2">+ Kasa Kaydı Ekle</button>
               </form>
 
-              <div className="space-y-2 max-h-[380px] overflow-y-auto">
-                {ledger.map((l) => {
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                {[
+                  { id: 'all', label: `📊 Tümü (${ledger.length + orders.filter((o) => o.status !== 'cancelled').length})` },
+                  { id: 'room', label: `🏨 Oda Tahsilatları (${ledger.filter((l) => l.entry_type === 'gelir' && (l.category === 'konaklama' || /Oda\s+\d+/i.test(l.description || ''))).length})` },
+                  { id: 'orders', label: `🌿 Arka Bahçe & Oda Siparişleri (${orders.filter((o) => o.status !== 'cancelled').length})` },
+                  { id: 'expense', label: `➖ Gider & Avans/Maaş (${ledger.filter((l) => l.entry_type !== 'gelir').length})` },
+                ].map((lf) => (
+                  <button
+                    key={lf.id}
+                    type="button"
+                    onClick={() => setLedgerTypeFilter(lf.id)}
+                    className={`px-3 py-1.5 rounded-full font-bold transition ${
+                      ledgerTypeFilter === lf.id
+                        ? 'bg-amber-400 text-slate-950 shadow'
+                        : 'bg-white/[0.06] border border-white/15 text-gray-300 hover:bg-white/[0.12]'
+                    }`}
+                  >
+                    {lf.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="space-y-2 max-h-[440px] overflow-y-auto pr-1">
+                {(ledgerTypeFilter === 'all' || ledgerTypeFilter === 'orders') && orders.filter((o) => o.status !== 'cancelled').map((o) => {
+                  const oDate = String(o.created_at || '').slice(0, 10);
+                  const oTime = o.created_at ? new Date(o.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '';
+                  const oRoom = rooms.find((rm) => rm.id === o.room_id);
+                  const oRes = o.reservation_id ? reservations.find((r) => r.id === o.reservation_id) : null;
+                  const oGuest = o.guest_name || oRes?.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || '';
+                  const itemsTxt = (o.folio_order_items || []).map((it) => `${it.quantity}× ${it.item_name || 'Ürün'}`).join(', ');
+                  return (
+                    <div key={`ord-${o.id}`} className="rounded-xl bg-emerald-500/[0.07] border border-emerald-400/25 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200 font-bold text-[10px]">🌿 ARKA BAHÇE / SİPARİŞ</span>
+                          <span className="text-amber-200 font-mono font-bold">{fmtDateTR(oDate)} {oTime ? `🕒 ${oTime}` : ''}</span>
+                          <span className="text-gray-300">• {o.source_unit || 'Oda/Bahçe'} ({o.status})</span>
+                        </div>
+                        {itemsTxt && <div className="text-gray-200 font-medium">{itemsTxt}</div>}
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                          {oRoom && <span className="px-2 py-0.5 rounded-md bg-amber-400/15 border border-amber-400/30 text-amber-200 font-bold">🏨 {oRoom.name || `Oda ${oRoom.room_number}`}</span>}
+                          {oGuest && <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 font-bold">👤 {oGuest}</span>}
+                        </div>
+                      </div>
+                      <span className="font-bold text-sm text-emerald-300">+₺{Number(o.total_amount || 0).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}</span>
+                    </div>
+                  );
+                })}
+                {ledgerTypeFilter !== 'orders' && ledger.filter((l) => {
+                  if (ledgerTypeFilter === 'room') return l.entry_type === 'gelir' && (l.category === 'konaklama' || /Oda\s+\d+/i.test(l.description || ''));
+                  if (ledgerTypeFilter === 'expense') return l.entry_type !== 'gelir';
+                  return true;
+                }).map((l) => {
                   const cur = parseLedgerCurrency(l);
                   const sym = currencySymbol(cur);
                   const descStr = String(l.description || '');
@@ -4286,6 +4338,11 @@ export default function YonetimApp() {
                             title="Ödeme / Kasa Tarihini Düzenle"
                           />
                           <span>• {l.entry_type.toUpperCase()} ({l.payment_method})</span>
+                          {l.created_at && (
+                            <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[10px] font-mono text-sky-200">
+                              🕒 {new Date(l.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          )}
                           <span className="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-mono text-amber-300">{cur}</span>
                         </div>
                         <div className="text-gray-300">{l.description}</div>
