@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   BedDouble,
   Users,
@@ -201,6 +202,7 @@ export default function YonetimApp() {
   const [editGuestDraft, setEditGuestDraft] = useState({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', nationality: 'TÜRKİYE', vehicle_plate: '', phone: '', gender: 'kadin', age: '' });
   const [activeKpiModal, setActiveKpiModal] = useState(null);
   const [ledgerTypeFilter, setLedgerTypeFilter] = useState('all');
+  const [ledgerSearch, setLedgerSearch] = useState('');
   const [monthlyPayFilter, setMonthlyPayFilter] = useState('all');
   const [monthlyChannelFilter, setMonthlyChannelFilter] = useState('all');
   const [monthlySearch, setMonthlySearch] = useState('');
@@ -2349,7 +2351,9 @@ export default function YonetimApp() {
             )}
 
             {/* 7 Günlük Moda Suites Doluluk & Blokaj Çizelgesi */}
-            <div className={ganttFullscreen ? 'fixed inset-0 z-50 bg-[#12203d] p-4 sm:p-6 overflow-auto space-y-4' : 'rounded-3xl bg-[#182a50]/90 border border-white/10 p-4 sm:p-6 space-y-4 shadow-2xl'}>
+            {(() => {
+              const ganttNode = (
+            <div className={ganttFullscreen ? 'fixed inset-0 z-40 w-screen h-screen bg-[#0c162d] p-3 sm:p-6 overflow-auto space-y-4' : 'rounded-3xl bg-[#182a50]/90 border border-white/10 p-4 sm:p-6 space-y-4 shadow-2xl'}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
@@ -2816,6 +2820,9 @@ export default function YonetimApp() {
               </table>
               </div>
             </div>
+              );
+              return ganttFullscreen && typeof document !== 'undefined' ? createPortal(ganttNode, document.body) : ganttNode;
+            })()}
 
             {/* Rezervasyon Listesi (Hem 1. Rezervasyon Çizelgesi hem 2. PMS & Doluluk sekmesinde görünür) */}
             {(activeTab === 'pms' || activeTab === 'rezervasyon') && (
@@ -2823,24 +2830,38 @@ export default function YonetimApp() {
 
               {(() => {
                 const isPastRes = (r) => r.status === 'checked_out' || (r.status !== 'checked_in' && r.status !== 'cancelled' && r.check_out <= todayStr);
+                const isUnpaidRes = (r) => r.status !== 'cancelled' && r.status !== 'blocked' && isHotelCollectedChannel(r.channel) && (Number(r.remaining_balance || 0) > 0 || ((r.currency === 'EUR' || r.currency === 'USD') && Number(r.folio_extras_total || 0) > 0));
                 const filteredReservations = reservations.filter((r) => {
                   if (resFilterRoom !== 'all' && String(r.room_id) !== resFilterRoom) return false;
                   if (resFilterChannel !== 'all' && (r.channel || '').toLowerCase() !== resFilterChannel) return false;
                   if (resFilterStatus === 'current_upcoming' && (r.status === 'cancelled' || isPastRes(r))) return false;
-                  if (resFilterStatus === 'active' && !isResActiveNow(r)) return false;
-                  if (resFilterStatus === 'upcoming' && !(r.status !== 'cancelled' && r.check_in > todayStr)) return false;
-                  if (resFilterStatus === 'unpaid' && !(r.status !== 'cancelled' && Number(r.remaining_balance || 0) > 0)) return false;
+                  if (resFilterStatus === 'active' && !(isResActiveNow(r) && r.status !== 'blocked')) return false;
+                  if (resFilterStatus === 'upcoming' && !(r.status !== 'cancelled' && r.status !== 'checked_in' && r.check_in > todayStr)) return false;
+                  if (resFilterStatus === 'unpaid' && !isUnpaidRes(r)) return false;
                   if (resFilterStatus === 'checked_in' && r.status !== 'checked_in') return false;
                   if (resFilterStatus === 'past' && !isPastRes(r)) return false;
                   if (resFilterStatus === 'cancelled' && r.status !== 'cancelled') return false;
                   if (searchQuery.trim()) {
-                    const gNames = (r.reservation_guests || []).map((g) => g.full_name).join(' ');
+                    const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                    const gNames = rGuests.map((g) => g.full_name).join(' ');
                     if (![String(r.rooms?.room_number), r.rooms?.name, gNames, r.raw_excel_text, r.notes, r.channel, r.reservation_code].join(' ').toLowerCase().includes(searchQuery.toLowerCase())) return false;
                   }
                   return true;
+                }).sort((a, b) => {
+                  const rank = (x) => (x.status === 'checked_in' ? 0 : x.status === 'confirmed' && x.check_in === todayStr ? 1 : !isPastRes(x) && x.status !== 'cancelled' ? 2 : 3);
+                  const ra = rank(a);
+                  const rb = rank(b);
+                  if (ra !== rb) return ra - rb;
+                  if (ra === 0) return Number(a.rooms?.room_number || a.room_id || 0) - Number(b.rooms?.room_number || b.room_id || 0);
+                  return String(a.check_in || '').localeCompare(String(b.check_in || ''));
                 });
                 const currentUpcomingCount = reservations.filter((r) => r.status !== 'cancelled' && !isPastRes(r)).length;
+                const activeNowCount = reservations.filter((r) => isResActiveNow(r) && r.status !== 'blocked').length;
+                const upcomingCount = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'checked_in' && r.check_in > todayStr).length;
+                const unpaidCount = reservations.filter((r) => isUnpaidRes(r)).length;
+                const checkedInCount = reservations.filter((r) => r.status === 'checked_in').length;
                 const pastResCount = reservations.filter((r) => isPastRes(r)).length;
+                const cancelledCount = reservations.filter((r) => r.status === 'cancelled').length;
                 return (
               <div className={`${showNewBookingForm ? 'lg:col-span-8' : 'lg:col-span-12'} rounded-3xl bg-[#182a50]/85 border border-white/10 p-4 sm:p-5 space-y-3`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2907,12 +2928,12 @@ export default function YonetimApp() {
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                   {[
                     { id: 'current_upcoming', label: `✨ Aktif & Gelecek (${currentUpcomingCount})` },
-                    { id: 'active', label: '🟢 Bugün Odada' },
-                    { id: 'upcoming', label: '📅 Yaklaşan' },
-                    { id: 'unpaid', label: '💳 Kalan Ödemeli' },
-                    { id: 'checked_in', label: '✅ Giriş Yapılan' },
+                    { id: 'active', label: `🟢 Bugün Odada (${activeNowCount})` },
+                    { id: 'upcoming', label: `📅 Yaklaşan (${upcomingCount})` },
+                    { id: 'unpaid', label: `💳 Kalan Ödemeli (${unpaidCount})` },
+                    { id: 'checked_in', label: `✅ Giriş Yapılan (${checkedInCount})` },
                     { id: 'past', label: `🗂️ Geçmiş / Çıkış (${pastResCount})` },
-                    { id: 'cancelled', label: '❌ İptaller' },
+                    { id: 'cancelled', label: `❌ İptaller (${cancelledCount})` },
                     { id: 'all', label: `Tümü (${reservations.length})` },
                   ].map((st) => (
                     <button
@@ -4467,15 +4488,24 @@ export default function YonetimApp() {
                   airbnb: { paid: 0, rem: 0, count: 0 },
                   expedia: { paid: 0, rem: 0, count: 0 },
                 };
-                reservations.filter((r) => r.status !== 'cancelled').forEach((r) => {
+                reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked').forEach((r) => {
                   const key = r.channel === 'airbnb' || r.payment_collector === 'airbnb_payout'
                     ? 'airbnb'
                     : r.channel === 'expedia' || r.channel === 'booking' || r.payment_collector === 'expedia_payout'
                     ? 'expedia'
                     : 'hotel';
                   const mult = r.currency === 'EUR' ? fxRates.EUR : r.currency === 'USD' ? fxRates.USD : 1;
-                  chBuckets[key].paid += Number(r.paid_amount || 0) * mult;
-                  chBuckets[key].rem += Number(r.remaining_balance || 0) * mult;
+                  if (key === 'airbnb') {
+                    const tot = Number(r.guest_paid_total || 0) * mult;
+                    if (r.status === 'checked_in' || r.status === 'checked_out') {
+                      chBuckets.airbnb.paid += tot;
+                    } else {
+                      chBuckets.airbnb.rem += tot;
+                    }
+                  } else {
+                    chBuckets[key].paid += Number(r.paid_amount || 0) * mult;
+                    chBuckets[key].rem += Number(r.remaining_balance || 0) * mult;
+                  }
                   chBuckets[key].count += 1;
                 });
                 return (
@@ -4582,31 +4612,66 @@ export default function YonetimApp() {
                 );
               })()}
 
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                {[
-                  { id: 'all', label: `📊 Tümü (${ledger.length + orders.filter((o) => o.status !== 'cancelled').length})` },
-                  { id: 'room', label: '🏨 Otel Tahsilat' },
-                  { id: 'bahce', label: '🌿 Bahçe Tahsilat & Sipariş' },
-                  { id: 'extra', label: '➕ Odaya Eklenen Ekstra' },
-                  { id: 'expense', label: `➖ Gider & Avans (${ledger.filter((l) => l.entry_type !== 'gelir').length})` },
-                ].map((lf) => (
-                  <button
-                    key={lf.id}
-                    type="button"
-                    onClick={() => setLedgerTypeFilter(lf.id)}
-                    className={`px-3 py-1.5 rounded-full font-bold transition ${
-                      ledgerTypeFilter === lf.id
-                        ? 'bg-amber-400 text-slate-950 shadow'
-                        : 'bg-white/[0.06] border border-white/15 text-gray-300 hover:bg-white/[0.12]'
-                    }`}
-                  >
-                    {lf.label}
-                  </button>
-                ))}
+              {(() => {
+                const activeResPool = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked');
+                const airbnbKasaRes = activeResPool.filter((r) => r.channel === 'airbnb' || r.payment_collector === 'airbnb_payout');
+                const expediaKasaRes = activeResPool.filter((r) => r.channel === 'expedia' || r.channel === 'booking' || r.payment_collector === 'expedia_payout');
+                const extraKasaRes = activeResPool.filter((r) => Number(r.folio_extras_total || 0) > 0);
+                const qLed = ledgerSearch.trim().toLowerCase();
+                const matchesQ = (...parts) => !qLed || parts.filter(Boolean).join(' ').toLowerCase().includes(qLed);
+                return (
+                  <>
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    value={ledgerSearch}
+                    onChange={(e) => setLedgerSearch(e.target.value)}
+                    placeholder="🔍 Oda no, misafir adı, rezervasyon kodu, yöntem veya açıklama ara..."
+                    className="flex-1 min-w-[220px] rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-xs text-white"
+                  />
+                  {ledgerSearch && (
+                    <button type="button" onClick={() => setLedgerSearch('')} className="px-3 py-2 rounded-xl bg-white/10 text-gray-200 text-xs font-bold">
+                      Temizle ✕
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  {[
+                    { id: 'all', label: `📊 Tümü (${ledger.length + orders.filter((o) => o.status !== 'cancelled').length + airbnbKasaRes.length + expediaKasaRes.length})` },
+                    { id: 'room', label: '🏨 Otel Tahsilat' },
+                    { id: 'cash', label: '💵 Nakit' },
+                    { id: 'pos', label: '💳 POS / Kart' },
+                    { id: 'iban', label: '🏦 Havale / IBAN' },
+                    { id: 'airbnb', label: `🏠 Airbnb (${airbnbKasaRes.length})` },
+                    { id: 'expedia', label: `✈️ Expedia / Booking (${expediaKasaRes.length})` },
+                    { id: 'bahce', label: '🌿 Bahçe Tahsilat & Sipariş' },
+                    { id: 'extra', label: `➕ Odaya Ekstra (${extraKasaRes.length})` },
+                    { id: 'expense', label: `➖ Gider & Avans (${ledger.filter((l) => l.entry_type !== 'gelir').length})` },
+                  ].map((lf) => (
+                    <button
+                      key={lf.id}
+                      type="button"
+                      onClick={() => setLedgerTypeFilter(lf.id)}
+                      className={`px-3 py-1.5 rounded-full font-bold transition ${
+                        ledgerTypeFilter === lf.id
+                          ? 'bg-amber-400 text-slate-950 shadow'
+                          : 'bg-white/[0.06] border border-white/15 text-gray-300 hover:bg-white/[0.12]'
+                      }`}
+                    >
+                      {lf.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              <div className="space-y-2 max-h-[440px] overflow-y-auto pr-1">
-                {(ledgerTypeFilter === 'all' || ledgerTypeFilter === 'bahce') && orders.filter((o) => o.status !== 'cancelled').map((o) => {
+              <div className="space-y-2 max-h-[640px] overflow-y-auto pr-1">
+                {(ledgerTypeFilter === 'all' || ledgerTypeFilter === 'bahce') && orders.filter((o) => o.status !== 'cancelled').filter((o) => {
+                  const oRoom = rooms.find((rm) => rm.id === o.room_id);
+                  const oRes = o.reservation_id ? reservations.find((r) => r.id === o.reservation_id) : null;
+                  const oGuest = o.guest_name || oRes?.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || '';
+                  const itemsTxt = (o.folio_order_items || []).map((it) => `${it.quantity}× ${it.item_name || 'Ürün'}`).join(', ');
+                  return matchesQ(oRoom?.name, `oda ${oRoom?.room_number}`, oGuest, itemsTxt, o.source_unit);
+                }).map((o) => {
                   const oDate = String(o.created_at || '').slice(0, 10);
                   const oTime = o.created_at ? new Date(o.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '';
                   const oRoom = rooms.find((rm) => rm.id === o.room_id);
@@ -4634,16 +4699,22 @@ export default function YonetimApp() {
                 {ledger.filter((l) => {
                   const isBahce = l.category === 'bahce' || /bahçe|bahce|kafe|masa/i.test(l.description || '');
                   const isExtra = l.category === 'oda_ekstra' || /ekstra|minibar|kahvaltı|geç çıkış|coworking/i.test(l.description || '');
-                  if (ledgerTypeFilter === 'room') return l.entry_type === 'gelir' && !isBahce && !isExtra;
-                  if (ledgerTypeFilter === 'bahce') return l.entry_type === 'gelir' && isBahce;
-                  if (ledgerTypeFilter === 'extra') return l.entry_type === 'gelir' && isExtra;
-                  if (ledgerTypeFilter === 'expense') return l.entry_type !== 'gelir';
+                  const pm = String(l.payment_method || '').toLowerCase();
+                  if (ledgerTypeFilter === 'airbnb' || ledgerTypeFilter === 'expedia') return false;
+                  if (ledgerTypeFilter === 'room' && !(l.entry_type === 'gelir' && !isBahce && !isExtra)) return false;
+                  if (ledgerTypeFilter === 'cash' && !(l.entry_type === 'gelir' && pm.includes('nakit'))) return false;
+                  if (ledgerTypeFilter === 'pos' && !(l.entry_type === 'gelir' && (pm.includes('pos') || pm.includes('kart')))) return false;
+                  if (ledgerTypeFilter === 'iban' && !(l.entry_type === 'gelir' && (pm.includes('iban') || pm.includes('havale')))) return false;
+                  if (ledgerTypeFilter === 'bahce' && !(l.entry_type === 'gelir' && isBahce)) return false;
+                  if (ledgerTypeFilter === 'extra' && !(l.entry_type === 'gelir' && isExtra)) return false;
+                  if (ledgerTypeFilter === 'expense' && !(l.entry_type !== 'gelir')) return false;
+                  if (!matchesQ(l.description, l.payment_method, l.entry_date, l.category)) return false;
                   return true;
                 }).map((l) => {
                   const cur = parseLedgerCurrency(l);
                   const sym = currencySymbol(cur);
                   const descStr = String(l.description || '');
-                  const codeMatch = descStr.match(/\(([A-Z0-9-]+)\)/);
+                  const codeMatch = descStr.match(/\b(MS-[A-Z0-9-]+)\b/i) || descStr.match(/\(([A-Z0-9-]+)\)/);
                   const allResPool = historyReservations.length > 0 ? historyReservations : reservations;
                   const matchedRes = codeMatch
                     ? (reservations.find((r) => r.reservation_code === codeMatch[1]) || allResPool.find((r) => r.reservation_code === codeMatch[1]))
@@ -4857,7 +4928,106 @@ export default function YonetimApp() {
                     </div>
                   );
                 })}
+
+                {(ledgerTypeFilter === 'all' || ledgerTypeFilter === 'airbnb') && airbnbKasaRes.filter((r) => {
+                  const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                  const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
+                  return matchesQ(`oda ${r.rooms?.room_number || r.room_id}`, r.rooms?.name, gFull, r.reservation_code, 'airbnb');
+                }).map((r) => {
+                  const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                  const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
+                  const gCnt = Math.max(Number(r.guest_count || 0), rGuests.length || 0, 1);
+                  const isCollected = r.status === 'checked_in' || r.status === 'checked_out';
+                  const symR = currencySymbol(r.currency);
+                  return (
+                    <div
+                      key={`kasa-abnb-${r.id}`}
+                      onClick={() => { setFocusedResId(r.id); setSelectedRoomModal(r.room_id); }}
+                      className="cursor-pointer rounded-xl bg-rose-500/[0.06] hover:bg-rose-500/[0.11] border border-rose-400/25 p-3 flex flex-wrap items-center justify-between gap-2 text-xs transition"
+                    >
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="px-2 py-0.5 rounded bg-rose-500/20 text-rose-200 font-bold text-[10px]">🏠 AIRBNB</span>
+                          <span className="px-2 py-0.5 rounded bg-amber-400/15 border border-amber-400/30 text-amber-200 font-bold text-[10px]">🏨 Oda {r.rooms?.room_number || r.room_id}</span>
+                          <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${isCollected ? 'bg-emerald-500/20 text-emerald-200' : 'bg-amber-400/20 text-amber-200'}`}>
+                            {isCollected ? '✅ Check-in Yapıldı (Ödeme Alındı)' : '⏳ Check-in Sonrası Alınacak'}
+                          </span>
+                        </div>
+                        <div className="text-white font-semibold truncate">👤 {gFull} • 👥 {gCnt} Kişi</div>
+                        <div className="text-[11px] text-gray-300">📅 {fmtDateTR(r.check_in)} → {fmtDateTR(r.check_out)} • Kod: {r.reservation_code}</div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className={`font-bold text-sm ${isCollected ? 'text-emerald-300' : 'text-amber-300'}`}>{symR}{Number(r.guest_paid_total || 0).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}</div>
+                        {Number(r.folio_extras_total || 0) > 0 && <div className="text-[10px] text-amber-200">+ ₺{r.folio_extras_total} Ekstra</div>}
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {(ledgerTypeFilter === 'all' || ledgerTypeFilter === 'expedia') && expediaKasaRes.filter((r) => {
+                  const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                  const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
+                  return matchesQ(`oda ${r.rooms?.room_number || r.room_id}`, r.rooms?.name, gFull, r.reservation_code, r.channel);
+                }).map((r) => {
+                  const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                  const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
+                  const gCnt = Math.max(Number(r.guest_count || 0), rGuests.length || 0, 1);
+                  const pDt = getExpediaPayoutDate(r);
+                  const isCollected = Number(r.remaining_balance || 0) <= 0;
+                  const symR = currencySymbol(r.currency);
+                  return (
+                    <div
+                      key={`kasa-exp-${r.id}`}
+                      onClick={() => { setFocusedResId(r.id); setSelectedRoomModal(r.room_id); }}
+                      className="cursor-pointer rounded-xl bg-amber-500/[0.06] hover:bg-amber-500/[0.11] border border-amber-400/25 p-3 flex flex-wrap items-center justify-between gap-2 text-xs transition"
+                    >
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 font-bold text-[10px]">✈️ {getChannelLabel(r.channel).toUpperCase()}</span>
+                          <span className="px-2 py-0.5 rounded bg-white/10 text-amber-200 font-bold text-[10px]">🏨 Oda {r.rooms?.room_number || r.room_id}</span>
+                          <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${isCollected ? 'bg-emerald-500/20 text-emerald-200' : 'bg-sky-500/20 text-sky-200'}`}>
+                            {isCollected ? '✅ Ödeme Alındı' : `⏳ Vade (+38g): ${fmtDateTR(pDt)}`}
+                          </span>
+                        </div>
+                        <div className="text-white font-semibold truncate">👤 {gFull} • 👥 {gCnt} Kişi</div>
+                        <div className="text-[11px] text-gray-300">📅 {fmtDateTR(r.check_in)} → {fmtDateTR(r.check_out)} • Kod: {r.reservation_code}</div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className={`font-bold text-sm ${isCollected ? 'text-emerald-300' : 'text-sky-300'}`}>{symR}{Number(r.guest_paid_total || 0).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {ledgerTypeFilter === 'extra' && extraKasaRes.filter((r) => {
+                  const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                  const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
+                  return matchesQ(`oda ${r.rooms?.room_number || r.room_id}`, gFull, r.notes, r.reservation_code);
+                }).map((r) => {
+                  const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                  const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
+                  return (
+                    <div
+                      key={`kasa-ext-${r.id}`}
+                      onClick={() => { setFocusedResId(r.id); setSelectedRoomModal(r.room_id); }}
+                      className="cursor-pointer rounded-xl bg-amber-400/[0.08] hover:bg-amber-400/[0.14] border border-amber-400/30 p-3 flex flex-wrap items-center justify-between gap-2 text-xs transition"
+                    >
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="px-2 py-0.5 rounded bg-amber-400/20 text-amber-200 font-bold text-[10px]">➕ ODAYA EKLENEN EKSTRA</span>
+                          <span className="px-2 py-0.5 rounded bg-white/10 text-amber-200 font-bold text-[10px]">🏨 Oda {r.rooms?.room_number || r.room_id}</span>
+                        </div>
+                        <div className="text-white font-semibold truncate">👤 {gFull}</div>
+                        <div className="text-[11px] text-gray-300 truncate">📅 {fmtDateTR(r.check_in)} → {fmtDateTR(r.check_out)} • {r.notes || r.reservation_code}</div>
+                      </div>
+                      <div className="font-bold text-sm text-amber-300 shrink-0">+₺{Number(r.folio_extras_total || 0).toLocaleString('tr-TR')}</div>
+                    </div>
+                  );
+                })}
               </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
         )}
