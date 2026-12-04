@@ -773,6 +773,18 @@ export default function YonetimApp() {
     expedia: 'Expedia',
     booking: 'Booking',
   }[(ch || 'direct').toLowerCase()] || ch || 'Otel Müşterisi');
+  const getRoomLogo = (num) => ({
+    1: { icon: '🔑', tag: '01' },
+    2: { icon: '🛁', tag: '02' },
+    3: { icon: '🚋', tag: '03' },
+    4: { icon: '🌅', tag: '04' },
+    5: { icon: '🌊', tag: '05' },
+    6: { icon: '🏡', tag: '06' },
+    7: { icon: '🍳', tag: '07' },
+    8: { icon: '🏛️', tag: '08' },
+    9: { icon: '🏙️', tag: '09' },
+    10: { icon: '🫧', tag: '10' },
+  }[Number(num)] || { icon: '🛏️', tag: String(num || '—').padStart(2, '0') });
   const remainingRows = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && isHotelCollectedChannel(r.channel) && Number(r.remaining_balance || 0) > 0);
   const totalRevenue = reservations.reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
   const totalRemaining = remainingRows.filter((r) => r.currency !== 'EUR' && r.currency !== 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
@@ -1473,9 +1485,20 @@ export default function YonetimApp() {
                       <div className={`absolute top-0 left-0 right-0 h-1.5 ${activeRes ? 'bg-gradient-to-r from-rose-500 to-red-500' : todayIncoming ? 'bg-gradient-to-r from-sky-400 to-cyan-400' : rm.housekeeping_status === 'dirty' ? 'bg-gradient-to-r from-purple-400 to-fuchsia-500' : 'bg-gradient-to-r from-emerald-400 to-teal-400'}`} />
                       <div className="space-y-1.5">
                         <div className="flex justify-between items-start gap-2">
-                          <div>
-                            <div className="font-serif font-bold text-white text-base sm:text-lg leading-snug">{rm.name || `Oda ${rm.room_number}`}</div>
-                            <div className="text-[11px] text-gray-300">Kapasite: {rm.capacity} Kişi • <strong className="text-amber-300">₺{Number(rm.weekday_price).toLocaleString('tr-TR')}/gece</strong></div>
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            {(() => {
+                              const rLogo = getRoomLogo(rm.room_number || rm.id);
+                              return (
+                                <div className="w-10 h-10 rounded-xl bg-black/50 border border-amber-400/35 flex flex-col items-center justify-center shrink-0 shadow-inner">
+                                  <span className="text-sm leading-none">{rLogo.icon}</span>
+                                  <span className="text-[9px] font-mono font-bold text-amber-300 mt-0.5">{rLogo.tag}</span>
+                                </div>
+                              );
+                            })()}
+                            <div className="min-w-0">
+                              <div className="font-serif font-bold text-white text-base sm:text-lg leading-snug">{rm.name || `Oda ${rm.room_number}`}</div>
+                              <div className="text-[11px] text-gray-300">Kapasite: {rm.capacity} Kişi • <strong className="text-amber-300">₺{Number(rm.weekday_price).toLocaleString('tr-TR')}/gece</strong></div>
+                            </div>
                           </div>
                           <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${activeRes ? 'bg-rose-500/20 text-rose-200 border border-rose-400/40' : todayIncoming ? 'bg-sky-500/20 text-sky-200 border border-sky-400/40' : rm.housekeeping_status === 'dirty' ? 'bg-purple-500/25 text-purple-200 border border-purple-400/45' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'}`}>
                             {statusBadge}
@@ -1780,7 +1803,17 @@ export default function YonetimApp() {
                         className="hover:bg-white/[0.03] cursor-pointer transition"
                       >
                         <td className="py-3 pr-4 min-w-[235px] max-w-[260px]">
-                          <div className="font-bold text-white text-sm truncate" title={rm.name}>{rm.name || `Oda ${rm.room_number}`}</div>
+                          <div className="flex items-center gap-2">
+                            {(() => {
+                              const rLogo = getRoomLogo(rm.room_number || rm.id);
+                              return (
+                                <span className="w-7 h-7 rounded-lg bg-black/50 border border-amber-400/30 flex items-center justify-center text-xs shrink-0" title={`Oda ${rm.room_number}`}>
+                                  {rLogo.icon}
+                                </span>
+                              );
+                            })()}
+                            <div className="font-bold text-white text-sm truncate" title={rm.name}>{rm.name || `Oda ${rm.room_number}`}</div>
+                          </div>
                           {todayRes && todayMini ? (
                             <div className="space-y-0.5 mt-0.5">
                               <div className="text-[11px] font-semibold text-emerald-300 truncate">{todayMini.who}</div>
@@ -2114,12 +2147,26 @@ export default function YonetimApp() {
                       await supabase.from('reservations').update({ payment_breakdown: nextPb }).eq('id', parentRes.id);
                       await loadAll();
                     };
+                    const fullRoomObj = rooms.find((rm) => rm.id === (parentRes?.room_id || g.reservations?.room_id));
+                    const rNum = fullRoomObj?.room_number || g.reservations?.rooms?.room_number || g.reservations?.room_id;
+                    const rName = fullRoomObj?.name || `Oda ${rNum || '—'}`;
+                    const rLogo = getRoomLogo(rNum);
+                    const { face } = parseGuestImages(g.id_document_path);
                     return (
                     <tr key={g.id} className="hover:bg-white/[0.02]">
                       <td className="py-2 pr-2 font-semibold text-white">
-                        <span>{g.full_name}</span>
-                        {gFlags.vip && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 text-[10px]">⭐ VIP</span>}
-                        {gFlags.blacklist && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200 text-[10px]">⛔ Kara Liste</span>}
+                        <div className="flex items-center gap-2">
+                          {face ? (
+                            <img src={face} alt={g.full_name} className="w-7 h-7 rounded-lg object-cover border border-amber-400/35 shrink-0" />
+                          ) : (
+                            <div className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center text-[10px] font-bold text-gray-300 shrink-0">{(g.full_name || '?')[0]}</div>
+                          )}
+                          <div>
+                            <span>{g.full_name}</span>
+                            {gFlags.vip && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 text-[10px]">⭐ VIP</span>}
+                            {gFlags.blacklist && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200 text-[10px]">⛔ Kara Liste</span>}
+                          </div>
+                        </div>
                       </td>
                       <td className="py-2 pr-2">
                         <span className="text-gray-300">{g.nationality}</span> •{' '}
@@ -2129,7 +2176,15 @@ export default function YonetimApp() {
                       </td>
                       <td className="py-2 pr-2 text-gray-300">{g.birth_date || (g.age ? `${g.age} yaş` : '—')} • {g.gender}</td>
                       <td className="py-2 pr-2 text-gray-300">{g.phone || '—'} {g.vehicle_plate ? `• 🚗 ${g.vehicle_plate}` : ''}</td>
-                      <td className="py-2 pr-2 text-amber-300">Oda {g.reservations?.rooms?.room_number || g.reservations?.room_id} ({g.reservations?.check_in})</td>
+                      <td className="py-2 pr-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-6 h-6 rounded-md bg-black/50 border border-amber-400/30 flex items-center justify-center text-xs shrink-0">{rLogo.icon}</span>
+                          <div className="min-w-0">
+                            <div className="text-amber-300 font-semibold truncate max-w-[180px]" title={rName}>{rName}</div>
+                            <div className="text-[10px] text-gray-400">{g.reservations?.check_in} → {g.reservations?.check_out || parentRes?.check_out || ''}</div>
+                          </div>
+                        </div>
+                      </td>
                       <td className="py-2 flex flex-wrap items-center gap-1">
                         <button type="button" onClick={() => markKbsReported(g.id, !g.kbs_reported)} className={`px-2 py-1 rounded-lg font-semibold ${g.kbs_reported ? 'bg-emerald-500/20 text-emerald-200' : 'bg-amber-400/20 text-amber-200'}`}>
                           {g.kbs_reported ? '📥 Giriş ✓' : '📥 Giriş'}
