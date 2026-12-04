@@ -1317,7 +1317,7 @@ export default function YonetimApp() {
     );
   };
   const remainingRows = reservations
-    .filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && isHotelCollectedChannel(r.channel) && Number(r.remaining_balance || 0) > 0)
+    .filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && isHotelCollectedChannel(r.channel) && (Number(r.remaining_balance || 0) > 0 || ((r.currency === 'EUR' || r.currency === 'USD') && Number(r.folio_extras_total || 0) > 0)))
     .sort((a, b) => {
       const aDueNow = a.check_in <= todayStr ? 0 : 1;
       const bDueNow = b.check_in <= todayStr ? 0 : 1;
@@ -1327,7 +1327,9 @@ export default function YonetimApp() {
       return Number(b.remaining_balance || 0) - Number(a.remaining_balance || 0);
     });
   const totalRevenue = reservations.reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
-  const totalRemaining = remainingRows.filter((r) => r.currency !== 'EUR' && r.currency !== 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
+  const totalRemaining =
+    remainingRows.filter((r) => r.currency !== 'EUR' && r.currency !== 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0)
+    + remainingRows.filter((r) => r.currency === 'EUR' || r.currency === 'USD').reduce((s, r) => s + Number(r.folio_extras_total || 0), 0);
   const totalRemainingEur = remainingRows.filter((r) => r.currency === 'EUR').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
   const totalRemainingUsd = remainingRows.filter((r) => r.currency === 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
   // A4: Gerçek müşteri doluluğu blokajlı odaları hariç tutar
@@ -6712,7 +6714,10 @@ export default function YonetimApp() {
                                       {pb.door_code ? ` • 🔑 ${pb.door_code}` : ''}
                                     </div>
                                   </td>
-                                  <td className="py-2.5 px-3 font-bold text-rose-300 whitespace-nowrap">{currencySymbol(r.currency)}{r.remaining_balance}</td>
+                                  <td className="py-2.5 px-3 font-bold text-rose-300 whitespace-nowrap">
+                                {currencySymbol(r.currency)}{r.remaining_balance}
+                                {(r.currency === 'EUR' || r.currency === 'USD') && Number(r.folio_extras_total || 0) > 0 ? ` + ₺${r.folio_extras_total}` : ''}
+                              </td>
                                   <td className="py-2.5 px-3 text-right whitespace-nowrap">
                                     {r.status === 'checked_out' ? (
                                       <span className="px-2.5 py-1 rounded-lg bg-white/10 text-emerald-300 font-bold">🚪 Çıkış Yapıldı ✓</span>
@@ -6998,7 +7003,10 @@ export default function YonetimApp() {
                               <td className="py-2.5 px-3 text-white font-medium min-w-[180px]">{gFull}</td>
                               <td className="py-2.5 px-3 whitespace-nowrap">{currencySymbol(r.currency)}{r.guest_paid_total}</td>
                               <td className="py-2.5 px-3 text-emerald-300 whitespace-nowrap">{currencySymbol(r.currency)}{r.paid_amount}</td>
-                              <td className="py-2.5 px-3 font-bold text-rose-300 whitespace-nowrap">{currencySymbol(r.currency)}{r.remaining_balance}</td>
+                              <td className="py-2.5 px-3 font-bold text-rose-300 whitespace-nowrap">
+                                {currencySymbol(r.currency)}{r.remaining_balance}
+                                {(r.currency === 'EUR' || r.currency === 'USD') && Number(r.folio_extras_total || 0) > 0 ? ` + ₺${r.folio_extras_total}` : ''}
+                              </td>
                               <td className="py-2.5 px-3 text-right whitespace-nowrap">
                                 <div className="inline-flex items-center justify-end gap-1.5">
                                   <button type="button" onClick={() => collectReservationBalance(r)} className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold" title="Kalan tutarı kasaya tahsil et">
