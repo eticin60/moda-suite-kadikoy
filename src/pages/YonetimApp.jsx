@@ -1161,11 +1161,11 @@ export default function YonetimApp() {
               if (liveOverlaps.length === 0 && flaggedNotes.length === 0) return null;
               const fmtGuest = (r) => r.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.reservation_code;
               const fmtChannel = (ch) => (ch === 'airbnb' ? 'Airbnb' : ch === 'expedia' ? 'Expedia' : ch === 'booking' ? 'Booking' : ch === 'whatsapp' ? 'WhatsApp' : ch === 'phone' ? 'Tel/Rez' : 'Otel Müşterisi');
+              const dateFreeRoomsFor = (r) =>
+                rooms.filter((rm) => rm.id !== r.room_id && !activePool.some((other) => other.id !== r.id && other.room_id === rm.id && other.check_in < r.check_out && other.check_out > r.check_in));
               const suggestRoomsFor = (r) => {
                 const needCap = r.guest_count || r.reservation_guests?.length || 1;
-                return rooms
-                  .filter((rm) => rm.id !== r.room_id && (rm.capacity || 2) >= needCap)
-                  .filter((rm) => !activePool.some((other) => other.id !== r.id && other.room_id === rm.id && other.check_in < r.check_out && other.check_out > r.check_in));
+                return dateFreeRoomsFor(r).filter((rm) => (rm.capacity || 2) >= needCap);
               };
               const moveResToRoom = async (r, targetRoom) => {
                 const cleanNotes = (r.notes || '').replace(/\s*\(Oda.*?\)/gi, '').trim();
@@ -1220,6 +1220,7 @@ export default function YonetimApp() {
                   })}
                   {flaggedNotes.map((r) => {
                     const alts = suggestRoomsFor(r);
+                    const dateFree = alts.length === 0 ? dateFreeRoomsFor(r) : [];
                     return (
                       <div key={`fn-${r.id}`} className="rounded-2xl bg-black/45 border border-amber-400/35 p-3 text-xs space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1243,7 +1244,18 @@ export default function YonetimApp() {
                         <div className="pt-1.5 border-t border-white/10 flex flex-wrap items-center gap-1.5">
                           <span className="text-emerald-300 font-semibold">💡 Uygun Alternatif Odalar ({r.guest_count || 1}+ Kişilik):</span>
                           {alts.length === 0 ? (
-                            <span className="text-rose-300">Bu tarihlerde kapasitesi uygun başka boş oda yok.</span>
+                            <>
+                              <span className="text-amber-300">Kapasitesi tam uyan yok — Tarihleri boş olan odalar:</span>
+                              {dateFree.length === 0 ? (
+                                <span className="text-rose-300">Bu tarihlerde tüm odalar dolu.</span>
+                              ) : (
+                                dateFree.map((rm) => (
+                                  <button key={`df-${r.id}-${rm.id}`} type="button" onClick={() => moveResToRoom(r, rm)} className="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 font-semibold">
+                                    🔀 Oda {rm.room_number} ({rm.capacity} Kişi • ₺{Number(rm.weekday_price).toLocaleString('tr-TR')})
+                                  </button>
+                                ))
+                              )}
+                            </>
                           ) : (
                             alts.slice(0, 5).map((rm) => (
                               <button key={`alt-${r.id}-${rm.id}`} type="button" onClick={() => moveResToRoom(r, rm)} className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-semibold">
