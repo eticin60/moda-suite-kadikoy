@@ -294,6 +294,51 @@ export default function YonetimApp() {
     try { return localStorage.getItem('ms_hk_lang') || 'tr'; } catch { return 'tr'; }
   });
   const [dispatchForm, setDispatchForm] = useState({ room_id: 1, items: [], note: '', markDirty: false });
+  const [liveHkAlert, setLiveHkAlert] = useState(null);
+  const hkLogsInitRef = useRef(false);
+  const lastAlertedHkLogIdRef = useRef(null);
+
+  const triggerHkAlert = (row, roomsPool = []) => {
+    if (!row || !row.id) return;
+    if (lastAlertedHkLogIdRef.current === row.id) return;
+    lastAlertedHkLogIdRef.current = row.id;
+    const isEnNow = (localStorage.getItem('ms_hk_lang') || 'tr') === 'en';
+    const rmObj = (roomsPool || []).find((x) => Number(x.id) === Number(row.room_id));
+    const rmNo = rmObj?.room_number || row.room_id;
+    const msgTxt = row.note || row.notes || (isEnNow ? 'New Room Request' : 'Yeni Oda İsteği');
+    const title = row.status === 'inspecting'
+      ? (isEnNow ? `🛎️ Room ${rmNo} Request!` : `🛎️ Oda ${rmNo} İstek / Görev!`)
+      : (isEnNow ? `🧹 Room ${rmNo} Urgent Cleaning!` : `🧹 Oda ${rmNo} Temizlik!`);
+    setStatusMsg(`${title} ${msgTxt}`);
+    setLiveHkAlert({
+      id: row.id,
+      room_id: row.room_id,
+      room_number: rmNo,
+      room_name: rmObj?.name || '',
+      status: row.status,
+      note: msgTxt,
+      staff_name: row.staff_name || '',
+      created_at: row.created_at || new Date().toISOString(),
+    });
+    try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate([220, 100, 220]); } catch {}
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1046, ctx.currentTime);
+      osc.frequency.setValueAtTime(1318, ctx.currentTime + 0.12);
+      osc.frequency.setValueAtTime(1568, ctx.currentTime + 0.24);
+      gain.gain.setValueAtTime(0.16, ctx.currentTime);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.45);
+    } catch {}
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      new Notification(title, { body: msgTxt, icon: 'assets/main-logo.jpg' });
+    }
+  };
 
   const currencySymbol = (c) => (c === 'EUR' ? '€' : c === 'USD' ? '$' : '₺');
   const fmtDateTR = (iso) => {
@@ -477,7 +522,16 @@ export default function YonetimApp() {
     }
     if (r13?.data) setStaffLogs(r13.data);
     if (r14?.data) setMenuItems(r14.data);
-    if (r15?.data) setHkLogs(r15.data);
+    if (r15?.data) {
+      setHkLogs(r15.data);
+      const newest = r15.data[0];
+      if (!hkLogsInitRef.current) {
+        hkLogsInitRef.current = true;
+        if (newest?.id) lastAlertedHkLogIdRef.current = newest.id;
+      } else if (newest && newest.id !== lastAlertedHkLogIdRef.current && (newest.status === 'inspecting' || newest.status === 'dirty')) {
+        triggerHkAlert(newest, r1?.data || rooms);
+      }
+    }
     if (r16?.data) setHistoryReservations(normalizeResBalances(r16.data));
     if (!session && staffSession && activePin && (!r2.data || r2.data.length === 0)) {
       const { data: portalData, error: portalErr } = await supabase.rpc('portal_get_workspace_data', {
@@ -526,6 +580,8 @@ export default function YonetimApp() {
           const isEnNow = (localStorage.getItem('ms_hk_lang') || 'tr') === 'en';
           const title = nextSt === 'dirty'
             ? (isEnNow ? `🧹 Room ${rmNo} Needs Cleaning!` : `🧹 Oda ${rmNo} Temizlik Bekliyor!`)
+            : nextSt === 'inspecting'
+            ? (isEnNow ? `🛎️ Room ${rmNo} New Request!` : `🛎️ Oda ${rmNo} Yeni İstek / Görev!`)
             : nextSt === 'clean'
             ? (isEnNow ? `✅ Room ${rmNo} is Clean & Ready!` : `✅ Oda ${rmNo} Temiz & Hazır!`)
             : (isEnNow ? `🔧 Room ${rmNo} Maintenance` : `🔧 Oda ${rmNo} Bakıma Alındı`);
@@ -559,36 +615,17 @@ export default function YonetimApp() {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'housekeeping_logs' }, (payload) => {
         const row = payload?.new;
         if (row && (row.status === 'inspecting' || row.status === 'dirty')) {
-          const isEnNow = (localStorage.getItem('ms_hk_lang') || 'tr') === 'en';
-          const msgTxt = row.note || (isEnNow ? 'New Room Request' : 'Yeni Oda İsteği');
-          const title = row.status === 'inspecting'
-            ? (isEnNow ? `🛎️ Room ${row.room_id} Request!` : `🛎️ Oda ${row.room_id} İstek / Görev!`)
-            : (isEnNow ? `🧹 Room ${row.room_id} Urgent Cleaning!` : `🧹 Oda ${row.room_id} Temizlik!`);
-          setStatusMsg(`${title} ${msgTxt}`);
-          try {
-            const ctx = new (window.AudioContext || window.webkitAudioContext)();
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(1046, ctx.currentTime);
-            osc.frequency.setValueAtTime(1318, ctx.currentTime + 0.12);
-            osc.frequency.setValueAtTime(1568, ctx.currentTime + 0.24);
-            gain.gain.setValueAtTime(0.14, ctx.currentTime);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start();
-            osc.stop(ctx.currentTime + 0.42);
-          } catch {}
-          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-            new Notification(title, { body: msgTxt, icon: 'assets/main-logo.jpg' });
-          }
+          triggerHkAlert(row, rooms);
         }
         loadAll();
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'staff_messages' }, () => fetchChatMessages(true))
       .subscribe();
     fetchChatMessages(false);
-    const chatPoll = setInterval(() => fetchChatMessages(true), 12000);
+    const chatPoll = setInterval(() => {
+      fetchChatMessages(true);
+      loadAll();
+    }, 8000);
     return () => {
       clearInterval(chatPoll);
       supabase.removeChannel(channel);
@@ -1803,6 +1840,66 @@ export default function YonetimApp() {
       </header>
 
       <main className="relative z-10 w-full px-3 sm:px-6 pt-6 space-y-6">
+        {liveHkAlert && (
+          <div className="fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[94vw] max-w-lg rounded-3xl bg-[#101c36]/95 backdrop-blur-xl border-2 border-amber-400 shadow-2xl shadow-amber-500/25 p-4 space-y-3 animate-bounce-once">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-10 h-10 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center text-xl shrink-0 shadow">
+                  {liveHkAlert.status === 'inspecting' ? '🛎️' : '🧹'}
+                </span>
+                <div className="min-w-0">
+                  <div className="font-extrabold text-amber-300 text-sm leading-tight">
+                    {hkLang === 'en'
+                      ? `Room ${liveHkAlert.room_number} • ${liveHkAlert.status === 'inspecting' ? 'New Room Request!' : 'Cleaning Needed!'}`
+                      : `Oda ${liveHkAlert.room_number} • ${liveHkAlert.status === 'inspecting' ? 'Yeni Oda İsteği!' : 'Temizlik İstendi!'}`}
+                  </div>
+                  {liveHkAlert.room_name && (
+                    <div className="text-[11px] text-white/80 truncate">{liveHkAlert.room_name}</div>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLiveHkAlert(null)}
+                className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-gray-300 text-xs font-bold"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="rounded-2xl bg-amber-400/15 border border-amber-400/35 p-3 text-xs sm:text-sm text-white font-semibold">
+              {liveHkAlert.note}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] text-gray-400">
+                {liveHkAlert.staff_name ? `👤 ${liveHkAlert.staff_name}` : ''}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('hk');
+                    setQcForm((prev) => ({ ...prev, room_id: liveHkAlert.room_id }));
+                    setLiveHkAlert(null);
+                    setTimeout(() => hkChecklistRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+                  }}
+                  className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs"
+                >
+                  {hkLang === 'en' ? '👁️ Open Room' : '👁️ Odaya Git'}
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await updateHkStatus(liveHkAlert.room_id, 'clean', hkLang === 'en' ? 'Request Completed / Delivered ✓' : 'İstek Teslim Edildi / Tamamlandı ✓');
+                    setLiveHkAlert(null);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs shadow"
+                >
+                  {hkLang === 'en' ? '✅ Done' : '✅ Teslim Edildi'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         {statusMsg && (
           <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-3.5 text-xs text-emerald-200 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 shrink-0" /> {statusMsg}</div>
@@ -4805,6 +4902,64 @@ export default function YonetimApp() {
                 📋 {isEn ? 'Logs' : 'Geçmiş'}
               </button>
             </div>
+
+            {/* Açık Oda İstekleri & Acil Görevler (Her Zaman En Üstte Görünür) */}
+            {(() => {
+              const urgentRooms = rooms
+                .filter((r) => r.housekeeping_status === 'inspecting' || r.housekeeping_status === 'dirty')
+                .sort((a, b) => Number(a.room_number || a.id) - Number(b.room_number || b.id));
+              if (urgentRooms.length === 0) return null;
+              return (
+                <div className="rounded-3xl bg-amber-500/15 border-2 border-amber-400/60 p-4 space-y-2.5 shadow-xl shadow-amber-500/10">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-serif text-sm sm:text-base font-extrabold text-amber-300 flex items-center gap-2">
+                      <span>🔔</span>
+                      {isEn
+                        ? `Active Room Requests & Pending Tasks (${urgentRooms.length})`
+                        : `Açık Oda İstekleri & Bekleyen Görevler (${urgentRooms.length})`}
+                    </h3>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {urgentRooms.map((ur) => {
+                      const urLog = hkLogs.find((l) => Number(l.room_id) === Number(ur.id) && (l.status === ur.housekeeping_status || l.status === 'inspecting' || l.status === 'dirty')) || hkLogs.find((l) => Number(l.room_id) === Number(ur.id));
+                      const urNum = ur.room_number || ur.id;
+                      const isReq = ur.housekeeping_status === 'inspecting';
+                      return (
+                        <div key={`urg-${ur.id}`} className="rounded-2xl bg-[#0b1326]/85 border border-amber-400/40 p-3 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              {renderRoomThumb(urNum, 'w-9 h-9')}
+                              <div className="min-w-0">
+                                <div className="font-bold text-amber-300 text-xs truncate">
+                                  {isEn ? `Room ${urNum}` : `Oda ${urNum}`}
+                                </div>
+                                <div className="text-[10px] font-bold text-white">
+                                  {isReq
+                                    ? (isEn ? '🛎️ Room Request' : '🛎️ Oda İsteği')
+                                    : (isEn ? '🧹 Needs Cleaning' : '🧹 Temizlik Bekliyor')}
+                                </div>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => updateHkStatus(ur.id, 'clean', isEn ? 'Request Completed / Cleaned ✓' : 'İstek Teslim Edildi / Temizlendi ✓')}
+                              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-[11px] shrink-0"
+                            >
+                              {isEn ? '✅ Done' : '✅ Tamamlandı'}
+                            </button>
+                          </div>
+                          {(urLog?.note || urLog?.notes) && (
+                            <div className="rounded-xl bg-white/[0.06] px-2.5 py-2 text-xs text-white font-medium">
+                              {urLog.note || urLog.notes}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Sol: 10 Oda Grid | Sağ: Seçili Oda Kalite Kontrol & PMS Durumu */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
