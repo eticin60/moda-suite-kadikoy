@@ -21,12 +21,14 @@ export function printHtmlReport(title, subtitle, bodyHtml) {
   <title>${title} — Moda Suites Kadıköy</title>
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111; margin: 0; padding: 20px; background: #f3f4f6; font-size: 12px; }
-    .toolbar { max-width: 980px; margin: 0 auto 14px; display: flex; justify-content: flex-end; gap: 8px; }
+    @page { size: A4; margin: 5mm; }
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111; margin: 0; padding: 8px; background: #fff; font-size: 12px; }
+    .toolbar { width: 100%; margin: 0 0 10px; display: flex; justify-content: flex-end; gap: 8px; }
     .btn { padding: 8px 14px; border: none; border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 12px; }
     .btn-pdf { background: #059669; color: #fff; }
     .btn-jpg { background: #d97706; color: #fff; }
-    .sheet { max-width: 980px; margin: 0 auto; background: #fff; padding: 26px 28px; border-radius: 12px; border: 1px solid #d1d5db; box-shadow: 0 4px 18px rgba(0,0,0,0.06); }
+    .sheet { width: 100%; max-width: none; margin: 0; background: #fff; padding: 14px 16px; border: 1px solid #e5e7eb; }
     .hdr { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #065f46; padding-bottom: 12px; margin-bottom: 16px; gap: 14px; }
     .brand { display: flex; align-items: center; gap: 12px; }
     .brand img { width: 54px; height: 54px; border-radius: 12px; object-fit: cover; border: 2px solid #059669; }
@@ -45,7 +47,7 @@ export function printHtmlReport(title, subtitle, bodyHtml) {
     .sigs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 26px; padding-top: 14px; border-top: 1px dashed #9ca3af; }
     .sig-box { text-align: center; font-size: 11px; color: #374151; }
     .sig-line { margin-top: 34px; border-top: 1px solid #6b7280; padding-top: 4px; font-weight: 600; }
-    @media print { .no-print { display: none !important; } body { background: #fff; padding: 0; } .sheet { border: none; box-shadow: none; padding: 8mm; } }
+    @media print { .no-print { display: none !important; } html, body { width: 100%; background: #fff; padding: 0; margin: 0; } .sheet { width: 100%; border: none; box-shadow: none; padding: 4mm; } }
   </style>
 </head>
 <body>
