@@ -6284,9 +6284,70 @@ export default function YonetimApp() {
                               <td className="py-2.5 px-3 text-emerald-300 whitespace-nowrap">{currencySymbol(r.currency)}{r.paid_amount}</td>
                               <td className="py-2.5 px-3 font-bold text-rose-300 whitespace-nowrap">{currencySymbol(r.currency)}{r.remaining_balance}</td>
                               <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                                <button type="button" onClick={() => collectReservationBalance(r)} className="px-3 py-1 rounded-lg bg-emerald-500 text-black font-bold">
-                                  Tahsil Et
-                                </button>
+                                <div className="inline-flex items-center justify-end gap-1.5">
+                                  <button type="button" onClick={() => collectReservationBalance(r)} className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold" title="Kalan tutarı kasaya tahsil et">
+                                    ✅ Tahsil Et
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setActiveKpiModal(null);
+                                      setFocusedResId(r.id);
+                                      setSelectedRoomModal(r.room_id);
+                                    }}
+                                    className="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/35 text-sky-200 font-semibold"
+                                    title="Oda detayına git (kısmi ödeme / fiyat düzenle)"
+                                  >
+                                    ✏️ Detay
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmAction({
+                                      title: `Borcu Sıfırla — Oda ${r.rooms?.room_number || r.room_id}`,
+                                      message: `${gFull} için kalan ${currencySymbol(r.currency)}${r.remaining_balance} borcu silmek/sıfırlamak istiyor musunuz?`,
+                                      details: 'Kasa gelirine ekstra nakit yazılmaz; yalnızca kalan borç sıfırlanır (indirim / devir öncesi / düzeltme).',
+                                      confirmLabel: 'Evet, Borcu Sıfırla',
+                                      tone: 'amber',
+                                      onConfirm: async () => {
+                                        const nextTotal = Number(r.paid_amount || 0);
+                                        const pRes = await portalExec('update_res_details', {
+                                          reservation_id: r.id,
+                                          guest_paid_total: nextTotal,
+                                          paid_amount: nextTotal,
+                                        });
+                                        if (!pRes) {
+                                          await supabase.from('reservations').update({ guest_paid_total: nextTotal, payment_status: 'paid' }).eq('id', r.id);
+                                          await recordStaffAction('BORC_SIFIRLA', r.reservation_code, `Kalan ${currencySymbol(r.currency)}${r.remaining_balance} sıfırlandı`);
+                                        }
+                                        setStatusMsg(`Oda ${r.rooms?.room_number || r.room_id} kalan borcu sıfırlandı.`);
+                                        await loadAll();
+                                      },
+                                    })}
+                                    className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/35 text-amber-200 font-semibold"
+                                    title="Kasaya eklemeden kalan borcu sıfırla"
+                                  >
+                                    💸 Borcu Sil
+                                  </button>
+                                  {isPatron && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmAction({
+                                        title: `Rezervasyonu İptal Et / Kaldır — Oda ${r.rooms?.room_number || r.room_id}`,
+                                        message: `${r.reservation_code} (${gFull}) kaydını iptal edip listeden kaldırmak istiyor musunuz?`,
+                                        details: `${fmtDateTR(r.check_in)} → ${fmtDateTR(r.check_out)} • Oda takvimde boşa düşer ve kalan borçtan kaldırılır.`,
+                                        confirmLabel: 'Evet, İptal Et & Kaldır',
+                                        tone: 'rose',
+                                        onConfirm: async () => {
+                                          await updateReservationStatus(r, 'cancelled');
+                                        },
+                                      })}
+                                      className="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/35 text-rose-200 font-bold"
+                                      title="Rezervasyonu iptal et ve listeden kaldır"
+                                    >
+                                      🗑️
+                                    </button>
+                                  )}
+                                </div>
                               </td>
                             </tr>
                           );
@@ -6659,9 +6720,40 @@ export default function YonetimApp() {
                         <td className="py-2.5 px-3 text-emerald-300 whitespace-nowrap">{currencySymbol(r.currency)}{r.paid_amount}</td>
                         <td className="py-2.5 px-3 font-bold text-rose-300 whitespace-nowrap">{currencySymbol(r.currency)}{r.remaining_balance}</td>
                         <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                          <button type="button" onClick={() => collectReservationBalance(r)} className="px-3 py-1 rounded-lg bg-emerald-500 text-black font-bold">
-                            Tahsil Et
-                          </button>
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button type="button" onClick={() => collectReservationBalance(r)} className="px-2.5 py-1 rounded-lg bg-emerald-500 text-black font-bold">
+                              ✅ Tahsil Et
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowRemainingModal(false);
+                                setFocusedResId(r.id);
+                                setSelectedRoomModal(r.room_id);
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-sky-500/20 border border-sky-400/35 text-sky-200 font-semibold"
+                            >
+                              ✏️ Detay
+                            </button>
+                            {isPatron && (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmAction({
+                                  title: `Rezervasyonu İptal Et — Oda ${r.rooms?.room_number || r.room_id}`,
+                                  message: `${r.reservation_code} kaydını iptal edip listeden kaldırmak istiyor musunuz?`,
+                                  confirmLabel: 'Evet, İptal Et',
+                                  tone: 'rose',
+                                  onConfirm: async () => {
+                                    await updateReservationStatus(r, 'cancelled');
+                                  },
+                                })}
+                                className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-200 font-bold"
+                                title="İptal Et & Kaldır"
+                              >
+                                🗑️
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}
