@@ -80,6 +80,9 @@ export default function YonetimApp() {
   );
   const [staffList, setStaffList] = useState([]);
   const [staffLogs, setStaffLogs] = useState([]);
+  const [staffLogFilterCode, setStaffLogFilterCode] = useState('all');
+  const [staffLogFilterType, setStaffLogFilterType] = useState('all');
+  const [staffLogSearch, setStaffLogSearch] = useState('');
   const [newStaff, setNewStaff] = useState({ staff_code: '', full_name: '', role: 'reception', pin_code: '' });
   const [rooms, setRooms] = useState([]);
   const [reservations, setReservations] = useState([]);
@@ -897,7 +900,7 @@ export default function YonetimApp() {
               {session ? session.user.email : `${staffSession?.full_name} (${staffSession?.staff_code})`}
             </span>
             <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-semibold border border-amber-400/30">
-              {roleView === 'patron' ? '👑 Patron Modu' : roleView === 'reception' ? '🏨 Resepsiyon' : roleView === 'kitchen' ? '👨‍🍳 Mutfak KDS' : '🧹 Temizlikçi'}
+              {roleView === 'patron' ? '👑 Patron Modu' : roleView === 'technical' ? '🔧 Teknik Ekip' : roleView === 'reception' ? '🏨 Resepsiyon' : roleView === 'kitchen' ? '👨‍🍳 Mutfak KDS' : '🧹 Temizlikçi'}
             </span>
           </div>
           {!expectedStaffRole && (
@@ -965,16 +968,16 @@ export default function YonetimApp() {
 
         <nav className="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 pt-3.5">
           {[
-            { id: 'rezervasyon', label: '1. Rezervasyon Çizelgesi', roles: ['patron', 'reception'] },
-            { id: 'pms', label: '2. PMS & Doluluk', roles: ['patron', 'reception'] },
-            { id: 'kbs', label: '3. Emniyet KBS', roles: ['patron', 'reception'] },
-            { id: 'history', label: '🗂️ Misafir Geçmişi', roles: ['patron', 'reception'] },
-            { id: 'kds', label: '4. Mutfak & Menü', roles: ['patron', 'kitchen'] },
-            { id: 'hk', label: '5. Temizlik, Kalite & Kasa', roles: ['patron', 'housekeeping'] },
+            { id: 'rezervasyon', label: '1. Rezervasyon Çizelgesi', roles: ['patron', 'reception', 'technical'] },
+            { id: 'pms', label: '2. PMS & Doluluk', roles: ['patron', 'reception', 'technical'] },
+            { id: 'kbs', label: '3. Emniyet KBS', roles: ['patron', 'reception', 'technical'] },
+            { id: 'history', label: '🗂️ Misafir Geçmişi', roles: ['patron', 'reception', 'technical'] },
+            { id: 'kds', label: '4. Mutfak & Menü', roles: ['patron', 'kitchen', 'technical'] },
+            { id: 'hk', label: '5. Temizlik, Kalite & Kasa', roles: ['patron', 'housekeeping', 'technical'] },
             { id: 'import', label: '6. Aktarım & WA', roles: ['patron'] },
             { id: 'marketing', label: '7. QR, Tablet/NFC & Sosyal', roles: ['patron'] },
             { id: 'coworking', label: '8. Coworking & Özet', roles: ['patron'] },
-            { id: 'cameras', label: '9. Kameralar', roles: ['patron'] },
+            { id: 'cameras', label: '9. Kameralar', roles: ['patron', 'technical'] },
             { id: 'staff', label: '10. Personel & Log', roles: ['patron'] },
           ]
             .filter((t) => {
@@ -3943,7 +3946,7 @@ export default function YonetimApp() {
                   <input required placeholder="Çalışan ID (Örn: RS-01)" value={newStaff.staff_code} onChange={(e) => setNewStaff({ ...newStaff, staff_code: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
                   <input required placeholder="Ad Soyad" value={newStaff.full_name} onChange={(e) => setNewStaff({ ...newStaff, full_name: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
                   <select value={newStaff.role} onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value })} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
-                    <option value="reception">Resepsiyonist</option><option value="kitchen">Mutfak Çalışanı</option><option value="housekeeping">Hizmetli / Kat Görevlisi</option><option value="patron">Yönetici</option>
+                    <option value="reception">Resepsiyonist</option><option value="kitchen">Mutfak Çalışanı</option><option value="housekeeping">Hizmetli / Kat Görevlisi</option><option value="technical">Teknik Ekip</option><option value="patron">Yönetici</option>
                   </select>
                   <input required placeholder="4 Haneli PIN" value={newStaff.pin_code} onChange={(e) => setNewStaff({ ...newStaff, pin_code: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
                 </div>
@@ -3972,18 +3975,107 @@ export default function YonetimApp() {
             </div>
 
             <div className="lg:col-span-7 rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
-              <h2 className="font-serif text-lg font-bold text-white">📋 Hangi Çalışan Ne Yaptı? (Canlı İşlem Denetimi)</h2>
-              <div className="space-y-1.5 max-h-[520px] overflow-y-auto">
-                {staffLogs.map((lg) => (
-                  <div key={lg.id} className="rounded-xl bg-black/40 border border-white/10 p-3 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="font-bold text-amber-300">{lg.staff_code} ({lg.staff_name})</span> • <span className="text-emerald-300 font-semibold">{lg.action_type}</span>
-                      <div className="text-gray-300">{lg.target_ref} {lg.details ? `— ${lg.details}` : ''}</div>
+              {(() => {
+                const q = staffLogSearch.trim().toLowerCase();
+                const filteredLogs = staffLogs.filter((lg) => {
+                  if (staffLogFilterCode !== 'all' && lg.staff_code !== staffLogFilterCode) return false;
+                  if (staffLogFilterType !== 'all') {
+                    const t = (lg.action_type || '').toUpperCase();
+                    if (staffLogFilterType === 'res' && !t.includes('REZERVASYON') && !t.includes('ODA')) return false;
+                    if (staffLogFilterType === 'finance' && !t.includes('TAHSILAT') && !t.includes('KASA')) return false;
+                    if (staffLogFilterType === 'hk' && !t.includes('HOUSEKEEPING') && !t.includes('KALITE')) return false;
+                    if (staffLogFilterType === 'kitchen' && !t.includes('MUTFAK') && !t.includes('MENU')) return false;
+                  }
+                  if (q) {
+                    const hay = [lg.staff_code, lg.staff_name, lg.action_type, lg.target_ref, lg.details].filter(Boolean).join(' ').toLowerCase();
+                    if (!hay.includes(q)) return false;
+                  }
+                  return true;
+                });
+                const todayLogCount = staffLogs.filter((lg) => String(lg.created_at || '').slice(0, 10) === todayStr).length;
+                const actionTone = (type) => {
+                  const t = (type || '').toUpperCase();
+                  if (t.includes('TAHSILAT') || t.includes('KASA')) return 'bg-emerald-500/20 text-emerald-200 border-emerald-400/35';
+                  if (t.includes('HOUSEKEEPING') || t.includes('KALITE')) return 'bg-purple-500/20 text-purple-200 border-purple-400/35';
+                  if (t.includes('MUTFAK') || t.includes('MENU')) return 'bg-amber-500/20 text-amber-200 border-amber-400/35';
+                  if (t.includes('IPTAL') || t.includes('SORUN')) return 'bg-rose-500/20 text-rose-200 border-rose-400/35';
+                  return 'bg-sky-500/20 text-sky-200 border-sky-400/35';
+                };
+                return (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h2 className="font-serif text-lg font-bold text-white">📋 Hangi Çalışan Ne Yaptı? (Canlı İşlem Denetimi)</h2>
+                        <p className="text-[11px] text-gray-400">Tüm giriş-çıkış, tahsilat, kasa, temizlik ve mutfak işlemleri kişi ID ve adıyla anlık kayıt altındadır.</p>
+                      </div>
+                      <div className="flex gap-1.5 text-[11px]">
+                        <span className="px-2.5 py-1 rounded-xl bg-white/[0.05] border border-white/10 text-gray-200">Toplam: <strong className="text-white">{staffLogs.length}</strong></span>
+                        <span className="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200">Bugün: <strong>{todayLogCount}</strong></span>
+                      </div>
                     </div>
-                    <span className="text-[10px] text-gray-400">{new Date(lg.created_at).toLocaleString('tr-TR')}</span>
-                  </div>
-                ))}
-              </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <select
+                        value={staffLogFilterCode}
+                        onChange={(e) => setStaffLogFilterCode(e.target.value)}
+                        className="rounded-xl bg-black/50 border border-white/15 px-2.5 py-2 text-xs text-white"
+                      >
+                        <option value="all">Tüm Çalışanlar</option>
+                        {staffList.map((st) => (
+                          <option key={st.id} value={st.staff_code}>{st.full_name} ({st.staff_code})</option>
+                        ))}
+                      </select>
+                      <select
+                        value={staffLogFilterType}
+                        onChange={(e) => setStaffLogFilterType(e.target.value)}
+                        className="rounded-xl bg-black/50 border border-white/15 px-2.5 py-2 text-xs text-white"
+                      >
+                        <option value="all">Tüm İşlem Türleri</option>
+                        <option value="res">Rezervasyon &amp; Oda</option>
+                        <option value="finance">Tahsilat &amp; Kasa</option>
+                        <option value="hk">Temizlik &amp; Kalite</option>
+                        <option value="kitchen">Mutfak &amp; Menü</option>
+                      </select>
+                      <input
+                        placeholder="İşlem, oda veya kişi ara..."
+                        value={staffLogSearch}
+                        onChange={(e) => setStaffLogSearch(e.target.value)}
+                        className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+
+                    <div className="space-y-2 max-h-[520px] overflow-y-auto pr-1">
+                      {filteredLogs.length === 0 ? (
+                        <div className="rounded-2xl bg-black/30 border border-white/10 p-6 text-center text-gray-400">
+                          Seçili filtrelere uygun personel işlem kaydı bulunamadı.
+                        </div>
+                      ) : filteredLogs.map((lg) => (
+                        <div key={lg.id} className="rounded-2xl bg-black/40 border border-white/10 hover:border-amber-400/30 p-3 flex flex-wrap items-center justify-between gap-2 transition">
+                          <div className="space-y-1 min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="px-2 py-0.5 rounded-lg bg-amber-400/15 border border-amber-400/30 text-amber-200 font-bold text-[11px]">
+                                {lg.staff_name || lg.staff_code} <span className="font-mono text-amber-300/80">({lg.staff_code})</span>
+                              </span>
+                              <span className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold ${actionTone(lg.action_type)}`}>
+                                {lg.action_type}
+                              </span>
+                              {lg.target_ref && (
+                                <span className="px-2 py-0.5 rounded-lg bg-white/[0.06] text-gray-200 font-mono text-[10px]">
+                                  {lg.target_ref}
+                                </span>
+                              )}
+                            </div>
+                            {lg.details && <div className="text-gray-300 text-xs">{lg.details}</div>}
+                          </div>
+                          <span className="text-[10px] text-gray-400 whitespace-nowrap font-mono">
+                            {new Date(lg.created_at).toLocaleString('tr-TR')}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
         )}
