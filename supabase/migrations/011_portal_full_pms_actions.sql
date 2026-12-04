@@ -269,6 +269,7 @@ BEGIN
     v_res_id := (p_payload->>'reservation_id')::UUID;
     UPDATE public.reservations
     SET guest_paid_total = COALESCE((p_payload->>'guest_paid_total')::NUMERIC, guest_paid_total),
+        folio_extras_total = COALESCE((p_payload->>'folio_extras_total')::NUMERIC, folio_extras_total),
         paid_amount = COALESCE((p_payload->>'paid_amount')::NUMERIC, paid_amount),
         currency = COALESCE(NULLIF(p_payload->>'currency', ''), currency),
         notes = CASE WHEN p_payload ? 'notes' THEN NULLIF(p_payload->>'notes', '') ELSE notes END,
