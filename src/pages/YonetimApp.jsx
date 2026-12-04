@@ -5207,7 +5207,7 @@ export default function YonetimApp() {
                           )}
                           <button
                             type="button"
-                            onClick={() => setRoomPriceEdit({ open: !roomPriceEdit.open, total: String(activeRes.guest_paid_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '', booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '' })}
+                            onClick={() => setRoomPriceEdit({ open: !roomPriceEdit.open, total: String(activeRes.guest_paid_total || 0), extras: String(activeRes.folio_extras_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '', booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '' })}
                             className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white font-semibold"
                           >
                             ✏️ Fiyat / Döviz / Not Düzenle
@@ -5329,11 +5329,13 @@ export default function YonetimApp() {
                         onSubmit={async (e) => {
                           e.preventDefault();
                           const nextTotal = Number(roomPriceEdit.total) || 0;
+                          const nextExtras = roomPriceEdit.extras !== undefined && roomPriceEdit.extras !== '' ? (Number(roomPriceEdit.extras) || 0) : Number(activeRes.folio_extras_total || 0);
                           const nextPaid = roomPriceEdit.paid !== undefined && roomPriceEdit.paid !== '' ? (Number(roomPriceEdit.paid) || 0) : Number(activeRes.paid_amount || 0);
                           const nextPb = { ...(activeRes.payment_breakdown || {}), booking_date: roomPriceEdit.booking_date || null };
                           const pRes = await portalExec('update_res_details', {
                             reservation_id: activeRes.id,
                             guest_paid_total: nextTotal,
+                            folio_extras_total: nextExtras,
                             paid_amount: nextPaid,
                             currency: roomPriceEdit.currency,
                             notes: roomPriceEdit.notes,
@@ -5344,50 +5346,86 @@ export default function YonetimApp() {
                           } else {
                             const { error } = await supabase.from('reservations').update({
                               guest_paid_total: nextTotal,
+                              folio_extras_total: nextExtras,
                               paid_amount: nextPaid,
-                              payment_status: nextPaid >= nextTotal && nextTotal > 0 ? 'paid' : nextPaid > 0 ? 'partial' : 'unpaid',
+                              payment_status: nextPaid >= (nextTotal + nextExtras) && (nextTotal + nextExtras) > 0 ? 'paid' : nextPaid > 0 ? 'partial' : 'unpaid',
                               currency: roomPriceEdit.currency,
                               notes: roomPriceEdit.notes,
                               payment_breakdown: nextPb,
                             }).eq('id', activeRes.id);
                             if (error) { setStatusMsg(`Güncelleme hatası: ${error.message}`); return; }
-                            await recordStaffAction('REZERVASYON_DUZENLE', activeRes.reservation_code, `${roomPriceEdit.currency} Toplam:${nextTotal} Alınan:${nextPaid}`);
+                            await recordStaffAction('REZERVASYON_DUZENLE', activeRes.reservation_code, `${roomPriceEdit.currency} Konaklama:${nextTotal} Ekstra:${nextExtras} Alınan:${nextPaid}`);
                           }
-                          setRoomPriceEdit({ open: false, total: '', paid: '', currency: 'TRY', notes: '', booking_date: '' });
-                          setStatusMsg('Fiyat, alınan ödeme, booking tarihi ve oda notu güncellendi.');
+                          setRoomPriceEdit({ open: false, total: '', extras: '', paid: '', currency: 'TRY', notes: '', booking_date: '' });
+                          setStatusMsg('Konaklama, ekstra, alınan ödeme ve oda notu güncellendi.');
                           loadAll();
                         }}
-                        className="grid grid-cols-1 sm:grid-cols-6 gap-2 pt-2 border-t border-white/10"
+                        className="grid grid-cols-2 sm:grid-cols-7 gap-2 pt-2 border-t border-white/10"
                       >
-                        <select value={roomPriceEdit.currency} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, currency: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-amber-300 font-bold">
-                          <option value="TRY">₺ TRY</option><option value="EUR">€ EUR</option><option value="USD">$ USD</option>
-                        </select>
-                        <input type="number" step="0.01" placeholder="Toplam Tutar" value={roomPriceEdit.total} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, total: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" title="Toplam Konaklama Tutarı" />
-                        <input type="number" step="0.01" placeholder="Alınan (Tahsilat)" value={roomPriceEdit.paid ?? ''} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, paid: e.target.value })} className="rounded-lg bg-white/[0.07] border border-emerald-400/30 px-2.5 py-1.5 text-emerald-200 font-bold" title="Alınan Ödeme (Sıfırlanabilir/Düzenlenebilir)" />
-                        <input type="date" value={roomPriceEdit.booking_date ?? ''} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, booking_date: e.target.value })} className="rounded-lg bg-white/[0.07] border border-sky-400/35 px-2.5 py-1.5 text-sky-200 font-semibold" title="Booking / Rezervasyon Tarihi (1 Aralık öncesi ciroya girmez)" />
-                        <input placeholder="Oda Notu" value={roomPriceEdit.notes} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, notes: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
-                        <button type="submit" className="rounded-lg bg-amber-400 text-black font-bold py-1.5">Kaydet</button>
+                        <label className="space-y-0.5"><span className="text-[10px] text-gray-400">Döviz</span>
+                          <select value={roomPriceEdit.currency} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, currency: e.target.value })} className="w-full rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-amber-300 font-bold">
+                            <option value="TRY">₺ TRY</option><option value="EUR">€ EUR</option><option value="USD">$ USD</option>
+                          </select>
+                        </label>
+                        <label className="space-y-0.5"><span className="text-[10px] text-gray-400">Konaklama</span>
+                          <input type="number" step="0.01" placeholder="Konaklama" value={roomPriceEdit.total} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, total: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-white/15 px-2 py-1.5 text-white" />
+                        </label>
+                        <label className="space-y-0.5"><span className="text-[10px] text-amber-300">Ekstra / Bahçe</span>
+                          <input type="number" step="0.01" placeholder="Ekstra" value={roomPriceEdit.extras ?? ''} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, extras: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-amber-400/35 px-2 py-1.5 text-amber-200 font-bold" />
+                        </label>
+                        <label className="space-y-0.5"><span className="text-[10px] text-emerald-300">Alınan (Ödenen)</span>
+                          <input type="number" step="0.01" placeholder="Alınan" value={roomPriceEdit.paid ?? ''} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, paid: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-emerald-400/30 px-2 py-1.5 text-emerald-200 font-bold" />
+                        </label>
+                        <label className="space-y-0.5"><span className="text-[10px] text-sky-300">Booking Tarihi</span>
+                          <input type="date" value={roomPriceEdit.booking_date ?? ''} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, booking_date: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-sky-400/35 px-2 py-1.5 text-sky-200 font-semibold" />
+                        </label>
+                        <label className="space-y-0.5 col-span-2 sm:col-span-1"><span className="text-[10px] text-gray-400">Oda Notu</span>
+                          <input placeholder="Oda Notu" value={roomPriceEdit.notes} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, notes: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-white/15 px-2 py-1.5 text-white" />
+                        </label>
+                        <div className="flex items-end col-span-2 sm:col-span-1">
+                          <button type="submit" className="w-full rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-bold py-1.5">Kaydet ✓</button>
+                        </div>
                       </form>
                     )}
 
-                    {/* 4'lü Finansal Kart */}
+                    {/* 4'lü Finansal Kart (Tıklanabilir Hızlı Düzenleme) */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-white/10">
-                      <div className="rounded-xl bg-white/[0.04] p-2.5">
-                        <div className="text-[10px] text-gray-400">Konaklama Tutarı</div>
+                      <button
+                        type="button"
+                        onClick={() => setRoomPriceEdit({ open: true, total: String(activeRes.guest_paid_total || 0), extras: String(activeRes.folio_extras_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '', booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '' })}
+                        className="rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 p-2.5 text-left transition"
+                        title="Konaklama tutarını hızlı düzenle"
+                      >
+                        <div className="text-[10px] text-gray-400 flex justify-between"><span>Konaklama Tutarı</span><span className="text-amber-300">✏️</span></div>
                         <div className="text-sm font-bold text-white">{sym}{Number(activeRes.guest_paid_total || 0).toLocaleString('tr-TR')}</div>
-                      </div>
-                      <div className="rounded-xl bg-white/[0.04] p-2.5">
-                        <div className="text-[10px] text-gray-400">Ekstra / Bahçe</div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRoomPriceEdit({ open: true, total: String(activeRes.guest_paid_total || 0), extras: String(activeRes.folio_extras_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '', booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '' })}
+                        className="rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-amber-400/20 p-2.5 text-left transition"
+                        title="Ekstra / Bahçe tutarını hızlı düzenle veya sıfırla"
+                      >
+                        <div className="text-[10px] text-gray-400 flex justify-between"><span>Ekstra / Bahçe</span><span className="text-amber-300">✏️</span></div>
                         <div className="text-sm font-bold text-amber-300">₺{Number(activeRes.folio_extras_total || 0).toLocaleString('tr-TR')}</div>
-                      </div>
-                      <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/20 p-2.5">
-                        <div className="text-[10px] text-emerald-300">Alınan (Ödenen)</div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRoomPriceEdit({ open: true, total: String(activeRes.guest_paid_total || 0), extras: String(activeRes.folio_extras_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '', booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '' })}
+                        className="rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/20 p-2.5 text-left transition"
+                        title="Alınan ödemeyi hızlı düzenle"
+                      >
+                        <div className="text-[10px] text-emerald-300 flex justify-between"><span>Alınan (Ödenen)</span><span>✏️</span></div>
                         <div className="text-sm font-bold text-emerald-300">{sym}{Number(activeRes.paid_amount || 0).toLocaleString('tr-TR')}</div>
-                      </div>
-                      <div className="rounded-xl bg-rose-500/10 border border-rose-400/20 p-2.5">
-                        <div className="text-[10px] text-rose-300">Kalan Bakiye</div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRoomPriceEdit({ open: true, total: String(activeRes.guest_paid_total || 0), extras: String(activeRes.folio_extras_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '', booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '' })}
+                        className="rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/20 p-2.5 text-left transition"
+                        title="Tutarları düzenleyip kalan bakiyeyi güncelle"
+                      >
+                        <div className="text-[10px] text-rose-300 flex justify-between"><span>Kalan Bakiye</span><span>✏️</span></div>
                         <div className="text-sm font-bold text-rose-300">{sym}{Number(activeRes.remaining_balance || 0).toLocaleString('tr-TR')}</div>
-                      </div>
+                      </button>
                     </div>
 
                     {/* B3: Depozito (Güvence) & Logolu Folio Makbuz Çıktısı */}
