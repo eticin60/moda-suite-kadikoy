@@ -1588,12 +1588,12 @@ export default function YonetimApp() {
             { id: 'history', label: '🗂️ Misafir Geçmişi', roles: ['patron', 'reception', 'technical'] },
             { id: 'kds', label: '👨‍🍳 Mutfak & Menü', roles: ['patron', 'kitchen', 'technical'] },
             { id: 'hk', label: '🧹 Temizlik', roles: ['patron', 'housekeeping', 'technical'] },
-            { id: 'kasa', label: '💰 Kasa & Ciro', roles: ['patron'] },
             { id: 'import', label: '📥 Aktarım & WA', roles: ['patron'] },
             { id: 'marketing', label: '📱 QR & Sosyal', roles: ['patron'] },
             { id: 'coworking', label: '💼 Coworking', roles: ['patron'] },
             { id: 'cameras', label: '📹 Kameralar', roles: ['patron', 'technical'] },
             { id: 'staff', label: '👥 Personel & Log', roles: ['patron'] },
+            { id: 'kasa', label: '💰 Kasa & Ciro', roles: ['patron'] },
           ]
             .filter((t) => isPatron || t.roles.includes(effectiveRole))
             .map((t) => (
