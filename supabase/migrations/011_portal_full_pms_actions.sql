@@ -138,7 +138,7 @@ BEGIN
       VALUES (
         CURRENT_DATE,
         'gelir',
-        'konaklama',
+        COALESCE(NULLIF(p_payload->>'category', ''), 'konaklama'),
         COALESCE(NULLIF(p_payload->>'payment_method', ''), 'Nakit [TRY]'),
         v_amount,
         COALESCE(NULLIF(p_payload->>'description', ''), 'Oda ' || COALESCE(v_room_id::TEXT, '') || ' Tahsilat (' || COALESCE(v_res_code, '') || ')')
@@ -363,6 +363,7 @@ BEGIN
       v_ledger_id := (p_payload->>'id')::UUID;
       UPDATE public.finance_ledger
       SET entry_date = COALESCE(NULLIF(p_payload->>'entry_date', '')::DATE, entry_date),
+          category = COALESCE(NULLIF(p_payload->>'category', ''), category),
           amount = COALESCE((p_payload->>'amount')::NUMERIC, amount),
           payment_method = COALESCE(NULLIF(p_payload->>'payment_method', ''), payment_method),
           description = COALESCE(p_payload->>'description', description)
