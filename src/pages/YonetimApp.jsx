@@ -1337,8 +1337,8 @@ export default function YonetimApp() {
   const occupancyPct = Math.round((occupiedToday / sellableRoomCount) * 100);
   const vacantCleanCount = rooms.filter((rm) => rm.housekeeping_status === 'clean' && !reservations.some((r) => r.room_id === rm.id && isResActiveNow(r))).length;
   const dirtyCount = rooms.filter((rm) => rm.housekeeping_status === 'dirty').length;
-  const todayInCount = reservations.filter((r) => (r.status === 'confirmed' || r.status === 'pending') && r.check_in === todayStr).length;
-  const todayOutCount = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.status !== 'checked_out' && r.check_out === todayStr).length;
+  const todayInCount = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.check_in === todayStr).length;
+  const todayOutCount = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.check_out === todayStr).length;
   // A7: Kasa defterindeki gerçek bugünkü TL gelirleri; yalnızca ödeme tarihi (payment_date) bugün olan rezervasyonlar bugüne yansır
   const ledgerTodayTry = ledger.filter((l) => l.entry_date === todayStr && l.entry_type === 'gelir' && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
   const todayResPaidTry = reservations.filter((r) => r.status !== 'cancelled' && r.currency !== 'EUR' && r.currency !== 'USD' && r.payment_breakdown?.payment_date === todayStr).reduce((s, r) => s + Number(r.paid_amount || 0), 0);
@@ -6554,8 +6554,8 @@ export default function YonetimApp() {
         const occupiedRooms = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && isResActiveNow(r)));
         const vacantRooms = rooms.filter((rm) => rm.housekeeping_status === 'clean' && !reservations.some((r) => r.room_id === rm.id && isResActiveNow(r)));
         const cleaningRooms = rooms.filter((rm) => rm.housekeeping_status !== 'clean');
-        const todayInRows = reservations.filter((r) => (r.status === 'confirmed' || r.status === 'pending') && r.check_in === todayStr);
-        const todayOutRows = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.status !== 'checked_out' && r.check_out === todayStr);
+        const todayInRows = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.check_in === todayStr);
+        const todayOutRows = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.check_out === todayStr);
         const todayOrders = orders.filter((o) => String(o.created_at || '').slice(0, 10) === todayStr);
         const todayLedgerIn = ledger.filter((l) => l.entry_date === todayStr && l.entry_type === 'gelir');
         const monthRes = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && getRevenueMonthPrefix(r) === activeMonthPrefix && isRevenueSinceTakeover(r));
@@ -6714,7 +6714,11 @@ export default function YonetimApp() {
                                   </td>
                                   <td className="py-2.5 px-3 font-bold text-rose-300 whitespace-nowrap">{currencySymbol(r.currency)}{r.remaining_balance}</td>
                                   <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                                    <button type="button" onClick={() => updateReservationStatus(r, 'checked_out')} className="px-2.5 py-1 rounded-lg bg-orange-400 text-black font-bold">Check-out</button>
+                                    {r.status === 'checked_out' ? (
+                                      <span className="px-2.5 py-1 rounded-lg bg-white/10 text-emerald-300 font-bold">🚪 Çıkış Yapıldı ✓</span>
+                                    ) : (
+                                      <button type="button" onClick={() => updateReservationStatus(r, 'checked_out')} className="px-2.5 py-1 rounded-lg bg-orange-400 text-black font-bold">Check-out</button>
+                                    )}
                                   </td>
                                 </tr>
                               );
@@ -6766,7 +6770,13 @@ export default function YonetimApp() {
                                   </td>
                                   <td className="py-2.5 px-3 text-amber-200 whitespace-nowrap">{fmtDateTR(r.check_out)}</td>
                                   <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                                    <button type="button" onClick={() => updateReservationStatus(r, 'checked_in')} className="px-2.5 py-1 rounded-lg bg-emerald-500 text-black font-bold">Check-in</button>
+                                    {r.status === 'checked_in' ? (
+                                      <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 font-bold">✅ Giriş Yapıldı</span>
+                                    ) : r.status === 'checked_out' ? (
+                                      <span className="px-2.5 py-1 rounded-lg bg-white/10 text-gray-300 font-bold">🚪 Çıktı</span>
+                                    ) : (
+                                      <button type="button" onClick={() => updateReservationStatus(r, 'checked_in')} className="px-2.5 py-1 rounded-lg bg-emerald-500 text-black font-bold">Check-in</button>
+                                    )}
                                   </td>
                                 </tr>
                               );
