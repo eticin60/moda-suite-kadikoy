@@ -194,7 +194,7 @@ export default function YonetimApp() {
     description: '',
     entry_date: new Date().toISOString().slice(0, 10),
   });
-  const [roomPayForm, setRoomPayForm] = useState({ amount: '', currency: 'TRY', method: 'Nakit', note: '' });
+  const [roomPayForm, setRoomPayForm] = useState({ amount: '', currency: 'TRY', method: 'Nakit', category: 'konaklama', note: '' });
   const [roomExtraForm, setRoomExtraForm] = useState({ amount: '', label: '' });
   const [roomPriceEdit, setRoomPriceEdit] = useState({ open: false, total: '', currency: 'TRY', notes: '' });
   const [editingGuestId, setEditingGuestId] = useState(null);
@@ -203,7 +203,7 @@ export default function YonetimApp() {
   const [ledgerTypeFilter, setLedgerTypeFilter] = useState('all');
   const [monthlyPayFilter, setMonthlyPayFilter] = useState('all');
   const [editingLedgerId, setEditingLedgerId] = useState(null);
-  const [editLedgerDraft, setEditLedgerDraft] = useState({ entry_date: '', method: 'Nakit', currency: 'TRY', amount: '', description: '' });
+  const [editLedgerDraft, setEditLedgerDraft] = useState({ entry_date: '', category: 'konaklama', method: 'Nakit', currency: 'TRY', amount: '', description: '' });
   const [lastCollectedUndo, setLastCollectedUndo] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
   const [focusedResId, setFocusedResId] = useState(null);
@@ -4297,13 +4297,19 @@ export default function YonetimApp() {
                   setStatusMsg('Kasa hareketi kaydedildi.');
                   loadAll();
                 }}
-                className="grid grid-cols-2 sm:grid-cols-7 gap-2 rounded-2xl bg-white/[0.06] border border-white/10 p-3 text-xs"
+                className="grid grid-cols-2 sm:grid-cols-8 gap-2 rounded-2xl bg-white/[0.06] border border-white/10 p-3 text-xs"
               >
                 <input type="date" value={ledgerForm.entry_date || todayStr} onChange={(e) => setLedgerForm({ ...ledgerForm, entry_date: e.target.value })} className="rounded-lg bg-black/60 border border-sky-400/35 px-2.5 py-2 text-sky-200 font-semibold" title="İşlem / Ödeme Tarihi" />
                 <select value={ledgerForm.entry_type} onChange={(e) => setLedgerForm({ ...ledgerForm, entry_type: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-2 text-white">
                   <option value="gelir">Gelir (+)</option>
                   <option value="gider">Gider (-)</option>
                   <option value="avans_maas">Avans / Maaş (-)</option>
+                </select>
+                <select value={ledgerForm.category} onChange={(e) => setLedgerForm({ ...ledgerForm, category: e.target.value })} className="rounded-lg bg-black/60 border border-emerald-400/35 px-2.5 py-2 text-emerald-200 font-semibold" title="Gelir / Gider Birimi">
+                  <option value="konaklama">🏨 Otel Tahsilat</option>
+                  <option value="bahce">🌿 Arka Bahçe</option>
+                  <option value="oda_ekstra">➕ Odaya Ekstra</option>
+                  <option value="genel">📌 Genel</option>
                 </select>
                 <select value={ledgerForm.currency} onChange={(e) => setLedgerForm({ ...ledgerForm, currency: e.target.value })} className="rounded-lg bg-black/60 border border-amber-400/35 px-2.5 py-2 text-amber-300 font-bold">
                   <option value="TRY">₺ TRY (TL)</option>
@@ -4318,16 +4324,43 @@ export default function YonetimApp() {
                   <option value="Expedia">Expedia</option>
                 </select>
                 <input required type="number" step="0.01" placeholder="Tutar" value={ledgerForm.amount} onChange={(e) => setLedgerForm({ ...ledgerForm, amount: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-2 text-white" />
-                <input required placeholder="Açıklama (ör. Oda 4 / Tedarik)" value={ledgerForm.description} onChange={(e) => setLedgerForm({ ...ledgerForm, description: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-2 text-white" />
+                <input required placeholder="Açıklama (ör. Oda 4 / Bahçe)" value={ledgerForm.description} onChange={(e) => setLedgerForm({ ...ledgerForm, description: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-2 text-white" />
                 <button type="submit" className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2">+ Kasa Kaydı Ekle</button>
               </form>
+
+              {(() => {
+                const isBahceRow = (l) => l.category === 'bahce' || /bahçe|bahce|kafe|masa/i.test(l.description || '');
+                const isExtraRow = (l) => l.category === 'oda_ekstra' || /ekstra|minibar|kahvaltı|geç çıkış|coworking/i.test(l.description || '');
+                const otelTry = ledger.filter((l) => l.entry_type === 'gelir' && !isBahceRow(l) && !isExtraRow(l) && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
+                const bahceTry = ledger.filter((l) => l.entry_type === 'gelir' && isBahceRow(l) && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0)
+                  + orders.filter((o) => o.status !== 'cancelled').reduce((s, o) => s + Number(o.total_amount || 0), 0);
+                const extraTry = ledger.filter((l) => l.entry_type === 'gelir' && isExtraRow(l) && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0)
+                  + reservations.filter((r) => r.status !== 'cancelled').reduce((s, r) => s + Number(r.folio_extras_total || 0), 0);
+                return (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                    <div className="rounded-2xl bg-sky-500/10 border border-sky-400/30 p-3">
+                      <div className="text-[11px] text-sky-200 font-semibold">🏨 Otel Konaklama Tahsilatı (TL)</div>
+                      <div className="font-serif text-lg font-bold text-white mt-0.5">₺{Math.round(otelTry).toLocaleString('tr-TR')}</div>
+                    </div>
+                    <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-3">
+                      <div className="text-[11px] text-emerald-200 font-semibold">🌿 Arka Bahçe Tahsilat &amp; Sipariş</div>
+                      <div className="font-serif text-lg font-bold text-emerald-300 mt-0.5">₺{Math.round(bahceTry).toLocaleString('tr-TR')}</div>
+                    </div>
+                    <div className="rounded-2xl bg-amber-400/10 border border-amber-400/30 p-3">
+                      <div className="text-[11px] text-amber-200 font-semibold">➕ Odaya Eklenen Ekstra (Toplam)</div>
+                      <div className="font-serif text-lg font-bold text-amber-300 mt-0.5">₺{Math.round(extraTry).toLocaleString('tr-TR')}</div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                 {[
                   { id: 'all', label: `📊 Tümü (${ledger.length + orders.filter((o) => o.status !== 'cancelled').length})` },
-                  { id: 'room', label: `🏨 Oda Tahsilatları (${ledger.filter((l) => l.entry_type === 'gelir' && (l.category === 'konaklama' || /Oda\s+\d+/i.test(l.description || ''))).length})` },
-                  { id: 'orders', label: `🌿 Arka Bahçe & Oda Siparişleri (${orders.filter((o) => o.status !== 'cancelled').length})` },
-                  { id: 'expense', label: `➖ Gider & Avans/Maaş (${ledger.filter((l) => l.entry_type !== 'gelir').length})` },
+                  { id: 'room', label: '🏨 Otel Tahsilat' },
+                  { id: 'bahce', label: '🌿 Bahçe Tahsilat & Sipariş' },
+                  { id: 'extra', label: '➕ Odaya Eklenen Ekstra' },
+                  { id: 'expense', label: `➖ Gider & Avans (${ledger.filter((l) => l.entry_type !== 'gelir').length})` },
                 ].map((lf) => (
                   <button
                     key={lf.id}
@@ -4345,7 +4378,7 @@ export default function YonetimApp() {
               </div>
 
               <div className="space-y-2 max-h-[440px] overflow-y-auto pr-1">
-                {(ledgerTypeFilter === 'all' || ledgerTypeFilter === 'orders') && orders.filter((o) => o.status !== 'cancelled').map((o) => {
+                {(ledgerTypeFilter === 'all' || ledgerTypeFilter === 'bahce') && orders.filter((o) => o.status !== 'cancelled').map((o) => {
                   const oDate = String(o.created_at || '').slice(0, 10);
                   const oTime = o.created_at ? new Date(o.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '';
                   const oRoom = rooms.find((rm) => rm.id === o.room_id);
@@ -4370,8 +4403,12 @@ export default function YonetimApp() {
                     </div>
                   );
                 })}
-                {ledgerTypeFilter !== 'orders' && ledger.filter((l) => {
-                  if (ledgerTypeFilter === 'room') return l.entry_type === 'gelir' && (l.category === 'konaklama' || /Oda\s+\d+/i.test(l.description || ''));
+                {ledger.filter((l) => {
+                  const isBahce = l.category === 'bahce' || /bahçe|bahce|kafe|masa/i.test(l.description || '');
+                  const isExtra = l.category === 'oda_ekstra' || /ekstra|minibar|kahvaltı|geç çıkış|coworking/i.test(l.description || '');
+                  if (ledgerTypeFilter === 'room') return l.entry_type === 'gelir' && !isBahce && !isExtra;
+                  if (ledgerTypeFilter === 'bahce') return l.entry_type === 'gelir' && isBahce;
+                  if (ledgerTypeFilter === 'extra') return l.entry_type === 'gelir' && isExtra;
                   if (ledgerTypeFilter === 'expense') return l.entry_type !== 'gelir';
                   return true;
                 }).map((l) => {
@@ -5632,8 +5669,9 @@ export default function YonetimApp() {
                         const pRes = await portalExec('collect_payment', {
                           reservation_id: activeRes.id,
                           amount: payAmt,
+                          category: roomPayForm.category || 'konaklama',
                           payment_method: `${roomPayForm.method} [${roomPayForm.currency}]`,
-                          description: `Oda ${rm?.room_number} Tahsilat (${activeRes.reservation_code}) ${roomPayForm.note ? `- ${roomPayForm.note}` : ''}`.trim(),
+                          description: `Oda ${rm?.room_number} ${roomPayForm.category === 'bahce' ? 'Bahçe' : roomPayForm.category === 'oda_ekstra' ? 'Ekstra' : ''} Tahsilat (${activeRes.reservation_code}) ${roomPayForm.note ? `- ${roomPayForm.note}` : ''}`.replace(/\s+/g, ' ').trim(),
                         });
                         if (pRes) {
                           if (pRes.error) { setStatusMsg(`Tahsilat hatası: ${pRes.error.message}`); return; }
@@ -5647,10 +5685,10 @@ export default function YonetimApp() {
                           await supabase.from('finance_ledger').insert({
                             entry_date: todayStr,
                             entry_type: 'gelir',
-                            category: 'konaklama',
+                            category: roomPayForm.category || 'konaklama',
                             payment_method: `${roomPayForm.method} [${roomPayForm.currency}]`,
                             amount: payAmt,
-                            description: `Oda ${rm?.room_number} Tahsilat (${activeRes.reservation_code}) ${roomPayForm.note ? `- ${roomPayForm.note}` : ''}`.trim(),
+                            description: `Oda ${rm?.room_number} ${roomPayForm.category === 'bahce' ? 'Bahçe' : roomPayForm.category === 'oda_ekstra' ? 'Ekstra' : ''} Tahsilat (${activeRes.reservation_code}) ${roomPayForm.note ? `- ${roomPayForm.note}` : ''}`.replace(/\s+/g, ' ').trim(),
                           });
                           await recordStaffAction('ODA_TAHSILAT', activeRes.reservation_code, `${currencySymbol(roomPayForm.currency)}${payAmt} (${roomPayForm.method})`);
                         }
@@ -5669,7 +5707,7 @@ export default function YonetimApp() {
                       className="min-w-0 rounded-2xl bg-white/[0.06] border border-emerald-400/25 p-3 sm:p-3.5 space-y-2"
                     >
                       <div className="font-bold text-emerald-300">💳 Ödeme / Tahsilat Al (Kısmi veya Tam)</div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 min-w-0">
+                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-1.5 min-w-0">
                         <input
                           type="number"
                           step="0.01"
@@ -5678,6 +5716,11 @@ export default function YonetimApp() {
                           onChange={(e) => setRoomPayForm({ ...roomPayForm, amount: e.target.value })}
                           className="w-full min-w-0 rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white"
                         />
+                        <select value={roomPayForm.category || 'konaklama'} onChange={(e) => setRoomPayForm({ ...roomPayForm, category: e.target.value })} className="w-full min-w-0 rounded-lg bg-[#101c36] border border-sky-400/30 px-2 py-1.5 text-sky-200 font-semibold">
+                          <option value="konaklama">🏨 Otel Tahsilat</option>
+                          <option value="oda_ekstra">➕ Odaya Ekstra</option>
+                          <option value="bahce">🌿 Arka Bahçe</option>
+                        </select>
                         <select value={roomPayForm.currency} onChange={(e) => setRoomPayForm({ ...roomPayForm, currency: e.target.value })} className="w-full min-w-0 rounded-lg bg-[#101c36] border border-white/15 px-2 py-1.5 text-amber-300 font-bold">
                           <option value="TRY">₺ TRY</option><option value="EUR">€ EUR</option><option value="USD">$ USD</option>
                         </select>
