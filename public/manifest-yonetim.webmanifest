@@ -6,9 +6,10 @@
   "start_url": "/yonetim.html",
   "scope": "/yonetim.html",
   "display": "standalone",
+  "display_override": ["standalone", "fullscreen"],
   "orientation": "any",
-  "background_color": "#080c0a",
-  "theme_color": "#10b981",
+  "background_color": "#0c1427",
+  "theme_color": "#0c1427",
   "icons": [
     {
       "src": "/app-icon-192.png",
