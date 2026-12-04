@@ -4781,10 +4781,35 @@ export default function YonetimApp() {
               </div>
             </div>
 
+            {/* Mobil Hızlı Geçiş Çubuğu */}
+            <div className="lg:hidden sticky top-2 z-20 grid grid-cols-3 gap-1.5 rounded-2xl bg-[#0b1326]/95 backdrop-blur-md border border-white/15 p-1.5 shadow-xl">
+              <button
+                type="button"
+                onClick={() => document.getElementById('hk-rooms-grid')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                className="min-h-[40px] rounded-xl bg-white/[0.07] active:bg-amber-400 active:text-slate-950 text-white font-bold text-[11px] px-2 transition"
+              >
+                🛏️ {isEn ? 'Rooms' : 'Odalar'}
+              </button>
+              <button
+                type="button"
+                onClick={() => hkChecklistRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                className="min-h-[40px] rounded-xl bg-emerald-500/20 border border-emerald-400/35 active:bg-emerald-500 active:text-slate-950 text-emerald-200 font-bold text-[11px] px-2 transition"
+              >
+                ✅ {isEn ? 'Checklist' : 'Kontrol'}
+              </button>
+              <button
+                type="button"
+                onClick={() => document.getElementById('hk-logs-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                className="min-h-[40px] rounded-xl bg-purple-500/20 border border-purple-400/35 active:bg-purple-500 active:text-white text-purple-200 font-bold text-[11px] px-2 transition"
+              >
+                📋 {isEn ? 'Logs' : 'Geçmiş'}
+              </button>
+            </div>
+
             {/* Sol: 10 Oda Grid | Sağ: Seçili Oda Kalite Kontrol & PMS Durumu */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               {/* SOL KOLON: ODA MATRİSİ */}
-              <div className="lg:col-span-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-2.5">
+              <div id="hk-rooms-grid" className="lg:col-span-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-2.5 scroll-mt-16">
                 {rooms.map((r) => {
                   const isSel = selRoom && Number(r.id) === Number(selRoom.id);
                   const rActive = reservations.find((res) => res.room_id === r.id && isResActiveNow(res));
@@ -5014,19 +5039,24 @@ export default function YonetimApp() {
               )}
             </div>
 
-            {/* Alt: Canlı Temizlik & Kalite Bildirim Geçmişi (Dolu / Boş Durumlu) */}
-            <div className="rounded-3xl bg-[#182a50]/85 border border-purple-400/25 p-4 sm:p-5 space-y-3">
-              <h2 className="font-serif text-base font-bold text-white">
-                {isEn ? '📋 Live Cleaning & Quality Log History' : '📋 Canlı Temizlik & Kalite Bildirim Geçmişi'}
-              </h2>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[280px] overflow-y-auto text-xs">
+            {/* Alt: Canlı Temizlik & Kalite Bildirim Geçmişi (Tam Ekran, Dolu / Boş Durumlu) */}
+            <div id="hk-logs-section" className="rounded-3xl bg-[#182a50]/85 border border-purple-400/25 p-4 sm:p-5 space-y-3 scroll-mt-16">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-serif text-base sm:text-lg font-bold text-white">
+                  {isEn ? '📋 Live Cleaning & Quality Log History' : '📋 Canlı Temizlik & Kalite Bildirim Geçmişi'}
+                </h2>
+                <span className="text-[11px] text-gray-300">
+                  {isEn ? 'Tap any card to open room checklist' : 'Oda kontrolünü açmak için karta dokunun'}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 text-xs">
                 {(() => {
                   const dedupedLogs = [];
                   for (const hl of hkLogs) {
                     const prev = dedupedLogs[dedupedLogs.length - 1];
                     if (prev && prev.room_id === hl.room_id && prev.status === hl.status && (prev.note || '') === (hl.note || '')) continue;
                     dedupedLogs.push(hl);
-                    if (dedupedLogs.length >= 12) break;
+                    if (dedupedLogs.length >= 24) break;
                   }
                   return dedupedLogs.map((hl) => {
                   const hlRoom = rooms.find((rm) => Number(rm.id) === Number(hl.room_id));
@@ -5051,7 +5081,24 @@ export default function YonetimApp() {
                     ? (isEn ? '🛎️ Room Request' : '🛎️ Oda İsteği')
                     : (isEn ? '🔧 Maintenance' : '🔧 Bakım');
                   return (
-                  <div key={hl.id} className={`rounded-xl border p-2.5 space-y-2 ${hl.status === 'inspecting' ? 'bg-amber-400/10 border-amber-400/40' : 'bg-white/[0.06] border-white/10'}`}>
+                  <div
+                    key={hl.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      if (!hlRoom) return;
+                      setQcForm((prev) => ({ ...prev, room_id: hlRoom.id }));
+                      setTimeout(() => hkChecklistRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+                    }}
+                    onKeyDown={(e) => {
+                      if ((e.key === 'Enter' || e.key === ' ') && hlRoom) {
+                        e.preventDefault();
+                        setQcForm((prev) => ({ ...prev, room_id: hlRoom.id }));
+                        setTimeout(() => hkChecklistRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+                      }
+                    }}
+                    className={`rounded-xl border p-3 space-y-2 cursor-pointer transition hover:border-amber-400/50 active:scale-[0.99] ${hl.status === 'inspecting' ? 'bg-amber-400/10 border-amber-400/40' : 'bg-white/[0.06] border-white/10'}`}
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         {renderRoomThumb(roomNum, 'w-9 h-9')}
@@ -5106,8 +5153,11 @@ export default function YonetimApp() {
                       {hl.status === 'inspecting' && (
                         <button
                           type="button"
-                          onClick={() => updateHkStatus(hl.room_id, 'clean', isEn ? 'Request Completed / Delivered ✓' : 'İstek Teslim Edildi / Tamamlandı ✓')}
-                          className="px-2 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[10px]"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            updateHkStatus(hl.room_id, 'clean', isEn ? 'Request Completed / Delivered ✓' : 'İstek Teslim Edildi / Tamamlandı ✓');
+                          }}
+                          className="min-h-[34px] px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[10px]"
                         >
                           {isEn ? '✅ Done' : '✅ Teslim Edildi'}
                         </button>
