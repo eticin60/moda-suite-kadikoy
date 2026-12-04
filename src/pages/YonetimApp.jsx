@@ -67,8 +67,13 @@ export default function YonetimApp() {
     portalParam === 'resepsiyon' ? 'reception' : portalParam === 'mutfak' ? 'kitchen' : portalParam === 'hizmetli' ? 'housekeeping' : null;
 
   const [session, setSession] = useState(null);
-  const [staffSession, setStaffSession] = useState(null);
-  const [staffPin, setStaffPin] = useState('');
+  const [staffSession, setStaffSession] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem('ms_staff_session') || 'null'); } catch { return null; }
+  });
+  const [staffPin, setStaffPin] = useState(() => {
+    try { return sessionStorage.getItem('ms_staff_pin') || ''; } catch { return ''; }
+  });
+  const staffPinRef = useRef(staffPin);
   const [staffLoginForm, setStaffLoginForm] = useState({ code: '', pin: '' });
   const [authEmail, setAuthEmail] = useState('admin@modasuitehotel.com');
   const [authPass, setAuthPass] = useState('');
@@ -319,12 +324,15 @@ export default function YonetimApp() {
     if (r14?.data) setMenuItems(r14.data);
     if (r15?.data) setHkLogs(r15.data);
     if (r16?.data) setHistoryReservations(r16.data);
-    if (!session && staffSession && staffPin && (!r2.data || r2.data.length === 0)) {
-      const { data: portalData } = await supabase.rpc('portal_get_workspace_data', {
+    const activePin = staffPinRef.current || staffPin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('ms_staff_pin') || '' : '');
+    if (!session && staffSession && activePin && (!r2.data || r2.data.length === 0)) {
+      const { data: portalData, error: portalErr } = await supabase.rpc('portal_get_workspace_data', {
         p_staff_code: staffSession.staff_code,
-        p_pin_code: staffPin,
+        p_pin_code: activePin,
       });
-      if (portalData?.ok) {
+      if (portalErr) {
+        setStatusMsg(`Portal veri yükleme hatası: ${portalErr.message}`);
+      } else if (portalData?.ok) {
         if (Array.isArray(portalData.rooms) && portalData.rooms.length > 0) setRooms(portalData.rooms);
         if (Array.isArray(portalData.reservations)) {
           setReservations(
@@ -747,6 +755,11 @@ export default function YonetimApp() {
                 p_expected_role: expectedStaffRole,
               });
               if (error) { setAuthError(error.message); return; }
+              staffPinRef.current = staffLoginForm.pin;
+              try {
+                sessionStorage.setItem('ms_staff_pin', staffLoginForm.pin);
+                sessionStorage.setItem('ms_staff_session', JSON.stringify(data));
+              } catch {}
               setStaffPin(staffLoginForm.pin);
               setStaffSession(data);
               if (data?.role) setRoleView(data.role);
@@ -802,6 +815,11 @@ export default function YonetimApp() {
                   p_expected_role: null,
                 });
                 if (error) { setAuthError(error.message); return; }
+                staffPinRef.current = staffLoginForm.pin;
+                try {
+                  sessionStorage.setItem('ms_staff_pin', staffLoginForm.pin);
+                  sessionStorage.setItem('ms_staff_session', JSON.stringify(data));
+                } catch {}
                 setStaffPin(staffLoginForm.pin);
                 setStaffSession(data);
                 if (data?.role) setRoleView(data.role);
@@ -982,6 +1000,11 @@ export default function YonetimApp() {
               type="button"
               onClick={() => {
                 if (session) supabase.auth.signOut();
+                staffPinRef.current = '';
+                try {
+                  sessionStorage.removeItem('ms_staff_pin');
+                  sessionStorage.removeItem('ms_staff_session');
+                } catch {}
                 setStaffSession(null);
                 setStaffPin('');
               }}
