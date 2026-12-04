@@ -384,12 +384,13 @@ export default function YonetimApp() {
     if (r9.data) setIcalFeeds(r9.data);
     if (r10.data) setAutoLogs(r10.data);
     if (r11?.data) setDigitalAccounts(r11.data);
+    const activePin = staffPinRef.current || staffPin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('ms_staff_pin') || '' : '');
     if (r12?.data && r12.data.length > 0) {
       setStaffList(r12.data);
-    } else if (staffSession?.staff_code && staffSession?.pin_code) {
+    } else if (staffSession?.staff_code && activePin) {
       const { data: dirData } = await supabase.rpc('list_staff_directory', {
         p_staff_code: staffSession.staff_code,
-        p_pin_code: staffSession.pin_code,
+        p_pin_code: activePin,
       });
       if (dirData) setStaffList(dirData);
     }
@@ -397,7 +398,6 @@ export default function YonetimApp() {
     if (r14?.data) setMenuItems(r14.data);
     if (r15?.data) setHkLogs(r15.data);
     if (r16?.data) setHistoryReservations(normalizeResBalances(r16.data));
-    const activePin = staffPinRef.current || staffPin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('ms_staff_pin') || '' : '');
     if (!session && staffSession && activePin && (!r2.data || r2.data.length === 0)) {
       const { data: portalData, error: portalErr } = await supabase.rpc('portal_get_workspace_data', {
         p_staff_code: staffSession.staff_code,
@@ -8337,8 +8337,8 @@ export default function YonetimApp() {
                   className="w-full rounded-xl bg-[#101c36] border border-emerald-400/35 px-2.5 py-1.5 text-white font-semibold"
                 >
                   <option value="">— Personel ID Seçin —</option>
-                  {staffList.length === 0 && (
-                    <option value="ADMIN">ADMIN • Patron / Yönetim (013_staff_chat.sql sonrası tüm liste açılır)</option>
+                  {!staffList.some((s) => String(s.staff_code || '').toUpperCase() === 'ADMIN') && (
+                    <option value="ADMIN">ADMIN • Patron / Yönetim (patron)</option>
                   )}
                   {staffList.filter((s) => s.active !== false).map((s) => (
                     <option key={s.id || s.staff_code} value={s.staff_code}>
@@ -8382,9 +8382,10 @@ export default function YonetimApp() {
                               if (session) {
                                 await supabase.from('staff_messages').delete().eq('id', m.id);
                               } else if (staffSession) {
+                                const delPin = staffPinRef.current || staffPin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('ms_staff_pin') || '' : '');
                                 await supabase.rpc('delete_staff_message', {
                                   p_staff_code: staffSession.staff_code,
-                                  p_pin_code: staffSession.pin_code,
+                                  p_pin_code: delPin,
                                   p_message_id: m.id,
                                 });
                               }
