@@ -263,7 +263,7 @@ export default function YonetimApp() {
     const [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15] = await Promise.all([
       supabase.from('rooms').select('*').order('id'),
       resQuery,
-      supabase.from('reservation_guests').select('*, reservations(reservation_code, check_in, check_out, room_id, rooms(room_number))').order('created_at', { ascending: false }).limit(200),
+      supabase.from('reservation_guests').select('*, reservations(reservation_code, check_in, check_out, room_id, rooms(room_number))').order('created_at', { ascending: false }).limit(500),
       ordersQuery,
       supabase.from('cafe_inventory').select('*').order('name'),
       ledgerQuery,
@@ -2155,16 +2155,29 @@ export default function YonetimApp() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-serif text-xl font-bold text-white">Misafir Kimlik &amp; Emniyet KBS Kayıtları</h2>
-                <p className="text-xs text-gray-400">Emniyet KBS Excel (8 sütun) toplu yükleme formatıyla birebir uyumlu çıktı alın</p>
+                <p className="text-xs text-gray-400">
+                  Emniyet KBS Excel (8 sütun) toplu yükleme formatıyla birebir uyumlu çıktı alın
+                  {viewScope === 'from_dec1' ? ' · 1 Aralık 2026 ve sonrası gösteriliyor' : ' · Tüm geçmiş kayıtlar gösteriliyor'}
+                </p>
               </div>
               <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setViewScope((s) => (s === 'from_dec1' ? 'all' : 'from_dec1'))}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold border transition ${viewScope === 'from_dec1' ? 'bg-amber-400/20 border-amber-400/45 text-amber-200' : 'bg-white/5 border-white/15 text-gray-300 hover:bg-white/10'}`}
+                >
+                  {viewScope === 'from_dec1' ? '📅 1 Aralık 2026+' : '🗂️ Tüm Geçmiş'}
+                </button>
                 <button type="button" onClick={() => exportKbsCsv(true)} className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs flex items-center gap-1.5 shadow"><Download className="w-4 h-4" /> Bugünün Girişleri KBS Excel</button>
                 <button type="button" onClick={() => exportKbsCsv(false)} className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-emerald-200 font-bold text-xs flex items-center gap-1.5"><Download className="w-4 h-4" /> Tüm Misafirler Excel</button>
                 <button type="button" onClick={exportKbsXml} className="px-3.5 py-2 rounded-xl bg-amber-400 text-black font-bold text-xs flex items-center gap-1.5"><Download className="w-4 h-4" /> KBS XML</button>
                 <button
                   type="button"
                   onClick={async () => {
-                    const unrep = guests.filter((g) => !g.kbs_reported).map((g) => g.id);
+                    const unrep = guests
+                      .filter((g) => viewScope !== 'from_dec1' || (g.reservations?.check_out || '') >= '2026-12-01' || (g.reservations?.check_in || '') >= '2026-12-01')
+                      .filter((g) => !g.kbs_reported)
+                      .map((g) => g.id);
                     if (unrep.length === 0) return;
                     await supabase.from('reservation_guests').update({ kbs_reported: true, kbs_reported_at: new Date().toISOString() }).in('id', unrep);
                     setStatusMsg(`${unrep.length} misafir KBS'ye bildirildi olarak işaretlendi.`);
@@ -2182,7 +2195,9 @@ export default function YonetimApp() {
                   <tr><th className="py-2 pr-2">Ad Soyad</th><th className="py-2 pr-2">Uyruk / Kimlik</th><th className="py-2 pr-2">Doğum / Cinsiyet</th><th className="py-2 pr-2">Telefon / Plaka</th><th className="py-2 pr-2">Oda / Tarih</th><th className="py-2">KBS (Giriş / Çıkış) &amp; VIP</th></tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
-                  {guests.map((g) => {
+                  {guests
+                    .filter((g) => viewScope !== 'from_dec1' || (g.reservations?.check_out || '') >= '2026-12-01' || (g.reservations?.check_in || '') >= '2026-12-01')
+                    .map((g) => {
                     const parentRes = reservations.find((r) => r.id === g.reservation_id);
                     const pb = parentRes?.payment_breakdown || {};
                     const gFlags = pb.guest_flags?.[g.id] || {};
