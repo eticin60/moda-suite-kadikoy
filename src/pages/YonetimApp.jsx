@@ -204,6 +204,16 @@ export default function YonetimApp() {
   const [monthlyPayFilter, setMonthlyPayFilter] = useState('all');
   const [editingLedgerId, setEditingLedgerId] = useState(null);
   const [editLedgerDraft, setEditLedgerDraft] = useState({ entry_date: '', category: 'konaklama', method: 'Nakit', currency: 'TRY', amount: '', description: '' });
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [chatUnread, setChatUnread] = useState(0);
+  const [chatMode, setChatMode] = useState('department');
+  const [chatTargetDept, setChatTargetDept] = useState('all');
+  const [chatTargetStaff, setChatTargetStaff] = useState('');
+  const [chatInput, setChatInput] = useState('');
+  const [chatError, setChatError] = useState('');
+  const [notifPerm, setNotifPerm] = useState(() => (typeof Notification !== 'undefined' ? Notification.permission : 'default'));
+  const lastChatMsgIdRef = useRef(null);
   const [lastCollectedUndo, setLastCollectedUndo] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
   const [focusedResId, setFocusedResId] = useState(null);
@@ -414,8 +424,12 @@ export default function YonetimApp() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'reservation_guests' }, () => loadAll())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'finance_ledger' }, () => loadAll())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'folio_orders' }, () => loadAll())
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'staff_messages' }, () => fetchChatMessages(true))
       .subscribe();
+    fetchChatMessages(false);
+    const chatPoll = setInterval(() => fetchChatMessages(true), 12000);
     return () => {
+      clearInterval(chatPoll);
       supabase.removeChannel(channel);
     };
   }, [session, staffSession, filterYear, filterMonth, viewScope]);
@@ -454,6 +468,95 @@ export default function YonetimApp() {
     if (low.includes('too many requests')) return 'Çok fazla deneme yapıldı. Lütfen biraz bekleyin.';
     if (low.includes('failed to fetch') || low.includes('network')) return 'Sunucuya bağlanılamadı. İnternet bağlantınızı kontrol edin.';
     return msg || 'Giriş yapılamadı. Bilgilerinizi kontrol edin.';
+  };
+
+  const fetchChatMessages = async (allowNotify = false) => {
+    try {
+      let rows = [];
+      if (session) {
+        const { data, error } = await supabase.from('staff_messages').select('*').order('created_at', { ascending: false }).limit(80);
+        if (error) return;
+        rows = data || [];
+      } else {
+        const activePin = staffPinRef.current || staffPin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('ms_staff_pin') || '' : '');
+        if (!staffSession || !activePin) return;
+        const { data, error } = await supabase.rpc('list_staff_messages', {
+          p_staff_code: staffSession.staff_code,
+          p_pin_code: activePin,
+        });
+        if (error) return;
+        rows = data || [];
+      }
+      const ordered = [...rows].reverse();
+      const newest = ordered[ordered.length - 1];
+      const myCode = (staffSession?.staff_code || 'ADMIN').toUpperCase();
+      const myRole = staffSession?.role || roleView || 'patron';
+      if (allowNotify && newest && lastChatMsgIdRef.current && newest.id !== lastChatMsgIdRef.current) {
+        const fromMe = String(newest.sender_code || '').toUpperCase() === myCode;
+        const isForMe =
+          (newest.target_type === 'department' && (newest.target_dept === 'all' || newest.target_dept === myRole)) ||
+          (newest.target_type === 'direct' && String(newest.target_staff_code || '').toUpperCase() === myCode);
+        if (!fromMe && isForMe) {
+          setChatUnread((u) => u + 1);
+          try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(880, ctx.currentTime);
+            gain.gain.setValueAtTime(0.08, ctx.currentTime);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.16);
+          } catch {}
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            new Notification(`💬 ${newest.sender_name} (${newest.sender_code})`, {
+              body: newest.message,
+              icon: 'assets/main-logo.jpg',
+            });
+          }
+        }
+      }
+      if (newest) lastChatMsgIdRef.current = newest.id;
+      setChatMessages(ordered);
+    } catch {}
+  };
+
+  const sendChatMessage = async (e) => {
+    e.preventDefault();
+    const txt = chatInput.trim();
+    if (!txt) return;
+    setChatError('');
+    if (chatMode === 'direct' && !chatTargetStaff) {
+      setChatError('Lütfen mesaj göndereceğiniz Personel ID seçin.');
+      return;
+    }
+    const activePin = staffPinRef.current || staffPin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('ms_staff_pin') || '' : '');
+    if (session) {
+      const { error } = await supabase.from('staff_messages').insert({
+        sender_code: 'ADMIN',
+        sender_name: session.user.email || 'Yönetici',
+        sender_role: roleView || 'patron',
+        target_type: chatMode,
+        target_dept: chatMode === 'department' ? chatTargetDept : null,
+        target_staff_code: chatMode === 'direct' ? chatTargetStaff : null,
+        message: txt,
+      });
+      if (error) { setChatError(error.message); return; }
+    } else if (staffSession && activePin) {
+      const { data, error } = await supabase.rpc('send_staff_message', {
+        p_staff_code: staffSession.staff_code,
+        p_pin_code: activePin,
+        p_target_type: chatMode,
+        p_target_dept: chatMode === 'department' ? chatTargetDept : null,
+        p_target_staff_code: chatMode === 'direct' ? chatTargetStaff : null,
+        p_message: txt,
+      });
+      if (error || data?.ok === false) { setChatError(error?.message || data?.error || 'Gönderilemedi'); return; }
+    }
+    setChatInput('');
+    await fetchChatMessages(false);
   };
 
   const handleLogin = async (e) => {
@@ -1471,7 +1574,8 @@ export default function YonetimApp() {
             { id: 'kbs', label: '👮‍♂️ Emniyet KBS', roles: ['patron', 'reception', 'technical'] },
             { id: 'history', label: '🗂️ Misafir Geçmişi', roles: ['patron', 'reception', 'technical'] },
             { id: 'kds', label: '👨‍🍳 Mutfak & Menü', roles: ['patron', 'kitchen', 'technical'] },
-            { id: 'hk', label: '🧹 Temizlik & Kasa', roles: ['patron', 'housekeeping', 'technical'] },
+            { id: 'hk', label: '🧹 Temizlik', roles: ['patron', 'housekeeping', 'technical'] },
+            { id: 'kasa', label: '💰 Kasa & Ciro', roles: ['patron'] },
             { id: 'import', label: '📥 Aktarım & WA', roles: ['patron'] },
             { id: 'marketing', label: '📱 QR & Sosyal', roles: ['patron'] },
             { id: 'coworking', label: '💼 Coworking', roles: ['patron'] },
@@ -4143,6 +4247,12 @@ export default function YonetimApp() {
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* TAB 4B: KASA GELİR / GİDER / KÂR DEFTERİ (PATRON) */}
+        {activeTab === 'kasa' && isPatron && (
+          <div className="space-y-6">
             <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2"><Wallet className="w-5 h-5 text-amber-400" /> Kasa Gelir / Gider / Kâr Defteri (₺ TL • € EUR • $ USD)</h2>
@@ -7486,6 +7596,149 @@ export default function YonetimApp() {
           </div>
         </div>
       )}
+      {/* MİNİ EKİP SOHBETİ & BİLDİRİM MERKEZİ (DEPARTMAN + KİŞİ ID) */}
+      <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+        {chatOpen && (
+          <div className="w-[calc(100vw-2rem)] sm:w-96 rounded-3xl pms-modal border border-amber-400/35 overflow-hidden shadow-2xl flex flex-col max-h-[75vh] text-xs">
+            <div className="px-4 py-3 bg-gradient-to-r from-[#1a2e57] to-[#132242] border-b border-white/10 flex items-center justify-between gap-2">
+              <div>
+                <div className="font-serif font-bold text-white text-sm flex items-center gap-1.5">
+                  <span>💬 Ekip &amp; Departman Sohbeti</span>
+                </div>
+                <div className="text-[10px] text-amber-300">Mutfak • Temizlik • Resepsiyon • Patron • Yazılımcı</div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {notifPerm !== 'granted' && typeof Notification !== 'undefined' && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const p = await Notification.requestPermission();
+                      setNotifPerm(p);
+                    }}
+                    className="px-2 py-1 rounded-lg bg-amber-400 text-slate-950 font-bold text-[10px]"
+                    title="Telefona / Tarayıcıya anlık bildirim aç"
+                  >
+                    🔔 Bildirim Aç
+                  </button>
+                )}
+                <button type="button" onClick={() => setChatOpen(false)} className="w-7 h-7 rounded-full bg-white/10 hover:bg-rose-500/30 text-white font-bold flex items-center justify-center">✕</button>
+              </div>
+            </div>
+
+            {/* 2 Ayrı Seçim Modu: Departman veya Personel ID */}
+            <div className="p-2.5 bg-white/[0.04] border-b border-white/10 space-y-2">
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setChatMode('department')}
+                  className={`py-1.5 rounded-xl font-bold transition ${chatMode === 'department' ? 'bg-amber-400 text-slate-950' : 'bg-white/[0.06] text-gray-300'}`}
+                >
+                  🏢 Departman Seç
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChatMode('direct')}
+                  className={`py-1.5 rounded-xl font-bold transition ${chatMode === 'direct' ? 'bg-emerald-400 text-slate-950' : 'bg-white/[0.06] text-gray-300'}`}
+                >
+                  👤 ID ile Kişi Seç
+                </button>
+              </div>
+              {chatMode === 'department' ? (
+                <div className="flex flex-wrap gap-1">
+                  {[
+                    { id: 'all', label: '📢 Tümü' },
+                    { id: 'patron', label: '👑 Patron' },
+                    { id: 'reception', label: '🏨 Resepsiyon' },
+                    { id: 'kitchen', label: '👨‍🍳 Mutfak' },
+                    { id: 'housekeeping', label: '🧹 Temizlik' },
+                    { id: 'developer', label: '💻 Yazılımcı' },
+                  ].map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => setChatTargetDept(d.id)}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-bold transition ${chatTargetDept === d.id ? 'bg-sky-400 text-slate-950' : 'bg-white/[0.07] text-gray-300 hover:bg-white/15'}`}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <select
+                  value={chatTargetStaff}
+                  onChange={(e) => setChatTargetStaff(e.target.value)}
+                  className="w-full rounded-xl bg-[#101c36] border border-emerald-400/35 px-2.5 py-1.5 text-white font-semibold"
+                >
+                  <option value="">— Personel ID Seçin —</option>
+                  {staffList.filter((s) => s.active !== false).map((s) => (
+                    <option key={s.id || s.staff_code} value={s.staff_code}>
+                      {s.staff_code} • {s.full_name} ({s.role})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            {/* Mesaj Akışı */}
+            <div className="flex-1 overflow-y-auto p-3 space-y-2 min-h-[200px] max-h-[300px]">
+              {chatMessages.length === 0 ? (
+                <div className="text-center text-gray-400 py-8">Henüz mesaj yok — ilk mesajı gönderin!</div>
+              ) : chatMessages.filter((m) => {
+                if (chatMode === 'direct' && chatTargetStaff) {
+                  const myC = (staffSession?.staff_code || 'ADMIN').toUpperCase();
+                  return (m.sender_code?.toUpperCase() === chatTargetStaff.toUpperCase() && m.target_staff_code?.toUpperCase() === myC)
+                    || (m.sender_code?.toUpperCase() === myC && m.target_staff_code?.toUpperCase() === chatTargetStaff.toUpperCase());
+                }
+                if (chatMode === 'department' && chatTargetDept !== 'all') {
+                  return m.target_dept === chatTargetDept || m.target_dept === 'all' || m.sender_role === chatTargetDept;
+                }
+                return true;
+              }).map((m) => {
+                const isMine = (m.sender_code || '').toUpperCase() === (staffSession?.staff_code || 'ADMIN').toUpperCase();
+                return (
+                  <div key={m.id} className={`rounded-2xl p-2.5 border ${isMine ? 'bg-emerald-500/15 border-emerald-400/30 ml-6' : 'bg-white/[0.07] border-white/10 mr-6'}`}>
+                    <div className="flex items-center justify-between gap-2 text-[10px]">
+                      <span className="font-bold text-amber-300">{m.sender_name} ({m.sender_code})</span>
+                      <span className="text-gray-400">{new Date(m.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span>
+                    </div>
+                    <div className="text-[10px] text-sky-300 font-semibold mt-0.5">
+                      {m.target_type === 'direct' ? `👤 Kişiye: ${m.target_staff_code}` : `🏢 Departman: ${m.target_dept === 'all' ? 'Tüm Ekip' : m.target_dept}`}
+                    </div>
+                    <div className="text-white mt-1 leading-relaxed break-words">{m.message}</div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {chatError && <div className="px-3 py-1.5 bg-rose-500/20 text-rose-200 text-[11px]">{chatError}</div>}
+
+            <form onSubmit={sendChatMessage} className="p-2.5 border-t border-white/10 flex gap-1.5 bg-[#0f1a33]">
+              <input
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder={chatMode === 'direct' ? 'Kişiye mesaj yaz...' : 'Departmana mesaj yaz...'}
+                className="flex-1 min-w-0 rounded-xl bg-white/[0.08] border border-white/15 px-3 py-2 text-white"
+              />
+              <button type="submit" className="px-3.5 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold shrink-0">
+                Gönder
+              </button>
+            </form>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => { setChatOpen((v) => !v); setChatUnread(0); fetchChatMessages(false); }}
+          className="px-4 py-3 rounded-full bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 font-extrabold text-xs shadow-xl shadow-black/40 flex items-center gap-2 transition active:scale-95"
+        >
+          <span>💬 Ekip Sohbet</span>
+          {chatUnread > 0 && (
+            <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold animate-pulse">
+              {chatUnread}
+            </span>
+          )}
+        </button>
+      </div>
     </div>
   );
 }
