@@ -576,7 +576,7 @@ export default function YonetimApp() {
     await loadAll();
   };
 
-  const updateReservationStatus = async (resRow, nextStatus, forceUnpaidCheckout = false) => {
+  const updateReservationStatus = async (resRow, nextStatus, forceUnpaidCheckout = false, markClean = false) => {
     const nowLocal = new Date();
     const todayLocal = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
     const roomNum = resRow.rooms?.room_number || resRow.room_id;
@@ -613,14 +613,20 @@ export default function YonetimApp() {
     }
 
     const patch = { status: nextStatus };
-    // A1: Erken çıkışta kalan gelecek günleri takvimde boşa düşür
-    if (nextStatus === 'checked_out' && resRow.check_out > todayLocal && todayLocal > resRow.check_in) {
-      patch.check_out = todayLocal;
+    // A1: Erken çıkışta kalan gelecek günleri takvimde boşa düşür ve gerçek çıkış saatini kaydet
+    if (nextStatus === 'checked_out') {
+      patch.check_out_time = `${String(nowLocal.getHours()).padStart(2, '0')}:${String(nowLocal.getMinutes()).padStart(2, '0')}`;
+      if (resRow.check_out > todayLocal && todayLocal > resRow.check_in) {
+        patch.check_out = todayLocal;
+      }
     }
     const { error } = await supabase.from('reservations').update(patch).eq('id', resRow.id);
     if (error) { setStatusMsg(`Durum güncelleme hatası: ${error.message}`); return; }
     if (nextStatus === 'checked_out' && resRow.room_id) {
-      await supabase.from('rooms').update({ housekeeping_status: 'dirty' }).eq('id', resRow.room_id);
+      await supabase.from('rooms').update({
+        housekeeping_status: markClean ? 'clean' : 'dirty',
+        ...(markClean ? { last_cleaned_at: nowLocal.toISOString() } : {}),
+      }).eq('id', resRow.room_id);
     }
     // Çıkış sonrası tüm misafir verileri, portreler ve kimlik kayıtları otel portföyü için eksiksiz korunur.
     await recordStaffAction('REZERVASYON_DURUM', resRow.reservation_code, `Yeni durum: ${nextStatus}${patch.check_out ? ` (Erken çıkış: ${patch.check_out})` : ''}`);
@@ -4564,7 +4570,10 @@ export default function YonetimApp() {
                             <button type="button" onClick={() => updateReservationStatus(activeRes, 'checked_in')} className="px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-bold">✅ Check-in Yap</button>
                           )}
                           {activeRes.status !== 'checked_out' && (
-                            <button type="button" onClick={() => updateReservationStatus(activeRes, 'checked_out')} className="px-3 py-1.5 rounded-lg bg-orange-400 text-black font-bold">🚪 Check-out Yap</button>
+                            <>
+                              <button type="button" onClick={() => updateReservationStatus(activeRes, 'checked_out')} className="px-3 py-1.5 rounded-lg bg-orange-400 text-black font-bold">🚪 Check-out (Temizliğe Al)</button>
+                              <button type="button" onClick={() => updateReservationStatus(activeRes, 'checked_out', false, true)} className="px-3 py-1.5 rounded-lg bg-emerald-400 text-black font-bold">🟢 Çıkış &amp; Direkt Boşa Al</button>
+                            </>
                           )}
                           <button
                             type="button"
