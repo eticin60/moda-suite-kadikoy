@@ -1,5 +1,5 @@
--- 014: Fix hk_status in portal_perform_action to save note & staff_name and allow kitchen role
--- Run this in Supabase SQL Editor if portal_perform_action drops notes from Reception/Kitchen dispatches.
+-- 014: Fix hk_status (note, staff_name, kitchen role) AND allow reception/technical to record ledger_add (Arka Bahce / Ekstra collections)
+-- Run once in Supabase SQL Editor.
 
 DO $$
 DECLARE
@@ -21,6 +21,19 @@ BEGIN
       fn_def,
       'INSERT INTO public.housekeeping_logs (room_id, status) VALUES (v_room_id, p_payload->>''status'');',
       'INSERT INTO public.housekeeping_logs (room_id, status, staff_name, note) VALUES (v_room_id, p_payload->>''status'', COALESCE(v_staff.full_name, ''Personel''), NULLIF(TRIM(COALESCE(p_payload->>''note'', '''')), ''''));'
+    );
+    fn_def := replace(
+      fn_def,
+      'IF v_staff.role NOT IN (''patron'', ''developer'') THEN
+      RETURN jsonb_build_object(''ok'', false, ''error'', ''Kasa işlemleri yalnızca Patron yetkisiyle yapılabilir'');
+    END IF;',
+      'IF p_action = ''ledger_add'' THEN
+      IF v_staff.role NOT IN (''patron'', ''developer'', ''technical'', ''reception'') THEN
+        RETURN jsonb_build_object(''ok'', false, ''error'', ''Kasa gelir kaydı yetkiniz yok'');
+      END IF;
+    ELSIF v_staff.role NOT IN (''patron'', ''developer'') THEN
+      RETURN jsonb_build_object(''ok'', false, ''error'', ''Kasa düzenleme/silme yalnızca Patron yetkisiyle yapılabilir'');
+    END IF;'
     );
     EXECUTE fn_def;
   END IF;
