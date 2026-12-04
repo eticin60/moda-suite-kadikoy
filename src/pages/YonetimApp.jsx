@@ -74,6 +74,14 @@ export default function YonetimApp() {
     try { return sessionStorage.getItem('ms_staff_pin') || ''; } catch { return ''; }
   });
   const staffPinRef = useRef(staffPin);
+  const [ganttFullscreen, setGanttFullscreen] = useState(false);
+  const ganttScrollRef = useRef(null);
+  const [installPrompt, setInstallPrompt] = useState(null);
+  useEffect(() => {
+    const handler = (e) => { e.preventDefault(); setInstallPrompt(e); };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
   const [staffLoginForm, setStaffLoginForm] = useState({ code: '', pin: '' });
   const [authEmail, setAuthEmail] = useState('admin@modasuitehotel.com');
   const [authPass, setAuthPass] = useState('');
@@ -970,7 +978,7 @@ export default function YonetimApp() {
 
       {/* HEADER & SEKMELER */}
       <header className="sticky top-0 z-40 bg-[#0b120f]/95 backdrop-blur-xl border-b border-white/10 px-4 py-3.5 shadow-lg shadow-black/40">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div className="w-full px-2 sm:px-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3.5">
             <img
               src="assets/main-logo.jpg"
@@ -988,6 +996,19 @@ export default function YonetimApp() {
             </div>
           </div>
           <div className="flex items-center gap-2.5">
+            {installPrompt && (
+              <button
+                type="button"
+                onClick={async () => {
+                  installPrompt.prompt();
+                  await installPrompt.userChoice.catch(() => {});
+                  setInstallPrompt(null);
+                }}
+                className="px-3.5 py-1.5 rounded-full bg-amber-400 hover:bg-amber-300 text-black text-xs font-bold flex items-center gap-1.5 shadow-lg transition"
+              >
+                📲 Uygulama Yükle
+              </button>
+            )}
             <button
               type="button"
               onClick={loadAll}
@@ -1015,7 +1036,7 @@ export default function YonetimApp() {
           </div>
         </div>
 
-        <nav className="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 pt-3.5">
+        <nav className="w-full px-2 sm:px-4 flex flex-wrap items-center gap-1.5 pt-3.5">
           {[
             { id: 'rezervasyon', label: '1. Rezervasyon Çizelgesi', roles: ['patron', 'reception', 'technical'] },
             { id: 'pms', label: '2. PMS & Doluluk', roles: ['patron', 'reception', 'technical'] },
@@ -1050,7 +1071,7 @@ export default function YonetimApp() {
         </nav>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 pt-6 space-y-6">
+      <main className="w-full px-3 sm:px-6 pt-6 space-y-6">
         {statusMsg && (
           <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-3.5 text-xs text-emerald-200 flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" /> {statusMsg}
@@ -1756,12 +1777,37 @@ export default function YonetimApp() {
             )}
 
             {/* 7 Günlük Moda Suites Doluluk & Blokaj Çizelgesi */}
-            <div className="rounded-3xl bg-[#101915]/90 border border-white/10 p-6 overflow-x-auto space-y-4 shadow-2xl">
+            <div className={ganttFullscreen ? 'fixed inset-0 z-50 bg-[#080e0b] p-4 sm:p-6 overflow-auto space-y-4' : 'rounded-3xl bg-[#101915]/90 border border-white/10 p-4 sm:p-6 space-y-4 shadow-2xl'}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
                     <span>📅</span> {ganttMode === 'month' ? `${ganttMonthStr} Tam Ay (${ganttDays.length} Gün)` : `${ganttSpan} Günlük`} Moda Suites Doluluk &amp; Blokaj Çizelgesi
                   </h2>
+                  <button
+                    type="button"
+                    onClick={() => setGanttFullscreen((f) => !f)}
+                    className={`px-3 py-1 rounded-full text-xs font-bold border transition ${ganttFullscreen ? 'bg-rose-500 text-white border-rose-400' : 'bg-white/10 hover:bg-white/15 border-white/15 text-amber-200'}`}
+                  >
+                    {ganttFullscreen ? '✕ Küçült' : '⛶ Tam Ekran'}
+                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => ganttScrollRef.current?.scrollBy({ left: -320, behavior: 'smooth' })}
+                      className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold"
+                      title="Sola Kaydır"
+                    >
+                      ◀
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => ganttScrollRef.current?.scrollBy({ left: 320, behavior: 'smooth' })}
+                      className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold"
+                      title="Sağa Kaydır"
+                    >
+                      ▶
+                    </button>
+                  </div>
                   <div className="flex flex-wrap items-center gap-1 text-[11px]">
                     <button
                       type="button"
@@ -1901,10 +1947,11 @@ export default function YonetimApp() {
                   </button>
                 </div>
               </div>
+              <div ref={ganttScrollRef} className="overflow-x-auto pb-2">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-white/10">
-                    <th className="py-3 pr-4 text-gray-400 font-semibold">Oda</th>
+                    <th className="py-3 pr-4 text-gray-400 font-semibold sticky left-0 z-20 bg-[#0f1814] shadow-[4px_0_12px_rgba(0,0,0,0.45)]">Oda</th>
                     {ganttDays.map((d) => {
                       const dt = new Date(`${d}T12:00:00`);
                       const mon = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'][dt.getMonth()];
@@ -1944,7 +1991,7 @@ export default function YonetimApp() {
                         }}
                         className="hover:bg-white/[0.03] cursor-pointer transition"
                       >
-                        <td className="py-3 pr-4 min-w-[235px] max-w-[260px]">
+                        <td className="py-2.5 pr-3 min-w-[170px] max-w-[195px] sticky left-0 z-10 bg-[#0f1814] shadow-[4px_0_12px_rgba(0,0,0,0.45)]">
                           <div className="flex items-center gap-2">
                             {renderRoomThumb(rm.room_number || rm.id, 'w-8 h-8')}
                             <div className="font-bold text-white text-sm truncate" title={rm.name}>{rm.name || `Oda ${rm.room_number}`}</div>
@@ -2058,7 +2105,7 @@ export default function YonetimApp() {
                                   setShowNewBookingForm(true);
                                 }
                               }}
-                              className={`p-1.5 ${isSingleDay ? 'min-w-[320px] w-full' : 'min-w-[115px]'}`}
+                              className={`p-1 ${isSingleDay ? 'min-w-[320px] w-full' : ganttDays.length <= 7 ? 'min-w-[92px]' : 'min-w-[108px]'}`}
                             >
                               <div title={tooltip} className={`rounded-lg py-1.5 px-2 text-center transition hover:brightness-125 ${pillClass}`}>
                                 <div className="text-xs leading-tight">{label}</div>
@@ -2073,7 +2120,7 @@ export default function YonetimApp() {
                 </tbody>
                 <tfoot className="border-t-2 border-emerald-400/25 bg-black/40 text-[10px]">
                   <tr>
-                    <td className="py-2.5 pr-4 font-bold text-amber-300">📊 Günlük Doluluk % &amp; Beklenen Gelir</td>
+                    <td className="py-2.5 pr-4 font-bold text-amber-300 sticky left-0 z-10 bg-[#0f1814]">📊 Günlük Doluluk % &amp; Gelir</td>
                     {ganttDays.map((d) => {
                       const dayStays = reservations.filter((r) => r.status !== 'cancelled' && !(r.status === 'checked_out' && d >= todayStr) && r.check_in <= d && r.check_out > d);
                       const occCnt = new Set(dayStays.filter((r) => r.status !== 'blocked').map((r) => r.room_id)).size;
@@ -2096,6 +2143,7 @@ export default function YonetimApp() {
                   </tr>
                 </tfoot>
               </table>
+              </div>
             </div>
 
             {/* Rezervasyon Listesi (Hem 1. Rezervasyon Çizelgesi hem 2. PMS & Doluluk sekmesinde görünür) */}

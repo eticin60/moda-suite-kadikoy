@@ -1,0 +1,25 @@
+{
+  "name": "Kadıköy Moda Suite — Yönetim & PMS",
+  "short_name": "Moda PMS",
+  "description": "Kadıköy Moda Suite & Arka Bahçe Otel Yönetim, Rezervasyon, KBS ve Operasyon Uygulaması",
+  "start_url": "/yonetim.html",
+  "scope": "/yonetim.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#080c0a",
+  "theme_color": "#10b981",
+  "icons": [
+    {
+      "src": "/assets/main-logo.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/main-logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}
