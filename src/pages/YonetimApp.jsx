@@ -55,7 +55,7 @@ function buildQrSvgMarkup(seed) {
     for (let c = 0; c < 11; c++) {
       const inCorner = (r < 3 && c < 3) || (r < 3 && c > 7) || (r > 7 && c < 3);
       const bit = ((hash >> ((r * 11 + c) % 24)) ^ (r * 7 + c * 13)) & 1;
-      if (inCorner || bit) rects.push(`<rect x="${12 + c * 10}" y="${12 + r * 10}" width="8" height="8" rx="1.5" fill="#080c0a"/>`);
+      if (inCorner || bit) rects.push(`<rect x="${12 + c * 10}" y="${12 + r * 10}" width="8" height="8" rx="1.5" fill="#101c36"/>`);
     }
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 134 134" width="134" height="134"><rect width="134" height="134" rx="12" fill="#ffffff"/>${rects.join('')}</svg>`;
@@ -844,7 +844,8 @@ export default function YonetimApp() {
   if (!session && !staffSession) {
     if (expectedStaffRole) {
       return (
-        <div className="min-h-screen bg-[#080c0a] flex items-center justify-center p-4">
+        <div className="min-h-screen pms-shell flex items-center justify-center p-4 relative overflow-hidden">
+          <img src="assets/69258.jpg" alt="" aria-hidden="true" className="fixed inset-0 w-full h-full object-cover opacity-20 pointer-events-none" />
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -871,9 +872,9 @@ export default function YonetimApp() {
                 p_details: `PIN ile portal girişi (${new Date().toLocaleString('tr-TR')})`,
               }).catch(() => {});
             }}
-            className="max-w-md w-full rounded-3xl bg-gradient-to-br from-[#16201b]/95 to-[#0e1512]/95 border border-emerald-400/35 p-7 space-y-4 shadow-2xl"
+            className="relative z-10 max-w-md w-full rounded-3xl pms-modal border-emerald-400/35 p-7 space-y-4"
           >
-            <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-amber-200 bg-black/35 border border-white/10 rounded-xl px-3 py-1.5">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-amber-200 bg-white/[0.06] border border-white/10 rounded-xl px-3 py-1.5">
               <span>📅 {liveClock.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', weekday: 'long' })}</span>
               <span className="text-emerald-300 font-bold">🕒 {liveClock.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
             </div>
@@ -886,13 +887,13 @@ export default function YonetimApp() {
                 </h1>
               </div>
             </div>
-            <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-amber-200 bg-black/35 border border-white/10 rounded-xl px-3 py-1.5">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-amber-200 bg-white/[0.06] border border-white/10 rounded-xl px-3 py-1.5">
             <span>📅 {liveClock.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', weekday: 'long' })}</span>
             <span className="text-emerald-300 font-bold">🕒 {liveClock.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
           </div>
           {authError && <p className="text-xs text-rose-300 bg-rose-500/15 p-2.5 rounded-xl">{authError}</p>}
-            <input required placeholder="Personel ID" value={staffLoginForm.code} onChange={(e) => setStaffLoginForm({ ...staffLoginForm, code: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white uppercase" />
-            <input type="password" required placeholder="4 Haneli Personel PIN" value={staffLoginForm.pin} onChange={(e) => setStaffLoginForm({ ...staffLoginForm, pin: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white" />
+            <input required placeholder="Personel ID" value={staffLoginForm.code} onChange={(e) => setStaffLoginForm({ ...staffLoginForm, code: e.target.value })} className="w-full rounded-xl bg-white/[0.07] border border-white/15 px-3.5 py-2.5 text-sm text-white uppercase" />
+            <input type="password" required placeholder="4 Haneli Personel PIN" value={staffLoginForm.pin} onChange={(e) => setStaffLoginForm({ ...staffLoginForm, pin: e.target.value })} className="w-full rounded-xl bg-white/[0.07] border border-white/15 px-3.5 py-2.5 text-sm text-white" />
             <button type="submit" className="w-full py-3 rounded-xl bg-emerald-500 text-black font-bold text-sm flex items-center justify-center gap-2">
               <Lock className="w-4 h-4" /> Personel Girişi Yap
             </button>
@@ -901,8 +902,9 @@ export default function YonetimApp() {
       );
     }
     return (
-      <div className="min-h-screen bg-[#080c0a] flex items-center justify-center p-4">
-        <div className="max-w-md w-full rounded-3xl bg-gradient-to-br from-[#16201b]/95 to-[#0e1512]/95 border border-amber-400/35 p-7 space-y-5 shadow-2xl">
+      <div className="min-h-screen pms-shell flex items-center justify-center p-4 relative overflow-hidden">
+        <img src="assets/69258.jpg" alt="" aria-hidden="true" className="fixed inset-0 w-full h-full object-cover opacity-20 pointer-events-none" />
+        <div className="relative z-10 max-w-md w-full rounded-3xl pms-modal border-amber-400/35 p-7 space-y-5">
           <div className="flex items-center gap-3">
             <img src="assets/main-logo.jpg" alt="Kadıköy Moda Suite" className="w-12 h-12 rounded-full border-2 border-amber-400/70 object-cover" />
             <div>
@@ -910,14 +912,14 @@ export default function YonetimApp() {
               <h1 className="font-serif text-xl font-bold text-white">Kadıköy Moda Suite Yetkili Girişi</h1>
             </div>
           </div>
-          <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-amber-200 bg-black/35 border border-white/10 rounded-xl px-3 py-1.5">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-amber-200 bg-white/[0.06] border border-white/10 rounded-xl px-3 py-1.5">
             <span>📅 {liveClock.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', weekday: 'long' })}</span>
             <span className="text-emerald-300 font-bold">🕒 {liveClock.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
           </div>
           {authError && <p className="text-xs text-rose-300 bg-rose-500/15 p-2.5 rounded-xl">{authError}</p>}
           <form onSubmit={handleLogin} className="space-y-3">
-            <input type="email" required placeholder="Yetkili E-posta" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white" />
-            <input type="password" required placeholder="Şifre" value={authPass} onChange={(e) => setAuthPass(e.target.value)} className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white" />
+            <input type="email" required placeholder="Yetkili E-posta" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} className="w-full rounded-xl bg-white/[0.07] border border-white/15 px-3.5 py-2.5 text-sm text-white" />
+            <input type="password" required placeholder="Şifre" value={authPass} onChange={(e) => setAuthPass(e.target.value)} className="w-full rounded-xl bg-white/[0.07] border border-white/15 px-3.5 py-2.5 text-sm text-white" />
             <button type="submit" className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-black font-bold text-sm flex items-center justify-center gap-2">
               <Lock className="w-4 h-4" /> Yönetim Paneline Gir
             </button>
@@ -963,7 +965,7 @@ export default function YonetimApp() {
                 placeholder="Personel ID"
                 value={staffLoginForm.code}
                 onChange={(e) => setStaffLoginForm({ ...staffLoginForm, code: e.target.value })}
-                className="w-full rounded-xl bg-black/50 border border-emerald-400/25 px-3.5 py-2.5 text-sm text-white uppercase"
+                className="w-full rounded-xl bg-white/[0.07] border border-emerald-400/25 px-3.5 py-2.5 text-sm text-white uppercase"
               />
               <input
                 type="password"
@@ -972,7 +974,7 @@ export default function YonetimApp() {
                 placeholder="4 Haneli Personel PIN"
                 value={staffLoginForm.pin}
                 onChange={(e) => setStaffLoginForm({ ...staffLoginForm, pin: e.target.value })}
-                className="w-full rounded-xl bg-black/50 border border-emerald-400/25 px-3.5 py-2.5 text-sm text-white"
+                className="w-full rounded-xl bg-white/[0.07] border border-emerald-400/25 px-3.5 py-2.5 text-sm text-white"
               />
               <button type="submit" className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition">
                 <Lock className="w-4 h-4" /> Personel Girişi Yap &amp; Yönlendir
@@ -1037,14 +1039,14 @@ export default function YonetimApp() {
     const rLogo = getRoomLogo(num);
     if (rLogo.cover) {
       return (
-        <div className={`${sizeClass} rounded-xl overflow-hidden border border-amber-400/40 relative shrink-0 shadow-md bg-black/50`} title={`Oda ${num}`}>
+        <div className={`${sizeClass} rounded-xl overflow-hidden border border-amber-400/40 relative shrink-0 shadow-md bg-white/[0.07]`} title={`Oda ${num}`}>
           <img src={rLogo.cover} alt={`Oda ${num}`} className="w-full h-full object-cover" loading="lazy" />
-          <span className="absolute bottom-0.5 right-0.5 px-1 rounded bg-black/80 text-[9px] font-mono font-bold text-amber-300 leading-tight">{rLogo.tag}</span>
+          <span className="absolute bottom-0.5 right-0.5 px-1 rounded bg-[#0b1326]/70 text-[9px] font-mono font-bold text-amber-300 leading-tight">{rLogo.tag}</span>
         </div>
       );
     }
     return (
-      <div className={`${sizeClass} rounded-xl bg-black/50 border border-amber-400/35 flex flex-col items-center justify-center shrink-0 shadow-inner`} title={`Oda ${num}`}>
+      <div className={`${sizeClass} rounded-xl bg-white/[0.07] border border-amber-400/35 flex flex-col items-center justify-center shrink-0 shadow-inner`} title={`Oda ${num}`}>
         <span className="text-sm leading-none">{rLogo.icon}</span>
         <span className="text-[9px] font-mono font-bold text-amber-300 mt-0.5">{rLogo.tag}</span>
       </div>
@@ -1091,9 +1093,14 @@ export default function YonetimApp() {
   const qrSvg = buildQrSvgMarkup(qrTargetUrl);
 
   return (
-    <div className="min-h-screen bg-[#060a08] bg-[radial-gradient(ellipse_at_top,_rgba(16,185,129,0.12),_transparent_55%),radial-gradient(ellipse_at_bottom_right,_rgba(212,175,55,0.08),_transparent_50%)] text-gray-100 pb-16">
+    <div className="min-h-screen pms-shell text-stone-100 pb-16 relative overflow-x-hidden">
+      {/* modasuitehotel.com ile uyumlu hafif Boğaz/Moda atmosferik arka planı */}
+      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        <img src="assets/69258.jpg" alt="" aria-hidden="true" className="w-full h-full object-cover object-center opacity-[0.16] saturate-110" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#132242]/75 via-[#101c36]/75 to-[#0c1427]/85" />
+      </div>
       {/* ÜST ROL & OTOMASYON ÇUBUĞU */}
-      <div className="bg-[#040706]/90 border-b border-amber-400/15 px-3 sm:px-6 py-2">
+      <div className="relative z-40 pms-topbar px-3 sm:px-6 py-2">
         <div className="w-full flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2">
             <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-mono border border-emerald-500/30">
@@ -1126,7 +1133,7 @@ export default function YonetimApp() {
       </div>
 
       {/* HEADER & SEKMELER */}
-      <header className="sticky top-0 z-40 bg-gradient-to-b from-[#0d1612]/98 to-[#09100d]/95 backdrop-blur-xl border-b border-emerald-400/15 px-3 sm:px-6 py-3 shadow-xl shadow-black/50">
+      <header className="sticky top-0 z-40 pms-header px-3 sm:px-6 py-3">
         <div className="w-full flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <img
@@ -1211,10 +1218,10 @@ export default function YonetimApp() {
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`px-3 py-1.5 rounded-xl text-[11px] whitespace-nowrap transition shrink-0 ${
+              className={`pms-nav-pill px-3 py-1.5 rounded-xl text-[11px] whitespace-nowrap shrink-0 ${
                 activeTab === t.id
-                  ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-black font-bold shadow-md shadow-emerald-500/25'
-                  : 'bg-white/[0.04] border border-white/10 text-gray-300 hover:text-white hover:bg-white/[0.08] hover:border-amber-400/35 font-medium'
+                  ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-stone-950 font-bold shadow-md shadow-amber-500/25'
+                  : 'bg-white/[0.07] border border-white/15 text-stone-200 hover:text-white hover:bg-white/[0.14] hover:border-amber-400/40 font-medium'
               }`}
             >
               {t.label}
@@ -1223,7 +1230,7 @@ export default function YonetimApp() {
         </nav>
       </header>
 
-      <main className="w-full px-3 sm:px-6 pt-6 space-y-6">
+      <main className="relative z-10 w-full px-3 sm:px-6 pt-6 space-y-6">
         {statusMsg && (
           <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-3.5 text-xs text-emerald-200 flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" /> {statusMsg}
@@ -1234,7 +1241,7 @@ export default function YonetimApp() {
         {(activeTab === 'pms' || activeTab === 'rezervasyon') && (
           <div className="space-y-6">
             {activeTab === 'rezervasyon' && (
-              <div className="rounded-3xl bg-[#101915]/85 border border-emerald-400/30 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="rounded-3xl bg-[#182a50]/85 border border-emerald-400/30 p-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
                     <span>📅 Canlı Rezervasyon &amp; Doluluk Çizelgesi</span>
@@ -1275,7 +1282,7 @@ export default function YonetimApp() {
                       const gName = r.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
                       const isOverdue = r.check_out < todayStr || isCheckoutPastCutoff;
                       return (
-                        <div key={r.id} className={`rounded-xl bg-black/50 border p-2.5 flex flex-col justify-between gap-2 ${isOverdue ? 'border-rose-400/45' : 'border-amber-400/30'}`}>
+                        <div key={r.id} className={`rounded-xl bg-white/[0.07] border p-2.5 flex flex-col justify-between gap-2 ${isOverdue ? 'border-rose-400/45' : 'border-amber-400/30'}`}>
                           <div>
                             <div className="flex items-center justify-between gap-1">
                               <span className="font-bold text-white">Oda {r.rooms?.room_number || r.room_id}</span>
@@ -1328,7 +1335,7 @@ export default function YonetimApp() {
               <button
                 type="button"
                 onClick={() => setActiveKpiModal('rooms')}
-                className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-white/10 hover:border-amber-400/45 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
+                className="rounded-2xl pms-kpi border border-white/10 hover:border-amber-400/45 p-3.5 text-left "
               >
                 <div className="text-gray-400 flex justify-between items-center"><span>Toplam Oda</span><span className="text-[10px] text-amber-300/80">Detay →</span></div>
                 <div className="font-serif text-xl font-bold text-white mt-1 whitespace-nowrap">{rooms.length || 10} Suit</div>
@@ -1336,7 +1343,7 @@ export default function YonetimApp() {
               <button
                 type="button"
                 onClick={() => setActiveKpiModal('occupied')}
-                className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-emerald-400/30 hover:border-emerald-300 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
+                className="rounded-2xl pms-kpi border border-emerald-400/30 hover:border-emerald-300 p-3.5 text-left "
               >
                 <div className="text-gray-400 flex justify-between items-center"><span>Doluluk</span><span className="text-[10px] text-emerald-300">Detay →</span></div>
                 <div className="font-serif text-xl font-bold text-emerald-400 mt-1 whitespace-nowrap">%{occupancyPct} ({occupiedToday}/{rooms.length || 10})</div>
@@ -1344,7 +1351,7 @@ export default function YonetimApp() {
               <button
                 type="button"
                 onClick={() => setActiveKpiModal('vacant')}
-                className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-white/10 hover:border-emerald-400/45 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
+                className="rounded-2xl pms-kpi border border-white/10 hover:border-emerald-400/45 p-3.5 text-left "
               >
                 <div className="text-gray-400 flex justify-between items-center"><span>Boş &amp; Temiz</span><span className="text-[10px] text-emerald-300">Detay →</span></div>
                 <div className="font-serif text-xl font-bold text-emerald-300 mt-1 whitespace-nowrap">{vacantCleanCount} Oda</div>
@@ -1352,7 +1359,7 @@ export default function YonetimApp() {
               <button
                 type="button"
                 onClick={() => setActiveKpiModal('cleaning')}
-                className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-purple-400/25 hover:border-purple-300 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
+                className="rounded-2xl pms-kpi border border-purple-400/25 hover:border-purple-300 p-3.5 text-left "
               >
                 <div className="text-gray-400 flex justify-between items-center"><span>Temizlik</span><span className="text-[10px] text-purple-300">Detay →</span></div>
                 <div className="font-serif text-xl font-bold text-purple-300 mt-1 whitespace-nowrap">{dirtyCount} Oda</div>
@@ -1360,7 +1367,7 @@ export default function YonetimApp() {
               <button
                 type="button"
                 onClick={() => setActiveKpiModal('checkin')}
-                className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-amber-400/30 hover:border-amber-300 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
+                className="rounded-2xl pms-kpi border border-amber-400/30 hover:border-amber-300 p-3.5 text-left "
               >
                 <div className="text-gray-400 flex justify-between items-center"><span>Bugün Giriş</span><span className="text-[10px] text-amber-300">Detay →</span></div>
                 <div className="font-serif text-xl font-bold text-amber-300 mt-1 whitespace-nowrap">{todayInCount} Giriş</div>
@@ -1368,7 +1375,7 @@ export default function YonetimApp() {
               <button
                 type="button"
                 onClick={() => setActiveKpiModal('checkout')}
-                className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-sky-400/30 hover:border-sky-300 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
+                className="rounded-2xl pms-kpi border border-sky-400/30 hover:border-sky-300 p-3.5 text-left "
               >
                 <div className="text-gray-400 flex justify-between items-center"><span>Bugün Çıkış</span><span className="text-[10px] text-sky-300">Detay →</span></div>
                 <div className="font-serif text-xl font-bold text-sky-300 mt-1 whitespace-nowrap">{todayOutCount} Çıkış</div>
@@ -1376,7 +1383,7 @@ export default function YonetimApp() {
               <button
                 type="button"
                 onClick={() => setActiveKpiModal('movement')}
-                className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-white/10 hover:border-amber-400/45 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
+                className="rounded-2xl pms-kpi border border-white/10 hover:border-amber-400/45 p-3.5 text-left "
               >
                 <div className="text-gray-400 flex justify-between items-center"><span>Toplam Hareket</span><span className="text-[10px] text-gray-300">Detay →</span></div>
                 <div className="font-serif text-base font-bold text-white mt-1 whitespace-nowrap">{todayInCount} Giriş / {todayOutCount} Çıkış</div>
@@ -1385,7 +1392,7 @@ export default function YonetimApp() {
               <button
                 type="button"
                 onClick={() => setActiveKpiModal('daily')}
-                className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-emerald-400/30 hover:border-emerald-300 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
+                className="rounded-2xl pms-kpi border border-emerald-400/30 hover:border-emerald-300 p-3.5 text-left "
               >
                 <div className="text-gray-400 flex justify-between items-center"><span>Günlük Otel + Arka Bahçe</span><span className="text-[10px] text-emerald-300">Detay →</span></div>
                 <div className="font-serif text-xl font-bold text-emerald-300 mt-1 whitespace-nowrap">₺{dailyIncome.toLocaleString('tr-TR')}</div>
@@ -1396,7 +1403,7 @@ export default function YonetimApp() {
               <button
                 type="button"
                 onClick={() => setActiveKpiModal('monthly')}
-                className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-amber-400/30 hover:border-amber-300 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
+                className="rounded-2xl pms-kpi border border-amber-400/30 hover:border-amber-300 p-3.5 text-left "
               >
                 <div className="text-gray-400 flex justify-between items-center"><span>Aylık Ciro</span><span className="text-[10px] text-amber-300">Detay →</span></div>
                 <div className="font-serif text-xl font-bold text-amber-300 mt-1 whitespace-nowrap">₺{Math.round(monthlyRevenue).toLocaleString('tr-TR')}</div>
@@ -1411,7 +1418,7 @@ export default function YonetimApp() {
               <button
                 type="button"
                 onClick={() => setActiveKpiModal('remaining')}
-                className="rounded-2xl bg-gradient-to-br from-[#141f1a]/95 to-[#0b120f]/95 border border-rose-400/30 hover:border-rose-300 p-3.5 text-left shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
+                className="rounded-2xl pms-kpi border border-rose-400/30 hover:border-rose-300 p-3.5 text-left "
               >
                 <div className="text-gray-400 flex justify-between items-center"><span>Kalan Tahsilat</span><span className="text-[10px] underline text-rose-300">Detay →</span></div>
                 <div className="font-serif text-xl font-bold text-rose-300 mt-1 whitespace-nowrap">₺{totalRemaining.toLocaleString('tr-TR')}</div>
@@ -1432,7 +1439,7 @@ export default function YonetimApp() {
               return (
                 <div className="grid md:grid-cols-2 gap-3.5 text-xs">
                   {/* SOL: BUGÜN ÇIKACAKLAR */}
-                  <div className="rounded-3xl bg-[#1a1312]/90 border border-rose-400/35 p-4 space-y-2.5">
+                  <div className="rounded-3xl bg-[#281e33]/90 border border-rose-400/35 p-4 space-y-2.5">
                     <div className="font-bold text-rose-300 text-sm flex items-center justify-between gap-2">
                       <span>🚪 Bugün Çıkacaklar ({dueCheckouts.length})</span>
                       <span className="text-[11px] font-normal text-gray-400">Saat: {nowHHMM} • Çıkış: 11:00</span>
@@ -1445,7 +1452,7 @@ export default function YonetimApp() {
                           const outT = r.check_out_time || '11:00';
                           const isOverdue = r.check_out < todayStr || nowHHMM >= outT;
                           return (
-                            <div key={`co-${r.id}`} className={`rounded-2xl p-3 border flex items-center justify-between gap-2 ${isOverdue ? 'bg-rose-950/45 border-rose-400/50' : 'bg-black/40 border-amber-400/25'}`}>
+                            <div key={`co-${r.id}`} className={`rounded-2xl p-3 border flex items-center justify-between gap-2 ${isOverdue ? 'bg-rose-950/45 border-rose-400/50' : 'bg-white/[0.06] border-amber-400/25'}`}>
                               <div className="space-y-0.5 min-w-0">
                                 <div className={`font-bold ${isOverdue ? 'text-rose-300' : 'text-amber-200'}`}>
                                   {isOverdue ? '🚨 Çıkış Saati Geldi/Geçti!' : `🚪 ${outT} Çıkış`} — Oda {r.rooms?.room_number || r.room_id}
@@ -1463,7 +1470,7 @@ export default function YonetimApp() {
                   </div>
 
                   {/* SAĞ: BUGÜN GİRİŞ YAPACAKLAR */}
-                  <div className="rounded-3xl bg-[#0e1b26]/90 border border-sky-400/35 p-4 space-y-2.5">
+                  <div className="rounded-3xl bg-[#162d4f]/90 border border-sky-400/35 p-4 space-y-2.5">
                     <div className="font-bold text-sky-300 text-sm flex items-center justify-between gap-2">
                       <span>🛎️ Bugün Giriş Yapacaklar ({todayCheckins.length})</span>
                       <span className="text-[11px] font-normal text-gray-400">Onaylayana kadar oda boş görünür</span>
@@ -1477,7 +1484,7 @@ export default function YonetimApp() {
                           const isArrivingNow = nowHHMM >= inT;
                           const rmHk = rooms.find((x) => x.id === r.room_id)?.housekeeping_status;
                           return (
-                            <div key={`ci-${r.id}`} className={`rounded-2xl p-3 border flex items-center justify-between gap-2 ${rmHk && rmHk !== 'clean' ? 'bg-purple-950/40 border-purple-400/50' : isArrivingNow ? 'bg-emerald-950/40 border-emerald-400/45' : 'bg-black/40 border-sky-400/25'}`}>
+                            <div key={`ci-${r.id}`} className={`rounded-2xl p-3 border flex items-center justify-between gap-2 ${rmHk && rmHk !== 'clean' ? 'bg-purple-950/40 border-purple-400/50' : isArrivingNow ? 'bg-emerald-950/40 border-emerald-400/45' : 'bg-white/[0.06] border-sky-400/25'}`}>
                               <div className="space-y-0.5 min-w-0">
                                 <div className={`font-bold flex flex-wrap items-center gap-1.5 ${isArrivingNow ? 'text-emerald-300' : 'text-sky-200'}`}>
                                   <span>{isArrivingNow ? `🔔 Giriş Saati Geldi (${inT})!` : `⏳ ${inT} Giriş Bekliyor`} — Oda {r.rooms?.room_number || r.room_id}</span>
@@ -1562,7 +1569,7 @@ export default function YonetimApp() {
                     const altA = suggestRoomsFor(a);
                     const altB = suggestRoomsFor(b);
                     return (
-                      <div key={`ov-${idx}`} className="rounded-2xl bg-black/50 border border-rose-400/30 p-3 text-xs space-y-2">
+                      <div key={`ov-${idx}`} className="rounded-2xl bg-white/[0.07] border border-rose-400/30 p-3 text-xs space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="font-bold text-rose-300">🔴 ODA {a.rooms?.room_number || a.room_id} ÇAKIŞMASI</div>
                           <button type="button" onClick={() => { setFocusedResId(a.id); setSelectedRoomModal(a.room_id); }} className="px-3 py-1 rounded-xl bg-rose-500 text-white font-bold">
@@ -1601,7 +1608,7 @@ export default function YonetimApp() {
                     const overlapEnd = partner ? (r.check_out < partner.check_out ? r.check_out : partner.check_out) : r.check_out;
                     const shownOverlap = overlapStart < overlapEnd ? `${overlapStart} → ${overlapEnd}` : `${r.check_in} → ${r.check_out}`;
                     return (
-                      <div key={`fn-${r.id}`} className="rounded-2xl bg-black/50 border border-amber-400/40 p-3.5 text-xs space-y-2.5">
+                      <div key={`fn-${r.id}`} className="rounded-2xl bg-white/[0.07] border border-amber-400/40 p-3.5 text-xs space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="font-bold text-rose-300 flex flex-wrap items-center gap-2">
                             <span>⚠️ Çakışan Tarih: <span className="text-white underline">{shownOverlap}</span></span>
@@ -1680,7 +1687,7 @@ export default function YonetimApp() {
             })()}
 
             {/* 10 Oda Matrisi */}
-            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-4 sm:p-5 space-y-3">
+            <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-serif text-lg font-bold text-white">Moda Suite 10 Oda Detaylı Matrisi (Bugün: {todayStr})</h2>
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -1781,12 +1788,12 @@ export default function YonetimApp() {
                       }}
                       className={`rounded-3xl overflow-hidden p-5 text-left border shadow-xl shadow-black/40 transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between min-h-[255px] relative ${
                         activeRes
-                          ? 'bg-gradient-to-br from-[#281216]/95 to-[#120b0d]/95 border-rose-500/50 hover:border-rose-400'
+                          ? 'bg-gradient-to-br from-[#281216]/95 to-[#281b2e]/95 border-rose-500/50 hover:border-rose-400'
                           : todayIncoming
-                          ? 'bg-gradient-to-br from-[#0e1b28]/95 to-[#0b1318]/95 border-sky-400/45 hover:border-sky-300'
+                          ? 'bg-gradient-to-br from-[#162d4f]/95 to-[#142344]/95 border-sky-400/45 hover:border-sky-300'
                           : rm.housekeeping_status === 'dirty'
-                          ? 'bg-gradient-to-br from-[#24132b]/95 to-[#120c16]/95 border-purple-400/55 hover:border-purple-300'
-                          : 'bg-gradient-to-br from-[#10221a]/95 to-[#0b130f]/95 border-emerald-400/35 hover:border-emerald-300'
+                          ? 'bg-gradient-to-br from-[#24132b]/95 to-[#261c3d]/95 border-purple-400/55 hover:border-purple-300'
+                          : 'bg-gradient-to-br from-[#182c52]/95 to-[#142344]/95 border-emerald-400/35 hover:border-emerald-300'
                       }`}
                     >
                       <div className={`absolute top-0 left-0 right-0 h-1.5 ${activeRes ? 'bg-gradient-to-r from-rose-500 to-red-500' : todayIncoming ? 'bg-gradient-to-r from-sky-400 to-cyan-400' : rm.housekeeping_status === 'dirty' ? 'bg-gradient-to-r from-purple-400 to-fuchsia-500' : 'bg-gradient-to-r from-emerald-400 to-teal-400'}`} />
@@ -1850,7 +1857,7 @@ export default function YonetimApp() {
                           </div>
 
                           {/* Giriş / Çıkış & Kanal */}
-                          <div className="rounded-xl bg-black/40 border border-white/5 px-2.5 py-2 space-y-1 text-[11px]">
+                          <div className="rounded-xl bg-white/[0.06] border border-white/5 px-2.5 py-2 space-y-1 text-[11px]">
                             <div className="flex justify-between items-center text-amber-200 font-semibold">
                               <span>📥 Giriş: {activeRes.check_in} ({inTime})</span>
                               <span>📤 Çıkış: {activeRes.check_out} ({outTime})</span>
@@ -1929,7 +1936,7 @@ export default function YonetimApp() {
             )}
 
             {/* 7 Günlük Moda Suites Doluluk & Blokaj Çizelgesi */}
-            <div className={ganttFullscreen ? 'fixed inset-0 z-50 bg-[#080e0b] p-4 sm:p-6 overflow-auto space-y-4' : 'rounded-3xl bg-[#101915]/90 border border-white/10 p-4 sm:p-6 space-y-4 shadow-2xl'}>
+            <div className={ganttFullscreen ? 'fixed inset-0 z-50 bg-[#12203d] p-4 sm:p-6 overflow-auto space-y-4' : 'rounded-3xl bg-[#182a50]/90 border border-white/10 p-4 sm:p-6 space-y-4 shadow-2xl'}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
@@ -2169,7 +2176,7 @@ export default function YonetimApp() {
                               setShowNewBookingForm(true);
                             }
                           }}
-                          className="rounded-2xl bg-black/40 border border-white/10 p-3 flex items-center justify-between gap-2.5 active:scale-[0.99] transition"
+                          className="rounded-2xl bg-white/[0.06] border border-white/10 p-3 flex items-center justify-between gap-2.5 active:scale-[0.99] transition"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             {renderRoomThumb(rm.room_number || rm.id, 'w-10 h-10')}
@@ -2190,9 +2197,9 @@ export default function YonetimApp() {
 
               <div ref={ganttScrollRef} className={`hidden md:block overflow-auto pb-2 ${ganttFullscreen ? 'max-h-[82vh]' : 'max-h-[70vh]'}`}>
               <table className={`w-full text-left text-xs border-collapse ${ganttDays.length > 1 ? 'table-fixed' : ''}`}>
-                <thead className="sticky top-0 z-30 bg-[#0d1712] shadow-md">
+                <thead className="sticky top-0 z-30 bg-[#16274a] shadow-md">
                   <tr className="border-b border-white/15">
-                    <th className="py-3 pr-4 w-[185px] text-gray-300 font-semibold sticky top-0 left-0 z-40 bg-[#0d1712] shadow-[4px_0_12px_rgba(0,0,0,0.45)]">Oda</th>
+                    <th className="py-3 pr-4 w-[185px] text-gray-300 font-semibold sticky top-0 left-0 z-40 bg-[#16274a] shadow-[4px_0_12px_rgba(0,0,0,0.45)]">Oda</th>
                     {ganttDays.map((d) => {
                       const dt = new Date(`${d}T12:00:00`);
                       const mon = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'][dt.getMonth()];
@@ -2234,7 +2241,7 @@ export default function YonetimApp() {
                         }}
                         className="hover:bg-white/[0.03] cursor-pointer transition"
                       >
-                        <td className="py-2.5 pr-3 min-w-[170px] max-w-[195px] sticky left-0 z-10 bg-[#0f1814] shadow-[4px_0_12px_rgba(0,0,0,0.45)]">
+                        <td className="py-2.5 pr-3 min-w-[170px] max-w-[195px] sticky left-0 z-10 bg-[#182a50] shadow-[4px_0_12px_rgba(0,0,0,0.45)]">
                           <div className="flex items-center gap-2">
                             {renderRoomThumb(rm.room_number || rm.id, 'w-8 h-8')}
                             <div className="font-bold text-white text-sm truncate" title={rm.name}>{rm.name || `Oda ${rm.room_number}`}</div>
@@ -2369,9 +2376,9 @@ export default function YonetimApp() {
                     );
                   })}
                 </tbody>
-                <tfoot className="border-t-2 border-emerald-400/25 bg-black/40 text-[10px]">
+                <tfoot className="border-t-2 border-emerald-400/25 bg-white/[0.06] text-[10px]">
                   <tr>
-                    <td className="py-2.5 pr-4 font-bold text-amber-300 sticky left-0 z-10 bg-[#0f1814]">📊 Günlük Doluluk % &amp; Gelir</td>
+                    <td className="py-2.5 pr-4 font-bold text-amber-300 sticky left-0 z-10 bg-[#182a50]">📊 Günlük Doluluk % &amp; Gelir</td>
                     {ganttDays.map((d) => {
                       const dayStays = reservations.filter((r) => r.status !== 'cancelled' && !(r.status === 'checked_out' && d >= todayStr) && r.check_in <= d && r.check_out > d);
                       const occCnt = new Set(dayStays.filter((r) => r.status !== 'blocked').map((r) => r.room_id)).size;
@@ -2422,7 +2429,7 @@ export default function YonetimApp() {
                 const currentUpcomingCount = reservations.filter((r) => r.status !== 'cancelled' && !isPastRes(r)).length;
                 const pastResCount = reservations.filter((r) => isPastRes(r)).length;
                 return (
-              <div className={`${showNewBookingForm ? 'lg:col-span-8' : 'lg:col-span-12'} rounded-3xl bg-[#101915]/85 border border-white/10 p-4 sm:p-5 space-y-3`}>
+              <div className={`${showNewBookingForm ? 'lg:col-span-8' : 'lg:col-span-12'} rounded-3xl bg-[#182a50]/85 border border-white/10 p-4 sm:p-5 space-y-3`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="font-serif text-lg font-bold text-white flex items-center gap-2">
                     <Calendar className="w-4 h-4 text-emerald-400" />
@@ -2479,7 +2486,7 @@ export default function YonetimApp() {
                       <option value="phone">Tel/Rez</option>
                       <option value="direct">Otel Müşterisi (Direkt)</option>
                     </select>
-                    <input placeholder="İsim / Oda / Not ara..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white w-40" />
+                    <input placeholder="İsim / Oda / Not ara..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white w-40" />
                   </div>
                 </div>
 
@@ -2518,7 +2525,7 @@ export default function YonetimApp() {
                       const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
                       const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
                       return (
-                      <div key={r.id} className="rounded-2xl bg-black/40 border border-white/10 p-3 space-y-1.5">
+                      <div key={r.id} className="rounded-2xl bg-white/[0.06] border border-white/10 p-3 space-y-1.5">
                         <div className="flex justify-between items-center">
                           <span className="font-bold text-amber-300 text-sm">Oda {r.rooms?.room_number} • <span className="uppercase text-emerald-300">{getChannelLabel(r.channel)}</span></span>
                           <span className="text-[11px] text-gray-300">{fmtDateTR(r.check_in)} → {fmtDateTR(r.check_out)}</span>
@@ -2537,7 +2544,7 @@ export default function YonetimApp() {
                   </div>
                   {/* Masaüstü Tablo Görünümü */}
                   <table className="hidden md:table w-full text-left text-xs">
-                    <thead className="text-gray-400 border-b border-white/10 sticky top-0 bg-[#101915] z-10">
+                    <thead className="text-gray-400 border-b border-white/10 sticky top-0 bg-[#182a50] z-10">
                       <tr><th className="py-2 pr-2">Oda</th><th className="py-2 pr-2">Misafir / Kod</th><th className="py-2 pr-2">Tarih</th><th className="py-2 pr-2">Kanal</th><th className="py-2 pr-2">Ödeme / Kalan</th><th className="py-2">İşlem</th></tr>
                     </thead>
                     <tbody className="divide-y divide-white/5">
@@ -2599,7 +2606,7 @@ export default function YonetimApp() {
                     </tbody>
                   </table>
                   {filteredReservations.length === 0 && (
-                    <div className="rounded-xl bg-black/30 p-6 text-center text-gray-400">Seçili filtrelere uygun rezervasyon bulunamadı.</div>
+                    <div className="rounded-xl bg-white/[0.05] p-6 text-center text-gray-400">Seçili filtrelere uygun rezervasyon bulunamadı.</div>
                   )}
                 </div>
               </div>
@@ -2632,7 +2639,7 @@ export default function YonetimApp() {
 
           const renderKbsTable = (rows, emptyMsg) => (
             rows.length === 0 ? (
-              <div className="rounded-2xl bg-black/30 border border-white/10 p-5 text-center text-xs text-gray-400">{emptyMsg}</div>
+              <div className="rounded-2xl bg-white/[0.05] border border-white/10 p-5 text-center text-xs text-gray-400">{emptyMsg}</div>
             ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -2711,7 +2718,7 @@ export default function YonetimApp() {
           );
 
           return (
-          <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4">
+          <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <span className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/35 flex items-center justify-center text-xl shrink-0">👮‍♂️</span>
@@ -2754,7 +2761,7 @@ export default function YonetimApp() {
             </div>
 
             {/* Günlük / Tarih Filtre Barı */}
-            <div className="flex flex-wrap items-center gap-2 bg-black/30 border border-white/10 rounded-2xl p-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2 bg-white/[0.05] border border-white/10 rounded-2xl p-2.5 text-xs">
               <span className="text-gray-400 font-semibold px-1">📅 Tarih:</span>
               {[
                 { id: 'today', label: `Bugün (${fmtShortDateTR(todayStr)})` },
@@ -2822,7 +2829,7 @@ export default function YonetimApp() {
             </div>
 
             {/* 2. BÖLÜM: SEÇİLİ TARİH / DÖNEM KAYITLARI (DÜN / BUGÜN / ÖZEL TARİH) */}
-            <div className="rounded-2xl bg-black/30 border border-white/10 p-4 space-y-3">
+            <div className="rounded-2xl bg-white/[0.05] border border-white/10 p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-serif text-base font-bold text-amber-200">
                   {kbsDateMode === 'today'
@@ -2964,7 +2971,7 @@ export default function YonetimApp() {
                         placeholder="🔍 Portföyde ara (ad, tel, tarih, uyruk, oda)..."
                         value={portfolioQuery}
                         onChange={(e) => setPortfolioQuery(e.target.value)}
-                        className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1 text-white w-64"
+                        className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1 text-white w-64"
                       />
                       <span className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-gray-200">Toplam Kişi: <strong className="text-white">{portfolio.length}</strong></span>
                       <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-200">Tekrar Gelen: <strong>{repeatCount}</strong></span>
@@ -2973,7 +2980,7 @@ export default function YonetimApp() {
                       ))}
                     </div>
                   </div>
-                  <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-2xl border border-white/10 bg-black/30">
+                  <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.05]">
                     <table className="w-full text-left text-xs">
                       <thead className="text-gray-400 border-b border-white/10 bg-black/60 sticky top-0 z-10">
                         <tr>
@@ -3045,11 +3052,11 @@ export default function YonetimApp() {
                   {/* MÜŞTERİ DETAY MODALI */}
                   {selectedPortfolioGuest && (
                     <div
-                      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+                      className="fixed inset-0 z-50 bg-[#0b1326]/70 backdrop-blur-sm flex items-center justify-center p-4"
                       onClick={() => setSelectedPortfolioGuest(null)}
                     >
                       <div
-                        className="w-full max-w-3xl max-h-[88vh] overflow-y-auto rounded-3xl bg-[#0e1713] border border-amber-400/40 p-5 space-y-4 shadow-2xl"
+                        className="w-full max-w-3xl max-h-[88vh] overflow-y-auto rounded-3xl bg-[#16274a] border border-amber-400/40 p-5 space-y-4 shadow-2xl"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
@@ -3220,7 +3227,7 @@ export default function YonetimApp() {
           return (
             <div className="space-y-5">
               {/* Üst Özet & Başlık */}
-              <div className="rounded-3xl bg-gradient-to-br from-[#101915]/95 via-[#0f1c17]/90 to-[#141a13]/95 border border-emerald-400/25 p-5 space-y-4 shadow-xl">
+              <div className="rounded-3xl bg-gradient-to-br from-[#182a50]/95 via-[#182a50]/90 to-[#1a2e57]/95 border border-emerald-400/25 p-5 space-y-4 shadow-xl">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
@@ -3254,7 +3261,7 @@ export default function YonetimApp() {
                       value={histSearch}
                       onChange={(e) => setHistSearch(e.target.value)}
                       placeholder="İsim, eşlik eden kişi, oda no, onay/kapı kodu, pasaport, telefon ara..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/15 text-xs text-white placeholder:text-gray-500 focus:outline-none focus:border-emerald-400/60"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.06] border border-white/15 text-xs text-white placeholder:text-gray-500 focus:outline-none focus:border-emerald-400/60"
                     />
                   </div>
                   <div className="md:col-span-4 flex flex-wrap gap-1.5 items-center">
@@ -3282,7 +3289,7 @@ export default function YonetimApp() {
                     <select
                       value={histRoom}
                       onChange={(e) => setHistRoom(e.target.value)}
-                      className="w-1/2 px-2.5 py-2 rounded-xl bg-black/40 border border-white/15 text-xs text-white"
+                      className="w-1/2 px-2.5 py-2 rounded-xl bg-white/[0.06] border border-white/15 text-xs text-white"
                     >
                       <option value="all">Tüm Odalar</option>
                       {rooms.map((rm) => (
@@ -3294,7 +3301,7 @@ export default function YonetimApp() {
                     <select
                       value={histChannel}
                       onChange={(e) => setHistChannel(e.target.value)}
-                      className="w-1/2 px-2.5 py-2 rounded-xl bg-black/40 border border-white/15 text-xs text-white"
+                      className="w-1/2 px-2.5 py-2 rounded-xl bg-white/[0.06] border border-white/15 text-xs text-white"
                     >
                       <option value="all">Tüm Kanallar</option>
                       <option value="airbnb">Airbnb</option>
@@ -3309,7 +3316,7 @@ export default function YonetimApp() {
 
               {/* Mini Müşteri Kartlığı Grid */}
               {filteredHistory.length === 0 ? (
-                <div className="rounded-3xl bg-[#101915]/80 border border-white/10 p-10 text-center text-sm text-gray-400">
+                <div className="rounded-3xl bg-[#182a50]/80 border border-white/10 p-10 text-center text-sm text-gray-400">
                   Seçili filtrelere uygun misafir konaklama kaydı bulunamadı.
                 </div>
               ) : (
@@ -3351,7 +3358,7 @@ export default function YonetimApp() {
                     return (
                       <div
                         key={r.id}
-                        className="group rounded-3xl bg-gradient-to-b from-[#13201a]/95 to-[#0c1410]/95 border border-white/10 hover:border-amber-400/40 p-4 flex flex-col justify-between gap-3.5 shadow-lg transition"
+                        className="group rounded-3xl bg-gradient-to-b from-[#1a2e57]/95 to-[#152547]/95 border border-white/10 hover:border-amber-400/40 p-4 flex flex-col justify-between gap-3.5 shadow-lg transition"
                       >
                         {/* Kart Üst Şerit: Oda & Durum */}
                         <div className="space-y-3">
@@ -3396,7 +3403,7 @@ export default function YonetimApp() {
                           </div>
 
                           {/* Tarih & Gece Şeridi */}
-                          <div className="grid grid-cols-3 gap-2 rounded-2xl bg-black/30 border border-white/10 p-2.5 text-center">
+                          <div className="grid grid-cols-3 gap-2 rounded-2xl bg-white/[0.05] border border-white/10 p-2.5 text-center">
                             <div>
                               <div className="text-[10px] uppercase tracking-wider text-gray-400">Giriş</div>
                               <div className="text-xs font-bold text-emerald-300">{fmtDateTR(r.check_in)}</div>
@@ -3497,7 +3504,7 @@ export default function YonetimApp() {
                           </div>
 
                           {isExpanded && (
-                            <div className="rounded-2xl bg-black/40 border border-white/10 p-3 text-[11px] text-gray-300 space-y-1.5">
+                            <div className="rounded-2xl bg-white/[0.06] border border-white/10 p-3 text-[11px] text-gray-300 space-y-1.5">
                               <div><strong>Rezervasyon Kodu:</strong> <span className="font-mono text-white">{r.reservation_code}</span> {pb.confirmation_code && pb.confirmation_code !== r.reservation_code ? `• Onay: ${pb.confirmation_code}` : ''}</div>
                               {pb.booking_date && <div><strong>Booking Tarihi:</strong> {pb.booking_date}</div>}
                               {pb.cancellation_policy && <div><strong>İptal Politikası:</strong> {pb.cancellation_policy}</div>}
@@ -3529,10 +3536,10 @@ export default function YonetimApp() {
         {activeTab === 'kds' && (
           <div className="space-y-6">
             <div className="grid lg:grid-cols-2 gap-5">
-              <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
+              <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-3">
                 <h2 className="font-serif text-lg font-bold text-white">👨‍🍳 Canlı Mutfak &amp; Oda Servisi Siparişleri</h2>
                 {orders.length === 0 ? <div className="text-xs text-gray-400">Aktif sipariş yok.</div> : orders.map((o) => (
-                  <div key={o.id} className="rounded-2xl bg-black/40 border border-white/10 p-3 flex items-center justify-between gap-2 text-xs">
+                  <div key={o.id} className="rounded-2xl bg-white/[0.06] border border-white/10 p-3 flex items-center justify-between gap-2 text-xs">
                     <div>
                       <div className="font-bold text-white">{o.order_code} • {o.source_type === 'oda' ? `Oda ${o.room_id}` : `Masa ${o.table_number || '01'}`}</div>
                       <div className="text-amber-300">₺{o.total_amount} ({o.payment_method})</div>
@@ -3544,11 +3551,11 @@ export default function YonetimApp() {
                 ))}
               </div>
 
-              <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
+              <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-3">
                 <h2 className="font-serif text-lg font-bold text-white">📦 Arka Bahçe Kafe Stokları</h2>
                 <div className="space-y-2 max-h-[260px] overflow-y-auto">
                   {inventory.map((inv) => (
-                    <div key={inv.id} className="rounded-xl bg-black/40 border border-white/10 p-2.5 flex items-center justify-between text-xs">
+                    <div key={inv.id} className="rounded-xl bg-white/[0.06] border border-white/10 p-2.5 flex items-center justify-between text-xs">
                       <span>{inv.name}</span>
                       <span className="font-bold text-amber-300">{inv.quantity} {inv.unit}</span>
                     </div>
@@ -3558,7 +3565,7 @@ export default function YonetimApp() {
             </div>
 
             {/* QR Menü, Oda Servisi & Arka Bahçe Ürün Yönetimi */}
-            <div className="rounded-3xl bg-[#101915]/85 border border-amber-400/25 p-5 space-y-4">
+            <div className="rounded-3xl bg-[#182a50]/85 border border-amber-400/25 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-serif text-xl font-bold text-white">🍽️ QR Menü, Oda Servisi &amp; Arka Bahçe Ürün Yönetimi ({menuItems.length} Ürün)</h2>
                 <span className="text-xs text-emerald-300">Eklenen ürünler müşteri QR menüsünde anında görünür</span>
@@ -3583,7 +3590,7 @@ export default function YonetimApp() {
                   setStatusMsg('Yeni QR Menü / Oda Servisi ürünü eklendi!');
                   await loadAll();
                 }}
-                className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs bg-black/35 border border-white/10 rounded-2xl p-3"
+                className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs bg-white/[0.06] border border-white/10 rounded-2xl p-3"
               >
                 <select value={newMenuItem.category} onChange={(e) => setNewMenuItem({ ...newMenuItem, category: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-2 text-white">
                   <option value="Oda Servisi">Oda Servisi</option>
@@ -3592,15 +3599,15 @@ export default function YonetimApp() {
                   <option value="3. Nesil Kahve & İçecek">3. Nesil Kahve &amp; İçecek</option>
                   <option value="Tatlı & Lounge">Tatlı &amp; Lounge</option>
                 </select>
-                <input required placeholder="Ürün Adı" value={newMenuItem.name} onChange={(e) => setNewMenuItem({ ...newMenuItem, name: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-2 text-white" />
-                <input required type="number" step="0.01" placeholder="Fiyat (₺)" value={newMenuItem.price} onChange={(e) => setNewMenuItem({ ...newMenuItem, price: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-2 text-white" />
-                <input placeholder="Etiket (Örn: İmza, Sıcak)" value={newMenuItem.tag} onChange={(e) => setNewMenuItem({ ...newMenuItem, tag: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-2 text-white" />
-                <input placeholder="Açıklama" value={newMenuItem.description} onChange={(e) => setNewMenuItem({ ...newMenuItem, description: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-2 text-white" />
+                <input required placeholder="Ürün Adı" value={newMenuItem.name} onChange={(e) => setNewMenuItem({ ...newMenuItem, name: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-2 text-white" />
+                <input required type="number" step="0.01" placeholder="Fiyat (₺)" value={newMenuItem.price} onChange={(e) => setNewMenuItem({ ...newMenuItem, price: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-2 text-white" />
+                <input placeholder="Etiket (Örn: İmza, Sıcak)" value={newMenuItem.tag} onChange={(e) => setNewMenuItem({ ...newMenuItem, tag: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-2 text-white" />
+                <input placeholder="Açıklama" value={newMenuItem.description} onChange={(e) => setNewMenuItem({ ...newMenuItem, description: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-2 text-white" />
                 <button type="submit" className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2">+ Ürün Ekle</button>
               </form>
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                 {menuItems.map((mi) => (
-                  <div key={mi.id} className={`rounded-2xl border p-3 space-y-1.5 ${mi.active ? 'bg-black/45 border-white/10' : 'bg-black/25 border-rose-500/25 opacity-60'}`}>
+                  <div key={mi.id} className={`rounded-2xl border p-3 space-y-1.5 ${mi.active ? 'bg-black/45 border-white/10' : 'bg-white/[0.05] border-rose-500/25 opacity-60'}`}>
                     <div className="flex justify-between items-start gap-2">
                       <span className="text-[10px] px-2 py-0.5 rounded bg-amber-400/15 text-amber-300 font-semibold">{mi.category}</span>
                       <span className="font-bold text-emerald-300">₺{mi.price}</span>
@@ -3639,7 +3646,7 @@ export default function YonetimApp() {
         {/* TAB 4: HOUSEKEEPİNG & KASA */}
         {activeTab === 'hk' && (
           <div className="space-y-6">
-            <div className="rounded-3xl bg-[#101915]/85 border border-amber-400/25 p-5 space-y-3 text-xs">
+            <div className="rounded-3xl bg-[#182a50]/85 border border-amber-400/25 p-5 space-y-3 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-serif text-base font-bold text-white">🧹 Oda Kalite Kontrol &amp; Hizmetli / Mutfak Bildirimi</span>
                 <span className="text-emerald-300">Eksik veya sorun işaretlendiğinde anında Mutfak (KDS) ve Kat Hizmetlerine düşer</span>
@@ -3652,7 +3659,7 @@ export default function YonetimApp() {
                 <label className="flex items-center gap-1.5 text-emerald-300"><input type="checkbox" checked={qcForm.bathroom} onChange={(e) => setQcForm({ ...qcForm, bathroom: e.target.checked })} /> Banyo Dezenfeksiyon</label>
                 <label className="flex items-center gap-1.5 text-emerald-300"><input type="checkbox" checked={qcForm.minibar} onChange={(e) => setQcForm({ ...qcForm, minibar: e.target.checked })} /> Minibar &amp; İkram</label>
                 <label className="flex items-center gap-1.5 text-emerald-300"><input type="checkbox" checked={qcForm.electronics} onChange={(e) => setQcForm({ ...qcForm, electronics: e.target.checked })} /> TV/Mi Stick &amp; Klima</label>
-                <input placeholder="Eksik / Arıza Notu..." value={qcForm.note} onChange={(e) => setQcForm({ ...qcForm, note: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                <input placeholder="Eksik / Arıza Notu..." value={qcForm.note} onChange={(e) => setQcForm({ ...qcForm, note: e.target.value })} className="rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -3692,11 +3699,11 @@ export default function YonetimApp() {
                 </button>
               </div>
             </div>
-            <div className="rounded-3xl bg-[#101915]/85 border border-purple-400/25 p-5 space-y-3">
+            <div className="rounded-3xl bg-[#182a50]/85 border border-purple-400/25 p-5 space-y-3">
               <h2 className="font-serif text-lg font-bold text-white">🧹 Canlı Temizlik &amp; Kalite Bildirimleri</h2>
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[220px] overflow-y-auto text-xs">
                 {hkLogs.slice(0, 12).map((hl) => (
-                  <div key={hl.id} className="rounded-xl bg-black/40 border border-white/10 p-2.5">
+                  <div key={hl.id} className="rounded-xl bg-white/[0.06] border border-white/10 p-2.5">
                     <div className="flex justify-between text-[11px]">
                       <span className="font-bold text-amber-300">Oda {hl.room_id} • {hl.status?.toUpperCase()}</span>
                       <span className="text-gray-400">{new Date(hl.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span>
@@ -3708,7 +3715,7 @@ export default function YonetimApp() {
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
               {rooms.map((r) => (
-                <div key={r.id} className="rounded-2xl bg-[#101915]/85 border border-white/10 p-4 space-y-2 text-xs">
+                <div key={r.id} className="rounded-2xl bg-[#182a50]/85 border border-white/10 p-4 space-y-2 text-xs">
                   <div className="font-bold text-white">Oda {r.room_number}</div>
                   <div className="text-amber-300 uppercase font-semibold">{r.housekeeping_status}</div>
                   <div className="flex gap-1.5">
@@ -3718,7 +3725,7 @@ export default function YonetimApp() {
                 </div>
               ))}
             </div>
-            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4">
+            <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2"><Wallet className="w-5 h-5 text-amber-400" /> Kasa Gelir / Gider / Kâr Defteri (₺ TL • € EUR • $ USD)</h2>
                 <div className="flex flex-wrap items-center gap-2 text-[11px]">
@@ -3740,7 +3747,7 @@ export default function YonetimApp() {
                     🖨️ Kasa PDF
                   </button>
                   <span className="text-gray-400">Kurlar:</span>
-                  <label className="flex items-center gap-1 bg-black/40 border border-white/10 rounded-lg px-2 py-1">
+                  <label className="flex items-center gap-1 bg-white/[0.06] border border-white/10 rounded-lg px-2 py-1">
                     <span className="text-amber-300 font-bold">1 € =</span>
                     <input
                       type="number"
@@ -3755,7 +3762,7 @@ export default function YonetimApp() {
                     />
                     <span className="text-gray-400">₺</span>
                   </label>
-                  <label className="flex items-center gap-1 bg-black/40 border border-white/10 rounded-lg px-2 py-1">
+                  <label className="flex items-center gap-1 bg-white/[0.06] border border-white/10 rounded-lg px-2 py-1">
                     <span className="text-emerald-300 font-bold">1 $ =</span>
                     <input
                       type="number"
@@ -3842,7 +3849,7 @@ export default function YonetimApp() {
                       { id: 'airbnb', title: '🏠 Airbnb Bakiyesi', border: 'border-rose-400/25', accent: 'text-rose-300' },
                       { id: 'expedia', title: '✈️ Expedia / Booking Bakiyesi', border: 'border-amber-400/25', accent: 'text-amber-300' },
                     ].map((b) => (
-                      <div key={b.id} className={`rounded-2xl bg-black/40 border ${b.border} p-3 flex items-center justify-between gap-2`}>
+                      <div key={b.id} className={`rounded-2xl bg-white/[0.06] border ${b.border} p-3 flex items-center justify-between gap-2`}>
                         <div>
                           <div className="text-gray-400 font-semibold">{b.title} ({chBuckets[b.id].count})</div>
                           <div className={`font-bold text-sm mt-0.5 ${b.accent}`}>Tahsil: ₺{Math.round(chBuckets[b.id].paid).toLocaleString('tr-TR')}</div>
@@ -3876,7 +3883,7 @@ export default function YonetimApp() {
                   setStatusMsg('Kasa hareketi kaydedildi.');
                   loadAll();
                 }}
-                className="grid grid-cols-2 sm:grid-cols-7 gap-2 rounded-2xl bg-black/35 border border-white/10 p-3 text-xs"
+                className="grid grid-cols-2 sm:grid-cols-7 gap-2 rounded-2xl bg-white/[0.06] border border-white/10 p-3 text-xs"
               >
                 <input type="date" value={ledgerForm.entry_date || todayStr} onChange={(e) => setLedgerForm({ ...ledgerForm, entry_date: e.target.value })} className="rounded-lg bg-black/60 border border-sky-400/35 px-2.5 py-2 text-sky-200 font-semibold" title="İşlem / Ödeme Tarihi" />
                 <select value={ledgerForm.entry_type} onChange={(e) => setLedgerForm({ ...ledgerForm, entry_type: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-2 text-white">
@@ -3896,8 +3903,8 @@ export default function YonetimApp() {
                   <option value="Airbnb">Airbnb</option>
                   <option value="Expedia">Expedia</option>
                 </select>
-                <input required type="number" step="0.01" placeholder="Tutar" value={ledgerForm.amount} onChange={(e) => setLedgerForm({ ...ledgerForm, amount: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-2 text-white" />
-                <input required placeholder="Açıklama (ör. Oda 4 / Tedarik)" value={ledgerForm.description} onChange={(e) => setLedgerForm({ ...ledgerForm, description: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-2 text-white" />
+                <input required type="number" step="0.01" placeholder="Tutar" value={ledgerForm.amount} onChange={(e) => setLedgerForm({ ...ledgerForm, amount: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-2 text-white" />
+                <input required placeholder="Açıklama (ör. Oda 4 / Tedarik)" value={ledgerForm.description} onChange={(e) => setLedgerForm({ ...ledgerForm, description: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-2 text-white" />
                 <button type="submit" className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2">+ Kasa Kaydı Ekle</button>
               </form>
 
@@ -3906,7 +3913,7 @@ export default function YonetimApp() {
                   const cur = parseLedgerCurrency(l);
                   const sym = currencySymbol(cur);
                   return (
-                    <div key={l.id} className="rounded-xl bg-black/40 border border-white/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div key={l.id} className="rounded-xl bg-white/[0.06] border border-white/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <input
@@ -3967,9 +3974,9 @@ export default function YonetimApp() {
         {/* TAB 5: AKILLI VERİ AKTARIM & 0 TL WHATSAPP BUSİNESS */}
         {activeTab === 'import' && (
           <div className="grid lg:grid-cols-2 gap-6">
-            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4">
+            <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-4">
               <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2"><FileSpreadsheet className="w-5 h-5 text-amber-400" /> WhatsApp Notu Ayrıştırıcı &amp; 0 TL Gönderici</h2>
-              <textarea rows={3} placeholder="Örnek: Oda 6 İlyas Bey 4 kişi 2026-12-07 1 gece 3500 TL nakit" value={waRaw} onChange={(e) => setWaRaw(e.target.value)} className="w-full rounded-2xl bg-black/50 border border-white/15 p-3 text-sm text-white" />
+              <textarea rows={3} placeholder="Örnek: Oda 6 İlyas Bey 4 kişi 2026-12-07 1 gece 3500 TL nakit" value={waRaw} onChange={(e) => setWaRaw(e.target.value)} className="w-full rounded-2xl bg-white/[0.07] border border-white/15 p-3 text-sm text-white" />
               <button type="button" onClick={() => setWaPreview(parseWhatsAppQuickNote(waRaw, rooms))} className="px-4 py-2 rounded-xl bg-amber-400 text-black font-bold text-xs">Önizleme Oluştur</button>
               {waPreview && (
                 <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-3 text-xs space-y-2">
@@ -3980,9 +3987,9 @@ export default function YonetimApp() {
               <div className="pt-3 border-t border-white/10 space-y-2 text-xs">
                 <div className="font-bold text-white">0 TL WhatsApp Business Hızlı Yanıt &amp; Self Check-in</div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <input placeholder="Tel (90535...)" value={waOffer.phone} onChange={(e) => setWaOffer({ ...waOffer, phone: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                  <input placeholder="Oda No" value={waOffer.roomNum} onChange={(e) => setWaOffer({ ...waOffer, roomNum: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                  <input placeholder="Fiyat" value={waOffer.price} onChange={(e) => setWaOffer({ ...waOffer, price: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                  <input placeholder="Tel (90535...)" value={waOffer.phone} onChange={(e) => setWaOffer({ ...waOffer, phone: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
+                  <input placeholder="Oda No" value={waOffer.roomNum} onChange={(e) => setWaOffer({ ...waOffer, roomNum: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
+                  <input placeholder="Fiyat" value={waOffer.price} onChange={(e) => setWaOffer({ ...waOffer, price: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
                   <select value={waOffer.lang} onChange={(e) => setWaOffer({ ...waOffer, lang: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
                     <option value="tr">TR</option><option value="en">EN</option><option value="ru">RU</option><option value="ar">AR</option>
                   </select>
@@ -3995,16 +4002,16 @@ export default function YonetimApp() {
               </div>
             </div>
 
-            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4 text-xs">
+            <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-4 text-xs">
               <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2"><Upload className="w-5 h-5 text-emerald-400" /> Airbnb / Expedia / Excel CSV Yükleyici</h2>
-              <label className="block rounded-2xl border-2 border-dashed border-amber-400/40 bg-black/40 p-6 text-center cursor-pointer">
+              <label className="block rounded-2xl border-2 border-dashed border-amber-400/40 bg-white/[0.06] p-6 text-center cursor-pointer">
                 <span className="font-bold text-amber-300">CSV Dosyası Seç / Sürükle-Bırak</span>
                 <input type="file" accept=".csv,text/csv" className="hidden" onChange={handleImportFile} />
               </label>
               {csvPreview.length > 0 && (
                 <div className="space-y-2">
                   <div className="max-h-40 overflow-y-auto space-y-1">
-                    {csvPreview.map((r, i) => <div key={i} className="rounded-lg bg-black/40 p-2 flex justify-between"><span>Oda {r.roomNum} • {r.guest_name}</span><span className="text-emerald-300">{r.check_in} → {r.check_out}</span></div>)}
+                    {csvPreview.map((r, i) => <div key={i} className="rounded-lg bg-white/[0.06] p-2 flex justify-between"><span>Oda {r.roomNum} • {r.guest_name}</span><span className="text-emerald-300">{r.check_in} → {r.check_out}</span></div>)}
                   </div>
                   <button type="button" onClick={commitCsvImport} className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-bold">{csvPreview.length} Kaydı Supabase'e Aktar</button>
                 </div>
@@ -4018,15 +4025,15 @@ export default function YonetimApp() {
           <div className="grid lg:grid-cols-2 gap-6 text-xs">
             <div className="space-y-6">
               {/* QR Stüdyo */}
-              <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
+              <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-3">
                 <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2"><QrCode className="w-5 h-5 text-amber-300" /> Baskıya Hazır .SVG QR Stüdyo</h2>
                 <div className="grid grid-cols-2 gap-2">
                   <select value={qrType} onChange={(e) => setQrType(e.target.value)} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
                     <option value="table">🌿 Bahçe Masası QR</option><option value="room">🛎️ Moda Suite Oda QR</option><option value="wifi">📶 Fiber Wi-Fi QR</option><option value="review">⭐ Google Yorum QR</option>
                   </select>
-                  <input placeholder="No (04 veya 6)" value={qrUnit} onChange={(e) => setQrUnit(e.target.value)} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                  <input placeholder="No (04 veya 6)" value={qrUnit} onChange={(e) => setQrUnit(e.target.value)} className="rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
                 </div>
-                <div className="flex items-center gap-4 bg-black/40 p-3 rounded-2xl">
+                <div className="flex items-center gap-4 bg-white/[0.06] p-3 rounded-2xl">
                   <div className="w-24 h-24 rounded-xl bg-white p-1.5 shrink-0" dangerouslySetInnerHTML={{ __html: qrSvg }} />
                   <div className="space-y-2 min-w-0">
                     <div className="text-emerald-300 font-mono truncate">{qrTargetUrl}</div>
@@ -4055,18 +4062,18 @@ export default function YonetimApp() {
                   setStatusMsg('Paylaşım kuyruğuna eklendi.');
                   loadAll();
                 }}
-                className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3"
+                className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-3"
               >
                 <h2 className="font-serif text-xl font-bold text-white">Instagram (@moda.suit34) &amp; Google Yorum AI</h2>
-                <input required placeholder="Başlık (Örn: Oda 10 Jakuzili Teras)" value={socialPost.title} onChange={(e) => setSocialPost({ ...socialPost, title: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
-                <textarea required rows={2} placeholder="Açıklama..." value={socialPost.caption_tr} onChange={(e) => setSocialPost({ ...socialPost, caption_tr: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                <input required placeholder="Başlık (Örn: Oda 10 Jakuzili Teras)" value={socialPost.title} onChange={(e) => setSocialPost({ ...socialPost, title: e.target.value })} className="w-full rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
+                <textarea required rows={2} placeholder="Açıklama..." value={socialPost.caption_tr} onChange={(e) => setSocialPost({ ...socialPost, caption_tr: e.target.value })} className="w-full rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" onClick={() => setSocialPost({ ...socialPost, caption_tr: `✨ ${socialPost.title || 'Moda Suite & Arka Bahçe'}\nKadıköy Moda'nın kalbinde avlu huzuru ve butik süit konforu. modasuitehotel.com` })} className="py-2 rounded-xl bg-white/10 text-amber-200 font-bold">✨ Açıklama Üret</button>
                   <button type="submit" className="py-2 rounded-xl bg-amber-400 text-black font-bold">Kuyruğa Ekle</button>
                 </div>
-                <input placeholder="Google yorumunu yapıştırın..." value={reviewInput} onChange={(e) => setReviewInput(e.target.value)} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                <input placeholder="Google yorumunu yapıştırın..." value={reviewInput} onChange={(e) => setReviewInput(e.target.value)} className="w-full rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
                 <button type="button" onClick={() => setReviewReply(`Değerli Misafirimiz, nazik değerlendirmeniz için Moda Suite Hotel & Arka Bahçe ailesi olarak teşekkür ederiz. Kadıköy Moda'daki evinizde yeniden görüşmek dileğiyle.`)} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-200 font-semibold">Yorum Yanıt Taslağı Üret</button>
-                {reviewReply && <div className="rounded-xl bg-black/40 p-2.5 text-gray-200">{reviewReply}</div>}
+                {reviewReply && <div className="rounded-xl bg-white/[0.06] p-2.5 text-gray-200">{reviewReply}</div>}
                 <div className="pt-2 border-t border-white/10 flex flex-wrap gap-2">
                   <button
                     type="button"
@@ -4087,7 +4094,7 @@ export default function YonetimApp() {
             </div>
 
             {/* Sağ: iCal + TV/Mi Stick Kasası + Otomasyon Logları */}
-            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4">
+            <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-4">
               <h2 className="font-serif text-xl font-bold text-white">Airbnb / Expedia Çift Yönlü iCal Kanal Yöneticisi</h2>
               <form onSubmit={handleAddIcalFeed} className="grid grid-cols-2 gap-2">
                 <select value={newFeed.room_id} onChange={(e) => setNewFeed({ ...newFeed, room_id: e.target.value })} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
@@ -4096,11 +4103,11 @@ export default function YonetimApp() {
                 <select value={newFeed.channel} onChange={(e) => setNewFeed({ ...newFeed, channel: e.target.value })} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
                   <option value="airbnb">Airbnb</option><option value="expedia">Expedia</option><option value="booking">Booking.com</option>
                 </select>
-                <input required type="url" placeholder="Airbnb/Expedia .ics içe aktarma linki..." value={newFeed.feed_url} onChange={(e) => setNewFeed({ ...newFeed, feed_url: e.target.value })} className="col-span-2 rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                <input required type="url" placeholder="Airbnb/Expedia .ics içe aktarma linki..." value={newFeed.feed_url} onChange={(e) => setNewFeed({ ...newFeed, feed_url: e.target.value })} className="col-span-2 rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
                 <button type="submit" className="col-span-2 py-2 rounded-xl bg-emerald-500 text-black font-bold">+ Dış Kanal Takvimini Bağla</button>
               </form>
               {icalFeeds.map((f) => (
-                <div key={f.id} className="rounded-xl bg-black/40 p-2 flex items-center justify-between gap-2">
+                <div key={f.id} className="rounded-xl bg-white/[0.06] p-2 flex items-center justify-between gap-2">
                   <span className="truncate">Oda {f.rooms?.room_number || f.room_id} • {f.channel.toUpperCase()}</span>
                   <button type="button" onClick={async () => { await supabase.from('ical_feeds').delete().eq('id', f.id); loadAll(); }} className="px-2 py-1 rounded bg-rose-500/20 text-rose-200">Sil</button>
                 </div>
@@ -4109,7 +4116,7 @@ export default function YonetimApp() {
                 {rooms.map((r) => {
                   const exportPath = `https://moda-suite-kadikoy.vercel.app/api/ical/${r.room_number}.ics`;
                   return (
-                    <div key={r.id} className="rounded-lg bg-black/40 p-1.5 flex items-center justify-between gap-2">
+                    <div key={r.id} className="rounded-lg bg-white/[0.06] p-1.5 flex items-center justify-between gap-2">
                       <span className="font-semibold text-white">Oda {r.room_number}</span>
                       <code className="text-[10px] text-emerald-300 truncate">{exportPath}</code>
                       <button type="button" onClick={() => { navigator.clipboard?.writeText(exportPath); setStatusMsg(`Oda ${r.room_number} iCal linki kopyalandı.`); }} className="px-2 py-0.5 rounded bg-white/10 text-white">Kopyala</button>
@@ -4130,14 +4137,14 @@ export default function YonetimApp() {
                   }}
                   className="grid grid-cols-2 gap-1.5"
                 >
-                  <input required placeholder="Platform (Mi Stick / Netflix)" value={newAcc.service_name} onChange={(e) => setNewAcc({ ...newAcc, service_name: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                  <input required placeholder="E-posta / Kullanıcı" value={newAcc.account_email} onChange={(e) => setNewAcc({ ...newAcc, account_email: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                  <input required placeholder="Şifre / PIN" value={newAcc.account_secret} onChange={(e) => setNewAcc({ ...newAcc, account_secret: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                  <input required placeholder="Platform (Mi Stick / Netflix)" value={newAcc.service_name} onChange={(e) => setNewAcc({ ...newAcc, service_name: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
+                  <input required placeholder="E-posta / Kullanıcı" value={newAcc.account_email} onChange={(e) => setNewAcc({ ...newAcc, account_email: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
+                  <input required placeholder="Şifre / PIN" value={newAcc.account_secret} onChange={(e) => setNewAcc({ ...newAcc, account_secret: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
                   <label className="flex items-center gap-1.5 text-gray-300 px-2"><input type="checkbox" checked={newAcc.share_with_checked_in} onChange={(e) => setNewAcc({ ...newAcc, share_with_checked_in: e.target.checked })} /> Misafire göster</label>
                   <button type="submit" className="col-span-2 py-1.5 rounded-lg bg-amber-400 text-black font-bold">Kasaya Kaydet</button>
                 </form>
                 {digitalAccounts.map((acc) => (
-                  <div key={acc.id} className="rounded-lg bg-black/40 p-2 flex items-center justify-between gap-2">
+                  <div key={acc.id} className="rounded-lg bg-white/[0.06] p-2 flex items-center justify-between gap-2">
                     <span className="truncate"><strong className="text-amber-300">{acc.service_name}</strong> • {acc.account_email} / <span className="font-mono">{acc.account_secret}</span></span>
                     <button type="button" onClick={async () => { await supabase.from('hotel_digital_accounts').update({ share_with_checked_in: !acc.share_with_checked_in }).eq('id', acc.id); loadAll(); }} className={`px-2 py-0.5 rounded text-[10px] font-bold ${acc.share_with_checked_in ? 'bg-emerald-500/20 text-emerald-200' : 'bg-stone-500/20 text-gray-300'}`}>{acc.share_with_checked_in ? 'Misafire Açık' : 'Gizli'}</button>
                   </div>
@@ -4145,7 +4152,7 @@ export default function YonetimApp() {
               </div>
               {autoLogs.length > 0 && (
                 <div className="pt-2 border-t border-white/10 space-y-1 max-h-28 overflow-y-auto">
-                  {autoLogs.map((al) => <div key={al.id} className="rounded bg-black/40 p-1.5 flex justify-between"><span className="truncate">{al.source}: {al.message}</span><span className={al.status === 'error' ? 'text-rose-300' : 'text-emerald-300'}>{al.status}</span></div>)}
+                  {autoLogs.map((al) => <div key={al.id} className="rounded bg-white/[0.06] p-1.5 flex justify-between"><span className="truncate">{al.source}: {al.message}</span><span className={al.status === 'error' ? 'text-rose-300' : 'text-emerald-300'}>{al.status}</span></div>)}
                 </div>
               )}
 
@@ -4174,7 +4181,7 @@ export default function YonetimApp() {
                     <div className="font-bold text-white">📸 Instagram &amp; TikTok Son Durumlar ({socialQueue.length})</div>
                     <div className="space-y-1 max-h-36 overflow-y-auto">
                       {socialQueue.map((sp) => (
-                        <div key={sp.id} className="rounded-lg bg-black/40 p-2 flex items-center justify-between gap-2 text-[11px]">
+                        <div key={sp.id} className="rounded-lg bg-white/[0.06] p-2 flex items-center justify-between gap-2 text-[11px]">
                           <span className="truncate"><strong className="text-amber-300 uppercase">{sp.platform}</strong> • {sp.title || sp.caption_tr}</span>
                           <button
                             type="button"
@@ -4235,12 +4242,12 @@ export default function YonetimApp() {
         {/* TAB 7: COWORKING, OTEL UPSELL & YÖNETİCİ ÖZETİ (MODÜL 9) */}
         {activeTab === 'coworking' && (
           <div className="grid md:grid-cols-3 gap-4 text-xs">
-            <div className="rounded-3xl bg-gradient-to-br from-[#16201b] to-[#0e1512] border border-amber-400/35 p-6 space-y-2">
+            <div className="rounded-3xl bg-gradient-to-br from-[#1d3361] to-[#16274a] border border-amber-400/35 p-6 space-y-2">
               <div className="text-gray-400">1 Aralık+ Toplam Ciro (Otel + Kasa)</div>
               <div className="font-serif text-3xl font-bold text-white">₺{totalRevenue.toLocaleString('tr-TR')}</div>
               <div className="text-emerald-400">Kasa Hareketi: {ledger.length} kayıt • Kalan: ₺{totalRemaining.toLocaleString('tr-TR')}</div>
             </div>
-            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-6 space-y-3">
+            <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-6 space-y-3">
               <div className="flex justify-between items-center">
                 <span className="font-bold text-emerald-400">💻 Günlük Avlu Coworking Pass</span>
                 <span className="font-bold text-white text-sm">₺350 / Gün</span>
@@ -4259,7 +4266,7 @@ export default function YonetimApp() {
                 + Adisyona / Kasaya Coworking Pass Ekle
               </button>
             </div>
-            <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-6 space-y-3">
+            <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-6 space-y-3">
               <div className="flex justify-between items-center">
                 <span className="font-bold text-amber-300">🥂 Otel Misafiri VIP Upsell</span>
                 <span className="font-bold text-white text-sm">₺950</span>
@@ -4284,7 +4291,7 @@ export default function YonetimApp() {
         {/* TAB 8: PATRON KOMUTA MERKEZİ & CANLI IP KAMERALAR (MODÜL 10) */}
         {activeTab === 'cameras' && (
           <div className="space-y-6">
-            <div className="rounded-3xl bg-gradient-to-br from-[#16201b] to-[#0e1512] border border-amber-400/35 p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
+            <div className="rounded-3xl bg-gradient-to-br from-[#1d3361] to-[#16274a] border border-amber-400/35 p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
               <div>
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
@@ -4293,7 +4300,7 @@ export default function YonetimApp() {
                 <p className="text-gray-300 mt-1">Tüm kameralar, izole departman bağlantıları ve canlı sistem &amp; otomasyon günlüğü tek ekranda.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <input placeholder="Dış Ağ / Mobil Tünel URL" value={camBridgeBase} onChange={(e) => { setCamBridgeBase(e.target.value); localStorage.setItem('ms_cam_bridge', e.target.value); }} className="rounded-full bg-black/50 border border-white/15 px-3 py-1.5 text-white w-56" />
+                <input placeholder="Dış Ağ / Mobil Tünel URL" value={camBridgeBase} onChange={(e) => { setCamBridgeBase(e.target.value); localStorage.setItem('ms_cam_bridge', e.target.value); }} className="rounded-full bg-white/[0.07] border border-white/15 px-3 py-1.5 text-white w-56" />
                 <button type="button" onClick={() => setCamNonce((n) => n + 1)} className="px-3 py-1.5 rounded-full bg-amber-400 text-black font-bold flex items-center gap-1"><RefreshCw className="w-3.5 h-3.5" /> Yeniden Bağlan</button>
                 <button type="button" onClick={loadAll} className="px-3 py-1.5 rounded-full bg-emerald-500 text-black font-bold">⚡ Canlı Sistemi Test Et</button>
               </div>
@@ -4303,7 +4310,7 @@ export default function YonetimApp() {
                 const base = camBridgeBase.trim().replace(/\/$/, '');
                 const srcUrl = base ? `${base}/stream.html?src=cam${cam.channel_num}` : cam.stream_url;
                 return (
-                  <div key={cam.id} className="rounded-3xl overflow-hidden bg-[#101915]/85 border border-white/10">
+                  <div key={cam.id} className="rounded-3xl overflow-hidden bg-[#182a50]/85 border border-white/10">
                     <div className="px-4 py-2.5 border-b border-white/10 flex items-center justify-between text-xs">
                       <span className="font-bold text-white">{cam.name}</span>
                       <span className="text-amber-300 font-mono">{cam.ip_address} • CH {cam.channel_num}</span>
@@ -4316,7 +4323,7 @@ export default function YonetimApp() {
               })}
             </div>
             <div className="grid lg:grid-cols-2 gap-6 text-xs">
-              <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-2.5">
+              <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-2.5">
                 <h3 className="font-serif text-lg font-bold text-white">🔗 Departmanlara Özel İzole Bağlantılar</h3>
                 {[
                   { label: '🏨 Resepsiyon Linki', url: 'https://www.modasuitehotel.com/yonetim.html?portal=resepsiyon' },
@@ -4324,23 +4331,23 @@ export default function YonetimApp() {
                   { label: '🧹 Hizmetli Linki', url: 'https://www.modasuitehotel.com/yonetim.html?portal=hizmetli' },
                   { label: '🌿 Müşteri Portalı', url: 'https://www.modasuitehotel.com/musteri.html' },
                 ].map((dl) => (
-                  <div key={dl.url} className="rounded-xl bg-black/40 border border-white/10 p-2.5 flex items-center justify-between gap-2">
+                  <div key={dl.url} className="rounded-xl bg-white/[0.06] border border-white/10 p-2.5 flex items-center justify-between gap-2">
                     <span className="font-bold text-amber-300">{dl.label}</span>
                     <button type="button" onClick={() => { navigator.clipboard?.writeText(dl.url); setStatusMsg(`${dl.label} kopyalandı.`); }} className="px-2.5 py-1 rounded bg-white/10 text-white">Kopyala</button>
                   </div>
                 ))}
               </div>
-              <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-2.5">
+              <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-2.5">
                 <h3 className="font-serif text-lg font-bold text-white">📡 Canlı Sistem &amp; Otomasyon Günlüğü</h3>
                 <div className="space-y-1.5 max-h-56 overflow-y-auto">
                   {staffLogs.slice(0, 8).map((lg) => (
-                    <div key={lg.id} className="rounded-lg bg-black/40 p-2 flex justify-between gap-2">
+                    <div key={lg.id} className="rounded-lg bg-white/[0.06] p-2 flex justify-between gap-2">
                       <span className="truncate"><strong className="text-amber-300">{lg.staff_code}</strong> • {lg.action_type}: {lg.details}</span>
                       <span className="text-gray-400 shrink-0">{new Date(lg.created_at).toLocaleTimeString('tr-TR')}</span>
                     </div>
                   ))}
                   {autoLogs.slice(0, 5).map((al) => (
-                    <div key={al.id} className="rounded-lg bg-black/40 p-2 flex justify-between gap-2">
+                    <div key={al.id} className="rounded-lg bg-white/[0.06] p-2 flex justify-between gap-2">
                       <span className="truncate text-emerald-300">{al.source}: {al.message}</span>
                       <span className="text-gray-400">{al.status}</span>
                     </div>
@@ -4355,7 +4362,7 @@ export default function YonetimApp() {
         {activeTab === 'staff' && isPatron && !expectedStaffRole && (
           <div className="grid lg:grid-cols-12 gap-6 text-xs">
             <div className="lg:col-span-5 space-y-5">
-              <div className="rounded-3xl bg-[#101915]/85 border border-amber-400/30 p-5 space-y-3">
+              <div className="rounded-3xl bg-[#182a50]/85 border border-amber-400/30 p-5 space-y-3">
                 <h2 className="font-serif text-lg font-bold text-white">🔗 İzole Departman Giriş Linkleri (Sitede Görünmez)</h2>
                 <p className="text-gray-400">Bu linkleri yalnızca ilgili çalışanlarınıza verin; admin paneline erişemezler:</p>
                 {[
@@ -4363,7 +4370,7 @@ export default function YonetimApp() {
                   { label: '👨‍🍳 Mutfak KDS Linki', url: 'https://www.modasuitehotel.com/yonetim.html?portal=mutfak' },
                   { label: '🧹 Hizmetli / Temizlik Linki', url: 'https://www.modasuitehotel.com/yonetim.html?portal=hizmetli' },
                 ].map((dl) => (
-                  <div key={dl.url} className="rounded-xl bg-black/40 border border-white/10 p-2.5 flex items-center justify-between gap-2">
+                  <div key={dl.url} className="rounded-xl bg-white/[0.06] border border-white/10 p-2.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="font-bold text-amber-300">{dl.label}</div>
                       <div className="text-[10px] text-emerald-300 truncate">{dl.url}</div>
@@ -4388,21 +4395,21 @@ export default function YonetimApp() {
                   setStatusMsg('Yeni çalışan ve ID/PIN tanımlandı.');
                   loadAll();
                 }}
-                className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3"
+                className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-3"
               >
                 <h2 className="font-serif text-lg font-bold text-white">👥 Çalışan Ekle (ID + İsim + PIN)</h2>
                 <div className="grid grid-cols-2 gap-2">
-                  <input required placeholder="Çalışan ID (Örn: RS-01)" value={newStaff.staff_code} onChange={(e) => setNewStaff({ ...newStaff, staff_code: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
-                  <input required placeholder="Ad Soyad" value={newStaff.full_name} onChange={(e) => setNewStaff({ ...newStaff, full_name: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                  <input required placeholder="Çalışan ID (Örn: RS-01)" value={newStaff.staff_code} onChange={(e) => setNewStaff({ ...newStaff, staff_code: e.target.value })} className="rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
+                  <input required placeholder="Ad Soyad" value={newStaff.full_name} onChange={(e) => setNewStaff({ ...newStaff, full_name: e.target.value })} className="rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
                   <select value={newStaff.role} onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value })} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
                     <option value="reception">Resepsiyonist</option><option value="kitchen">Mutfak Çalışanı</option><option value="housekeeping">Hizmetli / Kat Görevlisi</option><option value="technical">Teknik Ekip</option><option value="developer">Yazılımcı (Tam Yetki)</option><option value="patron">Yönetici</option>
                   </select>
-                  <input required placeholder="4 Haneli PIN" value={newStaff.pin_code} onChange={(e) => setNewStaff({ ...newStaff, pin_code: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                  <input required placeholder="4 Haneli PIN" value={newStaff.pin_code} onChange={(e) => setNewStaff({ ...newStaff, pin_code: e.target.value })} className="rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
                 </div>
                 <button type="submit" className="w-full py-2 rounded-xl bg-emerald-500 text-black font-bold">+ Çalışanı Kaydet</button>
                 <div className="space-y-1.5 pt-2">
                   {staffList.map((st) => (
-                    <div key={st.id} className="rounded-lg bg-black/40 border border-white/5 p-2 flex flex-wrap justify-between items-center gap-2">
+                    <div key={st.id} className="rounded-lg bg-white/[0.06] border border-white/5 p-2 flex flex-wrap justify-between items-center gap-2">
                       <span><strong className="text-amber-300">{st.staff_code}</strong> • {st.full_name} <span className="text-gray-400">({st.role})</span></span>
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-emerald-300">PIN: {st.pin_code}</span>
@@ -4423,7 +4430,7 @@ export default function YonetimApp() {
               </form>
             </div>
 
-            <div className="lg:col-span-7 rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-3">
+            <div className="lg:col-span-7 rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-3">
               {(() => {
                 const q = staffLogSearch.trim().toLowerCase();
                 const filteredLogs = staffLogs.filter((lg) => {
@@ -4467,7 +4474,7 @@ export default function YonetimApp() {
                       <select
                         value={staffLogFilterCode}
                         onChange={(e) => setStaffLogFilterCode(e.target.value)}
-                        className="rounded-xl bg-black/50 border border-white/15 px-2.5 py-2 text-xs text-white"
+                        className="rounded-xl bg-white/[0.07] border border-white/15 px-2.5 py-2 text-xs text-white"
                       >
                         <option value="all">Tüm Çalışanlar</option>
                         {staffList.map((st) => (
@@ -4477,7 +4484,7 @@ export default function YonetimApp() {
                       <select
                         value={staffLogFilterType}
                         onChange={(e) => setStaffLogFilterType(e.target.value)}
-                        className="rounded-xl bg-black/50 border border-white/15 px-2.5 py-2 text-xs text-white"
+                        className="rounded-xl bg-white/[0.07] border border-white/15 px-2.5 py-2 text-xs text-white"
                       >
                         <option value="all">Tüm İşlem Türleri</option>
                         <option value="res">Rezervasyon &amp; Oda</option>
@@ -4489,17 +4496,17 @@ export default function YonetimApp() {
                         placeholder="İşlem, oda veya kişi ara..."
                         value={staffLogSearch}
                         onChange={(e) => setStaffLogSearch(e.target.value)}
-                        className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-xs text-white"
+                        className="rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-xs text-white"
                       />
                     </div>
 
                     <div className="space-y-2 max-h-[520px] overflow-y-auto pr-1">
                       {filteredLogs.length === 0 ? (
-                        <div className="rounded-2xl bg-black/30 border border-white/10 p-6 text-center text-gray-400">
+                        <div className="rounded-2xl bg-white/[0.05] border border-white/10 p-6 text-center text-gray-400">
                           Seçili filtrelere uygun personel işlem kaydı bulunamadı.
                         </div>
                       ) : filteredLogs.map((lg) => (
-                        <div key={lg.id} className="rounded-2xl bg-black/40 border border-white/10 hover:border-amber-400/30 p-3 flex flex-wrap items-center justify-between gap-2 transition">
+                        <div key={lg.id} className="rounded-2xl bg-white/[0.06] border border-white/10 hover:border-amber-400/30 p-3 flex flex-wrap items-center justify-between gap-2 transition">
                           <div className="space-y-1 min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="px-2 py-0.5 rounded-lg bg-amber-400/15 border border-amber-400/30 text-amber-200 font-bold text-[11px]">
@@ -4541,8 +4548,8 @@ export default function YonetimApp() {
         const sym = activeRes ? currencySymbol(activeRes.currency) : '₺';
         const nights = activeRes ? Math.max(1, Math.round((new Date(activeRes.check_out) - new Date(activeRes.check_in)) / 86400000)) : 1;
         return (
-          <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
-            <div ref={roomModalBodyRef} className="max-w-4xl w-full rounded-3xl bg-gradient-to-br from-[#14201b] to-[#0b120f] border border-amber-400/35 p-3.5 sm:p-6 space-y-4 text-xs max-h-[92vh] overflow-y-auto overflow-x-hidden break-words shadow-2xl">
+          <div className="fixed inset-0 z-50 bg-[#0b1326]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+            <div ref={roomModalBodyRef} className="max-w-4xl w-full rounded-3xl bg-gradient-to-br from-[#1b305c] to-[#142344] border border-amber-400/35 p-3.5 sm:p-6 space-y-4 text-xs max-h-[92vh] overflow-y-auto overflow-x-hidden break-words shadow-2xl">
               {/* Üst Başlık & Temizlik / Operasyon */}
               <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3.5">
                 <div className="min-w-0 flex-1">
@@ -4760,9 +4767,9 @@ export default function YonetimApp() {
                         <select value={roomPriceEdit.currency} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, currency: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-amber-300 font-bold">
                           <option value="TRY">₺ TRY</option><option value="EUR">€ EUR</option><option value="USD">$ USD</option>
                         </select>
-                        <input type="number" step="0.01" placeholder="Toplam Tutar" value={roomPriceEdit.total} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, total: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" title="Toplam Konaklama Tutarı" />
-                        <input type="number" step="0.01" placeholder="Alınan (Tahsilat)" value={roomPriceEdit.paid ?? ''} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, paid: e.target.value })} className="rounded-lg bg-black/50 border border-emerald-400/30 px-2.5 py-1.5 text-emerald-200 font-bold" title="Alınan Ödeme (Sıfırlanabilir/Düzenlenebilir)" />
-                        <input placeholder="Oda Notu" value={roomPriceEdit.notes} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, notes: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input type="number" step="0.01" placeholder="Toplam Tutar" value={roomPriceEdit.total} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, total: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" title="Toplam Konaklama Tutarı" />
+                        <input type="number" step="0.01" placeholder="Alınan (Tahsilat)" value={roomPriceEdit.paid ?? ''} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, paid: e.target.value })} className="rounded-lg bg-white/[0.07] border border-emerald-400/30 px-2.5 py-1.5 text-emerald-200 font-bold" title="Alınan Ödeme (Sıfırlanabilir/Düzenlenebilir)" />
+                        <input placeholder="Oda Notu" value={roomPriceEdit.notes} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, notes: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
                         <button type="submit" className="rounded-lg bg-amber-400 text-black font-bold py-1.5">Kaydet</button>
                       </form>
                     )}
@@ -4881,7 +4888,7 @@ export default function YonetimApp() {
                         setStatusMsg(`Oda ${rm?.room_number} için ${currencySymbol(roomPayForm.currency)}${payAmt} tahsilat işlendi.`);
                         loadAll();
                       }}
-                      className="rounded-2xl bg-black/40 border border-emerald-400/25 p-3.5 space-y-2"
+                      className="rounded-2xl bg-white/[0.06] border border-emerald-400/25 p-3.5 space-y-2"
                     >
                       <div className="font-bold text-emerald-300">💳 Ödeme / Tahsilat Al (Kısmi veya Tam)</div>
                       <div className="grid grid-cols-3 gap-1.5">
@@ -4891,7 +4898,7 @@ export default function YonetimApp() {
                           placeholder={`Tutar (${activeRes.remaining_balance || 0})`}
                           value={roomPayForm.amount}
                           onChange={(e) => setRoomPayForm({ ...roomPayForm, amount: e.target.value })}
-                          className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white"
+                          className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white"
                         />
                         <select value={roomPayForm.currency} onChange={(e) => setRoomPayForm({ ...roomPayForm, currency: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-amber-300 font-bold">
                           <option value="TRY">₺ TRY</option><option value="EUR">€ EUR</option><option value="USD">$ USD</option>
@@ -4901,12 +4908,12 @@ export default function YonetimApp() {
                         </select>
                       </div>
                       <div className="flex gap-1.5">
-                        <input placeholder="Tahsilat notu (opsiyonel)" value={roomPayForm.note} onChange={(e) => setRoomPayForm({ ...roomPayForm, note: e.target.value })} className="flex-1 rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input placeholder="Tahsilat notu (opsiyonel)" value={roomPayForm.note} onChange={(e) => setRoomPayForm({ ...roomPayForm, note: e.target.value })} className="flex-1 rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
                         <button type="submit" className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold">Tahsil Et</button>
                       </div>
                     </form>
 
-                    <div className="rounded-2xl bg-black/40 border border-amber-400/25 p-3.5 space-y-2">
+                    <div className="rounded-2xl bg-white/[0.06] border border-amber-400/25 p-3.5 space-y-2">
                       <div className="font-bold text-amber-300">➕ Odaya Ekstra / Harcama Ekle</div>
                       <div className="flex flex-wrap gap-1.5">
                         {[
@@ -4951,8 +4958,8 @@ export default function YonetimApp() {
                         }}
                         className="flex gap-1.5"
                       >
-                        <input type="number" placeholder="₺ Tutar" value={roomExtraForm.amount} onChange={(e) => setRoomExtraForm({ ...roomExtraForm, amount: e.target.value })} className="w-24 rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                        <input placeholder="Açıklama (ör. Oda Servisi)" value={roomExtraForm.label} onChange={(e) => setRoomExtraForm({ ...roomExtraForm, label: e.target.value })} className="flex-1 rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input type="number" placeholder="₺ Tutar" value={roomExtraForm.amount} onChange={(e) => setRoomExtraForm({ ...roomExtraForm, amount: e.target.value })} className="w-24 rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input placeholder="Açıklama (ör. Oda Servisi)" value={roomExtraForm.label} onChange={(e) => setRoomExtraForm({ ...roomExtraForm, label: e.target.value })} className="flex-1 rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
                         <button type="submit" className="px-3 py-1.5 rounded-lg bg-amber-400 text-black font-bold">Ekle</button>
                       </form>
                     </div>
@@ -4966,7 +4973,7 @@ export default function YonetimApp() {
                     </div>
                     <div className="grid sm:grid-cols-2 gap-3">
                       {(activeRes.reservation_guests || []).map((g) => (
-                        <div key={g.id} className="rounded-2xl bg-black/50 border border-white/10 p-3 space-y-2.5">
+                        <div key={g.id} className="rounded-2xl bg-white/[0.07] border border-white/10 p-3 space-y-2.5">
                           {editingGuestId === g.id ? (
                             <form
                               onSubmit={async (e) => {
@@ -5061,7 +5068,7 @@ export default function YonetimApp() {
                                       <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded bg-black/75 text-[10px] text-emerald-300 font-semibold pointer-events-none">
                                         {gImgs.doc ? '🔍 Büyüt' : '🪪 Portre (KVKK)'}
                                       </span>
-                                      <label className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded bg-black/80 hover:bg-emerald-500 hover:text-black text-[10px] text-amber-300 font-bold cursor-pointer flex items-center gap-1 transition">
+                                      <label className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded bg-[#0b1326]/70 hover:bg-emerald-500 hover:text-black text-[10px] text-amber-300 font-bold cursor-pointer flex items-center gap-1 transition">
                                         <Camera className="w-3 h-3" /> Yeniden Tara
                                         <input
                                           type="file"
@@ -5099,7 +5106,7 @@ export default function YonetimApp() {
                                 }
                                 return null;
                               })() || (
-                                <div className="rounded-xl bg-gradient-to-br from-[#192822] to-[#0d1512] border border-amber-400/25 p-2.5 flex items-center justify-between gap-2">
+                                <div className="rounded-xl bg-gradient-to-br from-[#203869] to-[#152547] border border-amber-400/25 p-2.5 flex items-center justify-between gap-2">
                                   <div className="min-w-0">
                                     <div className="text-[9px] uppercase tracking-widest text-amber-300 font-bold">MODA SUITES KBS KİMLİK</div>
                                     <div className="font-bold text-white truncate">{g.full_name}</div>
@@ -5226,7 +5233,7 @@ export default function YonetimApp() {
                         setStatusMsg('Misafir KBS bilgileriyle odaya eklendi.');
                         loadAll();
                       }}
-                      className="rounded-2xl bg-black/35 border border-emerald-400/20 p-3 space-y-2"
+                      className="rounded-2xl bg-white/[0.06] border border-emerald-400/20 p-3 space-y-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-bold text-emerald-300">+ Yeni Misafir / KBS Kişi Box Ekle</span>
@@ -5260,16 +5267,16 @@ export default function YonetimApp() {
                         </label>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-                        <input required placeholder="Adı" value={extraGuest.first_name} onChange={(e) => setExtraGuest({ ...extraGuest, first_name: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                        <input required placeholder="Soyadı" value={extraGuest.last_name} onChange={(e) => setExtraGuest({ ...extraGuest, last_name: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input required placeholder="Adı" value={extraGuest.first_name} onChange={(e) => setExtraGuest({ ...extraGuest, first_name: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input required placeholder="Soyadı" value={extraGuest.last_name} onChange={(e) => setExtraGuest({ ...extraGuest, last_name: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
                         <select value={extraGuest.id_type} onChange={(e) => setExtraGuest({ ...extraGuest, id_type: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
                           <option value="TC_KIMLIK">T.C. Kimlik</option><option value="PASAPORT">Pasaport / ID</option><option value="EHLIYET">Ehliyet</option>
                         </select>
-                        <input required placeholder="T.C. / Pasaport / ID No" value={extraGuest.id_number} onChange={(e) => setExtraGuest({ ...extraGuest, id_number: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white font-mono" />
-                        <input type="date" value={extraGuest.birth_date || ''} onChange={(e) => setExtraGuest({ ...extraGuest, birth_date: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                        <input placeholder="Uyruk (TÜRKİYE...)" value={extraGuest.nationality} onChange={(e) => setExtraGuest({ ...extraGuest, nationality: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                        <input placeholder="Telefon" value={extraGuest.phone} onChange={(e) => setExtraGuest({ ...extraGuest, phone: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                        <input placeholder="Araç Plaka (Ops.)" value={extraGuest.vehicle_plate} onChange={(e) => setExtraGuest({ ...extraGuest, vehicle_plate: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input required placeholder="T.C. / Pasaport / ID No" value={extraGuest.id_number} onChange={(e) => setExtraGuest({ ...extraGuest, id_number: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white font-mono" />
+                        <input type="date" value={extraGuest.birth_date || ''} onChange={(e) => setExtraGuest({ ...extraGuest, birth_date: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input placeholder="Uyruk (TÜRKİYE...)" value={extraGuest.nationality} onChange={(e) => setExtraGuest({ ...extraGuest, nationality: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input placeholder="Telefon" value={extraGuest.phone} onChange={(e) => setExtraGuest({ ...extraGuest, phone: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input placeholder="Araç Plaka (Ops.)" value={extraGuest.vehicle_plate} onChange={(e) => setExtraGuest({ ...extraGuest, vehicle_plate: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
                         <select value={extraGuest.gender} onChange={(e) => setExtraGuest({ ...extraGuest, gender: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
                           <option value="kadin">Kadın / Kız</option><option value="erkek">Erkek</option><option value="belirtilmedi">Diğer</option>
                         </select>
@@ -5279,7 +5286,7 @@ export default function YonetimApp() {
                   </div>
 
                   {/* Akıllı Oda Taşıma & Kişi Transferi (Toplu veya Kişi Seçerek + Çakışma Uyarılı) */}
-                  <div className="rounded-2xl bg-black/40 border border-white/10 p-3.5 space-y-2.5">
+                  <div className="rounded-2xl bg-white/[0.06] border border-white/10 p-3.5 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-bold text-amber-300">🔄 Akıllı Oda Taşıma &amp; Kişi Transferi</span>
                       {Number(activeRes.remaining_balance || 0) > 0 && (
@@ -5462,7 +5469,7 @@ export default function YonetimApp() {
                       await handleCreateReservation(e);
                       setSelectedRoomModal(null);
                     }}
-                    className="rounded-2xl bg-black/40 border border-white/10 p-4 space-y-2.5"
+                    className="rounded-2xl bg-white/[0.06] border border-white/10 p-4 space-y-2.5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="font-bold text-amber-300">⚡ Oda {rm?.room_number} İçin Hızlı Satış / Aylık &amp; Günlük Rezervasyon</div>
@@ -5499,19 +5506,19 @@ export default function YonetimApp() {
                     <div className="grid grid-cols-2 gap-2.5 text-[11px]">
                       <label className="space-y-1">
                         <span className="text-gray-400">📥 Giriş Tarihi</span>
-                        <input type="date" value={newRes.check_in} onChange={(e) => setNewRes({ ...newRes, check_in: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input type="date" value={newRes.check_in} onChange={(e) => setNewRes({ ...newRes, check_in: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
                       </label>
                       <label className="space-y-1">
                         <span className="text-gray-400">📤 Çıkış Tarihi</span>
-                        <input type="date" value={newRes.check_out} onChange={(e) => setNewRes({ ...newRes, check_out: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input type="date" value={newRes.check_out} onChange={(e) => setNewRes({ ...newRes, check_out: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
                       </label>
                       <label className="space-y-1">
                         <span className="text-gray-400">👤 Misafir Ad Soyad (Zorunlu)</span>
-                        <input required placeholder="Ad Soyad" value={newRes.guest_name} onChange={(e) => setNewRes({ ...newRes, guest_name: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input required placeholder="Ad Soyad" value={newRes.guest_name} onChange={(e) => setNewRes({ ...newRes, guest_name: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
                       </label>
                       <label className="space-y-1">
                         <span className="text-gray-400">📞 Telefon (İsteğe Bağlı)</span>
-                        <input placeholder="+90 5XX..." value={newRes.phone} onChange={(e) => setNewRes({ ...newRes, phone: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input placeholder="+90 5XX..." value={newRes.phone} onChange={(e) => setNewRes({ ...newRes, phone: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
                       </label>
                       <label className="space-y-1">
                         <span className="text-gray-400">🌐 Satış Kanalı</span>
@@ -5527,20 +5534,20 @@ export default function YonetimApp() {
                       </label>
                       <label className="space-y-1">
                         <span className="text-amber-300 font-semibold">💰 Toplam Konaklama Tutarı (₺)</span>
-                        <input type="number" placeholder="Örn: 4000" value={newRes.guest_paid_total} onChange={(e) => setNewRes({ ...newRes, guest_paid_total: e.target.value })} className="w-full rounded-lg bg-black/50 border border-amber-400/30 px-2.5 py-1.5 text-white font-bold" />
+                        <input type="number" placeholder="Örn: 4000" value={newRes.guest_paid_total} onChange={(e) => setNewRes({ ...newRes, guest_paid_total: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-amber-400/30 px-2.5 py-1.5 text-white font-bold" />
                       </label>
                       <label className="space-y-1">
                         <span className="text-emerald-300 font-semibold">💵 Alınan Peşinat (₺)</span>
-                        <input type="number" placeholder="Örn: 1000" value={newRes.paid_amount} onChange={(e) => setNewRes({ ...newRes, paid_amount: e.target.value })} className="w-full rounded-lg bg-black/50 border border-emerald-400/30 px-2.5 py-1.5 text-white font-bold" />
+                        <input type="number" placeholder="Örn: 1000" value={newRes.paid_amount} onChange={(e) => setNewRes({ ...newRes, paid_amount: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-emerald-400/30 px-2.5 py-1.5 text-white font-bold" />
                       </label>
                       <label className="space-y-1">
                         <span className="text-sky-300 font-semibold">📅 Ödeme Tarihi</span>
-                        <input type="date" value={newRes.payment_date || todayStr} onChange={(e) => setNewRes({ ...newRes, payment_date: e.target.value })} className="w-full rounded-lg bg-black/50 border border-sky-400/30 px-2.5 py-1.5 text-white" />
+                        <input type="date" value={newRes.payment_date || todayStr} onChange={(e) => setNewRes({ ...newRes, payment_date: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-sky-400/30 px-2.5 py-1.5 text-white" />
                       </label>
                     </div>
                     <label className="block space-y-1 text-[11px]">
                       <span className="text-gray-400">👥 Odadaki Diğer Kişiler (varsa virgülle ayırın)</span>
-                      <input placeholder="Örn: Ahmet Yılmaz, Ayşe Yılmaz" value={newRes.other_guests} onChange={(e) => setNewRes({ ...newRes, other_guests: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                      <input placeholder="Örn: Ahmet Yılmaz, Ayşe Yılmaz" value={newRes.other_guests} onChange={(e) => setNewRes({ ...newRes, other_guests: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
                     </label>
                     {(() => {
                       const conflict = getDateConflict(rm?.id, newRes.check_in, newRes.check_out);
@@ -5609,7 +5616,7 @@ export default function YonetimApp() {
                     <div className="font-bold text-gray-300 text-xs flex items-center justify-between">
                       <span>📜 Oda {rm?.room_number} Konaklama Geçmişi (Son {roomHistory.length} Kayıt)</span>
                     </div>
-                    <div className="max-h-44 overflow-y-auto rounded-xl border border-white/10 bg-black/30 divide-y divide-white/5 text-[11px]">
+                    <div className="max-h-44 overflow-y-auto rounded-xl border border-white/10 bg-white/[0.05] divide-y divide-white/5 text-[11px]">
                       {roomHistory.map((hr) => (
                         <div key={`hr-${hr.id}`} className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
                           <div className="min-w-0">
@@ -5654,8 +5661,8 @@ export default function YonetimApp() {
           remaining: `Kalan Tahsilat Detayı (${remainingRows.length} Rezervasyon)`,
         };
         return (
-          <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
-            <div className="max-w-5xl w-full rounded-3xl bg-gradient-to-br from-[#14201b] to-[#0b120f] border border-amber-400/35 p-3.5 sm:p-6 space-y-4 text-xs max-h-[90vh] overflow-y-auto overflow-x-hidden break-words shadow-2xl">
+          <div className="fixed inset-0 z-50 bg-[#0b1326]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+            <div className="max-w-5xl w-full rounded-3xl bg-gradient-to-br from-[#1b305c] to-[#142344] border border-amber-400/35 p-3.5 sm:p-6 space-y-4 text-xs max-h-[90vh] overflow-y-auto overflow-x-hidden break-words shadow-2xl">
               <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
                 <div className="min-w-0 flex-1">
                   <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">CANLI ÖZET TABLOSU</span>
@@ -5698,7 +5705,7 @@ export default function YonetimApp() {
                 return list.length === 0 ? (
                   <div className="rounded-xl bg-emerald-500/15 p-4 text-emerald-200">Bu kategoride bekleyen oda bulunmuyor — tüm odalar hazır!</div>
                 ) : (
-                  <div className="overflow-x-auto rounded-2xl border border-white/10 bg-black/35">
+                  <div className="overflow-x-auto rounded-2xl border border-white/10 bg-white/[0.06]">
                     <table className="w-full text-left text-xs border-collapse">
                       <thead className="bg-white/[0.04] text-gray-300 border-b border-white/10">
                         <tr>
@@ -5758,7 +5765,7 @@ export default function YonetimApp() {
                 <div className={activeKpiModal === 'movement' ? 'grid lg:grid-cols-2 gap-4' : 'space-y-3'}>
                   {/* SOLDA: BUGÜN ÇIKIŞ YAPACAKLAR */}
                   {(activeKpiModal === 'checkout' || activeKpiModal === 'movement') && (
-                    <div className="rounded-2xl border border-sky-400/25 bg-black/35 overflow-hidden">
+                    <div className="rounded-2xl border border-sky-400/25 bg-white/[0.06] overflow-hidden">
                       <div className="px-4 py-2.5 bg-sky-500/10 border-b border-sky-400/20 font-bold text-sky-300 flex justify-between">
                         <span>🚪 Bugün Çıkış Yapacaklar</span>
                         <span>{todayOutRows.length} Oda</span>
@@ -5808,7 +5815,7 @@ export default function YonetimApp() {
 
                   {/* SAĞDA: BUGÜN GİRİŞ YAPACAKLAR */}
                   {(activeKpiModal === 'checkin' || activeKpiModal === 'movement') && (
-                    <div className="rounded-2xl border border-amber-400/25 bg-black/35 overflow-hidden">
+                    <div className="rounded-2xl border border-amber-400/25 bg-white/[0.06] overflow-hidden">
                       <div className="px-4 py-2.5 bg-amber-500/10 border-b border-amber-400/20 font-bold text-amber-300 flex justify-between">
                         <span>🛎️ Bugün Giriş Yapacaklar</span>
                         <span>{todayInRows.length} Oda</span>
@@ -5862,7 +5869,7 @@ export default function YonetimApp() {
 
               {activeKpiModal === 'daily' && (
                 <div className="grid md:grid-cols-2 gap-4">
-                  <div className="rounded-2xl bg-black/40 border border-emerald-400/25 overflow-hidden">
+                  <div className="rounded-2xl bg-white/[0.06] border border-emerald-400/25 overflow-hidden">
                     <div className="px-4 py-2.5 bg-emerald-500/10 border-b border-emerald-400/20 font-bold text-emerald-300">🏨 Otel Günlük Geliri: ₺{dailyHotelIncome.toLocaleString('tr-TR')}</div>
                     {todayLedgerIn.length === 0 ? <div className="p-4 text-gray-400">Bugün kasa girişi yok.</div> : (
                       <table className="w-full text-left text-xs">
@@ -5875,7 +5882,7 @@ export default function YonetimApp() {
                       </table>
                     )}
                   </div>
-                  <div className="rounded-2xl bg-black/40 border border-amber-400/25 overflow-hidden">
+                  <div className="rounded-2xl bg-white/[0.06] border border-amber-400/25 overflow-hidden">
                     <div className="px-4 py-2.5 bg-amber-500/10 border-b border-amber-400/20 font-bold text-amber-300">🌿 Arka Bahçe Günlük Geliri: ₺{dailyGardenIncome.toLocaleString('tr-TR')}</div>
                     {todayOrders.length === 0 ? <div className="p-4 text-gray-400">Bugün bahçe/oda servisi siparişi yok.</div> : (
                       <table className="w-full text-left text-xs">
@@ -5907,9 +5914,9 @@ export default function YonetimApp() {
                       <div className="font-serif text-lg font-bold text-sky-300">${monthlyRevenueUsd.toFixed(2)}</div>
                     </div>
                   </div>
-                  <div className="max-h-[340px] overflow-y-auto rounded-2xl border border-white/10 bg-black/35">
+                  <div className="max-h-[340px] overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.06]">
                     <table className="w-full text-left text-xs">
-                      <thead className="text-gray-400 border-b border-white/10 sticky top-0 bg-[#0d1511]">
+                      <thead className="text-gray-400 border-b border-white/10 sticky top-0 bg-[#152547]">
                         <tr><th className="py-2 px-3">Oda</th><th className="py-2 px-3">Tarih</th><th className="py-2 px-3">Kanal</th><th className="py-2 px-3">Misafir / Kod</th><th className="py-2 px-3 text-right">Tutar</th></tr>
                       </thead>
                       <tbody className="divide-y divide-white/5">
@@ -5941,9 +5948,9 @@ export default function YonetimApp() {
                 remainingRows.length === 0 ? (
                   <div className="rounded-xl bg-emerald-500/15 p-4 text-emerald-200">Tüm aktif rezervasyonların ödemesi tamamlanmış!</div>
                 ) : (
-                  <div className="overflow-x-auto max-h-[380px] overflow-y-auto rounded-2xl border border-white/10 bg-black/35">
+                  <div className="overflow-x-auto max-h-[380px] overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.06]">
                     <table className="w-full text-left text-xs">
-                      <thead className="text-gray-400 border-b border-white/10 sticky top-0 bg-[#0d1511]">
+                      <thead className="text-gray-400 border-b border-white/10 sticky top-0 bg-[#152547]">
                         <tr><th className="py-2.5 px-3">Oda</th><th className="py-2.5 px-3">Tarih</th><th className="py-2.5 px-3">Misafir / Not</th><th className="py-2.5 px-3">Toplam</th><th className="py-2.5 px-3">Alınan</th><th className="py-2.5 px-3">Kalan</th><th className="py-2.5 px-3 text-right">İşlem</th></tr>
                       </thead>
                       <tbody className="divide-y divide-white/5">
@@ -5983,8 +5990,8 @@ export default function YonetimApp() {
 
       {/* YENİ OTEL REZERVASYONU MODALI (DETAYLI KİŞİ BOXLARI + KAMERA KİMLİK TARAMA) */}
       {showNewBookingForm && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
-          <form onSubmit={handleCreateReservation} className="max-w-4xl w-full rounded-3xl bg-gradient-to-br from-[#14201b] to-[#0b120f] border border-amber-400/40 p-5 sm:p-6 space-y-4 text-xs max-h-[92vh] overflow-y-auto shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-[#0b1326]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+          <form onSubmit={handleCreateReservation} className="max-w-4xl w-full rounded-3xl bg-gradient-to-br from-[#1b305c] to-[#142344] border border-amber-400/40 p-5 sm:p-6 space-y-4 text-xs max-h-[92vh] overflow-y-auto shadow-2xl">
             <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
               <div>
                 <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">ÇAKIŞMA KİLİTLİ REZERVASYON &amp; KAMERA KİMLİK OKUMA</span>
@@ -6022,7 +6029,7 @@ export default function YonetimApp() {
                     const nights = Math.max(1, Math.round((new Date(newRes.check_out) - new Date(ci)) / 86400000) || 1);
                     setNewRes({ ...newRes, check_in: ci, guest_paid_total: selRoom ? Number(selRoom.weekday_price) * nights : newRes.guest_paid_total });
                   }}
-                  className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white"
+                  className="w-full rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white"
                 />
               </label>
               <label className="space-y-1">
@@ -6036,7 +6043,7 @@ export default function YonetimApp() {
                     const nights = Math.max(1, Math.round((new Date(co) - new Date(newRes.check_in)) / 86400000) || 1);
                     setNewRes({ ...newRes, check_out: co, guest_paid_total: selRoom ? Number(selRoom.weekday_price) * nights : newRes.guest_paid_total });
                   }}
-                  className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white"
+                  className="w-full rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white"
                 />
               </label>
             </div>
@@ -6111,20 +6118,20 @@ export default function YonetimApp() {
               </label>
               <label className="space-y-1">
                 <span className="text-gray-400">Toplam Tutar</span>
-                <input type="number" step="0.01" value={newRes.guest_paid_total} onChange={(e) => setNewRes({ ...newRes, guest_paid_total: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                <input type="number" step="0.01" value={newRes.guest_paid_total} onChange={(e) => setNewRes({ ...newRes, guest_paid_total: e.target.value })} className="w-full rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
               </label>
               <label className="space-y-1">
                 <span className="text-gray-400">Alınan Peşinat</span>
-                <input type="number" step="0.01" value={newRes.paid_amount} onChange={(e) => setNewRes({ ...newRes, paid_amount: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+                <input type="number" step="0.01" value={newRes.paid_amount} onChange={(e) => setNewRes({ ...newRes, paid_amount: e.target.value })} className="w-full rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
               </label>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-[11px]">
-              <label className="space-y-0.5"><span className="text-gray-400">Yetişkin</span><input type="number" min="0" value={newRes.adults} onChange={(e) => setNewRes({ ...newRes, adults: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" /></label>
-              <label className="space-y-0.5"><span className="text-gray-400">Çocuk</span><input type="number" min="0" value={newRes.children} onChange={(e) => setNewRes({ ...newRes, children: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" /></label>
-              <label className="space-y-0.5"><span className="text-gray-400">Bebek</span><input type="number" min="0" value={newRes.infants} onChange={(e) => setNewRes({ ...newRes, infants: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" /></label>
-              <label className="space-y-0.5"><span className="text-gray-400">Erkek</span><input type="number" min="0" value={newRes.male_count} onChange={(e) => setNewRes({ ...newRes, male_count: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" /></label>
-              <label className="space-y-0.5"><span className="text-gray-400">Kadın</span><input type="number" min="0" value={newRes.female_count} onChange={(e) => setNewRes({ ...newRes, female_count: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2 py-1.5 text-white" /></label>
+              <label className="space-y-0.5"><span className="text-gray-400">Yetişkin</span><input type="number" min="0" value={newRes.adults} onChange={(e) => setNewRes({ ...newRes, adults: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-white/15 px-2 py-1.5 text-white" /></label>
+              <label className="space-y-0.5"><span className="text-gray-400">Çocuk</span><input type="number" min="0" value={newRes.children} onChange={(e) => setNewRes({ ...newRes, children: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-white/15 px-2 py-1.5 text-white" /></label>
+              <label className="space-y-0.5"><span className="text-gray-400">Bebek</span><input type="number" min="0" value={newRes.infants} onChange={(e) => setNewRes({ ...newRes, infants: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-white/15 px-2 py-1.5 text-white" /></label>
+              <label className="space-y-0.5"><span className="text-gray-400">Erkek</span><input type="number" min="0" value={newRes.male_count} onChange={(e) => setNewRes({ ...newRes, male_count: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-white/15 px-2 py-1.5 text-white" /></label>
+              <label className="space-y-0.5"><span className="text-gray-400">Kadın</span><input type="number" min="0" value={newRes.female_count} onChange={(e) => setNewRes({ ...newRes, female_count: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-white/15 px-2 py-1.5 text-white" /></label>
               <label className="space-y-0.5">
                 <span className="text-gray-400">Tahsilat Yöntemi</span>
                 <select value={newRes.payment_collector} onChange={(e) => setNewRes({ ...newRes, payment_collector: e.target.value })} className="w-full rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
@@ -6225,20 +6232,20 @@ export default function YonetimApp() {
               </div>
             </div>
 
-            <input placeholder="Özel Not (örn: 13:00 erken giriş, kredi kartı ödeme)" value={newRes.notes} onChange={(e) => setNewRes({ ...newRes, notes: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
+            <input placeholder="Özel Not (örn: 13:00 erken giriş, kredi kartı ödeme)" value={newRes.notes} onChange={(e) => setNewRes({ ...newRes, notes: e.target.value })} className="w-full rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
 
             <div className="grid grid-cols-2 gap-2 text-xs">
               <button
                 type="button"
                 onClick={() => setNewRes({ ...newRes, initial_status: 'confirmed' })}
-                className={`py-2.5 px-3 rounded-xl font-bold border transition ${newRes.initial_status !== 'checked_in' ? 'bg-amber-400/20 border-amber-400 text-amber-200' : 'bg-black/40 border-white/10 text-gray-400'}`}
+                className={`py-2.5 px-3 rounded-xl font-bold border transition ${newRes.initial_status !== 'checked_in' ? 'bg-amber-400/20 border-amber-400 text-amber-200' : 'bg-white/[0.06] border-white/10 text-gray-400'}`}
               >
                 📅 Rezervasyon Oluştur (Onaylı)
               </button>
               <button
                 type="button"
                 onClick={() => setNewRes({ ...newRes, initial_status: 'checked_in' })}
-                className={`py-2.5 px-3 rounded-xl font-bold border transition ${newRes.initial_status === 'checked_in' ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200' : 'bg-black/40 border-white/10 text-gray-400'}`}
+                className={`py-2.5 px-3 rounded-xl font-bold border transition ${newRes.initial_status === 'checked_in' ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200' : 'bg-white/[0.06] border-white/10 text-gray-400'}`}
               >
                 🛎️ Hemen Odaya Giriş Yap (Check-in)
               </button>
@@ -6263,8 +6270,8 @@ export default function YonetimApp() {
 
       {/* AKILLI ONAY & UYARI POPUP MODALI */}
       {confirmAction && (
-        <div className="fixed inset-0 z-[70] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-          <div className={`max-w-md w-full rounded-3xl bg-gradient-to-br from-[#19241f] to-[#0b120f] border p-6 space-y-4 text-xs shadow-2xl ${confirmAction.tone === 'rose' ? 'border-rose-400/50' : 'border-amber-400/45'}`}>
+        <div className="fixed inset-0 z-[70] bg-[#0b1326]/75 backdrop-blur-md flex items-center justify-center p-4">
+          <div className={`max-w-md w-full rounded-3xl bg-gradient-to-br from-[#1f3666] to-[#142344] border p-6 space-y-4 text-xs shadow-2xl ${confirmAction.tone === 'rose' ? 'border-rose-400/50' : 'border-amber-400/45'}`}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <span className={`text-[10px] uppercase tracking-widest font-bold ${confirmAction.tone === 'rose' ? 'text-rose-300' : 'text-amber-300'}`}>İŞLEM ONAYI</span>
@@ -6306,8 +6313,8 @@ export default function YonetimApp() {
 
       {/* KALAN TAHSİLAT DETAY MODALI (TABLO GÖRÜNÜMÜ) */}
       {showRemainingModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="max-w-4xl w-full rounded-3xl bg-gradient-to-br from-[#16201b] to-[#0e1512] border border-rose-400/35 p-6 space-y-4 text-xs max-h-[85vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-[#0b1326]/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="max-w-4xl w-full rounded-3xl bg-gradient-to-br from-[#1d3361] to-[#16274a] border border-rose-400/35 p-6 space-y-4 text-xs max-h-[85vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
               <div className="min-w-0 flex-1">
                 <span className="text-[10px] uppercase tracking-widest text-rose-300 font-bold">ÖDEME BEKLEYEN KAYITLAR</span>
@@ -6318,7 +6325,7 @@ export default function YonetimApp() {
             {remainingRows.length === 0 ? (
               <div className="rounded-xl bg-emerald-500/15 p-4 text-emerald-200">Tüm aktif rezervasyonların ödemesi tamamlanmış!</div>
             ) : (
-              <div className="overflow-x-auto rounded-2xl border border-white/10 bg-black/35">
+              <div className="overflow-x-auto rounded-2xl border border-white/10 bg-white/[0.06]">
                 <table className="w-full text-left text-xs">
                   <thead className="text-gray-400 border-b border-white/10 bg-white/[0.03]">
                     <tr><th className="py-2.5 px-3">Oda</th><th className="py-2.5 px-3">Tarih</th><th className="py-2.5 px-3">Misafir / Not</th><th className="py-2.5 px-3">Toplam</th><th className="py-2.5 px-3">Alınan</th><th className="py-2.5 px-3">Kalan</th><th className="py-2.5 px-3 text-right">İşlem</th></tr>

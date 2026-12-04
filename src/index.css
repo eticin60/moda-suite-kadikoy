@@ -109,3 +109,95 @@
     inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
     0 8px 24px -6px rgba(0, 0, 0, 0.35);
 }
+
+/* === Kadıköy Moda Suite PMS — modasuitehotel.com Bosphorus Navy & Liquid Glass System === */
+.pms-shell {
+  background-color: #101c36;
+  background-image:
+    radial-gradient(ellipse 85% 55% at 50% -10%, rgba(56, 189, 248, 0.14), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 88% 15%, rgba(251, 191, 36, 0.12), transparent 55%),
+    radial-gradient(ellipse 65% 50% at 15% 85%, rgba(16, 185, 129, 0.13), transparent 55%),
+    linear-gradient(180deg, #132242 0%, #0f1b35 55%, #0c1427 100%);
+  color: #f5f5f4;
+}
+
+.pms-topbar {
+  background: rgba(15, 26, 51, 0.85);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border-bottom: 1px solid rgba(251, 191, 36, 0.22);
+}
+
+.pms-header {
+  background: linear-gradient(180deg, rgba(22, 37, 71, 0.88) 0%, rgba(15, 26, 51, 0.84) 100%);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 12px 32px -8px rgba(4, 9, 20, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.pms-panel {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.085) 0%, rgba(20, 34, 66, 0.72) 100%);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 14px 36px -10px rgba(6, 12, 26, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.pms-kpi {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.09) 0%, rgba(22, 38, 72, 0.72) 100%);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 8px 24px -8px rgba(6, 12, 26, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.pms-kpi:hover {
+  transform: translateY(-1px);
+  border-color: rgba(251, 191, 36, 0.38);
+  box-shadow:
+    0 14px 30px -10px rgba(6, 12, 26, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.pms-nav-pill {
+  transition: all 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  cursor: pointer;
+}
+
+.pms-nav-pill:active {
+  transform: scale(0.97);
+}
+
+.pms-nav-pill:focus-visible {
+  outline: 2px solid rgba(251, 191, 36, 0.7);
+  outline-offset: 2px;
+}
+
+.pms-modal {
+  background: linear-gradient(165deg, rgba(24, 41, 78, 0.94) 0%, rgba(14, 24, 48, 0.96) 100%);
+  backdrop-filter: blur(26px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    0 24px 64px rgba(4, 9, 20, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pms-kpi,
+  .pms-nav-pill {
+    transition: none !important;
+  }
+  .pms-kpi:hover,
+  .pms-nav-pill:active {
+    transform: none !important;
+  }
+}
