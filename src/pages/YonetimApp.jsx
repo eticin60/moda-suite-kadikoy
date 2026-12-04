@@ -472,6 +472,20 @@ export default function YonetimApp() {
     const todayLocal = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
     const roomNum = resRow.rooms?.room_number || resRow.room_id;
 
+    // Giriş esnasında oda temizlik/bakım uyarısı
+    const targetRm = rooms.find((x) => x.id === resRow.room_id);
+    if (nextStatus === 'checked_in' && !forceUnpaidCheckout && targetRm && targetRm.housekeeping_status !== 'clean') {
+      setConfirmAction({
+        title: `🧹 Temizlik Uyarısı — Oda ${roomNum}`,
+        message: `Oda ${roomNum} şu an "${targetRm.housekeeping_status === 'dirty' ? 'TEMİZLİK BEKLİYOR (KİRLİ)' : 'BAKIMDA'}" görünüyor!`,
+        details: `Temizlik henüz tamamlanmadı. Yine de misafiri odaya almak istiyor musunuz?`,
+        confirmLabel: '🧹 Yine de Giriş Ver',
+        tone: 'amber',
+        onConfirm: () => updateReservationStatus(resRow, 'checked_in', true),
+      });
+      return;
+    }
+
     // Çıkış esnasında ödenmemiş bakiye kontrolü
     if (nextStatus === 'checked_out' && !forceUnpaidCheckout && Number(resRow.remaining_balance || 0) > 0) {
       const sym = currencySymbol(resRow.currency);
@@ -1174,11 +1188,17 @@ export default function YonetimApp() {
                         {todayCheckins.map((r) => {
                           const inT = r.check_in_time || '13:00';
                           const isArrivingNow = nowHHMM >= inT;
+                          const rmHk = rooms.find((x) => x.id === r.room_id)?.housekeeping_status;
                           return (
-                            <div key={`ci-${r.id}`} className={`rounded-2xl p-3 border flex items-center justify-between gap-2 ${isArrivingNow ? 'bg-emerald-950/40 border-emerald-400/45' : 'bg-black/40 border-sky-400/25'}`}>
+                            <div key={`ci-${r.id}`} className={`rounded-2xl p-3 border flex items-center justify-between gap-2 ${rmHk && rmHk !== 'clean' ? 'bg-purple-950/40 border-purple-400/50' : isArrivingNow ? 'bg-emerald-950/40 border-emerald-400/45' : 'bg-black/40 border-sky-400/25'}`}>
                               <div className="space-y-0.5 min-w-0">
-                                <div className={`font-bold ${isArrivingNow ? 'text-emerald-300' : 'text-sky-200'}`}>
-                                  {isArrivingNow ? `🔔 Giriş Saati Geldi (${inT})!` : `⏳ ${inT} Giriş Bekliyor`} — Oda {r.rooms?.room_number || r.room_id}
+                                <div className={`font-bold flex flex-wrap items-center gap-1.5 ${isArrivingNow ? 'text-emerald-300' : 'text-sky-200'}`}>
+                                  <span>{isArrivingNow ? `🔔 Giriş Saati Geldi (${inT})!` : `⏳ ${inT} Giriş Bekliyor`} — Oda {r.rooms?.room_number || r.room_id}</span>
+                                  {rmHk && rmHk !== 'clean' && (
+                                    <span className="px-1.5 py-0.5 rounded bg-purple-500/30 border border-purple-400/50 text-purple-200 text-[10px] animate-pulse">
+                                      {rmHk === 'dirty' ? '🧹 Temizlik Bitmedi!' : '🔧 Bakımda!'}
+                                    </span>
+                                  )}
                                 </div>
                                 <div className="text-white truncate">{fmtG(r)} • 👥 {r.guest_count || 1} kişi • {getChannelLabel(r.channel)}</div>
                               </div>
@@ -4633,13 +4653,25 @@ export default function YonetimApp() {
             </div>
 
             {(() => {
+              const selRmHk = rooms.find((x) => x.id === Number(newRes.room_id));
               const topConflict = getDateConflict(newRes.room_id, newRes.check_in, newRes.check_out);
-              if (!topConflict) return null;
               return (
-                <div className="rounded-xl bg-rose-500/20 border border-rose-400/50 p-3 text-xs text-rose-200 font-bold flex items-center gap-2">
-                  <span>⚠️</span>
-                  <span>{topConflict.reason}</span>
-                </div>
+                <>
+                  {selRmHk && selRmHk.housekeeping_status !== 'clean' && (
+                    <div className="rounded-xl bg-purple-500/20 border border-purple-400/50 p-3 text-xs text-purple-200 font-bold flex items-center gap-2">
+                      <span>{selRmHk.housekeeping_status === 'dirty' ? '🧹' : '🔧'}</span>
+                      <span>
+                        DİKKAT: {selRmHk.name || `Oda ${selRmHk.room_number}`} şu an {selRmHk.housekeeping_status === 'dirty' ? 'TEMİZLİKTE (temizlik henüz bitmedi)' : 'BAKIMDA'}!
+                      </span>
+                    </div>
+                  )}
+                  {topConflict && (
+                    <div className="rounded-xl bg-rose-500/20 border border-rose-400/50 p-3 text-xs text-rose-200 font-bold flex items-center gap-2">
+                      <span>⚠️</span>
+                      <span>{topConflict.reason}</span>
+                    </div>
+                  )}
+                </>
               );
             })()}
 
