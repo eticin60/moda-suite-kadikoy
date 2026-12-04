@@ -1221,31 +1221,54 @@ export default function YonetimApp() {
                   {flaggedNotes.map((r) => {
                     const alts = suggestRoomsFor(r);
                     const dateFree = alts.length === 0 ? dateFreeRoomsFor(r) : [];
+                    const targetRoomNum = (r.notes || '').match(/Oda\s*(\d+)/i)?.[1];
+                    const partner = activePool.find((o) =>
+                      o.id !== r.id &&
+                      ((targetRoomNum && String(o.rooms?.room_number || o.room_id) === String(targetRoomNum) && o.check_in <= r.check_out && o.check_out >= r.check_in) ||
+                       (o.room_id === r.room_id && (r.notes || '').toLowerCase().includes((fmtGuest(o).split(' ')[0] || '___').toLowerCase())))
+                    );
+                    const overlapStart = partner ? (r.check_in > partner.check_in ? r.check_in : partner.check_in) : r.check_in;
+                    const overlapEnd = partner ? (r.check_out < partner.check_out ? r.check_out : partner.check_out) : r.check_out;
+                    const shownOverlap = overlapStart < overlapEnd ? `${overlapStart} → ${overlapEnd}` : `${r.check_in} → ${r.check_out}`;
                     return (
-                      <div key={`fn-${r.id}`} className="rounded-2xl bg-black/45 border border-amber-400/35 p-3 text-xs space-y-2">
+                      <div key={`fn-${r.id}`} className="rounded-2xl bg-black/50 border border-amber-400/40 p-3.5 text-xs space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="space-y-0.5">
-                            <div className="font-bold text-amber-300 flex flex-wrap items-center gap-1.5">
-                              <span>🟡 Oda {r.rooms?.room_number || r.room_id} — {fmtGuest(r)}</span>
-                              <span className="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-200 text-[10px]">{fmtChannel(r.channel)}</span>
-                              <span>• 👥 {r.guest_count || r.reservation_guests?.length || 1} Kişi • 📥 {r.check_in} {r.check_in_time || '13:00'} → 📤 {r.check_out} {r.check_out_time || '11:00'}</span>
-                            </div>
-                            <div className="text-gray-300">{r.notes}</div>
+                          <div className="font-bold text-rose-300 flex flex-wrap items-center gap-2">
+                            <span>⚠️ Çakışan Tarih: <span className="text-white underline">{shownOverlap}</span></span>
+                            <span className="text-[11px] font-normal text-amber-200">(İlgili Oda: Oda {targetRoomNum || r.rooms?.room_number || r.room_id})</span>
                           </div>
                           <div className="flex items-center gap-1.5">
-                            <button type="button" onClick={() => { setFocusedResId(r.id); setSelectedRoomModal(r.room_id); }} className="px-2.5 py-1.5 rounded-xl bg-amber-400 text-black font-bold">
+                            <button type="button" onClick={() => { setFocusedResId(r.id); setSelectedRoomModal(r.room_id); }} className="px-2.5 py-1 rounded-xl bg-amber-400 text-black font-bold">
                               Odayı İncele
                             </button>
-                            <button type="button" onClick={() => dismissConflictNote(r)} className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-emerald-500/25 text-emerald-200 font-semibold">
+                            <button type="button" onClick={() => dismissConflictNote(r)} className="px-2.5 py-1 rounded-xl bg-white/10 hover:bg-emerald-500/25 text-emerald-200 font-semibold">
                               ✅ Onayla
                             </button>
                           </div>
                         </div>
+
+                        <div className="grid md:grid-cols-2 gap-2">
+                          {partner && (
+                            <div className="rounded-xl bg-rose-950/35 border border-rose-400/30 p-2.5 space-y-0.5">
+                              <div className="text-[10px] uppercase tracking-wider text-rose-300 font-bold">1. Mevcut Odadaki Misafir (Oda {partner.rooms?.room_number || partner.room_id})</div>
+                              <div className="font-bold text-white">{fmtGuest(partner)} • <span className="text-amber-300">{fmtChannel(partner.channel)}</span></div>
+                              <div className="text-gray-300">👥 {partner.guest_count || partner.reservation_guests?.length || 1} Kişi • 📥 {partner.check_in} {partner.check_in_time || '13:00'} → 📤 {partner.check_out} {partner.check_out_time || '11:00'}</div>
+                            </div>
+                          )}
+                          <div className="rounded-xl bg-amber-950/30 border border-amber-400/35 p-2.5 space-y-0.5">
+                            <div className="text-[10px] uppercase tracking-wider text-amber-300 font-bold">{partner ? '2. Çakışan / Taşınabilir Misafir' : 'Uyarı Kaydı'} (Şu an: Oda {r.rooms?.room_number || r.room_id})</div>
+                            <div className="font-bold text-white">{fmtGuest(r)} • <span className="text-sky-300">{fmtChannel(r.channel)}</span></div>
+                            <div className="text-gray-300">👥 {r.guest_count || r.reservation_guests?.length || 1} Kişi • 📥 {r.check_in} {r.check_in_time || '13:00'} → 📤 {r.check_out} {r.check_out_time || '11:00'}</div>
+                          </div>
+                        </div>
+
+                        <div className="text-[11px] text-gray-300 bg-white/[0.03] rounded-lg px-2.5 py-1.5">📝 {r.notes}</div>
+
                         <div className="pt-1.5 border-t border-white/10 flex flex-wrap items-center gap-1.5">
-                          <span className="text-emerald-300 font-semibold">💡 Uygun Alternatif Odalar ({r.guest_count || 1}+ Kişilik):</span>
+                          <span className="text-emerald-300 font-semibold">💡 {r.check_in} → {r.check_out} Tarihleri İçin Müsait Odalar ({r.guest_count || 1}+ Kişilik):</span>
                           {alts.length === 0 ? (
                             <>
-                              <span className="text-amber-300">Kapasitesi tam uyan yok — Tarihleri boş olan odalar:</span>
+                              <span className="text-amber-300">Kapasitesi tam uyan yok — Aynı tarihlerde boş diğer odalar:</span>
                               {dateFree.length === 0 ? (
                                 <span className="text-rose-300">Bu tarihlerde tüm odalar dolu.</span>
                               ) : (
