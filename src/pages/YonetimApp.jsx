@@ -7934,15 +7934,24 @@ export default function YonetimApp() {
                                       confirmLabel: 'Evet, Borcu Sıfırla',
                                       tone: 'amber',
                                       onConfirm: async () => {
-                                        const nextTotal = Number(r.paid_amount || 0);
+                                        const isOtaCh = !isHotelCollectedChannel(r.channel);
+                                        const nextTotal = isOtaCh ? Number(r.guest_paid_total || 0) : Number(r.paid_amount || 0);
+                                        const nextPaid = Number(r.paid_amount || 0);
                                         const pRes = await portalExec('update_res_details', {
                                           reservation_id: r.id,
                                           guest_paid_total: nextTotal,
-                                          paid_amount: nextTotal,
+                                          paid_amount: nextPaid,
+                                          folio_extras_total: 0,
+                                          late_checkout_fee: 0,
                                         });
                                         if (!pRes) {
-                                          await supabase.from('reservations').update({ guest_paid_total: nextTotal, payment_status: 'paid' }).eq('id', r.id);
-                                          await recordStaffAction('BORC_SIFIRLA', r.reservation_code, `Kalan ${currencySymbol(r.currency)}${r.remaining_balance} sıfırlandı`);
+                                          await supabase.from('reservations').update({
+                                            guest_paid_total: nextTotal,
+                                            folio_extras_total: 0,
+                                            late_checkout_fee: 0,
+                                            payment_status: isOtaCh ? 'ota_collected' : 'paid',
+                                          }).eq('id', r.id);
+                                          await recordStaffAction('BORC_SIFIRLA', r.reservation_code, `Kalan ${currencySymbol(r.currency)}${r.remaining_balance} + ₺${r.folio_extras_total || 0} ekstra sıfırlandı`);
                                         }
                                         setStatusMsg(`Oda ${r.rooms?.room_number || r.room_id} kalan borcu sıfırlandı.`);
                                         await loadAll();
