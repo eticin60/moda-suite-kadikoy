@@ -513,12 +513,19 @@ export default function YonetimApp() {
       }
     };
     const sortRoomsList = (list) => [...(list || [])].sort((a, b) => Number(a.room_number || a.id) - Number(b.room_number || b.id));
-    if (r1.data && (hasSession || r1.data.length > 0)) setRooms(sortRoomsList(r1.data));
-    if (r2.data && (hasSession || r2.data.length > 0)) setReservations(normalizeResBalances(r2.data));
-    if (r3.data && (hasSession || r3.data.length > 0)) setGuests(r3.data);
-    if (r4.data && (hasSession || r4.data.length > 0)) setOrders(r4.data);
+    // Staff portallarında (!hasSession) anon RLS Oda 1'i (is_public=false) gizlediği için
+    // portal_get_workspace_data gelene kadar rooms/reservations/hkLogs üzerine yazma!
+    if (hasSession) {
+      if (r1.data) setRooms(sortRoomsList(r1.data));
+      if (r2.data) setReservations(normalizeResBalances(r2.data));
+      if (r3.data) setGuests(r3.data);
+      if (r4.data) setOrders(r4.data);
+      if (r6.data) setLedger(r6.data);
+      if (r14?.data) setMenuItems(r14.data);
+      if (r15?.data) processHkLogs(r15.data, r1?.data?.length ? r1.data : rooms);
+      if (r16?.data) setHistoryReservations(normalizeResBalances(r16.data));
+    }
     if (r5.data && (hasSession || r5.data.length > 0)) setInventory(r5.data);
-    if (r6.data && (hasSession || r6.data.length > 0)) setLedger(r6.data);
     if (r7.data && (hasSession || r7.data.length > 0)) setSocialQueue(r7.data);
     if (r8.data && (hasSession || r8.data.length > 0)) setCameras(r8.data);
     if (r9.data && (hasSession || r9.data.length > 0)) setIcalFeeds(r9.data);
@@ -534,12 +541,7 @@ export default function YonetimApp() {
       if (dirData) setStaffList(dirData);
     }
     if (r13?.data && (hasSession || r13.data.length > 0)) setStaffLogs(r13.data);
-    if (r14?.data && (hasSession || r14.data.length > 0)) setMenuItems(r14.data);
-    if (r15?.data && (hasSession || r15.data.length > 0)) {
-      processHkLogs(r15.data, r1?.data?.length ? r1.data : rooms);
-    }
-    if (r16?.data && (hasSession || r16.data.length > 0)) setHistoryReservations(normalizeResBalances(r16.data));
-    if (!session && staffSession && activePin && (!r2.data || r2.data.length === 0)) {
+    if (!session && staffSession && activePin) {
       const { data: portalData, error: portalErr } = await supabase.rpc('portal_get_workspace_data', {
         p_staff_code: staffSession.staff_code,
         p_pin_code: activePin,
