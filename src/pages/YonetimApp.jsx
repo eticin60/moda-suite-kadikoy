@@ -1808,7 +1808,7 @@ export default function YonetimApp() {
                             const lbl = stay.status === 'blocked' ? 'Blokaj' : stay.status === 'checked_in' ? 'Dolu' : 'Rezerve';
                             return out ? `Çıkış (${outName} ${out.check_out_time || '11:00'}) → ${lbl} (${gN} ${stay.check_in_time || '13:00'})` : `${lbl} (${gN})`;
                           }
-                          if (out) return `Çıkış: ${outName} (${out.check_out_time || '11:00'} Sonrası BOŞ)`;
+                          if (out) return `Çıkış: ${outName} (${d === todayStr && rm.housekeeping_status !== 'clean' ? (rm.housekeeping_status === 'dirty' ? 'Temizlik Bekliyor' : 'Bakımda') : `${out.check_out_time || '11:00'} Sonrası BOŞ`})`;
                           return d === todayStr && rm.housekeeping_status === 'dirty' ? 'Temizlik' : 'Boş';
                         });
                         return [rm.name || `Oda ${rm.room_number}`, whoToday, ...cells];
@@ -1837,7 +1837,7 @@ export default function YonetimApp() {
                             }
                             return `<td><strong>${lbl}</strong><br/><small>${gN}</small></td>`;
                           }
-                          if (out) return `<td><strong>Çıkış (${out.check_out_time || '11:00'})</strong><br/><small>${outName}</small><br/><small style="color:#059669;font-weight:700;">11:00 Sonrası BOŞ</small></td>`;
+                          if (out) return `<td><strong>Çıkış (${out.check_out_time || '11:00'})</strong><br/><small>${outName}</small><br/>${d === todayStr && rm.housekeeping_status === 'dirty' ? '<small style="color:#7e22ce;font-weight:700;">🧹 Temizlik Bekliyor</small>' : '<small style="color:#059669;font-weight:700;">11:00 Sonrası BOŞ</small>'}</td>`;
                           return `<td style="color:#888">${d === todayStr && rm.housekeeping_status === 'dirty' ? 'Temizlik' : 'Boş'}</td>`;
                         }).join('');
                         return `<tr><td><strong>${rm.name || `Oda ${rm.room_number}`}</strong></td>${tds}</tr>`;
@@ -1977,10 +1977,17 @@ export default function YonetimApp() {
                           } else if (checkoutHit) {
                             const m = getResMini(checkoutHit);
                             const outT = checkoutHit.check_out_time || '11:00';
-                            label = `🚪 ${m.who.split(' ')[0]} Çıkış (${outT})`;
-                            subLine = `🟢 ${outT} Sonrası BOŞ`;
-                            tooltip = `Çıkış: ${m.who} (${checkoutHit.check_out} ${outT}) — ${outT} sonrası oda BOŞ & MÜSAİT`;
-                            pillClass = 'bg-gradient-to-r from-orange-500/25 to-emerald-500/20 border border-orange-400/40 text-orange-200 font-bold';
+                            const isDirtyToday = d === todayStr && rm.housekeeping_status !== 'clean';
+                            label = `🚪 ${m.who} Çıkış (${outT})`;
+                            subLine = isDirtyToday
+                              ? (rm.housekeeping_status === 'dirty' ? '🧹 Temizlik Bekliyor' : '🔧 Bakımda')
+                              : `🟢 ${outT} Sonrası BOŞ`;
+                            tooltip = isDirtyToday
+                              ? `Çıkış: ${m.who} (${fmtDateTR(checkoutHit.check_out)} ${outT}) — Oda şu an ${rm.housekeeping_status === 'dirty' ? 'TEMİZLİKTE' : 'BAKIMDA'}`
+                              : `Çıkış: ${m.who} (${fmtDateTR(checkoutHit.check_out)} ${outT}) — ${outT} sonrası oda BOŞ & MÜSAİT`;
+                            pillClass = isDirtyToday
+                              ? 'bg-purple-500/25 border border-purple-400/45 text-purple-200 font-bold'
+                              : 'bg-gradient-to-r from-orange-500/25 to-emerald-500/20 border border-orange-400/40 text-orange-200 font-bold';
                           } else if (d === todayStr && rm.housekeeping_status === 'dirty') {
                             label = '🧹 Temizlik';
                             subLine = isSingleDay ? 'Temizlik bekliyor — tamamlanınca yeşile döner' : '';
@@ -5266,8 +5273,8 @@ export default function YonetimApp() {
                                 </div>
                               </td>
                               <td className="py-2.5 px-3 whitespace-nowrap">
-                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${rRes ? 'bg-amber-400/20 text-amber-300' : rm.housekeeping_status === 'clean' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-purple-500/20 text-purple-300'}`}>
-                                  {rRes ? 'Dolu' : rm.housekeeping_status === 'clean' ? 'Boş & Temiz' : 'Temizlik'}
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${rRes ? 'bg-amber-400/20 text-amber-300' : rm.housekeeping_status === 'clean' ? 'bg-emerald-500/20 text-emerald-300' : rm.housekeeping_status === 'dirty' ? 'bg-purple-500/20 text-purple-300' : 'bg-amber-500/20 text-amber-300'}`}>
+                                  {rRes ? 'Dolu' : rm.housekeeping_status === 'clean' ? 'Boş & Temiz' : rm.housekeeping_status === 'dirty' ? '🧹 Temizlik' : '🔧 Bakımda'}
                                 </span>
                               </td>
                               <td className="py-2.5 px-3 text-gray-200 min-w-[200px]">{gNames}</td>
