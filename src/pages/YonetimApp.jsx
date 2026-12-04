@@ -82,6 +82,13 @@ export default function YonetimApp() {
   const [newStaff, setNewStaff] = useState({ staff_code: '', full_name: '', role: 'reception', pin_code: '' });
   const [rooms, setRooms] = useState([]);
   const [reservations, setReservations] = useState([]);
+  const [historyReservations, setHistoryReservations] = useState([]);
+  const [histSearch, setHistSearch] = useState('');
+  const [histPeriod, setHistPeriod] = useState('all');
+  const [histRoom, setHistRoom] = useState('all');
+  const [histChannel, setHistChannel] = useState('all');
+  const [histExpandedId, setHistExpandedId] = useState(null);
+  const [selectedPortfolioGuest, setSelectedPortfolioGuest] = useState(null);
   const [guests, setGuests] = useState([]);
   const [orders, setOrders] = useState([]);
   const [inventory, setInventory] = useState([]);
@@ -106,6 +113,7 @@ export default function YonetimApp() {
     currency: 'TRY',
     platform_commission: 0,
     paid_amount: 0,
+    payment_date: new Date().toISOString().slice(0, 10),
     payment_collector: 'hotel_cash',
     initial_status: 'confirmed',
     notes: '',
@@ -174,6 +182,16 @@ export default function YonetimApp() {
   const [qcForm, setQcForm] = useState({ room_id: 1, linen: true, bathroom: true, minibar: true, electronics: true, note: '' });
 
   const currencySymbol = (c) => (c === 'EUR' ? '€' : c === 'USD' ? '$' : '₺');
+  const fmtDateTR = (iso) => {
+    if (!iso || typeof iso !== 'string') return '—';
+    const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}.${m[2]}.${m[1]}` : iso;
+  };
+  const fmtShortDateTR = (iso) => {
+    if (!iso || typeof iso !== 'string') return '—';
+    const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}.${m[2]}` : iso;
+  };
   const parseLedgerCurrency = (l) => {
     if (l?.currency === 'EUR' || l?.currency === 'USD' || l?.currency === 'TRY') return l.currency;
     const txt = `${l?.payment_method || ''} ${l?.description || ''}`.toUpperCase();
@@ -260,7 +278,7 @@ export default function YonetimApp() {
         ? supabase.from('folio_orders').select('*, folio_order_items(*)').gte('created_at', '2026-12-01T00:00:00Z').order('created_at', { ascending: false }).limit(60)
         : supabase.from('folio_orders').select('*, folio_order_items(*)').order('created_at', { ascending: false }).limit(40);
 
-    const [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15] = await Promise.all([
+    const [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15, r16] = await Promise.all([
       supabase.from('rooms').select('*').order('id'),
       resQuery,
       supabase.from('reservation_guests').select('*, reservations(reservation_code, check_in, check_out, room_id, rooms(room_number))').order('created_at', { ascending: false }).limit(500),
@@ -276,6 +294,7 @@ export default function YonetimApp() {
       supabase.from('staff_action_logs').select('*').order('created_at', { ascending: false }).limit(60),
       supabase.from('cafe_menu_items').select('*').order('category'),
       supabase.from('housekeeping_logs').select('*').order('created_at', { ascending: false }).limit(25),
+      supabase.from('reservations').select('*, rooms(room_number, name), reservation_guests(*)').neq('status', 'blocked').order('check_in', { ascending: false }).limit(600),
     ]);
     if (r1.data) setRooms(r1.data);
     if (r2.data) setReservations(r2.data);
@@ -292,6 +311,7 @@ export default function YonetimApp() {
     if (r13?.data) setStaffLogs(r13.data);
     if (r14?.data) setMenuItems(r14.data);
     if (r15?.data) setHkLogs(r15.data);
+    if (r16?.data) setHistoryReservations(r16.data);
     } finally {
       isFetchingRef.current = false;
       if (pendingReloadRef.current) {
@@ -382,6 +402,7 @@ export default function YonetimApp() {
           infants: Number(newRes.infants || 0),
           male: Number(newRes.male_count || 0),
           female: Number(newRes.female_count || 0),
+          payment_date: paid > 0 ? (newRes.payment_date || todayStr) : null,
         },
         status: newRes.initial_status || 'confirmed',
         notes: fullNotes,
@@ -436,7 +457,7 @@ export default function YonetimApp() {
     if (data && paid > 0) {
       const mBase = newRes.payment_collector === 'hotel_pos' ? 'POS' : newRes.payment_collector === 'hotel_iban' ? 'Havale/IBAN' : newRes.payment_collector === 'airbnb_payout' ? 'Airbnb' : newRes.payment_collector === 'expedia_payout' ? 'Expedia' : 'Nakit';
       await supabase.from('finance_ledger').insert({
-        entry_date: new Date().toISOString().slice(0, 10),
+        entry_date: newRes.payment_date || new Date().toISOString().slice(0, 10),
         entry_type: 'gelir',
         category: 'konaklama',
         payment_method: `${mBase} [${newRes.currency || 'TRY'}]`,
@@ -513,16 +534,7 @@ export default function YonetimApp() {
     if (nextStatus === 'checked_out' && resRow.room_id) {
       await supabase.from('rooms').update({ housekeeping_status: 'dirty' }).eq('id', resRow.room_id);
     }
-    // KVKK: Çıkışta tam kimlik belgesi görselini (doc) sil, mini kartlık portresini (face) ve misafir kaydını koru
-    if (nextStatus === 'checked_out') {
-      const outGuests = resRow.reservation_guests || guests.filter((g) => g.reservation_id === resRow.id);
-      for (const g of outGuests) {
-        if (!g.id_document_path) continue;
-        const { face } = parseGuestImages(g.id_document_path);
-        const keptFaceOnly = face ? JSON.stringify({ face, doc: '' }) : null;
-        await supabase.from('reservation_guests').update({ id_document_path: keptFaceOnly }).eq('id', g.id);
-      }
-    }
+    // Çıkış sonrası tüm misafir verileri, portreler ve kimlik kayıtları otel portföyü için eksiksiz korunur.
     await recordStaffAction('REZERVASYON_DURUM', resRow.reservation_code, `Yeni durum: ${nextStatus}${patch.check_out ? ` (Erken çıkış: ${patch.check_out})` : ''}`);
     setStatusMsg(`Oda ${roomNum} (${resRow.reservation_code}) durumu: ${nextStatus}`);
     await loadAll();
@@ -788,17 +800,35 @@ export default function YonetimApp() {
     booking: 'Booking',
   }[(ch || 'direct').toLowerCase()] || ch || 'Otel Müşterisi');
   const getRoomLogo = (num) => ({
-    1: { icon: '🔑', tag: '01' },
-    2: { icon: '🛁', tag: '02' },
-    3: { icon: '🚋', tag: '03' },
-    4: { icon: '🌅', tag: '04' },
-    5: { icon: '🌊', tag: '05' },
-    6: { icon: '🏡', tag: '06' },
-    7: { icon: '🍳', tag: '07' },
-    8: { icon: '🏛️', tag: '08' },
-    9: { icon: '🏙️', tag: '09' },
-    10: { icon: '🫧', tag: '10' },
-  }[Number(num)] || { icon: '🛏️', tag: String(num || '—').padStart(2, '0') });
+    1: { icon: '🔑', tag: '01', cover: '' },
+    2: { icon: '🛁', tag: '02', cover: '/assets/hotel/2-numara/yatak-odasi.avif' },
+    3: { icon: '🚋', tag: '03', cover: '/assets/hotel/3-numara/oda1.avif' },
+    4: { icon: '🌅', tag: '04', cover: '/assets/hotel/4-numara/oda.jpg' },
+    5: { icon: '🌊', tag: '05', cover: '/assets/hotel/5-numara/yatak-odasi.avif' },
+    6: { icon: '🏡', tag: '06', cover: '/assets/hotel/6-numara/yatak-odasi1.avif' },
+    7: { icon: '🍳', tag: '07', cover: '/assets/hotel/7-numara/yatak-odasi1.avif' },
+    8: { icon: '🏛️', tag: '08', cover: '/assets/hotel/8-numara/yatak-odasi1.avif' },
+    9: { icon: '🏙️', tag: '09', cover: '/assets/hotel/9-numara/yatak-odasi.avif' },
+    10: { icon: '🫧', tag: '10', cover: '/assets/hotel/10-numara/1.yatak-odasi.jpg' },
+  }[Number(num)] || { icon: '🛏️', tag: String(num || '—').padStart(2, '0'), cover: '' });
+
+  const renderRoomThumb = (num, sizeClass = 'w-11 h-11') => {
+    const rLogo = getRoomLogo(num);
+    if (rLogo.cover) {
+      return (
+        <div className={`${sizeClass} rounded-xl overflow-hidden border border-amber-400/40 relative shrink-0 shadow-md bg-black/50`} title={`Oda ${num}`}>
+          <img src={rLogo.cover} alt={`Oda ${num}`} className="w-full h-full object-cover" loading="lazy" />
+          <span className="absolute bottom-0.5 right-0.5 px-1 rounded bg-black/80 text-[9px] font-mono font-bold text-amber-300 leading-tight">{rLogo.tag}</span>
+        </div>
+      );
+    }
+    return (
+      <div className={`${sizeClass} rounded-xl bg-black/50 border border-amber-400/35 flex flex-col items-center justify-center shrink-0 shadow-inner`} title={`Oda ${num}`}>
+        <span className="text-sm leading-none">{rLogo.icon}</span>
+        <span className="text-[9px] font-mono font-bold text-amber-300 mt-0.5">{rLogo.tag}</span>
+      </div>
+    );
+  };
   const remainingRows = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && isHotelCollectedChannel(r.channel) && Number(r.remaining_balance || 0) > 0);
   const totalRevenue = reservations.reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
   const totalRemaining = remainingRows.filter((r) => r.currency !== 'EUR' && r.currency !== 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
@@ -813,9 +843,9 @@ export default function YonetimApp() {
   const dirtyCount = rooms.filter((rm) => rm.housekeeping_status === 'dirty').length;
   const todayInCount = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.check_in === todayStr).length;
   const todayOutCount = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.check_out === todayStr).length;
-  // A7: Kasa defterindeki gerçek bugünkü TL gelirleri + kasaya düşmemiş bugünkü peşinatlar
+  // A7: Kasa defterindeki gerçek bugünkü TL gelirleri; yalnızca ödeme tarihi (payment_date) bugün olan rezervasyonlar bugüne yansır
   const ledgerTodayTry = ledger.filter((l) => l.entry_date === todayStr && l.entry_type === 'gelir' && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
-  const todayResPaidTry = reservations.filter((r) => r.status !== 'cancelled' && r.currency !== 'EUR' && r.currency !== 'USD' && r.check_in === todayStr).reduce((s, r) => s + Number(r.paid_amount || 0), 0);
+  const todayResPaidTry = reservations.filter((r) => r.status !== 'cancelled' && r.currency !== 'EUR' && r.currency !== 'USD' && r.payment_breakdown?.payment_date === todayStr).reduce((s, r) => s + Number(r.paid_amount || 0), 0);
   const dailyHotelIncome = ledgerTodayTry > 0 ? ledgerTodayTry : todayResPaidTry;
   const dailyGardenIncome = orders.filter((o) => String(o.created_at || '').slice(0, 10) === todayStr).reduce((s, o) => s + Number(o.total_amount || 0), 0);
   const dailyIncome = dailyHotelIncome + dailyGardenIncome;
@@ -911,6 +941,7 @@ export default function YonetimApp() {
             { id: 'rezervasyon', label: '1. Rezervasyon Çizelgesi', roles: ['patron', 'reception'] },
             { id: 'pms', label: '2. PMS & Doluluk', roles: ['patron', 'reception'] },
             { id: 'kbs', label: '3. Emniyet KBS', roles: ['patron', 'reception'] },
+            { id: 'history', label: '🗂️ Misafir Geçmişi', roles: ['patron', 'reception'] },
             { id: 'kds', label: '4. Mutfak & Menü', roles: ['patron', 'kitchen'] },
             { id: 'hk', label: '5. Temizlik, Kalite & Kasa', roles: ['patron', 'housekeeping'] },
             { id: 'import', label: '6. Aktarım & WA', roles: ['patron'] },
@@ -1506,15 +1537,7 @@ export default function YonetimApp() {
                       <div className="space-y-1.5">
                         <div className="flex justify-between items-start gap-2">
                           <div className="flex items-start gap-2.5 min-w-0">
-                            {(() => {
-                              const rLogo = getRoomLogo(rm.room_number || rm.id);
-                              return (
-                                <div className="w-10 h-10 rounded-xl bg-black/50 border border-amber-400/35 flex flex-col items-center justify-center shrink-0 shadow-inner">
-                                  <span className="text-sm leading-none">{rLogo.icon}</span>
-                                  <span className="text-[9px] font-mono font-bold text-amber-300 mt-0.5">{rLogo.tag}</span>
-                                </div>
-                              );
-                            })()}
+                            {renderRoomThumb(rm.room_number || rm.id, 'w-12 h-12')}
                             <div className="min-w-0">
                               <div className="font-serif font-bold text-white text-base sm:text-lg leading-snug">{rm.name || `Oda ${rm.room_number}`}</div>
                               <div className="text-[11px] text-gray-300">Kapasite: {rm.capacity} Kişi • <strong className="text-amber-300">₺{Number(rm.weekday_price).toLocaleString('tr-TR')}/gece</strong></div>
@@ -1766,7 +1789,7 @@ export default function YonetimApp() {
                   <button
                     type="button"
                     onClick={() => {
-                      const ths = ganttDays.map((d) => `<th>${d.slice(5)}</th>`).join('');
+                      const ths = ganttDays.map((d) => `<th>${fmtShortDateTR(d)}</th>`).join('');
                       const trs = rooms.map((rm) => {
                         const tds = ganttDays.map((d) => {
                           const stay = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && !(r.status === 'checked_out' && d >= todayStr) && r.check_in <= d && r.check_out > d);
@@ -1786,7 +1809,7 @@ export default function YonetimApp() {
                         return `<tr><td><strong>${rm.name || `Oda ${rm.room_number}`}</strong></td>${tds}</tr>`;
                       }).join('');
                       const spanTitle = ganttMode === 'month' ? `${ganttMonthStr} Tam Ay (${ganttDays.length} Günlük)` : `${ganttSpan} Günlük`;
-                      const rangeSub = ganttDays.length === 1 ? `${ganttDays[0]} Tarihli Günlük Çizelge` : `${ganttDays[0]} → ${ganttDays[ganttDays.length - 1]}`;
+                      const rangeSub = ganttDays.length === 1 ? `${fmtDateTR(ganttDays[0])} Tarihli Günlük Çizelge` : `${fmtDateTR(ganttDays[0])} → ${fmtDateTR(ganttDays[ganttDays.length - 1])}`;
                       printHtmlReport(`${spanTitle} Moda Suites Doluluk & Blokaj Çizelgesi`, rangeSub, `<table><thead><tr><th>Oda</th>${ths}</tr></thead><tbody>${trs}</tbody></table>`);
                     }}
                     className="px-3 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/35 text-amber-200 font-bold"
@@ -1839,21 +1862,14 @@ export default function YonetimApp() {
                       >
                         <td className="py-3 pr-4 min-w-[235px] max-w-[260px]">
                           <div className="flex items-center gap-2">
-                            {(() => {
-                              const rLogo = getRoomLogo(rm.room_number || rm.id);
-                              return (
-                                <span className="w-7 h-7 rounded-lg bg-black/50 border border-amber-400/30 flex items-center justify-center text-xs shrink-0" title={`Oda ${rm.room_number}`}>
-                                  {rLogo.icon}
-                                </span>
-                              );
-                            })()}
+                            {renderRoomThumb(rm.room_number || rm.id, 'w-8 h-8')}
                             <div className="font-bold text-white text-sm truncate" title={rm.name}>{rm.name || `Oda ${rm.room_number}`}</div>
                           </div>
                           {todayRes && todayMini ? (
                             <div className="space-y-0.5 mt-0.5">
                               <div className="text-[11px] font-semibold text-emerald-300 truncate">{todayMini.who}</div>
                               <div className="text-[10px] text-gray-300 truncate">
-                                Giriş: {todayRes.check_in.slice(5)} ({todayMini.timeStr}) → Çıkış: {todayRes.check_out.slice(5)} • {todayRes.guest_count || 1} Kişi • {todayMini.ch}
+                                Giriş: {fmtShortDateTR(todayRes.check_in)} ({todayMini.timeStr}) → Çıkış: {fmtShortDateTR(todayRes.check_out)} • {todayRes.guest_count || 1} Kişi • {todayMini.ch}
                               </div>
                               {todayMini.raw && todayMini.raw !== todayMini.who && (
                                 <div className="text-[10px] text-amber-200/80 truncate" title={todayMini.raw}>📝 {todayMini.raw}</div>
@@ -2262,9 +2278,10 @@ export default function YonetimApp() {
               </table>
             </div>
 
-            {/* MÜŞTERİ PORTFÖYÜ & KONAKLAMA GEÇMİŞİ (Silinmeyen Portreler + Uyruk/Yaş/Cinsiyet + Birlikte Konakladıkları) */}
+            {/* MÜŞTERİ PORTFÖYÜ & KONAKLAMA GEÇMİŞİ (Silinmeyen Portreler + Tek Tek Konaklama Tarihleri + Tıklanabilir Detay) */}
             {(() => {
-              const resById = Object.fromEntries(reservations.map((r) => [r.id, r]));
+              const allRes = (historyReservations.length > 0 ? historyReservations : reservations).filter((r) => r.status !== 'blocked');
+              const resById = Object.fromEntries(allRes.map((r) => [r.id, r]));
               const guestsByRes = {};
               guests.forEach((g) => {
                 if (!g.reservation_id) return;
@@ -2278,7 +2295,8 @@ export default function YonetimApp() {
                 if (!key) return;
                 const res = resById[g.reservation_id];
                 const roomNum = res?.rooms?.room_number || res?.room_id;
-                const { face } = parseGuestImages(g.id_document_path);
+                const roomName = res?.rooms?.name || (roomNum ? `Oda ${roomNum}` : '—');
+                const { face, doc } = parseGuestImages(g.id_document_path);
                 const coList = (guestsByRes[g.reservation_id] || [])
                   .filter((other) => other.id !== g.id)
                   .map((other) => other.full_name)
@@ -2293,30 +2311,76 @@ export default function YonetimApp() {
                     birth_date: g.birth_date || '',
                     age: g.age || null,
                     phone: g.phone || '',
+                    id_type: g.id_type || 'KİMLİK',
                     id_number: g.id_number || '',
+                    vehicle_plate: g.vehicle_plate || '',
                     face: face || '',
+                    doc: doc || '',
                     stays: 0,
+                    totalNights: 0,
                     rooms: new Set(),
                     coGuests: new Set(),
+                    stayList: [],
                     lastCheckIn: '',
                   };
                 }
                 const entry = portfolioMap[key];
                 entry.stays += 1;
                 if (!entry.face && face) entry.face = face;
+                if (!entry.doc && doc) entry.doc = doc;
                 if (!entry.phone && g.phone) entry.phone = g.phone;
                 if (!entry.birth_date && g.birth_date) entry.birth_date = g.birth_date;
                 if (!entry.age && g.age) entry.age = g.age;
+                if (!entry.vehicle_plate && g.vehicle_plate) entry.vehicle_plate = g.vehicle_plate;
                 if (roomNum) entry.rooms.add(`Oda ${roomNum}`);
                 coList.forEach((cn) => entry.coGuests.add(cn));
                 if (res?.check_in && res.check_in > entry.lastCheckIn) entry.lastCheckIn = res.check_in;
+                if (res) {
+                  const nights = Math.max(1, Math.round((new Date(`${res.check_out}T12:00:00`) - new Date(`${res.check_in}T12:00:00`)) / 86400000));
+                  entry.totalNights += nights;
+                  const pb = res.payment_breakdown || {};
+                  entry.stayList.push({
+                    id: res.id,
+                    roomNum,
+                    roomName,
+                    check_in: res.check_in,
+                    check_out: res.check_out,
+                    check_in_time: res.check_in_time || '13:00',
+                    check_out_time: res.check_out_time || '11:00',
+                    nights,
+                    channel: res.channel,
+                    status: res.status,
+                    confirmation_code: pb.confirmation_code || res.reservation_code,
+                    door_code: pb.door_code || '',
+                    payment_date: pb.payment_date || '',
+                    guest_paid_total: res.guest_paid_total,
+                    paid_amount: res.paid_amount,
+                    currency: res.currency || 'TRY',
+                    notes: res.notes || '',
+                    coGuests: coList,
+                    kbs_reported: g.kbs_reported,
+                  });
+                }
               });
 
               const portfolio = Object.values(portfolioMap)
+                .map((p) => ({
+                  ...p,
+                  stayList: [...p.stayList].sort((a, b) => (b.check_in || '').localeCompare(a.check_in || '')),
+                }))
                 .filter((p) => {
                   if (!portfolioQuery.trim()) return true;
                   const q = portfolioQuery.toLowerCase();
-                  return [p.full_name, p.phone, p.id_number, p.nationality, ...Array.from(p.rooms), ...Array.from(p.coGuests)].join(' ').toLowerCase().includes(q);
+                  return [
+                    p.full_name,
+                    p.phone,
+                    p.id_number,
+                    p.nationality,
+                    p.vehicle_plate,
+                    ...Array.from(p.rooms),
+                    ...Array.from(p.coGuests),
+                    ...p.stayList.flatMap((s) => [s.check_in, s.check_out, s.confirmation_code, s.notes]),
+                  ].join(' ').toLowerCase().includes(q);
                 })
                 .sort((a, b) => b.stays - a.stays || (b.lastCheckIn || '').localeCompare(a.lastCheckIn || ''));
               const repeatCount = portfolio.filter((p) => p.stays > 1).length;
@@ -2329,14 +2393,14 @@ export default function YonetimApp() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h3 className="font-serif text-lg font-bold text-amber-300">👥 Müşteri Portföyü &amp; Konaklama Geçmişi</h3>
-                      <p className="text-[11px] text-gray-400">Çıkış sonrası tam kimlik belgesi KVKK gereği silinir; mini portre, iletişim, uyruk, geçmiş odalar ve birlikte konakladığı kişiler korunur.</p>
+                      <p className="text-[11px] text-gray-400">Çıkış sonrası hiçbir müşteri verisi silinmez; otel portföyünde tüm konaklama tarihleri, odalar, kimlikler ve eşlik eden kişiler kalıcı olarak saklanır. Detay için müşteriye tıklayın.</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-[11px]">
                       <input
-                        placeholder="🔍 Portföyde ara (ad, tel, uyruk, oda)..."
+                        placeholder="🔍 Portföyde ara (ad, tel, tarih, uyruk, oda)..."
                         value={portfolioQuery}
                         onChange={(e) => setPortfolioQuery(e.target.value)}
-                        className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1 text-white w-56"
+                        className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1 text-white w-64"
                       />
                       <span className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-gray-200">Toplam Kişi: <strong className="text-white">{portfolio.length}</strong></span>
                       <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-200">Tekrar Gelen: <strong>{repeatCount}</strong></span>
@@ -2345,58 +2409,559 @@ export default function YonetimApp() {
                       ))}
                     </div>
                   </div>
-                  <div className="overflow-x-auto max-h-[340px] overflow-y-auto rounded-2xl border border-white/10 bg-black/30">
+                  <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-2xl border border-white/10 bg-black/30">
                     <table className="w-full text-left text-xs">
-                      <thead className="text-gray-400 border-b border-white/10 bg-black/50 sticky top-0">
+                      <thead className="text-gray-400 border-b border-white/10 bg-black/60 sticky top-0 z-10">
                         <tr>
-                          <th className="py-2 px-3">Portre &amp; Misafir</th>
-                          <th className="py-2 px-2">Uyruk / Yaş / Cinsiyet</th>
-                          <th className="py-2 px-2">Konaklama</th>
-                          <th className="py-2 px-2">Kaldığı Odalar</th>
-                          <th className="py-2 px-2">Birlikte Konakladığı</th>
-                          <th className="py-2 px-2">Son Giriş</th>
+                          <th className="py-2.5 px-3">Portre &amp; Misafir</th>
+                          <th className="py-2.5 px-2">Uyruk / Yaş / Cinsiyet</th>
+                          <th className="py-2.5 px-2">Konaklama</th>
+                          <th className="py-2.5 px-2">Kaldığı Odalar</th>
+                          <th className="py-2.5 px-2">Kaldığı Tarihler</th>
+                          <th className="py-2.5 px-2">Birlikte Konakladığı</th>
+                          <th className="py-2.5 px-3 text-right">Detay</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/5">
-                        {portfolio.slice(0, 60).map((p) => (
-                          <tr key={p.key} className="hover:bg-white/[0.03]">
-                            <td className="py-2 px-3">
-                              <div className="flex items-center gap-2">
+                        {portfolio.slice(0, 120).map((p) => (
+                          <tr
+                            key={p.key}
+                            onClick={() => setSelectedPortfolioGuest(p)}
+                            className="hover:bg-emerald-500/[0.07] cursor-pointer transition"
+                          >
+                            <td className="py-2.5 px-3">
+                              <div className="flex items-center gap-2.5">
                                 {p.face ? (
-                                  <img src={p.face} alt={p.full_name} className="w-8 h-8 rounded-lg object-cover border border-amber-400/35 shrink-0" />
+                                  <img src={p.face} alt={p.full_name} className="w-9 h-9 rounded-xl object-cover border border-amber-400/40 shrink-0" />
                                 ) : (
-                                  <div className="w-8 h-8 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center text-[11px] font-bold text-gray-300 shrink-0">
+                                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500/25 to-amber-500/20 border border-white/15 flex items-center justify-center text-xs font-bold text-amber-200 shrink-0">
                                     {(p.full_name || '?')[0]}
                                   </div>
                                 )}
                                 <div>
                                   <div className="font-semibold text-white">{p.full_name}</div>
-                                  <div className="text-[10px] text-gray-400">{p.phone || p.id_number || '—'}</div>
+                                  <div className="text-[10px] text-gray-400">{[p.phone, p.id_number].filter(Boolean).join(' • ') || '—'}</div>
                                 </div>
                               </div>
                             </td>
-                            <td className="py-2 px-2 text-gray-300">
+                            <td className="py-2.5 px-2 text-gray-300">
                               <div>{p.nationality}</div>
                               <div className="text-[10px] text-gray-400">{p.birth_date || (p.age ? `${p.age} yaş` : '—')} • {p.gender}</div>
                             </td>
-                            <td className="py-2 px-2">
-                              <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${p.stays > 1 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-gray-300'}`}>
-                                {p.stays}x
+                            <td className="py-2.5 px-2 whitespace-nowrap">
+                              <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${p.stays > 1 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-white/10 text-gray-300'}`}>
+                                {p.stays}x • {p.totalNights} gece
                               </span>
                             </td>
-                            <td className="py-2 px-2 text-amber-200">{Array.from(p.rooms).join(', ') || '—'}</td>
-                            <td className="py-2 px-2 text-gray-300 max-w-[200px] truncate">{Array.from(p.coGuests).join(', ') || 'Tek'}</td>
-                            <td className="py-2 px-2 text-gray-400">{p.lastCheckIn || '—'}</td>
+                            <td className="py-2.5 px-2 text-amber-200 font-medium">{Array.from(p.rooms).join(', ') || '—'}</td>
+                            <td className="py-2.5 px-2">
+                              <div className="flex flex-wrap gap-1 max-w-[220px]">
+                                {p.stayList.slice(0, 3).map((st, si) => (
+                                  <span key={si} className="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/10 text-[10px] text-gray-200 whitespace-nowrap">
+                                    {fmtDateTR(st.check_in)} → {fmtShortDateTR(st.check_out)}
+                                  </span>
+                                ))}
+                                {p.stayList.length > 3 && (
+                                  <span className="text-[10px] text-amber-300">+{p.stayList.length - 3}</span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-2 text-gray-300 max-w-[180px] truncate">{Array.from(p.coGuests).join(', ') || 'Tek'}</td>
+                            <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                              <span className="px-2.5 py-1 rounded-lg bg-amber-400/15 border border-amber-400/30 text-amber-200 text-[11px] font-bold">
+                                Profil →
+                              </span>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
+
+                  {/* MÜŞTERİ DETAY MODALI */}
+                  {selectedPortfolioGuest && (
+                    <div
+                      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+                      onClick={() => setSelectedPortfolioGuest(null)}
+                    >
+                      <div
+                        className="w-full max-w-3xl max-h-[88vh] overflow-y-auto rounded-3xl bg-[#0e1713] border border-amber-400/40 p-5 space-y-4 shadow-2xl"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+                          <div className="flex items-center gap-3">
+                            {selectedPortfolioGuest.face ? (
+                              <img src={selectedPortfolioGuest.face} alt={selectedPortfolioGuest.full_name} className="w-16 h-16 rounded-2xl object-cover border border-amber-400/50 shrink-0" />
+                            ) : (
+                              <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-400/35 flex items-center justify-center text-xl font-bold text-emerald-200 shrink-0">
+                                {(selectedPortfolioGuest.full_name || '?')[0]}
+                              </div>
+                            )}
+                            <div>
+                              <div className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">OTEL MÜŞTERİ PORTFÖY KARTI</div>
+                              <h4 className="font-serif text-xl font-bold text-white">{selectedPortfolioGuest.full_name}</h4>
+                              <div className="text-xs text-gray-300 flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5">
+                                <span>🌍 {selectedPortfolioGuest.nationality}</span>
+                                <span>🪪 {selectedPortfolioGuest.id_type}: {selectedPortfolioGuest.id_number || '—'}</span>
+                                {selectedPortfolioGuest.phone && <span>📞 {selectedPortfolioGuest.phone}</span>}
+                                {selectedPortfolioGuest.vehicle_plate && <span>🚗 {selectedPortfolioGuest.vehicle_plate}</span>}
+                              </div>
+                              <div className="text-[11px] text-gray-400 mt-0.5">
+                                Doğum: {selectedPortfolioGuest.birth_date || '—'} • Yaş: {selectedPortfolioGuest.age || '—'} • Cinsiyet: {selectedPortfolioGuest.gender}
+                              </div>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedPortfolioGuest(null)}
+                            className="w-8 h-8 rounded-full bg-white/10 hover:bg-rose-500/30 text-white font-bold flex items-center justify-center shrink-0"
+                          >
+                            ✕
+                          </button>
+                        </div>
+
+                        {/* Özet Kutular */}
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                          <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-3">
+                            <div className="text-gray-400 text-[10px]">Toplam Konaklama</div>
+                            <div className="text-lg font-bold text-emerald-300">{selectedPortfolioGuest.stays} Kez</div>
+                          </div>
+                          <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-3">
+                            <div className="text-gray-400 text-[10px]">Toplam Gece</div>
+                            <div className="text-lg font-bold text-amber-300">{selectedPortfolioGuest.totalNights} Gece</div>
+                          </div>
+                          <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-3">
+                            <div className="text-gray-400 text-[10px]">Kaldığı Odalar</div>
+                            <div className="text-sm font-bold text-white truncate">{Array.from(selectedPortfolioGuest.rooms).join(', ') || '—'}</div>
+                          </div>
+                          <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-3">
+                            <div className="text-gray-400 text-[10px]">Son Giriş</div>
+                            <div className="text-sm font-bold text-sky-300">{selectedPortfolioGuest.lastCheckIn || '—'}</div>
+                          </div>
+                        </div>
+
+                        {/* Birlikte Konakladığı Kişiler */}
+                        <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-3 space-y-1.5">
+                          <div className="text-xs font-bold text-amber-200">👥 Birlikte Konakladığı Kişiler</div>
+                          {selectedPortfolioGuest.coGuests.size > 0 ? (
+                            <div className="flex flex-wrap gap-1.5">
+                              {Array.from(selectedPortfolioGuest.coGuests).map((cn) => (
+                                <span key={cn} className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-xs text-emerald-200 font-medium">
+                                  {cn}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="text-xs text-gray-400">Tek konaklama kaydı.</div>
+                          )}
+                        </div>
+
+                        {/* Kimlik Belgesi Görseli (Varsa) */}
+                        {selectedPortfolioGuest.doc && (
+                          <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
+                            <div className="text-xs font-bold text-sky-200">🪪 Kayıtlı Kimlik / Pasaport Görseli</div>
+                            <img src={selectedPortfolioGuest.doc} alt="Kimlik Belgesi" className="max-h-56 rounded-xl border border-white/15 object-contain" />
+                          </div>
+                        )}
+
+                        {/* Tek Tek Konaklama Tarihleri */}
+                        <div className="space-y-2">
+                          <div className="text-xs font-bold text-white">📅 Tek Tek Konaklama Tarihleri &amp; Oda Geçmişi ({selectedPortfolioGuest.stayList.length})</div>
+                          <div className="space-y-2">
+                            {selectedPortfolioGuest.stayList.map((st, idx) => (
+                              <div key={`${st.id}-${idx}`} className="rounded-2xl bg-black/45 border border-white/10 p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  {renderRoomThumb(st.roomNum, 'w-10 h-10')}
+                                  <div className="min-w-0">
+                                    <div className="font-bold text-amber-200">{st.roomName} • {st.nights} Gece</div>
+                                    <div className="text-white font-medium">
+                                      📥 {fmtDateTR(st.check_in)} ({st.check_in_time}) → 📤 {fmtDateTR(st.check_out)} ({st.check_out_time})
+                                    </div>
+                                    <div className="text-[11px] text-gray-400">
+                                      {getChannelLabel(st.channel)} • Kod: <span className="font-mono text-gray-200">{st.confirmation_code}</span>
+                                      {st.door_code ? ` • 🔑 ${st.door_code}` : ''}
+                                      {st.payment_date ? ` • 💳 Ödeme: ${fmtDateTR(st.payment_date)}` : ''}
+                                    </div>
+                                    {st.coGuests.length > 0 && (
+                                      <div className="text-[11px] text-emerald-300 mt-0.5">👥 Kiminle: {st.coGuests.join(', ')}</div>
+                                    )}
+                                    {st.notes && (
+                                      <div className="text-[11px] text-gray-400 mt-0.5">📝 {st.notes}</div>
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="text-right shrink-0 space-y-1">
+                                  <div className="font-bold text-emerald-300">
+                                    {currencySymbol(st.currency)}{Number(st.guest_paid_total || 0).toLocaleString('tr-TR')}
+                                  </div>
+                                  <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${st.kbs_reported ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-200'}`}>
+                                    {st.kbs_reported ? 'KBS ✓' : 'KBS ⏳'}
+                                  </span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })()}
           </div>
         )}
+
+        {/* TAB 3B: MİSAFİR GEÇMİŞİ & KONAKLAMA KARTLIĞI */}
+        {activeTab === 'history' && (() => {
+          const sourceList = (historyReservations.length > 0 ? historyReservations : reservations).filter((r) => r.status !== 'blocked');
+          const classifyPeriod = (r) => {
+            if (r.status === 'cancelled') return 'cancelled';
+            if (r.status === 'checked_in' || (r.check_in <= todayStr && r.check_out > todayStr && r.status !== 'checked_out')) return 'active';
+            if (r.status === 'checked_out' || r.check_out <= todayStr) return 'past';
+            return 'upcoming';
+          };
+          const q = histSearch.trim().toLowerCase();
+          const filteredHistory = sourceList.filter((r) => {
+            if (histPeriod !== 'all' && classifyPeriod(r) !== histPeriod) return false;
+            const rNum = String(r.rooms?.room_number || r.room_id || '');
+            if (histRoom !== 'all' && rNum !== String(histRoom)) return false;
+            if (histChannel !== 'all' && (r.channel || 'direct').toLowerCase() !== histChannel) return false;
+            if (!q) return true;
+            const pb = r.payment_breakdown || {};
+            const gList = r.reservation_guests || [];
+            const hay = [
+              r.reservation_code,
+              pb.confirmation_code,
+              pb.door_code,
+              pb.other_guests,
+              pb.booking_date,
+              r.notes,
+              r.raw_excel_text,
+              r.channel,
+              rNum,
+              r.rooms?.name,
+              r.check_in,
+              r.check_out,
+              ...gList.flatMap((g) => [g.full_name, g.id_number, g.phone, g.nationality]),
+            ].filter(Boolean).join(' ').toLowerCase();
+            return hay.includes(q);
+          });
+
+          const totalCount = sourceList.length;
+          const pastCount = sourceList.filter((r) => classifyPeriod(r) === 'past').length;
+          const activeCount = sourceList.filter((r) => classifyPeriod(r) === 'active').length;
+          const upcomingCount = sourceList.filter((r) => classifyPeriod(r) === 'upcoming').length;
+
+          return (
+            <div className="space-y-5">
+              {/* Üst Özet & Başlık */}
+              <div className="rounded-3xl bg-gradient-to-br from-[#101915]/95 via-[#0f1c17]/90 to-[#141a13]/95 border border-emerald-400/25 p-5 space-y-4 shadow-xl">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
+                      <span>🗂️</span> Misafir Geçmişi &amp; Konaklama Kartlığı
+                    </h2>
+                    <p className="text-xs text-gray-400 mt-0.5">
+                      Kaldığı oda, eşlik eden kişiler, giriş-çıkış tarihleri, kapı &amp; onay kodları ve kimlik detayları tek kartta
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    <span className="px-3 py-1.5 rounded-xl bg-white/[0.05] border border-white/10 text-gray-200 font-semibold">
+                      Toplam: <strong className="text-white">{totalCount}</strong>
+                    </span>
+                    <span className="px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-200 font-semibold">
+                      Odada: <strong>{activeCount}</strong>
+                    </span>
+                    <span className="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-200 font-semibold">
+                      Gelecek: <strong>{upcomingCount}</strong>
+                    </span>
+                    <span className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 font-semibold">
+                      Geçmiş: <strong>{pastCount}</strong>
+                    </span>
+                  </div>
+                </div>
+
+                {/* Filtre Barı */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                  <div className="md:col-span-5">
+                    <input
+                      type="text"
+                      value={histSearch}
+                      onChange={(e) => setHistSearch(e.target.value)}
+                      placeholder="İsim, eşlik eden kişi, oda no, onay/kapı kodu, pasaport, telefon ara..."
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/15 text-xs text-white placeholder:text-gray-500 focus:outline-none focus:border-emerald-400/60"
+                    />
+                  </div>
+                  <div className="md:col-span-4 flex flex-wrap gap-1.5 items-center">
+                    {[
+                      { id: 'all', label: 'Tümü' },
+                      { id: 'past', label: 'Geçmiş' },
+                      { id: 'active', label: 'Odada' },
+                      { id: 'upcoming', label: 'Gelecek' },
+                    ].map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setHistPeriod(p.id)}
+                        className={`px-3 py-2 rounded-xl text-xs font-bold border transition ${
+                          histPeriod === p.id
+                            ? 'bg-emerald-500 text-black border-emerald-400 shadow'
+                            : 'bg-white/[0.04] border-white/10 text-gray-300 hover:bg-white/10'
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="md:col-span-3 flex gap-2">
+                    <select
+                      value={histRoom}
+                      onChange={(e) => setHistRoom(e.target.value)}
+                      className="w-1/2 px-2.5 py-2 rounded-xl bg-black/40 border border-white/15 text-xs text-white"
+                    >
+                      <option value="all">Tüm Odalar</option>
+                      {rooms.map((rm) => (
+                        <option key={rm.id} value={rm.room_number}>
+                          Oda {rm.room_number}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={histChannel}
+                      onChange={(e) => setHistChannel(e.target.value)}
+                      className="w-1/2 px-2.5 py-2 rounded-xl bg-black/40 border border-white/15 text-xs text-white"
+                    >
+                      <option value="all">Tüm Kanallar</option>
+                      <option value="airbnb">Airbnb</option>
+                      <option value="expedia">Expedia</option>
+                      <option value="booking">Booking</option>
+                      <option value="whatsapp">WhatsApp</option>
+                      <option value="direct">Otel Müşterisi</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Mini Müşteri Kartlığı Grid */}
+              {filteredHistory.length === 0 ? (
+                <div className="rounded-3xl bg-[#101915]/80 border border-white/10 p-10 text-center text-sm text-gray-400">
+                  Seçili filtrelere uygun misafir konaklama kaydı bulunamadı.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {filteredHistory.map((r) => {
+                    const rGuests = r.reservation_guests || [];
+                    const primary = rGuests[0] || null;
+                    const pb = r.payment_breakdown || {};
+                    const fullRoomObj = rooms.find((rm) => rm.id === r.room_id);
+                    const rNum = fullRoomObj?.room_number || r.rooms?.room_number || r.room_id;
+                    const rName = fullRoomObj?.name || r.rooms?.name || `Oda ${rNum}`;
+                    const rLogo = getRoomLogo(rNum);
+                    const period = classifyPeriod(r);
+                    const nights = Math.max(1, Math.round((new Date(`${r.check_out}T12:00:00`) - new Date(`${r.check_in}T12:00:00`)) / 86400000));
+                    const { face } = parseGuestImages(primary?.id_document_path);
+                    const displayTitle =
+                      rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') ||
+                      r.raw_excel_text ||
+                      (r.notes ? r.notes.split('—')[0].slice(0, 48) : '') ||
+                      r.reservation_code;
+                    const initials = String(displayTitle || 'MS')
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((w) => w[0]?.toUpperCase() || '')
+                      .join('') || 'MS';
+                    const isExpanded = histExpandedId === r.id;
+                    const confCode = pb.confirmation_code || r.reservation_code;
+                    const doorCode = pb.door_code;
+                    const curSym = currencySymbol(r.currency);
+
+                    const statusBadge =
+                      period === 'active'
+                        ? { text: 'Odada', cls: 'bg-rose-500/20 border-rose-400/40 text-rose-200' }
+                        : period === 'upcoming'
+                        ? { text: 'Gelecek', cls: 'bg-amber-500/20 border-amber-400/40 text-amber-200' }
+                        : period === 'cancelled'
+                        ? { text: 'İptal', cls: 'bg-gray-500/20 border-gray-400/30 text-gray-300' }
+                        : { text: 'Çıkış Yaptı', cls: 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200' };
+
+                    return (
+                      <div
+                        key={r.id}
+                        className="group rounded-3xl bg-gradient-to-b from-[#13201a]/95 to-[#0c1410]/95 border border-white/10 hover:border-amber-400/40 p-4 flex flex-col justify-between gap-3.5 shadow-lg transition"
+                      >
+                        {/* Kart Üst Şerit: Oda & Durum */}
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="w-8 h-8 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center text-base shrink-0">
+                                {rLogo.icon}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-amber-200 truncate">Oda {rNum} • {rName}</div>
+                                <div className="text-[11px] text-gray-400 flex items-center gap-1.5">
+                                  <span>{getChannelLabel(r.channel)}</span>
+                                  <span>•</span>
+                                  <span className="font-mono text-gray-300">{confCode}</span>
+                                </div>
+                              </div>
+                            </div>
+                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border shrink-0 ${statusBadge.cls}`}>
+                              {statusBadge.text}
+                            </span>
+                          </div>
+
+                          {/* Misafir Profil Başlığı */}
+                          <div className="flex items-center gap-3 bg-white/[0.03] border border-white/10 rounded-2xl p-2.5">
+                            {face ? (
+                              <img
+                                src={face}
+                                alt={displayTitle}
+                                className="w-11 h-11 rounded-xl object-cover border border-amber-400/40 shrink-0"
+                              />
+                            ) : (
+                              <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500/30 to-amber-500/20 border border-emerald-400/30 flex items-center justify-center text-sm font-bold text-emerald-100 shrink-0">
+                                {initials}
+                              </div>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <div className="text-sm font-bold text-white truncate">{displayTitle}</div>
+                              <div className="text-[11px] text-gray-300 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                                <span>👥 {r.guest_count || rGuests.length || 1} kişi</span>
+                                {primary?.nationality && <span>🌍 {primary.nationality}</span>}
+                                {primary?.phone && <span>📞 {primary.phone}</span>}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Tarih & Gece Şeridi */}
+                          <div className="grid grid-cols-3 gap-2 rounded-2xl bg-black/30 border border-white/10 p-2.5 text-center">
+                            <div>
+                              <div className="text-[10px] uppercase tracking-wider text-gray-400">Giriş</div>
+                              <div className="text-xs font-bold text-emerald-300">{fmtDateTR(r.check_in)}</div>
+                              <div className="text-[10px] text-gray-400">{r.check_in_time || '13:00'}</div>
+                            </div>
+                            <div className="flex flex-col items-center justify-center border-x border-white/10">
+                              <span className="px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/30 text-[11px] font-bold text-amber-200">
+                                {nights} Gece
+                              </span>
+                              {doorCode && (
+                                <span className="text-[10px] font-mono text-sky-300 mt-1">🔑 {doorCode}</span>
+                              )}
+                            </div>
+                            <div>
+                              <div className="text-[10px] uppercase tracking-wider text-gray-400">Çıkış</div>
+                              <div className="text-xs font-bold text-rose-300">{fmtDateTR(r.check_out)}</div>
+                              <div className="text-[10px] text-gray-400">{r.check_out_time || '11:00'}</div>
+                            </div>
+                          </div>
+
+                          {/* Kiminle Kaldı / Misafir Grubu */}
+                          <div className="space-y-1.5">
+                            <div className="text-[10px] uppercase tracking-wider text-gray-400 font-semibold flex items-center justify-between">
+                              <span>Kiminle Kaldı &amp; Kimlik Kayıtları</span>
+                              <span className="text-gray-500">{rGuests.length} kayıt</span>
+                            </div>
+                            {rGuests.length > 0 ? (
+                              <div className="space-y-1.5">
+                                {rGuests.map((g, idx) => (
+                                  <div
+                                    key={g.id || idx}
+                                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/[0.03] border border-white/10 text-[11px]"
+                                  >
+                                    <div className="min-w-0">
+                                      <span className="font-semibold text-white">{g.full_name}</span>
+                                      <span className="text-gray-400 ml-1.5">
+                                        {[g.nationality, g.id_number].filter(Boolean).join(' • ')}
+                                      </span>
+                                    </div>
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                                        g.kbs_reported
+                                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
+                                          : 'bg-amber-500/15 text-amber-200 border border-amber-400/25'
+                                      }`}
+                                    >
+                                      {g.kbs_reported ? 'KBS ✓' : 'KBS ⏳'}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <div className="px-2.5 py-1.5 rounded-xl bg-white/[0.02] border border-white/5 text-[11px] text-gray-400">
+                                {pb.other_guests || r.raw_excel_text || 'Kimlik kaydı henüz eklenmemiş'}
+                              </div>
+                            )}
+                            {pb.other_guests && rGuests.length > 0 && (
+                              <div className="text-[11px] text-amber-200/80 px-1">
+                                👥 Eşlik notu: {pb.other_guests}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Kart Alt Bilgi: Tutar & Detay Açma */}
+                        <div className="pt-2.5 border-t border-white/10 space-y-2">
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-white">
+                                {curSym}{Number(r.guest_paid_total || 0).toLocaleString('tr-TR')}
+                              </span>
+                              {Number(r.remaining_balance || 0) > 0 && (
+                                <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-200 text-[10px] font-bold">
+                                  Kalan: {curSym}{Number(r.remaining_balance).toLocaleString('tr-TR')}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const txt = `${displayTitle} | Oda ${rNum} (${r.check_in} → ${r.check_out}, ${nights} gece) | Kod: ${confCode}${doorCode ? ` | Kapı: ${doorCode}` : ''} | Misafirler: ${rGuests.map((g) => g.full_name).join(', ') || '—'}`;
+                                  navigator.clipboard?.writeText(txt);
+                                  setStatusMsg(`Kart özeti kopyalandı: ${displayTitle}`);
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/10 text-[11px] text-gray-200 font-medium"
+                              >
+                                📋 Kopyala
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setHistExpandedId(isExpanded ? null : r.id)}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-[11px] text-emerald-200 font-bold"
+                              >
+                                {isExpanded ? 'Gizle ▲' : 'Detay ▼'}
+                              </button>
+                            </div>
+                          </div>
+
+                          {isExpanded && (
+                            <div className="rounded-2xl bg-black/40 border border-white/10 p-3 text-[11px] text-gray-300 space-y-1.5">
+                              <div><strong>Rezervasyon Kodu:</strong> <span className="font-mono text-white">{r.reservation_code}</span> {pb.confirmation_code && pb.confirmation_code !== r.reservation_code ? `• Onay: ${pb.confirmation_code}` : ''}</div>
+                              {pb.booking_date && <div><strong>Booking Tarihi:</strong> {pb.booking_date}</div>}
+                              {pb.cancellation_policy && <div><strong>İptal Politikası:</strong> {pb.cancellation_policy}</div>}
+                              <div><strong>Tahsilat:</strong> {r.payment_collector || '—'} • Ödenen: {curSym}{Number(r.paid_amount || 0).toLocaleString('tr-TR')}</div>
+                              {r.notes && <div><strong>Notlar:</strong> {r.notes}</div>}
+                              {rGuests.length > 0 && (
+                                <div className="pt-1 border-t border-white/10 space-y-1">
+                                  <div className="font-semibold text-amber-200">Tüm Misafir Kimlik Detayı:</div>
+                                  {rGuests.map((g, i) => (
+                                    <div key={g.id || i} className="text-gray-300">
+                                      • {g.full_name} ({g.gender || '—'}, Doğum: {g.birth_date || '—'}, {g.id_type || 'KİMLİK'}: {g.id_number || '—'})
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* TAB 3: MUTFAK KDS & QR MENÜ ÜRÜN YÖNETİMİ */}
         {activeTab === 'kds' && (
@@ -4250,6 +4815,10 @@ export default function YonetimApp() {
                         <span className="text-emerald-300 font-semibold">💵 Alınan Peşinat (₺)</span>
                         <input type="number" placeholder="Örn: 1000" value={newRes.paid_amount} onChange={(e) => setNewRes({ ...newRes, paid_amount: e.target.value })} className="w-full rounded-lg bg-black/50 border border-emerald-400/30 px-2.5 py-1.5 text-white font-bold" />
                       </label>
+                      <label className="space-y-1">
+                        <span className="text-sky-300 font-semibold">📅 Ödeme Tarihi</span>
+                        <input type="date" value={newRes.payment_date || todayStr} onChange={(e) => setNewRes({ ...newRes, payment_date: e.target.value })} className="w-full rounded-lg bg-black/50 border border-sky-400/30 px-2.5 py-1.5 text-white" />
+                      </label>
                     </div>
                     <label className="block space-y-1 text-[11px]">
                       <span className="text-gray-400">👥 Odadaki Diğer Kişiler (varsa virgülle ayırın)</span>
@@ -4427,13 +4996,18 @@ export default function YonetimApp() {
                           const gNames = rRes ? (guests.filter((g) => g.reservation_id === rRes.id).map((g) => g.full_name).join(' & ') || rRes.raw_excel_text || rRes.notes) : 'Müsait Suit';
                           return (
                             <tr key={rm.id} onClick={() => { setActiveKpiModal(null); setSelectedRoomModal(rm.id); }} className="hover:bg-white/[0.04] cursor-pointer transition">
-                              <td className="py-2.5 px-3 font-bold text-white whitespace-nowrap">{rm.name || `Oda ${rm.room_number}`}</td>
+                              <td className="py-2.5 px-3 font-bold text-white whitespace-nowrap">
+                                <div className="flex items-center gap-2">
+                                  {renderRoomThumb(rm.room_number || rm.id, 'w-8 h-8')}
+                                  <span>{rm.name || `Oda ${rm.room_number}`}</span>
+                                </div>
+                              </td>
                               <td className="py-2.5 px-3 whitespace-nowrap">
                                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${rRes ? 'bg-amber-400/20 text-amber-300' : rm.housekeeping_status === 'clean' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-purple-500/20 text-purple-300'}`}>
                                   {rRes ? 'Dolu' : rm.housekeeping_status === 'clean' ? 'Boş & Temiz' : 'Temizlik'}
                                 </span>
                               </td>
-                              <td className="py-2.5 px-3 text-gray-200 max-w-[230px] truncate">{gNames}</td>
+                              <td className="py-2.5 px-3 text-gray-200 min-w-[200px]">{gNames}</td>
                               <td className="py-2.5 px-3 text-amber-200 whitespace-nowrap">{rRes ? rRes.check_out : '—'}</td>
                               <td className="py-2.5 px-3 whitespace-nowrap">
                                 {rRes ? (
@@ -4477,16 +5051,35 @@ export default function YonetimApp() {
                             <tr><th className="py-2 px-3">Oda</th><th className="py-2 px-3">Misafir</th><th className="py-2 px-3">Kalan</th><th className="py-2 px-3 text-right">İşlem</th></tr>
                           </thead>
                           <tbody className="divide-y divide-white/5">
-                            {todayOutRows.map((r) => (
-                              <tr key={r.id} className="hover:bg-white/[0.03]">
-                                <td className="py-2 px-3 font-bold text-white whitespace-nowrap">Oda {r.rooms?.room_number}</td>
-                                <td className="py-2 px-3 text-gray-200 max-w-[150px] truncate">{r.raw_excel_text || r.notes || r.reservation_code}</td>
-                                <td className="py-2 px-3 font-bold text-rose-300 whitespace-nowrap">{currencySymbol(r.currency)}{r.remaining_balance}</td>
-                                <td className="py-2 px-3 text-right whitespace-nowrap">
-                                  <button type="button" onClick={() => updateReservationStatus(r, 'checked_out')} className="px-2.5 py-1 rounded-lg bg-orange-400 text-black font-bold">Check-out</button>
-                                </td>
-                              </tr>
-                            ))}
+                            {todayOutRows.map((r) => {
+                              const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                              const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
+                              const pb = r.payment_breakdown || {};
+                              return (
+                                <tr key={r.id} className="hover:bg-white/[0.03]">
+                                  <td className="py-2.5 px-3 font-bold text-white whitespace-nowrap">
+                                    <div className="flex items-center gap-2">
+                                      {renderRoomThumb(r.rooms?.room_number || r.room_id, 'w-8 h-8')}
+                                      <div>
+                                        <div>Oda {r.rooms?.room_number || r.room_id}</div>
+                                        <div className="text-[10px] font-normal text-gray-400">Çıkış: {r.check_out_time || '11:00'}</div>
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="py-2.5 px-3 text-gray-200">
+                                    <div className="font-semibold text-white">{gFull}</div>
+                                    <div className="text-[11px] text-gray-400">
+                                      {getChannelLabel(r.channel)} • {pb.confirmation_code || r.reservation_code} • 👥 {r.guest_count || 1} kişi
+                                      {pb.door_code ? ` • 🔑 ${pb.door_code}` : ''}
+                                    </div>
+                                  </td>
+                                  <td className="py-2.5 px-3 font-bold text-rose-300 whitespace-nowrap">{currencySymbol(r.currency)}{r.remaining_balance}</td>
+                                  <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                                    <button type="button" onClick={() => updateReservationStatus(r, 'checked_out')} className="px-2.5 py-1 rounded-lg bg-orange-400 text-black font-bold">Check-out</button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       )}
@@ -4505,19 +5098,40 @@ export default function YonetimApp() {
                       ) : (
                         <table className="w-full text-left text-xs">
                           <thead className="text-gray-400 border-b border-white/10">
-                            <tr><th className="py-2 px-3">Oda</th><th className="py-2 px-3">Misafir / Kanal</th><th className="py-2 px-3">Çıkış</th><th className="py-2 px-3 text-right">İşlem</th></tr>
+                            <tr><th className="py-2 px-3">Oda</th><th className="py-2 px-3">Misafir / Detay</th><th className="py-2 px-3">Çıkış</th><th className="py-2 px-3 text-right">İşlem</th></tr>
                           </thead>
                           <tbody className="divide-y divide-white/5">
-                            {todayInRows.map((r) => (
-                              <tr key={r.id} className="hover:bg-white/[0.03]">
-                                <td className="py-2 px-3 font-bold text-white whitespace-nowrap">Oda {r.rooms?.room_number}</td>
-                                <td className="py-2 px-3 text-gray-200 max-w-[160px] truncate">{r.raw_excel_text || r.notes || r.channel}</td>
-                                <td className="py-2 px-3 text-amber-200 whitespace-nowrap">{r.check_out.slice(5)}</td>
-                                <td className="py-2 px-3 text-right whitespace-nowrap">
-                                  <button type="button" onClick={() => updateReservationStatus(r, 'checked_in')} className="px-2.5 py-1 rounded-lg bg-emerald-500 text-black font-bold">Check-in</button>
-                                </td>
-                              </tr>
-                            ))}
+                            {todayInRows.map((r) => {
+                              const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                              const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.channel;
+                              const pb = r.payment_breakdown || {};
+                              const nights = Math.max(1, Math.round((new Date(`${r.check_out}T12:00:00`) - new Date(`${r.check_in}T12:00:00`)) / 86400000));
+                              return (
+                                <tr key={r.id} className="hover:bg-white/[0.03]">
+                                  <td className="py-2.5 px-3 font-bold text-white whitespace-nowrap">
+                                    <div className="flex items-center gap-2">
+                                      {renderRoomThumb(r.rooms?.room_number || r.room_id, 'w-8 h-8')}
+                                      <div>
+                                        <div>Oda {r.rooms?.room_number || r.room_id}</div>
+                                        <div className="text-[10px] font-normal text-emerald-300">Giriş: {r.check_in_time || '13:00'}</div>
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="py-2.5 px-3 text-gray-200">
+                                    <div className="font-semibold text-white">{gFull}</div>
+                                    <div className="text-[11px] text-gray-400 mt-0.5">
+                                      {getChannelLabel(r.channel)} • {pb.confirmation_code || r.reservation_code} • 👥 {r.guest_count || 1} kişi • {nights} gece
+                                      {pb.door_code ? ` • 🔑 Kapı: ${pb.door_code}` : ''}
+                                      {Number(r.guest_paid_total || 0) > 0 ? ` • Toplam: ${currencySymbol(r.currency)}${Number(r.guest_paid_total).toLocaleString('tr-TR')}` : ''}
+                                    </div>
+                                  </td>
+                                  <td className="py-2.5 px-3 text-amber-200 whitespace-nowrap">{fmtDateTR(r.check_out)}</td>
+                                  <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                                    <button type="button" onClick={() => updateReservationStatus(r, 'checked_in')} className="px-2.5 py-1 rounded-lg bg-emerald-500 text-black font-bold">Check-in</button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       )}
