@@ -88,6 +88,22 @@ export default function YonetimApp() {
     window.addEventListener('beforeinstallprompt', handler);
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
+  useEffect(() => {
+    const onEsc = (e) => {
+      if (e.key !== 'Escape') return;
+      if (zoomedIdPhoto) { setZoomedIdPhoto(null); return; }
+      if (confirmAction) { setConfirmAction(null); return; }
+      if (selectedPortfolioGuest) { setSelectedPortfolioGuest(null); return; }
+      if (selectedRoomModal) { setSelectedRoomModal(null); setFocusedResId(null); return; }
+      if (activeKpiModal) { setActiveKpiModal(null); return; }
+      if (showNewBookingForm) { setShowNewBookingForm(false); return; }
+      if (showRemainingModal) { setShowRemainingModal(false); return; }
+      if (ganttFullscreen) { setGanttFullscreen(false); return; }
+      if (chatOpen) { setChatOpen(false); }
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  });
   const [staffLoginForm, setStaffLoginForm] = useState({ code: '', pin: '' });
   const [authEmail, setAuthEmail] = useState('admin@modasuitehotel.com');
   const [authPass, setAuthPass] = useState('');
@@ -5990,7 +6006,10 @@ export default function YonetimApp() {
         const sym = activeRes ? currencySymbol(activeRes.currency) : '₺';
         const nights = activeRes ? Math.max(1, Math.round((new Date(activeRes.check_out) - new Date(activeRes.check_in)) / 86400000)) : 1;
         return (
-          <div className="fixed inset-0 z-50 bg-[#0b1326]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+          <div
+            onClick={(e) => { if (e.target === e.currentTarget) { setSelectedRoomModal(null); setFocusedResId(null); } }}
+            className="fixed inset-0 z-50 bg-[#0b1326]/75 backdrop-blur-md flex items-end sm:items-center justify-center p-1.5 sm:p-4"
+          >
             <div ref={roomModalBodyRef} className="max-w-4xl w-full rounded-3xl bg-gradient-to-br from-[#1b305c] to-[#142344] border border-amber-400/35 p-3.5 sm:p-6 space-y-4 text-xs max-h-[92vh] overflow-y-auto overflow-x-hidden break-words shadow-2xl">
               {/* Üst Başlık & Temizlik / Operasyon */}
               <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3.5">
@@ -7466,7 +7485,10 @@ export default function YonetimApp() {
           remaining: `Kalan Tahsilat Detayı (${remainingRows.length} Rezervasyon)`,
         };
         return (
-          <div className="fixed inset-0 z-50 bg-[#0b1326]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+          <div
+            onClick={(e) => { if (e.target === e.currentTarget) setActiveKpiModal(null); }}
+            className="fixed inset-0 z-50 bg-[#0b1326]/75 backdrop-blur-md flex items-end sm:items-center justify-center p-1.5 sm:p-4"
+          >
             <div className="max-w-5xl w-full rounded-3xl bg-gradient-to-br from-[#1b305c] to-[#142344] border border-amber-400/35 p-3.5 sm:p-6 space-y-4 text-xs max-h-[90vh] overflow-y-auto overflow-x-hidden break-words shadow-2xl">
               <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
                 <div className="min-w-0 flex-1">
@@ -8196,7 +8218,10 @@ export default function YonetimApp() {
 
       {/* YENİ OTEL REZERVASYONU MODALI (DETAYLI KİŞİ BOXLARI + KAMERA KİMLİK TARAMA) */}
       {showNewBookingForm && (
-        <div className="fixed inset-0 z-50 bg-[#0b1326]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setShowNewBookingForm(false); }}
+          className="fixed inset-0 z-50 bg-[#0b1326]/75 backdrop-blur-md flex items-end sm:items-center justify-center p-1.5 sm:p-4"
+        >
           <form onSubmit={handleCreateReservation} className="max-w-4xl w-full rounded-3xl bg-gradient-to-br from-[#1b305c] to-[#142344] border border-amber-400/40 p-5 sm:p-6 space-y-4 text-xs max-h-[92vh] overflow-y-auto shadow-2xl">
             <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
               <div>
@@ -8479,7 +8504,10 @@ export default function YonetimApp() {
 
       {/* AKILLI ONAY & UYARI POPUP MODALI */}
       {confirmAction && (
-        <div className="fixed inset-0 z-[70] bg-[#0b1326]/75 backdrop-blur-md flex items-center justify-center p-4">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setConfirmAction(null); }}
+          className="fixed inset-0 z-[70] bg-[#0b1326]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
+        >
           <div className={`max-w-md w-full rounded-3xl bg-gradient-to-br from-[#1f3666] to-[#142344] border p-6 space-y-4 text-xs shadow-2xl ${confirmAction.tone === 'rose' ? 'border-rose-400/50' : 'border-amber-400/45'}`}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
@@ -8522,7 +8550,10 @@ export default function YonetimApp() {
 
       {/* KALAN TAHSİLAT DETAY MODALI (TABLO GÖRÜNÜMÜ) */}
       {showRemainingModal && (
-        <div className="fixed inset-0 z-50 bg-[#0b1326]/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setShowRemainingModal(false); }}
+          className="fixed inset-0 z-50 bg-[#0b1326]/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-1.5 sm:p-4"
+        >
           <div className="max-w-4xl w-full rounded-3xl bg-gradient-to-br from-[#1d3361] to-[#16274a] border border-rose-400/35 p-6 space-y-4 text-xs max-h-[85vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
               <div className="min-w-0 flex-1">
