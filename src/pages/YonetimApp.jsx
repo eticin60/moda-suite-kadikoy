@@ -1167,13 +1167,25 @@ export default function YonetimApp() {
                 const needCap = r.guest_count || r.reservation_guests?.length || 1;
                 return dateFreeRoomsFor(r).filter((rm) => (rm.capacity || 2) >= needCap);
               };
-              const moveResToRoom = async (r, targetRoom) => {
-                const cleanNotes = (r.notes || '').replace(/\s*\(Oda.*?\)/gi, '').trim();
-                const { error } = await supabase.from('reservations').update({ room_id: targetRoom.id, notes: cleanNotes }).eq('id', r.id);
-                if (error) { setStatusMsg(`Oda taşıma hatası: ${error.message}`); return; }
-                await recordStaffAction('ODA_DEGISTIR', r.reservation_code, `Oda ${r.room_id} → Oda ${targetRoom.room_number || targetRoom.id}`);
-                setStatusMsg(`✅ ${fmtGuest(r)} → Oda ${targetRoom.room_number || targetRoom.id} taşındı.`);
-                await loadAll();
+              const moveResToRoom = (r, targetRoom, partnerRes = null) => {
+                const needCap = r.guest_count || r.reservation_guests?.length || 1;
+                const targetCap = targetRoom.capacity || 2;
+                const capWarn = targetCap < needCap ? `⚠️ DİKKAT: Misafir ${needCap} kişi, hedef Oda ${targetRoom.room_number || targetRoom.id} kapasitesi ${targetCap} kişilik!` : `✓ Kapasite uygun (${needCap} kişi / ${targetCap} kişilik oda).`;
+                setConfirmAction({
+                  title: `🔀 Oda Değişimi & Kıyas Onayı (Oda ${r.rooms?.room_number || r.room_id} → Oda ${targetRoom.room_number || targetRoom.id})`,
+                  message: `Taşınacak Misafir: ${fmtGuest(r)} (${fmtChannel(r.channel)} • ${needCap} kişi • ${r.check_in} → ${r.check_out})`,
+                  details: `Hedef Oda: ${targetRoom.name || `Oda ${targetRoom.room_number}`} (₺${Number(targetRoom.weekday_price || 0).toLocaleString('tr-TR')}/gece)\n${capWarn}${partnerRes ? `\nKarşılaştırma: ${fmtGuest(partnerRes)} (${partnerRes.check_in} → ${partnerRes.check_out}) mevcut odasında kalacak.` : ''}`,
+                  confirmLabel: `✅ Evet, ${fmtGuest(r).split(' ')[0]} → Oda ${targetRoom.room_number || targetRoom.id} Taşı`,
+                  tone: targetCap < needCap ? 'rose' : 'amber',
+                  onConfirm: async () => {
+                    const cleanNotes = (r.notes || '').replace(/\s*\([^)]*çakış[^)]*\)/gi, '').trim();
+                    const { error } = await supabase.from('reservations').update({ room_id: targetRoom.id, notes: cleanNotes || null }).eq('id', r.id);
+                    if (error) { setStatusMsg(`Oda taşıma hatası: ${error.message}`); return; }
+                    await recordStaffAction('ODA_DEGISTIR', r.reservation_code, `Oda ${r.room_id} → Oda ${targetRoom.room_number || targetRoom.id}`);
+                    setStatusMsg(`✅ ${fmtGuest(r)} → Oda ${targetRoom.room_number || targetRoom.id} taşındı.`);
+                    await loadAll();
+                  },
+                });
               };
               const dismissConflictNote = async (r) => {
                 const cleanNotes = (r.notes || '').replace(/\s*\([^)]*çakış[^)]*\)/gi, '').replace(/çakışma uyarısı[:\s]*/gi, '').trim();
@@ -1264,27 +1276,42 @@ export default function YonetimApp() {
 
                         <div className="text-[11px] text-gray-300 bg-white/[0.03] rounded-lg px-2.5 py-1.5">📝 {r.notes}</div>
 
-                        <div className="pt-1.5 border-t border-white/10 flex flex-wrap items-center gap-1.5">
-                          <span className="text-emerald-300 font-semibold">💡 {r.check_in} → {r.check_out} Tarihleri İçin Müsait Odalar ({r.guest_count || 1}+ Kişilik):</span>
-                          {alts.length === 0 ? (
-                            <>
-                              <span className="text-amber-300">Kapasitesi tam uyan yok — Aynı tarihlerde boş diğer odalar:</span>
-                              {dateFree.length === 0 ? (
-                                <span className="text-rose-300">Bu tarihlerde tüm odalar dolu.</span>
-                              ) : (
-                                dateFree.map((rm) => (
-                                  <button key={`df-${r.id}-${rm.id}`} type="button" onClick={() => moveResToRoom(r, rm)} className="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 font-semibold">
-                                    🔀 Oda {rm.room_number} ({rm.capacity} Kişi • ₺{Number(rm.weekday_price).toLocaleString('tr-TR')})
-                                  </button>
-                                ))
+                        <div className="pt-1.5 border-t border-white/10 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-emerald-300 font-semibold">💡 {r.check_in} → {r.check_out} İçin {fmtGuest(r).split(' ')[0]} Taşıma Alternatifleri:</span>
+                            {alts.length === 0 ? (
+                              <>
+                                <span className="text-amber-300">Kapasitesi tam uyan yok — Aynı tarihlerde boş diğer odalar:</span>
+                                {dateFree.length === 0 ? (
+                                  <span className="text-rose-300">Bu tarihlerde tüm odalar dolu.</span>
+                                ) : (
+                                  dateFree.map((rm) => (
+                                    <button key={`df-${r.id}-${rm.id}`} type="button" onClick={() => moveResToRoom(r, rm, partner)} className="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 font-semibold">
+                                      🔍 Oda {rm.room_number} ({rm.capacity} Kişi • ₺{Number(rm.weekday_price).toLocaleString('tr-TR')})
+                                    </button>
+                                  ))
+                                )}
+                              </>
+                            ) : (
+                              alts.slice(0, 5).map((rm) => (
+                                <button key={`alt-${r.id}-${rm.id}`} type="button" onClick={() => moveResToRoom(r, rm, partner)} className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-semibold">
+                                  🔍 Oda {rm.room_number} ({rm.capacity} Kişi • ₺{Number(rm.weekday_price).toLocaleString('tr-TR')})
+                                </button>
+                              ))
+                            )}
+                          </div>
+                          {partner && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-sky-300 font-semibold">💡 Alternatif (1. Misafir {fmtGuest(partner).split(' ')[0]} Taşınırsa — {partner.check_in} → {partner.check_out}):</span>
+                              {suggestRoomsFor(partner).slice(0, 4).map((rm) => (
+                                <button key={`pt-${partner.id}-${rm.id}`} type="button" onClick={() => moveResToRoom(partner, rm, r)} className="px-2 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 font-semibold">
+                                  🔍 {fmtGuest(partner).split(' ')[0]} → Oda {rm.room_number} ({rm.capacity} Kişi)
+                                </button>
+                              ))}
+                              {suggestRoomsFor(partner).length === 0 && (
+                                <span className="text-gray-400">1. misafirin tüm tarihleri için kapasitesi uygun başka boş oda yok.</span>
                               )}
-                            </>
-                          ) : (
-                            alts.slice(0, 5).map((rm) => (
-                              <button key={`alt-${r.id}-${rm.id}`} type="button" onClick={() => moveResToRoom(r, rm)} className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-semibold">
-                                🔀 Oda {rm.room_number} ({rm.capacity} Kişi • ₺{Number(rm.weekday_price).toLocaleString('tr-TR')})
-                              </button>
-                            ))
+                            </div>
                           )}
                         </div>
                       </div>
