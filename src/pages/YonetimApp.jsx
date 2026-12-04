@@ -2272,8 +2272,25 @@ export default function YonetimApp() {
                               <span className="px-1.5 py-0.5 rounded bg-white/5 text-sky-200 text-[10px]">
                                 {activeRes.payment_collector === 'hotel_pos' ? '💳 POS' : activeRes.payment_collector === 'hotel_iban' ? '🏦 IBAN' : activeRes.payment_collector === 'airbnb_payout' || activeRes.payment_collector === 'expedia_payout' || !isHotelCollectedChannel(activeRes.channel) ? '🌐 Platform' : '💵 Nakit'}
                               </span>
-                              <span className="text-emerald-300">Bahçe: ₺{Number(activeRes.folio_extras_total || 0).toLocaleString('tr-TR')}</span>
+                              <span className="text-emerald-300">
+                                Bahçe: ₺{Number(activeRes.folio_extras_total || 0).toLocaleString('tr-TR')}
+                                {(() => {
+                                  const paidExt = ledger
+                                    .filter((l) => l.entry_type === 'gelir' && String(l.description || '').includes(activeRes.reservation_code) && (l.category === 'bahce' || l.category === 'oda_ekstra' || /bahçe|bahce|ekstra/i.test(l.description || '')))
+                                    .reduce((s, l) => s + Number(l.amount || 0), 0);
+                                  return paidExt > 0 ? ` (Ödenen: ₺${paidExt.toLocaleString('tr-TR')})` : '';
+                                })()}
+                              </span>
                             </div>
+                            {(() => {
+                              const rLedCnt = ledger.filter((l) => l.entry_type === 'gelir' && String(l.description || '').includes(activeRes.reservation_code)).length;
+                              if (rLedCnt === 0) return null;
+                              return (
+                                <div className="text-[10px] text-sky-200/90 pt-0.5">
+                                  🧾 Kasa / Bahçe Hareketi: <strong>{rLedCnt} işlem</strong> (detay için tıklayın)
+                                </div>
+                              );
+                            })()}
                             <div className="flex justify-between items-center text-[10px] pt-1 border-t border-white/5 text-gray-300 gap-1 flex-wrap">
                               <span>Tutar: <strong className="text-white">{currencySymbol(activeRes.currency)}{Number(activeRes.guest_paid_total || 0).toLocaleString('tr-TR')}</strong></span>
                               <span>Ödenen: <strong className="text-emerald-300">{currencySymbol(activeRes.currency)}{Number(activeRes.paid_amount || 0).toLocaleString('tr-TR')}</strong></span>
@@ -6061,6 +6078,52 @@ export default function YonetimApp() {
                       </button>
                     </div>
                   </div>
+
+                  {/* Oda Harcama, Bahçe & Tahsilat Geçmişi */}
+                  {(() => {
+                    const roomLedRows = ledger.filter((l) => String(l.description || '').includes(activeRes.reservation_code));
+                    const roomOrdRows = orders.filter((o) => o.status !== 'cancelled' && o.reservation_id === activeRes.id);
+                    if (roomLedRows.length === 0 && roomOrdRows.length === 0) return null;
+                    return (
+                      <div className="rounded-2xl bg-white/[0.05] border border-sky-400/25 p-3 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-sky-300">🧾 Oda Harcama, Bahçe &amp; Kasa Tahsilat Geçmişi ({roomLedRows.length + roomOrdRows.length})</span>
+                        </div>
+                        <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                          {roomOrdRows.map((o) => (
+                            <div key={`rm-ord-${o.id}`} className="rounded-xl bg-emerald-500/10 border border-emerald-400/25 px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                              <div className="min-w-0">
+                                <span className="font-bold text-emerald-300 mr-1.5">🌿 Bahçe / Sipariş</span>
+                                <span className="text-gray-300">{fmtDateTR(String(o.created_at || '').slice(0, 10))}</span>
+                                <span className="text-white ml-1.5">{(o.folio_order_items || []).map((it) => `${it.quantity}× ${it.item_name || 'Ürün'}`).join(', ') || o.source_unit}</span>
+                              </div>
+                              <span className="font-bold text-emerald-300">+₺{Number(o.total_amount || 0).toLocaleString('tr-TR')}</span>
+                            </div>
+                          ))}
+                          {roomLedRows.map((l) => {
+                            const lCur = parseLedgerCurrency(l);
+                            const isB = l.category === 'bahce' || /bahçe|bahce/i.test(l.description || '');
+                            const isE = l.category === 'oda_ekstra' || /ekstra/i.test(l.description || '');
+                            return (
+                              <div key={`rm-led-${l.id}`} className="rounded-xl bg-white/[0.06] border border-white/10 px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                <div className="min-w-0 flex-1">
+                                  <span className={`px-1.5 py-0.5 rounded font-bold text-[10px] mr-1.5 ${isB ? 'bg-emerald-500/20 text-emerald-200' : isE ? 'bg-amber-400/20 text-amber-200' : 'bg-sky-500/20 text-sky-200'}`}>
+                                    {isB ? '🌿 Arka Bahçe' : isE ? '➕ Ekstra' : '🏨 Konaklama'}
+                                  </span>
+                                  <span className="text-amber-200 font-mono">{fmtDateTR(l.entry_date)}</span>
+                                  <span className="text-gray-300 ml-1.5">({l.payment_method})</span>
+                                  <div className="text-gray-200 truncate mt-0.5">{l.description}</div>
+                                </div>
+                                <span className={`font-bold shrink-0 ${l.entry_type === 'gelir' ? 'text-emerald-300' : 'text-rose-300'}`}>
+                                  {l.entry_type === 'gelir' ? '+' : '-'}{currencySymbol(lCur)}{Number(l.amount || 0).toLocaleString('tr-TR')}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* Alınan / Kısmi Ödeme & Odaya Ekstra Ekleme */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0">
