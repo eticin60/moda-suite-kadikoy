@@ -92,8 +92,17 @@ export default function YonetimApp() {
   const [authPass, setAuthPass] = useState('');
   const [authError, setAuthError] = useState('');
 
-  const [roleView, setRoleView] = useState(expectedStaffRole || 'patron');
-  const isPatron = (expectedStaffRole || roleView || 'patron') === 'patron';
+  const [roleView, setRoleView] = useState(() => {
+    if (expectedStaffRole) return expectedStaffRole;
+    try {
+      const s = JSON.parse(sessionStorage.getItem('ms_staff_session') || 'null');
+      if (s?.role) return s.role;
+    } catch {}
+    return 'patron';
+  });
+  const effectiveRole = expectedStaffRole || (session ? roleView : (staffSession?.role || 'reception'));
+  const isPatron = effectiveRole === 'patron';
+  const [mobileGanttDay, setMobileGanttDay] = useState(() => new Date().toISOString().slice(0, 10));
   const [activeTab, setActiveTab] = useState(
     expectedStaffRole === 'kitchen' ? 'kds' : expectedStaffRole === 'housekeeping' ? 'hk' : 'pms'
   );
@@ -978,10 +987,10 @@ export default function YonetimApp() {
               {session ? session.user.email : `${staffSession?.full_name} (${staffSession?.staff_code})`}
             </span>
             <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-semibold border border-amber-400/30">
-              {roleView === 'patron' ? '👑 Patron Modu' : roleView === 'technical' ? '🔧 Teknik Ekip' : roleView === 'reception' ? '🏨 Resepsiyon' : roleView === 'kitchen' ? '👨‍🍳 Mutfak KDS' : '🧹 Temizlikçi'}
+              {effectiveRole === 'patron' ? '👑 Patron Modu' : effectiveRole === 'technical' ? '🔧 Teknik Ekip' : effectiveRole === 'reception' ? '🏨 Resepsiyon' : effectiveRole === 'kitchen' ? '👨‍🍳 Mutfak KDS' : '🧹 Temizlikçi'}
             </span>
           </div>
-          {!expectedStaffRole && (
+          {!expectedStaffRole && (session || staffSession?.role === 'patron') && (
             <div className="flex flex-wrap gap-1.5">
               {[
                 { id: 'patron', label: '👑 Patron', tab: 'pms' },
@@ -1082,10 +1091,7 @@ export default function YonetimApp() {
             { id: 'cameras', label: '📹 Kameralar', roles: ['patron', 'technical'] },
             { id: 'staff', label: '👥 Personel & Log', roles: ['patron'] },
           ]
-            .filter((t) => {
-              const activeRole = expectedStaffRole || roleView || 'patron';
-              return activeRole === 'patron' || t.roles.includes(activeRole);
-            })
+            .filter((t) => effectiveRole === 'patron' || t.roles.includes(effectiveRole))
             .map((t) => (
             <button
               key={t.id}
@@ -1979,7 +1985,96 @@ export default function YonetimApp() {
                   </button>
                 </div>
               </div>
-              <div ref={ganttScrollRef} className="overflow-x-auto pb-2">
+              {/* MOBİL GÜNLÜK ODA KARTLARI (md:hidden) */}
+              <div className="md:hidden space-y-3">
+                <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                  {ganttDays.map((d) => {
+                    const activeD = ganttDays.includes(mobileGanttDay) ? mobileGanttDay : ganttDays[0];
+                    const isSel = d === activeD;
+                    return (
+                      <button
+                        key={`m-${d}`}
+                        type="button"
+                        onClick={() => setMobileGanttDay(d)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 border transition ${
+                          isSel
+                            ? 'bg-emerald-500 text-black border-emerald-400 shadow'
+                            : 'bg-white/[0.04] border-white/10 text-gray-300'
+                        }`}
+                      >
+                        {d === todayStr ? `Bugün (${fmtShortDateTR(d)})` : fmtShortDateTR(d)}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="space-y-2">
+                  {(() => {
+                    const d = ganttDays.includes(mobileGanttDay) ? mobileGanttDay : ganttDays[0];
+                    return rooms.map((rm) => {
+                      const stayHits = reservations.filter((r) => r.room_id === rm.id && r.status !== 'cancelled' && !(r.status === 'checked_out' && d >= todayStr) && r.check_in <= d && r.check_out > d);
+                      const stayHit = stayHits[0];
+                      const checkoutHit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_out === d);
+                      const fmtWho = (r) => {
+                        const gArr = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                        return gArr.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
+                      };
+                      let badgeText = '🟢 Boş';
+                      let badgeCls = 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300';
+                      let detailLine = `Müsait • ₺${Number(rm.weekday_price || 0).toLocaleString('tr-TR')}/gece`;
+                      if (stayHits.length > 1) {
+                        badgeText = `⚠️ ÇAKIŞMA (${stayHits.length})`;
+                        badgeCls = 'bg-rose-600/35 border-rose-400 text-rose-100';
+                        detailLine = stayHits.map((s) => `${fmtWho(s)} (${getChannelLabel(s.channel)})`).join(' ⚡ ');
+                      } else if (stayHit) {
+                        const isBlk = stayHit.status === 'blocked';
+                        const isIn = stayHit.status === 'checked_in';
+                        badgeText = isBlk ? '🔒 Blokaj' : isIn ? '🔴 Dolu' : '🟡 Rezerve';
+                        badgeCls = isBlk ? 'bg-stone-800 border-rose-500/40 text-rose-300' : isIn ? 'bg-rose-500/20 border-rose-400/40 text-rose-200' : 'bg-amber-500/20 border-amber-400/40 text-amber-200';
+                        detailLine = isBlk ? 'Satışa Kapalı' : `${fmtWho(stayHit)} • ${getChannelLabel(stayHit.channel)} (${fmtShortDateTR(stayHit.check_in)} → ${fmtShortDateTR(stayHit.check_out)})`;
+                      } else if (checkoutHit) {
+                        const isDirty = d === todayStr && rm.housekeeping_status !== 'clean';
+                        badgeText = isDirty ? '🧹 Temizlik' : '✅ Çıkış / Boş';
+                        badgeCls = isDirty ? 'bg-purple-500/25 border-purple-400/45 text-purple-200' : 'bg-orange-500/20 border-orange-400/40 text-orange-200';
+                        detailLine = `${fmtWho(checkoutHit)} (${checkoutHit.check_out_time || '11:00'})`;
+                      } else if (d === todayStr && rm.housekeeping_status === 'dirty') {
+                        badgeText = '🧹 Temizlik';
+                        badgeCls = 'bg-purple-500/25 border-purple-400/45 text-purple-200';
+                        detailLine = 'Temizlik bekliyor';
+                      }
+                      return (
+                        <div
+                          key={`mob-${rm.id}`}
+                          onClick={() => {
+                            const clickedRes = stayHit || checkoutHit;
+                            if (clickedRes) {
+                              setFocusedResId(clickedRes.id);
+                              setSelectedRoomModal(rm.id);
+                            } else {
+                              const nextDay = toLocalDateStr(new Date(new Date(`${d}T12:00:00`).getTime() + 86400000));
+                              setNewRes((prev) => ({ ...prev, room_id: rm.id, check_in: d, check_out: nextDay, guest_paid_total: rm.weekday_price }));
+                              setShowNewBookingForm(true);
+                            }
+                          }}
+                          className="rounded-2xl bg-black/40 border border-white/10 p-3 flex items-center justify-between gap-2.5 active:scale-[0.99] transition"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            {renderRoomThumb(rm.room_number || rm.id, 'w-10 h-10')}
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-white truncate">{rm.name || `Oda ${rm.room_number}`}</div>
+                              <div className="text-[11px] text-gray-300 truncate">{detailLine}</div>
+                            </div>
+                          </div>
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border shrink-0 ${badgeCls}`}>
+                            {badgeText}
+                          </span>
+                        </div>
+                      );
+                    });
+                  })()}
+                </div>
+              </div>
+
+              <div ref={ganttScrollRef} className="hidden md:block overflow-x-auto pb-2">
               <table className={`w-full text-left text-xs border-collapse ${ganttDays.length > 1 ? 'table-fixed' : ''}`}>
                 <thead>
                   <tr className="border-b border-white/10">
@@ -4044,7 +4139,7 @@ export default function YonetimApp() {
         )}
 
         {/* TAB 8: ÇALIŞANLAR, İZOLE DEPARTMAN LİNKLERİ & İŞLEM LOGLARI (YALNIZCA ADMİN) */}
-        {activeTab === 'staff' && !expectedStaffRole && (
+        {activeTab === 'staff' && isPatron && !expectedStaffRole && (
           <div className="grid lg:grid-cols-12 gap-6 text-xs">
             <div className="lg:col-span-5 space-y-5">
               <div className="rounded-3xl bg-[#101915]/85 border border-amber-400/30 p-5 space-y-3">
