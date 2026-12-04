@@ -1193,6 +1193,8 @@ export default function YonetimApp() {
     return '';
   };
   const isRevenueSinceTakeover = (r) => {
+    const ch = String(r?.channel || '').toLowerCase();
+    const isOta = ['airbnb', 'expedia', 'booking', 'hotels_com'].includes(ch);
     const rawB = r?.payment_breakdown?.booking_date;
     const bDate = normalizeBookingDateIso(rawB);
     if (bDate) return bDate >= '2026-12-01';
@@ -1202,6 +1204,8 @@ export default function YonetimApp() {
       const parsedNoteB = normalizeBookingDateIso(noteB[1]);
       if (parsedNoteB) return parsedNoteB >= '2026-12-01';
     }
+    // OTA (Airbnb / Expedia / Booking) kaydında Booking Tarihi 1 Aralık+ olarak girilmemişse devir öncesi sayılır ve ciroya eklenmez
+    if (isOta) return false;
     const ci = String(r?.check_in || '').slice(0, 10);
     return ci >= '2026-12-01';
   };
@@ -6046,7 +6050,8 @@ export default function YonetimApp() {
         const todayOutRows = reservations.filter((r) => r.status !== 'cancelled' && r.check_out === todayStr);
         const todayOrders = orders.filter((o) => String(o.created_at || '').slice(0, 10) === todayStr);
         const todayLedgerIn = ledger.filter((l) => l.entry_date === todayStr && l.entry_type === 'gelir');
-        const monthRes = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && String(r.check_in || '').startsWith(activeMonthPrefix) && isRevenueSinceTakeover(r));
+        const monthAllRes = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && String(r.check_in || '').startsWith(activeMonthPrefix));
+        const monthRes = monthAllRes.filter((r) => isRevenueSinceTakeover(r));
         const titleMap = {
           rooms: `Toplam Oda Listesi (${rooms.length} Suit)`,
           occupied: `Bugün Dolu Odalar (${occupiedToday}/${rooms.length || 10} • %${occupancyPct})`,
@@ -6299,6 +6304,10 @@ export default function YonetimApp() {
 
               {activeKpiModal === 'monthly' && (
                 <div className="space-y-3">
+                  <div className="rounded-xl bg-amber-400/10 border border-amber-400/35 px-3.5 py-2 text-[11px] text-amber-200 flex flex-wrap items-center justify-between gap-2">
+                    <span>📌 <strong>1 Aralık 2026 Devir Kuralı:</strong> Booking Date 1 Aralık öncesi olan (veya tarihi girilmemiş) Airbnb / Expedia / Booking kayıtları odada normal işlenir ancak <strong>ciroya yansıtılmaz</strong>.</span>
+                    <span className="font-bold text-emerald-300">{monthRes.length} Dahil / {monthAllRes.length - monthRes.length} Hariç</span>
+                  </div>
                   <div className="grid grid-cols-3 gap-3">
                     <div className="rounded-2xl bg-black/45 border border-emerald-400/30 p-3">
                       <div className="text-gray-400">TL Ciro (₺)</div>
@@ -6316,14 +6325,16 @@ export default function YonetimApp() {
                   <div className="max-h-[340px] overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.06]">
                     <table className="w-full text-left text-xs">
                       <thead className="text-gray-400 border-b border-white/10 sticky top-0 bg-[#152547]">
-                        <tr><th className="py-2 px-3">Oda</th><th className="py-2 px-3">Tarih</th><th className="py-2 px-3">Kanal</th><th className="py-2 px-3">Misafir / Kod</th><th className="py-2 px-3 text-right">Tutar</th></tr>
+                        <tr><th className="py-2 px-3">Oda</th><th className="py-2 px-3">Konaklama</th><th className="py-2 px-3">Kanal</th><th className="py-2 px-3">Misafir / Kod</th><th className="py-2 px-3">Booking Tarihi</th><th className="py-2 px-3 text-right">Tutar</th></tr>
                       </thead>
                       <tbody className="divide-y divide-white/5">
-                        {monthRes.map((r) => {
+                        {monthAllRes.map((r) => {
                           const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
                           const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
+                          const included = isRevenueSinceTakeover(r);
+                          const bDateIso = normalizeBookingDateIso(r.payment_breakdown?.booking_date);
                           return (
-                            <tr key={r.id} className="hover:bg-white/[0.03]">
+                            <tr key={r.id} className={`hover:bg-white/[0.03] ${included ? '' : 'opacity-65 bg-rose-500/[0.04]'}`}>
                               <td className="py-2 px-3 font-bold text-white whitespace-nowrap">
                                 <div className="flex items-center gap-2">
                                   {renderRoomThumb(r.rooms?.room_number || r.room_id, 'w-7 h-7')}
@@ -6331,9 +6342,34 @@ export default function YonetimApp() {
                                 </div>
                               </td>
                               <td className="py-2 px-3 text-amber-200 whitespace-nowrap">{fmtDateTR(r.check_in)} → {fmtDateTR(r.check_out)}</td>
-                              <td className="py-2 px-3 uppercase text-gray-300">{getChannelLabel(r.channel)}</td>
-                              <td className="py-2 px-3 text-white font-medium min-w-[180px]">{gFull}</td>
-                              <td className="py-2 px-3 text-right font-bold text-emerald-300 whitespace-nowrap">{currencySymbol(r.currency)}{Number(r.guest_paid_total || 0).toLocaleString('tr-TR')}</td>
+                              <td className="py-2 px-3 uppercase text-gray-300 whitespace-nowrap">{getChannelLabel(r.channel)}</td>
+                              <td className="py-2 px-3 text-white font-medium min-w-[160px]">
+                                <div>{gFull}</div>
+                                {!included && (
+                                  <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-400/35 text-rose-200 text-[10px] font-bold">
+                                    ⛔ Booking Date 1 Aralık Öncesi (Ciro Dışı)
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2 px-3 whitespace-nowrap">
+                                <input
+                                  type="date"
+                                  value={bDateIso}
+                                  onChange={async (e) => {
+                                    const val = e.target.value || null;
+                                    const nextPb = { ...(r.payment_breakdown || {}), booking_date: val };
+                                    const pRes = await portalExec('update_res_details', { reservation_id: r.id, payment_breakdown: nextPb });
+                                    if (!pRes) await supabase.from('reservations').update({ payment_breakdown: nextPb }).eq('id', r.id);
+                                    setStatusMsg(`Booking tarihi güncellendi (${val || 'Temizlendi'}).`);
+                                    await loadAll();
+                                  }}
+                                  className="rounded-lg bg-[#101c36] border border-white/15 px-2 py-1 text-[11px] text-sky-200"
+                                  title="Booking Tarihi (1 Aralık+ ise ciroya dahil olur)"
+                                />
+                              </td>
+                              <td className={`py-2 px-3 text-right font-bold whitespace-nowrap ${included ? 'text-emerald-300' : 'text-gray-400 line-through'}`}>
+                                {currencySymbol(r.currency)}{Number(r.guest_paid_total || 0).toLocaleString('tr-TR')}
+                              </td>
                             </tr>
                           );
                         })}
