@@ -512,7 +512,8 @@ export default function YonetimApp() {
         triggerHkAlert(newest, roomsList);
       }
     };
-    if (r1.data && (hasSession || r1.data.length > 0)) setRooms(r1.data);
+    const sortRoomsList = (list) => [...(list || [])].sort((a, b) => Number(a.room_number || a.id) - Number(b.room_number || b.id));
+    if (r1.data && (hasSession || r1.data.length > 0)) setRooms(sortRoomsList(r1.data));
     if (r2.data && (hasSession || r2.data.length > 0)) setReservations(normalizeResBalances(r2.data));
     if (r3.data && (hasSession || r3.data.length > 0)) setGuests(r3.data);
     if (r4.data && (hasSession || r4.data.length > 0)) setOrders(r4.data);
@@ -546,8 +547,8 @@ export default function YonetimApp() {
       if (portalErr) {
         setStatusMsg(`Portal veri yükleme hatası: ${portalErr.message}`);
       } else if (portalData?.ok) {
-        const nextRooms = Array.isArray(portalData.rooms) && portalData.rooms.length > 0 ? portalData.rooms : rooms;
-        if (Array.isArray(portalData.rooms) && portalData.rooms.length > 0) setRooms(portalData.rooms);
+        const nextRooms = Array.isArray(portalData.rooms) && portalData.rooms.length > 0 ? sortRoomsList(portalData.rooms) : rooms;
+        if (Array.isArray(portalData.rooms) && portalData.rooms.length > 0) setRooms(nextRooms);
         if (Array.isArray(portalData.reservations)) {
           const normPortalRes = normalizeResBalances(portalData.reservations);
           setReservations(
@@ -948,21 +949,23 @@ export default function YonetimApp() {
   };
 
   const updateHkStatus = async (roomId, status, noteText = '') => {
-    const pRes = await portalExec('hk_status', { room_id: roomId, status, note: noteText || undefined });
+    const rmObj = rooms.find((x) => Number(x.id) === Number(roomId));
+    const rmNo = rmObj?.room_number || roomId;
+    const pRes = await portalExec('hk_status', { room_id: Number(roomId), status, note: noteText || undefined });
     if (pRes) {
       if (pRes.error) { setStatusMsg(`Temizlik güncelleme hatası: ${pRes.error.message}`); return; }
     } else {
-      const { error } = await supabase.from('rooms').update({ housekeeping_status: status, last_cleaned_at: status === 'clean' ? new Date().toISOString() : undefined }).eq('id', roomId);
+      const { error } = await supabase.from('rooms').update({ housekeeping_status: status, last_cleaned_at: status === 'clean' ? new Date().toISOString() : undefined }).eq('id', Number(roomId));
       if (error) { setStatusMsg(`Temizlik güncelleme hatası: ${error.message}`); return; }
       await supabase.from('housekeeping_logs').insert({
-        room_id: roomId,
+        room_id: Number(roomId),
         status,
         staff_name: staffSession?.full_name || session?.user?.email || 'Temizlik Ekibi',
         note: noteText || null,
       });
-      await recordStaffAction('HOUSEKEEPING', `Oda ${roomId}`, `Durum: ${status}${noteText ? ` • ${noteText}` : ''}`);
+      await recordStaffAction('HOUSEKEEPING', `Oda ${rmNo}`, `Durum: ${status}${noteText ? ` • ${noteText}` : ''}`);
     }
-    setStatusMsg(`Oda ${roomId} temizlik durumu güncellendi: ${status === 'clean' ? 'Temiz & Hazır ✓' : status === 'dirty' ? 'Temizlik Bekliyor' : 'Bakımda'}`);
+    setStatusMsg(`Oda ${rmNo} durumu güncellendi: ${status === 'clean' ? 'Temiz & Hazır ✓' : status === 'dirty' ? 'Temizlik Bekliyor' : status === 'inspecting' ? '🛎️ Oda İsteği Gönderildi' : '🔧 Bakımda'}`);
     await loadAll();
   };
 
@@ -2018,7 +2021,10 @@ export default function YonetimApp() {
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                       <select
                         value={dispatchForm.room_id}
-                        onChange={(e) => setDispatchForm({ ...dispatchForm, room_id: Number(e.target.value) })}
+                        onChange={(e) => {
+                          const nextId = Number(e.target.value);
+                          setDispatchForm((prev) => ({ ...prev, room_id: nextId }));
+                        }}
                         className="sm:col-span-3 rounded-xl bg-[#101c36] border border-amber-400/35 px-3 py-2 text-white font-bold"
                       >
                         {rooms.map((rm) => (
@@ -4630,7 +4636,10 @@ export default function YonetimApp() {
               <span className="font-bold text-amber-300 mr-1">🛎️ Hizmetliye / Odaya İstek:</span>
               <select
                 value={dispatchForm.room_id}
-                onChange={(e) => setDispatchForm({ ...dispatchForm, room_id: Number(e.target.value) })}
+                onChange={(e) => {
+                  const nextId = Number(e.target.value);
+                  setDispatchForm((prev) => ({ ...prev, room_id: nextId }));
+                }}
                 className="rounded-xl bg-[#101c36] border border-white/15 px-2.5 py-2 text-white font-bold"
               >
                 {rooms.map((rm) => <option key={`kds-dp-${rm.id}`} value={rm.id}>Oda {rm.room_number}</option>)}
