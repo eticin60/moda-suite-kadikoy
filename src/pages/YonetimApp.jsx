@@ -2035,7 +2035,7 @@ export default function YonetimApp() {
                       </select>
                       <input
                         value={dispatchForm.note}
-                        onChange={(e) => setDispatchForm({ ...dispatchForm, note: e.target.value })}
+                        onChange={(e) => setDispatchForm((prev) => ({ ...prev, note: e.target.value }))}
                         placeholder="Ek detay / adet / not yazın (ör. 2 ekstra yastık + sıcak su)..."
                         className="sm:col-span-6 rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white"
                       />
@@ -4656,7 +4656,7 @@ export default function YonetimApp() {
               ))}
               <input
                 value={dispatchForm.note}
-                onChange={(e) => setDispatchForm({ ...dispatchForm, note: e.target.value })}
+                onChange={(e) => setDispatchForm((prev) => ({ ...prev, note: e.target.value }))}
                 placeholder="Not (ör. Oda 4 tepsi toplama)..."
                 className="flex-1 min-w-[160px] rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white"
               />
