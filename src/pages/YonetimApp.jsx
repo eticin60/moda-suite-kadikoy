@@ -882,16 +882,16 @@ export default function YonetimApp() {
 
         <nav className="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 pt-3.5">
           {[
-            { id: 'rezervasyon', label: '0. Rezervasyon Çizelgesi', roles: ['patron', 'reception'] },
-            { id: 'pms', label: '1. PMS & Doluluk', roles: ['patron', 'reception'] },
-            { id: 'kbs', label: '2. Emniyet KBS', roles: ['patron', 'reception'] },
-            { id: 'kds', label: '3. Mutfak & Menü', roles: ['patron', 'kitchen'] },
-            { id: 'hk', label: '4. Temizlik, Kalite & Kasa', roles: ['patron', 'housekeeping'] },
-            { id: 'import', label: '5. Aktarım & WA', roles: ['patron'] },
-            { id: 'marketing', label: '6. QR, Tablet/NFC & Sosyal', roles: ['patron'] },
-            { id: 'coworking', label: '7. Coworking & Özet', roles: ['patron'] },
-            { id: 'cameras', label: '8. Kameralar', roles: ['patron'] },
-            { id: 'staff', label: '9. Personel & Log', roles: ['patron'] },
+            { id: 'rezervasyon', label: '1. Rezervasyon Çizelgesi', roles: ['patron', 'reception'] },
+            { id: 'pms', label: '2. PMS & Doluluk', roles: ['patron', 'reception'] },
+            { id: 'kbs', label: '3. Emniyet KBS', roles: ['patron', 'reception'] },
+            { id: 'kds', label: '4. Mutfak & Menü', roles: ['patron', 'kitchen'] },
+            { id: 'hk', label: '5. Temizlik, Kalite & Kasa', roles: ['patron', 'housekeeping'] },
+            { id: 'import', label: '6. Aktarım & WA', roles: ['patron'] },
+            { id: 'marketing', label: '7. QR, Tablet/NFC & Sosyal', roles: ['patron'] },
+            { id: 'coworking', label: '8. Coworking & Özet', roles: ['patron'] },
+            { id: 'cameras', label: '9. Kameralar', roles: ['patron'] },
+            { id: 'staff', label: '10. Personel & Log', roles: ['patron'] },
           ]
             .filter((t) => {
               const activeRole = expectedStaffRole || roleView || 'patron';
