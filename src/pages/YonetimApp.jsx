@@ -65,7 +65,7 @@ function buildQrSvgMarkup(seed) {
 export default function YonetimApp() {
   const portalParam = new URLSearchParams(window.location.search).get('portal');
   const expectedStaffRole =
-    portalParam === 'resepsiyon' ? 'reception' : portalParam === 'mutfak' ? 'kitchen' : portalParam === 'hizmetli' ? 'housekeeping' : null;
+    portalParam === 'resepsiyon' ? 'reception' : portalParam === 'mutfak' ? 'kitchen' : portalParam === 'hizmetli' ? 'housekeeping' : portalParam === 'teknik' ? 'technical' : null;
 
   const [session, setSession] = useState(null);
   const [staffSession, setStaffSession] = useState(() => {
@@ -1253,7 +1253,7 @@ export default function YonetimApp() {
               <div>
                 <span className="text-[10px] uppercase tracking-widest text-emerald-300 font-bold">KADIKÖY MODA SUİTE • DEPARTMAN PORTALI</span>
                 <h1 className="font-serif text-xl font-bold text-white">
-                  {expectedStaffRole === 'reception' ? '🏨 Kadıköy Moda Suite Resepsiyon' : expectedStaffRole === 'kitchen' ? '👨‍🍳 Kadıköy Moda Suite Mutfak KDS' : '🧹 Kadıköy Moda Suite Kat Hizmetleri'}
+                  {expectedStaffRole === 'reception' ? '🏨 Kadıköy Moda Suite Resepsiyon' : expectedStaffRole === 'kitchen' ? '👨‍🍳 Kadıköy Moda Suite Mutfak KDS' : expectedStaffRole === 'technical' ? '🛠️ Kadıköy Moda Suite Teknik Servis' : '🧹 Kadıköy Moda Suite Kat Hizmetleri'}
                 </h1>
               </div>
             </div>
