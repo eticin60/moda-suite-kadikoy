@@ -7296,17 +7296,7 @@ export default function YonetimApp() {
                         const desc = `Oda ${rm?.room_number} ${cat === 'bahce' ? 'Arka Bahçe' : cat === 'oda_ekstra' ? 'Oda Ekstra' : 'Konaklama'} Tahsilat (${activeRes.reservation_code}) ${roomPayForm.note ? `- ${roomPayForm.note}` : ''}`.replace(/\s+/g, ' ').trim();
 
                         if (isExtraCat) {
-                          // Ekstra / Arka Bahçe ödemeleri folio_extras_total (₺) bakiyesinden düşer (EUR/USD girilirse kurdan TL karşılığı düşülür), konaklama dövizine karışmaz
-                          const tryEq = payCur === 'EUR' ? payAmt * Number(fxRates?.EUR || 38.5) : payCur === 'USD' ? payAmt * Number(fxRates?.USD || 35.5) : payAmt;
-                          const nextExtras = Math.max(0, Number((Number(activeRes.folio_extras_total || 0) - tryEq).toFixed(2)));
-                          const pRes = await portalExec('update_res_details', {
-                            reservation_id: activeRes.id,
-                            folio_extras_total: nextExtras,
-                          });
-                          if (pRes?.error) { setStatusMsg(`Tahsilat hatası: ${pRes.error.message}`); return; }
-                          if (!pRes) {
-                            await supabase.from('reservations').update({ folio_extras_total: nextExtras }).eq('id', activeRes.id);
-                          }
+                          // Önce kasaya (finance_ledger) işle; kasa kaydı başarısız olursa odanın ekstra borcundan düşme!
                           const ledPayload = {
                             entry_date: todayStr,
                             entry_type: 'gelir',
@@ -7321,6 +7311,16 @@ export default function YonetimApp() {
                             const { error: ledErr } = await supabase.from('finance_ledger').insert(ledPayload);
                             if (ledErr) { setStatusMsg(`Kasa kayıt hatası: ${ledErr.message}`); return; }
                             await recordStaffAction('EKSTRA_TAHSILAT', activeRes.reservation_code, `${currencySymbol(payCur)}${payAmt} (${roomPayForm.method})`);
+                          }
+                          const tryEq = payCur === 'EUR' ? payAmt * Number(fxRates?.EUR || 38.5) : payCur === 'USD' ? payAmt * Number(fxRates?.USD || 35.5) : payAmt;
+                          const nextExtras = Math.max(0, Number((Number(activeRes.folio_extras_total || 0) - tryEq).toFixed(2)));
+                          const pRes = await portalExec('update_res_details', {
+                            reservation_id: activeRes.id,
+                            folio_extras_total: nextExtras,
+                          });
+                          if (pRes?.error) { setStatusMsg(`Tahsilat hatası: ${pRes.error.message}`); return; }
+                          if (!pRes) {
+                            await supabase.from('reservations').update({ folio_extras_total: nextExtras }).eq('id', activeRes.id);
                           }
                           setRoomPayForm({ amount: '', currency: activeRes.currency || 'TRY', method: 'Nakit', category: 'konaklama', note: '' });
                           setStatusMsg(`Oda ${rm?.room_number} için ${currencySymbol(payCur)}${payAmt} ${cat === 'bahce' ? 'Arka Bahçe' : 'Ekstra'} tahsilatı kasaya işlendi.`);
