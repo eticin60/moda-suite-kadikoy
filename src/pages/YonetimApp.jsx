@@ -1462,6 +1462,9 @@ export default function YonetimApp() {
   const totalRemainingUsd = remainingRows.filter((r) => isHotelCollectedChannel(r.channel) && r.currency === 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
   // A4: Gerçek müşteri doluluğu blokajlı odaları hariç tutar
   const occupiedToday = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && isResActiveNow(r) && r.status !== 'blocked')).length;
+  const occupiedGuestsCount = reservations
+    .filter((r) => isResActiveNow(r) && r.status !== 'blocked')
+    .reduce((s, r) => s + Math.max(Number(r.guest_count || 0), r.reservation_guests?.length || 0, 1), 0);
   const blockedToday = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && isResActiveNow(r) && r.status === 'blocked')).length;
   const sellableRoomCount = Math.max(1, (rooms.length || 10) - blockedToday);
   const occupancyPct = Math.round((occupiedToday / sellableRoomCount) * 100);
@@ -2103,7 +2106,7 @@ export default function YonetimApp() {
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
                   {[
                     { id: 'all', label: `Tümü (${rooms.length})` },
-                    { id: 'occupied', label: `🟢 Dolu (${occupiedToday})` },
+                    { id: 'occupied', label: `🟢 Dolu (${occupiedToday} Oda • ${occupiedGuestsCount} Kişi)` },
                     { id: 'vacant', label: `⚪ Boş & Temiz (${vacantCleanCount})` },
                     { id: 'today_in', label: `🛎️ Bugün Girecekler (${todayInCount})` },
                     { id: 'today_out', label: `🚪 Bugün Çıkacaklar (${todayOutCount})` },
@@ -2950,7 +2953,7 @@ export default function YonetimApp() {
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                   {[
                     { id: 'current_upcoming', label: `✨ Aktif & Gelecek (${currentUpcomingCount})` },
-                    { id: 'active', label: `🟢 Bugün Odada (${activeNowCount})` },
+                    { id: 'active', label: `🟢 Bugün Odada (${activeNowCount} Oda • ${occupiedGuestsCount} Kişi)` },
                     { id: 'upcoming', label: `📅 Yaklaşan (${upcomingCount})` },
                     { id: 'unpaid', label: `💳 Kalan Ödemeli (${unpaidCount})` },
                     { id: 'checked_in', label: `✅ Giriş Yapılan (${checkedInCount})` },
@@ -3447,9 +3450,26 @@ export default function YonetimApp() {
                   <h3 className="font-serif text-base font-bold text-emerald-200">
                     Şu An Odada Olanlar (Aktif Konaklayanlar)
                   </h3>
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 text-xs font-bold">
-                    {inHouseKbsGuests.length} Kişi
+                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 text-xs font-bold">
+                    {occupiedToday} Oda • {inHouseKbsGuests.length} Kimlik / {occupiedGuestsCount} Toplam Kişi
                   </span>
+                  {occupiedGuestsCount > inHouseKbsGuests.length && (() => {
+                    const missingIdRooms = reservations
+                      .filter((r) => isResActiveNow(r) && r.status !== 'blocked')
+                      .map((r) => {
+                        const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                        const exp = Math.max(Number(r.guest_count || 0), rG.length || 0, 1);
+                        if (rG.length >= exp) return null;
+                        return `Oda ${r.rooms?.room_number || r.room_id} (${rG.length}/${exp})`;
+                      })
+                      .filter(Boolean);
+                    if (!missingIdRooms.length) return null;
+                    return (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/35 text-amber-200 text-[11px] font-bold">
+                        ⚠️ Kimlik Kutusu Eksik: {missingIdRooms.join(', ')}
+                      </span>
+                    );
+                  })()}
                 </div>
                 {inHouseKbsGuests.some((g) => !g.kbs_reported) && (
                   <button
