@@ -272,9 +272,14 @@ BEGIN
         folio_extras_total = COALESCE((p_payload->>'folio_extras_total')::NUMERIC, folio_extras_total),
         paid_amount = COALESCE((p_payload->>'paid_amount')::NUMERIC, paid_amount),
         currency = COALESCE(NULLIF(p_payload->>'currency', ''), currency),
+        channel = COALESCE(NULLIF(p_payload->>'channel', ''), channel),
+        payment_collector = COALESCE(NULLIF(p_payload->>'payment_collector', ''), payment_collector),
         notes = CASE WHEN p_payload ? 'notes' THEN NULLIF(p_payload->>'notes', '') ELSE notes END,
         room_id = COALESCE((p_payload->>'room_id')::INTEGER, room_id),
+        check_in = COALESCE(NULLIF(p_payload->>'check_in', '')::DATE, check_in),
         check_out = COALESCE(NULLIF(p_payload->>'check_out', '')::DATE, check_out),
+        check_in_time = COALESCE(NULLIF(p_payload->>'check_in_time', ''), check_in_time),
+        check_out_time = COALESCE(NULLIF(p_payload->>'check_out_time', ''), check_out_time),
         payment_breakdown = CASE WHEN p_payload ? 'payment_breakdown' THEN p_payload->'payment_breakdown' ELSE payment_breakdown END
     WHERE id = v_res_id
     RETURNING reservation_code INTO v_res_code;

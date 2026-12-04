@@ -1329,8 +1329,8 @@ export default function YonetimApp() {
   const occupancyPct = Math.round((occupiedToday / sellableRoomCount) * 100);
   const vacantCleanCount = rooms.filter((rm) => rm.housekeeping_status === 'clean' && !reservations.some((r) => r.room_id === rm.id && isResActiveNow(r))).length;
   const dirtyCount = rooms.filter((rm) => rm.housekeeping_status === 'dirty').length;
-  const todayInCount = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.check_in === todayStr).length;
-  const todayOutCount = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.check_out === todayStr).length;
+  const todayInCount = reservations.filter((r) => (r.status === 'confirmed' || r.status === 'pending') && r.check_in === todayStr).length;
+  const todayOutCount = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.status !== 'checked_out' && r.check_out === todayStr).length;
   // A7: Kasa defterindeki gerçek bugünkü TL gelirleri; yalnızca ödeme tarihi (payment_date) bugün olan rezervasyonlar bugüne yansır
   const ledgerTodayTry = ledger.filter((l) => l.entry_date === todayStr && l.entry_type === 'gelir' && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
   const todayResPaidTry = reservations.filter((r) => r.status !== 'cancelled' && r.currency !== 'EUR' && r.currency !== 'USD' && r.payment_breakdown?.payment_date === todayStr).reduce((s, r) => s + Number(r.paid_amount || 0), 0);
@@ -5263,10 +5263,24 @@ export default function YonetimApp() {
                           )}
                           <button
                             type="button"
-                            onClick={() => setRoomPriceEdit({ open: !roomPriceEdit.open, total: String(activeRes.guest_paid_total || 0), extras: String(activeRes.folio_extras_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '', booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '' })}
+                            onClick={() => setRoomPriceEdit({
+                              open: !roomPriceEdit.open,
+                              total: String(activeRes.guest_paid_total || 0),
+                              extras: String(activeRes.folio_extras_total || 0),
+                              paid: String(activeRes.paid_amount || 0),
+                              currency: activeRes.currency || 'TRY',
+                              channel: activeRes.channel || 'direct',
+                              payment_collector: activeRes.payment_collector || 'hotel_cash',
+                              check_in: activeRes.check_in || todayStr,
+                              check_out: activeRes.check_out || todayStr,
+                              check_in_time: activeRes.check_in_time || '13:00',
+                              check_out_time: activeRes.check_out_time || '11:00',
+                              notes: activeRes.notes || '',
+                              booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '',
+                            })}
                             className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white font-semibold"
                           >
-                            ✏️ Fiyat / Döviz / Not Düzenle
+                            ✏️ Fiyat / Kanal / Ödeme / Tarih Düzenle
                           </button>
                           <a
                             href={`https://wa.me/${(activeRes.reservation_guests?.[0]?.phone || '905350209063').replace(/\D/g, '')}?text=${encodeURIComponent(`Moda Suite Hotel (Oda ${rm?.room_number}) — Rezervasyon: ${activeRes.reservation_code}. Online check-in & oda menüsü: https://www.modasuitehotel.com/musteri.html?oda=${rm?.room_number}`)}`}
@@ -5388,12 +5402,24 @@ export default function YonetimApp() {
                           const nextExtras = roomPriceEdit.extras !== undefined && roomPriceEdit.extras !== '' ? (Number(roomPriceEdit.extras) || 0) : Number(activeRes.folio_extras_total || 0);
                           const nextPaid = roomPriceEdit.paid !== undefined && roomPriceEdit.paid !== '' ? (Number(roomPriceEdit.paid) || 0) : Number(activeRes.paid_amount || 0);
                           const nextPb = { ...(activeRes.payment_breakdown || {}), booking_date: roomPriceEdit.booking_date || null };
+                          const nextChannel = roomPriceEdit.channel || activeRes.channel || 'direct';
+                          const nextCollector = roomPriceEdit.payment_collector || activeRes.payment_collector || 'hotel_cash';
+                          const nextCi = roomPriceEdit.check_in || activeRes.check_in;
+                          const nextCo = roomPriceEdit.check_out || activeRes.check_out;
+                          const nextCiT = roomPriceEdit.check_in_time || activeRes.check_in_time || '13:00';
+                          const nextCoT = roomPriceEdit.check_out_time || activeRes.check_out_time || '11:00';
                           const pRes = await portalExec('update_res_details', {
                             reservation_id: activeRes.id,
                             guest_paid_total: nextTotal,
                             folio_extras_total: nextExtras,
                             paid_amount: nextPaid,
                             currency: roomPriceEdit.currency,
+                            channel: nextChannel,
+                            payment_collector: nextCollector,
+                            check_in: nextCi,
+                            check_out: nextCo,
+                            check_in_time: nextCiT,
+                            check_out_time: nextCoT,
                             notes: roomPriceEdit.notes,
                             payment_breakdown: nextPb,
                           });
@@ -5406,40 +5432,84 @@ export default function YonetimApp() {
                               paid_amount: nextPaid,
                               payment_status: nextPaid >= (nextTotal + nextExtras) && (nextTotal + nextExtras) > 0 ? 'paid' : nextPaid > 0 ? 'partial' : 'unpaid',
                               currency: roomPriceEdit.currency,
+                              channel: nextChannel,
+                              payment_collector: nextCollector,
+                              check_in: nextCi,
+                              check_out: nextCo,
+                              check_in_time: nextCiT,
+                              check_out_time: nextCoT,
                               notes: roomPriceEdit.notes,
                               payment_breakdown: nextPb,
                             }).eq('id', activeRes.id);
                             if (error) { setStatusMsg(`Güncelleme hatası: ${error.message}`); return; }
-                            await recordStaffAction('REZERVASYON_DUZENLE', activeRes.reservation_code, `${roomPriceEdit.currency} Konaklama:${nextTotal} Ekstra:${nextExtras} Alınan:${nextPaid}`);
+                            await recordStaffAction('REZERVASYON_DUZENLE', activeRes.reservation_code, `${nextChannel} • ${nextCollector} • ${roomPriceEdit.currency} ${nextTotal}`);
                           }
                           setRoomPriceEdit({ open: false, total: '', extras: '', paid: '', currency: 'TRY', notes: '', booking_date: '' });
-                          setStatusMsg('Konaklama, ekstra, alınan ödeme ve oda notu güncellendi.');
+                          setStatusMsg('Rezervasyon kanal, ödeme yöntemi, tarih, tutar ve not bilgileri güncellendi.');
                           loadAll();
                         }}
-                        className="grid grid-cols-2 sm:grid-cols-7 gap-2 pt-2 border-t border-white/10"
+                        className="space-y-2 pt-2 border-t border-white/10"
                       >
-                        <label className="space-y-0.5"><span className="text-[10px] text-gray-400">Döviz</span>
-                          <select value={roomPriceEdit.currency} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, currency: e.target.value })} className="w-full rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-amber-300 font-bold">
-                            <option value="TRY">₺ TRY</option><option value="EUR">€ EUR</option><option value="USD">$ USD</option>
-                          </select>
-                        </label>
-                        <label className="space-y-0.5"><span className="text-[10px] text-gray-400">Konaklama</span>
-                          <input type="number" step="0.01" placeholder="Konaklama" value={roomPriceEdit.total} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, total: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-white/15 px-2 py-1.5 text-white" />
-                        </label>
-                        <label className="space-y-0.5"><span className="text-[10px] text-amber-300">Ekstra / Bahçe</span>
-                          <input type="number" step="0.01" placeholder="Ekstra" value={roomPriceEdit.extras ?? ''} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, extras: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-amber-400/35 px-2 py-1.5 text-amber-200 font-bold" />
-                        </label>
-                        <label className="space-y-0.5"><span className="text-[10px] text-emerald-300">Alınan (Ödenen)</span>
-                          <input type="number" step="0.01" placeholder="Alınan" value={roomPriceEdit.paid ?? ''} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, paid: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-emerald-400/30 px-2 py-1.5 text-emerald-200 font-bold" />
-                        </label>
-                        <label className="space-y-0.5"><span className="text-[10px] text-sky-300">Booking Tarihi</span>
-                          <input type="date" value={roomPriceEdit.booking_date ?? ''} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, booking_date: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-sky-400/35 px-2 py-1.5 text-sky-200 font-semibold" />
-                        </label>
-                        <label className="space-y-0.5 col-span-2 sm:col-span-1"><span className="text-[10px] text-gray-400">Oda Notu</span>
-                          <input placeholder="Oda Notu" value={roomPriceEdit.notes} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, notes: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-white/15 px-2 py-1.5 text-white" />
-                        </label>
-                        <div className="flex items-end col-span-2 sm:col-span-1">
-                          <button type="submit" className="w-full rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-bold py-1.5">Kaydet ✓</button>
+                        <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
+                          <label className="space-y-0.5"><span className="text-[10px] text-amber-300">Kanal / Kaynak</span>
+                            <select value={roomPriceEdit.channel || activeRes.channel || 'direct'} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, channel: e.target.value })} className="w-full rounded-lg bg-[#101c36] border border-amber-400/35 px-2 py-1.5 text-white font-semibold">
+                              <option value="direct">Otel Müşterisi</option>
+                              <option value="phone">Tel / Arama</option>
+                              <option value="whatsapp">WhatsApp</option>
+                              <option value="walk_in">Elden / Walk-in</option>
+                              <option value="airbnb">Airbnb</option>
+                              <option value="expedia">Expedia</option>
+                              <option value="booking">Booking.com</option>
+                              <option value="corporate">Kurumsal / VIP</option>
+                            </select>
+                          </label>
+                          <label className="space-y-0.5"><span className="text-[10px] text-emerald-300">Ödeme Yöntemi</span>
+                            <select value={roomPriceEdit.payment_collector || activeRes.payment_collector || 'hotel_cash'} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, payment_collector: e.target.value })} className="w-full rounded-lg bg-[#101c36] border border-emerald-400/35 px-2 py-1.5 text-white font-semibold">
+                              <option value="hotel_cash">Nakit</option>
+                              <option value="hotel_pos">POS / Kart</option>
+                              <option value="hotel_iban">Havale / IBAN</option>
+                              <option value="airbnb_payout">Airbnb</option>
+                              <option value="expedia_payout">Expedia</option>
+                              <option value="booking_payout">Booking</option>
+                            </select>
+                          </label>
+                          <label className="space-y-0.5"><span className="text-[10px] text-gray-400">Giriş Tarihi</span>
+                            <input type="date" value={roomPriceEdit.check_in ?? activeRes.check_in ?? ''} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, check_in: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-white/15 px-2 py-1.5 text-white" />
+                          </label>
+                          <label className="space-y-0.5"><span className="text-[10px] text-gray-400">Çıkış Tarihi</span>
+                            <input type="date" value={roomPriceEdit.check_out ?? activeRes.check_out ?? ''} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, check_out: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-white/15 px-2 py-1.5 text-white" />
+                          </label>
+                          <label className="space-y-0.5"><span className="text-[10px] text-gray-400">Giriş Saati</span>
+                            <input value={roomPriceEdit.check_in_time ?? activeRes.check_in_time ?? '13:00'} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, check_in_time: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-white/15 px-2 py-1.5 text-white" placeholder="13:00" />
+                          </label>
+                          <label className="space-y-0.5"><span className="text-[10px] text-gray-400">Çıkış Saati</span>
+                            <input value={roomPriceEdit.check_out_time ?? activeRes.check_out_time ?? '11:00'} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, check_out_time: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-white/15 px-2 py-1.5 text-white" placeholder="11:00" />
+                          </label>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-7 gap-2">
+                          <label className="space-y-0.5"><span className="text-[10px] text-gray-400">Döviz</span>
+                            <select value={roomPriceEdit.currency} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, currency: e.target.value })} className="w-full rounded-lg bg-[#101c36] border border-white/15 px-2 py-1.5 text-amber-300 font-bold">
+                              <option value="TRY">₺ TRY</option><option value="EUR">€ EUR</option><option value="USD">$ USD</option>
+                            </select>
+                          </label>
+                          <label className="space-y-0.5"><span className="text-[10px] text-gray-400">Konaklama</span>
+                            <input type="number" step="0.01" placeholder="Konaklama" value={roomPriceEdit.total} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, total: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-white/15 px-2 py-1.5 text-white" />
+                          </label>
+                          <label className="space-y-0.5"><span className="text-[10px] text-amber-300">Ekstra / Bahçe</span>
+                            <input type="number" step="0.01" placeholder="Ekstra" value={roomPriceEdit.extras ?? ''} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, extras: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-amber-400/35 px-2 py-1.5 text-amber-200 font-bold" />
+                          </label>
+                          <label className="space-y-0.5"><span className="text-[10px] text-emerald-300">Alınan (Ödenen)</span>
+                            <input type="number" step="0.01" placeholder="Alınan" value={roomPriceEdit.paid ?? ''} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, paid: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-emerald-400/30 px-2 py-1.5 text-emerald-200 font-bold" />
+                          </label>
+                          <label className="space-y-0.5"><span className="text-[10px] text-sky-300">Booking Tarihi</span>
+                            <input type="date" value={roomPriceEdit.booking_date ?? ''} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, booking_date: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-sky-400/35 px-2 py-1.5 text-sky-200 font-semibold" />
+                          </label>
+                          <label className="space-y-0.5 col-span-2 sm:col-span-1"><span className="text-[10px] text-gray-400">Oda Notu</span>
+                            <input placeholder="Oda Notu" value={roomPriceEdit.notes} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, notes: e.target.value })} className="w-full rounded-lg bg-white/[0.07] border border-white/15 px-2 py-1.5 text-white" />
+                          </label>
+                          <div className="flex items-end col-span-2 sm:col-span-1">
+                            <button type="submit" className="w-full rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-bold py-1.5">Kaydet ✓</button>
+                          </div>
                         </div>
                       </form>
                     )}
@@ -6417,8 +6487,8 @@ export default function YonetimApp() {
         const occupiedRooms = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && isResActiveNow(r)));
         const vacantRooms = rooms.filter((rm) => rm.housekeeping_status === 'clean' && !reservations.some((r) => r.room_id === rm.id && isResActiveNow(r)));
         const cleaningRooms = rooms.filter((rm) => rm.housekeeping_status !== 'clean');
-        const todayInRows = reservations.filter((r) => r.status !== 'cancelled' && r.check_in === todayStr);
-        const todayOutRows = reservations.filter((r) => r.status !== 'cancelled' && r.check_out === todayStr);
+        const todayInRows = reservations.filter((r) => (r.status === 'confirmed' || r.status === 'pending') && r.check_in === todayStr);
+        const todayOutRows = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.status !== 'checked_out' && r.check_out === todayStr);
         const todayOrders = orders.filter((o) => String(o.created_at || '').slice(0, 10) === todayStr);
         const todayLedgerIn = ledger.filter((l) => l.entry_date === todayStr && l.entry_type === 'gelir');
         const monthRes = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && getRevenueMonthPrefix(r) === activeMonthPrefix && isRevenueSinceTakeover(r));
