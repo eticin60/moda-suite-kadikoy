@@ -1147,7 +1147,7 @@ export default function YonetimApp() {
           {[
             { id: 'rezervasyon', label: '📅 Çizelge', roles: ['patron', 'reception', 'technical'] },
             { id: 'pms', label: '🏨 Otel Yönetimi (PMS)', roles: ['patron', 'reception', 'technical'] },
-            { id: 'kbs', label: 'Emniyet KBS', iconSrc: 'assets/kbs.png', roles: ['patron', 'reception', 'technical'] },
+            { id: 'kbs', label: '👮‍♂️ Emniyet KBS', roles: ['patron', 'reception', 'technical'] },
             { id: 'history', label: '🗂️ Misafir Geçmişi', roles: ['patron', 'reception', 'technical'] },
             { id: 'kds', label: '👨‍🍳 Mutfak & Menü', roles: ['patron', 'kitchen', 'technical'] },
             { id: 'hk', label: '🧹 Temizlik & Kasa', roles: ['patron', 'housekeeping', 'technical'] },
@@ -1169,7 +1169,6 @@ export default function YonetimApp() {
                   : 'bg-white/[0.04] border border-white/10 text-gray-300 hover:text-white hover:bg-white/[0.08] hover:border-amber-400/35 font-medium'
               }`}
             >
-              {t.iconSrc && <img src={t.iconSrc} alt="" className="w-4 h-4 rounded object-contain inline-block mr-1.5 -mt-0.5" />}
               {t.label}
             </button>
           ))}
@@ -2667,7 +2666,7 @@ export default function YonetimApp() {
           <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <img src="assets/kbs.png" alt="Emniyet KBS" className="w-10 h-10 rounded-xl object-contain bg-white/10 p-1 border border-white/15 shrink-0" />
+                <span className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/35 flex items-center justify-center text-xl shrink-0">👮‍♂️</span>
                 <div>
                   <h2 className="font-serif text-xl font-bold text-white">Misafir Kimlik &amp; Emniyet KBS Kayıtları</h2>
                   <p className="text-xs text-gray-400">
