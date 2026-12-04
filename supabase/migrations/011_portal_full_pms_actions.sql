@@ -1,7 +1,30 @@
--- 011: PIN ile giris yapan Patron (nurcan01) ve Resepsiyon icin tam PMS islem destegi + staff_role duzeltmesi
+-- ============================================================================
+-- TEK SEFERDE SUPABASE SQL EDITOR'DE CALISTIRILACAK TAM YETKI & PMS PAKETI
+-- (009 + 010 + 011 Birlesik: Patron PIN nurcan01, Resepsiyon, Mutfak, Temizlik)
+-- ============================================================================
+
+-- 1) 009: Emniyet KBS kolonlari
+ALTER TABLE public.reservation_guests
+  ADD COLUMN IF NOT EXISTS vehicle_plate TEXT,
+  ADD COLUMN IF NOT EXISTS arrival_at TIMESTAMPTZ DEFAULT NOW();
+
+-- 2) 010: staff_action_logs.staff_role NOT NULL hatasi cozumu
 ALTER TABLE public.staff_action_logs
   ALTER COLUMN staff_role SET DEFAULT 'staff';
 
+UPDATE public.staff_action_logs
+SET staff_role = 'staff'
+WHERE staff_role IS NULL;
+
+-- 3) Personel rolleri genisletme (patron, developer, technical, reception, kitchen, housekeeping)
+ALTER TABLE public.staff_members
+  DROP CONSTRAINT IF EXISTS staff_members_role_check;
+
+ALTER TABLE public.staff_members
+  ADD CONSTRAINT staff_members_role_check
+  CHECK (role IN ('patron', 'developer', 'technical', 'reception', 'kitchen', 'housekeeping'));
+
+-- 4) Tum PIN'li personel (nurcan01 Patron, Resepsiyon, Mutfak, Temizlik) icin guvenli RPC
 CREATE OR REPLACE FUNCTION public.portal_perform_action(
   p_staff_code TEXT,
   p_pin_code TEXT,
@@ -28,7 +51,6 @@ DECLARE
   v_res_code TEXT;
   v_now TIMESTAMPTZ := NOW();
 BEGIN
-  -- 1. Personel & PIN dogrulama
   SELECT * INTO v_staff
   FROM public.staff_members
   WHERE UPPER(staff_code) = UPPER(TRIM(p_staff_code))
@@ -40,9 +62,9 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'error', 'Geçersiz personel ID veya PIN');
   END IF;
 
-  -- 2. Temizlik durumu (her rol yapabilir: patron, developer, reception, housekeeping)
+  -- A) Temizlik / Oda durumu (Patron, Developer, Technical, Reception, Housekeeping)
   IF p_action = 'hk_status' THEN
-    IF v_staff.role NOT IN ('patron', 'developer', 'reception', 'housekeeping') THEN
+    IF v_staff.role NOT IN ('patron', 'developer', 'technical', 'reception', 'housekeeping') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Bu işlem için yetkiniz yok');
     END IF;
     v_room_id := (p_payload->>'room_id')::BIGINT;
@@ -57,7 +79,7 @@ BEGIN
     RETURN jsonb_build_object('ok', true);
   END IF;
 
-  -- 3. Mutfak KDS siparis durumu
+  -- B) Mutfak KDS siparis durumu (Patron, Developer, Reception, Kitchen)
   IF p_action = 'order_status' THEN
     IF v_staff.role NOT IN ('patron', 'developer', 'reception', 'kitchen') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Bu işlem için yetkiniz yok');
@@ -69,9 +91,9 @@ BEGIN
     RETURN jsonb_build_object('ok', true);
   END IF;
 
-  -- 4. Rezervasyon durum degisikligi (check-in / check-out / iptal)
+  -- C) Rezervasyon durum degisikligi (Check-in / Check-out / Musait / Iptal)
   IF p_action = 'res_status' THEN
-    IF v_staff.role NOT IN ('patron', 'developer', 'reception') THEN
+    IF v_staff.role NOT IN ('patron', 'developer', 'technical', 'reception') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Bu işlem için yetkiniz yok');
     END IF;
     v_res_id := (p_payload->>'reservation_id')::BIGINT;
@@ -94,9 +116,9 @@ BEGIN
     RETURN jsonb_build_object('ok', true);
   END IF;
 
-  -- 5. Kalan bakiye tahsilat / odeme alma
+  -- D) Kalan bakiye tahsilat / odeme alma
   IF p_action IN ('collect_balance', 'collect_payment') THEN
-    IF v_staff.role NOT IN ('patron', 'developer', 'reception') THEN
+    IF v_staff.role NOT IN ('patron', 'developer', 'technical', 'reception') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Bu işlem için yetkiniz yok');
     END IF;
     v_res_id := (p_payload->>'reservation_id')::BIGINT;
@@ -127,9 +149,9 @@ BEGIN
     RETURN jsonb_build_object('ok', true);
   END IF;
 
-  -- 6. KBS bildirildi isaretleme
+  -- E) KBS bildirildi isaretleme
   IF p_action = 'kbs_mark' THEN
-    IF v_staff.role NOT IN ('patron', 'developer', 'reception') THEN
+    IF v_staff.role NOT IN ('patron', 'developer', 'technical', 'reception') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Bu işlem için yetkiniz yok');
     END IF;
     v_guest_id := (p_payload->>'guest_id')::BIGINT;
@@ -143,9 +165,9 @@ BEGIN
     RETURN jsonb_build_object('ok', true);
   END IF;
 
-  -- 7. Yeni rezervasyon olusturma (Patron + Resepsiyon)
+  -- F) Yeni rezervasyon olusturma (Patron + Developer + Reception)
   IF p_action = 'create_reservation' THEN
-    IF v_staff.role NOT IN ('patron', 'developer', 'reception') THEN
+    IF v_staff.role NOT IN ('patron', 'developer', 'technical', 'reception') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Rezervasyon oluşturma yetkiniz yok');
     END IF;
 
@@ -220,9 +242,9 @@ BEGIN
     RETURN jsonb_build_object('ok', true, 'reservation_id', v_new_res_id, 'reservation_code', v_res_code);
   END IF;
 
-  -- 8. Odaya ekstra ekleme
+  -- G) Odaya ekstra ekleme
   IF p_action = 'add_extra' THEN
-    IF v_staff.role NOT IN ('patron', 'developer', 'reception') THEN
+    IF v_staff.role NOT IN ('patron', 'developer', 'technical', 'reception') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Bu işlem için yetkiniz yok');
     END IF;
     v_res_id := (p_payload->>'reservation_id')::BIGINT;
@@ -238,9 +260,9 @@ BEGIN
     RETURN jsonb_build_object('ok', true);
   END IF;
 
-  -- 9. Rezervasyon detay guncelleme (fiyat, tarih, oda, not, payment_breakdown)
+  -- H) Rezervasyon detay guncelleme
   IF p_action = 'update_res_details' THEN
-    IF v_staff.role NOT IN ('patron', 'developer', 'reception') THEN
+    IF v_staff.role NOT IN ('patron', 'developer', 'technical', 'reception') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Bu işlem için yetkiniz yok');
     END IF;
     v_res_id := (p_payload->>'reservation_id')::BIGINT;
@@ -260,9 +282,9 @@ BEGIN
     RETURN jsonb_build_object('ok', true);
   END IF;
 
-  -- 10. Misafir ekleme / guncelleme / silme
+  -- I) Misafir ekleme / guncelleme / silme
   IF p_action = 'add_guest' THEN
-    IF v_staff.role NOT IN ('patron', 'developer', 'reception') THEN
+    IF v_staff.role NOT IN ('patron', 'developer', 'technical', 'reception') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Bu işlem için yetkiniz yok');
     END IF;
     INSERT INTO public.reservation_guests (
@@ -287,7 +309,7 @@ BEGIN
   END IF;
 
   IF p_action = 'update_guest' THEN
-    IF v_staff.role NOT IN ('patron', 'developer', 'reception') THEN
+    IF v_staff.role NOT IN ('patron', 'developer', 'technical', 'reception') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Bu işlem için yetkiniz yok');
     END IF;
     v_guest_id := (p_payload->>'guest_id')::BIGINT;
@@ -308,14 +330,14 @@ BEGIN
   END IF;
 
   IF p_action = 'delete_guest' THEN
-    IF v_staff.role NOT IN ('patron', 'developer', 'reception') THEN
+    IF v_staff.role NOT IN ('patron', 'developer', 'technical', 'reception') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Bu işlem için yetkiniz yok');
     END IF;
     DELETE FROM public.reservation_guests WHERE id = (p_payload->>'guest_id')::BIGINT;
     RETURN jsonb_build_object('ok', true);
   END IF;
 
-  -- 11. Kasa islemleri (yalnizca Patron / Developer)
+  -- J) Kasa islemleri (Yalnizca Patron / Developer)
   IF p_action IN ('ledger_add', 'ledger_update', 'ledger_delete') THEN
     IF v_staff.role NOT IN ('patron', 'developer') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Kasa işlemleri yalnızca Patron yetkisiyle yapılabilir');
