@@ -118,6 +118,7 @@ export default function YonetimApp() {
   const [historyReservations, setHistoryReservations] = useState([]);
   const [histSearch, setHistSearch] = useState('');
   const [histPeriod, setHistPeriod] = useState('all');
+  const [histPage, setHistPage] = useState(1);
   const [histRoom, setHistRoom] = useState('all');
   const [histChannel, setHistChannel] = useState('all');
   const [histExpandedId, setHistExpandedId] = useState(null);
@@ -2374,7 +2375,7 @@ export default function YonetimApp() {
             {/* 7 Günlük Moda Suites Doluluk & Blokaj Çizelgesi */}
             {(() => {
               const ganttNode = (
-            <div className={ganttFullscreen ? 'fixed inset-0 z-40 w-screen h-screen bg-[#0c162d] p-3 sm:p-6 overflow-auto space-y-4' : 'rounded-3xl bg-[#182a50]/90 border border-white/10 p-4 sm:p-6 space-y-4 shadow-2xl'}>
+            <div className={ganttFullscreen ? 'fixed inset-0 z-40 w-screen h-screen bg-gradient-to-br from-[#16274a] via-[#182a50] to-[#142344] p-3 sm:p-6 overflow-auto space-y-4' : 'rounded-3xl bg-[#182a50]/90 border border-white/10 p-4 sm:p-6 space-y-4 shadow-2xl'}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
@@ -3829,7 +3830,7 @@ export default function YonetimApp() {
           const sourceList = (historyReservations.length > 0 ? historyReservations : reservations).filter((r) => r.status !== 'blocked');
           const classifyPeriod = (r) => {
             if (r.status === 'cancelled') return 'cancelled';
-            if (r.status === 'checked_in' || (r.check_in <= todayStr && r.check_out > todayStr && r.status !== 'checked_out')) return 'active';
+            if (r.status === 'checked_in') return 'active';
             if (r.status === 'checked_out' || r.check_out <= todayStr) return 'past';
             return 'upcoming';
           };
@@ -3862,8 +3863,14 @@ export default function YonetimApp() {
 
           const totalCount = sourceList.length;
           const pastCount = sourceList.filter((r) => classifyPeriod(r) === 'past').length;
-          const activeCount = sourceList.filter((r) => classifyPeriod(r) === 'active').length;
+          const activeRows = sourceList.filter((r) => classifyPeriod(r) === 'active');
+          const activeCount = activeRows.length;
+          const activePeopleCount = activeRows.reduce((s, r) => s + Math.max(Number(r.guest_count || 0), r.reservation_guests?.length || 0, 1), 0);
           const upcomingCount = sourceList.filter((r) => classifyPeriod(r) === 'upcoming').length;
+          const HIST_PAGE_SIZE = 9;
+          const totalHistPages = Math.max(1, Math.ceil(filteredHistory.length / HIST_PAGE_SIZE));
+          const safeHistPage = Math.min(histPage, totalHistPages);
+          const pagedHistory = filteredHistory.slice((safeHistPage - 1) * HIST_PAGE_SIZE, safeHistPage * HIST_PAGE_SIZE);
 
           return (
             <div className="space-y-5">
@@ -3883,7 +3890,7 @@ export default function YonetimApp() {
                       Toplam: <strong className="text-white">{totalCount}</strong>
                     </span>
                     <span className="px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-200 font-semibold">
-                      Odada: <strong>{activeCount}</strong>
+                      Odada: <strong>{activeCount} Oda • {activePeopleCount} Kişi</strong>
                     </span>
                     <span className="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-200 font-semibold">
                       Gelecek: <strong>{upcomingCount}</strong>
@@ -3900,7 +3907,7 @@ export default function YonetimApp() {
                     <input
                       type="text"
                       value={histSearch}
-                      onChange={(e) => setHistSearch(e.target.value)}
+                      onChange={(e) => { setHistSearch(e.target.value); setHistPage(1); }}
                       placeholder="İsim, eşlik eden kişi, oda no, onay/kapı kodu, pasaport, telefon ara..."
                       className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.06] border border-white/15 text-xs text-white placeholder:text-gray-500 focus:outline-none focus:border-emerald-400/60"
                     />
@@ -3915,7 +3922,7 @@ export default function YonetimApp() {
                       <button
                         key={p.id}
                         type="button"
-                        onClick={() => setHistPeriod(p.id)}
+                        onClick={() => { setHistPeriod(p.id); setHistPage(1); }}
                         className={`px-3 py-2 rounded-xl text-xs font-bold border transition ${
                           histPeriod === p.id
                             ? 'bg-emerald-500 text-black border-emerald-400 shadow'
@@ -3929,8 +3936,8 @@ export default function YonetimApp() {
                   <div className="md:col-span-3 flex gap-2">
                     <select
                       value={histRoom}
-                      onChange={(e) => setHistRoom(e.target.value)}
-                      className="w-1/2 px-2.5 py-2 rounded-xl bg-white/[0.06] border border-white/15 text-xs text-white"
+                      onChange={(e) => { setHistRoom(e.target.value); setHistPage(1); }}
+                      className="w-1/2 px-2.5 py-2 rounded-xl bg-[#101c36] border border-white/15 text-xs text-white"
                     >
                       <option value="all">Tüm Odalar</option>
                       {rooms.map((rm) => (
@@ -3941,8 +3948,8 @@ export default function YonetimApp() {
                     </select>
                     <select
                       value={histChannel}
-                      onChange={(e) => setHistChannel(e.target.value)}
-                      className="w-1/2 px-2.5 py-2 rounded-xl bg-white/[0.06] border border-white/15 text-xs text-white"
+                      onChange={(e) => { setHistChannel(e.target.value); setHistPage(1); }}
+                      className="w-1/2 px-2.5 py-2 rounded-xl bg-[#101c36] border border-white/15 text-xs text-white"
                     >
                       <option value="all">Tüm Kanallar</option>
                       <option value="airbnb">Airbnb</option>
@@ -3962,7 +3969,7 @@ export default function YonetimApp() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                  {filteredHistory.map((r) => {
+                  {pagedHistory.map((r) => {
                     const rGuests = r.reservation_guests || [];
                     const primary = rGuests[0] || null;
                     const pb = r.payment_breakdown || {};
@@ -4167,6 +4174,46 @@ export default function YonetimApp() {
                       </div>
                     );
                   })}
+                </div>
+              )}
+              {filteredHistory.length > HIST_PAGE_SIZE && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#182a50]/90 border border-white/10 px-4 py-3 text-xs">
+                  <span className="text-gray-300">
+                    Sayfa <strong className="text-white">{safeHistPage}</strong> / {totalHistPages} • Gösterilen:{' '}
+                    <strong className="text-emerald-300">{pagedHistory.length}</strong> / {filteredHistory.length} kart
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={safeHistPage <= 1}
+                      onClick={() => setHistPage((p) => Math.max(1, p - 1))}
+                      className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white font-bold"
+                    >
+                      ◀ Önceki
+                    </button>
+                    {Array.from({ length: totalHistPages }, (_, idx) => idx + 1)
+                      .filter((p) => p === 1 || p === totalHistPages || Math.abs(p - safeHistPage) <= 2)
+                      .map((p, i, arr) => (
+                        <React.Fragment key={`hp-${p}`}>
+                          {i > 0 && arr[i - 1] !== p - 1 && <span className="text-gray-500 px-1">…</span>}
+                          <button
+                            type="button"
+                            onClick={() => setHistPage(p)}
+                            className={`px-2.5 py-1.5 rounded-lg font-bold ${safeHistPage === p ? 'bg-emerald-500 text-black' : 'bg-white/10 hover:bg-white/20 text-gray-200'}`}
+                          >
+                            {p}
+                          </button>
+                        </React.Fragment>
+                      ))}
+                    <button
+                      type="button"
+                      disabled={safeHistPage >= totalHistPages}
+                      onClick={() => setHistPage((p) => Math.min(totalHistPages, p + 1))}
+                      className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white font-bold"
+                    >
+                      Sonraki ▶
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
