@@ -204,6 +204,10 @@ export default function YonetimApp() {
   const [activeKpiModal, setActiveKpiModal] = useState(null);
   const [ledgerTypeFilter, setLedgerTypeFilter] = useState('all');
   const [ledgerSearch, setLedgerSearch] = useState('');
+  const [ledgerDatePreset, setLedgerDatePreset] = useState('all');
+  const [ledgerStartDate, setLedgerStartDate] = useState('');
+  const [ledgerEndDate, setLedgerEndDate] = useState('');
+  const [ledgerCurrencyFilter, setLedgerCurrencyFilter] = useState('all');
   const [monthlyPayFilter, setMonthlyPayFilter] = useState('all');
   const [monthlyChannelFilter, setMonthlyChannelFilter] = useState('all');
   const [monthlySearch, setMonthlySearch] = useState('');
@@ -1480,11 +1484,13 @@ export default function YonetimApp() {
   const dirtyCount = rooms.filter((rm) => rm.housekeeping_status === 'dirty').length;
   const todayInCount = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.check_in === todayStr).length;
   const todayOutCount = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && (r.check_out === todayStr || r.payment_breakdown?.actual_check_out_date === todayStr)).length;
-  // A7: Kasa defterindeki gerçek bugünkü TL gelirleri; yalnızca ödeme tarihi (payment_date) bugün olan rezervasyonlar bugüne yansır
-  const ledgerTodayTry = ledger.filter((l) => l.entry_date === todayStr && l.entry_type === 'gelir' && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
+  // A7: Kasa defterindeki gerçek bugünkü TL gelirleri; Arka Bahçe tahsilatları Otel Gelirinden ayrı tutulur
+  const isBahceLedgerRow = (l) => l?.category === 'bahce' || /arka bahçe|bahçe|bahce|kafe|masa/i.test(l?.description || '');
+  const ledgerTodayHotelTry = ledger.filter((l) => l.entry_date === todayStr && l.entry_type === 'gelir' && !isBahceLedgerRow(l) && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
+  const ledgerTodayGardenTry = ledger.filter((l) => l.entry_date === todayStr && l.entry_type === 'gelir' && isBahceLedgerRow(l) && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
   const todayResPaidTry = reservations.filter((r) => r.status !== 'cancelled' && r.currency !== 'EUR' && r.currency !== 'USD' && r.payment_breakdown?.payment_date === todayStr).reduce((s, r) => s + Number(r.paid_amount || 0), 0);
-  const dailyHotelIncome = ledgerTodayTry > 0 ? ledgerTodayTry : todayResPaidTry;
-  const dailyGardenIncome = orders.filter((o) => String(o.created_at || '').slice(0, 10) === todayStr).reduce((s, o) => s + Number(o.total_amount || 0), 0);
+  const dailyHotelIncome = ledgerTodayHotelTry > 0 ? ledgerTodayHotelTry : todayResPaidTry;
+  const dailyGardenIncome = ledgerTodayGardenTry + orders.filter((o) => o.status !== 'cancelled' && String(o.created_at || '').slice(0, 10) === todayStr).reduce((s, o) => s + Number(o.total_amount || 0), 0);
   const dailyIncome = dailyHotelIncome + dailyGardenIncome;
 
   const qrTargetUrl =
@@ -4715,14 +4721,49 @@ export default function YonetimApp() {
                 const extraKasaRes = activeResPool.filter((r) => Number(r.folio_extras_total || 0) > 0);
                 const qLed = ledgerSearch.trim().toLowerCase();
                 const matchesQ = (...parts) => !qLed || parts.filter(Boolean).join(' ').toLowerCase().includes(qLed);
+                const weekStartStr = toLocalDateStr(new Date(nowObj.getTime() - 6 * 86400000));
+                const matchesDate = (dtStr) => {
+                  const d = String(dtStr || '').slice(0, 10);
+                  if (!d) return ledgerDatePreset === 'all';
+                  if (ledgerDatePreset === 'today') return d === todayStr;
+                  if (ledgerDatePreset === 'yesterday') return d === yesterdayStr;
+                  if (ledgerDatePreset === 'week') return d >= weekStartStr && d <= todayStr;
+                  if (ledgerDatePreset === 'month') return d.startsWith(activeMonthPrefix);
+                  if (ledgerDatePreset === 'custom') {
+                    if (ledgerStartDate && d < ledgerStartDate) return false;
+                    if (ledgerEndDate && d > ledgerEndDate) return false;
+                  }
+                  return true;
+                };
+                const filteredLedgerRows = ledger.filter((l) => {
+                  const isBahce = l.category === 'bahce' || /arka bahçe|bahçe|bahce|kafe|masa/i.test(l.description || '');
+                  const isExtra = l.category === 'oda_ekstra' || /ekstra|minibar|kahvaltı|geç çıkış|coworking/i.test(l.description || '');
+                  const pm = String(l.payment_method || '').toLowerCase();
+                  const curL = parseLedgerCurrency(l);
+                  if (ledgerTypeFilter === 'airbnb' || ledgerTypeFilter === 'expedia') return false;
+                  if (ledgerTypeFilter === 'room' && !(l.entry_type === 'gelir' && !isBahce && !isExtra)) return false;
+                  if (ledgerTypeFilter === 'cash' && !(l.entry_type === 'gelir' && pm.includes('nakit'))) return false;
+                  if (ledgerTypeFilter === 'pos' && !(l.entry_type === 'gelir' && (pm.includes('pos') || pm.includes('kart')))) return false;
+                  if (ledgerTypeFilter === 'iban' && !(l.entry_type === 'gelir' && (pm.includes('iban') || pm.includes('havale')))) return false;
+                  if (ledgerTypeFilter === 'bahce' && !(l.entry_type === 'gelir' && isBahce)) return false;
+                  if (ledgerTypeFilter === 'extra' && !(l.entry_type === 'gelir' && isExtra)) return false;
+                  if (ledgerTypeFilter === 'expense' && !(l.entry_type !== 'gelir')) return false;
+                  if (ledgerCurrencyFilter !== 'all' && curL !== ledgerCurrencyFilter) return false;
+                  if (!matchesDate(l.entry_date)) return false;
+                  if (!matchesQ(l.description, l.payment_method, l.entry_date, l.category, isBahce ? 'arka bahçe' : isExtra ? 'oda ekstra' : 'konaklama')) return false;
+                  return true;
+                });
+                const filtInTry = filteredLedgerRows.filter((l) => l.entry_type === 'gelir' && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
+                const filtOutTry = filteredLedgerRows.filter((l) => l.entry_type !== 'gelir' && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
+                const filtInEur = filteredLedgerRows.filter((l) => l.entry_type === 'gelir' && parseLedgerCurrency(l) === 'EUR').reduce((s, l) => s + Number(l.amount || 0), 0);
                 return (
                   <>
-              <div className="space-y-2">
+              <div className="space-y-2.5 rounded-2xl bg-white/[0.04] border border-white/10 p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     value={ledgerSearch}
                     onChange={(e) => setLedgerSearch(e.target.value)}
-                    placeholder="🔍 Oda no, misafir adı, rezervasyon kodu, yöntem veya açıklama ara..."
+                    placeholder="🔍 Oda no, misafir adı, rezervasyon kodu, kahve/bahçe, yöntem veya açıklama ara..."
                     className="flex-1 min-w-[220px] rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-xs text-white"
                   />
                   {ledgerSearch && (
@@ -4730,6 +4771,44 @@ export default function YonetimApp() {
                       Temizle ✕
                     </button>
                   )}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="text-gray-400 font-semibold mr-1">📅 Tarih:</span>
+                  {[
+                    { id: 'all', label: 'Tümü' },
+                    { id: 'today', label: `Bugün (${fmtShortDateTR(todayStr)})` },
+                    { id: 'yesterday', label: 'Dün' },
+                    { id: 'week', label: 'Son 7 Gün' },
+                    { id: 'month', label: `Bu Ay (${activeMonthPrefix})` },
+                    { id: 'custom', label: 'Tarih Aralığı' },
+                  ].map((dp) => (
+                    <button
+                      key={dp.id}
+                      type="button"
+                      onClick={() => setLedgerDatePreset(dp.id)}
+                      className={`px-2.5 py-1 rounded-lg font-bold transition ${ledgerDatePreset === dp.id ? 'bg-sky-400 text-slate-950' : 'bg-white/[0.06] text-gray-300 hover:bg-white/15'}`}
+                    >
+                      {dp.label}
+                    </button>
+                  ))}
+                  {ledgerDatePreset === 'custom' && (
+                    <div className="flex flex-wrap items-center gap-1.5 ml-1">
+                      <input type="date" value={ledgerStartDate} onChange={(e) => setLedgerStartDate(e.target.value)} className="rounded-lg bg-[#101c36] border border-white/15 px-2 py-1 text-white" />
+                      <span className="text-gray-400">→</span>
+                      <input type="date" value={ledgerEndDate} onChange={(e) => setLedgerEndDate(e.target.value)} className="rounded-lg bg-[#101c36] border border-white/15 px-2 py-1 text-white" />
+                    </div>
+                  )}
+                  <span className="text-gray-400 font-semibold ml-auto mr-1">💱 Döviz:</span>
+                  {['all', 'TRY', 'EUR', 'USD'].map((curOpt) => (
+                    <button
+                      key={curOpt}
+                      type="button"
+                      onClick={() => setLedgerCurrencyFilter(curOpt)}
+                      className={`px-2 py-1 rounded-lg font-bold transition ${ledgerCurrencyFilter === curOpt ? 'bg-emerald-400 text-slate-950' : 'bg-white/[0.06] text-gray-300 hover:bg-white/15'}`}
+                    >
+                      {curOpt === 'all' ? 'Tümü' : curOpt}
+                    </button>
+                  ))}
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                   {[
@@ -4758,10 +4837,22 @@ export default function YonetimApp() {
                     </button>
                   ))}
                 </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-white/10 text-[11px]">
+                  <span className="text-gray-300">
+                    Kasa Hareketi: <strong className="text-white">{filteredLedgerRows.length}</strong> kayıt
+                  </span>
+                  <div className="flex flex-wrap gap-3 font-bold">
+                    <span className="text-emerald-300">Gelir: +₺{Math.round(filtInTry).toLocaleString('tr-TR')}{filtInEur > 0 ? ` + €${filtInEur.toFixed(2)}` : ''}</span>
+                    <span className="text-rose-300">Gider: -₺{Math.round(filtOutTry).toLocaleString('tr-TR')}</span>
+                    <span className="text-amber-300">Net: ₺{Math.round(filtInTry - filtOutTry).toLocaleString('tr-TR')}</span>
+                  </div>
+                </div>
               </div>
 
-              <div className="space-y-2 max-h-[640px] overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-[680px] overflow-y-auto pr-1">
                 {(ledgerTypeFilter === 'all' || ledgerTypeFilter === 'bahce') && orders.filter((o) => o.status !== 'cancelled').filter((o) => {
+                  if (ledgerCurrencyFilter !== 'all' && ledgerCurrencyFilter !== 'TRY') return false;
+                  if (!matchesDate(o.created_at)) return false;
                   const oRoom = rooms.find((rm) => rm.id === o.room_id);
                   const oRes = o.reservation_id ? reservations.find((r) => r.id === o.reservation_id) : null;
                   const oGuest = o.guest_name || oRes?.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || '';
@@ -4792,23 +4883,11 @@ export default function YonetimApp() {
                     </div>
                   );
                 })}
-                {ledger.filter((l) => {
-                  const isBahce = l.category === 'bahce' || /bahçe|bahce|kafe|masa/i.test(l.description || '');
-                  const isExtra = l.category === 'oda_ekstra' || /ekstra|minibar|kahvaltı|geç çıkış|coworking/i.test(l.description || '');
-                  const pm = String(l.payment_method || '').toLowerCase();
-                  if (ledgerTypeFilter === 'airbnb' || ledgerTypeFilter === 'expedia') return false;
-                  if (ledgerTypeFilter === 'room' && !(l.entry_type === 'gelir' && !isBahce && !isExtra)) return false;
-                  if (ledgerTypeFilter === 'cash' && !(l.entry_type === 'gelir' && pm.includes('nakit'))) return false;
-                  if (ledgerTypeFilter === 'pos' && !(l.entry_type === 'gelir' && (pm.includes('pos') || pm.includes('kart')))) return false;
-                  if (ledgerTypeFilter === 'iban' && !(l.entry_type === 'gelir' && (pm.includes('iban') || pm.includes('havale')))) return false;
-                  if (ledgerTypeFilter === 'bahce' && !(l.entry_type === 'gelir' && isBahce)) return false;
-                  if (ledgerTypeFilter === 'extra' && !(l.entry_type === 'gelir' && isExtra)) return false;
-                  if (ledgerTypeFilter === 'expense' && !(l.entry_type !== 'gelir')) return false;
-                  if (!matchesQ(l.description, l.payment_method, l.entry_date, l.category)) return false;
-                  return true;
-                }).map((l) => {
+                {filteredLedgerRows.map((l) => {
                   const cur = parseLedgerCurrency(l);
                   const sym = currencySymbol(cur);
+                  const isBahceBadge = l.category === 'bahce' || /arka bahçe|bahçe|bahce|kafe|masa/i.test(l.description || '');
+                  const isExtraBadge = l.category === 'oda_ekstra' || /ekstra|minibar|kahvaltı|geç çıkış|coworking/i.test(l.description || '');
                   const descStr = String(l.description || '');
                   const codeMatch = descStr.match(/\b(MS-[A-Z0-9-]+)\b/i) || descStr.match(/\(([A-Z0-9-]+)\)/);
                   const allResPool = historyReservations.length > 0 ? historyReservations : reservations;
@@ -4847,6 +4926,17 @@ export default function YonetimApp() {
                             className="rounded bg-black/60 border border-white/15 px-1.5 py-0.5 text-[11px] font-bold text-amber-200"
                             title="Ödeme / Kasa Tarihini Düzenle"
                           />
+                          <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${
+                            l.entry_type !== 'gelir'
+                              ? 'bg-rose-500/20 text-rose-200'
+                              : isBahceBadge
+                              ? 'bg-emerald-500/20 text-emerald-200'
+                              : isExtraBadge
+                              ? 'bg-amber-400/20 text-amber-200'
+                              : 'bg-sky-500/20 text-sky-200'
+                          }`}>
+                            {l.entry_type !== 'gelir' ? '➖ GİDER / AVANS' : isBahceBadge ? '🌿 ARKA BAHÇE' : isExtraBadge ? '➕ ODA EKSTRA' : '🏨 OTEL KONAKLAMA'}
+                          </span>
                           <span>• {l.entry_type.toUpperCase()} ({l.payment_method})</span>
                           {l.created_at && (
                             <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[10px] font-mono text-sky-200">
@@ -6211,7 +6301,7 @@ export default function YonetimApp() {
                         e.preventDefault();
                         const cat = roomPayForm.category || 'konaklama';
                         const isExtraCat = cat === 'bahce' || cat === 'oda_ekstra';
-                        const payCur = isExtraCat ? 'TRY' : (roomPayForm.currency || activeRes.currency || 'TRY');
+                        const payCur = roomPayForm.currency || activeRes.currency || 'TRY';
                         const defaultAmt = isExtraCat ? Number(activeRes.folio_extras_total || 0) : Number(activeRes.remaining_balance || 0);
                         const payAmt = Number(roomPayForm.amount || defaultAmt || 0);
                         if (!payAmt || payAmt <= 0) return;
@@ -6219,8 +6309,9 @@ export default function YonetimApp() {
                         const desc = `Oda ${rm?.room_number} ${cat === 'bahce' ? 'Arka Bahçe' : cat === 'oda_ekstra' ? 'Oda Ekstra' : 'Konaklama'} Tahsilat (${activeRes.reservation_code}) ${roomPayForm.note ? `- ${roomPayForm.note}` : ''}`.replace(/\s+/g, ' ').trim();
 
                         if (isExtraCat) {
-                          // Ekstra / Arka Bahçe ödemeleri her zaman TL (₺) olarak folio_extras_total'dan düşer, konaklama dövizine (EUR/USD) karışmaz
-                          const nextExtras = Math.max(0, Number(activeRes.folio_extras_total || 0) - payAmt);
+                          // Ekstra / Arka Bahçe ödemeleri folio_extras_total (₺) bakiyesinden düşer (EUR/USD girilirse kurdan TL karşılığı düşülür), konaklama dövizine karışmaz
+                          const tryEq = payCur === 'EUR' ? payAmt * Number(fxRates?.EUR || 38.5) : payCur === 'USD' ? payAmt * Number(fxRates?.USD || 35.5) : payAmt;
+                          const nextExtras = Math.max(0, Number((Number(activeRes.folio_extras_total || 0) - tryEq).toFixed(2)));
                           const pRes = await portalExec('update_res_details', {
                             reservation_id: activeRes.id,
                             folio_extras_total: nextExtras,
@@ -6233,17 +6324,19 @@ export default function YonetimApp() {
                             entry_date: todayStr,
                             entry_type: 'gelir',
                             category: cat,
-                            payment_method: `${roomPayForm.method} [TRY]`,
+                            payment_method: `${roomPayForm.method} [${payCur}]`,
                             amount: payAmt,
                             description: desc,
                           };
-                          const pLed = await portalExec('add_ledger', ledPayload);
+                          const pLed = await portalExec('ledger_add', ledPayload);
+                          if (pLed?.error) { setStatusMsg(`Kasa kayıt hatası: ${pLed.error.message}`); return; }
                           if (!pLed) {
-                            await supabase.from('finance_ledger').insert(ledPayload);
-                            await recordStaffAction('EKSTRA_TAHSILAT', activeRes.reservation_code, `₺${payAmt} (${roomPayForm.method})`);
+                            const { error: ledErr } = await supabase.from('finance_ledger').insert(ledPayload);
+                            if (ledErr) { setStatusMsg(`Kasa kayıt hatası: ${ledErr.message}`); return; }
+                            await recordStaffAction('EKSTRA_TAHSILAT', activeRes.reservation_code, `${currencySymbol(payCur)}${payAmt} (${roomPayForm.method})`);
                           }
                           setRoomPayForm({ amount: '', currency: activeRes.currency || 'TRY', method: 'Nakit', category: 'konaklama', note: '' });
-                          setStatusMsg(`Oda ${rm?.room_number} için ₺${payAmt} ${cat === 'bahce' ? 'Arka Bahçe' : 'Ekstra'} tahsilatı TL kasasına işlendi.`);
+                          setStatusMsg(`Oda ${rm?.room_number} için ${currencySymbol(payCur)}${payAmt} ${cat === 'bahce' ? 'Arka Bahçe' : 'Ekstra'} tahsilatı kasaya işlendi.`);
                           loadAll();
                           return;
                         }
@@ -6320,14 +6413,13 @@ export default function YonetimApp() {
                           className="w-full min-w-0 rounded-lg bg-[#101c36] border border-sky-400/30 px-2 py-1.5 text-sky-200 font-semibold"
                         >
                           <option value="konaklama">🏨 Otel Tahsilat</option>
-                          <option value="oda_ekstra">➕ Odaya Ekstra (₺)</option>
-                          <option value="bahce">🌿 Arka Bahçe (₺)</option>
+                          <option value="oda_ekstra">➕ Odaya Ekstra</option>
+                          <option value="bahce">🌿 Arka Bahçe</option>
                         </select>
                         <select
-                          value={roomPayForm.category === 'bahce' || roomPayForm.category === 'oda_ekstra' ? 'TRY' : roomPayForm.currency}
-                          disabled={roomPayForm.category === 'bahce' || roomPayForm.category === 'oda_ekstra'}
+                          value={roomPayForm.currency || 'TRY'}
                           onChange={(e) => setRoomPayForm({ ...roomPayForm, currency: e.target.value })}
-                          className="w-full min-w-0 rounded-lg bg-[#101c36] border border-white/15 px-2 py-1.5 text-amber-300 font-bold disabled:opacity-70"
+                          className="w-full min-w-0 rounded-lg bg-[#101c36] border border-white/15 px-2 py-1.5 text-amber-300 font-bold"
                         >
                           <option value="TRY">₺ TRY</option><option value="EUR">€ EUR</option><option value="USD">$ USD</option>
                         </select>
@@ -7412,15 +7504,18 @@ export default function YonetimApp() {
                 </div>
               )}
 
-              {activeKpiModal === 'daily' && (
+              {activeKpiModal === 'daily' && (() => {
+                const todayHotelLedger = todayLedgerIn.filter((l) => !isBahceLedgerRow(l));
+                const todayGardenLedger = todayLedgerIn.filter((l) => isBahceLedgerRow(l));
+                return (
                 <div className="grid md:grid-cols-2 gap-4">
                   <div className="rounded-2xl bg-white/[0.06] border border-emerald-400/25 overflow-hidden">
                     <div className="px-4 py-2.5 bg-emerald-500/10 border-b border-emerald-400/20 font-bold text-emerald-300">🏨 Otel Günlük Geliri: ₺{dailyHotelIncome.toLocaleString('tr-TR')}</div>
-                    {todayLedgerIn.length === 0 ? <div className="p-4 text-gray-400">Bugün kasa girişi yok.</div> : (
+                    {todayHotelLedger.length === 0 ? <div className="p-4 text-gray-400">Bugün otel kasa girişi yok.</div> : (
                       <table className="w-full text-left text-xs">
                         <thead className="text-gray-400 border-b border-white/10"><tr><th className="py-2 px-3">Açıklama</th><th className="py-2 px-3">Yöntem</th><th className="py-2 px-3 text-right">Tutar</th></tr></thead>
                         <tbody className="divide-y divide-white/5">
-                          {todayLedgerIn.map((l) => (
+                          {todayHotelLedger.map((l) => (
                             <tr key={l.id}><td className="py-2 px-3 text-gray-200">{l.description}</td><td className="py-2 px-3 text-gray-400">{l.payment_method}</td><td className="py-2 px-3 text-right text-emerald-300 font-bold">+{currencySymbol(parseLedgerCurrency(l))}{l.amount}</td></tr>
                           ))}
                         </tbody>
@@ -7429,10 +7524,13 @@ export default function YonetimApp() {
                   </div>
                   <div className="rounded-2xl bg-white/[0.06] border border-amber-400/25 overflow-hidden">
                     <div className="px-4 py-2.5 bg-amber-500/10 border-b border-amber-400/20 font-bold text-amber-300">🌿 Arka Bahçe Günlük Geliri: ₺{dailyGardenIncome.toLocaleString('tr-TR')}</div>
-                    {todayOrders.length === 0 ? <div className="p-4 text-gray-400">Bugün bahçe/oda servisi siparişi yok.</div> : (
+                    {todayGardenLedger.length === 0 && todayOrders.length === 0 ? <div className="p-4 text-gray-400">Bugün bahçe/oda servisi tahsilatı yok.</div> : (
                       <table className="w-full text-left text-xs">
-                        <thead className="text-gray-400 border-b border-white/10"><tr><th className="py-2 px-3">Birim</th><th className="py-2 px-3">Durum</th><th className="py-2 px-3 text-right">Tutar</th></tr></thead>
+                        <thead className="text-gray-400 border-b border-white/10"><tr><th className="py-2 px-3">Birim / Açıklama</th><th className="py-2 px-3">Yöntem / Durum</th><th className="py-2 px-3 text-right">Tutar</th></tr></thead>
                         <tbody className="divide-y divide-white/5">
+                          {todayGardenLedger.map((l) => (
+                            <tr key={`gd-${l.id}`}><td className="py-2 px-3 text-gray-200">{l.description}</td><td className="py-2 px-3 text-gray-400">{l.payment_method}</td><td className="py-2 px-3 text-right text-amber-300 font-bold">+{currencySymbol(parseLedgerCurrency(l))}{l.amount}</td></tr>
+                          ))}
                           {todayOrders.map((o) => (
                             <tr key={o.id}><td className="py-2 px-3 text-gray-200">{o.source_unit || 'Bahçe'}</td><td className="py-2 px-3 text-gray-400">{o.status}</td><td className="py-2 px-3 text-right text-amber-300 font-bold">₺{o.total_amount}</td></tr>
                           ))}
@@ -7441,7 +7539,8 @@ export default function YonetimApp() {
                     )}
                   </div>
                 </div>
-              )}
+                );
+              })()}
 
               {activeKpiModal === 'monthly' && (
                 <div className="space-y-3">
