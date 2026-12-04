@@ -204,6 +204,8 @@ export default function YonetimApp() {
   const [monthlyPayFilter, setMonthlyPayFilter] = useState('all');
   const [monthlyChannelFilter, setMonthlyChannelFilter] = useState('all');
   const [monthlySearch, setMonthlySearch] = useState('');
+  const [kbsSearch, setKbsSearch] = useState('');
+  const [kbsStatusFilter, setKbsStatusFilter] = useState('all');
   const [editingLedgerId, setEditingLedgerId] = useState(null);
   const [editLedgerDraft, setEditLedgerDraft] = useState({ entry_date: '', category: 'konaklama', method: 'Nakit', currency: 'TRY', amount: '', description: '' });
   const [chatOpen, setChatOpen] = useState(false);
@@ -3041,11 +3043,25 @@ export default function YonetimApp() {
           };
           const allResPool = historyReservations.length > 0 ? historyReservations : reservations;
           const findResForGuest = (g) => reservations.find((r) => r.id === g.reservation_id) || allResPool.find((r) => r.id === g.reservation_id);
-          const kbsFilteredGuests = guests.filter((g) => {
-            const st = findResForGuest(g)?.status;
-            return st !== 'cancelled' && st !== 'blocked' && matchesKbsDate(g);
-          });
-          const inHouseKbsGuests = guests.filter((g) => findResForGuest(g)?.status === 'checked_in');
+          const matchesKbsSearchAndFilter = (g) => {
+            const pRes = findResForGuest(g);
+            const st = pRes?.status;
+            if (st === 'cancelled' || st === 'blocked') return false;
+            if (kbsStatusFilter === 'pending_kbs' && g.kbs_reported) return false;
+            if (kbsStatusFilter === 'reported_kbs' && !g.kbs_reported) return false;
+            if (kbsStatusFilter === 'missing_id' && g.id_number) return false;
+            if (kbsStatusFilter === 'foreign' && ['TR', 'TÜRKİYE', 'TURKIYE', 'TURKEY', ''].includes(String(g.nationality || '').toUpperCase().trim())) return false;
+            if (kbsStatusFilter === 'vip' && !pRes?.payment_breakdown?.guest_flags?.[g.id]?.vip) return false;
+            if (kbsSearch.trim()) {
+              const q = kbsSearch.toLowerCase();
+              const rNum = rooms.find((rm) => rm.id === (pRes?.room_id || g.reservations?.room_id))?.room_number || g.reservations?.rooms?.room_number || '';
+              const hay = [g.full_name, g.id_number, g.nationality, g.phone, g.vehicle_plate, `oda ${rNum}`, pRes?.reservation_code].filter(Boolean).join(' ').toLowerCase();
+              if (!hay.includes(q)) return false;
+            }
+            return true;
+          };
+          const kbsFilteredGuests = guests.filter((g) => matchesKbsSearchAndFilter(g) && matchesKbsDate(g));
+          const inHouseKbsGuests = guests.filter((g) => findResForGuest(g)?.status === 'checked_in' && matchesKbsSearchAndFilter(g));
           const inHouseIdSet = new Set(inHouseKbsGuests.map((g) => g.id));
           const dateOnlyKbsGuests = kbsFilteredGuests.filter((g) => !inHouseIdSet.has(g.id));
 
@@ -3275,6 +3291,39 @@ export default function YonetimApp() {
                 >
                   ✅ Tümünü Bildirildi İşaretle
                 </button>
+              </div>
+            </div>
+
+            {/* Arama & KBS Durum Filtre Barı */}
+            <div className="flex flex-wrap items-center gap-2 bg-white/[0.05] border border-white/10 rounded-2xl p-2.5 text-xs">
+              <input
+                value={kbsSearch}
+                onChange={(e) => setKbsSearch(e.target.value)}
+                placeholder="🔍 Ad Soyad, TC/Pasaport, Uyruk, Oda, Telefon veya Plaka ara..."
+                className="flex-1 min-w-[200px] rounded-xl bg-white/[0.07] border border-white/15 px-3 py-1.5 text-white"
+              />
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { id: 'all', label: '📊 Tümü' },
+                  { id: 'pending_kbs', label: '⏳ KBS Bekleyen' },
+                  { id: 'reported_kbs', label: '✅ Bildirildi' },
+                  { id: 'missing_id', label: '⚠️ Kimlik Eksik' },
+                  { id: 'foreign', label: '🌍 Yabancı' },
+                  { id: 'vip', label: '⭐ VIP' },
+                ].map((kf) => (
+                  <button
+                    key={kf.id}
+                    type="button"
+                    onClick={() => setKbsStatusFilter(kf.id)}
+                    className={`px-2.5 py-1.5 rounded-xl font-bold border transition ${
+                      kbsStatusFilter === kf.id
+                        ? 'bg-amber-400 text-slate-950 border-amber-300 shadow'
+                        : 'bg-white/[0.04] border-white/10 text-gray-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {kf.label}
+                  </button>
+                ))}
               </div>
             </div>
 
