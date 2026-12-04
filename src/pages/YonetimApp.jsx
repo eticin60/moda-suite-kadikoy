@@ -1445,7 +1445,19 @@ export default function YonetimApp() {
                       type="button"
                       onClick={() => {
                         setFocusedResId(null);
-                        setNewRes({ ...newRes, room_id: rm.id, guest_paid_total: rm.weekday_price });
+                        const tomorrowStr = toLocalDateStr(new Date(nowObj.getTime() + 86400000));
+                        setNewRes({
+                          ...newRes,
+                          room_id: rm.id,
+                          check_in: todayStr,
+                          check_out: tomorrowStr,
+                          guest_name: '',
+                          phone: '',
+                          other_guests: '',
+                          paid_amount: 0,
+                          notes: '',
+                          guest_paid_total: rm.weekday_price,
+                        });
                         setSelectedRoomModal(rm.id);
                       }}
                       className={`rounded-3xl overflow-hidden p-5 text-left border shadow-xl shadow-black/40 transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between min-h-[255px] relative ${
@@ -4003,11 +4015,7 @@ export default function YonetimApp() {
                 <div className="space-y-4">
                   <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-3.5 space-y-2.5 text-emerald-200">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span>Bu oda bugün ({todayStr}) müsait • ₺{rm?.weekday_price}/gece</span>
-                      <div className="flex flex-wrap gap-1.5">
-                        <button type="button" onClick={() => updateHkStatus(rm.id, 'clean')} className="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-200 font-semibold">✨ Temiz</button>
-                        <button type="button" onClick={() => updateHkStatus(rm.id, 'dirty')} className="px-2.5 py-1 rounded bg-amber-400/20 text-amber-200 font-semibold">🧹 Temizliğe Al</button>
-                      </div>
+                      <span>Bu oda bugün ({todayStr}) müsait • {Number(rm?.weekday_price || 0) > 0 ? `₺${Number(rm.weekday_price).toLocaleString('tr-TR')}/gece` : 'Fiyat tanımlanmamış'}</span>
                     </div>
                     <div className="pt-2 border-t border-emerald-400/20 flex flex-wrap items-center gap-1.5 text-[11px]">
                       <span className="text-rose-200 font-bold">🔒 Satışa Kapat (Blokaj):</span>
