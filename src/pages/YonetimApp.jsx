@@ -281,8 +281,14 @@ export default function YonetimApp() {
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data: listener } = supabase.auth.onAuthStateChange((_ev, s) => setSession(s));
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      if (data.session && !expectedStaffRole) setRoleView('patron');
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_ev, s) => {
+      setSession(s);
+      if (s && !expectedStaffRole) setRoleView('patron');
+    });
     return () => listener.subscription.unsubscribe();
   }, []);
 
@@ -980,8 +986,8 @@ export default function YonetimApp() {
   return (
     <div className="min-h-screen bg-[#060a08] bg-[radial-gradient(ellipse_at_top,_rgba(16,185,129,0.12),_transparent_55%),radial-gradient(ellipse_at_bottom_right,_rgba(212,175,55,0.08),_transparent_50%)] text-gray-100 pb-16">
       {/* ÜST ROL & OTOMASYON ÇUBUĞU */}
-      <div className="bg-[#040706]/90 border-b border-amber-400/15 px-4 py-2">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="bg-[#040706]/90 border-b border-amber-400/15 px-3 sm:px-6 py-2">
+        <div className="w-full flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2">
             <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-mono border border-emerald-500/30">
               {session ? session.user.email : `${staffSession?.full_name} (${staffSession?.staff_code})`}
