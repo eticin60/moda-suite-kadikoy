@@ -811,7 +811,13 @@ export default function YonetimApp() {
     const sym = currencySymbol(cur);
     const methodBase = resRow.payment_collector === 'hotel_pos' ? 'POS' : resRow.payment_collector === 'hotel_iban' ? 'Havale/IBAN' : resRow.payment_collector === 'airbnb_payout' ? 'Airbnb' : resRow.payment_collector === 'expedia_payout' ? 'Expedia' : 'Nakit';
     const newPaid = Number(resRow.paid_amount || 0) + due;
-    const pRes = await portalExec('collect_balance', { reservation_id: resRow.id, amount: due });
+    const gNameForDesc = (resRow.reservation_guests?.length ? resRow.reservation_guests : guests.filter((g) => g.reservation_id === resRow.id)).map((g) => g.full_name).filter(Boolean).join(' & ') || resRow.raw_excel_text || '';
+    const pRes = await portalExec('collect_balance', {
+      reservation_id: resRow.id,
+      amount: due,
+      payment_method: `${methodBase} [${cur}]`,
+      description: `Oda ${resRow.rooms?.room_number || resRow.room_id}${gNameForDesc ? ` • ${gNameForDesc}` : ''} Kalan Tahsilat (${resRow.reservation_code})`,
+    });
     if (pRes) {
       if (pRes.error) { setStatusMsg(`Tahsilat hatası: ${pRes.error.message}`); return; }
     } else {
@@ -4221,9 +4227,23 @@ export default function YonetimApp() {
                 {ledger.map((l) => {
                   const cur = parseLedgerCurrency(l);
                   const sym = currencySymbol(cur);
+                  const descStr = String(l.description || '');
+                  const codeMatch = descStr.match(/\(([A-Z0-9-]+)\)/);
+                  const allResPool = historyReservations.length > 0 ? historyReservations : reservations;
+                  const matchedRes = codeMatch
+                    ? (reservations.find((r) => r.reservation_code === codeMatch[1]) || allResPool.find((r) => r.reservation_code === codeMatch[1]))
+                    : null;
+                  const roomNumMatch = descStr.match(/Oda\s+(\d+)/i);
+                  const matchedRoom = rooms.find((rm) => rm.id === matchedRes?.room_id || String(rm.room_number) === roomNumMatch?.[1]);
+                  const matchedGuests = matchedRes
+                    ? ((matchedRes.reservation_guests?.length ? matchedRes.reservation_guests : guests.filter((g) => g.reservation_id === matchedRes.id))
+                        .map((g) => g.full_name)
+                        .filter(Boolean)
+                        .join(' & ') || matchedRes.raw_excel_text || matchedRes.notes || '')
+                    : '';
                   return (
                     <div key={l.id} className="rounded-xl bg-white/[0.06] border border-white/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="space-y-0.5">
+                      <div className="space-y-1 min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <input
                             type="date"
@@ -4248,7 +4268,26 @@ export default function YonetimApp() {
                           <span>• {l.entry_type.toUpperCase()} ({l.payment_method})</span>
                           <span className="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-mono text-amber-300">{cur}</span>
                         </div>
-                        <div className="text-gray-400">{l.description}</div>
+                        <div className="text-gray-300">{l.description}</div>
+                        {(matchedRoom || matchedGuests || matchedRes) && (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
+                            {matchedRoom && (
+                              <span className="px-2 py-0.5 rounded-md bg-amber-400/15 border border-amber-400/30 text-amber-200 font-bold">
+                                🏨 {matchedRoom.name || `Oda ${matchedRoom.room_number}`}
+                              </span>
+                            )}
+                            {matchedGuests && (
+                              <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 font-bold">
+                                👤 {matchedGuests}
+                              </span>
+                            )}
+                            {matchedRes && (
+                              <span className="px-2 py-0.5 rounded-md bg-white/[0.07] border border-white/15 text-sky-200">
+                                📅 {fmtDateTR(matchedRes.check_in)} → {fmtDateTR(matchedRes.check_out)} • {getChannelLabel(matchedRes.channel)}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                       <div className="flex items-center gap-2">
                         <span className={`font-bold text-sm ${l.entry_type === 'gelir' ? 'text-emerald-300' : 'text-rose-300'}`}>
