@@ -1,6 +1,7 @@
 -- ============================================================================
 -- TEK SEFERDE SUPABASE SQL EDITOR'DE CALISTIRILACAK TAM YETKI & PMS PAKETI
 -- (009 + 010 + 011 Birlesik: Patron PIN nurcan01, Resepsiyon, Mutfak, Temizlik)
+-- Tum ID tipleri gercek semaya (rooms.id=INTEGER, digerleri=UUID) birebir uyumludur.
 -- ============================================================================
 
 -- 1) 009: Emniyet KBS kolonlari
@@ -16,7 +17,7 @@ UPDATE public.staff_action_logs
 SET staff_role = 'staff'
 WHERE staff_role IS NULL;
 
--- 3) Personel rolleri genisletme (patron, developer, technical, reception, kitchen, housekeeping)
+-- 3) Personel rolleri genisletme
 ALTER TABLE public.staff_members
   DROP CONSTRAINT IF EXISTS staff_members_role_check;
 
@@ -24,7 +25,7 @@ ALTER TABLE public.staff_members
   ADD CONSTRAINT staff_members_role_check
   CHECK (role IN ('patron', 'developer', 'technical', 'reception', 'kitchen', 'housekeeping'));
 
--- 4) Tum PIN'li personel (nurcan01 Patron, Resepsiyon, Mutfak, Temizlik) icin guvenli RPC
+-- 4) Tum PIN'li personel (nurcan01 Patron, Resepsiyon, Mutfak, Temizlik) icin tam yetkili RPC
 CREATE OR REPLACE FUNCTION public.portal_perform_action(
   p_staff_code TEXT,
   p_pin_code TEXT,
@@ -38,16 +39,16 @@ SET search_path = public
 AS $$
 DECLARE
   v_staff public.staff_members%ROWTYPE;
-  v_res_id BIGINT;
-  v_room_id BIGINT;
-  v_guest_id BIGINT;
+  v_res_id UUID;
+  v_room_id INTEGER;
+  v_guest_id UUID;
   v_order_id UUID;
-  v_ledger_id BIGINT;
+  v_ledger_id UUID;
   v_amount NUMERIC;
   v_new_paid NUMERIC;
   v_total NUMERIC;
   v_guest JSONB;
-  v_new_res_id BIGINT;
+  v_new_res_id UUID;
   v_res_code TEXT;
   v_now TIMESTAMPTZ := NOW();
 BEGIN
@@ -62,12 +63,12 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'error', 'Geçersiz personel ID veya PIN');
   END IF;
 
-  -- A) Temizlik / Oda durumu (Patron, Developer, Technical, Reception, Housekeeping)
+  -- A) Temizlik / Oda durumu
   IF p_action = 'hk_status' THEN
     IF v_staff.role NOT IN ('patron', 'developer', 'technical', 'reception', 'housekeeping') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Bu işlem için yetkiniz yok');
     END IF;
-    v_room_id := (p_payload->>'room_id')::BIGINT;
+    v_room_id := (p_payload->>'room_id')::INTEGER;
     UPDATE public.rooms
     SET housekeeping_status = p_payload->>'status',
         last_cleaned_at = CASE WHEN (p_payload->>'status') = 'clean' THEN v_now ELSE last_cleaned_at END
@@ -79,7 +80,7 @@ BEGIN
     RETURN jsonb_build_object('ok', true);
   END IF;
 
-  -- B) Mutfak KDS siparis durumu (Patron, Developer, Reception, Kitchen)
+  -- B) Mutfak KDS siparis durumu
   IF p_action = 'order_status' THEN
     IF v_staff.role NOT IN ('patron', 'developer', 'reception', 'kitchen') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Bu işlem için yetkiniz yok');
@@ -96,7 +97,7 @@ BEGIN
     IF v_staff.role NOT IN ('patron', 'developer', 'technical', 'reception') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Bu işlem için yetkiniz yok');
     END IF;
-    v_res_id := (p_payload->>'reservation_id')::BIGINT;
+    v_res_id := (p_payload->>'reservation_id')::UUID;
     UPDATE public.reservations
     SET status = p_payload->>'status',
         check_out = COALESCE(NULLIF(p_payload->>'check_out', '')::DATE, check_out),
@@ -121,7 +122,7 @@ BEGIN
     IF v_staff.role NOT IN ('patron', 'developer', 'technical', 'reception') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Bu işlem için yetkiniz yok');
     END IF;
-    v_res_id := (p_payload->>'reservation_id')::BIGINT;
+    v_res_id := (p_payload->>'reservation_id')::UUID;
     v_amount := COALESCE((p_payload->>'amount')::NUMERIC, 0);
     SELECT paid_amount, guest_paid_total, reservation_code, room_id INTO v_new_paid, v_total, v_res_code, v_room_id
     FROM public.reservations WHERE id = v_res_id;
@@ -154,18 +155,18 @@ BEGIN
     IF v_staff.role NOT IN ('patron', 'developer', 'technical', 'reception') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Bu işlem için yetkiniz yok');
     END IF;
-    v_guest_id := (p_payload->>'guest_id')::BIGINT;
+    v_guest_id := (p_payload->>'guest_id')::UUID;
     UPDATE public.reservation_guests
     SET kbs_reported = COALESCE((p_payload->>'kbs_reported')::BOOLEAN, true),
         kbs_reported_at = CASE WHEN COALESCE((p_payload->>'kbs_reported')::BOOLEAN, true) THEN v_now ELSE NULL END
     WHERE id = v_guest_id;
 
     INSERT INTO public.staff_action_logs (staff_id, staff_code, staff_name, staff_role, action_type, target_ref, details)
-    VALUES (v_staff.id, v_staff.staff_code, v_staff.full_name, v_staff.role, 'KBS_BILDIRIM', 'Misafir #' || v_guest_id, 'KBS: ' || COALESCE(p_payload->>'kbs_reported', 'true'));
+    VALUES (v_staff.id, v_staff.staff_code, v_staff.full_name, v_staff.role, 'KBS_BILDIRIM', 'Misafir #' || v_guest_id::TEXT, 'KBS: ' || COALESCE(p_payload->>'kbs_reported', 'true'));
     RETURN jsonb_build_object('ok', true);
   END IF;
 
-  -- F) Yeni rezervasyon olusturma (Patron + Developer + Reception)
+  -- F) Yeni rezervasyon olusturma
   IF p_action = 'create_reservation' THEN
     IF v_staff.role NOT IN ('patron', 'developer', 'technical', 'reception') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Rezervasyon oluşturma yetkiniz yok');
@@ -182,7 +183,7 @@ BEGIN
     )
     VALUES (
       v_res_code,
-      (p_payload->>'room_id')::BIGINT,
+      (p_payload->>'room_id')::INTEGER,
       (p_payload->>'check_in')::DATE,
       (p_payload->>'check_out')::DATE,
       COALESCE(NULLIF(p_payload->>'channel', ''), 'direct'),
@@ -247,7 +248,7 @@ BEGIN
     IF v_staff.role NOT IN ('patron', 'developer', 'technical', 'reception') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Bu işlem için yetkiniz yok');
     END IF;
-    v_res_id := (p_payload->>'reservation_id')::BIGINT;
+    v_res_id := (p_payload->>'reservation_id')::UUID;
     v_amount := COALESCE((p_payload->>'amount')::NUMERIC, 0);
     UPDATE public.reservations
     SET folio_extras_total = COALESCE(folio_extras_total, 0) + v_amount,
@@ -265,13 +266,13 @@ BEGIN
     IF v_staff.role NOT IN ('patron', 'developer', 'technical', 'reception') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Bu işlem için yetkiniz yok');
     END IF;
-    v_res_id := (p_payload->>'reservation_id')::BIGINT;
+    v_res_id := (p_payload->>'reservation_id')::UUID;
     UPDATE public.reservations
     SET guest_paid_total = COALESCE((p_payload->>'guest_paid_total')::NUMERIC, guest_paid_total),
         paid_amount = COALESCE((p_payload->>'paid_amount')::NUMERIC, paid_amount),
         currency = COALESCE(NULLIF(p_payload->>'currency', ''), currency),
         notes = CASE WHEN p_payload ? 'notes' THEN NULLIF(p_payload->>'notes', '') ELSE notes END,
-        room_id = COALESCE((p_payload->>'room_id')::BIGINT, room_id),
+        room_id = COALESCE((p_payload->>'room_id')::INTEGER, room_id),
         check_out = COALESCE(NULLIF(p_payload->>'check_out', '')::DATE, check_out),
         payment_breakdown = CASE WHEN p_payload ? 'payment_breakdown' THEN p_payload->'payment_breakdown' ELSE payment_breakdown END
     WHERE id = v_res_id
@@ -292,7 +293,7 @@ BEGIN
       id_type, id_number, nationality, birth_date, phone, gender, id_document_path
     )
     VALUES (
-      (p_payload->>'reservation_id')::BIGINT,
+      (p_payload->>'reservation_id')::UUID,
       COALESCE((p_payload->>'is_primary_guest')::BOOLEAN, false),
       COALESCE(NULLIF(p_payload->>'first_name', ''), 'Misafir'),
       NULLIF(p_payload->>'last_name', ''),
@@ -312,7 +313,7 @@ BEGIN
     IF v_staff.role NOT IN ('patron', 'developer', 'technical', 'reception') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Bu işlem için yetkiniz yok');
     END IF;
-    v_guest_id := (p_payload->>'guest_id')::BIGINT;
+    v_guest_id := (p_payload->>'guest_id')::UUID;
     UPDATE public.reservation_guests
     SET first_name = COALESCE(NULLIF(p_payload->>'first_name', ''), first_name),
         last_name = CASE WHEN p_payload ? 'last_name' THEN NULLIF(p_payload->>'last_name', '') ELSE last_name END,
@@ -333,7 +334,7 @@ BEGIN
     IF v_staff.role NOT IN ('patron', 'developer', 'technical', 'reception') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'Bu işlem için yetkiniz yok');
     END IF;
-    DELETE FROM public.reservation_guests WHERE id = (p_payload->>'guest_id')::BIGINT;
+    DELETE FROM public.reservation_guests WHERE id = (p_payload->>'guest_id')::UUID;
     RETURN jsonb_build_object('ok', true);
   END IF;
 
@@ -353,7 +354,7 @@ BEGIN
         p_payload->>'description'
       );
     ELSIF p_action = 'ledger_update' THEN
-      v_ledger_id := (p_payload->>'id')::BIGINT;
+      v_ledger_id := (p_payload->>'id')::UUID;
       UPDATE public.finance_ledger
       SET entry_date = COALESCE(NULLIF(p_payload->>'entry_date', '')::DATE, entry_date),
           amount = COALESCE((p_payload->>'amount')::NUMERIC, amount),
@@ -361,7 +362,7 @@ BEGIN
           description = COALESCE(p_payload->>'description', description)
       WHERE id = v_ledger_id;
     ELSIF p_action = 'ledger_delete' THEN
-      DELETE FROM public.finance_ledger WHERE id = (p_payload->>'id')::BIGINT;
+      DELETE FROM public.finance_ledger WHERE id = (p_payload->>'id')::UUID;
     END IF;
     RETURN jsonb_build_object('ok', true);
   END IF;
