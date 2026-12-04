@@ -201,6 +201,8 @@ export default function YonetimApp() {
   const [editGuestDraft, setEditGuestDraft] = useState({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', nationality: 'TÜRKİYE', vehicle_plate: '', phone: '', gender: 'kadin', age: '' });
   const [activeKpiModal, setActiveKpiModal] = useState(null);
   const [ledgerTypeFilter, setLedgerTypeFilter] = useState('all');
+  const [editingLedgerId, setEditingLedgerId] = useState(null);
+  const [editLedgerDraft, setEditLedgerDraft] = useState({ entry_date: '', method: 'Nakit', currency: 'TRY', amount: '', description: '' });
   const [lastCollectedUndo, setLastCollectedUndo] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
   const [focusedResId, setFocusedResId] = useState(null);
@@ -4380,12 +4382,34 @@ export default function YonetimApp() {
                         <span className={`font-bold text-sm ${l.entry_type === 'gelir' ? 'text-emerald-300' : 'text-rose-300'}`}>
                           {l.entry_type === 'gelir' ? '+' : '-'}{sym}{Number(l.amount).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}
                         </span>
-                        {isPatron && (
+                          {isPatron && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (editingLedgerId === l.id) { setEditingLedgerId(null); return; }
+                                const baseM = String(l.payment_method || 'Nakit').replace(/\s*\[[A-Z]{3}\]/g, '').trim() || 'Nakit';
+                                setEditingLedgerId(l.id);
+                                setEditLedgerDraft({
+                                  entry_date: l.entry_date || todayStr,
+                                  method: baseM,
+                                  currency: cur,
+                                  amount: String(l.amount || 0),
+                                  description: l.description || '',
+                                });
+                              }}
+                              className="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 text-[11px] font-bold"
+                              title="Tarih, Ödeme Yöntemi, Tutar veya Açıklama Düzenle"
+                            >
+                              ✏️
+                            </button>
+                          )}
+                          {isPatron && (
                           <button
                             type="button"
                             onClick={() => setConfirmAction({
                               title: 'Kasa Kaydı Silme Onayı',
                               message: `${fmtDateTR(l.entry_date)} tarihli ${sym}${l.amount} (${l.description}) kasa kaydını silmek istediğinize emin misiniz?`,
+                              details: matchedRes ? `Bağlı rezervasyondan (${matchedRes.reservation_code}) ${sym}${l.amount} tahsilat da otomatik düşülür ve Kalan Tahsilat güncellenir.` : undefined,
                               confirmLabel: 'Evet, Kaydı Sil',
                               tone: 'rose',
                               onConfirm: async () => {
@@ -4397,7 +4421,18 @@ export default function YonetimApp() {
                                   if (error) { setStatusMsg(`Kasa silme hatası: ${error.message}`); return; }
                                   await recordStaffAction('KASA_SIL', l.entry_date, `${sym}${l.amount} - ${l.description}`);
                                 }
-                                setStatusMsg('Kasa kaydı silindi.');
+                                if (matchedRes) {
+                                  const nextPaid = Math.max(0, Number(matchedRes.paid_amount || 0) - Number(l.amount || 0));
+                                  const nextTotal = Number(matchedRes.guest_paid_total || 0);
+                                  const rRes = await portalExec('update_res_details', { reservation_id: matchedRes.id, paid_amount: nextPaid });
+                                  if (!rRes) {
+                                    await supabase.from('reservations').update({
+                                      paid_amount: nextPaid,
+                                      payment_status: nextPaid >= nextTotal && nextTotal > 0 ? 'paid' : nextPaid > 0 ? 'partial' : 'unpaid',
+                                    }).eq('id', matchedRes.id);
+                                  }
+                                }
+                                setStatusMsg('Kasa kaydı silindi ve ilgili oda bakiyesi senkronize edildi.');
                                 loadAll();
                               },
                             })}
@@ -4408,6 +4443,76 @@ export default function YonetimApp() {
                           </button>
                         )}
                       </div>
+                      {editingLedgerId === l.id && (
+                        <form
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            const newAmt = Number(editLedgerDraft.amount || 0);
+                            const newMethodFull = `${editLedgerDraft.method} [${editLedgerDraft.currency}]`;
+                            const updPayload = {
+                              id: l.id,
+                              entry_date: editLedgerDraft.entry_date || l.entry_date,
+                              payment_method: newMethodFull,
+                              amount: newAmt,
+                              description: editLedgerDraft.description.trim() || l.description,
+                            };
+                            const pRes = await portalExec('ledger_update', updPayload);
+                            if (pRes) {
+                              if (pRes.error) { setStatusMsg(`Kasa güncelleme hatası: ${pRes.error.message}`); return; }
+                            } else {
+                              const { error } = await supabase.from('finance_ledger').update({
+                                entry_date: updPayload.entry_date,
+                                payment_method: updPayload.payment_method,
+                                amount: updPayload.amount,
+                                description: updPayload.description,
+                              }).eq('id', l.id);
+                              if (error) { setStatusMsg(`Kasa güncelleme hatası: ${error.message}`); return; }
+                              await recordStaffAction('KASA_DUZENLE', l.id, `${newMethodFull} ${newAmt} • ${updPayload.description}`);
+                            }
+                            if (matchedRes) {
+                              const delta = newAmt - Number(l.amount || 0);
+                              const nextPaid = Math.max(0, Number(matchedRes.paid_amount || 0) + delta);
+                              const nextTotal = Number(matchedRes.guest_paid_total || 0);
+                              const collectorMap = { Nakit: 'hotel_cash', POS: 'hotel_pos', 'Havale/IBAN': 'hotel_iban', Airbnb: 'airbnb_payout', Expedia: 'expedia_payout' };
+                              const nextCollector = collectorMap[editLedgerDraft.method] || matchedRes.payment_collector;
+                              const rRes = await portalExec('update_res_details', {
+                                reservation_id: matchedRes.id,
+                                paid_amount: nextPaid,
+                                currency: editLedgerDraft.currency,
+                              });
+                              if (!rRes) {
+                                await supabase.from('reservations').update({
+                                  paid_amount: nextPaid,
+                                  currency: editLedgerDraft.currency,
+                                  payment_collector: nextCollector,
+                                  payment_status: nextPaid >= nextTotal && nextTotal > 0 ? 'paid' : nextPaid > 0 ? 'partial' : 'unpaid',
+                                }).eq('id', matchedRes.id);
+                              }
+                            }
+                            setEditingLedgerId(null);
+                            setStatusMsg('Kasa kaydı ve bağlı oda bilgileri güncellendi.');
+                            loadAll();
+                          }}
+                          className="w-full mt-2 pt-2 border-t border-white/10 grid grid-cols-1 sm:grid-cols-6 gap-1.5 text-xs"
+                        >
+                          <input type="date" value={editLedgerDraft.entry_date} onChange={(e) => setEditLedgerDraft({ ...editLedgerDraft, entry_date: e.target.value })} className="rounded-lg bg-[#101c36] border border-white/15 px-2 py-1.5 text-amber-200" />
+                          <select value={editLedgerDraft.method} onChange={(e) => setEditLedgerDraft({ ...editLedgerDraft, method: e.target.value })} className="rounded-lg bg-[#101c36] border border-white/15 px-2 py-1.5 text-white">
+                            <option value="Nakit">Nakit</option>
+                            <option value="POS">POS / Kart</option>
+                            <option value="Havale/IBAN">Havale / IBAN</option>
+                            <option value="Airbnb">Airbnb</option>
+                            <option value="Expedia">Expedia</option>
+                          </select>
+                          <select value={editLedgerDraft.currency} onChange={(e) => setEditLedgerDraft({ ...editLedgerDraft, currency: e.target.value })} className="rounded-lg bg-[#101c36] border border-amber-400/35 px-2 py-1.5 text-amber-300 font-bold">
+                            <option value="TRY">₺ TRY</option>
+                            <option value="EUR">€ EUR</option>
+                            <option value="USD">$ USD</option>
+                          </select>
+                          <input type="number" step="0.01" value={editLedgerDraft.amount} onChange={(e) => setEditLedgerDraft({ ...editLedgerDraft, amount: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2 py-1.5 text-white" placeholder="Tutar" />
+                          <input value={editLedgerDraft.description} onChange={(e) => setEditLedgerDraft({ ...editLedgerDraft, description: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2 py-1.5 text-white" placeholder="Açıklama / Detay" />
+                          <button type="submit" className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-1.5">Kaydet ✓</button>
+                        </form>
+                      )}
                     </div>
                   );
                 })}
