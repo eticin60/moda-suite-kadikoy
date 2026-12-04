@@ -1559,30 +1559,36 @@ export default function YonetimApp() {
                             const hasFlag = /çakış|yerleştirildi|oda değiş/i.test(stayHit.notes || '');
                             const inT = stayHit.check_in_time || m.timeStr || '13:00';
                             const outT = stayHit.check_out_time || '11:00';
-                            tooltip = `${m.who} (${stayHit.guest_count || 1} kişi) | 📥 ${stayHit.check_in} ${inT} → 📤 ${stayHit.check_out} ${outT} | ${m.ch}${m.raw ? ` | ${m.raw}` : ''}`;
+                            const outInfo = checkoutHit ? ` (← ${getResMini(checkoutHit).who.split(' ')[0]} ${checkoutHit.check_out_time || '11:00'} Çıkış)` : '';
+                            tooltip = `${m.who} (${stayHit.guest_count || 1} kişi) | 📥 ${stayHit.check_in} ${inT} → 📤 ${stayHit.check_out} ${outT} | ${m.ch}${outInfo}${m.raw ? ` | ${m.raw}` : ''}`;
                             if (stayHit.status === 'blocked') {
                               label = 'Blokaj';
                               subLine = 'Satışa Kapalı';
                               pillClass = 'bg-rose-500/20 border border-rose-400/35 text-rose-300 font-bold';
                             } else if (stayHit.status === 'checked_in') {
-                              label = hasFlag ? '⚠️ Dolu' : 'Dolu';
+                              label = checkoutHit ? '🔄 Dolu' : hasFlag ? '⚠️ Dolu' : 'Dolu';
                               subLine = `${shortWho} • ${m.ch}`;
                               pillClass = hasFlag
                                 ? 'bg-amber-500/25 border border-rose-400 text-amber-200 font-bold'
                                 : 'bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 font-bold';
                             } else {
-                              label = hasFlag ? '⚠️ Rezerve' : 'Rezerve';
-                              subLine = d === todayStr ? `${shortWho} • ${inT} • ${m.ch}` : `${shortWho} • ${m.ch}`;
+                              label = checkoutHit ? `🔄 Çıkış→Giriş` : hasFlag ? '⚠️ Rezerve' : 'Rezerve';
+                              subLine = checkoutHit
+                                ? `${getResMini(checkoutHit).who.split(' ')[0]} 11:00 / ${shortWho} ${inT}`
+                                : d === todayStr
+                                ? `${shortWho} • ${inT} • ${m.ch}`
+                                : `${shortWho} • ${m.ch}`;
                               pillClass = hasFlag
                                 ? 'bg-rose-500/25 border border-amber-400 text-amber-200 font-bold'
                                 : 'bg-amber-500/20 border border-amber-400/35 text-amber-300 font-bold';
                             }
                           } else if (checkoutHit) {
                             const m = getResMini(checkoutHit);
-                            label = 'Çıkış';
-                            subLine = `${m.who.split(' ')[0]} • 11:00`;
-                            tooltip = `Çıkış: ${m.who} (${checkoutHit.check_out} 11:00)`;
-                            pillClass = 'bg-orange-500/20 border border-orange-400/35 text-orange-300 font-bold';
+                            const outT = checkoutHit.check_out_time || '11:00';
+                            label = '🚪 Çıkış / Boş';
+                            subLine = `${m.who.split(' ')[0]} • ${outT} Sonrası Müsait`;
+                            tooltip = `Çıkış: ${m.who} (${checkoutHit.check_out} ${outT}) — ${outT} sonrası oda MÜSAİT`;
+                            pillClass = 'bg-gradient-to-r from-orange-500/25 to-emerald-500/15 border border-orange-400/40 text-orange-200 font-bold';
                           } else if (d === todayStr && rm.housekeeping_status === 'dirty') {
                             label = 'Temizlik';
                             tooltip = 'Temizlik bekliyor';
