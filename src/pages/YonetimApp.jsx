@@ -5029,41 +5029,78 @@ export default function YonetimApp() {
                     if (dedupedLogs.length >= 12) break;
                   }
                   return dedupedLogs.map((hl) => {
-                  const hlRoom = rooms.find((rm) => rm.id === hl.room_id);
-                  const hlActive = hlRoom ? reservations.find((r) => r.room_id === hlRoom.id && isResActiveNow(r)) : null;
-                  const hlInToday = hlRoom && !hlActive ? reservations.find((r) => r.room_id === hlRoom.id && r.status === 'confirmed' && r.check_in === todayStr) : null;
+                  const hlRoom = rooms.find((rm) => Number(rm.id) === Number(hl.room_id));
+                  const roomNum = hlRoom?.room_number || hl.room_id;
+                  const roomName = hlRoom?.name || 'Suit';
+                  const hlActive = hlRoom ? reservations.find((r) => Number(r.room_id) === Number(hlRoom.id) && isResActiveNow(r)) : null;
+                  const hlInToday = hlRoom && !hlActive ? reservations.find((r) => Number(r.room_id) === Number(hlRoom.id) && r.status === 'confirmed' && r.check_in === todayStr) : null;
+                  const hlGuestCnt = hlActive ? Math.max(Number(hlActive.guest_count || 0), hlActive.reservation_guests?.length || 0, 1) : 0;
+                  const curHk = hlRoom?.housekeeping_status || 'clean';
+                  const curHkLabel = curHk === 'dirty'
+                    ? (isEn ? '🧹 Needs Cleaning' : '🧹 Temizlenecek')
+                    : curHk === 'maintenance'
+                    ? (isEn ? '🔧 Maintenance' : '🔧 Bakımda')
+                    : curHk === 'inspecting'
+                    ? (isEn ? '🛎️ Request Open' : '🛎️ İstek Açık')
+                    : (isEn ? '✅ Clean & Ready' : '✅ Temiz & Hazır');
                   const stLabel = hl.status === 'clean'
                     ? (isEn ? '✅ Cleaned' : '✅ Temizlendi')
                     : hl.status === 'dirty'
-                    ? (isEn ? '🧹 Needs Cleaning' : '🧹 Temizlik İstendi')
+                    ? (isEn ? '🧹 Cleaning Req' : '🧹 Temizlik İstendi')
                     : hl.status === 'inspecting'
                     ? (isEn ? '🛎️ Room Request' : '🛎️ Oda İsteği')
                     : (isEn ? '🔧 Maintenance' : '🔧 Bakım');
                   return (
-                  <div key={hl.id} className={`rounded-xl border p-2.5 space-y-1.5 ${hl.status === 'inspecting' ? 'bg-amber-400/10 border-amber-400/40' : 'bg-white/[0.06] border-white/10'}`}>
-                    <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-bold text-amber-300">
-                          {isEn ? `Room ${hlRoom?.room_number || hl.room_id}` : `Oda ${hlRoom?.room_number || hl.room_id}`}
-                        </span>
-                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
-                          hl.status === 'clean' ? 'bg-emerald-500/20 text-emerald-200' : hl.status === 'dirty' ? 'bg-purple-500/25 text-purple-200' : hl.status === 'inspecting' ? 'bg-amber-400/25 text-amber-200' : 'bg-amber-500/20 text-amber-200'
-                        }`}>
-                          {stLabel}
-                        </span>
-                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
-                          hlActive ? 'bg-rose-500/25 text-rose-200' : hlInToday ? 'bg-sky-500/25 text-sky-200' : 'bg-white/10 text-gray-200'
-                        }`}>
-                          {hlActive
-                            ? (isEn ? '🔴 Guest Inside' : '🔴 Dolu (Misafir İçeride)')
-                            : hlInToday
-                            ? (isEn ? '🛎️ Arrival Today' : '🛎️ Bugün Giriş')
-                            : (isEn ? '🟢 Vacant' : '🟢 Boş')}
-                        </span>
+                  <div key={hl.id} className={`rounded-xl border p-2.5 space-y-2 ${hl.status === 'inspecting' ? 'bg-amber-400/10 border-amber-400/40' : 'bg-white/[0.06] border-white/10'}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {renderRoomThumb(roomNum, 'w-9 h-9')}
+                        <div className="min-w-0">
+                          <div className="font-bold text-amber-300 text-xs leading-tight truncate">
+                            {isEn ? `Room ${roomNum}` : `Oda ${roomNum}`} • <span className="text-white">{roomName}</span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1 mt-1">
+                            <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                              hlActive?.status === 'blocked'
+                                ? 'bg-slate-500/30 text-slate-200'
+                                : hlActive
+                                ? 'bg-rose-500/25 text-rose-200'
+                                : hlInToday
+                                ? 'bg-sky-500/25 text-sky-200'
+                                : 'bg-emerald-500/20 text-emerald-200'
+                            }`}>
+                              {hlActive?.status === 'blocked'
+                                ? (isEn ? '🔒 Blocked' : '🔒 Kapalı')
+                                : hlActive
+                                ? (isEn ? `🔴 Occupied (${hlGuestCnt})` : `🔴 Dolu (${hlGuestCnt} Kişi)`)
+                                : hlInToday
+                                ? (isEn ? '🛎️ Arrival Today' : '🛎️ Bugün Giriş')
+                                : (isEn ? '🟢 Vacant' : '🟢 Boş')}
+                            </span>
+                            <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                              curHk === 'dirty'
+                                ? 'bg-purple-500/30 text-purple-200'
+                                : curHk === 'maintenance'
+                                ? 'bg-amber-500/25 text-amber-200'
+                                : curHk === 'inspecting'
+                                ? 'bg-amber-400/30 text-amber-100'
+                                : 'bg-emerald-500/25 text-emerald-200'
+                            }`}>
+                              {curHkLabel}
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                      <span className="text-gray-400">{new Date(hl.created_at).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
+                      <span className="text-[10px] text-gray-400 shrink-0">{new Date(hl.created_at).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
-                    {(hl.note || hl.notes) && <div className="text-gray-200">{hl.note || hl.notes}</div>}
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                      <span className={`px-1.5 py-0.5 rounded font-bold ${
+                        hl.status === 'clean' ? 'bg-emerald-500/15 text-emerald-300' : hl.status === 'dirty' ? 'bg-purple-500/20 text-purple-200' : hl.status === 'inspecting' ? 'bg-amber-400/25 text-amber-200' : 'bg-amber-500/20 text-amber-200'
+                      }`}>
+                        {stLabel}
+                      </span>
+                      {(hl.note || hl.notes) && <span className="text-gray-200">{hl.note || hl.notes}</span>}
+                    </div>
                     <div className="flex items-center justify-between gap-2">
                       {hl.staff_name && <div className="text-[10px] text-gray-400">👤 {hl.staff_name}</div>}
                       {hl.status === 'inspecting' && (
