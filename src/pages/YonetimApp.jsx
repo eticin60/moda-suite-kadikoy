@@ -289,6 +289,9 @@ export default function YonetimApp() {
   const [newMenuItem, setNewMenuItem] = useState({ category: 'Oda Servisi', name: '', description: '', price: '', tag: 'Özel' });
   const [hkLogs, setHkLogs] = useState([]);
   const [qcForm, setQcForm] = useState({ room_id: 1, linen: true, bathroom: true, minibar: true, electronics: true, note: '' });
+  const [hkLang, setHkLang] = useState(() => {
+    try { return localStorage.getItem('ms_hk_lang') || 'tr'; } catch { return 'tr'; }
+  });
 
   const currencySymbol = (c) => (c === 'EUR' ? '€' : c === 'USD' ? '$' : '₺');
   const fmtDateTR = (iso) => {
@@ -513,7 +516,40 @@ export default function YonetimApp() {
     loadAll();
     const channel = supabase
       .channel('pms-live-sync')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, () => loadAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, (payload) => {
+        const nextSt = payload?.new?.housekeeping_status;
+        const prevSt = payload?.old?.housekeeping_status;
+        const rmNo = payload?.new?.room_number || payload?.new?.id;
+        if (nextSt && nextSt !== prevSt && rmNo) {
+          const isEnNow = (localStorage.getItem('ms_hk_lang') || 'tr') === 'en';
+          const title = nextSt === 'dirty'
+            ? (isEnNow ? `🧹 Room ${rmNo} Needs Cleaning!` : `🧹 Oda ${rmNo} Temizlik Bekliyor!`)
+            : nextSt === 'clean'
+            ? (isEnNow ? `✅ Room ${rmNo} is Clean & Ready!` : `✅ Oda ${rmNo} Temiz & Hazır!`)
+            : (isEnNow ? `🔧 Room ${rmNo} Maintenance` : `🔧 Oda ${rmNo} Bakıma Alındı`);
+          setStatusMsg(title);
+          try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(nextSt === 'dirty' ? 784 : 988, ctx.currentTime);
+            osc.frequency.setValueAtTime(nextSt === 'dirty' ? 1046 : 1318, ctx.currentTime + 0.14);
+            gain.gain.setValueAtTime(0.12, ctx.currentTime);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.3);
+          } catch {}
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            new Notification(title, {
+              body: isEnNow ? 'Moda Suites Live Housekeeping Alert' : 'Moda Suites Canlı Temizlik Bildirimi',
+              icon: 'assets/main-logo.jpg',
+            });
+          }
+        }
+        loadAll();
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'reservations' }, () => loadAll())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'reservation_guests' }, () => loadAll())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'finance_ledger' }, () => loadAll())
@@ -4491,6 +4527,7 @@ export default function YonetimApp() {
 
         {/* TAB 4: HOUSEKEEPİNG & KASA */}
         {activeTab === 'hk' && (() => {
+          const isEn = hkLang === 'en';
           const selRoom = rooms.find((r) => Number(r.id) === Number(qcForm.room_id)) || rooms[0];
           const selActiveRes = selRoom ? reservations.find((r) => r.room_id === selRoom.id && isResActiveNow(r)) : null;
           const selTodayIn = selRoom && !selActiveRes ? reservations.find((r) => r.room_id === selRoom.id && r.status === 'confirmed' && r.check_in === todayStr) : null;
@@ -4502,39 +4539,78 @@ export default function YonetimApp() {
           const selUpcoming = selUpcomingList[0] || null;
           const selSameDayTurnover = Boolean(selActiveRes && selUpcoming && selUpcoming.check_in === selActiveRes.check_out);
           const selGuestsCnt = selActiveRes ? Math.max(Number(selActiveRes.guest_count || 0), selActiveRes.reservation_guests?.length || 0, 1) : 0;
-          const qcItems = [
-            { key: 'linen', label: '1. Nevresim, Yastık & Havlu Takımı Yenilendi' },
-            { key: 'bathroom', label: '2. Banyo Dezenfeksiyonu & Buklet Malzemeleri Tamam' },
-            { key: 'electronics', label: '3. Klima, Smart TV & Fiber Wi-Fi Test Edildi' },
-            { key: 'minibar', label: '4. Arka Bahçe Oda QR Standı & İkram Lokumu Yerleştirildi' },
-          ];
+          const qcItems = isEn
+            ? [
+                { key: 'linen', label: '1. Bed Linen, Pillows & Towels Replaced' },
+                { key: 'bathroom', label: '2. Bathroom Disinfection & Amenities Refilled' },
+                { key: 'electronics', label: '3. AC, Smart TV & Fiber Wi-Fi Tested' },
+                { key: 'minibar', label: '4. Garden QR Stand & Complimentary Delight Placed' },
+              ]
+            : [
+                { key: 'linen', label: '1. Nevresim, Yastık & Havlu Takımı Yenilendi' },
+                { key: 'bathroom', label: '2. Banyo Dezenfeksiyonu & Buklet Malzemeleri Tamam' },
+                { key: 'electronics', label: '3. Klima, Smart TV & Fiber Wi-Fi Test Edildi' },
+                { key: 'minibar', label: '4. Arka Bahçe Oda QR Standı & İkram Lokumu Yerleştirildi' },
+              ];
           return (
           <div className="space-y-5">
-            {/* Üst Başlık & Canlı Özet Barı */}
+            {/* Üst Başlık & Canlı Özet Barı + TR/EN Dil Seçimi */}
             <div className="rounded-3xl bg-[#182a50]/90 border border-white/10 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-xl">
               <div>
                 <h2 className="font-serif text-lg sm:text-xl font-bold text-white flex items-center gap-2">
-                  <span>🧹</span> Moda Suites Temizlik &amp; Oda Kontrol Paneli
+                  <span>🧹</span> {isEn ? 'Moda Suites Housekeeping & Room Control' : 'Moda Suites Temizlik & Oda Kontrol Paneli'}
                 </h2>
                 <p className="text-xs text-gray-300 mt-0.5">
-                  Dolu, çıkış yapacak, giriş bekleyen ve temizlikteki odaları seçip kontrol maddelerini onaylayın; PMS ekranında oda anında güncellenir.
+                  {isEn
+                    ? 'Track occupied, check-out, arrival & dirty rooms in real time; approving a room updates Reception PMS immediately.'
+                    : 'Dolu, çıkış yapacak, giriş bekleyen ve temizlikteki odaları seçip kontrol maddelerini onaylayın; PMS ekranında oda anında güncellenir.'}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                {notifPerm !== 'granted' && typeof Notification !== 'undefined' && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const p = await Notification.requestPermission();
+                      setNotifPerm(p);
+                    }}
+                    className="px-3 py-1.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold animate-pulse shadow"
+                  >
+                    🔔 {isEn ? 'Enable Alerts' : 'Bildirim İzni Aç'}
+                  </button>
+                )}
+                <div className="flex items-center rounded-full bg-black/40 border border-white/15 p-0.5 mr-1">
+                  {[
+                    { id: 'tr', label: '🇹🇷 TR' },
+                    { id: 'en', label: '🇬🇧 EN' },
+                  ].map((lg) => (
+                    <button
+                      key={lg.id}
+                      type="button"
+                      onClick={() => {
+                        setHkLang(lg.id);
+                        try { localStorage.setItem('ms_hk_lang', lg.id); } catch {}
+                      }}
+                      className={`px-2.5 py-1 rounded-full transition ${hkLang === lg.id ? 'bg-amber-400 text-slate-950' : 'text-gray-300 hover:text-white'}`}
+                    >
+                      {lg.label}
+                    </button>
+                  ))}
+                </div>
                 <span className="px-3 py-1.5 rounded-full bg-purple-500/20 border border-purple-400/40 text-purple-200">
-                  🧹 Temizlik Bekleyen: {dirtyCount} Oda
+                  🧹 {isEn ? `Pending: ${dirtyCount}` : `Temizlik Bekleyen: ${dirtyCount} Oda`}
                 </span>
                 <span className="px-3 py-1.5 rounded-full bg-rose-500/20 border border-rose-400/35 text-rose-200">
-                  🔴 Dolu: {occupiedToday} Oda
+                  🔴 {isEn ? `Occupied: ${occupiedToday}` : `Dolu: ${occupiedToday} Oda`}
                 </span>
                 <span className="px-3 py-1.5 rounded-full bg-amber-400/20 border border-amber-400/35 text-amber-200">
-                  🚪 Bugün Çıkış: {todayOutCount}
+                  🚪 {isEn ? `Check-out: ${todayOutCount}` : `Bugün Çıkış: ${todayOutCount}`}
                 </span>
                 <span className="px-3 py-1.5 rounded-full bg-sky-500/20 border border-sky-400/35 text-sky-200">
-                  🛎️ Bugün Giriş: {todayInCount}
+                  🛎️ {isEn ? `Arrival: ${todayInCount}` : `Bugün Giriş: ${todayInCount}`}
                 </span>
                 <span className="px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-200">
-                  ✅ Boş &amp; Temiz: {vacantCleanCount} Oda
+                  ✅ {isEn ? `Clean: ${vacantCleanCount}` : `Boş & Temiz: ${vacantCleanCount} Oda`}
                 </span>
               </div>
             </div>
@@ -4573,35 +4649,45 @@ export default function YonetimApp() {
                           : 'bg-[#182a50]/85 hover:bg-white/[0.08] border-white/10'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-serif font-bold text-white text-sm">Oda {r.room_number}</span>
-                        <div className="flex items-center gap-1">
-                          {isDirty && <span className="px-1.5 py-0.5 rounded bg-purple-500/30 text-purple-200 text-[9px] font-bold">🧹 Kirli</span>}
-                          {isOutToday && <span className="px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200 text-[9px] font-bold">🚪 Çıkış</span>}
-                          {!isOutToday && rInToday && <span className="px-1.5 py-0.5 rounded bg-sky-400/25 text-sky-200 text-[9px] font-bold">🛎️ Giriş</span>}
+                      <div className="flex items-start justify-between gap-1.5">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {renderRoomThumb(r.room_number || r.id, 'w-8 h-8')}
+                          <div className="min-w-0">
+                            <div className="font-serif font-bold text-white text-sm leading-tight truncate">{isEn ? `Room ${r.room_number}` : `Oda ${r.room_number}`}</div>
+                            <div className="text-[10px] text-gray-300 truncate">{r.name || 'Suit'}</div>
+                          </div>
+                        </div>
+                        <div className="flex flex-col items-end gap-0.5 shrink-0">
+                          {isDirty && <span className="px-1.5 py-0.5 rounded bg-purple-500/30 text-purple-200 text-[9px] font-bold">🧹 {isEn ? 'Dirty' : 'Kirli'}</span>}
+                          {isOutToday && <span className="px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200 text-[9px] font-bold">🚪 {isEn ? 'Out' : 'Çıkış'}</span>}
+                          {!isOutToday && rInToday && <span className="px-1.5 py-0.5 rounded bg-sky-400/25 text-sky-200 text-[9px] font-bold">🛎️ {isEn ? 'In' : 'Giriş'}</span>}
                         </div>
                       </div>
                       <div className={`text-[11px] font-bold ${
                         rActive ? 'text-rose-300' : isDirty ? 'text-purple-300' : isMaint ? 'text-amber-300' : rInToday ? 'text-sky-300' : 'text-emerald-300'
                       }`}>
                         {rActive
-                          ? (rActive.status === 'blocked' ? '🔒 Satışa Kapalı' : `🔴 Dolu (${gCnt} Kişi)`)
+                          ? (rActive.status === 'blocked'
+                              ? (isEn ? '🔒 Blocked' : '🔒 Satışa Kapalı')
+                              : (isEn ? `🔴 Occupied (${gCnt})` : `🔴 Dolu (${gCnt} Kişi)`))
                           : isDirty
-                          ? '🧹 Temizlik Bekliyor'
+                          ? (isEn ? '🧹 Pending Cleaning' : '🧹 Temizlik Bekliyor')
                           : isMaint
-                          ? '🔧 Bakımda'
+                          ? (isEn ? '🔧 Maintenance' : '🔧 Bakımda')
                           : rInToday
-                          ? `🛎️ Giriş (${rInToday.check_in_time || '13:00'})`
-                          : '✅ Temiz & Hazır'}
+                          ? (isEn ? `🛎️ Arrival (${rInToday.check_in_time || '13:00'})` : `🛎️ Giriş (${rInToday.check_in_time || '13:00'})`)
+                          : (isEn ? '✅ Clean & Ready' : '✅ Temiz & Hazır')}
                       </div>
                       <div className="text-[10px] text-gray-400 truncate">
                         {rActive
-                          ? (isSameDayTurn ? `🔄 ${fmtShortDateTR(rActive.check_out)} Çıkış + Giriş` : `Çıkış: ${fmtShortDateTR(rActive.check_out)} (${rActive.check_out_time || '11:00'})`)
+                          ? (isSameDayTurn
+                              ? `🔄 ${fmtShortDateTR(rActive.check_out)} ${isEn ? 'Out + In' : 'Çıkış + Giriş'}`
+                              : `${isEn ? 'Out' : 'Çıkış'}: ${fmtShortDateTR(rActive.check_out)} (${rActive.check_out_time || '11:00'})`)
                           : rInToday
-                          ? `Bugün ${inCnt} kişi gelecek`
+                          ? (isEn ? `${inCnt} guest(s) arriving today` : `Bugün ${inCnt} kişi gelecek`)
                           : rNext
-                          ? `Rezerve: ${fmtShortDateTR(rNext.check_in)}`
-                          : 'Müsait'}
+                          ? `${isEn ? 'Reserved' : 'Rezerve'}: ${fmtShortDateTR(rNext.check_in)}`
+                          : (isEn ? 'Available' : 'Müsait')}
                       </div>
                     </button>
                   );
@@ -4612,55 +4698,70 @@ export default function YonetimApp() {
               {selRoom && (
                 <div className="lg:col-span-7 rounded-3xl bg-[#182a50]/90 border border-white/15 p-4 sm:p-6 space-y-4 shadow-xl">
                   <div className="flex flex-wrap items-start justify-between gap-2 border-b border-white/10 pb-3">
-                    <div>
-                      <h3 className="font-serif text-xl font-bold text-white">
-                        Oda {selRoom.room_number} — Kalite Kontrol Listesi
-                      </h3>
+                    <div className="flex items-center gap-3 min-w-0">
+                      {renderRoomThumb(selRoom.room_number || selRoom.id, 'w-11 h-11')}
+                      <div className="min-w-0">
+                        <h3 className="font-serif text-xl font-bold text-white truncate">
+                          {isEn ? `Room ${selRoom.room_number} — Quality Checklist` : `Oda ${selRoom.room_number} — Kalite Kontrol Listesi`}
+                        </h3>
                       <div className="text-xs text-gray-300 mt-0.5">
-                        {selRoom.name || 'Suit'} • Temizlik Durumu:{' '}
+                        {selRoom.name || 'Suit'} • {isEn ? 'Cleaning Status:' : 'Temizlik Durumu:'}{' '}
                         <strong className={selRoom.housekeeping_status === 'clean' ? 'text-emerald-300' : selRoom.housekeeping_status === 'dirty' ? 'text-purple-300' : 'text-amber-300'}>
-                          {selRoom.housekeeping_status === 'clean' ? 'Temiz & Hazır' : selRoom.housekeeping_status === 'dirty' ? 'Temizlik Bekliyor' : 'Bakımda'}
+                          {selRoom.housekeeping_status === 'clean'
+                            ? (isEn ? 'Clean & Ready' : 'Temiz & Hazır')
+                            : selRoom.housekeeping_status === 'dirty'
+                            ? (isEn ? 'Pending Cleaning' : 'Temizlik Bekliyor')
+                            : (isEn ? 'Maintenance' : 'Bakımda')}
                         </strong>
-                        {selRoom.last_cleaned_at ? ` • Son Temizlik: ${new Date(selRoom.last_cleaned_at).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}
+                        {selRoom.last_cleaned_at ? ` • ${isEn ? 'Last Cleaned:' : 'Son Temizlik:'} ${new Date(selRoom.last_cleaned_at).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}
                       </div>
+                    </div>
                     </div>
                   </div>
 
                   {/* Canlı PMS Oda Durumu (Hizmetli Farkındalığı — Fiyat İçermez) */}
                   <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
                     <div className={`rounded-2xl p-3 border ${selActiveRes ? 'bg-rose-500/10 border-rose-400/30' : 'bg-emerald-500/10 border-emerald-400/30'}`}>
-                      <div className="text-[10px] uppercase tracking-wider text-gray-400 font-bold">Anlık Oda Durumu (PMS)</div>
+                      <div className="text-[10px] uppercase tracking-wider text-gray-400 font-bold">{isEn ? 'Live Room Status (PMS)' : 'Anlık Oda Durumu (PMS)'}</div>
                       {selActiveRes ? (
                         <div className="mt-1 space-y-0.5">
                           <div className="font-bold text-rose-200">
-                            {selActiveRes.status === 'blocked' ? '🔒 Satışa Kapalı (Blokaj)' : `🔴 Oda Dolu • ${selGuestsCnt} Kişi İçeride`}
+                            {selActiveRes.status === 'blocked'
+                              ? (isEn ? '🔒 Blocked' : '🔒 Satışa Kapalı (Blokaj)')
+                              : (isEn ? `🔴 Occupied • ${selGuestsCnt} Guest(s) Inside` : `🔴 Oda Dolu • ${selGuestsCnt} Kişi İçeride`)}
                           </div>
                           <div className="text-gray-300">
-                            Giriş: {fmtDateTR(selActiveRes.check_in)} → Çıkış: <strong>{fmtDateTR(selActiveRes.check_out)} ({selActiveRes.check_out_time || '11:00'})</strong>
+                            {isEn ? 'In:' : 'Giriş:'} {fmtDateTR(selActiveRes.check_in)} → {isEn ? 'Out:' : 'Çıkış:'} <strong>{fmtDateTR(selActiveRes.check_out)} ({selActiveRes.check_out_time || '11:00'})</strong>
                           </div>
                         </div>
                       ) : (
-                        <div className="mt-1 font-bold text-emerald-300">🟢 Oda Şu An Boş</div>
+                        <div className="mt-1 font-bold text-emerald-300">{isEn ? '🟢 Room Currently Vacant' : '🟢 Oda Şu An Boş'}</div>
                       )}
                     </div>
                     <div className={`rounded-2xl p-3 border ${selTodayIn || selSameDayTurnover ? 'bg-sky-500/15 border-sky-400/40' : 'bg-white/[0.04] border-white/10'}`}>
-                      <div className="text-[10px] uppercase tracking-wider text-gray-400 font-bold">Sıradaki Rezervasyon</div>
+                      <div className="text-[10px] uppercase tracking-wider text-gray-400 font-bold">{isEn ? 'Next Reservation' : 'Sıradaki Rezervasyon'}</div>
                       {selTodayIn ? (
                         <div className="mt-1 space-y-0.5">
-                          <div className="font-bold text-sky-200">🚨 Bugün {selTodayIn.check_in_time || '13:00'} Giriş Bekliyor!</div>
-                          <div className="text-gray-300">{Math.max(Number(selTodayIn.guest_count || 0), selTodayIn.reservation_guests?.length || 0, 1)} Kişi • Çıkış: {fmtDateTR(selTodayIn.check_out)}</div>
+                          <div className="font-bold text-sky-200">
+                            {isEn ? `🚨 Arrival Today at ${selTodayIn.check_in_time || '13:00'}!` : `🚨 Bugün ${selTodayIn.check_in_time || '13:00'} Giriş Bekliyor!`}
+                          </div>
+                          <div className="text-gray-300">
+                            {Math.max(Number(selTodayIn.guest_count || 0), selTodayIn.reservation_guests?.length || 0, 1)} {isEn ? 'Guest(s)' : 'Kişi'} • {isEn ? 'Out:' : 'Çıkış:'} {fmtDateTR(selTodayIn.check_out)}
+                          </div>
                         </div>
                       ) : selUpcoming ? (
                         <div className="mt-1 space-y-0.5">
                           <div className={`font-bold ${selSameDayTurnover ? 'text-sky-200' : 'text-amber-200'}`}>
-                            {selSameDayTurnover ? '🔄 Aynı Gün Devir!' : '🟡 Rezerve:'} {fmtDateTR(selUpcoming.check_in)} ({selUpcoming.check_in_time || '13:00'})
+                            {selSameDayTurnover ? (isEn ? '🔄 Same-Day Turnover!' : '🔄 Aynı Gün Devir!') : (isEn ? '🟡 Reserved:' : '🟡 Rezerve:')} {fmtDateTR(selUpcoming.check_in)} ({selUpcoming.check_in_time || '13:00'})
                           </div>
-                          <div className="text-gray-300">{Math.max(Number(selUpcoming.guest_count || 0), selUpcoming.reservation_guests?.length || 0, 1)} Kişi • Çıkış: {fmtDateTR(selUpcoming.check_out)}</div>
+                          <div className="text-gray-300">
+                            {Math.max(Number(selUpcoming.guest_count || 0), selUpcoming.reservation_guests?.length || 0, 1)} {isEn ? 'Guest(s)' : 'Kişi'} • {isEn ? 'Out:' : 'Çıkış:'} {fmtDateTR(selUpcoming.check_out)}
+                          </div>
                         </div>
                       ) : selActiveRes ? (
-                        <div className="mt-1 text-gray-300">Çıkış ({fmtDateTR(selActiveRes.check_out)}) sonrası rezervasyon yok</div>
+                        <div className="mt-1 text-gray-300">{isEn ? `No booking after check-out (${fmtDateTR(selActiveRes.check_out)})` : `Çıkış (${fmtDateTR(selActiveRes.check_out)}) sonrası rezervasyon yok`}</div>
                       ) : (
-                        <div className="mt-1 text-emerald-300 font-semibold">Yaklaşan rezervasyon yok (Müsait)</div>
+                        <div className="mt-1 text-emerald-300 font-semibold">{isEn ? 'No upcoming reservation (Available)' : 'Yaklaşan rezervasyon yok (Müsait)'}</div>
                       )}
                     </div>
                   </div>
@@ -4688,7 +4789,7 @@ export default function YonetimApp() {
                   </div>
 
                   <input
-                    placeholder="Eksik, arıza veya temizlik notu ekle (opsiyonel)..."
+                    placeholder={isEn ? 'Add missing item, maintenance or cleaning note (optional)...' : 'Eksik, arıza veya temizlik notu ekle (opsiyonel)...'}
                     value={qcForm.note}
                     onChange={(e) => setQcForm({ ...qcForm, note: e.target.value })}
                     className="w-full rounded-2xl bg-white/[0.07] border border-white/15 px-3.5 py-2.5 text-xs text-white"
@@ -4702,7 +4803,7 @@ export default function YonetimApp() {
                     }}
                     className="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition"
                   >
-                    ✅ Odayı %100 Onayla &amp; Resepsiyon PMS'de Boş/Temiz Yap
+                    {isEn ? '✅ Approve 100% & Mark Clean/Ready in PMS' : "✅ Odayı %100 Onayla & Resepsiyon PMS'de Boş/Temiz Yap"}
                   </button>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
@@ -4711,51 +4812,68 @@ export default function YonetimApp() {
                       onClick={() => updateHkStatus(selRoom.id, 'dirty', qcForm.note.trim() || 'Temizlik bekliyor olarak işaretlendi')}
                       className="py-2.5 px-3 rounded-xl bg-purple-500/20 hover:bg-purple-500/35 border border-purple-400/35 text-purple-200 font-bold"
                     >
-                      🧹 Temizlik Bekliyor Yap
+                      {isEn ? '🧹 Mark Pending Cleaning' : '🧹 Temizlik Bekliyor Yap'}
                     </button>
                     <button
                       type="button"
                       onClick={async () => {
                         const missing = [
-                          !qcForm.linen && 'Çarşaf/Havlu',
-                          !qcForm.bathroom && 'Banyo',
-                          !qcForm.electronics && 'Klima/TV/Wi-Fi',
-                          !qcForm.minibar && 'QR/İkram',
+                          !qcForm.linen && (isEn ? 'Linen/Towels' : 'Çarşaf/Havlu'),
+                          !qcForm.bathroom && (isEn ? 'Bathroom' : 'Banyo'),
+                          !qcForm.electronics && (isEn ? 'AC/TV/Wi-Fi' : 'Klima/TV/Wi-Fi'),
+                          !qcForm.minibar && (isEn ? 'QR/Amenity' : 'QR/İkram'),
                         ].filter(Boolean);
-                        const detail = [missing.length ? `Eksik: ${missing.join(', ')}` : '', qcForm.note.trim()].filter(Boolean).join(' • ') || 'Eksik / Arıza Bildirimi';
+                        const detail = [missing.length ? `${isEn ? 'Missing' : 'Eksik'}: ${missing.join(', ')}` : '', qcForm.note.trim()].filter(Boolean).join(' • ') || (isEn ? 'Issue Reported' : 'Eksik / Arıza Bildirimi');
                         setQcForm((prev) => ({ ...prev, note: '' }));
                         await updateHkStatus(selRoom.id, 'dirty', detail);
                       }}
                       className="py-2.5 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/35 text-rose-200 font-bold"
                     >
-                      🚨 Eksik / Sorun Bildir
+                      {isEn ? '🚨 Report Missing / Issue' : '🚨 Eksik / Sorun Bildir'}
                     </button>
                     <button
                       type="button"
                       onClick={() => updateHkStatus(selRoom.id, 'maintenance', qcForm.note.trim() || 'Bakıma alındı')}
                       className="py-2.5 px-3 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/35 text-amber-200 font-bold"
                     >
-                      🔧 Bakıma Al
+                      {isEn ? '🔧 Set Maintenance' : '🔧 Bakıma Al'}
                     </button>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Alt: Canlı Temizlik & Kalite Bildirim Geçmişi */}
+            {/* Alt: Canlı Temizlik & Kalite Bildirim Geçmişi (Dolu / Boş Durumlu) */}
             <div className="rounded-3xl bg-[#182a50]/85 border border-purple-400/25 p-4 sm:p-5 space-y-3">
-              <h2 className="font-serif text-base font-bold text-white">📋 Canlı Temizlik &amp; Kalite Bildirim Geçmişi</h2>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[220px] overflow-y-auto text-xs">
+              <h2 className="font-serif text-base font-bold text-white">
+                {isEn ? '📋 Live Cleaning & Quality Log History' : '📋 Canlı Temizlik & Kalite Bildirim Geçmişi'}
+              </h2>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[260px] overflow-y-auto text-xs">
                 {hkLogs.slice(0, 12).map((hl) => {
                   const hlRoom = rooms.find((rm) => rm.id === hl.room_id);
+                  const hlActive = hlRoom ? reservations.find((r) => r.room_id === hlRoom.id && isResActiveNow(r)) : null;
+                  const hlInToday = hlRoom && !hlActive ? reservations.find((r) => r.room_id === hlRoom.id && r.status === 'confirmed' && r.check_in === todayStr) : null;
                   return (
-                  <div key={hl.id} className="rounded-xl bg-white/[0.06] border border-white/10 p-2.5">
-                    <div className="flex justify-between text-[11px]">
-                      <span className="font-bold text-amber-300">Oda {hlRoom?.room_number || hl.room_id} • {hl.status?.toUpperCase()}</span>
+                  <div key={hl.id} className="rounded-xl bg-white/[0.06] border border-white/10 p-2.5 space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-bold text-amber-300">
+                          {isEn ? `Room ${hlRoom?.room_number || hl.room_id}` : `Oda ${hlRoom?.room_number || hl.room_id}`} • {hl.status?.toUpperCase()}
+                        </span>
+                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                          hlActive ? 'bg-rose-500/25 text-rose-200' : hlInToday ? 'bg-sky-500/25 text-sky-200' : 'bg-emerald-500/20 text-emerald-200'
+                        }`}>
+                          {hlActive
+                            ? (isEn ? '🔴 Occupied' : '🔴 Dolu')
+                            : hlInToday
+                            ? (isEn ? '🛎️ Arrival' : '🛎️ Giriş')
+                            : (isEn ? '🟢 Vacant' : '🟢 Boş')}
+                        </span>
+                      </div>
                       <span className="text-gray-400">{new Date(hl.created_at).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
-                    {(hl.note || hl.notes) && <div className="text-gray-200 mt-0.5">{hl.note || hl.notes}</div>}
-                    {hl.staff_name && <div className="text-[10px] text-gray-400 mt-0.5">👤 {hl.staff_name}</div>}
+                    {(hl.note || hl.notes) && <div className="text-gray-200">{hl.note || hl.notes}</div>}
+                    {hl.staff_name && <div className="text-[10px] text-gray-400">👤 {hl.staff_name}</div>}
                   </div>
                   );
                 })}
