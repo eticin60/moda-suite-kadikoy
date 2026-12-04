@@ -1382,8 +1382,8 @@ export default function YonetimApp() {
 
                       {activeRes ? (
                         <div className="space-y-2.5 pt-2.5 border-t border-white/10">
-                          {/* Mini Müşteri Yüz Portreleri + İsimler */}
-                          <div className="flex items-center gap-2.5">
+                          {/* Mini Müşteri Yüz Portreleri + İsimler + Kimlik/Uyruk/Doğum/Cinsiyet */}
+                          <div className="flex items-start gap-2.5">
                             <div className="flex -space-x-2 shrink-0">
                               {(resGuests.length > 0 ? resGuests.slice(0, 3) : [{ id: 'g0', full_name: guestNames || 'M' }]).map((g, gi) => {
                                 const gImgs = parseGuestImages(g.id_document_path);
@@ -1396,7 +1396,7 @@ export default function YonetimApp() {
                                 );
                               })}
                             </div>
-                            <div className="min-w-0 flex-1">
+                            <div className="min-w-0 flex-1 space-y-1">
                               <div className="font-bold text-white text-sm truncate">{guestNames || rawTxt || activeRes.reservation_code} {flag}</div>
                               <div className="text-[11px] text-emerald-300 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                                 <span>👥 {activeRes.guest_count || resGuests.length || 1} Kişi</span>
@@ -1407,6 +1407,20 @@ export default function YonetimApp() {
                                   </span>
                                 )}
                               </div>
+                              {resGuests.length > 0 && (
+                                <div className="space-y-0.5 pt-0.5">
+                                  {resGuests.slice(0, 3).map((g, gi) => (
+                                    <div key={g.id || gi} className="text-[10px] text-gray-300 truncate bg-white/[0.03] rounded px-1.5 py-0.5">
+                                      <strong className="text-amber-200">{(g.full_name || '').split(' ')[0]}</strong>
+                                      {' • '}
+                                      <span>{g.nationality || 'TR'}</span>
+                                      {g.id_number ? ` • ${g.id_type === 'PASAPORT' ? 'Pas:' : 'TC:'} ${g.id_number}` : ''}
+                                      {g.birth_date ? ` • 🎂 ${g.birth_date}` : ''}
+                                      {g.gender && g.gender !== 'belirtilmedi' ? ` • ${g.gender === 'kadin' ? '♀K' : '♂E'}` : ''}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           </div>
 
@@ -1654,9 +1668,9 @@ export default function YonetimApp() {
                                 ? 'bg-amber-500/25 border border-rose-400 text-amber-200 font-bold'
                                 : 'bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 font-bold';
                             } else {
-                              label = checkoutHit ? `🔄 Çıkış→Giriş` : hasFlag ? '⚠️ Rezerve' : 'Rezerve';
+                              label = checkoutHit ? `🚪 ${getResMini(checkoutHit).who.split(' ')[0]} Çıkış (${checkoutHit.check_out_time || '11:00'})` : hasFlag ? '⚠️ Rezerve' : 'Rezerve';
                               subLine = checkoutHit
-                                ? `${getResMini(checkoutHit).who.split(' ')[0]} 11:00 / ${shortWho} ${inT}`
+                                ? `🛎️ ${shortWho} Giriş (${inT})`
                                 : d === todayStr
                                 ? `${shortWho} • ${inT} • ${m.ch}`
                                 : `${shortWho} • ${m.ch}`;
@@ -1667,10 +1681,10 @@ export default function YonetimApp() {
                           } else if (checkoutHit) {
                             const m = getResMini(checkoutHit);
                             const outT = checkoutHit.check_out_time || '11:00';
-                            label = '🚪 Çıkış / Boş';
-                            subLine = `${m.who.split(' ')[0]} • ${outT} Sonrası Müsait`;
-                            tooltip = `Çıkış: ${m.who} (${checkoutHit.check_out} ${outT}) — ${outT} sonrası oda MÜSAİT`;
-                            pillClass = 'bg-gradient-to-r from-orange-500/25 to-emerald-500/15 border border-orange-400/40 text-orange-200 font-bold';
+                            label = `🚪 ${m.who.split(' ')[0]} Çıkış (${outT})`;
+                            subLine = `🟢 ${outT} Sonrası BOŞ`;
+                            tooltip = `Çıkış: ${m.who} (${checkoutHit.check_out} ${outT}) — ${outT} sonrası oda BOŞ & MÜSAİT`;
+                            pillClass = 'bg-gradient-to-r from-orange-500/25 to-emerald-500/20 border border-orange-400/40 text-orange-200 font-bold';
                           } else if (d === todayStr && rm.housekeeping_status === 'dirty') {
                             label = 'Temizlik';
                             tooltip = 'Temizlik bekliyor';
