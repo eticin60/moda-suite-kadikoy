@@ -1064,42 +1064,101 @@ export default function YonetimApp() {
               const flaggedNotes = activePool.filter((r) => /çakış|yerleştirildi|oda değiş/i.test(r.notes || ''));
               if (liveOverlaps.length === 0 && flaggedNotes.length === 0) return null;
               const fmtGuest = (r) => r.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.reservation_code;
+              const fmtChannel = (ch) => (ch === 'airbnb' ? 'Airbnb' : ch === 'expedia' ? 'Expedia' : ch === 'booking' ? 'Booking' : ch === 'whatsapp' ? 'WhatsApp' : ch === 'phone' ? 'Tel/Rez' : 'Otel Müşterisi');
+              const suggestRoomsFor = (r) => {
+                const needCap = r.guest_count || r.reservation_guests?.length || 1;
+                return rooms
+                  .filter((rm) => rm.id !== r.room_id && (rm.capacity || 2) >= needCap)
+                  .filter((rm) => !activePool.some((other) => other.id !== r.id && other.room_id === rm.id && other.check_in < r.check_out && other.check_out > r.check_in));
+              };
+              const moveResToRoom = async (r, targetRoom) => {
+                const cleanNotes = (r.notes || '').replace(/\s*\(Oda.*?\)/gi, '').trim();
+                const { error } = await supabase.from('reservations').update({ room_id: targetRoom.id, notes: cleanNotes }).eq('id', r.id);
+                if (error) { setStatusMsg(`Oda taşıma hatası: ${error.message}`); return; }
+                await recordStaffAction('ODA_DEGISTIR', r.reservation_code, `Oda ${r.room_id} → Oda ${targetRoom.room_number || targetRoom.id}`);
+                setStatusMsg(`✅ ${fmtGuest(r)} → Oda ${targetRoom.room_number || targetRoom.id} taşındı.`);
+                await loadAll();
+              };
+              const dismissConflictNote = async (r) => {
+                const cleanNotes = (r.notes || '').replace(/\s*\([^)]*çakış[^)]*\)/gi, '').replace(/çakışma uyarısı[:\s]*/gi, '').trim();
+                await supabase.from('reservations').update({ notes: cleanNotes || null }).eq('id', r.id);
+                setStatusMsg(`✅ ${r.reservation_code} çakışma uyarısı onaylanıp kapatıldı.`);
+                await loadAll();
+              };
               return (
                 <div className="rounded-3xl bg-rose-950/35 border border-rose-400/40 p-4 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="font-bold text-rose-200 text-sm flex items-center gap-2">
-                      ⚠️ Çakışma &amp; Oda Değişimi Uyarıları ({liveOverlaps.length} aktif çakışma, {flaggedNotes.length} kaynak uyarısı)
+                      ⚠️ Çakışma &amp; Oda Değişimi Uyarıları ({liveOverlaps.length} aktif çakışma, {flaggedNotes.length} kaynak uyarısı) — Düzeltilene kadar ekranda kalır
                     </div>
                   </div>
-                  {liveOverlaps.map(({ a, b }, idx) => (
-                    <div key={`ov-${idx}`} className="rounded-2xl bg-black/50 border border-rose-400/30 p-3 text-xs flex flex-wrap items-center justify-between gap-2">
-                      <div className="space-y-1">
-                        <div className="font-bold text-rose-300">🔴 ODA {a.rooms?.room_number || a.room_id} ÇAKIŞMASI</div>
+                  {liveOverlaps.map(({ a, b }, idx) => {
+                    const altA = suggestRoomsFor(a);
+                    const altB = suggestRoomsFor(b);
+                    return (
+                      <div key={`ov-${idx}`} className="rounded-2xl bg-black/50 border border-rose-400/30 p-3 text-xs space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="font-bold text-rose-300">🔴 ODA {a.rooms?.room_number || a.room_id} ÇAKIŞMASI</div>
+                          <button type="button" onClick={() => { setFocusedResId(a.id); setSelectedRoomModal(a.room_id); }} className="px-3 py-1 rounded-xl bg-rose-500 text-white font-bold">
+                            Odayı İncele
+                          </button>
+                        </div>
                         <div className="text-white">
-                          1) <strong>{fmtGuest(a)}</strong> ({a.guest_count || a.reservation_guests?.length || 1} kişi) • 📥 {a.check_in} {a.check_in_time || '13:00'} → 📤 {a.check_out} {a.check_out_time || '11:00'} • {(a.channel || 'direct').toUpperCase()}
+                          1) <strong>{fmtGuest(a)}</strong> • <span className="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-200 font-semibold">{fmtChannel(a.channel)}</span> • 👥 {a.guest_count || a.reservation_guests?.length || 1} Kişi • 📥 {a.check_in} {a.check_in_time || '13:00'} → 📤 {a.check_out} {a.check_out_time || '11:00'}
                         </div>
                         <div className="text-amber-200">
-                          2) <strong>{fmtGuest(b)}</strong> ({b.guest_count || b.reservation_guests?.length || 1} kişi) • 📥 {b.check_in} {b.check_in_time || '13:00'} → 📤 {b.check_out} {b.check_out_time || '11:00'} • {(b.channel || 'direct').toUpperCase()}
+                          2) <strong>{fmtGuest(b)}</strong> • <span className="px-1.5 py-0.5 rounded bg-sky-400/20 text-sky-200 font-semibold">{fmtChannel(b.channel)}</span> • 👥 {b.guest_count || b.reservation_guests?.length || 1} Kişi • 📥 {b.check_in} {b.check_in_time || '13:00'} → 📤 {b.check_out} {b.check_out_time || '11:00'}
+                        </div>
+                        {(altA.length > 0 || altB.length > 0) && (
+                          <div className="pt-1.5 border-t border-white/10 flex flex-wrap items-center gap-1.5">
+                            <span className="text-emerald-300 font-semibold">💡 Önerilen Uygun Odalar (Kapasite + Tarih Müsait):</span>
+                            {altB.slice(0, 4).map((rm) => (
+                              <button key={`mb-${rm.id}`} type="button" onClick={() => moveResToRoom(b, rm)} className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-semibold">
+                                🔀 {fmtGuest(b).split(' ')[0]} → Oda {rm.room_number} ({rm.capacity} Kişi)
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {flaggedNotes.map((r) => {
+                    const alts = suggestRoomsFor(r);
+                    return (
+                      <div key={`fn-${r.id}`} className="rounded-2xl bg-black/45 border border-amber-400/35 p-3 text-xs space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="space-y-0.5">
+                            <div className="font-bold text-amber-300 flex flex-wrap items-center gap-1.5">
+                              <span>🟡 Oda {r.rooms?.room_number || r.room_id} — {fmtGuest(r)}</span>
+                              <span className="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-200 text-[10px]">{fmtChannel(r.channel)}</span>
+                              <span>• 👥 {r.guest_count || r.reservation_guests?.length || 1} Kişi • 📥 {r.check_in} {r.check_in_time || '13:00'} → 📤 {r.check_out} {r.check_out_time || '11:00'}</span>
+                            </div>
+                            <div className="text-gray-300">{r.notes}</div>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button type="button" onClick={() => { setFocusedResId(r.id); setSelectedRoomModal(r.room_id); }} className="px-2.5 py-1.5 rounded-xl bg-amber-400 text-black font-bold">
+                              Odayı İncele
+                            </button>
+                            <button type="button" onClick={() => dismissConflictNote(r)} className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-emerald-500/25 text-emerald-200 font-semibold">
+                              ✅ Onayla
+                            </button>
+                          </div>
+                        </div>
+                        <div className="pt-1.5 border-t border-white/10 flex flex-wrap items-center gap-1.5">
+                          <span className="text-emerald-300 font-semibold">💡 Uygun Alternatif Odalar ({r.guest_count || 1}+ Kişilik):</span>
+                          {alts.length === 0 ? (
+                            <span className="text-rose-300">Bu tarihlerde kapasitesi uygun başka boş oda yok.</span>
+                          ) : (
+                            alts.slice(0, 5).map((rm) => (
+                              <button key={`alt-${r.id}-${rm.id}`} type="button" onClick={() => moveResToRoom(r, rm)} className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-semibold">
+                                🔀 Oda {rm.room_number} ({rm.capacity} Kişi • ₺{Number(rm.weekday_price).toLocaleString('tr-TR')})
+                              </button>
+                            ))
+                          )}
                         </div>
                       </div>
-                      <button type="button" onClick={() => { setFocusedResId(a.id); setSelectedRoomModal(a.room_id); }} className="px-3 py-1.5 rounded-xl bg-rose-500 text-white font-bold">
-                        Odayı İncele
-                      </button>
-                    </div>
-                  ))}
-                  {flaggedNotes.map((r) => (
-                    <div key={`fn-${r.id}`} className="rounded-2xl bg-black/45 border border-amber-400/35 p-3 text-xs flex flex-wrap items-center justify-between gap-2">
-                      <div className="space-y-0.5">
-                        <div className="font-bold text-amber-300">
-                          🟡 Oda {r.rooms?.room_number || r.room_id} — {fmtGuest(r)} ({r.guest_count || r.reservation_guests?.length || 1} kişi) • 📥 {r.check_in} {r.check_in_time || '13:00'} → 📤 {r.check_out} {r.check_out_time || '11:00'}
-                        </div>
-                        <div className="text-gray-300">{r.notes}</div>
-                      </div>
-                      <button type="button" onClick={() => { setFocusedResId(r.id); setSelectedRoomModal(r.room_id); }} className="px-3 py-1.5 rounded-xl bg-amber-400 text-black font-bold">
-                        Odayı İncele
-                      </button>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               );
             })()}
