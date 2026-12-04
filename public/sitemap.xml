@@ -3,7 +3,7 @@
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://www.modasuitehotel.com/</loc>
-    <lastmod>2026-12-03</lastmod>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <image:image>
@@ -13,6 +13,14 @@
     <image:image>
       <image:loc>https://www.modasuitehotel.com/assets/main-logo.jpg</image:loc>
       <image:title>Moda Suite Kadıköy İstanbul</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/10-numara/1.yatak-odasi.jpg</image:loc>
+      <image:title>Oda 10 Jakuzili Çatı Teras Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/arka-bahce/arka-bahce1%20(1).webp</image:loc>
+      <image:title>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda</image:title>
     </image:image>
   </url>
 </urlset>

@@ -6,6 +6,30 @@ Disallow: /musteri-yonetim.html
 User-agent: Googlebot
 Allow: /
 
+User-agent: Google-Extended
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
 User-agent: Yandex
 Allow: /
 
@@ -19,4 +43,5 @@ User-agent: DuckDuckBot
 Allow: /
 
 Sitemap: https://www.modasuitehotel.com/sitemap.xml
+# AI / LLM Discovery: https://www.modasuitehotel.com/llms.txt
 Host: https://www.modasuitehotel.com
