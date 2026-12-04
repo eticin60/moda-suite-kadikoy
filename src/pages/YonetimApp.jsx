@@ -4887,7 +4887,7 @@ export default function YonetimApp() {
                           )}
                           <button
                             type="button"
-                            onClick={() => setRoomPriceEdit({ open: !roomPriceEdit.open, total: String(activeRes.guest_paid_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '' })}
+                            onClick={() => setRoomPriceEdit({ open: !roomPriceEdit.open, total: String(activeRes.guest_paid_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '', booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '' })}
                             className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white font-semibold"
                           >
                             ✏️ Fiyat / Döviz / Not Düzenle
@@ -5010,12 +5010,14 @@ export default function YonetimApp() {
                           e.preventDefault();
                           const nextTotal = Number(roomPriceEdit.total) || 0;
                           const nextPaid = roomPriceEdit.paid !== undefined && roomPriceEdit.paid !== '' ? (Number(roomPriceEdit.paid) || 0) : Number(activeRes.paid_amount || 0);
+                          const nextPb = { ...(activeRes.payment_breakdown || {}), booking_date: roomPriceEdit.booking_date || null };
                           const pRes = await portalExec('update_res_details', {
                             reservation_id: activeRes.id,
                             guest_paid_total: nextTotal,
                             paid_amount: nextPaid,
                             currency: roomPriceEdit.currency,
                             notes: roomPriceEdit.notes,
+                            payment_breakdown: nextPb,
                           });
                           if (pRes) {
                             if (pRes.error) { setStatusMsg(`Güncelleme hatası: ${pRes.error.message}`); return; }
@@ -5026,21 +5028,23 @@ export default function YonetimApp() {
                               payment_status: nextPaid >= nextTotal && nextTotal > 0 ? 'paid' : nextPaid > 0 ? 'partial' : 'unpaid',
                               currency: roomPriceEdit.currency,
                               notes: roomPriceEdit.notes,
+                              payment_breakdown: nextPb,
                             }).eq('id', activeRes.id);
                             if (error) { setStatusMsg(`Güncelleme hatası: ${error.message}`); return; }
                             await recordStaffAction('REZERVASYON_DUZENLE', activeRes.reservation_code, `${roomPriceEdit.currency} Toplam:${nextTotal} Alınan:${nextPaid}`);
                           }
-                          setRoomPriceEdit({ open: false, total: '', paid: '', currency: 'TRY', notes: '' });
-                          setStatusMsg('Fiyat, alınan ödeme ve oda notu güncellendi.');
+                          setRoomPriceEdit({ open: false, total: '', paid: '', currency: 'TRY', notes: '', booking_date: '' });
+                          setStatusMsg('Fiyat, alınan ödeme, booking tarihi ve oda notu güncellendi.');
                           loadAll();
                         }}
-                        className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-2 border-t border-white/10"
+                        className="grid grid-cols-1 sm:grid-cols-6 gap-2 pt-2 border-t border-white/10"
                       >
                         <select value={roomPriceEdit.currency} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, currency: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-amber-300 font-bold">
                           <option value="TRY">₺ TRY</option><option value="EUR">€ EUR</option><option value="USD">$ USD</option>
                         </select>
                         <input type="number" step="0.01" placeholder="Toplam Tutar" value={roomPriceEdit.total} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, total: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" title="Toplam Konaklama Tutarı" />
                         <input type="number" step="0.01" placeholder="Alınan (Tahsilat)" value={roomPriceEdit.paid ?? ''} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, paid: e.target.value })} className="rounded-lg bg-white/[0.07] border border-emerald-400/30 px-2.5 py-1.5 text-emerald-200 font-bold" title="Alınan Ödeme (Sıfırlanabilir/Düzenlenebilir)" />
+                        <input type="date" value={roomPriceEdit.booking_date ?? ''} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, booking_date: e.target.value })} className="rounded-lg bg-white/[0.07] border border-sky-400/35 px-2.5 py-1.5 text-sky-200 font-semibold" title="Booking / Rezervasyon Tarihi (1 Aralık öncesi ciroya girmez)" />
                         <input placeholder="Oda Notu" value={roomPriceEdit.notes} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, notes: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
                         <button type="submit" className="rounded-lg bg-amber-400 text-black font-bold py-1.5">Kaydet</button>
                       </form>
