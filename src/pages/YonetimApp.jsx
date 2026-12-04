@@ -1078,45 +1078,67 @@ export default function YonetimApp() {
               if (dueCheckouts.length === 0 && todayCheckins.length === 0) return null;
               const fmtG = (r) => r.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.reservation_code;
               return (
-                <div className="rounded-3xl bg-[#111c17]/90 border border-amber-400/35 p-4 space-y-2.5">
-                  <div className="font-bold text-amber-300 text-sm flex items-center gap-2">
-                    ⏰ Canlı Giriş / Çıkış Hatırlatmaları (Şu an: {nowHHMM})
+                <div className="grid md:grid-cols-2 gap-3.5 text-xs">
+                  {/* SOL: BUGÜN ÇIKACAKLAR */}
+                  <div className="rounded-3xl bg-[#1a1312]/90 border border-rose-400/35 p-4 space-y-2.5">
+                    <div className="font-bold text-rose-300 text-sm flex items-center justify-between gap-2">
+                      <span>🚪 Bugün Çıkacaklar ({dueCheckouts.length})</span>
+                      <span className="text-[11px] font-normal text-gray-400">Saat: {nowHHMM} • Çıkış: 11:00</span>
+                    </div>
+                    {dueCheckouts.length === 0 ? (
+                      <div className="text-gray-400 py-2">Bugün çıkış bekleyen içeride misafir yok.</div>
+                    ) : (
+                      <div className="space-y-2">
+                        {dueCheckouts.map((r) => {
+                          const outT = r.check_out_time || '11:00';
+                          const isOverdue = r.check_out < todayStr || nowHHMM >= outT;
+                          return (
+                            <div key={`co-${r.id}`} className={`rounded-2xl p-3 border flex items-center justify-between gap-2 ${isOverdue ? 'bg-rose-950/45 border-rose-400/50' : 'bg-black/40 border-amber-400/25'}`}>
+                              <div className="space-y-0.5 min-w-0">
+                                <div className={`font-bold ${isOverdue ? 'text-rose-300' : 'text-amber-200'}`}>
+                                  {isOverdue ? '🚨 Çıkış Saati Geldi/Geçti!' : `🚪 ${outT} Çıkış`} — Oda {r.rooms?.room_number || r.room_id}
+                                </div>
+                                <div className="text-white truncate">{fmtG(r)} • 👥 {r.guest_count || 1} kişi • {getChannelLabel(r.channel)}</div>
+                              </div>
+                              <button type="button" onClick={() => updateReservationStatus(r, 'checked_out')} className="px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold shrink-0">
+                                🚪 Çıkış Ver
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                  <div className="grid md:grid-cols-2 gap-2.5 text-xs">
-                    {dueCheckouts.map((r) => {
-                      const outT = r.check_out_time || '11:00';
-                      const isOverdue = r.check_out < todayStr || nowHHMM >= outT;
-                      return (
-                        <div key={`co-${r.id}`} className={`rounded-2xl p-3 border flex items-center justify-between gap-2 ${isOverdue ? 'bg-rose-950/40 border-rose-400/45' : 'bg-black/40 border-amber-400/25'}`}>
-                          <div className="space-y-0.5 min-w-0">
-                            <div className={`font-bold ${isOverdue ? 'text-rose-300' : 'text-amber-200'}`}>
-                              {isOverdue ? '🚨 Çıkış Saati Geldi/Geçti!' : `🚪 Bugün ${outT} Çıkış`} — Oda {r.rooms?.room_number || r.room_id}
+
+                  {/* SAĞ: BUGÜN GİRİŞ YAPACAKLAR */}
+                  <div className="rounded-3xl bg-[#0e1b26]/90 border border-sky-400/35 p-4 space-y-2.5">
+                    <div className="font-bold text-sky-300 text-sm flex items-center justify-between gap-2">
+                      <span>🛎️ Bugün Giriş Yapacaklar ({todayCheckins.length})</span>
+                      <span className="text-[11px] font-normal text-gray-400">Onaylayana kadar oda boş görünür</span>
+                    </div>
+                    {todayCheckins.length === 0 ? (
+                      <div className="text-gray-400 py-2">Bugün için bekleyen yeni giriş yok.</div>
+                    ) : (
+                      <div className="space-y-2">
+                        {todayCheckins.map((r) => {
+                          const inT = r.check_in_time || '13:00';
+                          const isArrivingNow = nowHHMM >= inT;
+                          return (
+                            <div key={`ci-${r.id}`} className={`rounded-2xl p-3 border flex items-center justify-between gap-2 ${isArrivingNow ? 'bg-emerald-950/40 border-emerald-400/45' : 'bg-black/40 border-sky-400/25'}`}>
+                              <div className="space-y-0.5 min-w-0">
+                                <div className={`font-bold ${isArrivingNow ? 'text-emerald-300' : 'text-sky-200'}`}>
+                                  {isArrivingNow ? `🔔 Giriş Saati Geldi (${inT})!` : `⏳ ${inT} Giriş Bekliyor`} — Oda {r.rooms?.room_number || r.room_id}
+                                </div>
+                                <div className="text-white truncate">{fmtG(r)} • 👥 {r.guest_count || 1} kişi • {getChannelLabel(r.channel)}</div>
+                              </div>
+                              <button type="button" onClick={() => updateReservationStatus(r, 'checked_in')} className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold shrink-0">
+                                ✅ Giriş Ver
+                              </button>
                             </div>
-                            <div className="text-white truncate">{fmtG(r)} • 👥 {r.guest_count || 1} kişi • Çıkış: {r.check_out} {outT}</div>
-                          </div>
-                          <button type="button" onClick={() => updateReservationStatus(r, 'checked_out')} className="px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold shrink-0">
-                            🚪 Çıkış Ver
-                          </button>
-                        </div>
-                      );
-                    })}
-                    {todayCheckins.map((r) => {
-                      const inT = r.check_in_time || '13:00';
-                      const isArrivingNow = nowHHMM >= inT;
-                      return (
-                        <div key={`ci-${r.id}`} className={`rounded-2xl p-3 border flex items-center justify-between gap-2 ${isArrivingNow ? 'bg-emerald-950/40 border-emerald-400/45' : 'bg-black/40 border-white/15'}`}>
-                          <div className="space-y-0.5 min-w-0">
-                            <div className={`font-bold ${isArrivingNow ? 'text-emerald-300' : 'text-sky-200'}`}>
-                              {isArrivingNow ? `🔔 Giriş Saati Geldi (${inT})!` : `⏳ Bugün ${inT} Giriş Bekliyor`} — Oda {r.rooms?.room_number || r.room_id}
-                            </div>
-                            <div className="text-white truncate">{fmtG(r)} • 👥 {r.guest_count || 1} kişi • {(r.channel || 'direct').toUpperCase()}</div>
-                          </div>
-                          <button type="button" onClick={() => updateReservationStatus(r, 'checked_in')} className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold shrink-0">
-                            ✅ Giriş Ver
-                          </button>
-                        </div>
-                      );
-                    })}
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 </div>
               );
