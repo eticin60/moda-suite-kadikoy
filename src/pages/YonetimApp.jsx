@@ -164,6 +164,8 @@ export default function YonetimApp() {
   const isFetchingRef = useRef(false);
   const pendingReloadRef = useRef(false);
   const [ganttSpan, setGanttSpan] = useState(7);
+  const [ganttMode, setGanttMode] = useState('span');
+  const [ganttMonthStr, setGanttMonthStr] = useState(new Date().toISOString().slice(0, 7));
   const [ganttOffset, setGanttOffset] = useState(0);
   const [menuItems, setMenuItems] = useState([]);
   const [newMenuItem, setNewMenuItem] = useState({ category: 'Oda Servisi', name: '', description: '', price: '', tag: 'Özel' });
@@ -195,7 +197,7 @@ export default function YonetimApp() {
     const rmNo = hit.rooms?.room_number || hit.room_id;
     return {
       hit,
-      reason: `${hit.status === 'blocked' ? 'SATIŞA KAPALI (BLOKAJ)' : 'DOLU / REZERVE'} — Oda ${rmNo}: ${gName} (${gCnt} kişi) | 📥 ${hit.check_in} ${inT} → 📤 ${hit.check_out} ${outT} • ${(hit.channel || 'direct').toUpperCase()} [${hit.reservation_code}]`,
+      reason: `${hit.status === 'blocked' ? 'SATIŞA KAPALI (BLOKAJ)' : 'DOLU / REZERVE'} — Oda ${rmNo}: ${gName} (${gCnt} kişi) | 📥 Giriş: ${hit.check_in} ${inT} → 📤 Çıkış: ${hit.check_out} ${outT} • ${getChannelLabel(hit.channel)} [${hit.reservation_code}]`,
     };
   };
 
@@ -740,7 +742,14 @@ export default function YonetimApp() {
     if (r.status === 'blocked' && r.check_in <= todayStr && r.check_out > todayStr) return true;
     return false;
   };
-  const ganttDays = Array.from({ length: ganttSpan }, (_, i) => toLocalDateStr(new Date(nowObj.getTime() + (ganttOffset + i) * 86400000)));
+  const ganttDays = (() => {
+    if (ganttMode === 'month' && /^\d{4}-\d{2}$/.test(ganttMonthStr)) {
+      const [yy, mm] = ganttMonthStr.split('-').map(Number);
+      const lastDay = new Date(yy, mm, 0).getDate();
+      return Array.from({ length: lastDay }, (_, i) => `${ganttMonthStr}-${String(i + 1).padStart(2, '0')}`);
+    }
+    return Array.from({ length: ganttSpan }, (_, i) => toLocalDateStr(new Date(nowObj.getTime() + (ganttOffset + i) * 86400000)));
+  })();
   const activeMonthPrefix = `${filterYear}-${String(filterMonth).padStart(2, '0')}`;
   const monthlyRevenue = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency !== 'EUR' && r.currency !== 'USD' && String(r.check_in || '').startsWith(activeMonthPrefix)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
   const monthlyRevenueEur = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency === 'EUR' && String(r.check_in || '').startsWith(activeMonthPrefix)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
@@ -865,6 +874,7 @@ export default function YonetimApp() {
 
         <nav className="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 pt-3.5">
           {[
+            { id: 'rezervasyon', label: '0. Rezervasyon Çizelgesi', roles: ['patron', 'reception'] },
             { id: 'pms', label: '1. PMS & Doluluk', roles: ['patron', 'reception'] },
             { id: 'kbs', label: '2. Emniyet KBS', roles: ['patron', 'reception'] },
             { id: 'kds', label: '3. Mutfak & Menü', roles: ['patron', 'kitchen'] },
@@ -903,9 +913,30 @@ export default function YonetimApp() {
           </div>
         )}
 
-        {/* TAB 1: PMS, KPI BARI, 10 ODA MATRİSİ, 7 GÜNLÜK GANTT & REZERVASYONLAR */}
-        {activeTab === 'pms' && (
+        {/* TAB 0 & 1: REZERVASYON ÇİZELGESİ & PMS DOLULUK */}
+        {(activeTab === 'pms' || activeTab === 'rezervasyon') && (
           <div className="space-y-6">
+            {activeTab === 'rezervasyon' && (
+              <div className="rounded-3xl bg-[#101915]/85 border border-emerald-400/30 p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
+                    <span>📅 Canlı Rezervasyon &amp; Doluluk Çizelgesi</span>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold">● Anlık Senkronize</span>
+                  </h2>
+                  <p className="text-xs text-gray-400">Dolu/Rezerve hücreye tıklayarak müşteri detayını açın; Boş hücreye tıklayarak o tarih için hızlı rezervasyon oluşturun.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowNewBookingForm(true)}
+                  className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs"
+                >
+                  + Yeni Otel Rezervasyonu
+                </button>
+              </div>
+            )}
+
+            {activeTab === 'pms' && (
+              <>
             {/* 🔔 Canlı Çıkış Saati & "Müşteri Çıktı mı?" Hatırlatma Merkezi */}
             {(() => {
               const dueCheckouts = reservations.filter(
@@ -1548,28 +1579,79 @@ export default function YonetimApp() {
                 })}
               </div>
             </div>
+              </>
+            )}
 
             {/* 7 Günlük Moda Suites Doluluk & Blokaj Çizelgesi */}
             <div className="rounded-3xl bg-[#101915]/90 border border-white/10 p-6 overflow-x-auto space-y-4 shadow-2xl">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
-                    <span>📅</span> {ganttSpan} Günlük Moda Suites Doluluk &amp; Blokaj Çizelgesi
+                    <span>📅</span> {ganttMode === 'month' ? `${ganttMonthStr} Tam Ay (${ganttDays.length} Gün)` : `${ganttSpan} Günlük`} Moda Suites Doluluk &amp; Blokaj Çizelgesi
                   </h2>
-                  <div className="flex items-center gap-1 text-[11px]">
-                    <button type="button" onClick={() => setGanttOffset((v) => v - ganttSpan)} className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold">◀</button>
-                    <button type="button" onClick={() => setGanttOffset(0)} className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-emerald-500 hover:text-black text-emerald-300 font-bold">Bugün</button>
-                    <button type="button" onClick={() => setGanttOffset((v) => v + ganttSpan)} className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold">▶</button>
-                    {[7, 14, 30].map((sp) => (
+                  <div className="flex flex-wrap items-center gap-1 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (ganttMode === 'month') {
+                          const [y, m] = ganttMonthStr.split('-').map(Number);
+                          const prev = new Date(y, m - 2, 1);
+                          setGanttMonthStr(`${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`);
+                        } else {
+                          setGanttOffset((v) => v - ganttSpan);
+                        }
+                      }}
+                      className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold"
+                    >
+                      ◀
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setGanttMode('span'); setGanttOffset(0); setGanttMonthStr(todayStr.slice(0, 7)); }}
+                      className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-emerald-500 hover:text-black text-emerald-300 font-bold"
+                    >
+                      Bugün
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (ganttMode === 'month') {
+                          const [y, m] = ganttMonthStr.split('-').map(Number);
+                          const nxt = new Date(y, m, 1);
+                          setGanttMonthStr(`${nxt.getFullYear()}-${String(nxt.getMonth() + 1).padStart(2, '0')}`);
+                        } else {
+                          setGanttOffset((v) => v + ganttSpan);
+                        }
+                      }}
+                      className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold"
+                    >
+                      ▶
+                    </button>
+                    {[1, 7, 14, 30].map((sp) => (
                       <button
                         key={sp}
                         type="button"
-                        onClick={() => setGanttSpan(sp)}
-                        className={`px-2 py-1 rounded-lg font-bold ${ganttSpan === sp ? 'bg-emerald-500 text-black' : 'bg-white/5 text-gray-300 border border-white/10'}`}
+                        onClick={() => { setGanttMode('span'); setGanttSpan(sp); }}
+                        className={`px-2 py-1 rounded-lg font-bold ${ganttMode === 'span' && ganttSpan === sp ? 'bg-emerald-500 text-black' : 'bg-white/5 text-gray-300 border border-white/10'}`}
                       >
                         {sp}G
                       </button>
                     ))}
+                    <button
+                      type="button"
+                      onClick={() => setGanttMode('month')}
+                      className={`px-2.5 py-1 rounded-lg font-bold ${ganttMode === 'month' ? 'bg-amber-400 text-black' : 'bg-white/5 text-amber-200 border border-amber-400/25'}`}
+                    >
+                      📅 Ay Tam (1–31)
+                    </button>
+                    {ganttMode === 'month' && (
+                      <input
+                        type="month"
+                        value={ganttMonthStr}
+                        onChange={(e) => e.target.value && setGanttMonthStr(e.target.value)}
+                        className="rounded-lg bg-black/60 border border-amber-400/35 px-2 py-0.5 text-amber-200 font-semibold"
+                      />
+                    )}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -1752,9 +1834,14 @@ export default function YonetimApp() {
                               onClick={(ev) => {
                                 ev.stopPropagation();
                                 const nextDay = toLocalDateStr(new Date(new Date(`${d}T12:00:00`).getTime() + 86400000));
-                                setNewRes((prev) => ({ ...prev, room_id: rm.id, check_in: d, check_out: nextDay, guest_paid_total: rm.weekday_price }));
-                                setFocusedResId(stayHit && stayHit.check_in > todayStr ? stayHit.id : null);
-                                setSelectedRoomModal(rm.id);
+                                const clickedRes = stayHit || checkoutHit;
+                                if (clickedRes) {
+                                  setFocusedResId(clickedRes.id);
+                                  setSelectedRoomModal(rm.id);
+                                } else {
+                                  setNewRes((prev) => ({ ...prev, room_id: rm.id, check_in: d, check_out: nextDay, guest_paid_total: rm.weekday_price }));
+                                  setShowNewBookingForm(true);
+                                }
                               }}
                               className="p-1.5 min-w-[115px]"
                             >
@@ -1773,6 +1860,7 @@ export default function YonetimApp() {
             </div>
 
             {/* Rezervasyon Listesi */}
+            {activeTab === 'pms' && (
             <div className="grid lg:grid-cols-12 gap-6">
 
               {(() => {
@@ -1925,6 +2013,7 @@ export default function YonetimApp() {
                 );
               })()}
             </div>
+            )}
           </div>
         )}
 
@@ -4252,10 +4341,22 @@ export default function YonetimApp() {
               </label>
             </div>
 
+            {(() => {
+              const topConflict = getDateConflict(newRes.room_id, newRes.check_in, newRes.check_out);
+              if (!topConflict) return null;
+              return (
+                <div className="rounded-xl bg-rose-500/20 border border-rose-400/50 p-3 text-xs text-rose-200 font-bold flex items-center gap-2">
+                  <span>⚠️</span>
+                  <span>{topConflict.reason}</span>
+                </div>
+              );
+            })()}
+
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
               <span className="text-gray-400">Hızlı Süre (Oto Fiyat):</span>
               {[
                 { label: '1 Gece', days: 1 },
+                { label: '2 Gece', days: 2 },
                 { label: '3 Gece', days: 3 },
                 { label: '1 Hafta (7g)', days: 7 },
                 { label: '2 Hafta (14g)', days: 14 },
