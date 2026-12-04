@@ -837,17 +837,22 @@ export default function YonetimApp() {
     return { data };
   };
 
-  const updateHkStatus = async (roomId, status) => {
-    const pRes = await portalExec('hk_status', { room_id: roomId, status });
+  const updateHkStatus = async (roomId, status, noteText = '') => {
+    const pRes = await portalExec('hk_status', { room_id: roomId, status, note: noteText || undefined });
     if (pRes) {
       if (pRes.error) { setStatusMsg(`Temizlik güncelleme hatası: ${pRes.error.message}`); return; }
     } else {
       const { error } = await supabase.from('rooms').update({ housekeeping_status: status, last_cleaned_at: status === 'clean' ? new Date().toISOString() : undefined }).eq('id', roomId);
       if (error) { setStatusMsg(`Temizlik güncelleme hatası: ${error.message}`); return; }
-      await supabase.from('housekeeping_logs').insert({ room_id: roomId, status });
-      await recordStaffAction('HOUSEKEEPING', `Oda ${roomId}`, `Durum: ${status}`);
+      await supabase.from('housekeeping_logs').insert({
+        room_id: roomId,
+        status,
+        staff_name: staffSession?.full_name || session?.user?.email || 'Temizlik Ekibi',
+        note: noteText || null,
+      });
+      await recordStaffAction('HOUSEKEEPING', `Oda ${roomId}`, `Durum: ${status}${noteText ? ` • ${noteText}` : ''}`);
     }
-    setStatusMsg(`Oda ${roomId} temizlik durumu güncellendi: ${status === 'clean' ? 'Temiz' : status === 'dirty' ? 'Kirli' : 'Bakım'}`);
+    setStatusMsg(`Oda ${roomId} temizlik durumu güncellendi: ${status === 'clean' ? 'Temiz & Hazır ✓' : status === 'dirty' ? 'Temizlik Bekliyor' : 'Bakımda'}`);
     await loadAll();
   };
 
@@ -4485,63 +4490,244 @@ export default function YonetimApp() {
         )}
 
         {/* TAB 4: HOUSEKEEPİNG & KASA */}
-        {activeTab === 'hk' && (
-          <div className="space-y-6">
-            <div className="rounded-3xl bg-[#182a50]/85 border border-amber-400/25 p-5 space-y-3 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-serif text-base font-bold text-white">🧹 Oda Kalite Kontrol &amp; Hizmetli / Mutfak Bildirimi</span>
-                <span className="text-emerald-300">Eksik veya sorun işaretlendiğinde anında Mutfak (KDS) ve Kat Hizmetlerine düşer</span>
+        {activeTab === 'hk' && (() => {
+          const selRoom = rooms.find((r) => Number(r.id) === Number(qcForm.room_id)) || rooms[0];
+          const selActiveRes = selRoom ? reservations.find((r) => r.room_id === selRoom.id && isResActiveNow(r)) : null;
+          const selTodayIn = selRoom && !selActiveRes ? reservations.find((r) => r.room_id === selRoom.id && r.status === 'confirmed' && r.check_in === todayStr) : null;
+          const selUpcoming = selRoom ? reservations.find((r) => r.room_id === selRoom.id && r.status !== 'cancelled' && r.status !== 'blocked' && r.check_in > todayStr) : null;
+          const selGuestsCnt = selActiveRes ? Math.max(Number(selActiveRes.guest_count || 0), selActiveRes.reservation_guests?.length || 0, 1) : 0;
+          const qcItems = [
+            { key: 'linen', label: '1. Nevresim, Yastık & Havlu Takımı Yenilendi' },
+            { key: 'bathroom', label: '2. Banyo Dezenfeksiyonu & Buklet Malzemeleri Tamam' },
+            { key: 'electronics', label: '3. Klima, Smart TV & Fiber Wi-Fi Test Edildi' },
+            { key: 'minibar', label: '4. Arka Bahçe Oda QR Standı & İkram Lokumu Yerleştirildi' },
+          ];
+          return (
+          <div className="space-y-5">
+            {/* Üst Başlık & Canlı Özet Barı */}
+            <div className="rounded-3xl bg-[#182a50]/90 border border-white/10 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-xl">
+              <div>
+                <h2 className="font-serif text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+                  <span>🧹</span> Moda Suites Temizlik &amp; Oda Kontrol Paneli
+                </h2>
+                <p className="text-xs text-gray-300 mt-0.5">
+                  Dolu, çıkış yapacak, giriş bekleyen ve temizlikteki odaları seçip kontrol maddelerini onaylayın; PMS ekranında oda anında güncellenir.
+                </p>
               </div>
-              <div className="grid sm:grid-cols-6 gap-2 items-center">
-                <select value={qcForm.room_id} onChange={(e) => setQcForm({ ...qcForm, room_id: Number(e.target.value) })} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
-                  {rooms.map((r) => <option key={r.id} value={r.id}>{r.name || `Oda ${r.room_number}`}</option>)}
-                </select>
-                <label className="flex items-center gap-1.5 text-emerald-300"><input type="checkbox" checked={qcForm.linen} onChange={(e) => setQcForm({ ...qcForm, linen: e.target.checked })} /> Çarşaf &amp; Havlu</label>
-                <label className="flex items-center gap-1.5 text-emerald-300"><input type="checkbox" checked={qcForm.bathroom} onChange={(e) => setQcForm({ ...qcForm, bathroom: e.target.checked })} /> Banyo Dezenfeksiyon</label>
-                <label className="flex items-center gap-1.5 text-emerald-300"><input type="checkbox" checked={qcForm.minibar} onChange={(e) => setQcForm({ ...qcForm, minibar: e.target.checked })} /> Minibar &amp; İkram</label>
-                <label className="flex items-center gap-1.5 text-emerald-300"><input type="checkbox" checked={qcForm.electronics} onChange={(e) => setQcForm({ ...qcForm, electronics: e.target.checked })} /> TV/Mi Stick &amp; Klima</label>
-                <input placeholder="Eksik / Arıza Notu..." value={qcForm.note} onChange={(e) => setQcForm({ ...qcForm, note: e.target.value })} className="rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const missing = [
-                      !qcForm.linen && 'Çarşaf/Havlu',
-                      !qcForm.bathroom && 'Banyo',
-                      !qcForm.minibar && 'Minibar/İkram',
-                      !qcForm.electronics && 'TV/Klima',
-                    ].filter(Boolean);
-                    const detail = [missing.length ? `Eksik: ${missing.join(', ')}` : '', qcForm.note.trim()].filter(Boolean).join(' • ') || 'Kalite kontrol bildirimi';
-                    await supabase.from('rooms').update({ housekeeping_status: 'dirty' }).eq('id', qcForm.room_id);
-                    await supabase.from('housekeeping_logs').insert({ room_id: qcForm.room_id, status: 'dirty', notes: detail });
-                    await recordStaffAction('KALITE_KONTROL_SORUN', `Oda ${qcForm.room_id}`, detail);
-                    setQcForm({ ...qcForm, note: '' });
-                    setStatusMsg(`Oda ${qcForm.room_id} için hizmetli ve mutfağa bildirim gönderildi!`);
-                    await loadAll();
-                  }}
-                  className="px-4 py-2 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/40 text-rose-200 font-bold"
-                >
-                  🚨 Eksik / Sorun Bildir (Hizmetli &amp; Mutfağa İlet)
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await supabase.from('rooms').update({ housekeeping_status: 'clean', last_cleaned_at: new Date().toISOString() }).eq('id', qcForm.room_id);
-                    await supabase.from('housekeeping_logs').insert({ room_id: qcForm.room_id, status: 'clean', notes: qcForm.note.trim() || 'Kalite kontrol tam onay ✓' });
-                    await recordStaffAction('KALITE_KONTROL_ONAY', `Oda ${qcForm.room_id}`, 'Tüm maddeler onaylandı');
-                    setQcForm({ ...qcForm, note: '' });
-                    setStatusMsg(`Oda ${qcForm.room_id} kalite kontrolü onaylandı (Temiz ✓).`);
-                    await loadAll();
-                  }}
-                  className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold"
-                >
-                  ✅ Kalite Onayı Ver (Temiz)
-                </button>
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                <span className="px-3 py-1.5 rounded-full bg-purple-500/20 border border-purple-400/40 text-purple-200">
+                  🧹 Temizlik Bekleyen: {dirtyCount} Oda
+                </span>
+                <span className="px-3 py-1.5 rounded-full bg-rose-500/20 border border-rose-400/35 text-rose-200">
+                  🔴 Dolu: {occupiedToday} Oda
+                </span>
+                <span className="px-3 py-1.5 rounded-full bg-amber-400/20 border border-amber-400/35 text-amber-200">
+                  🚪 Bugün Çıkış: {todayOutCount}
+                </span>
+                <span className="px-3 py-1.5 rounded-full bg-sky-500/20 border border-sky-400/35 text-sky-200">
+                  🛎️ Bugün Giriş: {todayInCount}
+                </span>
+                <span className="px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-200">
+                  ✅ Boş &amp; Temiz: {vacantCleanCount} Oda
+                </span>
               </div>
             </div>
-            <div className="rounded-3xl bg-[#182a50]/85 border border-purple-400/25 p-5 space-y-3">
-              <h2 className="font-serif text-lg font-bold text-white">🧹 Canlı Temizlik &amp; Kalite Bildirimleri</h2>
+
+            {/* Sol: 10 Oda Grid | Sağ: Seçili Oda Kalite Kontrol & PMS Durumu */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              {/* SOL KOLON: ODA MATRİSİ */}
+              <div className="lg:col-span-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                {rooms.map((r) => {
+                  const isSel = selRoom && Number(r.id) === Number(selRoom.id);
+                  const rActive = reservations.find((res) => res.room_id === r.id && isResActiveNow(res));
+                  const rInToday = !rActive ? reservations.find((res) => res.room_id === r.id && res.status === 'confirmed' && res.check_in === todayStr) : null;
+                  const rNext = reservations.find((res) => res.room_id === r.id && res.status !== 'cancelled' && res.status !== 'blocked' && res.check_in > todayStr);
+                  const isDirty = r.housekeeping_status === 'dirty';
+                  const isMaint = r.housekeeping_status === 'maintenance';
+                  const isOutToday = rActive && rActive.check_out === todayStr;
+                  const gCnt = rActive ? Math.max(Number(rActive.guest_count || 0), rActive.reservation_guests?.length || 0, 1) : 0;
+                  return (
+                    <button
+                      key={`hk-rm-${r.id}`}
+                      type="button"
+                      onClick={() => setQcForm((prev) => ({ ...prev, room_id: r.id }))}
+                      className={`text-left rounded-2xl p-3 border transition-all space-y-1.5 ${
+                        isSel
+                          ? 'bg-amber-500/15 border-amber-400 shadow-lg shadow-amber-500/10 ring-1 ring-amber-400/50'
+                          : isDirty
+                          ? 'bg-purple-500/10 hover:bg-purple-500/15 border-purple-400/35'
+                          : rActive
+                          ? 'bg-rose-500/10 hover:bg-rose-500/15 border-rose-400/30'
+                          : rInToday
+                          ? 'bg-sky-500/10 hover:bg-sky-500/15 border-sky-400/35'
+                          : 'bg-[#182a50]/85 hover:bg-white/[0.08] border-white/10'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-serif font-bold text-white text-sm">Oda {r.room_number}</span>
+                        {isOutToday && <span className="px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200 text-[9px] font-bold">🚪 Çıkış</span>}
+                        {!isOutToday && rInToday && <span className="px-1.5 py-0.5 rounded bg-sky-400/25 text-sky-200 text-[9px] font-bold">🛎️ Giriş</span>}
+                      </div>
+                      <div className={`text-[11px] font-bold ${
+                        isDirty ? 'text-purple-300' : isMaint ? 'text-amber-300' : rActive ? 'text-rose-300' : rInToday ? 'text-sky-300' : 'text-emerald-300'
+                      }`}>
+                        {isDirty
+                          ? '🧹 Temizlik Bekliyor'
+                          : isMaint
+                          ? '🔧 Bakımda'
+                          : rActive
+                          ? (rActive.status === 'blocked' ? '🔒 Satışa Kapalı' : `🔴 Dolu (${gCnt} Kişi)`)
+                          : rInToday
+                          ? `🛎️ Giriş (${rInToday.check_in_time || '13:00'})`
+                          : '✅ Temiz & Hazır'}
+                      </div>
+                      <div className="text-[10px] text-gray-400 truncate">
+                        {rActive
+                          ? `Çıkış: ${fmtShortDateTR(rActive.check_out)} (${rActive.check_out_time || '11:00'})`
+                          : rInToday
+                          ? `Bugün ${rInToday.guest_count || 1} kişi gelecek`
+                          : rNext
+                          ? `Rezerve: ${fmtShortDateTR(rNext.check_in)}`
+                          : 'Müsait'}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* SAĞ KOLON: SEÇİLİ ODA KALİTE KONTROL LİSTESİ & PMS DURUMU */}
+              {selRoom && (
+                <div className="lg:col-span-7 rounded-3xl bg-[#182a50]/90 border border-white/15 p-4 sm:p-6 space-y-4 shadow-xl">
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-white/10 pb-3">
+                    <div>
+                      <h3 className="font-serif text-xl font-bold text-white">
+                        Oda {selRoom.room_number} — Kalite Kontrol Listesi
+                      </h3>
+                      <div className="text-xs text-gray-300 mt-0.5">
+                        {selRoom.name || 'Suit'} • Temizlik Durumu:{' '}
+                        <strong className={selRoom.housekeeping_status === 'clean' ? 'text-emerald-300' : selRoom.housekeeping_status === 'dirty' ? 'text-purple-300' : 'text-amber-300'}>
+                          {selRoom.housekeeping_status === 'clean' ? 'Temiz & Hazır' : selRoom.housekeeping_status === 'dirty' ? 'Temizlik Bekliyor' : 'Bakımda'}
+                        </strong>
+                        {selRoom.last_cleaned_at ? ` • Son Temizlik: ${new Date(selRoom.last_cleaned_at).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Canlı PMS Oda Durumu (Hizmetli Farkındalığı — Fiyat İçermez) */}
+                  <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
+                    <div className={`rounded-2xl p-3 border ${selActiveRes ? 'bg-rose-500/10 border-rose-400/30' : 'bg-emerald-500/10 border-emerald-400/30'}`}>
+                      <div className="text-[10px] uppercase tracking-wider text-gray-400 font-bold">Anlık Oda Durumu (PMS)</div>
+                      {selActiveRes ? (
+                        <div className="mt-1 space-y-0.5">
+                          <div className="font-bold text-rose-200">
+                            {selActiveRes.status === 'blocked' ? '🔒 Satışa Kapalı (Blokaj)' : `🔴 Oda Dolu • ${selGuestsCnt} Kişi İçeride`}
+                          </div>
+                          <div className="text-gray-300">
+                            Giriş: {fmtDateTR(selActiveRes.check_in)} → Çıkış: <strong>{fmtDateTR(selActiveRes.check_out)} ({selActiveRes.check_out_time || '11:00'})</strong>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="mt-1 font-bold text-emerald-300">🟢 Oda Şu An Boş</div>
+                      )}
+                    </div>
+                    <div className={`rounded-2xl p-3 border ${selTodayIn ? 'bg-sky-500/15 border-sky-400/40' : 'bg-white/[0.04] border-white/10'}`}>
+                      <div className="text-[10px] uppercase tracking-wider text-gray-400 font-bold">Sıradaki Rezervasyon</div>
+                      {selTodayIn ? (
+                        <div className="mt-1 space-y-0.5">
+                          <div className="font-bold text-sky-200">🚨 Bugün {selTodayIn.check_in_time || '13:00'} Giriş Bekliyor!</div>
+                          <div className="text-gray-300">{selTodayIn.guest_count || 1} Kişi • Çıkış: {fmtDateTR(selTodayIn.check_out)}</div>
+                        </div>
+                      ) : selUpcoming ? (
+                        <div className="mt-1 space-y-0.5">
+                          <div className="font-bold text-amber-200">🟡 Rezerve: {fmtDateTR(selUpcoming.check_in)} ({selUpcoming.check_in_time || '13:00'})</div>
+                          <div className="text-gray-300">{selUpcoming.guest_count || 1} Kişi • Çıkış: {fmtDateTR(selUpcoming.check_out)}</div>
+                        </div>
+                      ) : (
+                        <div className="mt-1 text-gray-300">Yaklaşan rezervasyon yok (Müsait)</div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 4 Maddelik Kalite Kontrol Kutucukları */}
+                  <div className="space-y-2">
+                    {qcItems.map((item) => (
+                      <label
+                        key={item.key}
+                        className={`flex items-center gap-3 rounded-2xl p-3 border cursor-pointer transition ${
+                          qcForm[item.key]
+                            ? 'bg-emerald-500/10 border-emerald-400/35 text-white'
+                            : 'bg-black/25 border-white/10 text-gray-300 hover:bg-white/[0.05]'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={Boolean(qcForm[item.key])}
+                          onChange={(e) => setQcForm({ ...qcForm, [item.key]: e.target.checked })}
+                          className="w-4 h-4 accent-emerald-500 rounded shrink-0"
+                        />
+                        <span className="text-xs sm:text-sm font-medium">{item.label}</span>
+                      </label>
+                    ))}
+                  </div>
+
+                  <input
+                    placeholder="Eksik, arıza veya temizlik notu ekle (opsiyonel)..."
+                    value={qcForm.note}
+                    onChange={(e) => setQcForm({ ...qcForm, note: e.target.value })}
+                    className="w-full rounded-2xl bg-white/[0.07] border border-white/15 px-3.5 py-2.5 text-xs text-white"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setQcForm((prev) => ({ ...prev, linen: true, bathroom: true, minibar: true, electronics: true, note: '' }));
+                      await updateHkStatus(selRoom.id, 'clean', qcForm.note.trim() || '4/4 Kalite Kontrol Tam Onay ✓');
+                    }}
+                    className="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition"
+                  >
+                    ✅ Odayı %100 Onayla &amp; Resepsiyon PMS'de Boş/Temiz Yap
+                  </button>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => updateHkStatus(selRoom.id, 'dirty', qcForm.note.trim() || 'Temizlik bekliyor olarak işaretlendi')}
+                      className="py-2.5 px-3 rounded-xl bg-purple-500/20 hover:bg-purple-500/35 border border-purple-400/35 text-purple-200 font-bold"
+                    >
+                      🧹 Temizlik Bekliyor Yap
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const missing = [
+                          !qcForm.linen && 'Çarşaf/Havlu',
+                          !qcForm.bathroom && 'Banyo',
+                          !qcForm.electronics && 'Klima/TV/Wi-Fi',
+                          !qcForm.minibar && 'QR/İkram',
+                        ].filter(Boolean);
+                        const detail = [missing.length ? `Eksik: ${missing.join(', ')}` : '', qcForm.note.trim()].filter(Boolean).join(' • ') || 'Eksik / Arıza Bildirimi';
+                        setQcForm((prev) => ({ ...prev, note: '' }));
+                        await updateHkStatus(selRoom.id, 'dirty', detail);
+                      }}
+                      className="py-2.5 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/35 text-rose-200 font-bold"
+                    >
+                      🚨 Eksik / Sorun Bildir
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateHkStatus(selRoom.id, 'maintenance', qcForm.note.trim() || 'Bakıma alındı')}
+                      className="py-2.5 px-3 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/35 text-amber-200 font-bold"
+                    >
+                      🔧 Bakıma Al
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Alt: Canlı Temizlik & Kalite Bildirim Geçmişi */}
+            <div className="rounded-3xl bg-[#182a50]/85 border border-purple-400/25 p-4 sm:p-5 space-y-3">
+              <h2 className="font-serif text-base font-bold text-white">📋 Canlı Temizlik &amp; Kalite Bildirim Geçmişi</h2>
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[220px] overflow-y-auto text-xs">
                 {hkLogs.slice(0, 12).map((hl) => (
                   <div key={hl.id} className="rounded-xl bg-white/[0.06] border border-white/10 p-2.5">
@@ -4549,25 +4735,15 @@ export default function YonetimApp() {
                       <span className="font-bold text-amber-300">Oda {hl.room_id} • {hl.status?.toUpperCase()}</span>
                       <span className="text-gray-400">{new Date(hl.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
-                    {hl.notes && <div className="text-gray-200 mt-0.5">{hl.notes}</div>}
+                    {(hl.note || hl.notes) && <div className="text-gray-200 mt-0.5">{hl.note || hl.notes}</div>}
+                    {hl.staff_name && <div className="text-[10px] text-gray-400 mt-0.5">👤 {hl.staff_name}</div>}
                   </div>
                 ))}
               </div>
             </div>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
-              {rooms.map((r) => (
-                <div key={r.id} className="rounded-2xl bg-[#182a50]/85 border border-white/10 p-4 space-y-2 text-xs">
-                  <div className="font-bold text-white">Oda {r.room_number}</div>
-                  <div className="text-amber-300 uppercase font-semibold">{r.housekeeping_status}</div>
-                  <div className="flex gap-1.5">
-                    <button type="button" onClick={() => updateHkStatus(r.id, 'clean')} className="flex-1 py-1 rounded bg-emerald-500/20 text-emerald-200">Temiz</button>
-                    <button type="button" onClick={() => updateHkStatus(r.id, 'dirty')} className="flex-1 py-1 rounded bg-rose-500/20 text-rose-200">Kirli</button>
-                  </div>
-                </div>
-              ))}
-            </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* TAB 4B: KASA GELİR / GİDER / KÂR DEFTERİ (PATRON) */}
         {activeTab === 'kasa' && isPatron && (
