@@ -238,9 +238,15 @@ export default function YonetimApp() {
   const [resFilterChannel, setResFilterChannel] = useState('all');
   const getDateConflict = (roomId, checkIn, checkOut) => {
     if (!roomId || !checkIn || !checkOut) return null;
-    if (checkOut <= checkIn) return { reason: 'Çıkış tarihi giriş tarihinden sonra olmalıdır.' };
+    if (checkOut < checkIn) return { reason: 'Çıkış tarihi giriş tarihinden önce olamaz.' };
     const hit = reservations.find(
-      (r) => r.room_id === Number(roomId) && r.status !== 'cancelled' && r.status !== 'checked_out' && r.check_in < checkOut && r.check_out > checkIn
+      (r) =>
+        r.room_id === Number(roomId) &&
+        r.status !== 'cancelled' &&
+        r.status !== 'checked_out' &&
+        ((r.check_in === checkIn && r.check_out === checkIn) ||
+          (checkIn === checkOut && r.check_in <= checkIn && r.check_out > checkIn) ||
+          (r.check_in < checkOut && r.check_out > checkIn))
     );
     if (!hit) return null;
     const gName = hit.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || hit.raw_excel_text || hit.notes || hit.reservation_code;
@@ -428,11 +434,29 @@ export default function YonetimApp() {
     });
   };
 
+  const translateAuthError = (msg) => {
+    const low = String(msg || '').toLowerCase();
+    if (low.includes('invalid login credentials')) return 'Hatalı e-posta adresi veya şifre.';
+    if (low.includes('email not confirmed')) return 'E-posta adresi henüz doğrulanmamış.';
+    if (low.includes('too many requests')) return 'Çok fazla deneme yapıldı. Lütfen biraz bekleyin.';
+    if (low.includes('failed to fetch') || low.includes('network')) return 'Sunucuya bağlanılamadı. İnternet bağlantınızı kontrol edin.';
+    return msg || 'Giriş yapılamadı. Bilgilerinizi kontrol edin.';
+  };
+
   const handleLogin = async (e) => {
     e.preventDefault();
     setAuthError('');
-    const { error } = await supabase.auth.signInWithPassword({ email: authEmail, password: authPass });
-    if (error) setAuthError(error.message);
+    const { data, error } = await supabase.auth.signInWithPassword({ email: authEmail, password: authPass });
+    if (error) { setAuthError(translateAuthError(error.message)); return; }
+    if (data?.user) {
+      supabase.rpc('log_staff_action', {
+        p_staff_code: 'ADMIN',
+        p_staff_name: data.user.email || 'Yönetici',
+        p_action_type: 'PERSONEL_GIRIS',
+        p_target_ref: 'YÖNETİM PANELİ',
+        p_details: `E-posta ile giriş (${new Date().toLocaleString('tr-TR')})`,
+      }).catch(() => {});
+    }
   };
 
   const handleCreateReservation = async (e) => {
@@ -782,7 +806,7 @@ export default function YonetimApp() {
                 p_pin_code: staffLoginForm.pin,
                 p_expected_role: expectedStaffRole,
               });
-              if (error) { setAuthError(error.message); return; }
+              if (error) { setAuthError(translateAuthError(error.message)); return; }
               staffPinRef.current = staffLoginForm.pin;
               try {
                 sessionStorage.setItem('ms_staff_pin', staffLoginForm.pin);
@@ -791,9 +815,20 @@ export default function YonetimApp() {
               setStaffPin(staffLoginForm.pin);
               setStaffSession(data);
               if (data?.role) setRoleView(data.role);
+              supabase.rpc('log_staff_action', {
+                p_staff_code: data?.staff_code || staffLoginForm.code,
+                p_staff_name: data?.full_name || staffLoginForm.code,
+                p_action_type: 'PERSONEL_GIRIS',
+                p_target_ref: `PORTAL:${expectedStaffRole}`,
+                p_details: `PIN ile portal girişi (${new Date().toLocaleString('tr-TR')})`,
+              }).catch(() => {});
             }}
             className="max-w-md w-full rounded-3xl bg-gradient-to-br from-[#16201b]/95 to-[#0e1512]/95 border border-emerald-400/35 p-7 space-y-4 shadow-2xl"
           >
+            <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-amber-200 bg-black/35 border border-white/10 rounded-xl px-3 py-1.5">
+              <span>📅 {liveClock.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', weekday: 'long' })}</span>
+              <span className="text-emerald-300 font-bold">🕒 {liveClock.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+            </div>
             <div className="flex items-center gap-3">
               <img src="assets/main-logo.jpg" alt="Kadıköy Moda Suite" className="w-12 h-12 rounded-full border-2 border-emerald-400/70 object-cover" />
               <div>
@@ -803,7 +838,11 @@ export default function YonetimApp() {
                 </h1>
               </div>
             </div>
-            {authError && <p className="text-xs text-rose-300 bg-rose-500/15 p-2.5 rounded-xl">{authError}</p>}
+            <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-amber-200 bg-black/35 border border-white/10 rounded-xl px-3 py-1.5">
+            <span>📅 {liveClock.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', weekday: 'long' })}</span>
+            <span className="text-emerald-300 font-bold">🕒 {liveClock.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+          </div>
+          {authError && <p className="text-xs text-rose-300 bg-rose-500/15 p-2.5 rounded-xl">{authError}</p>}
             <input required placeholder="Personel ID" value={staffLoginForm.code} onChange={(e) => setStaffLoginForm({ ...staffLoginForm, code: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white uppercase" />
             <input type="password" required placeholder="4 Haneli Personel PIN" value={staffLoginForm.pin} onChange={(e) => setStaffLoginForm({ ...staffLoginForm, pin: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white" />
             <button type="submit" className="w-full py-3 rounded-xl bg-emerald-500 text-black font-bold text-sm flex items-center justify-center gap-2">
@@ -822,6 +861,10 @@ export default function YonetimApp() {
               <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">KADIKÖY MODA SUİTE • YÖNETİM &amp; PMS PORTALI</span>
               <h1 className="font-serif text-xl font-bold text-white">Kadıköy Moda Suite Yetkili Girişi</h1>
             </div>
+          </div>
+          <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-amber-200 bg-black/35 border border-white/10 rounded-xl px-3 py-1.5">
+            <span>📅 {liveClock.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', weekday: 'long' })}</span>
+            <span className="text-emerald-300 font-bold">🕒 {liveClock.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
           </div>
           {authError && <p className="text-xs text-rose-300 bg-rose-500/15 p-2.5 rounded-xl">{authError}</p>}
           <form onSubmit={handleLogin} className="space-y-3">
@@ -845,7 +888,7 @@ export default function YonetimApp() {
                   p_pin_code: staffLoginForm.pin,
                   p_expected_role: null,
                 });
-                if (error) { setAuthError(error.message); return; }
+                if (error) { setAuthError(translateAuthError(error.message)); return; }
                 staffPinRef.current = staffLoginForm.pin;
                 try {
                   sessionStorage.setItem('ms_staff_pin', staffLoginForm.pin);
@@ -857,6 +900,13 @@ export default function YonetimApp() {
                   setRoleView(data.role);
                   setActiveTab(data.role === 'kitchen' ? 'kds' : data.role === 'housekeeping' ? 'hk' : 'pms');
                 }
+                supabase.rpc('log_staff_action', {
+                  p_staff_code: data?.staff_code || staffLoginForm.code,
+                  p_staff_name: data?.full_name || staffLoginForm.code,
+                  p_action_type: 'PERSONEL_GIRIS',
+                  p_target_ref: 'YÖNETİM PANELİ',
+                  p_details: `PIN ile giriş (${data?.role || 'personel'} • ${new Date().toLocaleString('tr-TR')})`,
+                }).catch(() => {});
               }}
               className="space-y-3"
             >
@@ -952,7 +1002,16 @@ export default function YonetimApp() {
       </div>
     );
   };
-  const remainingRows = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && isHotelCollectedChannel(r.channel) && Number(r.remaining_balance || 0) > 0);
+  const remainingRows = reservations
+    .filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && isHotelCollectedChannel(r.channel) && Number(r.remaining_balance || 0) > 0)
+    .sort((a, b) => {
+      const aDueNow = a.check_in <= todayStr ? 0 : 1;
+      const bDueNow = b.check_in <= todayStr ? 0 : 1;
+      if (aDueNow !== bDueNow) return aDueNow - bDueNow;
+      const dateCmp = String(a.check_in || '').localeCompare(String(b.check_in || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return Number(b.remaining_balance || 0) - Number(a.remaining_balance || 0);
+    });
   const totalRevenue = reservations.reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
   const totalRemaining = remainingRows.filter((r) => r.currency !== 'EUR' && r.currency !== 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
   const totalRemainingEur = remainingRows.filter((r) => r.currency === 'EUR').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
@@ -1067,6 +1126,7 @@ export default function YonetimApp() {
             <button
               type="button"
               onClick={() => {
+                recordStaffAction('PERSONEL_CIKIS', 'OTURUM', `Çıkış yapıldı (${new Date().toLocaleString('tr-TR')})`);
                 if (session) supabase.auth.signOut();
                 staffPinRef.current = '';
                 try {
@@ -1087,7 +1147,7 @@ export default function YonetimApp() {
           {[
             { id: 'rezervasyon', label: '📅 Çizelge', roles: ['patron', 'reception', 'technical'] },
             { id: 'pms', label: '🏨 Otel Yönetimi (PMS)', roles: ['patron', 'reception', 'technical'] },
-            { id: 'kbs', label: '🪪 Emniyet KBS', roles: ['patron', 'reception', 'technical'] },
+            { id: 'kbs', label: 'Emniyet KBS', iconSrc: '/assets/kbs.png', roles: ['patron', 'reception', 'technical'] },
             { id: 'history', label: '🗂️ Misafir Geçmişi', roles: ['patron', 'reception', 'technical'] },
             { id: 'kds', label: '👨‍🍳 Mutfak & Menü', roles: ['patron', 'kitchen', 'technical'] },
             { id: 'hk', label: '🧹 Temizlik & Kasa', roles: ['patron', 'housekeeping', 'technical'] },
@@ -1109,6 +1169,7 @@ export default function YonetimApp() {
                   : 'bg-white/[0.04] border border-white/10 text-gray-300 hover:text-white hover:bg-white/[0.08] hover:border-amber-400/35 font-medium'
               }`}
             >
+              {t.iconSrc && <img src={t.iconSrc} alt="" className="w-4 h-4 rounded object-contain inline-block mr-1.5 -mt-0.5" />}
               {t.label}
             </button>
           ))}
@@ -2017,9 +2078,9 @@ export default function YonetimApp() {
                   {(() => {
                     const d = ganttDays.includes(mobileGanttDay) ? mobileGanttDay : ganttDays[0];
                     return rooms.map((rm) => {
-                      const stayHits = reservations.filter((r) => r.room_id === rm.id && r.status !== 'cancelled' && !(r.status === 'checked_out' && d >= todayStr) && r.check_in <= d && r.check_out > d);
+                      const stayHits = reservations.filter((r) => r.room_id === rm.id && r.status !== 'cancelled' && !(r.status === 'checked_out' && d >= todayStr) && ((r.check_in === d && r.check_out === d) || (r.check_in <= d && r.check_out > d)));
                       const stayHit = stayHits[0];
-                      const checkoutHit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_out === d);
+                      const checkoutHit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_out === d && r.check_in !== r.check_out);
                       const fmtWho = (r) => {
                         const gArr = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
                         return gArr.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
@@ -2149,9 +2210,9 @@ export default function YonetimApp() {
                         </td>
                         {ganttDays.map((d) => {
                           const isSingleDay = ganttDays.length === 1;
-                          const stayHits = reservations.filter((r) => r.room_id === rm.id && r.status !== 'cancelled' && !(r.status === 'checked_out' && d >= todayStr) && r.check_in <= d && r.check_out > d);
+                          const stayHits = reservations.filter((r) => r.room_id === rm.id && r.status !== 'cancelled' && !(r.status === 'checked_out' && d >= todayStr) && ((r.check_in === d && r.check_out === d) || (r.check_in <= d && r.check_out > d)));
                           const stayHit = stayHits[0];
-                          const checkoutHit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_out === d);
+                          const checkoutHit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_out === d && r.check_in !== r.check_out);
                           const nextUpcoming = isSingleDay
                             ? reservations
                                 .filter((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in >= (stayHit ? stayHit.check_out : d) && r.id !== stayHit?.id)
@@ -2184,6 +2245,11 @@ export default function YonetimApp() {
                               label = '🔒 Blokaj';
                               subLine = 'Satışa Kapalı';
                               pillClass = 'bg-stone-800/80 border border-rose-500/50 text-rose-300 font-bold';
+                            } else if (stayHit.check_in === stayHit.check_out) {
+                              label = `⏱️ ${inT}–${outT} (${stayHit.status === 'checked_in' ? 'Odada' : 'Aynı Gün'})`;
+                              subLine = `${shortWho} • ${m.ch}`;
+                              tooltip = `AYNI GÜN GİRİŞ-ÇIKIŞ: ${m.who} (${inT} → ${outT}) • ${m.ch}`;
+                              pillClass = 'bg-cyan-500/25 border border-cyan-400/50 text-cyan-100 font-bold';
                             } else if (stayHit.status === 'checked_in') {
                               label = checkoutHit ? '🔄 Dolu' : hasFlag ? '⚠️ Dolu' : '🔴 Dolu';
                               subLine = isSingleDay
@@ -2600,20 +2666,23 @@ export default function YonetimApp() {
           return (
           <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="font-serif text-xl font-bold text-white">Misafir Kimlik &amp; Emniyet KBS Kayıtları</h2>
-                <p className="text-xs text-gray-400">
-                  Emniyet KBS Excel (8 sütun) toplu yükleme formatıyla birebir uyumlu çıktı alın
-                  {kbsDateMode === 'today'
-                    ? ` · Bugün (${fmtDateTR(todayStr)}) konaklayan & giriş yapan ${kbsFilteredGuests.length} kişi`
-                    : kbsDateMode === 'yesterday'
-                    ? ` · Dün (${fmtDateTR(yesterdayStr)}) konaklayan & giriş yapan ${kbsFilteredGuests.length} kişi`
-                    : kbsDateMode === 'custom'
-                    ? ` · ${fmtDateTR(kbsCustomDate)} tarihli ${kbsFilteredGuests.length} kişi`
-                    : kbsDateMode === 'from_dec1'
-                    ? ` · 01.12.2026 ve sonrası (${kbsFilteredGuests.length} kişi)`
-                    : ` · Tüm geçmiş (${kbsFilteredGuests.length} kişi)`}
-                </p>
+              <div className="flex items-center gap-3">
+                <img src="/assets/kbs.png" alt="Emniyet KBS" className="w-10 h-10 rounded-xl object-contain bg-white/10 p-1 border border-white/15 shrink-0" />
+                <div>
+                  <h2 className="font-serif text-xl font-bold text-white">Misafir Kimlik &amp; Emniyet KBS Kayıtları</h2>
+                  <p className="text-xs text-gray-400">
+                    Emniyet KBS Excel (8 sütun) toplu yükleme formatıyla birebir uyumlu çıktı alın
+                    {kbsDateMode === 'today'
+                      ? ` · Bugün (${fmtDateTR(todayStr)}) konaklayan & giriş yapan ${kbsFilteredGuests.length} kişi`
+                      : kbsDateMode === 'yesterday'
+                      ? ` · Dün (${fmtDateTR(yesterdayStr)}) konaklayan & giriş yapan ${kbsFilteredGuests.length} kişi`
+                      : kbsDateMode === 'custom'
+                      ? ` · ${fmtDateTR(kbsCustomDate)} tarihli ${kbsFilteredGuests.length} kişi`
+                      : kbsDateMode === 'from_dec1'
+                      ? ` · 01.12.2026 ve sonrası (${kbsFilteredGuests.length} kişi)`
+                      : ` · Tüm geçmiş (${kbsFilteredGuests.length} kişi)`}
+                  </p>
+                </div>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => exportKbsCsv(true)} className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs flex items-center gap-1.5 shadow"><Download className="w-4 h-4" /> Bugünün Girişleri KBS Excel</button>
@@ -4402,7 +4471,7 @@ export default function YonetimApp() {
         const nights = activeRes ? Math.max(1, Math.round((new Date(activeRes.check_out) - new Date(activeRes.check_in)) / 86400000)) : 1;
         return (
           <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
-            <div ref={roomModalBodyRef} className="max-w-4xl w-full rounded-3xl bg-gradient-to-br from-[#14201b] to-[#0b120f] border border-amber-400/35 p-5 sm:p-6 space-y-4 text-xs max-h-[92vh] overflow-y-auto shadow-2xl">
+            <div ref={roomModalBodyRef} className="max-w-4xl w-full rounded-3xl bg-gradient-to-br from-[#14201b] to-[#0b120f] border border-amber-400/35 p-3.5 sm:p-6 space-y-4 text-xs max-h-[92vh] overflow-y-auto overflow-x-hidden break-words shadow-2xl">
               {/* Üst Başlık & Temizlik / Operasyon */}
               <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3.5">
                 <div className="min-w-0 flex-1">
@@ -5507,7 +5576,7 @@ export default function YonetimApp() {
         };
         return (
           <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
-            <div className="max-w-5xl w-full rounded-3xl bg-gradient-to-br from-[#14201b] to-[#0b120f] border border-amber-400/35 p-5 sm:p-6 space-y-4 text-xs max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div className="max-w-5xl w-full rounded-3xl bg-gradient-to-br from-[#14201b] to-[#0b120f] border border-amber-400/35 p-3.5 sm:p-6 space-y-4 text-xs max-h-[90vh] overflow-y-auto overflow-x-hidden break-words shadow-2xl">
               <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
                 <div className="min-w-0 flex-1">
                   <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">CANLI ÖZET TABLOSU</span>
