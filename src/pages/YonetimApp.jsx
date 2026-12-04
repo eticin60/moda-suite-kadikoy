@@ -1299,7 +1299,9 @@ export default function YonetimApp() {
                   const maleCnt = resGuests.filter((g) => g.gender === 'erkek').length;
                   const femaleCnt = resGuests.filter((g) => g.gender === 'kadin').length;
                   const statusBadge = !activeRes
-                    ? rm.housekeeping_status === 'dirty'
+                    ? todayIncoming
+                      ? `🛎️ Giriş Bekliyor (${todayIncoming.check_in_time || '13:00'})`
+                      : rm.housekeeping_status === 'dirty'
                       ? '🧹 Temizlik Bekliyor'
                       : '🟢 Müsait'
                     : activeRes.status === 'blocked'
@@ -1324,17 +1326,21 @@ export default function YonetimApp() {
                         setSelectedRoomModal(rm.id);
                       }}
                       className={`rounded-3xl overflow-hidden p-5 text-left border shadow-xl shadow-black/40 transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between min-h-[255px] relative ${
-                        activeRes ? 'bg-gradient-to-br from-[#1d1714]/95 to-[#0c1310]/95 border-amber-400/40 hover:border-amber-300' : 'bg-gradient-to-br from-[#10221a]/95 to-[#0b130f]/95 border-emerald-400/35 hover:border-emerald-300'
+                        activeRes
+                          ? 'bg-gradient-to-br from-[#1d1714]/95 to-[#0c1310]/95 border-amber-400/40 hover:border-amber-300'
+                          : todayIncoming
+                          ? 'bg-gradient-to-br from-[#0e1b28]/95 to-[#0b1318]/95 border-sky-400/45 hover:border-sky-300'
+                          : 'bg-gradient-to-br from-[#10221a]/95 to-[#0b130f]/95 border-emerald-400/35 hover:border-emerald-300'
                       }`}
                     >
-                      <div className={`absolute top-0 left-0 right-0 h-1.5 ${activeRes ? 'bg-gradient-to-r from-amber-400 to-rose-400' : 'bg-gradient-to-r from-emerald-400 to-teal-400'}`} />
+                      <div className={`absolute top-0 left-0 right-0 h-1.5 ${activeRes ? 'bg-gradient-to-r from-amber-400 to-rose-400' : todayIncoming ? 'bg-gradient-to-r from-sky-400 to-cyan-400' : 'bg-gradient-to-r from-emerald-400 to-teal-400'}`} />
                       <div className="space-y-1.5">
                         <div className="flex justify-between items-start gap-2">
                           <div>
                             <div className="font-serif font-bold text-white text-base sm:text-lg leading-snug">{rm.name || `Oda ${rm.room_number}`}</div>
                             <div className="text-[11px] text-gray-300">Kapasite: {rm.capacity} Kişi • <strong className="text-amber-300">₺{Number(rm.weekday_price).toLocaleString('tr-TR')}/gece</strong></div>
                           </div>
-                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${activeRes ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'}`}>
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${activeRes ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' : todayIncoming ? 'bg-sky-500/20 text-sky-200 border border-sky-400/40' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'}`}>
                             {statusBadge}
                           </span>
                         </div>
@@ -1398,18 +1404,18 @@ export default function YonetimApp() {
                         </div>
                       ) : (
                         <div className="space-y-2 pt-3 border-t border-white/10">
-                          <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/20 p-3 flex items-center justify-between gap-2">
+                          <div className={`rounded-xl p-3 flex items-center justify-between gap-2 ${todayIncoming ? 'bg-sky-500/10 border border-sky-400/30' : 'bg-emerald-500/10 border border-emerald-400/20'}`}>
                             <div className="min-w-0">
-                              <div className="font-bold text-emerald-300 text-sm">
+                              <div className={`font-bold text-sm ${todayIncoming ? 'text-sky-200' : 'text-emerald-300'}`}>
                                 {todayIncoming ? `Şu An Boş • 🛎️ Bugün ${todayIncoming.check_in_time || '13:00'} Giriş` : 'Müsait Suit • Hemen Girişe Hazır'}
                               </div>
                               <div className="text-[11px] text-gray-300 mt-0.5 truncate">
                                 {todayIncoming
-                                  ? `${todayIncoming.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || todayIncoming.reservation_code} (${todayIncoming.guest_count || 1} kişi • ${(todayIncoming.channel || 'direct').toUpperCase()})`
+                                  ? `${todayIncoming.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || todayIncoming.reservation_code} (${todayIncoming.guest_count || 1} kişi • ${getChannelLabel(todayIncoming.channel)})`
                                   : 'Walk-in / WhatsApp / OTA için anında açılabilir'}
                               </div>
                             </div>
-                            <span className="text-emerald-300 font-bold text-xs shrink-0">Bahçe: ₺0</span>
+                            <span className={`font-bold text-xs shrink-0 ${todayIncoming ? 'text-sky-300' : 'text-emerald-300'}`}>Bahçe: ₺0</span>
                           </div>
                         </div>
                       )}
