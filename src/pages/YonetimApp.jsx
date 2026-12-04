@@ -201,6 +201,7 @@ export default function YonetimApp() {
   const [editGuestDraft, setEditGuestDraft] = useState({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', nationality: 'TÜRKİYE', vehicle_plate: '', phone: '', gender: 'kadin', age: '' });
   const [activeKpiModal, setActiveKpiModal] = useState(null);
   const [ledgerTypeFilter, setLedgerTypeFilter] = useState('all');
+  const [monthlyPayFilter, setMonthlyPayFilter] = useState('all');
   const [editingLedgerId, setEditingLedgerId] = useState(null);
   const [editLedgerDraft, setEditLedgerDraft] = useState({ entry_date: '', method: 'Nakit', currency: 'TRY', amount: '', description: '' });
   const [lastCollectedUndo, setLastCollectedUndo] = useState(null);
@@ -6712,13 +6713,49 @@ export default function YonetimApp() {
                       </div>
                     </div>
                   )}
+                  {(() => {
+                    const mPaidTry = monthRes.filter((r) => r.currency !== 'EUR' && r.currency !== 'USD').reduce((s, r) => s + Number(r.paid_amount || 0), 0) + standaloneMonthLedgerIn.filter((l) => parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
+                    const mRemTry = monthRes.filter((r) => r.currency !== 'EUR' && r.currency !== 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
+                    const mPaidEur = monthRes.filter((r) => r.currency === 'EUR').reduce((s, r) => s + Number(r.paid_amount || 0), 0) + standaloneMonthLedgerIn.filter((l) => parseLedgerCurrency(l) === 'EUR').reduce((s, l) => s + Number(l.amount || 0), 0);
+                    const mRemEur = monthRes.filter((r) => r.currency === 'EUR').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
+                    const paidCnt = monthRes.filter((r) => Number(r.remaining_balance || 0) <= 0 && Number(r.guest_paid_total || 0) > 0).length + standaloneMonthLedgerIn.length;
+                    const remCnt = monthRes.filter((r) => Number(r.remaining_balance || 0) > 0).length;
+                    return (
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex flex-wrap gap-2">
+                          <span className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 font-bold">
+                            ✅ Ödemesi Alınan: ₺{Math.round(mPaidTry).toLocaleString('tr-TR')}{mPaidEur > 0 ? ` + €${mPaidEur.toFixed(2)}` : ''}
+                          </span>
+                          <span className="px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-400/35 text-rose-200 font-bold">
+                            ⏳ Alınacak (Kalan): ₺{Math.round(mRemTry).toLocaleString('tr-TR')}{mRemEur > 0 ? ` + €${mRemEur.toFixed(2)}` : ''}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 text-[11px]">
+                          {[
+                            { id: 'all', label: `📊 Tümü (${monthRes.length + standaloneMonthLedgerIn.length})` },
+                            { id: 'paid', label: `✅ Ödemesi Alınanlar (${paidCnt})` },
+                            { id: 'unpaid', label: `⏳ Alınacaklar (${remCnt})` },
+                          ].map((pf) => (
+                            <button
+                              key={pf.id}
+                              type="button"
+                              onClick={() => setMonthlyPayFilter(pf.id)}
+                              className={`px-2.5 py-1 rounded-full font-bold transition ${monthlyPayFilter === pf.id ? 'bg-amber-400 text-slate-950' : 'bg-white/[0.06] border border-white/15 text-gray-300'}`}
+                            >
+                              {pf.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
                   <div className="max-h-[340px] overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.06]">
                     <table className="w-full text-left text-xs">
                       <thead className="text-gray-400 border-b border-white/10 sticky top-0 bg-[#152547]">
-                        <tr><th className="py-2 px-3">Oda</th><th className="py-2 px-3">Tarih</th><th className="py-2 px-3">Kanal</th><th className="py-2 px-3">Misafir / Kod</th><th className="py-2 px-3 text-right">Tutar</th></tr>
+                        <tr><th className="py-2 px-3">Oda</th><th className="py-2 px-3">Tarih</th><th className="py-2 px-3">Kanal</th><th className="py-2 px-3">Misafir / Kod</th><th className="py-2 px-3">Ödeme Durumu</th><th className="py-2 px-3 text-right">Tutar</th></tr>
                       </thead>
                       <tbody className="divide-y divide-white/5">
-                        {standaloneMonthLedgerIn.map((l) => {
+                        {monthlyPayFilter !== 'unpaid' && standaloneMonthLedgerIn.map((l) => {
                           const cur = parseLedgerCurrency(l);
                           return (
                             <tr key={`led-${l.id}`} className="hover:bg-white/[0.03] bg-emerald-500/[0.04]">
@@ -6726,13 +6763,24 @@ export default function YonetimApp() {
                               <td className="py-2 px-3 text-amber-200 whitespace-nowrap">{fmtDateTR(l.entry_date)}</td>
                               <td className="py-2 px-3 uppercase text-gray-300">{l.payment_method}</td>
                               <td className="py-2 px-3 text-white font-medium min-w-[180px]">{l.description}</td>
+                              <td className="py-2 px-3 whitespace-nowrap"><span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 font-bold text-[10px]">✅ Ödemesi Alındı</span></td>
                               <td className="py-2 px-3 text-right font-bold text-emerald-300 whitespace-nowrap">{currencySymbol(cur)}{Number(l.amount || 0).toLocaleString('tr-TR')}</td>
                             </tr>
                           );
                         })}
-                        {monthRes.map((r) => {
+                        {monthRes.filter((r) => {
+                          const rem = Number(r.remaining_balance || 0);
+                          const tot = Number(r.guest_paid_total || 0);
+                          if (monthlyPayFilter === 'paid') return rem <= 0 && tot > 0;
+                          if (monthlyPayFilter === 'unpaid') return rem > 0;
+                          return true;
+                        }).map((r) => {
                           const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
                           const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
+                          const symR = currencySymbol(r.currency);
+                          const tot = Number(r.guest_paid_total || 0);
+                          const paid = Number(r.paid_amount || 0);
+                          const rem = Number(r.remaining_balance || 0);
                           return (
                             <tr key={r.id} className="hover:bg-white/[0.03]">
                               <td className="py-2 px-3 font-bold text-white whitespace-nowrap">
@@ -6743,8 +6791,23 @@ export default function YonetimApp() {
                               </td>
                               <td className="py-2 px-3 text-amber-200 whitespace-nowrap">{fmtDateTR(r.check_in)} → {fmtDateTR(r.check_out)}</td>
                               <td className="py-2 px-3 uppercase text-gray-300">{getChannelLabel(r.channel)}</td>
-                              <td className="py-2 px-3 text-white font-medium min-w-[180px]">{gFull}</td>
-                              <td className="py-2 px-3 text-right font-bold text-emerald-300 whitespace-nowrap">{currencySymbol(r.currency)}{Number(r.guest_paid_total || 0).toLocaleString('tr-TR')}</td>
+                              <td className="py-2 px-3 text-white font-medium min-w-[160px]">{gFull}</td>
+                              <td className="py-2 px-3 whitespace-nowrap">
+                                {tot <= 0 ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-white/10 text-gray-300 text-[10px]">⚪ 0₺</span>
+                                ) : rem <= 0 ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 font-bold text-[10px]">✅ Ödemesi Alındı</span>
+                                ) : paid > 0 ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/35 text-amber-200 font-bold text-[10px]">
+                                    💳 Alınan: {symR}{paid.toLocaleString('tr-TR')} • Alınacak: {symR}{rem.toLocaleString('tr-TR')}
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/35 text-rose-200 font-bold text-[10px]">
+                                    ⏳ Alınacak: {symR}{rem.toLocaleString('tr-TR')}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2 px-3 text-right font-bold text-emerald-300 whitespace-nowrap">{symR}{tot.toLocaleString('tr-TR')}</td>
                             </tr>
                           );
                         })}
