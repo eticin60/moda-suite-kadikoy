@@ -403,6 +403,7 @@ export default function YonetimApp() {
         }
         if (Array.isArray(portalData.guests)) setGuests(portalData.guests);
         if (Array.isArray(portalData.orders)) setOrders(portalData.orders);
+        if (Array.isArray(portalData.ledger)) setLedger(portalData.ledger);
         if (Array.isArray(portalData.hk_logs)) setHkLogs(portalData.hk_logs);
         if (Array.isArray(portalData.menu_items)) setMenuItems(portalData.menu_items);
       }
@@ -2298,6 +2299,16 @@ export default function YonetimApp() {
                                   ? 'Temizlik tamamlanmadan girişe verilmemeli'
                                   : 'Walk-in / WhatsApp / OTA için anında açılabilir'}
                               </div>
+                              {!todayIncoming && (() => {
+                                const nextUp = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.status !== 'checked_out' && r.status !== 'blocked' && r.check_in > todayStr);
+                                if (!nextUp) return null;
+                                const upGuest = nextUp.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || nextUp.raw_excel_text || nextUp.reservation_code;
+                                return (
+                                  <div className="mt-1.5 px-2 py-1 rounded-lg bg-amber-400/15 border border-amber-400/35 text-[10px] text-amber-200 font-semibold truncate">
+                                    📅 Yaklaşan: {fmtDateTR(nextUp.check_in)} → {fmtDateTR(nextUp.check_out)} • {upGuest}
+                                  </div>
+                                );
+                              })()}
                               {todayIncoming && (
                                 <div className="text-[10px] text-sky-200/90 mt-1 flex flex-wrap gap-x-2">
                                   <span>Tutar: <strong className="text-white">{currencySymbol(todayIncoming.currency)}{Number(todayIncoming.guest_paid_total || 0).toLocaleString('tr-TR')}</strong></span>
