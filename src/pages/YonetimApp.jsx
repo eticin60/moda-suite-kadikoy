@@ -74,6 +74,7 @@ export default function YonetimApp() {
   const [authError, setAuthError] = useState('');
 
   const [roleView, setRoleView] = useState(expectedStaffRole || 'patron');
+  const isPatron = (expectedStaffRole || roleView || 'patron') === 'patron';
   const [activeTab, setActiveTab] = useState(
     expectedStaffRole === 'kitchen' ? 'kds' : expectedStaffRole === 'housekeeping' ? 'hk' : 'pms'
   );
@@ -1131,6 +1132,7 @@ export default function YonetimApp() {
                 <div className="text-gray-400 flex justify-between items-center"><span>Toplam Hareket</span><span className="text-[10px] text-gray-300">Detay →</span></div>
                 <div className="font-serif text-base font-bold text-white mt-1 whitespace-nowrap">{todayInCount} Giriş / {todayOutCount} Çıkış</div>
               </button>
+              {isPatron && (
               <button
                 type="button"
                 onClick={() => setActiveKpiModal('daily')}
@@ -1140,6 +1142,8 @@ export default function YonetimApp() {
                 <div className="font-serif text-xl font-bold text-emerald-300 mt-1 whitespace-nowrap">₺{dailyIncome.toLocaleString('tr-TR')}</div>
                 <div className="text-[10px] text-gray-300 mt-0.5 whitespace-nowrap">Otel: ₺{dailyHotelIncome.toLocaleString('tr-TR')} • Bahçe: ₺{dailyGardenIncome.toLocaleString('tr-TR')}</div>
               </button>
+              )}
+              {isPatron && (
               <button
                 type="button"
                 onClick={() => setActiveKpiModal('monthly')}
@@ -1154,6 +1158,7 @@ export default function YonetimApp() {
                   </div>
                 )}
               </button>
+              )}
               <button
                 type="button"
                 onClick={() => setActiveKpiModal('remaining')}
@@ -2114,13 +2119,16 @@ export default function YonetimApp() {
                 <div className="max-h-[430px] overflow-y-auto pr-1 space-y-2">
                   {/* Mobil Kart Görünümü */}
                   <div className="md:hidden space-y-2 text-xs">
-                    {filteredReservations.map((r) => (
+                    {filteredReservations.map((r) => {
+                      const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                      const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
+                      return (
                       <div key={r.id} className="rounded-2xl bg-black/40 border border-white/10 p-3 space-y-1.5">
                         <div className="flex justify-between items-center">
-                          <span className="font-bold text-amber-300 text-sm">Oda {r.rooms?.room_number} • <span className="uppercase text-emerald-300">{r.channel}</span></span>
-                          <span className="text-[11px] text-gray-300">{r.check_in} → {r.check_out}</span>
+                          <span className="font-bold text-amber-300 text-sm">Oda {r.rooms?.room_number} • <span className="uppercase text-emerald-300">{getChannelLabel(r.channel)}</span></span>
+                          <span className="text-[11px] text-gray-300">{fmtDateTR(r.check_in)} → {fmtDateTR(r.check_out)}</span>
                         </div>
-                        <div className="text-white font-medium truncate">{r.raw_excel_text || r.notes || r.reservation_code}</div>
+                        <div className="text-white font-semibold">{gFull}</div>
                         <div className="flex justify-between items-center pt-1 border-t border-white/10">
                           <span>Toplam: <strong>{currencySymbol(r.currency)}{r.guest_paid_total}</strong> • Kalan: <strong className="text-rose-300">{currencySymbol(r.currency)}{r.remaining_balance}</strong></span>
                           <div className="flex gap-1">
@@ -2129,30 +2137,40 @@ export default function YonetimApp() {
                           </div>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                   {/* Masaüstü Tablo Görünümü */}
                   <table className="hidden md:table w-full text-left text-xs">
                     <thead className="text-gray-400 border-b border-white/10 sticky top-0 bg-[#101915] z-10">
-                      <tr><th className="py-2 pr-2">Oda</th><th className="py-2 pr-2">Tarih</th><th className="py-2 pr-2">Kanal</th><th className="py-2 pr-2">Ödeme / Kalan</th><th className="py-2 pr-2">Misafir / Not</th><th className="py-2">İşlem</th></tr>
+                      <tr><th className="py-2 pr-2">Oda</th><th className="py-2 pr-2">Misafir / Kod</th><th className="py-2 pr-2">Tarih</th><th className="py-2 pr-2">Kanal</th><th className="py-2 pr-2">Ödeme / Kalan</th><th className="py-2">İşlem</th></tr>
                     </thead>
                     <tbody className="divide-y divide-white/5">
-                      {filteredReservations.map((r) => (
+                      {filteredReservations.map((r) => {
+                        const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                        const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
+                        return (
                         <tr key={r.id} className="hover:bg-white/[0.03] transition">
-                          <td className="py-2 pr-2 font-semibold text-amber-300 whitespace-nowrap cursor-pointer" onClick={() => setSelectedRoomModal(r.room_id)}>Oda {r.rooms?.room_number}</td>
-                          <td className="py-2 pr-2 whitespace-nowrap">{r.check_in} → {r.check_out}</td>
-                          <td className="py-2 pr-2 uppercase">{r.channel}</td>
+                          <td className="py-2 pr-2 font-semibold text-amber-300 whitespace-nowrap cursor-pointer" onClick={() => setSelectedRoomModal(r.room_id)}>
+                            <div className="flex items-center gap-2">
+                              {renderRoomThumb(r.rooms?.room_number || r.room_id, 'w-7 h-7')}
+                              <span>Oda {r.rooms?.room_number}</span>
+                            </div>
+                          </td>
+                          <td className="py-2 pr-2 text-white font-semibold min-w-[170px]">{gFull}</td>
+                          <td className="py-2 pr-2 whitespace-nowrap text-gray-200">{fmtDateTR(r.check_in)} → {fmtDateTR(r.check_out)}</td>
+                          <td className="py-2 pr-2 uppercase">{getChannelLabel(r.channel)}</td>
                           <td className="py-2 pr-2 whitespace-nowrap">{currencySymbol(r.currency)}{r.guest_paid_total} <span className={Number(r.remaining_balance || 0) > 0 ? 'text-rose-300 font-semibold' : 'text-emerald-400'}>(Kalan: {currencySymbol(r.currency)}{r.remaining_balance})</span></td>
-                          <td className="py-2 pr-2 text-gray-300 truncate max-w-[200px]" title={r.raw_excel_text || r.notes || r.reservation_code}>{r.raw_excel_text || r.notes || r.reservation_code}</td>
                           <td className="py-2 whitespace-nowrap">
                             <div className="flex items-center gap-1">
                               {Number(r.remaining_balance || 0) > 0 && <button type="button" onClick={() => collectReservationBalance(r)} className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-200">Tahsil Et</button>}
                               <button type="button" onClick={() => updateReservationStatus(r, r.status === 'checked_in' ? 'checked_out' : 'checked_in')} className="px-2 py-1 rounded bg-amber-400/20 text-amber-200">{r.status === 'checked_in' ? 'Çıkış' : 'Giriş'}</button>
-                              {r.status !== 'cancelled' && <button type="button" onClick={() => updateReservationStatus(r, 'cancelled')} className="px-2 py-1 rounded bg-rose-500/20 text-rose-200">İptal</button>}
+                              {isPatron && r.status !== 'cancelled' && <button type="button" onClick={() => updateReservationStatus(r, 'cancelled')} className="px-2 py-1 rounded bg-rose-500/20 text-rose-200">İptal</button>}
                             </div>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                   {filteredReservations.length === 0 && (
@@ -4051,6 +4069,7 @@ export default function YonetimApp() {
                           >
                             👻 No-Show
                           </button>
+                          {isPatron && (
                           <button
                             type="button"
                             onClick={() => {
@@ -4058,7 +4077,7 @@ export default function YonetimApp() {
                               setConfirmAction({
                                 title: `Rezervasyon İptal Onayı (Oda ${rm?.room_number})`,
                                 message: `${activeRes.reservation_code} kodlu rezervasyonu iptal etmek istediğinize emin misiniz?`,
-                                details: `Sebep: ${reason} • ${activeRes.check_in} → ${activeRes.check_out}`,
+                                details: `Sebep: ${reason} • ${fmtDateTR(activeRes.check_in)} → ${fmtDateTR(activeRes.check_out)}`,
                                 confirmLabel: 'Evet, Rezervasyonu İptal Et',
                                 tone: 'rose',
                                 onConfirm: async () => {
@@ -4072,6 +4091,7 @@ export default function YonetimApp() {
                           >
                             ❌ İptal Et
                           </button>
+                          )}
                         </>
                       )}
                     </div>
@@ -5009,8 +5029,10 @@ export default function YonetimApp() {
                   { id: 'checkin', label: `🛎️ Giriş (${todayInCount})` },
                   { id: 'checkout', label: `🚪 Çıkış (${todayOutCount})` },
                   { id: 'movement', label: '🔄 Hareket' },
-                  { id: 'daily', label: '💵 Günlük' },
-                  { id: 'monthly', label: '📈 Aylık Ciro' },
+                  ...(isPatron ? [
+                    { id: 'daily', label: '💵 Günlük' },
+                    { id: 'monthly', label: '📈 Aylık Ciro' },
+                  ] : []),
                   { id: 'remaining', label: `💳 Kalan (${remainingRows.length})` },
                 ].map((kt) => (
                   <button
