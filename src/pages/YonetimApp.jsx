@@ -747,7 +747,7 @@ export default function YonetimApp() {
     }
     return (
       <div className="min-h-screen bg-[#080c0a] flex items-center justify-center p-4">
-        <form onSubmit={handleLogin} className="max-w-md w-full rounded-3xl bg-gradient-to-br from-[#16201b]/95 to-[#0e1512]/95 border border-amber-400/35 p-7 space-y-4 shadow-2xl">
+        <div className="max-w-md w-full rounded-3xl bg-gradient-to-br from-[#16201b]/95 to-[#0e1512]/95 border border-amber-400/35 p-7 space-y-5 shadow-2xl">
           <div className="flex items-center gap-3">
             <img src="assets/main-logo.jpg" alt="Moda Suite" className="w-12 h-12 rounded-full border-2 border-amber-400/70 object-cover" />
             <div>
@@ -756,12 +756,36 @@ export default function YonetimApp() {
             </div>
           </div>
           {authError && <p className="text-xs text-rose-300 bg-rose-500/15 p-2.5 rounded-xl">{authError}</p>}
-          <input type="email" required placeholder="Yetkili E-posta" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white" />
-          <input type="password" required placeholder="Şifre" value={authPass} onChange={(e) => setAuthPass(e.target.value)} className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white" />
-          <button type="submit" className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-black font-bold text-sm flex items-center justify-center gap-2">
-            <Lock className="w-4 h-4" /> Yönetim Paneline Gir
-          </button>
-        </form>
+          <form onSubmit={handleLogin} className="space-y-3">
+            <input type="email" required placeholder="Yetkili E-posta" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white" />
+            <input type="password" required placeholder="Şifre" value={authPass} onChange={(e) => setAuthPass(e.target.value)} className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white" />
+            <button type="submit" className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-black font-bold text-sm flex items-center justify-center gap-2">
+              <Lock className="w-4 h-4" /> Yönetim Paneline Gir
+            </button>
+          </form>
+          <div className="border-t border-white/10 pt-4 space-y-2.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">🔑 Personel ID &amp; 4 Haneli PIN ile Giriş</div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setAuthError('');
+                const { data, error } = await supabase.rpc('staff_pin_login', {
+                  p_staff_code: staffLoginForm.code,
+                  p_pin_code: staffLoginForm.pin,
+                  p_expected_role: null,
+                });
+                if (error) { setAuthError(error.message); return; }
+                setStaffSession(data);
+                if (data?.role) setRoleView(data.role);
+              }}
+              className="grid grid-cols-3 gap-2"
+            >
+              <input required placeholder="Personel ID" value={staffLoginForm.code} onChange={(e) => setStaffLoginForm({ ...staffLoginForm, code: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-xs text-white uppercase" />
+              <input type="password" required maxLength={4} placeholder="4 Hane PIN" value={staffLoginForm.pin} onChange={(e) => setStaffLoginForm({ ...staffLoginForm, pin: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-xs text-white" />
+              <button type="submit" className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs px-3 py-2">PIN Giriş</button>
+            </form>
+          </div>
+        </div>
       </div>
     );
   }
@@ -1913,7 +1937,7 @@ export default function YonetimApp() {
                             pillClass = 'bg-rose-600/35 border border-rose-400 text-rose-100 font-bold animate-pulse';
                           } else if (stayHit) {
                             const m = getResMini(stayHit);
-                            const shortWho = m.who.split(' ')[0];
+                            const shortWho = m.who;
                             const hasFlag = /çakış|yerleştirildi|oda değiş/i.test(stayHit.notes || '');
                             const inT = stayHit.check_in_time || m.timeStr || '13:00';
                             const outT = stayHit.check_out_time || '11:00';
@@ -2015,8 +2039,8 @@ export default function YonetimApp() {
               </table>
             </div>
 
-            {/* Rezervasyon Listesi */}
-            {activeTab === 'pms' && (
+            {/* Rezervasyon Listesi (Hem 1. Rezervasyon Çizelgesi hem 2. PMS & Doluluk sekmesinde görünür) */}
+            {(activeTab === 'pms' || activeTab === 'rezervasyon') && (
             <div className="grid lg:grid-cols-12 gap-6">
 
               {(() => {
@@ -3424,8 +3448,9 @@ export default function YonetimApp() {
                   setStatusMsg('Kasa hareketi kaydedildi.');
                   loadAll();
                 }}
-                className="grid grid-cols-2 sm:grid-cols-6 gap-2 rounded-2xl bg-black/35 border border-white/10 p-3 text-xs"
+                className="grid grid-cols-2 sm:grid-cols-7 gap-2 rounded-2xl bg-black/35 border border-white/10 p-3 text-xs"
               >
+                <input type="date" value={ledgerForm.entry_date || todayStr} onChange={(e) => setLedgerForm({ ...ledgerForm, entry_date: e.target.value })} className="rounded-lg bg-black/60 border border-sky-400/35 px-2.5 py-2 text-sky-200 font-semibold" title="İşlem / Ödeme Tarihi" />
                 <select value={ledgerForm.entry_type} onChange={(e) => setLedgerForm({ ...ledgerForm, entry_type: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-2 text-white">
                   <option value="gelir">Gelir (+)</option>
                   <option value="gider">Gider (-)</option>
@@ -3453,10 +3478,27 @@ export default function YonetimApp() {
                   const cur = parseLedgerCurrency(l);
                   const sym = currencySymbol(cur);
                   return (
-                    <div key={l.id} className="rounded-xl bg-black/40 border border-white/10 p-3 flex items-center justify-between text-xs">
-                      <div>
-                        <span className="font-bold text-white">{l.entry_date}</span> • {l.entry_type.toUpperCase()} ({l.payment_method})
-                        <span className="ml-2 px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-mono text-amber-300">{cur}</span>
+                    <div key={l.id} className="rounded-xl bg-black/40 border border-white/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="date"
+                            value={l.entry_date || ''}
+                            onChange={async (e) => {
+                              const newDt = e.target.value;
+                              if (!newDt) return;
+                              const { error } = await supabase.from('finance_ledger').update({ entry_date: newDt }).eq('id', l.id);
+                              if (error) { setStatusMsg(`Tarih güncelleme hatası: ${error.message}`); return; }
+                              await recordStaffAction('KASA_TARIH_GUNCELLE', l.id, `Yeni tarih: ${newDt}`);
+                              setStatusMsg(`Kasa kaydı tarihi ${fmtDateTR(newDt)} olarak güncellendi.`);
+                              loadAll();
+                            }}
+                            className="rounded bg-black/60 border border-white/15 px-1.5 py-0.5 text-[11px] font-bold text-amber-200"
+                            title="Ödeme / Kasa Tarihini Düzenle"
+                          />
+                          <span>• {l.entry_type.toUpperCase()} ({l.payment_method})</span>
+                          <span className="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-mono text-amber-300">{cur}</span>
+                        </div>
                         <div className="text-gray-400">{l.description}</div>
                       </div>
                       <span className={`font-bold text-sm ${l.entry_type === 'gelir' ? 'text-emerald-300' : 'text-rose-300'}`}>
@@ -3908,9 +3950,21 @@ export default function YonetimApp() {
                 <button type="submit" className="w-full py-2 rounded-xl bg-emerald-500 text-black font-bold">+ Çalışanı Kaydet</button>
                 <div className="space-y-1.5 pt-2">
                   {staffList.map((st) => (
-                    <div key={st.id} className="rounded-lg bg-black/40 p-2 flex justify-between items-center">
-                      <span><strong className="text-amber-300">{st.staff_code}</strong> • {st.full_name} ({st.role})</span>
-                      <span className="font-mono text-gray-400">PIN: {st.pin_code}</span>
+                    <div key={st.id} className="rounded-lg bg-black/40 border border-white/5 p-2 flex flex-wrap justify-between items-center gap-2">
+                      <span><strong className="text-amber-300">{st.staff_code}</strong> • {st.full_name} <span className="text-gray-400">({st.role})</span></span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-emerald-300">PIN: {st.pin_code}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(`${st.full_name} | ID: ${st.staff_code} | PIN: ${st.pin_code}`);
+                            setStatusMsg(`${st.full_name} giriş bilgileri kopyalandı.`);
+                          }}
+                          className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] text-white"
+                        >
+                          📋 Kopyala
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>

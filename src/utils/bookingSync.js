@@ -172,5 +172,26 @@ export function createWebReservation({ suiteId, roomNum, suiteName, checkIn, nig
 
   const updated = [newBooking, ...bookings];
   saveSyncedBookings(updated);
+
+  if (typeof window !== 'undefined') {
+    fetch(`${SUPABASE_URL}/rest/v1/rpc/create_public_web_reservation`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        p_room_number: Number(assignedRoom),
+        p_check_in: checkIn,
+        p_check_out: avail.checkOut,
+        p_guest_name: newBooking.guest,
+        p_guest_phone: newBooking.phone,
+        p_guest_count: Number(guests || 2),
+        p_total_amount: newBooking.rate,
+        p_notes: newBooking.note,
+      }),
+    }).catch(() => {});
+  }
+
   return { booking: newBooking, updatedBookings: updated };
 }
