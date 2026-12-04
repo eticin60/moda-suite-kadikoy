@@ -7190,7 +7190,7 @@ export default function YonetimApp() {
               </div>
 
               {/* Akıllı KPI Sekme Geçiş Barı */}
-              <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+              <div className="flex flex-wrap gap-1.5 pb-1">
                 {[
                   { id: 'rooms', label: `🏨 Odalar (${rooms.length})` },
                   { id: 'occupied', label: `🟢 Dolu (${occupiedToday})` },
@@ -7460,12 +7460,12 @@ export default function YonetimApp() {
                     </div>
                   </div>
                   {expediaDeferredThisMonth.length > 0 && (
-                    <div className="rounded-2xl bg-sky-500/10 border border-sky-400/35 p-3 space-y-1.5 text-[11px]">
-                      <div className="font-bold text-sky-300 flex flex-wrap items-center justify-between gap-2">
-                        <span>⏳ Expedia (+38 Gün Vade — Bu Ay Ciroya Eklenmedi, Ödeme Ayında Yansıyacak)</span>
-                        <span>{expediaDeferredThisMonth.length} Kayıt</span>
-                      </div>
-                      <div className="space-y-1">
+                    <details className="rounded-2xl bg-sky-500/10 border border-sky-400/35 p-3 text-[11px]">
+                      <summary className="cursor-pointer font-bold text-sky-300 flex flex-wrap items-center justify-between gap-2 list-none">
+                        <span>⏳ Expedia (+38 Gün Vade — Ödeme Ayında Yansıyacak) ▾</span>
+                        <span className="px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200">{expediaDeferredThisMonth.length} Kayıt (Detay için tıkla)</span>
+                      </summary>
+                      <div className="space-y-1 mt-2.5 pt-2 border-t border-sky-400/20">
                         {expediaDeferredThisMonth.map((er) => {
                           const pDt = getExpediaPayoutDate(er);
                           const eGuest = (er.reservation_guests || []).map((g) => g.full_name).filter(Boolean).join(' & ') || er.raw_excel_text || er.reservation_code;
@@ -7481,7 +7481,7 @@ export default function YonetimApp() {
                           );
                         })}
                       </div>
-                    </div>
+                    </details>
                   )}
                   {(() => {
                     const effPaid = (r) => {
@@ -8337,6 +8337,9 @@ export default function YonetimApp() {
                   className="w-full rounded-xl bg-[#101c36] border border-emerald-400/35 px-2.5 py-1.5 text-white font-semibold"
                 >
                   <option value="">— Personel ID Seçin —</option>
+                  {staffList.length === 0 && (
+                    <option value="ADMIN">ADMIN • Patron / Yönetim (013_staff_chat.sql sonrası tüm liste açılır)</option>
+                  )}
                   {staffList.filter((s) => s.active !== false).map((s) => (
                     <option key={s.id || s.staff_code} value={s.staff_code}>
                       {s.staff_code} • {s.full_name} ({s.role})
@@ -8351,22 +8354,49 @@ export default function YonetimApp() {
               {chatMessages.length === 0 ? (
                 <div className="text-center text-gray-400 py-8">Henüz mesaj yok — ilk mesajı gönderin!</div>
               ) : chatMessages.filter((m) => {
-                if (chatMode === 'direct' && chatTargetStaff) {
-                  const myC = (staffSession?.staff_code || 'ADMIN').toUpperCase();
-                  return (m.sender_code?.toUpperCase() === chatTargetStaff.toUpperCase() && m.target_staff_code?.toUpperCase() === myC)
-                    || (m.sender_code?.toUpperCase() === myC && m.target_staff_code?.toUpperCase() === chatTargetStaff.toUpperCase());
+                const myC = (staffSession?.staff_code || 'ADMIN').toUpperCase();
+                if (chatMode === 'direct') {
+                  if (m.target_type !== 'direct') return false;
+                  if (chatTargetStaff) {
+                    const tC = chatTargetStaff.toUpperCase();
+                    return (m.sender_code?.toUpperCase() === tC && m.target_staff_code?.toUpperCase() === myC)
+                      || (m.sender_code?.toUpperCase() === myC && m.target_staff_code?.toUpperCase() === tC);
+                  }
+                  return m.sender_code?.toUpperCase() === myC || m.target_staff_code?.toUpperCase() === myC;
                 }
-                if (chatMode === 'department' && chatTargetDept !== 'all') {
-                  return m.target_dept === chatTargetDept || m.target_dept === 'all' || m.sender_role === chatTargetDept;
-                }
-                return true;
+                if (m.target_type !== 'department') return false;
+                if (chatTargetDept === 'all') return m.target_dept === 'all';
+                return m.target_dept === chatTargetDept;
               }).map((m) => {
                 const isMine = (m.sender_code || '').toUpperCase() === (staffSession?.staff_code || 'ADMIN').toUpperCase();
                 return (
                   <div key={m.id} className={`rounded-2xl p-2.5 border ${isMine ? 'bg-emerald-500/15 border-emerald-400/30 ml-6' : 'bg-white/[0.07] border-white/10 mr-6'}`}>
                     <div className="flex items-center justify-between gap-2 text-[10px]">
                       <span className="font-bold text-amber-300">{m.sender_name} ({m.sender_code})</span>
-                      <span className="text-gray-400">{new Date(m.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-gray-400">{new Date(m.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span>
+                        {isPatron && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (session) {
+                                await supabase.from('staff_messages').delete().eq('id', m.id);
+                              } else if (staffSession) {
+                                await supabase.rpc('delete_staff_message', {
+                                  p_staff_code: staffSession.staff_code,
+                                  p_pin_code: staffSession.pin_code,
+                                  p_message_id: m.id,
+                                });
+                              }
+                              setChatMessages((prev) => prev.filter((x) => x.id !== m.id));
+                            }}
+                            className="px-1.5 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/40 text-rose-200 font-bold"
+                            title="Mesajı Sil (Admin/Patron)"
+                          >
+                            🗑️
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <div className="text-[10px] text-sky-300 font-semibold mt-0.5">
                       {m.target_type === 'direct' ? `👤 Kişiye: ${m.target_staff_code}` : `🏢 Departman: ${m.target_dept === 'all' ? 'Tüm Ekip' : m.target_dept}`}
