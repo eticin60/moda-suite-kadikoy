@@ -499,18 +499,30 @@ export default function YonetimApp() {
       const isForeign = r.currency === 'EUR' || r.currency === 'USD';
       return { ...r, remaining_balance: isForeign ? Math.max(0, tot - paid) : Math.max(0, (tot + ext) - paid) };
     });
-    if (r1.data) setRooms(r1.data);
-    if (r2.data) setReservations(normalizeResBalances(r2.data));
-    if (r3.data) setGuests(r3.data);
-    if (r4.data) setOrders(r4.data);
-    if (r5.data) setInventory(r5.data);
-    if (r6.data) setLedger(r6.data);
-    if (r7.data) setSocialQueue(r7.data);
-    if (r8.data) setCameras(r8.data);
-    if (r9.data) setIcalFeeds(r9.data);
-    if (r10.data) setAutoLogs(r10.data);
-    if (r11?.data) setDigitalAccounts(r11.data);
+    const hasSession = Boolean(session);
     const activePin = staffPinRef.current || staffPin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('ms_staff_pin') || '' : '');
+    const processHkLogs = (logsList, roomsList) => {
+      if (!Array.isArray(logsList)) return;
+      setHkLogs(logsList);
+      const newest = logsList[0];
+      if (!hkLogsInitRef.current) {
+        hkLogsInitRef.current = true;
+        if (newest?.id) lastAlertedHkLogIdRef.current = newest.id;
+      } else if (newest && newest.id !== lastAlertedHkLogIdRef.current && (newest.status === 'inspecting' || newest.status === 'dirty')) {
+        triggerHkAlert(newest, roomsList);
+      }
+    };
+    if (r1.data && (hasSession || r1.data.length > 0)) setRooms(r1.data);
+    if (r2.data && (hasSession || r2.data.length > 0)) setReservations(normalizeResBalances(r2.data));
+    if (r3.data && (hasSession || r3.data.length > 0)) setGuests(r3.data);
+    if (r4.data && (hasSession || r4.data.length > 0)) setOrders(r4.data);
+    if (r5.data && (hasSession || r5.data.length > 0)) setInventory(r5.data);
+    if (r6.data && (hasSession || r6.data.length > 0)) setLedger(r6.data);
+    if (r7.data && (hasSession || r7.data.length > 0)) setSocialQueue(r7.data);
+    if (r8.data && (hasSession || r8.data.length > 0)) setCameras(r8.data);
+    if (r9.data && (hasSession || r9.data.length > 0)) setIcalFeeds(r9.data);
+    if (r10.data && (hasSession || r10.data.length > 0)) setAutoLogs(r10.data);
+    if (r11?.data && (hasSession || r11.data.length > 0)) setDigitalAccounts(r11.data);
     if (r12?.data && r12.data.length > 0) {
       setStaffList(r12.data);
     } else if (staffSession?.staff_code && activePin) {
@@ -520,19 +532,12 @@ export default function YonetimApp() {
       });
       if (dirData) setStaffList(dirData);
     }
-    if (r13?.data) setStaffLogs(r13.data);
-    if (r14?.data) setMenuItems(r14.data);
-    if (r15?.data) {
-      setHkLogs(r15.data);
-      const newest = r15.data[0];
-      if (!hkLogsInitRef.current) {
-        hkLogsInitRef.current = true;
-        if (newest?.id) lastAlertedHkLogIdRef.current = newest.id;
-      } else if (newest && newest.id !== lastAlertedHkLogIdRef.current && (newest.status === 'inspecting' || newest.status === 'dirty')) {
-        triggerHkAlert(newest, r1?.data || rooms);
-      }
+    if (r13?.data && (hasSession || r13.data.length > 0)) setStaffLogs(r13.data);
+    if (r14?.data && (hasSession || r14.data.length > 0)) setMenuItems(r14.data);
+    if (r15?.data && (hasSession || r15.data.length > 0)) {
+      processHkLogs(r15.data, r1?.data?.length ? r1.data : rooms);
     }
-    if (r16?.data) setHistoryReservations(normalizeResBalances(r16.data));
+    if (r16?.data && (hasSession || r16.data.length > 0)) setHistoryReservations(normalizeResBalances(r16.data));
     if (!session && staffSession && activePin && (!r2.data || r2.data.length === 0)) {
       const { data: portalData, error: portalErr } = await supabase.rpc('portal_get_workspace_data', {
         p_staff_code: staffSession.staff_code,
@@ -541,6 +546,7 @@ export default function YonetimApp() {
       if (portalErr) {
         setStatusMsg(`Portal veri yükleme hatası: ${portalErr.message}`);
       } else if (portalData?.ok) {
+        const nextRooms = Array.isArray(portalData.rooms) && portalData.rooms.length > 0 ? portalData.rooms : rooms;
         if (Array.isArray(portalData.rooms) && portalData.rooms.length > 0) setRooms(portalData.rooms);
         if (Array.isArray(portalData.reservations)) {
           const normPortalRes = normalizeResBalances(portalData.reservations);
@@ -554,7 +560,7 @@ export default function YonetimApp() {
         if (Array.isArray(portalData.guests)) setGuests(portalData.guests);
         if (Array.isArray(portalData.orders)) setOrders(portalData.orders);
         if (Array.isArray(portalData.ledger)) setLedger(portalData.ledger);
-        if (Array.isArray(portalData.hk_logs)) setHkLogs(portalData.hk_logs);
+        if (Array.isArray(portalData.hk_logs)) processHkLogs(portalData.hk_logs, nextRooms);
         if (Array.isArray(portalData.menu_items)) setMenuItems(portalData.menu_items);
       }
     }
