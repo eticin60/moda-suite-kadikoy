@@ -4616,7 +4616,25 @@ export default function YonetimApp() {
                       <div className={`font-serif text-xl font-bold ${netTryTotal >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
                         ₺{Math.round(netTryTotal).toLocaleString('tr-TR')}
                       </div>
-                      <div className="text-[10px] text-gray-400">₺ + € (×{fxRates.EUR}) + $ (×{fxRates.USD})</div>
+                      {(() => {
+                        const isB = (l) => l.category === 'bahce' || /arka bahçe|bahçe|bahce|kafe|masa/i.test(l.description || '');
+                        const isE = (l) => l.category === 'oda_ekstra' || /ekstra|minibar|kahvaltı|geç çıkış|coworking/i.test(l.description || '');
+                        const otelNetTry = ledger.filter((l) => l.entry_type === 'gelir' && !isB(l) && !isE(l) && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
+                        const bahceNetTry = ledger.filter((l) => l.entry_type === 'gelir' && isB(l) && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
+                        const extraNetTry = ledger.filter((l) => l.entry_type === 'gelir' && isE(l) && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
+                        const eurNetTry = Math.round((sums.EUR.in - sums.EUR.out) * fxRates.EUR);
+                        const usdNetTry = Math.round((sums.USD.in - sums.USD.out) * fxRates.USD);
+                        return (
+                          <div className="text-[10px] text-gray-300 space-y-0.5 pt-1 border-t border-white/10">
+                            {otelNetTry > 0 && <div className="flex justify-between"><span>🏨 Otel TL:</span><span className="text-white font-semibold">+₺{Math.round(otelNetTry).toLocaleString('tr-TR')}</span></div>}
+                            {bahceNetTry > 0 && <div className="flex justify-between"><span>🌿 Bahçe TL:</span><span className="text-emerald-300 font-semibold">+₺{Math.round(bahceNetTry).toLocaleString('tr-TR')}</span></div>}
+                            {extraNetTry > 0 && <div className="flex justify-between"><span>➕ Ekstra TL:</span><span className="text-amber-300 font-semibold">+₺{Math.round(extraNetTry).toLocaleString('tr-TR')}</span></div>}
+                            {(sums.EUR.in - sums.EUR.out) !== 0 && <div className="flex justify-between"><span>🇪🇺 Euro (€{sums.EUR.in - sums.EUR.out}×{fxRates.EUR}):</span><span className="text-amber-200 font-semibold">+₺{eurNetTry.toLocaleString('tr-TR')}</span></div>}
+                            {(sums.USD.in - sums.USD.out) !== 0 && <div className="flex justify-between"><span>🇺🇸 Dolar (${sums.USD.in - sums.USD.out}×{fxRates.USD}):</span><span className="text-sky-200 font-semibold">+₺{usdNetTry.toLocaleString('tr-TR')}</span></div>}
+                            {sums.TRY.out > 0 && <div className="flex justify-between"><span>➖ Gider TL:</span><span className="text-rose-300 font-semibold">-₺{Math.round(sums.TRY.out).toLocaleString('tr-TR')}</span></div>}
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
                 );
@@ -4735,19 +4753,56 @@ export default function YonetimApp() {
                   + orders.filter((o) => o.status !== 'cancelled').reduce((s, o) => s + Number(o.total_amount || 0), 0);
                 const extraTry = ledger.filter((l) => l.entry_type === 'gelir' && isExtraRow(l) && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0)
                   + reservations.filter((r) => r.status !== 'cancelled').reduce((s, r) => s + Number(r.folio_extras_total || 0), 0);
+                const cashRows = ledger.filter((l) => l.entry_type === 'gelir' && String(l.payment_method || '').toLowerCase().includes('nakit'));
+                const posRows = ledger.filter((l) => l.entry_type === 'gelir' && /(pos|kart)/i.test(l.payment_method || ''));
+                const ibanRows = ledger.filter((l) => l.entry_type === 'gelir' && /(iban|havale)/i.test(l.payment_method || ''));
+                const expRows = ledger.filter((l) => l.entry_type !== 'gelir');
+                const sumCur = (rows) => {
+                  const t = rows.filter((l) => parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
+                  const e = rows.filter((l) => parseLedgerCurrency(l) === 'EUR').reduce((s, l) => s + Number(l.amount || 0), 0);
+                  const u = rows.filter((l) => parseLedgerCurrency(l) === 'USD').reduce((s, l) => s + Number(l.amount || 0), 0);
+                  const parts = [];
+                  if (t > 0 || (e === 0 && u === 0)) parts.push(`₺${Math.round(t).toLocaleString('tr-TR')}`);
+                  if (e > 0) parts.push(`€${e.toLocaleString('tr-TR')}`);
+                  if (u > 0) parts.push(`$${u.toLocaleString('tr-TR')}`);
+                  return parts.join(' + ');
+                };
                 return (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-                    <div className="rounded-2xl bg-sky-500/10 border border-sky-400/30 p-3">
-                      <div className="text-[11px] text-sky-200 font-semibold">🏨 Otel Konaklama Tahsilatı (TL)</div>
-                      <div className="font-serif text-lg font-bold text-white mt-0.5">₺{Math.round(otelTry).toLocaleString('tr-TR')}</div>
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                      <div className="rounded-2xl bg-sky-500/10 border border-sky-400/30 p-3">
+                        <div className="text-[11px] text-sky-200 font-semibold">🏨 Otel Konaklama Tahsilatı (TL)</div>
+                        <div className="font-serif text-lg font-bold text-white mt-0.5">₺{Math.round(otelTry).toLocaleString('tr-TR')}</div>
+                      </div>
+                      <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-3">
+                        <div className="text-[11px] text-emerald-200 font-semibold">🌿 Arka Bahçe Tahsilat &amp; Sipariş</div>
+                        <div className="font-serif text-lg font-bold text-emerald-300 mt-0.5">₺{Math.round(bahceTry).toLocaleString('tr-TR')}</div>
+                      </div>
+                      <div className="rounded-2xl bg-amber-400/10 border border-amber-400/30 p-3">
+                        <div className="text-[11px] text-amber-200 font-semibold">➕ Odaya Eklenen Ekstra (Toplam)</div>
+                        <div className="font-serif text-lg font-bold text-amber-300 mt-0.5">₺{Math.round(extraTry).toLocaleString('tr-TR')}</div>
+                      </div>
                     </div>
-                    <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-3">
-                      <div className="text-[11px] text-emerald-200 font-semibold">🌿 Arka Bahçe Tahsilat &amp; Sipariş</div>
-                      <div className="font-serif text-lg font-bold text-emerald-300 mt-0.5">₺{Math.round(bahceTry).toLocaleString('tr-TR')}</div>
-                    </div>
-                    <div className="rounded-2xl bg-amber-400/10 border border-amber-400/30 p-3">
-                      <div className="text-[11px] text-amber-200 font-semibold">➕ Odaya Eklenen Ekstra (Toplam)</div>
-                      <div className="font-serif text-lg font-bold text-amber-300 mt-0.5">₺{Math.round(extraTry).toLocaleString('tr-TR')}</div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                      {[
+                        { id: 'cash', label: '💵 Nakit Kasa', val: sumCur(cashRows), cnt: cashRows.length, cls: 'border-emerald-400/25 text-emerald-200' },
+                        { id: 'pos', label: '💳 POS / Kart', val: sumCur(posRows), cnt: posRows.length, cls: 'border-sky-400/25 text-sky-200' },
+                        { id: 'iban', label: '🏦 Havale / IBAN', val: sumCur(ibanRows), cnt: ibanRows.length, cls: 'border-amber-400/25 text-amber-200' },
+                        { id: 'expense', label: '➖ Gider & Avans', val: sumCur(expRows), cnt: expRows.length, cls: 'border-rose-400/25 text-rose-200' },
+                      ].map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setLedgerTypeFilter(m.id)}
+                          className={`text-left rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border ${m.cls} p-2.5 transition`}
+                        >
+                          <div className="text-[11px] text-gray-300 flex justify-between">
+                            <span>{m.label}</span>
+                            <span className="text-[10px] text-gray-400">{m.cnt} işlem</span>
+                          </div>
+                          <div className="font-bold text-sm mt-0.5">{m.val}</div>
+                        </button>
+                      ))}
                     </div>
                   </div>
                 );
