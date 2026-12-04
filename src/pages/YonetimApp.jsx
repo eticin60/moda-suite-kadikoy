@@ -101,8 +101,8 @@ export default function YonetimApp() {
     } catch {}
     return 'patron';
   });
-  const effectiveRole = expectedStaffRole || (session ? roleView : (staffSession?.role || 'reception'));
-  const isPatron = effectiveRole === 'patron' || effectiveRole === 'developer';
+  const effectiveRole = expectedStaffRole || (staffSession?.role ? staffSession.role : (session ? roleView : 'reception'));
+  const isPatron = !expectedStaffRole && (effectiveRole === 'patron' || effectiveRole === 'developer');
   const [mobileGanttDay, setMobileGanttDay] = useState(() => new Date().toISOString().slice(0, 10));
   const [activeTab, setActiveTab] = useState(
     expectedStaffRole === 'kitchen' ? 'kds' : expectedStaffRole === 'housekeeping' ? 'hk' : 'pms'
@@ -347,15 +347,40 @@ export default function YonetimApp() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
+      if (expectedStaffRole || sessionStorage.getItem('ms_staff_session')) {
+        setSession(null);
+        return;
+      }
       setSession(data.session);
-      if (data.session && !expectedStaffRole) setRoleView('patron');
+      if (data.session) setRoleView('patron');
     });
     const { data: listener } = supabase.auth.onAuthStateChange((_ev, s) => {
+      if (expectedStaffRole || sessionStorage.getItem('ms_staff_session')) {
+        setSession(null);
+        return;
+      }
       setSession(s);
-      if (s && !expectedStaffRole) setRoleView('patron');
+      if (s) setRoleView('patron');
     });
     return () => listener.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (isPatron) return;
+    const roleTabs = {
+      reception: ['rezervasyon', 'pms', 'kbs', 'history'],
+      kitchen: ['kds'],
+      housekeeping: ['hk'],
+      technical: ['rezervasyon', 'pms', 'kbs', 'history', 'kds', 'hk', 'cameras'],
+    };
+    const allowed = roleTabs[effectiveRole] || ['pms'];
+    if (!allowed.includes(activeTab)) {
+      setActiveTab(allowed[0]);
+    }
+    if (activeKpiModal === 'daily' || activeKpiModal === 'monthly') {
+      setActiveKpiModal(null);
+    }
+  }, [isPatron, effectiveRole, activeTab, activeKpiModal]);
 
   const loadAll = async () => {
     if (isFetchingRef.current) {
@@ -618,6 +643,14 @@ export default function YonetimApp() {
     const { data, error } = await supabase.auth.signInWithPassword({ email: authEmail, password: authPass });
     if (error) { setAuthError(translateAuthError(error.message)); return; }
     if (data?.user) {
+      staffPinRef.current = '';
+      try {
+        sessionStorage.removeItem('ms_staff_pin');
+        sessionStorage.removeItem('ms_staff_session');
+      } catch {}
+      setStaffSession(null);
+      setStaffPin('');
+      setRoleView('patron');
       supabase.rpc('log_staff_action', {
         p_staff_id: null,
         p_staff_code: 'ADMIN',
@@ -1187,6 +1220,10 @@ export default function YonetimApp() {
                 p_expected_role: expectedStaffRole,
               });
               if (error) { setAuthError(translateAuthError(error.message)); return; }
+              if (session) {
+                await supabase.auth.signOut().catch(() => {});
+                setSession(null);
+              }
               staffPinRef.current = staffLoginForm.pin;
               try {
                 sessionStorage.setItem('ms_staff_pin', staffLoginForm.pin);
@@ -1272,6 +1309,10 @@ export default function YonetimApp() {
                   p_expected_role: null,
                 });
                 if (error) { setAuthError(translateAuthError(error.message)); return; }
+                if (session) {
+                  await supabase.auth.signOut().catch(() => {});
+                  setSession(null);
+                }
                 staffPinRef.current = staffLoginForm.pin;
                 try {
                   sessionStorage.setItem('ms_staff_pin', staffLoginForm.pin);
