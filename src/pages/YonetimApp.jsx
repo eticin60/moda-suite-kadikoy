@@ -101,7 +101,7 @@ export default function YonetimApp() {
     return 'patron';
   });
   const effectiveRole = expectedStaffRole || (session ? roleView : (staffSession?.role || 'reception'));
-  const isPatron = effectiveRole === 'patron';
+  const isPatron = effectiveRole === 'patron' || effectiveRole === 'developer';
   const [mobileGanttDay, setMobileGanttDay] = useState(() => new Date().toISOString().slice(0, 10));
   const [activeTab, setActiveTab] = useState(
     expectedStaffRole === 'kitchen' ? 'kds' : expectedStaffRole === 'housekeeping' ? 'hk' : 'pms'
@@ -993,10 +993,10 @@ export default function YonetimApp() {
               {session ? session.user.email : `${staffSession?.full_name} (${staffSession?.staff_code})`}
             </span>
             <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-semibold border border-amber-400/30">
-              {effectiveRole === 'patron' ? '👑 Patron Modu' : effectiveRole === 'technical' ? '🔧 Teknik Ekip' : effectiveRole === 'reception' ? '🏨 Resepsiyon' : effectiveRole === 'kitchen' ? '👨‍🍳 Mutfak KDS' : '🧹 Temizlikçi'}
+              {effectiveRole === 'developer' ? '💻 Yazılımcı (Tam Yetki)' : effectiveRole === 'patron' ? '👑 Patron Modu' : effectiveRole === 'technical' ? '🔧 Teknik Ekip' : effectiveRole === 'reception' ? '🏨 Resepsiyon' : effectiveRole === 'kitchen' ? '👨‍🍳 Mutfak KDS' : '🧹 Temizlikçi'}
             </span>
           </div>
-          {!expectedStaffRole && (session || staffSession?.role === 'patron') && (
+          {!expectedStaffRole && (session || staffSession?.role === 'patron' || staffSession?.role === 'developer') && (
             <div className="flex flex-wrap gap-1.5">
               {[
                 { id: 'patron', label: '👑 Patron', tab: 'pms' },
@@ -1097,7 +1097,7 @@ export default function YonetimApp() {
             { id: 'cameras', label: '📹 Kameralar', roles: ['patron', 'technical'] },
             { id: 'staff', label: '👥 Personel & Log', roles: ['patron'] },
           ]
-            .filter((t) => effectiveRole === 'patron' || t.roles.includes(effectiveRole))
+            .filter((t) => isPatron || t.roles.includes(effectiveRole))
             .map((t) => (
             <button
               key={t.id}
@@ -4255,7 +4255,7 @@ export default function YonetimApp() {
                   <input required placeholder="Çalışan ID (Örn: RS-01)" value={newStaff.staff_code} onChange={(e) => setNewStaff({ ...newStaff, staff_code: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
                   <input required placeholder="Ad Soyad" value={newStaff.full_name} onChange={(e) => setNewStaff({ ...newStaff, full_name: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
                   <select value={newStaff.role} onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value })} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
-                    <option value="reception">Resepsiyonist</option><option value="kitchen">Mutfak Çalışanı</option><option value="housekeeping">Hizmetli / Kat Görevlisi</option><option value="technical">Teknik Ekip</option><option value="patron">Yönetici</option>
+                    <option value="reception">Resepsiyonist</option><option value="kitchen">Mutfak Çalışanı</option><option value="housekeeping">Hizmetli / Kat Görevlisi</option><option value="technical">Teknik Ekip</option><option value="developer">Yazılımcı (Tam Yetki)</option><option value="patron">Yönetici</option>
                   </select>
                   <input required placeholder="4 Haneli PIN" value={newStaff.pin_code} onChange={(e) => setNewStaff({ ...newStaff, pin_code: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
                 </div>
