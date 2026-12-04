@@ -7459,20 +7459,24 @@ export default function YonetimApp() {
                       <div className="font-serif text-lg font-bold text-sky-300">${monthlyRevenueUsd.toFixed(2)}</div>
                     </div>
                   </div>
-                  {expediaDeferredThisMonth.length > 0 && (
+                  {(expediaDeferredThisMonth.length > 0 || monthRes.some((r) => ['expedia', 'hotels_com'].includes(String(r.channel || '').toLowerCase()))) && (() => {
+                    const monthExpHotel = monthRes.filter((r) => ['expedia', 'hotels_com'].includes(String(r.channel || '').toLowerCase()));
+                    const totalExpCount = expediaDeferredThisMonth.length + monthExpHotel.length;
+                    return (
                     <details className="rounded-2xl bg-sky-500/10 border border-sky-400/35 p-3 text-[11px]">
                       <summary className="cursor-pointer font-bold text-sky-300 flex flex-wrap items-center justify-between gap-2 list-none">
-                        <span>⏳ Expedia (+38 Gün Vade — Ödeme Ayında Yansıyacak) ▾</span>
-                        <span className="px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200">{expediaDeferredThisMonth.length} Kayıt (Detay için tıkla)</span>
+                        <span>✈️ Tüm Expedia Kayıtları (+38g Vade: {expediaDeferredThisMonth.length} • Otelde Tahsil: {monthExpHotel.length}) ▾</span>
+                        <span className="px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200">{totalExpCount} Kayıt (Detay için tıkla)</span>
                       </summary>
-                      <div className="space-y-1 mt-2.5 pt-2 border-t border-sky-400/20">
+                      <div className="space-y-1.5 mt-2.5 pt-2 border-t border-sky-400/20">
                         {expediaDeferredThisMonth.map((er) => {
                           const pDt = getExpediaPayoutDate(er);
                           const eGuest = (er.reservation_guests || []).map((g) => g.full_name).filter(Boolean).join(' & ') || er.raw_excel_text || er.reservation_code;
                           return (
                             <div key={`exp-def-${er.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/[0.05] px-2.5 py-1.5">
                               <span className="text-gray-200">
-                                <strong>Oda {er.rooms?.room_number || er.room_id}</strong> • {eGuest} (Giriş: {fmtDateTR(er.check_in)})
+                                <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200 text-[10px] font-bold mr-1.5">+38g Vade</span>
+                                <strong>Oda {er.rooms?.room_number || er.room_id}</strong> • {eGuest} ({fmtDateTR(er.check_in)} → {fmtDateTR(er.check_out)})
                               </span>
                               <span className="text-sky-200 font-bold">
                                 📅 Ödeme: {fmtDateTR(pDt)} ({pDt.slice(0, 7)}) • {currencySymbol(er.currency)}{Number(er.guest_paid_total || 0).toLocaleString('tr-TR')}
@@ -7480,9 +7484,25 @@ export default function YonetimApp() {
                             </div>
                           );
                         })}
+                        {monthExpHotel.map((er) => {
+                          const eGuest = (er.reservation_guests || []).map((g) => g.full_name).filter(Boolean).join(' & ') || er.raw_excel_text || er.reservation_code;
+                          const remAmt = Number(er.remaining_balance || 0);
+                          return (
+                            <div key={`exp-hot-${er.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/[0.05] px-2.5 py-1.5">
+                              <span className="text-gray-200">
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-200 text-[10px] font-bold mr-1.5">Otelde Tahsil</span>
+                                <strong>Oda {er.rooms?.room_number || er.room_id}</strong> • {eGuest} ({fmtDateTR(er.check_in)} → {fmtDateTR(er.check_out)})
+                              </span>
+                              <span className={remAmt > 0 ? 'text-rose-200 font-bold' : 'text-emerald-200 font-bold'}>
+                                {remAmt > 0 ? `⏳ Alınacak: ${currencySymbol(er.currency)}${remAmt.toLocaleString('tr-TR')}` : `✅ Alındı: ${currencySymbol(er.currency)}${Number(er.guest_paid_total || 0).toLocaleString('tr-TR')}`}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
                     </details>
-                  )}
+                    );
+                  })()}
                   {(() => {
                     const effPaid = (r) => {
                       const ch = String(r.channel || '').toLowerCase();
@@ -7551,7 +7571,7 @@ export default function YonetimApp() {
                       {[
                         { id: 'all', label: '📊 Tümü' },
                         { id: 'airbnb', label: '🏠 Airbnb' },
-                        { id: 'expedia', label: '✈️ Expedia' },
+                        { id: 'expedia', label: `✈️ Expedia (${new Set([...monthRes.filter((r) => ['expedia', 'hotels_com'].includes(String(r.channel || '').toLowerCase())).map((r) => r.id), ...expediaDeferredThisMonth.map((r) => r.id)]).size})` },
                         { id: 'cash', label: '💵 Otel / Nakit' },
                         { id: 'pos', label: '💳 POS / Kart' },
                         { id: 'iban', label: '🏦 Havale / IBAN' },
@@ -7587,7 +7607,10 @@ export default function YonetimApp() {
                             </tr>
                           );
                         })}
-                        {monthRes.filter((r) => {
+                        {(monthlyChannelFilter === 'expedia'
+                          ? [...monthRes, ...expediaDeferredThisMonth.filter((er) => !monthRes.some((mr) => mr.id === er.id))]
+                          : monthRes
+                        ).filter((r) => {
                           const ch = String(r.channel || '').toLowerCase();
                           const tot = Number(r.guest_paid_total || 0);
                           const isAbnb = ch === 'airbnb';
@@ -7630,7 +7653,11 @@ export default function YonetimApp() {
                               <td className="py-2 px-3 uppercase text-gray-300">{getChannelLabel(r.channel)}</td>
                               <td className="py-2 px-3 text-white font-medium min-w-[160px]">{gFull}</td>
                               <td className="py-2 px-3 whitespace-nowrap">
-                                {tot <= 0 ? (
+                                {isExpediaDeferred(r) ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/35 text-sky-200 font-bold text-[10px]">
+                                    ⏳ +38g Vade: {fmtDateTR(getExpediaPayoutDate(r))}
+                                  </span>
+                                ) : tot <= 0 ? (
                                   <span className="px-2 py-0.5 rounded-full bg-white/10 text-gray-300 text-[10px]">⚪ 0₺</span>
                                 ) : isAbnb && !abnbCollected ? (
                                   <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/35 text-amber-200 font-bold text-[10px]">
