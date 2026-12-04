@@ -1215,8 +1215,8 @@ export default function YonetimApp() {
     if (l.entry_type !== 'gelir') return false;
     const dt = String(l.entry_date || '');
     if (!dt.startsWith(activeMonthPrefix) || dt < '2026-12-01') return false;
-    const codeMatch = String(l.description || '').match(/\(([A-Z0-9-]+)\)/);
-    if (codeMatch && monthResCodes.has(codeMatch[1])) return false;
+    const codeMatch = String(l.description || '').match(/\b((?:MS|AIRBNB|EXP|BLK)-[A-Z0-9-]+)\b/i);
+    if (codeMatch && monthResCodes.has(codeMatch[1].toUpperCase())) return false;
     return true;
   });
   const monthlyRevenue =
