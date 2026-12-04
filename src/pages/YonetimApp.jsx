@@ -811,8 +811,11 @@ export default function YonetimApp() {
               <Lock className="w-4 h-4" /> Yönetim Paneline Gir
             </button>
           </form>
-          <div className="border-t border-white/10 pt-4 space-y-2.5">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">🔑 Personel ID &amp; 4 Haneli PIN ile Giriş</div>
+          <div className="border-t border-white/10 pt-5 space-y-3">
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-emerald-300">🔑 Personel ID &amp; 4 Haneli PIN ile Giriş</div>
+              <p className="text-[11px] text-gray-400 mt-0.5">Girdiğiniz ID'ye göre otomatik olarak kendi departman ekranınıza yönlendirilirsiniz.</p>
+            </div>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
@@ -830,13 +833,32 @@ export default function YonetimApp() {
                 } catch {}
                 setStaffPin(staffLoginForm.pin);
                 setStaffSession(data);
-                if (data?.role) setRoleView(data.role);
+                if (data?.role) {
+                  setRoleView(data.role);
+                  setActiveTab(data.role === 'kitchen' ? 'kds' : data.role === 'housekeeping' ? 'hk' : 'pms');
+                }
               }}
-              className="grid grid-cols-3 gap-2"
+              className="space-y-3"
             >
-              <input required placeholder="Personel ID" value={staffLoginForm.code} onChange={(e) => setStaffLoginForm({ ...staffLoginForm, code: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-xs text-white uppercase" />
-              <input type="password" required maxLength={4} placeholder="4 Hane PIN" value={staffLoginForm.pin} onChange={(e) => setStaffLoginForm({ ...staffLoginForm, pin: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-xs text-white" />
-              <button type="submit" className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs px-3 py-2">PIN Giriş</button>
+              <input
+                required
+                placeholder="Personel ID (Örn: ONUR01, BILAL01, TEST-RES)"
+                value={staffLoginForm.code}
+                onChange={(e) => setStaffLoginForm({ ...staffLoginForm, code: e.target.value })}
+                className="w-full rounded-xl bg-black/50 border border-emerald-400/25 px-3.5 py-2.5 text-sm text-white uppercase"
+              />
+              <input
+                type="password"
+                required
+                maxLength={4}
+                placeholder="4 Haneli Personel PIN"
+                value={staffLoginForm.pin}
+                onChange={(e) => setStaffLoginForm({ ...staffLoginForm, pin: e.target.value })}
+                className="w-full rounded-xl bg-black/50 border border-emerald-400/25 px-3.5 py-2.5 text-sm text-white"
+              />
+              <button type="submit" className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition">
+                <Lock className="w-4 h-4" /> Personel Girişi Yap &amp; Yönlendir
+              </button>
             </form>
           </div>
         </div>
@@ -2073,10 +2095,13 @@ export default function YonetimApp() {
                           } else if (checkoutHit) {
                             const m = getResMini(checkoutHit);
                             const outT = checkoutHit.check_out_time || '11:00';
+                            const alreadyOut = checkoutHit.status === 'checked_out';
                             const isDirtyToday = d === todayStr && rm.housekeeping_status !== 'clean';
-                            label = `🚪 ${m.who} Çıkış (${outT})`;
+                            label = alreadyOut ? `✅ ${m.who} Çıkış Yaptı` : `🚪 ${m.who} Çıkış (${outT})`;
                             subLine = isDirtyToday
                               ? (rm.housekeeping_status === 'dirty' ? '🧹 Temizlik Bekliyor' : '🔧 Bakımda')
+                              : alreadyOut
+                              ? '🟢 Oda Boş & Temiz'
                               : `🟢 ${outT} Sonrası BOŞ`;
                             tooltip = isDirtyToday
                               ? `Çıkış: ${m.who} (${fmtDateTR(checkoutHit.check_out)} ${outT}) — Oda şu an ${rm.housekeeping_status === 'dirty' ? 'TEMİZLİKTE' : 'BAKIMDA'}`
