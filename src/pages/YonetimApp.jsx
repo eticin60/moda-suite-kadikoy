@@ -560,19 +560,43 @@ export default function YonetimApp() {
     loadAll();
   };
 
+  const portalExec = async (action, payload) => {
+    const activePin = staffPinRef.current || staffPin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('ms_staff_pin') || '' : '');
+    if (session || !staffSession || !activePin) return null;
+    const { data, error } = await supabase.rpc('portal_perform_action', {
+      p_staff_code: staffSession.staff_code,
+      p_pin_code: activePin,
+      p_action: action,
+      p_payload: payload,
+    });
+    if (error) return { error };
+    if (data && data.ok === false) return { error: { message: data.error || 'Yetkisiz işlem' } };
+    return { data };
+  };
+
   const updateHkStatus = async (roomId, status) => {
-    const { error } = await supabase.from('rooms').update({ housekeeping_status: status, last_cleaned_at: status === 'clean' ? new Date().toISOString() : undefined }).eq('id', roomId);
-    if (error) { setStatusMsg(`Temizlik güncelleme hatası: ${error.message}`); return; }
-    await supabase.from('housekeeping_logs').insert({ room_id: roomId, status });
-    await recordStaffAction('HOUSEKEEPING', `Oda ${roomId}`, `Durum: ${status}`);
+    const pRes = await portalExec('hk_status', { room_id: roomId, status });
+    if (pRes) {
+      if (pRes.error) { setStatusMsg(`Temizlik güncelleme hatası: ${pRes.error.message}`); return; }
+    } else {
+      const { error } = await supabase.from('rooms').update({ housekeeping_status: status, last_cleaned_at: status === 'clean' ? new Date().toISOString() : undefined }).eq('id', roomId);
+      if (error) { setStatusMsg(`Temizlik güncelleme hatası: ${error.message}`); return; }
+      await supabase.from('housekeeping_logs').insert({ room_id: roomId, status });
+      await recordStaffAction('HOUSEKEEPING', `Oda ${roomId}`, `Durum: ${status}`);
+    }
     setStatusMsg(`Oda ${roomId} temizlik durumu güncellendi: ${status === 'clean' ? 'Temiz' : status === 'dirty' ? 'Kirli' : 'Bakım'}`);
     await loadAll();
   };
 
   const advanceOrder = async (orderId, nextStatus) => {
-    const { error } = await supabase.from('folio_orders').update({ status: nextStatus }).eq('id', orderId);
-    if (error) { setStatusMsg(`Sipariş güncelleme hatası: ${error.message}`); return; }
-    await recordStaffAction('MUTFAK_KDS', orderId, `Sipariş: ${nextStatus}`);
+    const pRes = await portalExec('order_status', { order_id: orderId, status: nextStatus });
+    if (pRes) {
+      if (pRes.error) { setStatusMsg(`Sipariş güncelleme hatası: ${pRes.error.message}`); return; }
+    } else {
+      const { error } = await supabase.from('folio_orders').update({ status: nextStatus }).eq('id', orderId);
+      if (error) { setStatusMsg(`Sipariş güncelleme hatası: ${error.message}`); return; }
+      await recordStaffAction('MUTFAK_KDS', orderId, `Sipariş: ${nextStatus}`);
+    }
     await loadAll();
   };
 
@@ -620,16 +644,27 @@ export default function YonetimApp() {
         patch.check_out = todayLocal;
       }
     }
-    const { error } = await supabase.from('reservations').update(patch).eq('id', resRow.id);
-    if (error) { setStatusMsg(`Durum güncelleme hatası: ${error.message}`); return; }
-    if (nextStatus === 'checked_out' && resRow.room_id) {
-      await supabase.from('rooms').update({
-        housekeeping_status: markClean ? 'clean' : 'dirty',
-        ...(markClean ? { last_cleaned_at: nowLocal.toISOString() } : {}),
-      }).eq('id', resRow.room_id);
+    const pRes = await portalExec('res_status', {
+      reservation_id: resRow.id,
+      status: nextStatus,
+      check_out: patch.check_out || null,
+      check_out_time: patch.check_out_time || null,
+      mark_clean: markClean,
+    });
+    if (pRes) {
+      if (pRes.error) { setStatusMsg(`Durum güncelleme hatası: ${pRes.error.message}`); return; }
+    } else {
+      const { error } = await supabase.from('reservations').update(patch).eq('id', resRow.id);
+      if (error) { setStatusMsg(`Durum güncelleme hatası: ${error.message}`); return; }
+      if (nextStatus === 'checked_out' && resRow.room_id) {
+        await supabase.from('rooms').update({
+          housekeeping_status: markClean ? 'clean' : 'dirty',
+          ...(markClean ? { last_cleaned_at: nowLocal.toISOString() } : {}),
+        }).eq('id', resRow.room_id);
+      }
+      // Çıkış sonrası tüm misafir verileri, portreler ve kimlik kayıtları otel portföyü için eksiksiz korunur.
+      await recordStaffAction('REZERVASYON_DURUM', resRow.reservation_code, `Yeni durum: ${nextStatus}${patch.check_out ? ` (Erken çıkış: ${patch.check_out})` : ''}`);
     }
-    // Çıkış sonrası tüm misafir verileri, portreler ve kimlik kayıtları otel portföyü için eksiksiz korunur.
-    await recordStaffAction('REZERVASYON_DURUM', resRow.reservation_code, `Yeni durum: ${nextStatus}${patch.check_out ? ` (Erken çıkış: ${patch.check_out})` : ''}`);
     setStatusMsg(`Oda ${roomNum} (${resRow.reservation_code}) durumu: ${nextStatus}`);
     await loadAll();
 
@@ -665,17 +700,22 @@ export default function YonetimApp() {
     const sym = currencySymbol(cur);
     const methodBase = resRow.payment_collector === 'hotel_pos' ? 'POS' : resRow.payment_collector === 'hotel_iban' ? 'Havale/IBAN' : resRow.payment_collector === 'airbnb_payout' ? 'Airbnb' : resRow.payment_collector === 'expedia_payout' ? 'Expedia' : 'Nakit';
     const newPaid = Number(resRow.paid_amount || 0) + due;
-    const { error } = await supabase.from('reservations').update({ paid_amount: newPaid, payment_status: 'paid' }).eq('id', resRow.id);
-    if (error) { setStatusMsg(`Tahsilat hatası: ${error.message}`); return; }
-    await supabase.from('finance_ledger').insert({
-      entry_date: new Date().toISOString().slice(0, 10),
-      entry_type: 'gelir',
-      category: 'konaklama',
-      payment_method: `${methodBase} [${cur}]`,
-      amount: due,
-      description: `Oda ${resRow.rooms?.room_number || resRow.room_id} Kalan Tahsilat (${resRow.reservation_code})`,
-    });
-    await recordStaffAction('TAHSILAT', resRow.reservation_code, `${sym}${due} tahsil edildi`);
+    const pRes = await portalExec('collect_balance', { reservation_id: resRow.id, amount: due });
+    if (pRes) {
+      if (pRes.error) { setStatusMsg(`Tahsilat hatası: ${pRes.error.message}`); return; }
+    } else {
+      const { error } = await supabase.from('reservations').update({ paid_amount: newPaid, payment_status: 'paid' }).eq('id', resRow.id);
+      if (error) { setStatusMsg(`Tahsilat hatası: ${error.message}`); return; }
+      await supabase.from('finance_ledger').insert({
+        entry_date: new Date().toISOString().slice(0, 10),
+        entry_type: 'gelir',
+        category: 'konaklama',
+        payment_method: `${methodBase} [${cur}]`,
+        amount: due,
+        description: `Oda ${resRow.rooms?.room_number || resRow.room_id} Kalan Tahsilat (${resRow.reservation_code})`,
+      });
+      await recordStaffAction('TAHSILAT', resRow.reservation_code, `${sym}${due} tahsil edildi`);
+    }
     setStatusMsg(`${sym}${due} tahsil edildi ve Kasa Defteri'ne (${cur}) işlendi.`);
     await loadAll();
   };
@@ -725,7 +765,9 @@ export default function YonetimApp() {
   };
 
   const markKbsReported = async (guestId, nextVal) => {
-    await supabase.from('reservation_guests').update({ kbs_reported: nextVal }).eq('id', guestId);
+    const pRes = await portalExec('kbs_reported', { guest_id: guestId, kbs_reported: nextVal });
+    if (pRes?.error) { setStatusMsg(`KBS güncelleme hatası: ${pRes.error.message}`); return; }
+    if (!pRes) await supabase.from('reservation_guests').update({ kbs_reported: nextVal }).eq('id', guestId);
     loadAll();
   };
 
