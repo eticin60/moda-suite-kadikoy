@@ -77,6 +77,7 @@ export default function YonetimApp() {
   const staffPinRef = useRef(staffPin);
   const [ganttFullscreen, setGanttFullscreen] = useState(false);
   const ganttScrollRef = useRef(null);
+  const hkChecklistRef = useRef(null);
   const [liveClock, setLiveClock] = useState(() => new Date());
   useEffect(() => {
     const t = setInterval(() => setLiveClock(new Date()), 1000);
@@ -4636,7 +4637,12 @@ export default function YonetimApp() {
                     <button
                       key={`hk-rm-${r.id}`}
                       type="button"
-                      onClick={() => setQcForm((prev) => ({ ...prev, room_id: r.id }))}
+                      onClick={() => {
+                        setQcForm((prev) => ({ ...prev, room_id: r.id }));
+                        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                          setTimeout(() => hkChecklistRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+                        }
+                      }}
                       className={`text-left rounded-2xl p-3 border transition-all space-y-1.5 ${
                         isSel
                           ? 'bg-amber-500/15 border-amber-400 shadow-lg shadow-amber-500/10 ring-1 ring-amber-400/50'
@@ -4696,7 +4702,7 @@ export default function YonetimApp() {
 
               {/* SAĞ KOLON: SEÇİLİ ODA KALİTE KONTROL LİSTESİ & PMS DURUMU */}
               {selRoom && (
-                <div className="lg:col-span-7 rounded-3xl bg-[#182a50]/90 border border-white/15 p-4 sm:p-6 space-y-4 shadow-xl">
+                <div ref={hkChecklistRef} className="lg:col-span-7 rounded-3xl bg-[#182a50]/90 border border-white/15 p-4 sm:p-6 space-y-4 shadow-xl scroll-mt-4">
                   <div className="flex flex-wrap items-start justify-between gap-2 border-b border-white/10 pb-3">
                     <div className="flex items-center gap-3 min-w-0">
                       {renderRoomThumb(selRoom.room_number || selRoom.id, 'w-11 h-11')}
@@ -4848,25 +4854,43 @@ export default function YonetimApp() {
               <h2 className="font-serif text-base font-bold text-white">
                 {isEn ? '📋 Live Cleaning & Quality Log History' : '📋 Canlı Temizlik & Kalite Bildirim Geçmişi'}
               </h2>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[260px] overflow-y-auto text-xs">
-                {hkLogs.slice(0, 12).map((hl) => {
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[280px] overflow-y-auto text-xs">
+                {(() => {
+                  const dedupedLogs = [];
+                  for (const hl of hkLogs) {
+                    const prev = dedupedLogs[dedupedLogs.length - 1];
+                    if (prev && prev.room_id === hl.room_id && prev.status === hl.status && (prev.note || '') === (hl.note || '')) continue;
+                    dedupedLogs.push(hl);
+                    if (dedupedLogs.length >= 12) break;
+                  }
+                  return dedupedLogs.map((hl) => {
                   const hlRoom = rooms.find((rm) => rm.id === hl.room_id);
                   const hlActive = hlRoom ? reservations.find((r) => r.room_id === hlRoom.id && isResActiveNow(r)) : null;
                   const hlInToday = hlRoom && !hlActive ? reservations.find((r) => r.room_id === hlRoom.id && r.status === 'confirmed' && r.check_in === todayStr) : null;
+                  const stLabel = hl.status === 'clean'
+                    ? (isEn ? '✅ Cleaned' : '✅ Temizlendi')
+                    : hl.status === 'dirty'
+                    ? (isEn ? '🧹 Needs Cleaning' : '🧹 Temizlik İstendi')
+                    : (isEn ? '🔧 Maintenance' : '🔧 Bakım');
                   return (
                   <div key={hl.id} className="rounded-xl bg-white/[0.06] border border-white/10 p-2.5 space-y-1">
                     <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-bold text-amber-300">
-                          {isEn ? `Room ${hlRoom?.room_number || hl.room_id}` : `Oda ${hlRoom?.room_number || hl.room_id}`} • {hl.status?.toUpperCase()}
+                          {isEn ? `Room ${hlRoom?.room_number || hl.room_id}` : `Oda ${hlRoom?.room_number || hl.room_id}`}
                         </span>
                         <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
-                          hlActive ? 'bg-rose-500/25 text-rose-200' : hlInToday ? 'bg-sky-500/25 text-sky-200' : 'bg-emerald-500/20 text-emerald-200'
+                          hl.status === 'clean' ? 'bg-emerald-500/20 text-emerald-200' : hl.status === 'dirty' ? 'bg-purple-500/25 text-purple-200' : 'bg-amber-500/20 text-amber-200'
+                        }`}>
+                          {stLabel}
+                        </span>
+                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                          hlActive ? 'bg-rose-500/25 text-rose-200' : hlInToday ? 'bg-sky-500/25 text-sky-200' : 'bg-white/10 text-gray-200'
                         }`}>
                           {hlActive
-                            ? (isEn ? '🔴 Occupied' : '🔴 Dolu')
+                            ? (isEn ? '🔴 Guest Inside' : '🔴 Dolu (Misafir İçeride)')
                             : hlInToday
-                            ? (isEn ? '🛎️ Arrival' : '🛎️ Giriş')
+                            ? (isEn ? '🛎️ Arrival Today' : '🛎️ Bugün Giriş')
                             : (isEn ? '🟢 Vacant' : '🟢 Boş')}
                         </span>
                       </div>
@@ -4876,7 +4900,8 @@ export default function YonetimApp() {
                     {hl.staff_name && <div className="text-[10px] text-gray-400">👤 {hl.staff_name}</div>}
                   </div>
                   );
-                })}
+                });
+                })()}
               </div>
             </div>
           </div>
