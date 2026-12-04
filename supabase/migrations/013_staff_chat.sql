@@ -102,6 +102,43 @@ GRANT EXECUTE ON FUNCTION public.send_staff_message(TEXT, TEXT, TEXT, TEXT, TEXT
 REVOKE ALL ON FUNCTION public.list_staff_messages(TEXT, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.list_staff_messages(TEXT, TEXT) TO anon, authenticated;
 
+-- Personel oturumunda (anon + PIN) ekip sohbeti kisi listesi icin guvenli RPC (PIN donmez)
+CREATE OR REPLACE FUNCTION public.list_staff_directory(
+  p_staff_code TEXT,
+  p_pin_code TEXT
+)
+RETURNS TABLE (
+  id UUID,
+  staff_code TEXT,
+  full_name TEXT,
+  role TEXT,
+  active BOOLEAN
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.staff_members sm
+    WHERE UPPER(sm.staff_code) = UPPER(TRIM(p_staff_code))
+      AND sm.pin_code = TRIM(p_pin_code)
+      AND sm.active = TRUE
+  ) THEN
+    RETURN;
+  END IF;
+
+  RETURN QUERY
+  SELECT sm.id, sm.staff_code, sm.full_name, sm.role, sm.active
+  FROM public.staff_members sm
+  WHERE sm.active = TRUE
+  ORDER BY sm.staff_code;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.list_staff_directory(TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.list_staff_directory(TEXT, TEXT) TO anon, authenticated;
+
 -- Realtime yayinina ekle (varsa hata vermez)
 DO $$
 BEGIN

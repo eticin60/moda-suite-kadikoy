@@ -384,7 +384,15 @@ export default function YonetimApp() {
     if (r9.data) setIcalFeeds(r9.data);
     if (r10.data) setAutoLogs(r10.data);
     if (r11?.data) setDigitalAccounts(r11.data);
-    if (r12?.data) setStaffList(r12.data);
+    if (r12?.data && r12.data.length > 0) {
+      setStaffList(r12.data);
+    } else if (staffSession?.staff_code && staffSession?.pin_code) {
+      const { data: dirData } = await supabase.rpc('list_staff_directory', {
+        p_staff_code: staffSession.staff_code,
+        p_pin_code: staffSession.pin_code,
+      });
+      if (dirData) setStaffList(dirData);
+    }
     if (r13?.data) setStaffLogs(r13.data);
     if (r14?.data) setMenuItems(r14.data);
     if (r15?.data) setHkLogs(r15.data);
