@@ -4286,6 +4286,16 @@ export default function YonetimApp() {
                                 📅 {fmtDateTR(matchedRes.check_in)} → {fmtDateTR(matchedRes.check_out)} • {getChannelLabel(matchedRes.channel)}
                               </span>
                             )}
+                            {matchedRes?.reservation_guests?.[0]?.phone && (
+                              <span className="px-2 py-0.5 rounded-md bg-white/[0.07] border border-white/15 text-gray-200">
+                                📞 {matchedRes.reservation_guests[0].phone}
+                              </span>
+                            )}
+                            {matchedRes && (
+                              <span className="px-2 py-0.5 rounded-md bg-white/[0.07] border border-white/15 text-gray-300">
+                                Toplam: {currencySymbol(matchedRes.currency)}{Number(matchedRes.guest_paid_total || 0).toLocaleString('tr-TR')} • Kalan: {currencySymbol(matchedRes.currency)}{Number(matchedRes.remaining_balance || 0).toLocaleString('tr-TR')}
+                              </span>
+                            )}
                           </div>
                         )}
                       </div>
