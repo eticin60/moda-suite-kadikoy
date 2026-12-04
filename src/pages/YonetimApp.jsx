@@ -474,6 +474,81 @@ export default function YonetimApp() {
     const ciDate = newRes.check_in || todayStr;
     const coDate = newRes.check_out && newRes.check_out > ciDate ? newRes.check_out : toLocalDateStr(new Date(new Date(`${ciDate}T12:00:00`).getTime() + 86400000));
     const code = `MS-${ciDate.replace(/-/g, '')}-R${targetRoomId}-${Math.floor(100 + Math.random() * 899)}`;
+    const structuredGuests = newResGuests.filter((g) => (g.first_name || g.last_name || '').trim());
+    const guestRowsPayload = structuredGuests.length > 0
+      ? structuredGuests.map((g, idx) => ({
+          is_primary_guest: idx === 0,
+          first_name: g.first_name.trim() || newRes.guest_name.split(' ')[0] || 'Misafir',
+          last_name: g.last_name.trim() || null,
+          full_name: `${g.first_name} ${g.last_name}`.trim(),
+          id_type: g.id_type || 'TC_KIMLIK',
+          id_number: g.id_number?.trim() || null,
+          nationality: g.nationality?.trim().toUpperCase() || 'TÜRKİYE',
+          birth_date: g.birth_date || null,
+          phone: g.phone?.trim() || newRes.phone || null,
+          gender: g.gender || 'belirtilmedi',
+          id_document_path: g.id_document_path || null,
+        }))
+      : (newRes.guest_name ? [
+          {
+            is_primary_guest: true,
+            first_name: newRes.guest_name.split(' ')[0],
+            last_name: newRes.guest_name.split(' ').slice(1).join(' ') || null,
+            full_name: newRes.guest_name,
+            phone: newRes.phone || null,
+          },
+          ...String(newRes.other_guests || '')
+            .split(',')
+            .map((n) => n.trim())
+            .filter(Boolean)
+            .map((fullName) => ({
+              is_primary_guest: false,
+              first_name: fullName.split(' ')[0],
+              last_name: fullName.split(' ').slice(1).join(' ') || null,
+              full_name: fullName,
+            })),
+        ] : []);
+
+    const mBase = newRes.payment_collector === 'hotel_pos' ? 'POS' : newRes.payment_collector === 'hotel_iban' ? 'Havale/IBAN' : newRes.payment_collector === 'airbnb_payout' ? 'Airbnb' : newRes.payment_collector === 'expedia_payout' ? 'Expedia' : 'Nakit';
+    const pRes = await portalExec('create_reservation', {
+      reservation_code: code,
+      room_id: targetRoomId,
+      check_in: ciDate,
+      check_out: coDate,
+      channel: newRes.channel || 'direct',
+      guest_count: totalPeople,
+      guest_paid_total: total,
+      currency: newRes.currency || 'TRY',
+      platform_commission: comm,
+      paid_amount: paid,
+      payment_collector: newRes.payment_collector || 'hotel_cash',
+      payment_method: `${mBase} [${newRes.currency || 'TRY'}]`,
+      payment_date: newRes.payment_date || todayStr,
+      payment_breakdown: {
+        adults: Number(newRes.adults || 1),
+        children: Number(newRes.children || 0),
+        infants: Number(newRes.infants || 0),
+        male: Number(newRes.male_count || 0),
+        female: Number(newRes.female_count || 0),
+        payment_date: paid > 0 ? (newRes.payment_date || todayStr) : null,
+      },
+      status: newRes.initial_status || 'confirmed',
+      notes: fullNotes,
+      guests: guestRowsPayload,
+    });
+
+    if (pRes) {
+      if (pRes.error) {
+        setStatusMsg(`Rezervasyon kaydedilemedi: ${pRes.error.message}`);
+        return;
+      }
+      setStatusMsg(`Rezervasyon kaydedildi: ${pRes.data?.reservation_code || code}`);
+      setShowNewBookingForm(false);
+      setNewResGuests([{ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', nationality: 'TÜRKİYE', birth_date: '', phone: '', gender: 'belirtilmedi', id_document_path: '' }]);
+      loadAll();
+      return;
+    }
+
     const { data, error } = await supabase
       .from('reservations')
       .insert({
@@ -508,48 +583,12 @@ export default function YonetimApp() {
       setStatusMsg(`Rezervasyon kaydedilemedi: ${error.message}`);
       return;
     }
-    const structuredGuests = newResGuests.filter((g) => (g.first_name || g.last_name || '').trim());
-    if (data && (structuredGuests.length > 0 || newRes.guest_name)) {
-      const guestRows = structuredGuests.length > 0
-        ? structuredGuests.map((g, idx) => ({
-            reservation_id: data.id,
-            is_primary_guest: idx === 0,
-            first_name: g.first_name.trim() || newRes.guest_name.split(' ')[0] || 'Misafir',
-            last_name: g.last_name.trim() || null,
-            full_name: `${g.first_name} ${g.last_name}`.trim(),
-            id_type: g.id_type || 'TC_KIMLIK',
-            id_number: g.id_number?.trim() || null,
-            nationality: g.nationality?.trim().toUpperCase() || 'TÜRKİYE',
-            birth_date: g.birth_date || null,
-            phone: g.phone?.trim() || newRes.phone || null,
-            gender: g.gender || 'belirtilmedi',
-            id_document_path: g.id_document_path || null,
-          }))
-        : [
-            {
-              reservation_id: data.id,
-              is_primary_guest: true,
-              first_name: newRes.guest_name.split(' ')[0],
-              last_name: newRes.guest_name.split(' ').slice(1).join(' ') || null,
-              full_name: newRes.guest_name,
-              phone: newRes.phone || null,
-            },
-            ...String(newRes.other_guests || '')
-              .split(',')
-              .map((n) => n.trim())
-              .filter(Boolean)
-              .map((fullName) => ({
-                reservation_id: data.id,
-                is_primary_guest: false,
-                first_name: fullName.split(' ')[0],
-                last_name: fullName.split(' ').slice(1).join(' ') || null,
-                full_name: fullName,
-              })),
-          ];
-      await supabase.from('reservation_guests').insert(guestRows);
+    if (data && guestRowsPayload.length > 0) {
+      await supabase.from('reservation_guests').insert(
+        guestRowsPayload.map((g) => ({ ...g, reservation_id: data.id }))
+      );
     }
     if (data && paid > 0) {
-      const mBase = newRes.payment_collector === 'hotel_pos' ? 'POS' : newRes.payment_collector === 'hotel_iban' ? 'Havale/IBAN' : newRes.payment_collector === 'airbnb_payout' ? 'Airbnb' : newRes.payment_collector === 'expedia_payout' ? 'Expedia' : 'Nakit';
       await supabase.from('finance_ledger').insert({
         entry_date: newRes.payment_date || new Date().toISOString().slice(0, 10),
         entry_type: 'gelir',
@@ -5074,21 +5113,31 @@ export default function YonetimApp() {
                         e.preventDefault();
                         const payAmt = Number(roomPayForm.amount || activeRes.remaining_balance || 0);
                         if (!payAmt || payAmt <= 0) return;
-                        const newPaid = Number(activeRes.paid_amount || 0) + payAmt;
-                        const isPaidFull = newPaid >= Number(activeRes.guest_paid_total || 0);
-                        await supabase.from('reservations').update({
-                          paid_amount: newPaid,
-                          payment_status: isPaidFull ? 'paid' : 'partial',
-                        }).eq('id', activeRes.id);
-                        await supabase.from('finance_ledger').insert({
-                          entry_date: todayStr,
-                          entry_type: 'gelir',
-                          category: 'konaklama',
-                          payment_method: `${roomPayForm.method} [${roomPayForm.currency}]`,
+                        const pRes = await portalExec('collect_payment', {
+                          reservation_id: activeRes.id,
                           amount: payAmt,
+                          payment_method: `${roomPayForm.method} [${roomPayForm.currency}]`,
                           description: `Oda ${rm?.room_number} Tahsilat (${activeRes.reservation_code}) ${roomPayForm.note ? `- ${roomPayForm.note}` : ''}`.trim(),
                         });
-                        await recordStaffAction('ODA_TAHSILAT', activeRes.reservation_code, `${currencySymbol(roomPayForm.currency)}${payAmt} (${roomPayForm.method})`);
+                        if (pRes) {
+                          if (pRes.error) { setStatusMsg(`Tahsilat hatası: ${pRes.error.message}`); return; }
+                        } else {
+                          const newPaid = Number(activeRes.paid_amount || 0) + payAmt;
+                          const isPaidFull = newPaid >= Number(activeRes.guest_paid_total || 0);
+                          await supabase.from('reservations').update({
+                            paid_amount: newPaid,
+                            payment_status: isPaidFull ? 'paid' : 'partial',
+                          }).eq('id', activeRes.id);
+                          await supabase.from('finance_ledger').insert({
+                            entry_date: todayStr,
+                            entry_type: 'gelir',
+                            category: 'konaklama',
+                            payment_method: `${roomPayForm.method} [${roomPayForm.currency}]`,
+                            amount: payAmt,
+                            description: `Oda ${rm?.room_number} Tahsilat (${activeRes.reservation_code}) ${roomPayForm.note ? `- ${roomPayForm.note}` : ''}`.trim(),
+                          });
+                          await recordStaffAction('ODA_TAHSILAT', activeRes.reservation_code, `${currencySymbol(roomPayForm.currency)}${payAmt} (${roomPayForm.method})`);
+                        }
                         setRoomPayForm({ amount: '', currency: activeRes.currency || 'TRY', method: 'Nakit', note: '' });
                         setStatusMsg(`Oda ${rm?.room_number} için ${currencySymbol(roomPayForm.currency)}${payAmt} tahsilat işlendi.`);
                         loadAll();
@@ -5151,12 +5200,21 @@ export default function YonetimApp() {
                           e.preventDefault();
                           const amt = Number(roomExtraForm.amount);
                           if (!amt || amt <= 0) return;
-                          const nextExtra = Number(activeRes.folio_extras_total || 0) + amt;
-                          await supabase.from('reservations').update({
-                            folio_extras_total: nextExtra,
-                            notes: `${activeRes.notes || ''} | +₺${amt} ${roomExtraForm.label || 'Ekstra'}`.trim(),
-                          }).eq('id', activeRes.id);
-                          await recordStaffAction('ODA_EKSTRA', activeRes.reservation_code, `+₺${amt} ${roomExtraForm.label}`);
+                          const pRes = await portalExec('add_extra', {
+                            reservation_id: activeRes.id,
+                            amount: amt,
+                            label: roomExtraForm.label || 'Ekstra',
+                          });
+                          if (pRes) {
+                            if (pRes.error) { setStatusMsg(`Ekstra hatası: ${pRes.error.message}`); return; }
+                          } else {
+                            const nextExtra = Number(activeRes.folio_extras_total || 0) + amt;
+                            await supabase.from('reservations').update({
+                              folio_extras_total: nextExtra,
+                              notes: `${activeRes.notes || ''} | +₺${amt} ${roomExtraForm.label || 'Ekstra'}`.trim(),
+                            }).eq('id', activeRes.id);
+                            await recordStaffAction('ODA_EKSTRA', activeRes.reservation_code, `+₺${amt} ${roomExtraForm.label}`);
+                          }
                           setRoomExtraForm({ amount: '', label: '' });
                           setStatusMsg(`Oda ${rm?.room_number} hesabına +₺${amt} ekstra eklendi.`);
                           loadAll();
