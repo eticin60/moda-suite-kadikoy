@@ -70,12 +70,24 @@ export default function MusteriApp() {
   const urlCheckin = params.get('checkin');
   const urlTip = params.get('tip');
 
-  const [hotelSession, setHotelSession] = useState(null);
-  const [cafeSession, setCafeSession] = useState(null);
+  const [hotelSession, setHotelSession] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem('ms_hotel_guest_session') || 'null'); } catch { return null; }
+  });
+  const [cafeSession, setCafeSession] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem('ms_cafe_member_session') || 'null'); } catch { return null; }
+  });
   const [loginModal, setLoginModal] = useState(urlTip === 'otel' || urlTip === 'kafe' ? urlTip : '');
   const [hotelAuth, setHotelAuth] = useState({ docKind: 'TC', idNumber: '', password: '' });
-  const [cafeAuth, setCafeAuth] = useState({ fullName: '', phone: '', email: '' });
+  const [cafeAuthMode, setCafeAuthMode] = useState('login');
+  const [cafeAuth, setCafeAuth] = useState({ identifier: '', fullName: '', phone: '', email: '' });
   const [authMsg, setAuthMsg] = useState('');
+
+  useEffect(() => {
+    if (!loginModal) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setLoginModal(''); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [loginModal]);
 
   const activeRoomNum = hotelSession?.room_number || urlRoom;
   const isHotelGuest = Boolean(activeRoomNum);
@@ -984,8 +996,14 @@ export default function MusteriApp() {
 
       {/* OTEL & KAFE MÜŞTERİ GİRİŞ MODALI */}
       {loginModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="max-w-md w-full rounded-3xl bg-gradient-to-br from-[#16201b] to-[#0e1512] border border-amber-400/35 p-6 space-y-4 text-xs">
+        <div
+          onClick={() => setLoginModal('')}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-md w-full rounded-3xl bg-gradient-to-br from-[#16201b] to-[#0e1512] border border-amber-400/35 p-6 space-y-4 text-xs"
+          >
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div className="flex gap-2">
                 <button type="button" onClick={() => { setAuthMsg(''); setLoginModal('otel'); }} className={`px-3 py-1.5 rounded-lg font-bold ${loginModal === 'otel' ? 'bg-amber-400 text-black' : 'bg-white/10 text-gray-300'}`}>🏨 Otel Misafiri</button>
@@ -1006,6 +1024,7 @@ export default function MusteriApp() {
                     p_password: hotelAuth.password,
                   });
                   if (error) { setAuthMsg(error.message); return; }
+                  try { sessionStorage.setItem('ms_hotel_guest_session', JSON.stringify(data)); } catch {}
                   setHotelSession(data);
                   setPayMethod('oda_folyo');
                   setLoginModal('');
@@ -1015,38 +1034,88 @@ export default function MusteriApp() {
                 }}
                 className="space-y-3"
               >
-                <p className="text-gray-300">Resepsiyona bildirdiğiniz <strong>T.C. Kimlik</strong> veya <strong>Pasaport / Yabancı ID</strong> numaranızla giriş yapın. Çıkış yapıldığında erişiminiz otomatik kapanır.</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <button type="button" onClick={() => setHotelAuth({ ...hotelAuth, docKind: 'TC' })} className={`py-2 rounded-lg font-bold border ${hotelAuth.docKind === 'TC' ? 'bg-amber-400/20 border-amber-400 text-amber-200' : 'bg-black/40 border-white/10 text-gray-400'}`}>🇹🇷 T.C. Kimlik No</button>
-                  <button type="button" onClick={() => setHotelAuth({ ...hotelAuth, docKind: 'PASSPORT' })} className={`py-2 rounded-lg font-bold border ${hotelAuth.docKind === 'PASSPORT' ? 'bg-amber-400/20 border-amber-400 text-amber-200' : 'bg-black/40 border-white/10 text-gray-400'}`}>🌍 Pasaport / Yabancı ID</button>
+                <p className="text-gray-300">Resepsiyona bildirdiğiniz <strong>T.C. Kimlik</strong>, <strong>Ehliyet</strong> veya <strong>Pasaport / Yabancı ID</strong> numaranız kullanıcı adınız; şifreniz <strong>modasuite</strong>&apos;dir. Çıkış yapıldığında erişiminiz otomatik kapanır.</p>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button type="button" onClick={() => setHotelAuth({ ...hotelAuth, docKind: 'TC' })} className={`py-2 rounded-lg font-bold border ${hotelAuth.docKind === 'TC' ? 'bg-amber-400/20 border-amber-400 text-amber-200' : 'bg-black/40 border-white/10 text-gray-400'}`}>🇹🇷 T.C. Kimlik</button>
+                  <button type="button" onClick={() => setHotelAuth({ ...hotelAuth, docKind: 'EHLIYET' })} className={`py-2 rounded-lg font-bold border ${hotelAuth.docKind === 'EHLIYET' ? 'bg-amber-400/20 border-amber-400 text-amber-200' : 'bg-black/40 border-white/10 text-gray-400'}`}>🪪 Ehliyet</button>
+                  <button type="button" onClick={() => setHotelAuth({ ...hotelAuth, docKind: 'PASSPORT' })} className={`py-2 rounded-lg font-bold border ${hotelAuth.docKind === 'PASSPORT' ? 'bg-amber-400/20 border-amber-400 text-amber-200' : 'bg-black/40 border-white/10 text-gray-400'}`}>🌍 Pasaport / ID</button>
                 </div>
-                <input required placeholder={hotelAuth.docKind === 'TC' ? 'T.C. Kimlik Numaranız' : 'Pasaport veya Yabancı ID No'} value={hotelAuth.idNumber} onChange={(e) => setHotelAuth({ ...hotelAuth, idNumber: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
+                <input required placeholder={hotelAuth.docKind === 'TC' ? 'T.C. Kimlik Numaranız' : hotelAuth.docKind === 'EHLIYET' ? 'Ehliyet / T.C. Kimlik No' : 'Pasaport veya Yabancı ID No'} value={hotelAuth.idNumber} onChange={(e) => setHotelAuth({ ...hotelAuth, idNumber: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
                 <input required type="password" placeholder="Standart Otel Şifresi (modasuite)" value={hotelAuth.password} onChange={(e) => setHotelAuth({ ...hotelAuth, password: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
                 <button type="submit" className="w-full py-2.5 rounded-xl bg-amber-400 text-black font-bold">Otel Misafiri Olarak Gir</button>
               </form>
             ) : (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  setAuthMsg('');
-                  const { data, error } = await supabase.rpc('cafe_customer_auth', {
-                    p_full_name: cafeAuth.fullName,
-                    p_phone: cafeAuth.phone,
-                    p_email: cafeAuth.email,
-                  });
-                  if (error) { setAuthMsg(error.message); return; }
-                  setCafeSession(data);
-                  setLoginModal('');
-                  setOrderNotice(`Hoş geldiniz ${data.full_name}! Arka Bahçe Kafe hesabınız aktif.`);
-                }}
-                className="space-y-3"
-              >
-                <p className="text-gray-300">Arka Bahçe Kafe'ye dışarıdan gelen misafirlerimiz Ad Soyad, Telefon ve E-posta ile hızlıca giriş/kayıt olabilir.</p>
-                <input required placeholder="Ad Soyad" value={cafeAuth.fullName} onChange={(e) => setCafeAuth({ ...cafeAuth, fullName: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
-                <input required placeholder="Telefon Numarası (05xx...)" value={cafeAuth.phone} onChange={(e) => setCafeAuth({ ...cafeAuth, phone: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
-                <input required type="email" placeholder="E-posta Adresi" value={cafeAuth.email} onChange={(e) => setCafeAuth({ ...cafeAuth, email: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
-                <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-bold">Arka Bahçe Kafe Giriş / Kayıt Ol</button>
-              </form>
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-2 rounded-xl bg-black/40 p-1 border border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => { setAuthMsg(''); setCafeAuthMode('login'); }}
+                    className={`py-2 rounded-lg font-bold transition ${cafeAuthMode === 'login' ? 'bg-emerald-500 text-black' : 'text-gray-300 hover:text-white'}`}
+                  >
+                    🔑 Giriş Yap
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setAuthMsg(''); setCafeAuthMode('register'); }}
+                    className={`py-2 rounded-lg font-bold transition ${cafeAuthMode === 'register' ? 'bg-emerald-500 text-black' : 'text-gray-300 hover:text-white'}`}
+                  >
+                    ✨ Kayıt Ol
+                  </button>
+                </div>
+
+                {cafeAuthMode === 'login' ? (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setAuthMsg('');
+                      const { data, error } = await supabase.rpc('cafe_customer_login', {
+                        p_identifier: cafeAuth.identifier,
+                      });
+                      if (error) { setAuthMsg(error.message); return; }
+                      try { sessionStorage.setItem('ms_cafe_member_session', JSON.stringify(data)); } catch {}
+                      setCafeSession(data);
+                      setLoginModal('');
+                      setOrderNotice(`Hoş geldiniz ${data.full_name}! Arka Bahçe Kafe hesabınız aktif (${data.loyalty_points || 0} puan).`);
+                    }}
+                    className="space-y-3"
+                  >
+                    <p className="text-gray-300">Kayıtlı <strong>telefon numaranız</strong> veya <strong>e-posta</strong> adresinizle hızlıca giriş yapın.</p>
+                    <input required placeholder="Telefon (05xx...) veya E-posta" value={cafeAuth.identifier} onChange={(e) => setCafeAuth({ ...cafeAuth, identifier: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
+                    <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-bold">🔑 Arka Bahçe&apos;ye Giriş Yap</button>
+                  </form>
+                ) : (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setAuthMsg('');
+                      let { data, error } = await supabase.rpc('cafe_customer_register', {
+                        p_full_name: cafeAuth.fullName,
+                        p_phone: cafeAuth.phone,
+                        p_email: cafeAuth.email,
+                      });
+                      if (error && /could not find the function|does not exist/i.test(error.message || '')) {
+                        ({ data, error } = await supabase.rpc('cafe_customer_auth', {
+                          p_full_name: cafeAuth.fullName,
+                          p_phone: cafeAuth.phone,
+                          p_email: cafeAuth.email,
+                        }));
+                      }
+                      if (error) { setAuthMsg(error.message); return; }
+                      try { sessionStorage.setItem('ms_cafe_member_session', JSON.stringify(data)); } catch {}
+                      setCafeSession(data);
+                      setLoginModal('');
+                      setOrderNotice(`Aramıza hoş geldiniz ${data.full_name}! Arka Bahçe üyeliğiniz oluşturuldu.`);
+                    }}
+                    className="space-y-3"
+                  >
+                    <p className="text-gray-300">Arka Bahçe Kafe ayrıcalıkları ve sadakat puanları için ücretsiz üye olun.</p>
+                    <input required placeholder="Ad Soyad" value={cafeAuth.fullName} onChange={(e) => setCafeAuth({ ...cafeAuth, fullName: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
+                    <input required placeholder="Telefon Numarası (05xx...)" value={cafeAuth.phone} onChange={(e) => setCafeAuth({ ...cafeAuth, phone: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
+                    <input required type="email" placeholder="E-posta Adresi" value={cafeAuth.email} onChange={(e) => setCafeAuth({ ...cafeAuth, email: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
+                    <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-bold">✨ Arka Bahçe&apos;ye Kayıt Ol</button>
+                  </form>
+                )}
+              </div>
             )}
           </div>
         </div>
