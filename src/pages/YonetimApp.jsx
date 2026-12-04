@@ -166,6 +166,7 @@ export default function YonetimApp() {
   const [ganttSpan, setGanttSpan] = useState(7);
   const [ganttMode, setGanttMode] = useState('span');
   const [ganttMonthStr, setGanttMonthStr] = useState(new Date().toISOString().slice(0, 7));
+  const [portfolioQuery, setPortfolioQuery] = useState('');
   const [ganttOffset, setGanttOffset] = useState(0);
   const [menuItems, setMenuItems] = useState([]);
   const [newMenuItem, setNewMenuItem] = useState({ category: 'Oda Servisi', name: '', description: '', price: '', tag: 'Özel' });
@@ -375,6 +376,13 @@ export default function YonetimApp() {
         paid_amount: paid,
         payment_status: paid >= total && total > 0 ? 'paid' : paid > 0 ? 'partial' : 'unpaid',
         payment_collector: newRes.payment_collector,
+        payment_breakdown: {
+          adults: Number(newRes.adults || 0),
+          children: Number(newRes.children || 0),
+          infants: Number(newRes.infants || 0),
+          male: Number(newRes.male_count || 0),
+          female: Number(newRes.female_count || 0),
+        },
         status: newRes.initial_status || 'confirmed',
         notes: fullNotes,
       })
@@ -1856,6 +1864,30 @@ export default function YonetimApp() {
                     );
                   })}
                 </tbody>
+                <tfoot className="border-t-2 border-emerald-400/25 bg-black/40 text-[10px]">
+                  <tr>
+                    <td className="py-2.5 pr-4 font-bold text-amber-300">📊 Günlük Doluluk % &amp; Beklenen Gelir</td>
+                    {ganttDays.map((d) => {
+                      const dayStays = reservations.filter((r) => r.status !== 'cancelled' && !(r.status === 'checked_out' && d >= todayStr) && r.check_in <= d && r.check_out > d);
+                      const occCnt = new Set(dayStays.filter((r) => r.status !== 'blocked').map((r) => r.room_id)).size;
+                      const blkCnt = new Set(dayStays.filter((r) => r.status === 'blocked').map((r) => r.room_id)).size;
+                      const sellable = Math.max(1, (rooms.length || 10) - blkCnt);
+                      const pct = Math.round((occCnt / sellable) * 100);
+                      const expTry = dayStays
+                        .filter((r) => r.status !== 'blocked' && r.currency !== 'EUR' && r.currency !== 'USD')
+                        .reduce((s, r) => {
+                          const n = Math.max(1, Math.round((new Date(r.check_out) - new Date(r.check_in)) / 86400000));
+                          return s + Number(r.guest_paid_total || 0) / n;
+                        }, 0);
+                      return (
+                        <td key={`ft-${d}`} className="py-2 px-1.5 text-center">
+                          <div className="font-bold text-emerald-300">%{pct} ({occCnt}/{sellable})</div>
+                          <div className="text-amber-200/90 font-mono">₺{Math.round(expTry).toLocaleString('tr-TR')}</div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                </tfoot>
               </table>
             </div>
 
@@ -2047,12 +2079,26 @@ export default function YonetimApp() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="text-gray-400 border-b border-white/10">
-                  <tr><th className="py-2 pr-2">Ad Soyad</th><th className="py-2 pr-2">Uyruk / Kimlik</th><th className="py-2 pr-2">Doğum / Cinsiyet</th><th className="py-2 pr-2">Telefon / Plaka</th><th className="py-2 pr-2">Oda / Tarih</th><th className="py-2">KBS Durum</th></tr>
+                  <tr><th className="py-2 pr-2">Ad Soyad</th><th className="py-2 pr-2">Uyruk / Kimlik</th><th className="py-2 pr-2">Doğum / Cinsiyet</th><th className="py-2 pr-2">Telefon / Plaka</th><th className="py-2 pr-2">Oda / Tarih</th><th className="py-2">KBS (Giriş / Çıkış) &amp; VIP</th></tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
-                  {guests.map((g) => (
+                  {guests.map((g) => {
+                    const parentRes = reservations.find((r) => r.id === g.reservation_id);
+                    const pb = parentRes?.payment_breakdown || {};
+                    const gFlags = pb.guest_flags?.[g.id] || {};
+                    const toggleFlag = async (flagKey) => {
+                      if (!parentRes) return;
+                      const nextPb = { ...pb, guest_flags: { ...(pb.guest_flags || {}), [g.id]: { ...gFlags, [flagKey]: !gFlags[flagKey] } } };
+                      await supabase.from('reservations').update({ payment_breakdown: nextPb }).eq('id', parentRes.id);
+                      await loadAll();
+                    };
+                    return (
                     <tr key={g.id} className="hover:bg-white/[0.02]">
-                      <td className="py-2 pr-2 font-semibold text-white">{g.full_name}</td>
+                      <td className="py-2 pr-2 font-semibold text-white">
+                        <span>{g.full_name}</span>
+                        {gFlags.vip && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 text-[10px]">⭐ VIP</span>}
+                        {gFlags.blacklist && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200 text-[10px]">⛔ Kara Liste</span>}
+                      </td>
                       <td className="py-2 pr-2">
                         <span className="text-gray-300">{g.nationality}</span> •{' '}
                         <span className={g.id_number ? 'text-emerald-300 font-mono' : 'text-rose-300 font-bold'}>
@@ -2062,13 +2108,19 @@ export default function YonetimApp() {
                       <td className="py-2 pr-2 text-gray-300">{g.birth_date || (g.age ? `${g.age} yaş` : '—')} • {g.gender}</td>
                       <td className="py-2 pr-2 text-gray-300">{g.phone || '—'} {g.vehicle_plate ? `• 🚗 ${g.vehicle_plate}` : ''}</td>
                       <td className="py-2 pr-2 text-amber-300">Oda {g.reservations?.rooms?.room_number || g.reservations?.room_id} ({g.reservations?.check_in})</td>
-                      <td className="py-2">
-                        <button type="button" onClick={() => markKbsReported(g.id, !g.kbs_reported)} className={`px-2.5 py-1 rounded-lg font-semibold ${g.kbs_reported ? 'bg-emerald-500/20 text-emerald-200' : 'bg-amber-400/20 text-amber-200'}`}>
-                          {g.kbs_reported ? 'Bildirildi ✓' : 'Bildir'}
+                      <td className="py-2 flex flex-wrap items-center gap-1">
+                        <button type="button" onClick={() => markKbsReported(g.id, !g.kbs_reported)} className={`px-2 py-1 rounded-lg font-semibold ${g.kbs_reported ? 'bg-emerald-500/20 text-emerald-200' : 'bg-amber-400/20 text-amber-200'}`}>
+                          {g.kbs_reported ? '📥 Giriş ✓' : '📥 Giriş'}
                         </button>
+                        <button type="button" onClick={() => toggleFlag('kbs_out')} className={`px-2 py-1 rounded-lg font-semibold ${gFlags.kbs_out ? 'bg-sky-500/25 text-sky-200' : 'bg-white/10 text-gray-300'}`}>
+                          {gFlags.kbs_out ? '📤 Çıkış ✓' : '📤 Çıkış'}
+                        </button>
+                        <button type="button" onClick={() => toggleFlag('vip')} className={`px-1.5 py-1 rounded-lg ${gFlags.vip ? 'bg-amber-400 text-black font-bold' : 'bg-white/5 text-gray-400'}`} title="VIP İşaretle">⭐</button>
+                        <button type="button" onClick={() => toggleFlag('blacklist')} className={`px-1.5 py-1 rounded-lg ${gFlags.blacklist ? 'bg-rose-500 text-white font-bold' : 'bg-white/5 text-gray-400'}`} title="Kara Liste">⛔</button>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -2123,7 +2175,13 @@ export default function YonetimApp() {
                 if (res?.check_in && res.check_in > entry.lastCheckIn) entry.lastCheckIn = res.check_in;
               });
 
-              const portfolio = Object.values(portfolioMap).sort((a, b) => b.stays - a.stays || (b.lastCheckIn || '').localeCompare(a.lastCheckIn || ''));
+              const portfolio = Object.values(portfolioMap)
+                .filter((p) => {
+                  if (!portfolioQuery.trim()) return true;
+                  const q = portfolioQuery.toLowerCase();
+                  return [p.full_name, p.phone, p.id_number, p.nationality, ...Array.from(p.rooms), ...Array.from(p.coGuests)].join(' ').toLowerCase().includes(q);
+                })
+                .sort((a, b) => b.stays - a.stays || (b.lastCheckIn || '').localeCompare(a.lastCheckIn || ''));
               const repeatCount = portfolio.filter((p) => p.stays > 1).length;
               const natCounts = {};
               portfolio.forEach((p) => { natCounts[p.nationality] = (natCounts[p.nationality] || 0) + 1; });
@@ -2136,7 +2194,13 @@ export default function YonetimApp() {
                       <h3 className="font-serif text-lg font-bold text-amber-300">👥 Müşteri Portföyü &amp; Konaklama Geçmişi</h3>
                       <p className="text-[11px] text-gray-400">Çıkış sonrası tam kimlik belgesi KVKK gereği silinir; mini portre, iletişim, uyruk, geçmiş odalar ve birlikte konakladığı kişiler korunur.</p>
                     </div>
-                    <div className="flex flex-wrap gap-2 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                      <input
+                        placeholder="🔍 Portföyde ara (ad, tel, uyruk, oda)..."
+                        value={portfolioQuery}
+                        onChange={(e) => setPortfolioQuery(e.target.value)}
+                        className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1 text-white w-56"
+                      />
                       <span className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-gray-200">Toplam Kişi: <strong className="text-white">{portfolio.length}</strong></span>
                       <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-200">Tekrar Gelen: <strong>{repeatCount}</strong></span>
                       {topNats.map(([nat, cnt]) => (
@@ -3215,13 +3279,40 @@ export default function YonetimApp() {
                           <button
                             type="button"
                             onClick={() => setConfirmAction({
-                              title: `Rezervasyon İptal Onayı (Oda ${rm?.room_number})`,
-                              message: `${activeRes.reservation_code} kodlu rezervasyonu iptal etmek istediğinize emin misiniz?`,
-                              details: `${activeRes.check_in} → ${activeRes.check_out} • ${(activeRes.reservation_guests || []).map((g) => g.full_name).join(', ') || activeRes.raw_excel_text || activeRes.notes || 'Misafir'}`,
-                              confirmLabel: 'Evet, Rezervasyonu İptal Et',
-                              tone: 'rose',
-                              onConfirm: () => updateReservationStatus(activeRes, 'cancelled'),
+                              title: `👻 No-Show (Gelmedi) İşaretle — Oda ${rm?.room_number}`,
+                              message: `${activeRes.reservation_code} rezervasyonunu "Gelmedi (No-Show)" olarak kapatmak istiyor musunuz?`,
+                              details: `${activeRes.check_in} → ${activeRes.check_out} • Oda takvimde boşa düşer ve No-Show notu işlenir.`,
+                              confirmLabel: '👻 Evet, No-Show İşaretle',
+                              tone: 'amber',
+                              onConfirm: async () => {
+                                const pb = { ...(activeRes.payment_breakdown || {}), is_no_show: true, cancel_reason: 'No-Show (Gelmedi)' };
+                                await supabase.from('reservations').update({ status: 'cancelled', payment_breakdown: pb, notes: `${activeRes.notes || ''} | [NO-SHOW]`.trim() }).eq('id', activeRes.id);
+                                await recordStaffAction('NO_SHOW', activeRes.reservation_code, 'Misafir gelmedi (No-Show)');
+                                setStatusMsg(`${activeRes.reservation_code} No-Show olarak işaretlendi.`);
+                                await loadAll();
+                              },
                             })}
+                            className="px-3 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/35 border border-purple-400/35 text-purple-200 font-semibold"
+                          >
+                            👻 No-Show
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const reason = window.prompt('İptal sebebi (isteğe bağlı):', activeRes.payment_breakdown?.cancel_reason || 'Misafir talebi') || 'Belirtilmedi';
+                              setConfirmAction({
+                                title: `Rezervasyon İptal Onayı (Oda ${rm?.room_number})`,
+                                message: `${activeRes.reservation_code} kodlu rezervasyonu iptal etmek istediğinize emin misiniz?`,
+                                details: `Sebep: ${reason} • ${activeRes.check_in} → ${activeRes.check_out}`,
+                                confirmLabel: 'Evet, Rezervasyonu İptal Et',
+                                tone: 'rose',
+                                onConfirm: async () => {
+                                  const pb = { ...(activeRes.payment_breakdown || {}), cancel_reason: reason };
+                                  await supabase.from('reservations').update({ payment_breakdown: pb }).eq('id', activeRes.id);
+                                  await updateReservationStatus(activeRes, 'cancelled');
+                                },
+                              });
+                            }}
                             className="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/35 text-rose-200 font-semibold"
                           >
                             ❌ İptal Et
@@ -3274,6 +3365,73 @@ export default function YonetimApp() {
                         <div className="text-[10px] text-rose-300">Kalan Bakiye</div>
                         <div className="text-sm font-bold text-rose-300">{sym}{Number(activeRes.remaining_balance || 0).toLocaleString('tr-TR')}</div>
                       </div>
+                    </div>
+
+                    {/* B3: Depozito (Güvence) & Logolu Folio Makbuz Çıktısı */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-gray-400">🔒 Depozito:</span>
+                        {activeRes.payment_breakdown?.deposit_amount > 0 ? (
+                          <>
+                            <span className={`px-2 py-0.5 rounded font-bold ${activeRes.payment_breakdown?.deposit_status === 'returned' ? 'bg-white/10 text-gray-300 line-through' : 'bg-sky-500/20 text-sky-200 border border-sky-400/30'}`}>
+                              {sym}{Number(activeRes.payment_breakdown.deposit_amount).toLocaleString('tr-TR')} ({activeRes.payment_breakdown?.deposit_status === 'returned' ? 'İade Edildi' : 'Kasada Tutuluyor'})
+                            </span>
+                            {activeRes.payment_breakdown?.deposit_status !== 'returned' && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const pb = { ...(activeRes.payment_breakdown || {}), deposit_status: 'returned' };
+                                  await supabase.from('reservations').update({ payment_breakdown: pb }).eq('id', activeRes.id);
+                                  await recordStaffAction('DEPOZITO_IADE', activeRes.reservation_code, `${sym}${pb.deposit_amount} iade edildi`);
+                                  setStatusMsg(`Depozito (${sym}${pb.deposit_amount}) iade edildi olarak işaretlendi.`);
+                                  await loadAll();
+                                }}
+                                className="px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 font-bold"
+                              >
+                                🔓 İade Et
+                              </button>
+                            )}
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const val = Number(window.prompt('Alınan Depozito Tutarı:', '2000') || 0);
+                              if (!val || val <= 0) return;
+                              const pb = { ...(activeRes.payment_breakdown || {}), deposit_amount: val, deposit_status: 'held' };
+                              await supabase.from('reservations').update({ payment_breakdown: pb }).eq('id', activeRes.id);
+                              await recordStaffAction('DEPOZITO_AL', activeRes.reservation_code, `${sym}${val} depozito alındı`);
+                              setStatusMsg(`${sym}${val} depozito kaydedildi.`);
+                              await loadAll();
+                            }}
+                            className="px-2.5 py-1 rounded bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/30 text-sky-200 font-semibold"
+                          >
+                            + Depozito Al
+                          </button>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const rGuests = activeRes.reservation_guests || [];
+                          const pb = activeRes.payment_breakdown || {};
+                          const depText = pb.deposit_amount ? `${sym}${pb.deposit_amount} (${pb.deposit_status === 'returned' ? 'İade Edildi' : 'Tutuluyor'})` : 'Yok';
+                          printHtmlReport(
+                            `Moda Suite Folio / Hesap Dökümü — Oda ${rm?.room_number}`,
+                            `${activeRes.reservation_code} • ${activeRes.check_in} (${activeRes.check_in_time || '13:00'}) → ${activeRes.check_out} (${activeRes.check_out_time || '11:00'})`,
+                            `<div class="grid">
+                              <div class="stat"><span>Konaklama</span><strong>${sym}${Number(activeRes.guest_paid_total || 0).toLocaleString('tr-TR')}</strong></div>
+                              <div class="stat"><span>Ekstra / Bahçe</span><strong>₺${Number(activeRes.folio_extras_total || 0).toLocaleString('tr-TR')}</strong></div>
+                              <div class="stat"><span>Alınan</span><strong>${sym}${Number(activeRes.paid_amount || 0).toLocaleString('tr-TR')}</strong></div>
+                              <div class="stat"><span>Kalan Bakiye</span><strong>${sym}${Number(activeRes.remaining_balance || 0).toLocaleString('tr-TR')}</strong></div>
+                            </div>
+                            <div class="box"><strong>Misafirler:</strong> ${rGuests.map((g) => `${g.full_name} (${g.id_type || ''} ${g.id_number || '—'})`).join(', ') || activeRes.raw_excel_text || '—'}<br/><strong>Kanal:</strong> ${getChannelLabel(activeRes.channel)} • <strong>Depozito:</strong> ${depText}</div>`
+                          );
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/35 text-amber-200 font-bold"
+                      >
+                        🧾 Folio Makbuz (PDF)
+                      </button>
                     </div>
                   </div>
 
@@ -3991,6 +4149,35 @@ export default function YonetimApp() {
                   </div>
                 </div>
               )}
+
+              {/* B3: Oda Geçmişi (Son 30 Konaklama) */}
+              {(() => {
+                const roomHistory = reservations
+                  .filter((r) => r.room_id === selectedRoomModal && (r.status === 'checked_out' || r.check_out <= todayStr) && r.id !== activeRes?.id)
+                  .slice(0, 30);
+                if (roomHistory.length === 0) return null;
+                return (
+                  <div className="pt-3 border-t border-white/10 space-y-2">
+                    <div className="font-bold text-gray-300 text-xs flex items-center justify-between">
+                      <span>📜 Oda {rm?.room_number} Konaklama Geçmişi (Son {roomHistory.length} Kayıt)</span>
+                    </div>
+                    <div className="max-h-44 overflow-y-auto rounded-xl border border-white/10 bg-black/30 divide-y divide-white/5 text-[11px]">
+                      {roomHistory.map((hr) => (
+                        <div key={`hr-${hr.id}`} className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="font-bold text-white">{hr.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || hr.raw_excel_text || hr.reservation_code}</span>
+                            <span className="text-gray-400 ml-2">{hr.check_in} → {hr.check_out}</span>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="px-1.5 py-0.5 rounded bg-white/10 text-amber-200">{getChannelLabel(hr.channel)}</span>
+                            <span className="text-emerald-300 font-bold">{currencySymbol(hr.currency)}{Number(hr.guest_paid_total || 0).toLocaleString('tr-TR')}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         );
