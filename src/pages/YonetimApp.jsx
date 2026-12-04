@@ -1162,15 +1162,46 @@ export default function YonetimApp() {
   const normalizeBookingDateIso = (val) => {
     const s = String(val || '').trim();
     if (!s) return '';
-    const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const iso = s.match(/(\d{4})-(\d{2})-(\d{2})/);
     if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
-    const dmy = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})/);
+    const dmy = s.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{4})/);
     if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+    // Türkçe & İngilizce ay isimleri (örn: "2 Aralık 2026 Çarşamba", "24 Kasım 2026", "2 Dec 2026")
+    const months = {
+      ocak: '01', jan: '01', january: '01',
+      'şubat': '02', subat: '02', feb: '02', february: '02',
+      mart: '03', mar: '03', march: '03',
+      nisan: '04', apr: '04', april: '04',
+      'mayıs': '05', mayis: '05', may: '05',
+      haziran: '06', jun: '06', june: '06',
+      temmuz: '07', jul: '07', july: '07',
+      'ağustos': '08', agustos: '08', aug: '08', august: '08',
+      'eylül': '09', eylul: '09', sep: '09', sept: '09', september: '09',
+      ekim: '10', oct: '10', october: '10',
+      'kasım': '11', kasim: '11', nov: '11', november: '11',
+      'aralık': '12', aralik: '12', dec: '12', december: '12',
+    };
+    const low = s.toLocaleLowerCase('tr-TR');
+    const trMatch = low.match(/(\d{1,2})\s+([a-zçğıöşü]+)\s+(\d{4})/i);
+    if (trMatch && months[trMatch[2]]) {
+      return `${trMatch[3]}-${months[trMatch[2]]}-${trMatch[1].padStart(2, '0')}`;
+    }
+    const enMatch = low.match(/([a-z]+)\s+(\d{1,2}),?\s+(\d{4})/i);
+    if (enMatch && months[enMatch[1]]) {
+      return `${enMatch[3]}-${months[enMatch[1]]}-${enMatch[2].padStart(2, '0')}`;
+    }
     return '';
   };
   const isRevenueSinceTakeover = (r) => {
-    const bDate = normalizeBookingDateIso(r?.payment_breakdown?.booking_date);
+    const rawB = r?.payment_breakdown?.booking_date;
+    const bDate = normalizeBookingDateIso(rawB);
     if (bDate) return bDate >= '2026-12-01';
+    const noteText = `${r?.raw_excel_text || ''} ${r?.notes || ''}`;
+    const noteB = noteText.match(/(?:booking\s*(?:date|tarihi)|rezervasyon\s*tarihi)\s*[:\-]?\s*([^\n|•]+)/i);
+    if (noteB) {
+      const parsedNoteB = normalizeBookingDateIso(noteB[1]);
+      if (parsedNoteB) return parsedNoteB >= '2026-12-01';
+    }
     const ci = String(r?.check_in || '').slice(0, 10);
     return ci >= '2026-12-01';
   };
