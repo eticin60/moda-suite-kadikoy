@@ -347,8 +347,15 @@ export default function YonetimApp() {
       supabase.from('housekeeping_logs').select('*').order('created_at', { ascending: false }).limit(25),
       supabase.from('reservations').select('*, rooms(room_number, name), reservation_guests(*)').neq('status', 'blocked').order('check_in', { ascending: false }).limit(600),
     ]);
+    const normalizeResBalances = (list) => (list || []).map((r) => {
+      const tot = Number(r.guest_paid_total || 0);
+      const paid = Number(r.paid_amount || 0);
+      const ext = Number(r.folio_extras_total || 0) + Number(r.late_checkout_fee || 0);
+      const isForeign = r.currency === 'EUR' || r.currency === 'USD';
+      return { ...r, remaining_balance: isForeign ? Math.max(0, tot - paid) : Math.max(0, (tot + ext) - paid) };
+    });
     if (r1.data) setRooms(r1.data);
-    if (r2.data) setReservations(r2.data);
+    if (r2.data) setReservations(normalizeResBalances(r2.data));
     if (r3.data) setGuests(r3.data);
     if (r4.data) setOrders(r4.data);
     if (r5.data) setInventory(r5.data);
@@ -362,7 +369,7 @@ export default function YonetimApp() {
     if (r13?.data) setStaffLogs(r13.data);
     if (r14?.data) setMenuItems(r14.data);
     if (r15?.data) setHkLogs(r15.data);
-    if (r16?.data) setHistoryReservations(r16.data);
+    if (r16?.data) setHistoryReservations(normalizeResBalances(r16.data));
     const activePin = staffPinRef.current || staffPin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('ms_staff_pin') || '' : '');
     if (!session && staffSession && activePin && (!r2.data || r2.data.length === 0)) {
       const { data: portalData, error: portalErr } = await supabase.rpc('portal_get_workspace_data', {
@@ -374,12 +381,13 @@ export default function YonetimApp() {
       } else if (portalData?.ok) {
         if (Array.isArray(portalData.rooms) && portalData.rooms.length > 0) setRooms(portalData.rooms);
         if (Array.isArray(portalData.reservations)) {
+          const normPortalRes = normalizeResBalances(portalData.reservations);
           setReservations(
             viewScope === 'from_dec1'
-              ? portalData.reservations.filter((x) => x.check_in >= '2026-12-01')
-              : portalData.reservations.filter((x) => x.check_out >= monthStart && x.check_in < nextM)
+              ? normPortalRes.filter((x) => x.check_in >= '2026-12-01')
+              : normPortalRes.filter((x) => x.check_out >= monthStart && x.check_in < nextM)
           );
-          setHistoryReservations(portalData.reservations.filter((x) => x.status !== 'blocked'));
+          setHistoryReservations(normPortalRes.filter((x) => x.status !== 'blocked'));
         }
         if (Array.isArray(portalData.guests)) setGuests(portalData.guests);
         if (Array.isArray(portalData.orders)) setOrders(portalData.orders);
@@ -5587,7 +5595,12 @@ export default function YonetimApp() {
                         title="Tutarları düzenleyip kalan bakiyeyi güncelle"
                       >
                         <div className="text-[10px] text-rose-300 flex justify-between"><span>Kalan Bakiye</span><span>✏️</span></div>
-                        <div className="text-sm font-bold text-rose-300">{sym}{Number(activeRes.remaining_balance || 0).toLocaleString('tr-TR')}</div>
+                        <div className="text-sm font-bold text-rose-300">
+                          {sym}{Number(activeRes.remaining_balance || 0).toLocaleString('tr-TR')}
+                          {(activeRes.currency === 'EUR' || activeRes.currency === 'USD') && Number(activeRes.folio_extras_total || 0) > 0 && (
+                            <span className="text-xs text-amber-300 font-semibold"> + ₺{Number(activeRes.folio_extras_total).toLocaleString('tr-TR')} Ekstra</span>
+                          )}
+                        </div>
                       </button>
                     </div>
 
