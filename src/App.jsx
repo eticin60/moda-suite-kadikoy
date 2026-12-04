@@ -1716,6 +1716,13 @@ export default function App() {
   const [includeArkaBahce, setIncludeArkaBahce] = useState(true);
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
+  const [guestIdType, setGuestIdType] = useState('TC_KIMLIK');
+  const [guestIdNumber, setGuestIdNumber] = useState('');
+  const [guestBirthDate, setGuestBirthDate] = useState('');
+  const [guestGender, setGuestGender] = useState('belirtilmedi');
+  const [guestNationality, setGuestNationality] = useState('TÜRKİYE');
+  const [guestCheckInTime, setGuestCheckInTime] = useState('13:00');
+  const [guestNote, setGuestNote] = useState('');
   const [bookingConfirmed, setBookingConfirmed] = useState(false);
   const [confirmedRoomNum, setConfirmedRoomNum] = useState('');
   const [legalModal, setLegalModal] = useState(null); // 'privacy' | 'terms' | 'refund' | null
@@ -1923,9 +1930,9 @@ export default function App() {
   };
 
   const whatsappBookingHref = `https://wa.me/${HOTEL_INFO.whatsappNumber}?text=${encodeURIComponent(
-    `Merhaba Moda Suite, ${checkInDate} girişli ${nights} gece (${guests} yetişkin) için "${bookingSuite.name}" hakkında rezervasyon bilgisi almak istiyorum.${
-      guestName ? ` Adım: ${guestName}` : ''
-    }`
+    `Merhaba Moda Suite, ${checkInDate} (${guestCheckInTime} giriş / 11:00 çıkış) ${nights} gece (${guests} kişi) için "${bookingSuite.name}" rezervasyon talebim:${
+      guestName ? ` Ad Soyad: ${guestName}` : ''
+    }${guestIdNumber ? `, ${guestIdType}: ${guestIdNumber}` : ''}${guestBirthDate ? `, Doğum: ${guestBirthDate}` : ''}${guestNationality ? `, Uyruk: ${guestNationality}` : ''}${guestPhone ? `, Tel: ${guestPhone}` : ''}${guestNote ? `, Not: ${guestNote}` : ''}`
   )}`;
 
   return (
@@ -4458,6 +4465,86 @@ export default function App() {
                       value={guestPhone}
                       onChange={(e) => setGuestPhone(e.target.value)}
                       className="w-full rounded-xl bg-white/5 border border-white/15 px-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-xs text-stone-300 mb-1">Kimlik Türü</label>
+                      <select
+                        value={guestIdType}
+                        onChange={(e) => setGuestIdType(e.target.value)}
+                        className="w-full rounded-xl bg-[#10192d] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+                      >
+                        <option value="TC_KIMLIK">T.C. Kimlik</option>
+                        <option value="PASAPORT">Pasaport / ID</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs text-stone-300 mb-1">T.C. / Pasaport No (KBS)</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="11 hane T.C. veya Pasaport"
+                        value={guestIdNumber}
+                        onChange={(e) => setGuestIdNumber(e.target.value)}
+                        className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-amber-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-stone-300 mb-1">Doğum Tarihi</label>
+                      <input
+                        type="date"
+                        required
+                        value={guestBirthDate}
+                        onChange={(e) => setGuestBirthDate(e.target.value)}
+                        className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-stone-300 mb-1">Cinsiyet</label>
+                      <select
+                        value={guestGender}
+                        onChange={(e) => setGuestGender(e.target.value)}
+                        className="w-full rounded-xl bg-[#10192d] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+                      >
+                        <option value="belirtilmedi">Seçiniz</option>
+                        <option value="kadin">Kadın</option>
+                        <option value="erkek">Erkek</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs text-stone-300 mb-1">Uyruk</label>
+                      <input
+                        type="text"
+                        required
+                        value={guestNationality}
+                        onChange={(e) => setGuestNationality(e.target.value)}
+                        className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-stone-300 mb-1">Giriş Saati (Çıkış: 11:00)</label>
+                      <select
+                        value={guestCheckInTime}
+                        onChange={(e) => setGuestCheckInTime(e.target.value)}
+                        className="w-full rounded-xl bg-[#10192d] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+                      >
+                        <option value="13:00">13:00 (Standart Giriş)</option>
+                        <option value="15:00">15:00</option>
+                        <option value="18:00">18:00</option>
+                        <option value="21:00">21:00 (Geç Giriş)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-stone-300 mb-1">Özel Not (İsteğe Bağlı)</label>
+                    <input
+                      type="text"
+                      placeholder="Örn: Erken giriş talebi, bebek yatağı..."
+                      value={guestNote}
+                      onChange={(e) => setGuestNote(e.target.value)}
+                      className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                     />
                   </div>
 
