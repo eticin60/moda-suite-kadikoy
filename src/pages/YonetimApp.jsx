@@ -1440,21 +1440,25 @@ export default function YonetimApp() {
     );
   };
   const remainingRows = reservations
-    .filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && isHotelCollectedChannel(r.channel) && (Number(r.remaining_balance || 0) > 0 || ((r.currency === 'EUR' || r.currency === 'USD') && Number(r.folio_extras_total || 0) > 0)))
+    .filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && ((isHotelCollectedChannel(r.channel) && Number(r.remaining_balance || 0) > 0) || Number(r.folio_extras_total || 0) > 0))
     .sort((a, b) => {
       const aDueNow = a.check_in <= todayStr ? 0 : 1;
       const bDueNow = b.check_in <= todayStr ? 0 : 1;
       if (aDueNow !== bDueNow) return aDueNow - bDueNow;
       const dateCmp = String(a.check_in || '').localeCompare(String(b.check_in || ''));
       if (dateCmp !== 0) return dateCmp;
-      return Number(b.remaining_balance || 0) - Number(a.remaining_balance || 0);
+      return Number(b.remaining_balance || b.folio_extras_total || 0) - Number(a.remaining_balance || a.folio_extras_total || 0);
     });
   const totalRevenue = reservations.reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
   const totalRemaining =
-    remainingRows.filter((r) => r.currency !== 'EUR' && r.currency !== 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0)
-    + remainingRows.filter((r) => r.currency === 'EUR' || r.currency === 'USD').reduce((s, r) => s + Number(r.folio_extras_total || 0), 0);
-  const totalRemainingEur = remainingRows.filter((r) => r.currency === 'EUR').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
-  const totalRemainingUsd = remainingRows.filter((r) => r.currency === 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
+    remainingRows
+      .filter((r) => isHotelCollectedChannel(r.channel) && r.currency !== 'EUR' && r.currency !== 'USD')
+      .reduce((s, r) => s + Number(r.remaining_balance || 0), 0)
+    + remainingRows
+      .filter((r) => !isHotelCollectedChannel(r.channel) || r.currency === 'EUR' || r.currency === 'USD')
+      .reduce((s, r) => s + Number(r.folio_extras_total || 0), 0);
+  const totalRemainingEur = remainingRows.filter((r) => isHotelCollectedChannel(r.channel) && r.currency === 'EUR').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
+  const totalRemainingUsd = remainingRows.filter((r) => isHotelCollectedChannel(r.channel) && r.currency === 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
   // A4: Gerçek müşteri doluluğu blokajlı odaları hariç tutar
   const occupiedToday = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && isResActiveNow(r) && r.status !== 'blocked')).length;
   const blockedToday = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && isResActiveNow(r) && r.status === 'blocked')).length;
@@ -7588,6 +7592,7 @@ export default function YonetimApp() {
                   const ch = String(r.channel || '').toLowerCase();
                   if (remainingCategory === 'due_now' && !(r.check_in <= todayStr)) return false;
                   if (remainingCategory === 'future' && !(r.check_in > todayStr)) return false;
+                  if (remainingCategory === 'extras' && !(Number(r.folio_extras_total || 0) > 0)) return false;
                   if (remainingCategory === 'direct' && !['direct', 'walk_in', 'phone', 'whatsapp'].includes(ch)) return false;
                   if (remainingSearch.trim()) {
                     const q = remainingSearch.toLowerCase();
@@ -7625,6 +7630,7 @@ export default function YonetimApp() {
                     {[
                       { id: 'all', label: `📊 Tümü (${remainingRows.length})` },
                       { id: 'due_now', label: `🏨 Bugün / İçeride (${remainingRows.filter((r) => r.check_in <= todayStr).length})` },
+                      { id: 'extras', label: `🌿 Ekstra / Bahçe (${remainingRows.filter((r) => Number(r.folio_extras_total || 0) > 0).length})` },
                       { id: 'future', label: `📅 İleri Tarih (${remainingRows.filter((r) => r.check_in > todayStr).length})` },
                       { id: 'direct', label: `💵 Otel / Direkt (${remainingRows.filter((r) => ['direct', 'walk_in', 'phone', 'whatsapp'].includes(String(r.channel || '').toLowerCase())).length})` },
                       { id: 'airbnb', label: `🏠 Airbnb Bekleyen (${airbnbPendingRows.length})` },
