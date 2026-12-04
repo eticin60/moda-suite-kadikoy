@@ -1847,7 +1847,8 @@ export default function YonetimApp() {
                   {rooms.map((rm) => {
                     const getResMini = (res) => {
                       if (!res) return null;
-                      const gNames = guests.filter((g) => g.reservation_id === res.id).map((g) => g.full_name).filter(Boolean).join(' & ');
+                      const gArr = res.reservation_guests?.length ? res.reservation_guests : guests.filter((g) => g.reservation_id === res.id);
+                      const gNames = gArr.map((g) => g.full_name).filter(Boolean).join(' & ');
                       const raw = (res.raw_excel_text || res.notes || '').trim();
                       const who = gNames || raw.split(/\s+/).slice(0, 2).join(' ') || res.reservation_code;
                       const timeMatch = raw.match(/\b(\d{1,2}[.:]\d{2})\b/);
