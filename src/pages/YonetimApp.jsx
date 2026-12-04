@@ -187,6 +187,37 @@ export default function YonetimApp() {
       return saved ? JSON.parse(saved) : { EUR: 38.5, USD: 35.5 };
     } catch { return { EUR: 38.5, USD: 35.5 }; }
   });
+  const [fxMeta, setFxMeta] = useState('');
+  const fetchLiveFxRates = async (silent = true) => {
+    try {
+      const r = await fetch('https://open.er-api.com/v6/latest/USD');
+      const d = await r.json();
+      if (d?.rates?.TRY && d?.rates?.EUR) {
+        const usdTry = Number(d.rates.TRY.toFixed(2));
+        const eurTry = Number((d.rates.TRY / d.rates.EUR).toFixed(2));
+        const next = { EUR: eurTry, USD: usdTry };
+        setFxRates(next);
+        localStorage.setItem('ms_fx_rates', JSON.stringify(next));
+        setFxMeta(`Canlı: 1€=${eurTry}₺ • 1$=${usdTry}₺`);
+        if (!silent) setStatusMsg(`Canlı kurlar güncellendi: 1 € = ₺${eurTry} • 1 $ = ₺${usdTry}`);
+        return;
+      }
+    } catch {}
+    try {
+      const r2 = await fetch('https://api.frankfurter.app/latest?from=EUR&to=TRY,USD');
+      const d2 = await r2.json();
+      if (d2?.rates?.TRY && d2?.rates?.USD) {
+        const eurTry = Number(d2.rates.TRY.toFixed(2));
+        const usdTry = Number((d2.rates.TRY / d2.rates.USD).toFixed(2));
+        const next = { EUR: eurTry, USD: usdTry };
+        setFxRates(next);
+        localStorage.setItem('ms_fx_rates', JSON.stringify(next));
+        setFxMeta(`Canlı: 1€=${eurTry}₺ • 1$=${usdTry}₺`);
+        if (!silent) setStatusMsg(`Canlı kurlar güncellendi: 1 € = ₺${eurTry} • 1 $ = ₺${usdTry}`);
+      }
+    } catch {}
+  };
+  useEffect(() => { fetchLiveFxRates(true); }, []);
   const [ledgerForm, setLedgerForm] = useState({
     entry_type: 'gelir',
     currency: 'TRY',
@@ -4536,6 +4567,14 @@ export default function YonetimApp() {
                     />
                     <span className="text-gray-400">₺</span>
                   </label>
+                  <button
+                    type="button"
+                    onClick={() => fetchLiveFxRates(false)}
+                    className="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/35 text-sky-200 font-bold"
+                    title="Güncel gerçek piyasa döviz kurunu çek"
+                  >
+                    🔄 Canlı Kur{fxMeta ? ' ✓' : ''}
+                  </button>
                 </div>
               </div>
 
