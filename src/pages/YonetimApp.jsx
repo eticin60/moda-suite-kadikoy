@@ -202,6 +202,8 @@ export default function YonetimApp() {
   const [activeKpiModal, setActiveKpiModal] = useState(null);
   const [ledgerTypeFilter, setLedgerTypeFilter] = useState('all');
   const [monthlyPayFilter, setMonthlyPayFilter] = useState('all');
+  const [monthlyChannelFilter, setMonthlyChannelFilter] = useState('all');
+  const [monthlySearch, setMonthlySearch] = useState('');
   const [editingLedgerId, setEditingLedgerId] = useState(null);
   const [editLedgerDraft, setEditLedgerDraft] = useState({ entry_date: '', category: 'konaklama', method: 'Nakit', currency: 'TRY', amount: '', description: '' });
   const [chatOpen, setChatOpen] = useState(false);
@@ -801,8 +803,16 @@ export default function YonetimApp() {
     // A1: Erken çıkışta kalan gelecek günleri takvimde boşa düşür ve gerçek çıkış saatini kaydet
     if (nextStatus === 'checked_out') {
       patch.check_out_time = `${String(nowLocal.getHours()).padStart(2, '0')}:${String(nowLocal.getMinutes()).padStart(2, '0')}`;
-      if (resRow.check_out > todayLocal && todayLocal > resRow.check_in) {
-        patch.check_out = todayLocal;
+      if (resRow.check_out > todayLocal) {
+        patch.payment_breakdown = {
+          ...(resRow.payment_breakdown || {}),
+          early_checkout: true,
+          original_check_out: resRow.payment_breakdown?.original_check_out || resRow.check_out,
+          actual_check_out_date: todayLocal,
+        };
+        if (todayLocal > resRow.check_in) {
+          patch.check_out = todayLocal;
+        }
       }
     }
     const pRes = await portalExec('res_status', {
@@ -812,6 +822,9 @@ export default function YonetimApp() {
       check_out_time: patch.check_out_time || null,
       mark_clean: markClean,
     });
+    if (pRes && patch.payment_breakdown) {
+      await portalExec('update_res_details', { reservation_id: resRow.id, payment_breakdown: patch.payment_breakdown });
+    }
     if (pRes) {
       if (pRes.error) { setStatusMsg(`Durum güncelleme hatası: ${pRes.error.message}`); return; }
     } else {
@@ -1443,7 +1456,7 @@ export default function YonetimApp() {
   const vacantCleanCount = rooms.filter((rm) => rm.housekeeping_status === 'clean' && !reservations.some((r) => r.room_id === rm.id && isResActiveNow(r))).length;
   const dirtyCount = rooms.filter((rm) => rm.housekeeping_status === 'dirty').length;
   const todayInCount = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.check_in === todayStr).length;
-  const todayOutCount = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.check_out === todayStr).length;
+  const todayOutCount = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && (r.check_out === todayStr || r.payment_breakdown?.actual_check_out_date === todayStr)).length;
   // A7: Kasa defterindeki gerçek bugünkü TL gelirleri; yalnızca ödeme tarihi (payment_date) bugün olan rezervasyonlar bugüne yansır
   const ledgerTodayTry = ledger.filter((l) => l.entry_date === todayStr && l.entry_type === 'gelir' && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
   const todayResPaidTry = reservations.filter((r) => r.status !== 'cancelled' && r.currency !== 'EUR' && r.currency !== 'USD' && r.payment_breakdown?.payment_date === todayStr).reduce((s, r) => s + Number(r.paid_amount || 0), 0);
@@ -6667,7 +6680,7 @@ export default function YonetimApp() {
         const vacantRooms = rooms.filter((rm) => rm.housekeeping_status === 'clean' && !reservations.some((r) => r.room_id === rm.id && isResActiveNow(r)));
         const cleaningRooms = rooms.filter((rm) => rm.housekeeping_status !== 'clean');
         const todayInRows = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.check_in === todayStr);
-        const todayOutRows = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.check_out === todayStr);
+        const todayOutRows = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && (r.check_out === todayStr || r.payment_breakdown?.actual_check_out_date === todayStr));
         const todayOrders = orders.filter((o) => String(o.created_at || '').slice(0, 10) === todayStr);
         const todayLedgerIn = ledger.filter((l) => l.entry_date === todayStr && l.entry_type === 'gelir');
         const monthRes = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && getRevenueMonthPrefix(r) === activeMonthPrefix && isRevenueSinceTakeover(r));
@@ -6818,7 +6831,14 @@ export default function YonetimApp() {
                                     </div>
                                   </td>
                                   <td className="py-2.5 px-3 text-gray-200">
-                                    <div className="font-semibold text-white">{gFull}</div>
+                                    <div className="font-semibold text-white flex flex-wrap items-center gap-1.5">
+                                      <span>{gFull}</span>
+                                      {pb.early_checkout && (
+                                        <span className="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/40 text-amber-200 text-[10px] font-bold">
+                                          ⚡ Erken Çıkış{pb.original_check_out ? ` (Plan: ${fmtDateTR(pb.original_check_out)})` : ''}
+                                        </span>
+                                      )}
+                                    </div>
                                     <div className="text-[11px] text-gray-400">
                                       {getChannelLabel(r.channel)} • {pb.confirmation_code || r.reservation_code} • 👥 {r.guest_count || 1} kişi
                                       {pb.door_code ? ` • 🔑 ${pb.door_code}` : ''}
@@ -6876,7 +6896,14 @@ export default function YonetimApp() {
                                     </div>
                                   </td>
                                   <td className="py-2.5 px-3 text-gray-200">
-                                    <div className="font-semibold text-white">{gFull}</div>
+                                    <div className="font-semibold text-white flex flex-wrap items-center gap-1.5">
+                                      <span>{gFull}</span>
+                                      {pb.early_checkout && (
+                                        <span className="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/40 text-amber-200 text-[10px] font-bold">
+                                          ⚡ Erken Çıkış{pb.original_check_out ? ` (Plan: ${fmtDateTR(pb.original_check_out)})` : ''}
+                                        </span>
+                                      )}
+                                    </div>
                                     <div className="text-[11px] text-gray-400 mt-0.5">
                                       {getChannelLabel(r.channel)} • {pb.confirmation_code || r.reservation_code} • 👥 {r.guest_count || 1} kişi • {nights} gece
                                       {pb.door_code ? ` • 🔑 Kapı: ${pb.door_code}` : ''}
@@ -7011,13 +7038,50 @@ export default function YonetimApp() {
                       </div>
                     );
                   })()}
+
+                  {/* Arama Kutusu & Kanal / Ödeme Yöntemi Sekmeleri */}
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        value={monthlySearch}
+                        onChange={(e) => setMonthlySearch(e.target.value)}
+                        placeholder="🔍 Misafir adı, oda no, not veya kod ara..."
+                        className="flex-1 min-w-[200px] rounded-xl bg-white/[0.07] border border-white/15 px-3 py-1.5 text-xs text-white"
+                      />
+                      {monthlySearch && (
+                        <button type="button" onClick={() => setMonthlySearch('')} className="px-2.5 py-1.5 rounded-xl bg-white/10 text-gray-200 text-[11px] font-bold">
+                          Temizle ✕
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 text-[11px]">
+                      {[
+                        { id: 'all', label: '📊 Tümü' },
+                        { id: 'airbnb', label: '🏠 Airbnb' },
+                        { id: 'expedia', label: '✈️ Expedia' },
+                        { id: 'cash', label: '💵 Otel / Nakit' },
+                        { id: 'pos', label: '💳 POS / Kart' },
+                        { id: 'iban', label: '🏦 Havale / IBAN' },
+                        { id: 'whatsapp', label: '💬 WhatsApp' },
+                      ].map((chTab) => (
+                        <button
+                          key={chTab.id}
+                          type="button"
+                          onClick={() => setMonthlyChannelFilter(chTab.id)}
+                          className={`px-2.5 py-1 rounded-full font-bold transition ${monthlyChannelFilter === chTab.id ? 'bg-sky-400 text-slate-950 shadow' : 'bg-white/[0.06] border border-white/15 text-gray-300 hover:bg-white/[0.12]'}`}
+                        >
+                          {chTab.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <div className="max-h-[340px] overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.06]">
                     <table className="w-full text-left text-xs">
                       <thead className="text-gray-400 border-b border-white/10 sticky top-0 bg-[#152547]">
                         <tr><th className="py-2 px-3">Oda</th><th className="py-2 px-3">Tarih</th><th className="py-2 px-3">Kanal</th><th className="py-2 px-3">Misafir / Kod</th><th className="py-2 px-3">Ödeme Durumu</th><th className="py-2 px-3 text-right">Tutar</th></tr>
                       </thead>
                       <tbody className="divide-y divide-white/5">
-                        {monthlyPayFilter !== 'unpaid' && standaloneMonthLedgerIn.map((l) => {
+                        {monthlyPayFilter !== 'unpaid' && monthlyChannelFilter === 'all' && standaloneMonthLedgerIn.filter((l) => !monthlySearch.trim() || String(l.description || '').toLowerCase().includes(monthlySearch.toLowerCase())).map((l) => {
                           const cur = parseLedgerCurrency(l);
                           return (
                             <tr key={`led-${l.id}`} className="hover:bg-white/[0.03] bg-emerald-500/[0.04]">
@@ -7033,8 +7097,22 @@ export default function YonetimApp() {
                         {monthRes.filter((r) => {
                           const rem = Number(r.remaining_balance || 0);
                           const tot = Number(r.guest_paid_total || 0);
-                          if (monthlyPayFilter === 'paid') return rem <= 0 && tot > 0;
-                          if (monthlyPayFilter === 'unpaid') return rem > 0;
+                          if (monthlyPayFilter === 'paid' && !(rem <= 0 && tot > 0)) return false;
+                          if (monthlyPayFilter === 'unpaid' && !(rem > 0)) return false;
+                          const ch = String(r.channel || '').toLowerCase();
+                          const pc = String(r.payment_collector || '').toLowerCase();
+                          if (monthlyChannelFilter === 'airbnb' && ch !== 'airbnb') return false;
+                          if (monthlyChannelFilter === 'expedia' && ch !== 'expedia' && ch !== 'hotels_com') return false;
+                          if (monthlyChannelFilter === 'whatsapp' && ch !== 'whatsapp') return false;
+                          if (monthlyChannelFilter === 'pos' && pc !== 'hotel_pos') return false;
+                          if (monthlyChannelFilter === 'iban' && pc !== 'hotel_iban') return false;
+                          if (monthlyChannelFilter === 'cash' && !(['direct', 'walk_in', 'phone'].includes(ch) && pc === 'hotel_cash')) return false;
+                          if (monthlySearch.trim()) {
+                            const q = monthlySearch.toLowerCase();
+                            const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                            const hay = [r.reservation_code, r.rooms?.name, `oda ${r.rooms?.room_number || r.room_id}`, r.notes, r.raw_excel_text, ...rGuests.map((g) => g.full_name)].filter(Boolean).join(' ').toLowerCase();
+                            if (!hay.includes(q)) return false;
+                          }
                           return true;
                         }).map((r) => {
                           const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
