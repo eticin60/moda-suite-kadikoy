@@ -4921,8 +4921,10 @@ export default function YonetimApp() {
                         </button>
                       ) : (
                         <>
-                          {activeRes.status !== 'checked_in' && (
+                          {activeRes.status !== 'checked_in' ? (
                             <button type="button" onClick={() => updateReservationStatus(activeRes, 'checked_in')} className="px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-bold">✅ Check-in Yap</button>
+                          ) : (
+                            <button type="button" onClick={() => updateReservationStatus(activeRes, 'confirmed')} className="px-3 py-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold">↩️ Girişi Geri Al (Rezerve)</button>
                           )}
                           {activeRes.status !== 'checked_out' && (
                             <>
