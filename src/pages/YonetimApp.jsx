@@ -89,6 +89,8 @@ export default function YonetimApp() {
   const [histChannel, setHistChannel] = useState('all');
   const [histExpandedId, setHistExpandedId] = useState(null);
   const [selectedPortfolioGuest, setSelectedPortfolioGuest] = useState(null);
+  const [kbsDateMode, setKbsDateMode] = useState('today');
+  const [kbsCustomDate, setKbsCustomDate] = useState(new Date().toISOString().slice(0, 10));
   const [guests, setGuests] = useState([]);
   const [orders, setOrders] = useState([]);
   const [inventory, setInventory] = useState([]);
@@ -2166,32 +2168,46 @@ export default function YonetimApp() {
         )}
 
         {/* TAB 2: MİSAFİRLER & KBS */}
-        {activeTab === 'kbs' && (
+        {activeTab === 'kbs' && (() => {
+          const yDt = new Date(`${todayStr}T12:00:00`);
+          yDt.setDate(yDt.getDate() - 1);
+          const yesterdayStr = yDt.toISOString().slice(0, 10);
+          const kbsTargetDate = kbsDateMode === 'today' ? todayStr : kbsDateMode === 'yesterday' ? yesterdayStr : kbsCustomDate;
+          const matchesKbsDate = (g) => {
+            const ci = g.reservations?.check_in || '';
+            const co = g.reservations?.check_out || '';
+            if (kbsDateMode === 'all') return true;
+            if (kbsDateMode === 'from_dec1') return co >= '2026-12-01' || ci >= '2026-12-01';
+            return ci === kbsTargetDate || (ci <= kbsTargetDate && co > kbsTargetDate);
+          };
+          const kbsFilteredGuests = guests.filter(matchesKbsDate);
+
+          return (
           <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-serif text-xl font-bold text-white">Misafir Kimlik &amp; Emniyet KBS Kayıtları</h2>
                 <p className="text-xs text-gray-400">
                   Emniyet KBS Excel (8 sütun) toplu yükleme formatıyla birebir uyumlu çıktı alın
-                  {viewScope === 'from_dec1' ? ' · 1 Aralık 2026 ve sonrası gösteriliyor' : ' · Tüm geçmiş kayıtlar gösteriliyor'}
+                  {kbsDateMode === 'today'
+                    ? ` · Bugün (${fmtDateTR(todayStr)}) konaklayan & giriş yapan ${kbsFilteredGuests.length} kişi`
+                    : kbsDateMode === 'yesterday'
+                    ? ` · Dün (${fmtDateTR(yesterdayStr)}) konaklayan & giriş yapan ${kbsFilteredGuests.length} kişi`
+                    : kbsDateMode === 'custom'
+                    ? ` · ${fmtDateTR(kbsCustomDate)} tarihli ${kbsFilteredGuests.length} kişi`
+                    : kbsDateMode === 'from_dec1'
+                    ? ` · 01.12.2026 ve sonrası (${kbsFilteredGuests.length} kişi)`
+                    : ` · Tüm geçmiş (${kbsFilteredGuests.length} kişi)`}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setViewScope((s) => (s === 'from_dec1' ? 'all' : 'from_dec1'))}
-                  className={`px-3 py-2 rounded-xl text-xs font-bold border transition ${viewScope === 'from_dec1' ? 'bg-amber-400/20 border-amber-400/45 text-amber-200' : 'bg-white/5 border-white/15 text-gray-300 hover:bg-white/10'}`}
-                >
-                  {viewScope === 'from_dec1' ? '📅 1 Aralık 2026+' : '🗂️ Tüm Geçmiş'}
-                </button>
                 <button type="button" onClick={() => exportKbsCsv(true)} className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs flex items-center gap-1.5 shadow"><Download className="w-4 h-4" /> Bugünün Girişleri KBS Excel</button>
                 <button type="button" onClick={() => exportKbsCsv(false)} className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-emerald-200 font-bold text-xs flex items-center gap-1.5"><Download className="w-4 h-4" /> Tüm Misafirler Excel</button>
                 <button type="button" onClick={exportKbsXml} className="px-3.5 py-2 rounded-xl bg-amber-400 text-black font-bold text-xs flex items-center gap-1.5"><Download className="w-4 h-4" /> KBS XML</button>
                 <button
                   type="button"
                   onClick={async () => {
-                    const unrep = guests
-                      .filter((g) => viewScope !== 'from_dec1' || (g.reservations?.check_out || '') >= '2026-12-01' || (g.reservations?.check_in || '') >= '2026-12-01')
+                    const unrep = kbsFilteredGuests
                       .filter((g) => !g.kbs_reported)
                       .map((g) => g.id);
                     if (unrep.length === 0) return;
@@ -2205,15 +2221,51 @@ export default function YonetimApp() {
                 </button>
               </div>
             </div>
+
+            {/* Günlük / Tarih Filtre Barı */}
+            <div className="flex flex-wrap items-center gap-2 bg-black/30 border border-white/10 rounded-2xl p-2.5 text-xs">
+              <span className="text-gray-400 font-semibold px-1">📅 Tarih:</span>
+              {[
+                { id: 'today', label: `Bugün (${fmtShortDateTR(todayStr)})` },
+                { id: 'yesterday', label: `Dün (${fmtShortDateTR(yesterdayStr)})` },
+                { id: 'from_dec1', label: '01.12.2026+' },
+                { id: 'all', label: 'Tüm Geçmiş' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setKbsDateMode(opt.id)}
+                  className={`px-3 py-1.5 rounded-xl font-bold border transition ${
+                    kbsDateMode === opt.id
+                      ? 'bg-emerald-500 text-black border-emerald-400 shadow'
+                      : 'bg-white/[0.04] border-white/10 text-gray-300 hover:bg-white/10'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+              <label className="flex items-center gap-1.5 ml-auto bg-white/[0.04] border border-white/10 rounded-xl px-2.5 py-1 text-gray-300">
+                <span>Tarih Seç:</span>
+                <input
+                  type="date"
+                  value={kbsCustomDate}
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    setKbsCustomDate(e.target.value);
+                    setKbsDateMode('custom');
+                  }}
+                  className={`bg-transparent text-xs font-bold focus:outline-none ${kbsDateMode === 'custom' ? 'text-amber-300' : 'text-white'}`}
+                />
+              </label>
+            </div>
+
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="text-gray-400 border-b border-white/10">
                   <tr><th className="py-2 pr-2">Ad Soyad</th><th className="py-2 pr-2">Uyruk / Kimlik</th><th className="py-2 pr-2">Doğum / Cinsiyet</th><th className="py-2 pr-2">Telefon / Plaka</th><th className="py-2 pr-2">Oda / Tarih</th><th className="py-2">KBS (Giriş / Çıkış) &amp; VIP</th></tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
-                  {guests
-                    .filter((g) => viewScope !== 'from_dec1' || (g.reservations?.check_out || '') >= '2026-12-01' || (g.reservations?.check_in || '') >= '2026-12-01')
-                    .map((g) => {
+                  {kbsFilteredGuests.map((g) => {
                     const parentRes = reservations.find((r) => r.id === g.reservation_id);
                     const pb = parentRes?.payment_breakdown || {};
                     const gFlags = pb.guest_flags?.[g.id] || {};
@@ -2609,7 +2661,8 @@ export default function YonetimApp() {
               );
             })()}
           </div>
-        )}
+          );
+        })()}
 
         {/* TAB 3B: MİSAFİR GEÇMİŞİ & KONAKLAMA KARTLIĞI */}
         {activeTab === 'history' && (() => {
