@@ -6033,7 +6033,12 @@ export default function YonetimApp() {
                                   <button
                                     type="button"
                                     onClick={async () => {
-                                      await supabase.from('reservation_guests').delete().eq('id', g.id);
+                                      const pRes = await portalExec('delete_guest', { guest_id: g.id });
+                                      if (pRes) {
+                                        if (pRes.error) { setStatusMsg(`Kişi silme hatası: ${pRes.error.message}`); return; }
+                                      } else {
+                                        await supabase.from('reservation_guests').delete().eq('id', g.id);
+                                      }
                                       setStatusMsg(`${g.full_name} odadan çıkarıldı.`);
                                       loadAll();
                                     }}
@@ -6055,7 +6060,7 @@ export default function YonetimApp() {
                         e.preventDefault();
                         const fullName = `${extraGuest.first_name} ${extraGuest.last_name}`.trim();
                         if (!fullName) return;
-                        await supabase.from('reservation_guests').insert({
+                        const guestPayload = {
                           reservation_id: activeRes.id,
                           is_primary_guest: false,
                           first_name: extraGuest.first_name.trim(),
@@ -6071,8 +6076,14 @@ export default function YonetimApp() {
                           nationality: extraGuest.nationality.trim().toUpperCase() || 'TÜRKİYE',
                           phone: extraGuest.phone.trim() || null,
                           id_document_path: extraGuest.id_document_path || null,
-                        });
-                        await recordStaffAction('KBS_KISI_EKLE', activeRes.reservation_code, `${fullName} (${extraGuest.id_number || 'Kimliksiz'})`);
+                        };
+                        const pRes = await portalExec('add_guest', guestPayload);
+                        if (pRes) {
+                          if (pRes.error) { setStatusMsg(`Misafir ekleme hatası: ${pRes.error.message}`); return; }
+                        } else {
+                          await supabase.from('reservation_guests').insert(guestPayload);
+                          await recordStaffAction('KBS_KISI_EKLE', activeRes.reservation_code, `${fullName} (${extraGuest.id_number || 'Kimliksiz'})`);
+                        }
                         setExtraGuest({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', vehicle_plate: '', gender: 'kadin', age: '', birth_date: '', nationality: 'TÜRKİYE', phone: '', id_document_path: '' });
                         setStatusMsg('Misafir KBS bilgileriyle odaya eklendi.');
                         loadAll();
