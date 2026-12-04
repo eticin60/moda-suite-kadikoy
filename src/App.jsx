@@ -1720,8 +1720,8 @@ export default function App() {
   const [guestIdNumber, setGuestIdNumber] = useState('');
   const [guestBirthDate, setGuestBirthDate] = useState('');
   const [guestGender, setGuestGender] = useState('belirtilmedi');
-  const [guestNationality, setGuestNationality] = useState('TÜRKİYE');
-  const [guestCheckInTime, setGuestCheckInTime] = useState('13:00');
+  const [guestNationality, setGuestNationality] = useState('');
+  const [guestCheckInTime, setGuestCheckInTime] = useState('12:00');
   const [guestNote, setGuestNote] = useState('');
   const [bookingConfirmed, setBookingConfirmed] = useState(false);
   const [confirmedRoomNum, setConfirmedRoomNum] = useState('');
@@ -1932,7 +1932,7 @@ export default function App() {
   const whatsappBookingHref = `https://wa.me/${HOTEL_INFO.whatsappNumber}?text=${encodeURIComponent(
     `Merhaba Moda Suite, ${checkInDate} (${guestCheckInTime} giriş / 11:00 çıkış) ${nights} gece (${guests} kişi) için "${bookingSuite.name}" rezervasyon talebim:${
       guestName ? ` Ad Soyad: ${guestName}` : ''
-    }${guestIdNumber ? `, ${guestIdType}: ${guestIdNumber}` : ''}${guestBirthDate ? `, Doğum: ${guestBirthDate}` : ''}${guestNationality ? `, Uyruk: ${guestNationality}` : ''}${guestPhone ? `, Tel: ${guestPhone}` : ''}${guestNote ? `, Not: ${guestNote}` : ''}`
+    }${guestIdNumber.trim() ? `, ${guestIdType}: ${guestIdNumber.trim()}` : ''}${guestBirthDate ? `, Doğum: ${guestBirthDate}` : ''}${guestNationality.trim() ? `, Uyruk: ${guestNationality.trim()}` : ''}${guestPhone ? `, Tel: ${guestPhone}` : ''}${guestNote.trim() ? `, Not: ${guestNote.trim()}` : ''}`
   )}`;
 
   return (
@@ -4470,7 +4470,7 @@ export default function App() {
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="block text-xs text-stone-300 mb-1">Kimlik Türü</label>
+                      <label className="block text-xs text-stone-300 mb-1">Kimlik Türü (İsteğe Bağlı)</label>
                       <select
                         value={guestIdType}
                         onChange={(e) => setGuestIdType(e.target.value)}
@@ -4481,43 +4481,41 @@ export default function App() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs text-stone-300 mb-1">T.C. / Pasaport No (KBS)</label>
+                      <label className="block text-xs text-stone-300 mb-1">T.C. / Pasaport No (İsteğe Bağlı)</label>
                       <input
                         type="text"
-                        required
-                        placeholder="11 hane T.C. veya Pasaport"
+                        placeholder="İsteğe bağlı (girişte ibraz edilebilir)"
                         value={guestIdNumber}
                         onChange={(e) => setGuestIdNumber(e.target.value)}
                         className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-amber-400"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-stone-300 mb-1">Doğum Tarihi</label>
+                      <label className="block text-xs text-stone-300 mb-1">Doğum Tarihi (İsteğe Bağlı)</label>
                       <input
                         type="date"
-                        required
                         value={guestBirthDate}
                         onChange={(e) => setGuestBirthDate(e.target.value)}
                         className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-stone-300 mb-1">Cinsiyet</label>
+                      <label className="block text-xs text-stone-300 mb-1">Cinsiyet (İsteğe Bağlı)</label>
                       <select
                         value={guestGender}
                         onChange={(e) => setGuestGender(e.target.value)}
                         className="w-full rounded-xl bg-[#10192d] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                       >
-                        <option value="belirtilmedi">Seçiniz</option>
+                        <option value="belirtilmedi">Belirtmek İstemiyorum</option>
                         <option value="kadin">Kadın</option>
                         <option value="erkek">Erkek</option>
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs text-stone-300 mb-1">Uyruk</label>
+                      <label className="block text-xs text-stone-300 mb-1">Uyruk (İsteğe Bağlı)</label>
                       <input
                         type="text"
-                        required
+                        placeholder="Örn: TÜRKİYE"
                         value={guestNationality}
                         onChange={(e) => setGuestNationality(e.target.value)}
                         className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
@@ -4530,10 +4528,11 @@ export default function App() {
                         onChange={(e) => setGuestCheckInTime(e.target.value)}
                         className="w-full rounded-xl bg-[#10192d] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                       >
-                        <option value="13:00">13:00 (Standart Giriş)</option>
-                        <option value="15:00">15:00</option>
-                        <option value="18:00">18:00</option>
-                        <option value="21:00">21:00 (Geç Giriş)</option>
+                        {['12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00', '00:00', '01:00', '02:00', '03:00', '04:00', '05:00', '06:00', '07:00', '08:00', '09:00', '10:00'].map((hr) => (
+                          <option key={hr} value={hr}>
+                            {hr === '12:00' ? '12:00 (Standart Giriş)' : hr}
+                          </option>
+                        ))}
                       </select>
                     </div>
                   </div>
