@@ -90,8 +90,17 @@ BEGIN
   END IF;
 
   RETURN QUERY
-  SELECT * FROM public.staff_messages
-  ORDER BY created_at DESC
+  SELECT * FROM public.staff_messages sm
+  WHERE v_staff.role IN ('patron', 'admin')
+     OR sm.target_type = 'department'
+     OR (
+       sm.target_type = 'direct'
+       AND (
+         UPPER(COALESCE(sm.sender_code, '')) = UPPER(v_staff.staff_code)
+         OR UPPER(COALESCE(sm.target_staff_code, '')) = UPPER(v_staff.staff_code)
+       )
+     )
+  ORDER BY sm.created_at DESC
   LIMIT 80;
 END;
 $$;
