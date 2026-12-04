@@ -3891,14 +3891,45 @@ export default function YonetimApp() {
               <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-3">
                 <h2 className="font-serif text-lg font-bold text-white">👨‍🍳 Canlı Mutfak &amp; Oda Servisi Siparişleri</h2>
                 {orders.length === 0 ? <div className="text-xs text-gray-400">Aktif sipariş yok.</div> : orders.map((o) => (
-                  <div key={o.id} className="rounded-2xl bg-white/[0.06] border border-white/10 p-3 flex items-center justify-between gap-2 text-xs">
+                  <div key={o.id} className="rounded-2xl bg-white/[0.06] border border-white/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div>
                       <div className="font-bold text-white">{o.order_code} • {o.source_type === 'oda' ? `Oda ${o.room_id}` : `Masa ${o.table_number || '01'}`}</div>
-                      <div className="text-amber-300">₺{o.total_amount} ({o.payment_method})</div>
+                      <div className="text-amber-300">₺{o.total_amount} ({o.payment_method}) • <span className="uppercase text-gray-300">{o.status}</span></div>
                     </div>
-                    <button type="button" onClick={() => advanceOrder(o.id, o.status === 'preparing' ? 'ready' : 'delivered')} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-semibold">
-                      {o.status === 'preparing' ? 'Hazır İşaretle' : o.status === 'ready' ? 'Teslim Edildi' : 'Tamamlandı'}
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      {isPatron && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const nextAmtStr = window.prompt(`${o.order_code} yeni sipariş tutarı (₺):`, String(o.total_amount || 0));
+                              if (nextAmtStr === null) return;
+                              const nextAmt = Number(nextAmtStr);
+                              if (Number.isNaN(nextAmt) || nextAmt < 0) return;
+                              await supabase.from('folio_orders').update({ total_amount: nextAmt }).eq('id', o.id);
+                              await recordStaffAction('SIPARIS_DUZENLE', o.order_code, `Yeni tutar: ₺${nextAmt}`);
+                              setStatusMsg(`${o.order_code} tutarı ₺${nextAmt} olarak güncellendi.`);
+                              loadAll();
+                            }}
+                            className="px-2 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 font-bold"
+                            title="Sipariş tutarını düzenle"
+                          >
+                            ✏️
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => advanceOrder(o.id, 'cancelled')}
+                            className="px-2 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 font-bold"
+                            title="Siparişi iptal et"
+                          >
+                            ❌
+                          </button>
+                        </>
+                      )}
+                      <button type="button" onClick={() => advanceOrder(o.id, o.status === 'preparing' ? 'ready' : 'delivered')} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-semibold">
+                        {o.status === 'preparing' ? 'Hazır İşaretle' : o.status === 'ready' ? 'Teslim Edildi' : 'Tamamlandı'}
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -5566,7 +5597,46 @@ export default function YonetimApp() {
                     </form>
 
                     <div className="min-w-0 rounded-2xl bg-white/[0.06] border border-amber-400/25 p-3 sm:p-3.5 space-y-2">
-                      <div className="font-bold text-amber-300">➕ Odaya Ekstra / Harcama Ekle</div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="font-bold text-amber-300">➕ Odaya Ekstra / Harcama Ekle</div>
+                        {Number(activeRes.folio_extras_total || 0) > 0 && (
+                          <div className="flex items-center gap-1.5 text-[11px]">
+                            <span className="px-2 py-0.5 rounded bg-amber-400/15 border border-amber-400/30 text-amber-200 font-bold">
+                              Mevcut: ₺{Number(activeRes.folio_extras_total).toLocaleString('tr-TR')}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setRoomPriceEdit({ open: true, total: String(activeRes.guest_paid_total || 0), extras: String(activeRes.folio_extras_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '', booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '' })}
+                              className="px-2 py-0.5 rounded bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 font-bold"
+                              title="Ekstra tutarını düzenle"
+                            >
+                              ✏️ Düzenle
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmAction({
+                                title: `Ekstra / Bahçe Sıfırlama — Oda ${rm?.room_number}`,
+                                message: `Bu odadaki ₺${Number(activeRes.folio_extras_total).toLocaleString('tr-TR')} ekstra/bahçe tutarını 0₺ olarak sıfırlamak istiyor musunuz?`,
+                                confirmLabel: 'Evet, 0₺ Yap',
+                                tone: 'rose',
+                                onConfirm: async () => {
+                                  const pRes = await portalExec('update_res_details', { reservation_id: activeRes.id, folio_extras_total: 0 });
+                                  if (!pRes) {
+                                    await supabase.from('reservations').update({ folio_extras_total: 0 }).eq('id', activeRes.id);
+                                    await recordStaffAction('EKSTRA_SIFIRLA', activeRes.reservation_code, 'Ekstra / Bahçe 0₺ yapıldı');
+                                  }
+                                  setStatusMsg(`Oda ${rm?.room_number} ekstra/bahçe hesabı 0₺ olarak sıfırlandı.`);
+                                  await loadAll();
+                                },
+                              })}
+                              className="px-2 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 font-bold"
+                              title="Ekstra tutarını sıfırla"
+                            >
+                              🗑️ 0₺
+                            </button>
+                          </div>
+                        )}
+                      </div>
                       <div className="flex flex-wrap gap-1.5">
                         {[
                           { label: 'Kahvaltı', amt: 250 },
