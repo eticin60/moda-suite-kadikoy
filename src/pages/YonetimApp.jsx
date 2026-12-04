@@ -68,6 +68,7 @@ export default function YonetimApp() {
 
   const [session, setSession] = useState(null);
   const [staffSession, setStaffSession] = useState(null);
+  const [staffPin, setStaffPin] = useState('');
   const [staffLoginForm, setStaffLoginForm] = useState({ code: '', pin: '' });
   const [authEmail, setAuthEmail] = useState('admin@modasuitehotel.com');
   const [authPass, setAuthPass] = useState('');
@@ -318,6 +319,27 @@ export default function YonetimApp() {
     if (r14?.data) setMenuItems(r14.data);
     if (r15?.data) setHkLogs(r15.data);
     if (r16?.data) setHistoryReservations(r16.data);
+    if (!session && staffSession && staffPin && (!r2.data || r2.data.length === 0)) {
+      const { data: portalData } = await supabase.rpc('portal_get_workspace_data', {
+        p_staff_code: staffSession.staff_code,
+        p_pin_code: staffPin,
+      });
+      if (portalData?.ok) {
+        if (Array.isArray(portalData.rooms) && portalData.rooms.length > 0) setRooms(portalData.rooms);
+        if (Array.isArray(portalData.reservations)) {
+          setReservations(
+            viewScope === 'from_dec1'
+              ? portalData.reservations.filter((x) => x.check_in >= '2026-12-01')
+              : portalData.reservations.filter((x) => x.check_out >= monthStart && x.check_in < nextM)
+          );
+          setHistoryReservations(portalData.reservations.filter((x) => x.status !== 'blocked'));
+        }
+        if (Array.isArray(portalData.guests)) setGuests(portalData.guests);
+        if (Array.isArray(portalData.orders)) setOrders(portalData.orders);
+        if (Array.isArray(portalData.hk_logs)) setHkLogs(portalData.hk_logs);
+        if (Array.isArray(portalData.menu_items)) setMenuItems(portalData.menu_items);
+      }
+    }
     } finally {
       isFetchingRef.current = false;
       if (pendingReloadRef.current) {
@@ -725,16 +747,18 @@ export default function YonetimApp() {
                 p_expected_role: expectedStaffRole,
               });
               if (error) { setAuthError(error.message); return; }
+              setStaffPin(staffLoginForm.pin);
               setStaffSession(data);
+              if (data?.role) setRoleView(data.role);
             }}
             className="max-w-md w-full rounded-3xl bg-gradient-to-br from-[#16201b]/95 to-[#0e1512]/95 border border-emerald-400/35 p-7 space-y-4 shadow-2xl"
           >
             <div className="flex items-center gap-3">
-              <img src="assets/main-logo.jpg" alt="Moda Suite" className="w-12 h-12 rounded-full border-2 border-emerald-400/70 object-cover" />
+              <img src="assets/main-logo.jpg" alt="Kadıköy Moda Suite" className="w-12 h-12 rounded-full border-2 border-emerald-400/70 object-cover" />
               <div>
-                <span className="text-[10px] uppercase tracking-widest text-emerald-300 font-bold">DEPARTMAN PERSONEL GİRİŞİ</span>
+                <span className="text-[10px] uppercase tracking-widest text-emerald-300 font-bold">KADIKÖY MODA SUİTE • DEPARTMAN PORTALI</span>
                 <h1 className="font-serif text-xl font-bold text-white">
-                  {expectedStaffRole === 'reception' ? '🏨 Resepsiyon Paneli' : expectedStaffRole === 'kitchen' ? '👨‍🍳 Mutfak KDS Paneli' : '🧹 Hizmetli / Kat Hizmetleri'}
+                  {expectedStaffRole === 'reception' ? '🏨 Kadıköy Moda Suite Resepsiyon' : expectedStaffRole === 'kitchen' ? '👨‍🍳 Kadıköy Moda Suite Mutfak KDS' : '🧹 Kadıköy Moda Suite Kat Hizmetleri'}
                 </h1>
               </div>
             </div>
@@ -752,10 +776,10 @@ export default function YonetimApp() {
       <div className="min-h-screen bg-[#080c0a] flex items-center justify-center p-4">
         <div className="max-w-md w-full rounded-3xl bg-gradient-to-br from-[#16201b]/95 to-[#0e1512]/95 border border-amber-400/35 p-7 space-y-5 shadow-2xl">
           <div className="flex items-center gap-3">
-            <img src="assets/main-logo.jpg" alt="Moda Suite" className="w-12 h-12 rounded-full border-2 border-amber-400/70 object-cover" />
+            <img src="assets/main-logo.jpg" alt="Kadıköy Moda Suite" className="w-12 h-12 rounded-full border-2 border-amber-400/70 object-cover" />
             <div>
-              <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">YÖNETİM &amp; PMS PORTALI</span>
-              <h1 className="font-serif text-xl font-bold text-white">Moda Suite Yetkili Girişi</h1>
+              <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">KADIKÖY MODA SUİTE • YÖNETİM &amp; PMS PORTALI</span>
+              <h1 className="font-serif text-xl font-bold text-white">Kadıköy Moda Suite Yetkili Girişi</h1>
             </div>
           </div>
           {authError && <p className="text-xs text-rose-300 bg-rose-500/15 p-2.5 rounded-xl">{authError}</p>}
@@ -778,6 +802,7 @@ export default function YonetimApp() {
                   p_expected_role: null,
                 });
                 if (error) { setAuthError(error.message); return; }
+                setStaffPin(staffLoginForm.pin);
                 setStaffSession(data);
                 if (data?.role) setRoleView(data.role);
               }}
@@ -958,6 +983,7 @@ export default function YonetimApp() {
               onClick={() => {
                 if (session) supabase.auth.signOut();
                 setStaffSession(null);
+                setStaffPin('');
               }}
               className="px-4 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 transition"
             >
