@@ -1205,9 +1205,29 @@ export default function YonetimApp() {
     const ci = String(r?.check_in || '').slice(0, 10);
     return ci >= '2026-12-01';
   };
+  // Expedia Collect (+38 gün vade): Check-in + 38 gün sonraki aya ciro olarak yansır; Hotel Collect (Otelde Tahsil) giriş ayında sayılır
+  const isExpediaDeferred = (r) => {
+    const ch = String(r?.channel || '').toLowerCase();
+    if (!['expedia', 'hotels_com'].includes(ch)) return false;
+    const txt = `${r?.raw_excel_text || ''} ${r?.notes || ''}`;
+    if (/hotel collect|otelde tahsil/i.test(txt)) return false;
+    if (['hotel_cash', 'hotel_pos', 'hotel_iban'].includes(r?.payment_collector)) return false;
+    return true;
+  };
+  const getExpediaPayoutDate = (r) => {
+    const ci = String(r?.check_in || '').slice(0, 10);
+    if (!ci) return '';
+    const dt = new Date(`${ci}T12:00:00`);
+    dt.setDate(dt.getDate() + 38);
+    return toLocalDateStr(dt);
+  };
+  const getRevenueMonthPrefix = (r) => {
+    if (isExpediaDeferred(r)) return getExpediaPayoutDate(r).slice(0, 7);
+    return String(r?.check_in || '').slice(0, 7);
+  };
   const monthResCodes = new Set(
     reservations
-      .filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && String(r.check_in || '').startsWith(activeMonthPrefix) && isRevenueSinceTakeover(r))
+      .filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && getRevenueMonthPrefix(r) === activeMonthPrefix && isRevenueSinceTakeover(r))
       .map((r) => r.reservation_code)
       .filter(Boolean)
   );
@@ -1220,13 +1240,13 @@ export default function YonetimApp() {
     return true;
   });
   const monthlyRevenue =
-    reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency !== 'EUR' && r.currency !== 'USD' && String(r.check_in || '').startsWith(activeMonthPrefix) && isRevenueSinceTakeover(r)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0)
+    reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency !== 'EUR' && r.currency !== 'USD' && getRevenueMonthPrefix(r) === activeMonthPrefix && isRevenueSinceTakeover(r)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0)
     + standaloneMonthLedgerIn.filter((l) => parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
   const monthlyRevenueEur =
-    reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency === 'EUR' && String(r.check_in || '').startsWith(activeMonthPrefix) && isRevenueSinceTakeover(r)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0)
+    reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency === 'EUR' && getRevenueMonthPrefix(r) === activeMonthPrefix && isRevenueSinceTakeover(r)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0)
     + standaloneMonthLedgerIn.filter((l) => parseLedgerCurrency(l) === 'EUR').reduce((s, l) => s + Number(l.amount || 0), 0);
   const monthlyRevenueUsd =
-    reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency === 'USD' && String(r.check_in || '').startsWith(activeMonthPrefix) && isRevenueSinceTakeover(r)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0)
+    reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency === 'USD' && getRevenueMonthPrefix(r) === activeMonthPrefix && isRevenueSinceTakeover(r)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0)
     + standaloneMonthLedgerIn.filter((l) => parseLedgerCurrency(l) === 'USD').reduce((s, l) => s + Number(l.amount || 0), 0);
   const isHotelCollectedChannel = (ch) => !['airbnb', 'expedia', 'booking'].includes((ch || '').toLowerCase());
   const getChannelLabel = (ch) => ({
@@ -6268,8 +6288,8 @@ export default function YonetimApp() {
         const todayOutRows = reservations.filter((r) => r.status !== 'cancelled' && r.check_out === todayStr);
         const todayOrders = orders.filter((o) => String(o.created_at || '').slice(0, 10) === todayStr);
         const todayLedgerIn = ledger.filter((l) => l.entry_date === todayStr && l.entry_type === 'gelir');
-        const monthAllRes = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && String(r.check_in || '').startsWith(activeMonthPrefix));
-        const monthRes = monthAllRes.filter((r) => isRevenueSinceTakeover(r));
+        const monthRes = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && getRevenueMonthPrefix(r) === activeMonthPrefix && isRevenueSinceTakeover(r));
+        const expediaDeferredThisMonth = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && String(r.check_in || '').startsWith(activeMonthPrefix) && isExpediaDeferred(r) && isRevenueSinceTakeover(r));
         const titleMap = {
           rooms: `Toplam Oda Listesi (${rooms.length} Suit)`,
           occupied: `Bugün Dolu Odalar (${occupiedToday}/${rooms.length || 10} • %${occupancyPct})`,
@@ -6536,6 +6556,30 @@ export default function YonetimApp() {
                       <div className="font-serif text-lg font-bold text-sky-300">${monthlyRevenueUsd.toFixed(2)}</div>
                     </div>
                   </div>
+                  {expediaDeferredThisMonth.length > 0 && (
+                    <div className="rounded-2xl bg-sky-500/10 border border-sky-400/35 p-3 space-y-1.5 text-[11px]">
+                      <div className="font-bold text-sky-300 flex flex-wrap items-center justify-between gap-2">
+                        <span>⏳ Expedia (+38 Gün Vade — Bu Ay Ciroya Eklenmedi, Ödeme Ayında Yansıyacak)</span>
+                        <span>{expediaDeferredThisMonth.length} Kayıt</span>
+                      </div>
+                      <div className="space-y-1">
+                        {expediaDeferredThisMonth.map((er) => {
+                          const pDt = getExpediaPayoutDate(er);
+                          const eGuest = (er.reservation_guests || []).map((g) => g.full_name).filter(Boolean).join(' & ') || er.raw_excel_text || er.reservation_code;
+                          return (
+                            <div key={`exp-def-${er.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/[0.05] px-2.5 py-1.5">
+                              <span className="text-gray-200">
+                                <strong>Oda {er.rooms?.room_number || er.room_id}</strong> • {eGuest} (Giriş: {fmtDateTR(er.check_in)})
+                              </span>
+                              <span className="text-sky-200 font-bold">
+                                📅 Ödeme: {fmtDateTR(pDt)} ({pDt.slice(0, 7)}) • {currencySymbol(er.currency)}{Number(er.guest_paid_total || 0).toLocaleString('tr-TR')}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                   <div className="max-h-[340px] overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.06]">
                     <table className="w-full text-left text-xs">
                       <thead className="text-gray-400 border-b border-white/10 sticky top-0 bg-[#152547]">
