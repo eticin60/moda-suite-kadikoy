@@ -139,6 +139,39 @@ $$;
 REVOKE ALL ON FUNCTION public.list_staff_directory(TEXT, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.list_staff_directory(TEXT, TEXT) TO anon, authenticated;
 
+-- Patron / Admin mesaj silme RPC
+CREATE OR REPLACE FUNCTION public.delete_staff_message(
+  p_staff_code TEXT,
+  p_pin_code TEXT,
+  p_message_id UUID
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_staff public.staff_members%ROWTYPE;
+BEGIN
+  SELECT * INTO v_staff
+  FROM public.staff_members
+  WHERE UPPER(staff_code) = UPPER(TRIM(p_staff_code))
+    AND pin_code = TRIM(p_pin_code)
+    AND active = TRUE
+  LIMIT 1;
+
+  IF NOT FOUND OR v_staff.role NOT IN ('patron', 'admin') THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Yalnızca Patron / Admin mesaj silebilir');
+  END IF;
+
+  DELETE FROM public.staff_messages WHERE id = p_message_id;
+  RETURN jsonb_build_object('ok', true);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.delete_staff_message(TEXT, TEXT, UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.delete_staff_message(TEXT, TEXT, UUID) TO anon, authenticated;
+
 -- Realtime yayinina ekle (varsa hata vermez)
 DO $$
 BEGIN
