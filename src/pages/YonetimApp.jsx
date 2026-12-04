@@ -1033,7 +1033,7 @@ export default function YonetimApp() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-xs font-mono text-amber-200 flex items-center gap-2 shadow-inner">
-              <span>📅 {liveClock.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', weekday: 'short' })}</span>
+              <span>📅 {liveClock.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', weekday: 'long' })}</span>
               <span className="text-white/25">|</span>
               <span className="text-emerald-300 font-bold">🕒 {liveClock.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
             </div>
@@ -2074,11 +2074,11 @@ export default function YonetimApp() {
                 </div>
               </div>
 
-              <div ref={ganttScrollRef} className="hidden md:block overflow-x-auto pb-2">
+              <div ref={ganttScrollRef} className={`hidden md:block overflow-auto pb-2 ${ganttFullscreen ? 'max-h-[82vh]' : 'max-h-[70vh]'}`}>
               <table className={`w-full text-left text-xs border-collapse ${ganttDays.length > 1 ? 'table-fixed' : ''}`}>
-                <thead>
-                  <tr className="border-b border-white/10">
-                    <th className="py-3 pr-4 w-[185px] text-gray-400 font-semibold sticky left-0 z-20 bg-[#0f1814] shadow-[4px_0_12px_rgba(0,0,0,0.45)]">Oda</th>
+                <thead className="sticky top-0 z-30 bg-[#0d1712] shadow-md">
+                  <tr className="border-b border-white/15">
+                    <th className="py-3 pr-4 w-[185px] text-gray-300 font-semibold sticky top-0 left-0 z-40 bg-[#0d1712] shadow-[4px_0_12px_rgba(0,0,0,0.45)]">Oda</th>
                     {ganttDays.map((d) => {
                       const dt = new Date(`${d}T12:00:00`);
                       const mon = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'][dt.getMonth()];
@@ -2505,6 +2505,91 @@ export default function YonetimApp() {
             return ci === kbsTargetDate || (ci <= kbsTargetDate && co > kbsTargetDate);
           };
           const kbsFilteredGuests = guests.filter(matchesKbsDate);
+          const allResPool = historyReservations.length > 0 ? historyReservations : reservations;
+          const findResForGuest = (g) => reservations.find((r) => r.id === g.reservation_id) || allResPool.find((r) => r.id === g.reservation_id);
+          const inHouseKbsGuests = guests.filter((g) => findResForGuest(g)?.status === 'checked_in');
+          const inHouseIdSet = new Set(inHouseKbsGuests.map((g) => g.id));
+          const dateOnlyKbsGuests = kbsFilteredGuests.filter((g) => !inHouseIdSet.has(g.id));
+
+          const renderKbsTable = (rows, emptyMsg) => (
+            rows.length === 0 ? (
+              <div className="rounded-2xl bg-black/30 border border-white/10 p-5 text-center text-xs text-gray-400">{emptyMsg}</div>
+            ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="text-gray-400 border-b border-white/10">
+                  <tr><th className="py-2 pr-2">Ad Soyad</th><th className="py-2 pr-2">Uyruk / Kimlik</th><th className="py-2 pr-2">Doğum / Cinsiyet</th><th className="py-2 pr-2">Telefon / Plaka</th><th className="py-2 pr-2">Oda / Tarih</th><th className="py-2">KBS (Giriş / Çıkış) &amp; VIP</th></tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {rows.map((g) => {
+                    const parentRes = findResForGuest(g);
+                    const pb = parentRes?.payment_breakdown || {};
+                    const gFlags = pb.guest_flags?.[g.id] || {};
+                    const toggleFlag = async (flagKey) => {
+                      if (!parentRes) return;
+                      const nextPb = { ...pb, guest_flags: { ...(pb.guest_flags || {}), [g.id]: { ...gFlags, [flagKey]: !gFlags[flagKey] } } };
+                      await supabase.from('reservations').update({ payment_breakdown: nextPb }).eq('id', parentRes.id);
+                      await loadAll();
+                    };
+                    const fullRoomObj = rooms.find((rm) => rm.id === (parentRes?.room_id || g.reservations?.room_id));
+                    const rNum = fullRoomObj?.room_number || g.reservations?.rooms?.room_number || g.reservations?.room_id;
+                    const rName = fullRoomObj?.name || `Oda ${rNum || '—'}`;
+                    const { face } = parseGuestImages(g.id_document_path);
+                    const resStatus = parentRes?.status;
+                    return (
+                    <tr key={g.id} className="hover:bg-white/[0.02]">
+                      <td className="py-2 pr-2 font-semibold text-white">
+                        <div className="flex items-center gap-2">
+                          {face ? (
+                            <img src={face} alt={g.full_name} className="w-7 h-7 rounded-lg object-cover border border-amber-400/35 shrink-0" />
+                          ) : (
+                            <div className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center text-[10px] font-bold text-gray-300 shrink-0">{(g.full_name || '?')[0]}</div>
+                          )}
+                          <div>
+                            <span>{g.full_name}</span>
+                            {resStatus === 'checked_in' && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Odada</span>}
+                            {resStatus === 'checked_out' && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-white/10 text-gray-300 text-[10px]">Çıkış Yaptı</span>}
+                            {resStatus === 'confirmed' && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-200 text-[10px]">Bekliyor</span>}
+                            {gFlags.vip && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 text-[10px]">⭐ VIP</span>}
+                            {gFlags.blacklist && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200 text-[10px]">⛔ Kara Liste</span>}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-2 pr-2">
+                        <span className="text-gray-300">{g.nationality}</span> •{' '}
+                        <span className={g.id_number ? 'text-emerald-300 font-mono' : 'text-rose-300 font-bold'}>
+                          {g.id_type} {g.id_number || '⚠️ Eksik'}
+                        </span>
+                      </td>
+                      <td className="py-2 pr-2 text-gray-300">{g.birth_date || (g.age ? `${g.age} yaş` : '—')} • {g.gender}</td>
+                      <td className="py-2 pr-2 text-gray-300">{g.phone || '—'} {g.vehicle_plate ? `• 🚗 ${g.vehicle_plate}` : ''}</td>
+                      <td className="py-2 pr-2">
+                        <div className="flex items-center gap-2">
+                          {renderRoomThumb(rNum, 'w-7 h-7')}
+                          <div className="min-w-0">
+                            <div className="text-amber-300 font-semibold truncate max-w-[180px]" title={rName}>{rName}</div>
+                            <div className="text-[10px] text-gray-400">{fmtDateTR(g.reservations?.check_in || parentRes?.check_in)} → {fmtDateTR(g.reservations?.check_out || parentRes?.check_out || '')}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-2 flex flex-wrap items-center gap-1">
+                        <button type="button" onClick={() => markKbsReported(g.id, !g.kbs_reported)} className={`px-2 py-1 rounded-lg font-semibold ${g.kbs_reported ? 'bg-emerald-500/20 text-emerald-200' : 'bg-amber-400/20 text-amber-200'}`}>
+                          {g.kbs_reported ? '📥 Giriş ✓' : '📥 Giriş'}
+                        </button>
+                        <button type="button" onClick={() => toggleFlag('kbs_out')} className={`px-2 py-1 rounded-lg font-semibold ${gFlags.kbs_out ? 'bg-sky-500/25 text-sky-200' : 'bg-white/10 text-gray-300'}`}>
+                          {gFlags.kbs_out ? '📤 Çıkış ✓' : '📤 Çıkış'}
+                        </button>
+                        <button type="button" onClick={() => toggleFlag('vip')} className={`px-1.5 py-1 rounded-lg ${gFlags.vip ? 'bg-amber-400 text-black font-bold' : 'bg-white/5 text-gray-400'}`} title="VIP İşaretle">⭐</button>
+                        <button type="button" onClick={() => toggleFlag('blacklist')} className={`px-1.5 py-1 rounded-lg ${gFlags.blacklist ? 'bg-rose-500 text-white font-bold' : 'bg-white/5 text-gray-400'}`} title="Kara Liste">⛔</button>
+                      </td>
+                    </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            )
+          );
 
           return (
           <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4">
@@ -2583,74 +2668,56 @@ export default function YonetimApp() {
               </label>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="text-gray-400 border-b border-white/10">
-                  <tr><th className="py-2 pr-2">Ad Soyad</th><th className="py-2 pr-2">Uyruk / Kimlik</th><th className="py-2 pr-2">Doğum / Cinsiyet</th><th className="py-2 pr-2">Telefon / Plaka</th><th className="py-2 pr-2">Oda / Tarih</th><th className="py-2">KBS (Giriş / Çıkış) &amp; VIP</th></tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {kbsFilteredGuests.map((g) => {
-                    const parentRes = reservations.find((r) => r.id === g.reservation_id);
-                    const pb = parentRes?.payment_breakdown || {};
-                    const gFlags = pb.guest_flags?.[g.id] || {};
-                    const toggleFlag = async (flagKey) => {
-                      if (!parentRes) return;
-                      const nextPb = { ...pb, guest_flags: { ...(pb.guest_flags || {}), [g.id]: { ...gFlags, [flagKey]: !gFlags[flagKey] } } };
-                      await supabase.from('reservations').update({ payment_breakdown: nextPb }).eq('id', parentRes.id);
+            {/* 1. BÖLÜM: ŞU AN ODADA OLANLAR (HER ZAMAN ÜSTTE AYRI) */}
+            <div className="rounded-2xl bg-emerald-950/25 border border-emerald-400/35 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <h3 className="font-serif text-base font-bold text-emerald-200">
+                    Şu An Odada Olanlar (Aktif Konaklayanlar)
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 text-xs font-bold">
+                    {inHouseKbsGuests.length} Kişi
+                  </span>
+                </div>
+                {inHouseKbsGuests.some((g) => !g.kbs_reported) && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ids = inHouseKbsGuests.filter((g) => !g.kbs_reported).map((g) => g.id);
+                      if (ids.length === 0) return;
+                      await supabase.from('reservation_guests').update({ kbs_reported: true, kbs_reported_at: new Date().toISOString() }).in('id', ids);
+                      setStatusMsg(`Odadaki ${ids.length} misafir KBS'ye bildirildi olarak işaretlendi.`);
                       await loadAll();
-                    };
-                    const fullRoomObj = rooms.find((rm) => rm.id === (parentRes?.room_id || g.reservations?.room_id));
-                    const rNum = fullRoomObj?.room_number || g.reservations?.rooms?.room_number || g.reservations?.room_id;
-                    const rName = fullRoomObj?.name || `Oda ${rNum || '—'}`;
-                    const { face } = parseGuestImages(g.id_document_path);
-                    return (
-                    <tr key={g.id} className="hover:bg-white/[0.02]">
-                      <td className="py-2 pr-2 font-semibold text-white">
-                        <div className="flex items-center gap-2">
-                          {face ? (
-                            <img src={face} alt={g.full_name} className="w-7 h-7 rounded-lg object-cover border border-amber-400/35 shrink-0" />
-                          ) : (
-                            <div className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center text-[10px] font-bold text-gray-300 shrink-0">{(g.full_name || '?')[0]}</div>
-                          )}
-                          <div>
-                            <span>{g.full_name}</span>
-                            {gFlags.vip && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 text-[10px]">⭐ VIP</span>}
-                            {gFlags.blacklist && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200 text-[10px]">⛔ Kara Liste</span>}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-2 pr-2">
-                        <span className="text-gray-300">{g.nationality}</span> •{' '}
-                        <span className={g.id_number ? 'text-emerald-300 font-mono' : 'text-rose-300 font-bold'}>
-                          {g.id_type} {g.id_number || '⚠️ Eksik'}
-                        </span>
-                      </td>
-                      <td className="py-2 pr-2 text-gray-300">{g.birth_date || (g.age ? `${g.age} yaş` : '—')} • {g.gender}</td>
-                      <td className="py-2 pr-2 text-gray-300">{g.phone || '—'} {g.vehicle_plate ? `• 🚗 ${g.vehicle_plate}` : ''}</td>
-                      <td className="py-2 pr-2">
-                        <div className="flex items-center gap-2">
-                          {renderRoomThumb(rNum, 'w-7 h-7')}
-                          <div className="min-w-0">
-                            <div className="text-amber-300 font-semibold truncate max-w-[180px]" title={rName}>{rName}</div>
-                            <div className="text-[10px] text-gray-400">{fmtDateTR(g.reservations?.check_in)} → {fmtDateTR(g.reservations?.check_out || parentRes?.check_out || '')}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-2 flex flex-wrap items-center gap-1">
-                        <button type="button" onClick={() => markKbsReported(g.id, !g.kbs_reported)} className={`px-2 py-1 rounded-lg font-semibold ${g.kbs_reported ? 'bg-emerald-500/20 text-emerald-200' : 'bg-amber-400/20 text-amber-200'}`}>
-                          {g.kbs_reported ? '📥 Giriş ✓' : '📥 Giriş'}
-                        </button>
-                        <button type="button" onClick={() => toggleFlag('kbs_out')} className={`px-2 py-1 rounded-lg font-semibold ${gFlags.kbs_out ? 'bg-sky-500/25 text-sky-200' : 'bg-white/10 text-gray-300'}`}>
-                          {gFlags.kbs_out ? '📤 Çıkış ✓' : '📤 Çıkış'}
-                        </button>
-                        <button type="button" onClick={() => toggleFlag('vip')} className={`px-1.5 py-1 rounded-lg ${gFlags.vip ? 'bg-amber-400 text-black font-bold' : 'bg-white/5 text-gray-400'}`} title="VIP İşaretle">⭐</button>
-                        <button type="button" onClick={() => toggleFlag('blacklist')} className={`px-1.5 py-1 rounded-lg ${gFlags.blacklist ? 'bg-rose-500 text-white font-bold' : 'bg-white/5 text-gray-400'}`} title="Kara Liste">⛔</button>
-                      </td>
-                    </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    }}
+                    className="px-3 py-1 rounded-xl bg-emerald-500 text-black font-bold text-xs"
+                  >
+                    ✅ Odadakilerin Tümünü Bildir ({inHouseKbsGuests.filter((g) => !g.kbs_reported).length})
+                  </button>
+                )}
+              </div>
+              {renderKbsTable(inHouseKbsGuests, 'Şu an odada aktif konaklayan misafir kaydı yok.')}
+            </div>
+
+            {/* 2. BÖLÜM: SEÇİLİ TARİH / DÖNEM KAYITLARI (DÜN / BUGÜN / ÖZEL TARİH) */}
+            <div className="rounded-2xl bg-black/30 border border-white/10 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-serif text-base font-bold text-amber-200">
+                  {kbsDateMode === 'today'
+                    ? `📅 Bugün (${fmtDateTR(todayStr)}) Giriş Bekleyen / Çıkış Yapanlar`
+                    : kbsDateMode === 'yesterday'
+                    ? `📅 Dün (${fmtDateTR(yesterdayStr)}) Konaklayan & Çıkış Yapanlar`
+                    : kbsDateMode === 'custom'
+                    ? `📅 ${fmtDateTR(kbsCustomDate)} Tarihli Kayıtlar`
+                    : kbsDateMode === 'from_dec1'
+                    ? '📅 01.12.2026 ve Sonrası Diğer Kayıtlar'
+                    : '🗂️ Tüm Geçmiş Diğer Kayıtlar'}
+                </h3>
+                <span className="px-2 py-0.5 rounded-full bg-white/10 text-gray-200 text-xs font-bold">
+                  {dateOnlyKbsGuests.length} Kişi
+                </span>
+              </div>
+              {renderKbsTable(dateOnlyKbsGuests, 'Seçili tarihte odadakiler dışında başka misafir kaydı bulunmuyor.')}
             </div>
 
             {/* MÜŞTERİ PORTFÖYÜ & KONAKLAMA GEÇMİŞİ (Silinmeyen Portreler + Tek Tek Konaklama Tarihleri + Tıklanabilir Detay) */}
