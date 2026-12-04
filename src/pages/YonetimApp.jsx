@@ -1453,17 +1453,19 @@ export default function YonetimApp() {
                           ? 'bg-gradient-to-br from-[#1d1714]/95 to-[#0c1310]/95 border-amber-400/40 hover:border-amber-300'
                           : todayIncoming
                           ? 'bg-gradient-to-br from-[#0e1b28]/95 to-[#0b1318]/95 border-sky-400/45 hover:border-sky-300'
+                          : rm.housekeeping_status === 'dirty'
+                          ? 'bg-gradient-to-br from-[#24132b]/95 to-[#120c16]/95 border-purple-400/55 hover:border-purple-300'
                           : 'bg-gradient-to-br from-[#10221a]/95 to-[#0b130f]/95 border-emerald-400/35 hover:border-emerald-300'
                       }`}
                     >
-                      <div className={`absolute top-0 left-0 right-0 h-1.5 ${activeRes ? 'bg-gradient-to-r from-amber-400 to-rose-400' : todayIncoming ? 'bg-gradient-to-r from-sky-400 to-cyan-400' : 'bg-gradient-to-r from-emerald-400 to-teal-400'}`} />
+                      <div className={`absolute top-0 left-0 right-0 h-1.5 ${activeRes ? 'bg-gradient-to-r from-amber-400 to-rose-400' : todayIncoming ? 'bg-gradient-to-r from-sky-400 to-cyan-400' : rm.housekeeping_status === 'dirty' ? 'bg-gradient-to-r from-purple-400 to-fuchsia-500' : 'bg-gradient-to-r from-emerald-400 to-teal-400'}`} />
                       <div className="space-y-1.5">
                         <div className="flex justify-between items-start gap-2">
                           <div>
                             <div className="font-serif font-bold text-white text-base sm:text-lg leading-snug">{rm.name || `Oda ${rm.room_number}`}</div>
                             <div className="text-[11px] text-gray-300">Kapasite: {rm.capacity} Kişi • <strong className="text-amber-300">₺{Number(rm.weekday_price).toLocaleString('tr-TR')}/gece</strong></div>
                           </div>
-                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${activeRes ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' : todayIncoming ? 'bg-sky-500/20 text-sky-200 border border-sky-400/40' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'}`}>
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${activeRes ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' : todayIncoming ? 'bg-sky-500/20 text-sky-200 border border-sky-400/40' : rm.housekeeping_status === 'dirty' ? 'bg-purple-500/25 text-purple-200 border border-purple-400/45' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'}`}>
                             {statusBadge}
                           </span>
                         </div>
@@ -1545,14 +1547,16 @@ export default function YonetimApp() {
                         </div>
                       ) : (
                         <div className="space-y-2 pt-3 border-t border-white/10">
-                          <div className={`rounded-xl p-3 flex items-center justify-between gap-2 ${todayIncoming ? 'bg-sky-500/10 border border-sky-400/30' : 'bg-emerald-500/10 border border-emerald-400/20'}`}>
+                          <div className={`rounded-xl p-3 flex items-center justify-between gap-2 ${todayIncoming ? 'bg-sky-500/10 border border-sky-400/30' : rm.housekeeping_status === 'dirty' ? 'bg-purple-500/15 border border-purple-400/35' : 'bg-emerald-500/10 border border-emerald-400/20'}`}>
                             <div className="min-w-0">
-                              <div className={`font-bold text-sm ${todayIncoming ? 'text-sky-200' : 'text-emerald-300'}`}>
-                                {todayIncoming ? `Şu An Boş • 🛎️ Bugün ${todayIncoming.check_in_time || '13:00'} Giriş` : 'Müsait Suit • Hemen Girişe Hazır'}
+                              <div className={`font-bold text-sm ${todayIncoming ? 'text-sky-200' : rm.housekeeping_status === 'dirty' ? 'text-purple-200' : 'text-emerald-300'}`}>
+                                {todayIncoming ? `Şu An Boş • 🛎️ Bugün ${todayIncoming.check_in_time || '13:00'} Giriş` : rm.housekeeping_status === 'dirty' ? '🧹 KİRLİ ODA • Temizlik Bekliyor' : 'Müsait Suit • Hemen Girişe Hazır'}
                               </div>
                               <div className="text-[11px] text-gray-300 mt-0.5 truncate">
                                 {todayIncoming
                                   ? `${todayIncoming.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || todayIncoming.reservation_code} (${todayIncoming.guest_count || 1} kişi • ${getChannelLabel(todayIncoming.channel)})`
+                                  : rm.housekeeping_status === 'dirty'
+                                  ? 'Temizlik tamamlanmadan girişe verilmemeli'
                                   : 'Walk-in / WhatsApp / OTA için anında açılabilir'}
                               </div>
                               {todayIncoming && (
@@ -4053,6 +4057,7 @@ export default function YonetimApp() {
                       <div className="flex flex-wrap gap-1 text-[10px]">
                         {[
                           { label: '1 Gece', days: 1 },
+                          { label: '2 Gece', days: 2 },
                           { label: '3 Gece', days: 3 },
                           { label: '1 Hafta', days: 7 },
                           { label: '1 Ay (30g)', days: 30 },
@@ -4079,21 +4084,48 @@ export default function YonetimApp() {
                         ))}
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <input type="date" value={newRes.check_in} onChange={(e) => setNewRes({ ...newRes, check_in: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                      <input type="date" value={newRes.check_out} onChange={(e) => setNewRes({ ...newRes, check_out: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                      <input required placeholder="Misafir Ad Soyad" value={newRes.guest_name} onChange={(e) => setNewRes({ ...newRes, guest_name: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                      <input placeholder="Telefon" value={newRes.phone} onChange={(e) => setNewRes({ ...newRes, phone: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                      <select value={newRes.channel} onChange={(e) => setNewRes({ ...newRes, channel: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
-                        <option value="direct">Otel Müşterisi</option><option value="phone">Rezervasyon Hattı</option><option value="whatsapp">WhatsApp</option><option value="walk_in">Elden / Walk-in</option><option value="airbnb">Airbnb</option><option value="expedia">Expedia</option><option value="booking">Booking.com</option><option value="corporate">Kurumsal / VIP</option>
-                      </select>
-                      <select value={newRes.payment_collector} onChange={(e) => setNewRes({ ...newRes, payment_collector: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
-                        <option value="hotel_cash">Nakit</option><option value="hotel_pos">POS / Kart</option><option value="hotel_iban">Havale / IBAN</option>
-                      </select>
-                      <input type="number" placeholder="Toplam Tutar (₺)" value={newRes.guest_paid_total} onChange={(e) => setNewRes({ ...newRes, guest_paid_total: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                      <input type="number" placeholder="Alınan Peşinat (₺)" value={newRes.paid_amount} onChange={(e) => setNewRes({ ...newRes, paid_amount: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                    <div className="grid grid-cols-2 gap-2.5 text-[11px]">
+                      <label className="space-y-1">
+                        <span className="text-gray-400">📥 Giriş Tarihi</span>
+                        <input type="date" value={newRes.check_in} onChange={(e) => setNewRes({ ...newRes, check_in: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-gray-400">📤 Çıkış Tarihi</span>
+                        <input type="date" value={newRes.check_out} onChange={(e) => setNewRes({ ...newRes, check_out: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-gray-400">👤 Misafir Ad Soyad (Zorunlu)</span>
+                        <input required placeholder="Ad Soyad" value={newRes.guest_name} onChange={(e) => setNewRes({ ...newRes, guest_name: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-gray-400">📞 Telefon (İsteğe Bağlı)</span>
+                        <input placeholder="+90 5XX..." value={newRes.phone} onChange={(e) => setNewRes({ ...newRes, phone: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-gray-400">🌐 Satış Kanalı</span>
+                        <select value={newRes.channel} onChange={(e) => setNewRes({ ...newRes, channel: e.target.value })} className="w-full rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
+                          <option value="direct">Otel Müşterisi</option><option value="phone">Rezervasyon Hattı</option><option value="whatsapp">WhatsApp</option><option value="walk_in">Elden / Walk-in</option><option value="airbnb">Airbnb</option><option value="expedia">Expedia</option><option value="booking">Booking.com</option><option value="corporate">Kurumsal / VIP</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-gray-400">💳 Ödeme Biçimi</span>
+                        <select value={newRes.payment_collector} onChange={(e) => setNewRes({ ...newRes, payment_collector: e.target.value })} className="w-full rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
+                          <option value="hotel_cash">Nakit</option><option value="hotel_pos">POS / Kart</option><option value="hotel_iban">Havale / IBAN</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-amber-300 font-semibold">💰 Toplam Konaklama Tutarı (₺)</span>
+                        <input type="number" placeholder="Örn: 4000" value={newRes.guest_paid_total} onChange={(e) => setNewRes({ ...newRes, guest_paid_total: e.target.value })} className="w-full rounded-lg bg-black/50 border border-amber-400/30 px-2.5 py-1.5 text-white font-bold" />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-emerald-300 font-semibold">💵 Alınan Peşinat (₺)</span>
+                        <input type="number" placeholder="Örn: 1000" value={newRes.paid_amount} onChange={(e) => setNewRes({ ...newRes, paid_amount: e.target.value })} className="w-full rounded-lg bg-black/50 border border-emerald-400/30 px-2.5 py-1.5 text-white font-bold" />
+                      </label>
                     </div>
-                    <input placeholder="Odadaki Diğer Kişiler (virgülle ayırın)" value={newRes.other_guests} onChange={(e) => setNewRes({ ...newRes, other_guests: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                    <label className="block space-y-1 text-[11px]">
+                      <span className="text-gray-400">👥 Odadaki Diğer Kişiler (varsa virgülle ayırın)</span>
+                      <input placeholder="Örn: Ahmet Yılmaz, Ayşe Yılmaz" value={newRes.other_guests} onChange={(e) => setNewRes({ ...newRes, other_guests: e.target.value })} className="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                    </label>
                     {(() => {
                       const conflict = getDateConflict(rm?.id, newRes.check_in, newRes.check_out);
                       return conflict ? (
