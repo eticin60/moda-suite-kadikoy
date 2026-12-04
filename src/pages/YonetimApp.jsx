@@ -720,6 +720,7 @@ export default function YonetimApp() {
   const nowObj = new Date();
   const todayStr = toLocalDateStr(nowObj);
   const nowHHMM = `${String(nowObj.getHours()).padStart(2, '0')}:${String(nowObj.getMinutes()).padStart(2, '0')}`;
+  const isCheckoutPastCutoff = nowObj.getHours() >= 11;
   const isResActiveNow = (r) => {
     if (!r || r.status === 'cancelled' || r.status === 'checked_out') return false;
     // Oda yalnızca misafir gerçekten giriş yaptıysa (checked_in) doludur — saat 11:00 geçse bile personel çıkış verene kadar boşa düşmez!
