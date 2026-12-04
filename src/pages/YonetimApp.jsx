@@ -5193,15 +5193,24 @@ export default function YonetimApp() {
                         <tr><th className="py-2 px-3">Oda</th><th className="py-2 px-3">Tarih</th><th className="py-2 px-3">Kanal</th><th className="py-2 px-3">Misafir / Kod</th><th className="py-2 px-3 text-right">Tutar</th></tr>
                       </thead>
                       <tbody className="divide-y divide-white/5">
-                        {monthRes.map((r) => (
-                          <tr key={r.id} className="hover:bg-white/[0.03]">
-                            <td className="py-2 px-3 font-bold text-white whitespace-nowrap">Oda {r.rooms?.room_number}</td>
-                            <td className="py-2 px-3 text-amber-200 whitespace-nowrap">{r.check_in} → {r.check_out}</td>
-                            <td className="py-2 px-3 uppercase text-gray-300">{r.channel}</td>
-                            <td className="py-2 px-3 text-gray-300 max-w-[200px] truncate">{r.raw_excel_text || r.notes || r.reservation_code}</td>
-                            <td className="py-2 px-3 text-right font-bold text-emerald-300 whitespace-nowrap">{currencySymbol(r.currency)}{Number(r.guest_paid_total || 0).toLocaleString('tr-TR')}</td>
-                          </tr>
-                        ))}
+                        {monthRes.map((r) => {
+                          const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                          const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
+                          return (
+                            <tr key={r.id} className="hover:bg-white/[0.03]">
+                              <td className="py-2 px-3 font-bold text-white whitespace-nowrap">
+                                <div className="flex items-center gap-2">
+                                  {renderRoomThumb(r.rooms?.room_number || r.room_id, 'w-7 h-7')}
+                                  <span>Oda {r.rooms?.room_number || r.room_id}</span>
+                                </div>
+                              </td>
+                              <td className="py-2 px-3 text-amber-200 whitespace-nowrap">{fmtDateTR(r.check_in)} → {fmtDateTR(r.check_out)}</td>
+                              <td className="py-2 px-3 uppercase text-gray-300">{getChannelLabel(r.channel)}</td>
+                              <td className="py-2 px-3 text-white font-medium min-w-[180px]">{gFull}</td>
+                              <td className="py-2 px-3 text-right font-bold text-emerald-300 whitespace-nowrap">{currencySymbol(r.currency)}{Number(r.guest_paid_total || 0).toLocaleString('tr-TR')}</td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -5218,21 +5227,30 @@ export default function YonetimApp() {
                         <tr><th className="py-2.5 px-3">Oda</th><th className="py-2.5 px-3">Tarih</th><th className="py-2.5 px-3">Misafir / Not</th><th className="py-2.5 px-3">Toplam</th><th className="py-2.5 px-3">Alınan</th><th className="py-2.5 px-3">Kalan</th><th className="py-2.5 px-3 text-right">İşlem</th></tr>
                       </thead>
                       <tbody className="divide-y divide-white/5">
-                        {remainingRows.map((r) => (
-                          <tr key={r.id} className="hover:bg-white/[0.03]">
-                            <td className="py-2.5 px-3 font-bold text-white whitespace-nowrap">Oda {r.rooms?.room_number}</td>
-                            <td className="py-2.5 px-3 text-amber-200 whitespace-nowrap">{r.check_in} → {r.check_out}</td>
-                            <td className="py-2.5 px-3 text-gray-300 max-w-[180px] truncate">{r.raw_excel_text || r.notes || r.reservation_code}</td>
-                            <td className="py-2.5 px-3 whitespace-nowrap">{currencySymbol(r.currency)}{r.guest_paid_total}</td>
-                            <td className="py-2.5 px-3 text-emerald-300 whitespace-nowrap">{currencySymbol(r.currency)}{r.paid_amount}</td>
-                            <td className="py-2.5 px-3 font-bold text-rose-300 whitespace-nowrap">{currencySymbol(r.currency)}{r.remaining_balance}</td>
-                            <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                              <button type="button" onClick={() => collectReservationBalance(r)} className="px-3 py-1 rounded-lg bg-emerald-500 text-black font-bold">
-                                Tahsil Et
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
+                        {remainingRows.map((r) => {
+                          const rGuests = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                          const gFull = rGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
+                          return (
+                            <tr key={r.id} className="hover:bg-white/[0.03]">
+                              <td className="py-2.5 px-3 font-bold text-white whitespace-nowrap">
+                                <div className="flex items-center gap-2">
+                                  {renderRoomThumb(r.rooms?.room_number || r.room_id, 'w-7 h-7')}
+                                  <span>Oda {r.rooms?.room_number || r.room_id}</span>
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-3 text-amber-200 whitespace-nowrap">{fmtDateTR(r.check_in)} → {fmtDateTR(r.check_out)}</td>
+                              <td className="py-2.5 px-3 text-white font-medium min-w-[180px]">{gFull}</td>
+                              <td className="py-2.5 px-3 whitespace-nowrap">{currencySymbol(r.currency)}{r.guest_paid_total}</td>
+                              <td className="py-2.5 px-3 text-emerald-300 whitespace-nowrap">{currencySymbol(r.currency)}{r.paid_amount}</td>
+                              <td className="py-2.5 px-3 font-bold text-rose-300 whitespace-nowrap">{currencySymbol(r.currency)}{r.remaining_balance}</td>
+                              <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                                <button type="button" onClick={() => collectReservationBalance(r)} className="px-3 py-1 rounded-lg bg-emerald-500 text-black font-bold">
+                                  Tahsil Et
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
