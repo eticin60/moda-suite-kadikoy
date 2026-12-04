@@ -1147,7 +1147,7 @@ export default function YonetimApp() {
           {[
             { id: 'rezervasyon', label: '📅 Çizelge', roles: ['patron', 'reception', 'technical'] },
             { id: 'pms', label: '🏨 Otel Yönetimi (PMS)', roles: ['patron', 'reception', 'technical'] },
-            { id: 'kbs', label: 'Emniyet KBS', iconSrc: '/assets/kbs.png', roles: ['patron', 'reception', 'technical'] },
+            { id: 'kbs', label: 'Emniyet KBS', iconSrc: 'assets/kbs.png', roles: ['patron', 'reception', 'technical'] },
             { id: 'history', label: '🗂️ Misafir Geçmişi', roles: ['patron', 'reception', 'technical'] },
             { id: 'kds', label: '👨‍🍳 Mutfak & Menü', roles: ['patron', 'kitchen', 'technical'] },
             { id: 'hk', label: '🧹 Temizlik & Kasa', roles: ['patron', 'housekeeping', 'technical'] },
@@ -2667,7 +2667,7 @@ export default function YonetimApp() {
           <div className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <img src="/assets/kbs.png" alt="Emniyet KBS" className="w-10 h-10 rounded-xl object-contain bg-white/10 p-1 border border-white/15 shrink-0" />
+                <img src="assets/kbs.png" alt="Emniyet KBS" className="w-10 h-10 rounded-xl object-contain bg-white/10 p-1 border border-white/15 shrink-0" />
                 <div>
                   <h2 className="font-serif text-xl font-bold text-white">Misafir Kimlik &amp; Emniyet KBS Kayıtları</h2>
                   <p className="text-xs text-gray-400">
@@ -3882,9 +3882,33 @@ export default function YonetimApp() {
                         </div>
                         <div className="text-gray-400">{l.description}</div>
                       </div>
-                      <span className={`font-bold text-sm ${l.entry_type === 'gelir' ? 'text-emerald-300' : 'text-rose-300'}`}>
-                        {l.entry_type === 'gelir' ? '+' : '-'}{sym}{Number(l.amount).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className={`font-bold text-sm ${l.entry_type === 'gelir' ? 'text-emerald-300' : 'text-rose-300'}`}>
+                          {l.entry_type === 'gelir' ? '+' : '-'}{sym}{Number(l.amount).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}
+                        </span>
+                        {isPatron && (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmAction({
+                              title: 'Kasa Kaydı Silme Onayı',
+                              message: `${fmtDateTR(l.entry_date)} tarihli ${sym}${l.amount} (${l.description}) kasa kaydını silmek istediğinize emin misiniz?`,
+                              confirmLabel: 'Evet, Kaydı Sil',
+                              tone: 'rose',
+                              onConfirm: async () => {
+                                const { error } = await supabase.from('finance_ledger').delete().eq('id', l.id);
+                                if (error) { setStatusMsg(`Kasa silme hatası: ${error.message}`); return; }
+                                await recordStaffAction('KASA_SIL', l.entry_date, `${sym}${l.amount} - ${l.description}`);
+                                setStatusMsg('Kasa kaydı silindi.');
+                                loadAll();
+                              },
+                            })}
+                            className="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 text-[11px] font-bold"
+                            title="Kasa Kaydını Sil"
+                          >
+                            🗑️
+                          </button>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
@@ -4545,7 +4569,7 @@ export default function YonetimApp() {
                           )}
                           <button
                             type="button"
-                            onClick={() => setRoomPriceEdit({ open: !roomPriceEdit.open, total: String(activeRes.guest_paid_total || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '' })}
+                            onClick={() => setRoomPriceEdit({ open: !roomPriceEdit.open, total: String(activeRes.guest_paid_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '' })}
                             className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white font-semibold"
                           >
                             ✏️ Fiyat / Döviz / Not Düzenle
@@ -4666,23 +4690,28 @@ export default function YonetimApp() {
                       <form
                         onSubmit={async (e) => {
                           e.preventDefault();
+                          const nextTotal = Number(roomPriceEdit.total) || 0;
+                          const nextPaid = roomPriceEdit.paid !== undefined && roomPriceEdit.paid !== '' ? (Number(roomPriceEdit.paid) || 0) : Number(activeRes.paid_amount || 0);
                           const { error } = await supabase.from('reservations').update({
-                            guest_paid_total: Number(roomPriceEdit.total) || 0,
+                            guest_paid_total: nextTotal,
+                            paid_amount: nextPaid,
+                            payment_status: nextPaid >= nextTotal && nextTotal > 0 ? 'paid' : nextPaid > 0 ? 'partial' : 'unpaid',
                             currency: roomPriceEdit.currency,
                             notes: roomPriceEdit.notes,
                           }).eq('id', activeRes.id);
                           if (error) { setStatusMsg(`Güncelleme hatası: ${error.message}`); return; }
-                          await recordStaffAction('REZERVASYON_DUZENLE', activeRes.reservation_code, `${roomPriceEdit.currency} ${roomPriceEdit.total}`);
-                          setRoomPriceEdit({ open: false, total: '', currency: 'TRY', notes: '' });
-                          setStatusMsg('Fiyat, para birimi ve oda notu güncellendi.');
+                          await recordStaffAction('REZERVASYON_DUZENLE', activeRes.reservation_code, `${roomPriceEdit.currency} Toplam:${nextTotal} Alınan:${nextPaid}`);
+                          setRoomPriceEdit({ open: false, total: '', paid: '', currency: 'TRY', notes: '' });
+                          setStatusMsg('Fiyat, alınan ödeme ve oda notu güncellendi.');
                           loadAll();
                         }}
-                        className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-2 border-t border-white/10"
+                        className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-2 border-t border-white/10"
                       >
                         <select value={roomPriceEdit.currency} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, currency: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-amber-300 font-bold">
                           <option value="TRY">₺ TRY</option><option value="EUR">€ EUR</option><option value="USD">$ USD</option>
                         </select>
-                        <input type="number" step="0.01" placeholder="Toplam Fiyat" value={roomPriceEdit.total} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, total: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input type="number" step="0.01" placeholder="Toplam Tutar" value={roomPriceEdit.total} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, total: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" title="Toplam Konaklama Tutarı" />
+                        <input type="number" step="0.01" placeholder="Alınan (Tahsilat)" value={roomPriceEdit.paid ?? ''} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, paid: e.target.value })} className="rounded-lg bg-black/50 border border-emerald-400/30 px-2.5 py-1.5 text-emerald-200 font-bold" title="Alınan Ödeme (Sıfırlanabilir/Düzenlenebilir)" />
                         <input placeholder="Oda Notu" value={roomPriceEdit.notes} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, notes: e.target.value })} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
                         <button type="submit" className="rounded-lg bg-amber-400 text-black font-bold py-1.5">Kaydet</button>
                       </form>
