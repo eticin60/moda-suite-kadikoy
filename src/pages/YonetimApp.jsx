@@ -1724,7 +1724,8 @@ export default function YonetimApp() {
                         });
                         return [rm.name || `Oda ${rm.room_number}`, whoToday, ...cells];
                       });
-                      downloadCsv(`modasuite-7gunluk-doluluk-${todayStr}.csv`, headers, rows);
+                      const tag = ganttMode === 'month' ? ganttMonthStr : `${ganttSpan}gunluk`;
+                      downloadCsv(`modasuite-${tag}-doluluk-${ganttDays[0]}.csv`, headers, rows);
                     }}
                     className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/35 text-emerald-200 font-bold"
                   >
@@ -1752,7 +1753,9 @@ export default function YonetimApp() {
                         }).join('');
                         return `<tr><td><strong>${rm.name || `Oda ${rm.room_number}`}</strong></td>${tds}</tr>`;
                       }).join('');
-                      printHtmlReport('7 Günlük Moda Suites Doluluk & Blokaj Çizelgesi', `${todayStr} İtibarıyla`, `<table><thead><tr><th>Oda</th>${ths}</tr></thead><tbody>${trs}</tbody></table>`);
+                      const spanTitle = ganttMode === 'month' ? `${ganttMonthStr} Tam Ay (${ganttDays.length} Günlük)` : `${ganttSpan} Günlük`;
+                      const rangeSub = ganttDays.length === 1 ? `${ganttDays[0]} Tarihli Günlük Çizelge` : `${ganttDays[0]} → ${ganttDays[ganttDays.length - 1]}`;
+                      printHtmlReport(`${spanTitle} Moda Suites Doluluk & Blokaj Çizelgesi`, rangeSub, `<table><thead><tr><th>Oda</th>${ths}</tr></thead><tbody>${trs}</tbody></table>`);
                     }}
                     className="px-3 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/35 text-amber-200 font-bold"
                   >
