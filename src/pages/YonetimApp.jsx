@@ -293,6 +293,7 @@ export default function YonetimApp() {
   const [hkLang, setHkLang] = useState(() => {
     try { return localStorage.getItem('ms_hk_lang') || 'tr'; } catch { return 'tr'; }
   });
+  const [dispatchForm, setDispatchForm] = useState({ room_id: 1, items: [], note: '', markDirty: false });
 
   const currencySymbol = (c) => (c === 'EUR' ? '€' : c === 'USD' ? '$' : '₺');
   const fmtDateTR = (iso) => {
@@ -555,6 +556,35 @@ export default function YonetimApp() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'reservation_guests' }, () => loadAll())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'finance_ledger' }, () => loadAll())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'folio_orders' }, () => loadAll())
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'housekeeping_logs' }, (payload) => {
+        const row = payload?.new;
+        if (row && (row.status === 'inspecting' || row.status === 'dirty')) {
+          const isEnNow = (localStorage.getItem('ms_hk_lang') || 'tr') === 'en';
+          const msgTxt = row.note || (isEnNow ? 'New Room Request' : 'Yeni Oda İsteği');
+          const title = row.status === 'inspecting'
+            ? (isEnNow ? `🛎️ Room ${row.room_id} Request!` : `🛎️ Oda ${row.room_id} İstek / Görev!`)
+            : (isEnNow ? `🧹 Room ${row.room_id} Urgent Cleaning!` : `🧹 Oda ${row.room_id} Temizlik!`);
+          setStatusMsg(`${title} ${msgTxt}`);
+          try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(1046, ctx.currentTime);
+            osc.frequency.setValueAtTime(1318, ctx.currentTime + 0.12);
+            osc.frequency.setValueAtTime(1568, ctx.currentTime + 0.24);
+            gain.gain.setValueAtTime(0.14, ctx.currentTime);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.42);
+          } catch {}
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            new Notification(title, { body: msgTxt, icon: 'assets/main-logo.jpg' });
+          }
+        }
+        loadAll();
+      })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'staff_messages' }, () => fetchChatMessages(true))
       .subscribe();
     fetchChatMessages(false);
@@ -1818,6 +1848,100 @@ export default function YonetimApp() {
 
             {activeTab === 'pms' && (
               <>
+            {/* 🛎️ Oda İstek & Hizmetli / Ekip Görev Gönderme Paneli (Resepsiyon • Mutfak • Patron) */}
+            {(() => {
+              const quickItems = [
+                { id: 'Yastık / Battaniye', label: '🛏️ Yastık / Battaniye', en: 'Extra Pillow / Blanket' },
+                { id: 'Havlu / Bornoz', label: '🛁 Havlu / Bornoz', en: 'Towel / Bathrobe Set' },
+                { id: 'Şampuan / Sabun / Buklet', label: '🧼 Şampuan / Sabun', en: 'Shampoo / Soap / Amenities' },
+                { id: 'Tuvalet Kağıdı / Peçete', label: '🧻 Tuvalet Kağıdı', en: 'Toilet Paper / Tissues' },
+                { id: 'Bebek Yatağı / Beşik', label: '🍼 Bebek Yatağı', en: 'Baby Crib' },
+                { id: 'Ütü & Masası', label: '👔 Ütü & Masası', en: 'Iron & Board' },
+                { id: 'Saç Kurutma / Terlik', label: '💇 Fön / Terlik', en: 'Hairdryer / Slippers' },
+                { id: 'Priz / Adaptör', label: '🔌 Uzatma / Adaptör', en: 'Power Strip / Adapter' },
+                { id: 'Su / Çay / Kahve İkram', label: '☕ Su / Çay / Kahve', en: 'Water / Tea / Coffee' },
+                { id: 'Acil Oda Temizliği / Çöp', label: '🧹 Acil Temizlik', en: 'Urgent Clean / Trash', dirty: true },
+                { id: 'Klima / TV / Teknik Arıza', label: '🔧 Teknik / Klima', en: 'AC / TV / Tech Issue' },
+              ];
+              const toggleItem = (id) => {
+                setDispatchForm((prev) => ({
+                  ...prev,
+                  items: prev.items.includes(id) ? prev.items.filter((x) => x !== id) : [...prev.items, id],
+                }));
+              };
+              const sendDispatch = async (e) => {
+                e.preventDefault();
+                const picked = dispatchForm.items;
+                const custom = dispatchForm.note.trim();
+                if (picked.length === 0 && !custom) return;
+                const rmObj = rooms.find((x) => Number(x.id) === Number(dispatchForm.room_id));
+                const enList = picked.map((p) => quickItems.find((q) => q.id === p)?.en || p);
+                const noteBody = `🛎️ İSTEK (${staffSession?.full_name || 'Resepsiyon'}): ${picked.join(', ')}${custom ? ` • ${custom}` : ''} | [${enList.join(', ')}]`;
+                const nextSt = dispatchForm.markDirty || picked.includes('Acil Oda Temizliği / Çöp') ? 'dirty' : 'inspecting';
+                await updateHkStatus(dispatchForm.room_id, nextSt, noteBody);
+                setDispatchForm((prev) => ({ ...prev, items: [], note: '', markDirty: false }));
+                setStatusMsg(`Oda ${rmObj?.room_number || dispatchForm.room_id} için hizmetliye sesli bildirim gönderildi!`);
+              };
+              return (
+                <details className="rounded-3xl bg-[#182a50]/90 border border-amber-400/30 p-3.5 sm:p-4 text-xs shadow-lg">
+                  <summary className="cursor-pointer list-none flex flex-wrap items-center justify-between gap-2 font-bold text-amber-300">
+                    <span className="flex items-center gap-2 text-sm">
+                      <span>🛎️</span> Oda İstek &amp; Hizmetli Çağrı Merkezi (Battaniye, Havlu, Buklet, İkram, Teknik) ▾
+                    </span>
+                    <span className="px-2.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-200 text-[10px]">
+                      Sesli + Anlık Bildirim
+                    </span>
+                  </summary>
+                  <form onSubmit={sendDispatch} className="mt-3 pt-3 border-t border-white/10 space-y-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      {quickItems.map((it) => {
+                        const active = dispatchForm.items.includes(it.id);
+                        return (
+                          <button
+                            key={it.id}
+                            type="button"
+                            onClick={() => toggleItem(it.id)}
+                            className={`px-2.5 py-1.5 rounded-xl font-bold border transition text-[11px] ${
+                              active
+                                ? 'bg-amber-400 text-slate-950 border-amber-300 shadow'
+                                : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/15 text-gray-200'
+                            }`}
+                          >
+                            {it.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                      <select
+                        value={dispatchForm.room_id}
+                        onChange={(e) => setDispatchForm({ ...dispatchForm, room_id: Number(e.target.value) })}
+                        className="sm:col-span-3 rounded-xl bg-[#101c36] border border-amber-400/35 px-3 py-2 text-white font-bold"
+                      >
+                        {rooms.map((rm) => (
+                          <option key={`dp-rm-${rm.id}`} value={rm.id}>
+                            Oda {rm.room_number} — {rm.name || 'Suit'}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        value={dispatchForm.note}
+                        onChange={(e) => setDispatchForm({ ...dispatchForm, note: e.target.value })}
+                        placeholder="Ek detay / adet / not yazın (ör. 2 ekstra yastık + sıcak su)..."
+                        className="sm:col-span-6 rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white"
+                      />
+                      <button
+                        type="submit"
+                        className="sm:col-span-3 py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold shadow"
+                      >
+                        🚀 Hizmetliye Gönder
+                      </button>
+                    </div>
+                  </form>
+                </details>
+              );
+            })()}
+
             {/* 🔔 Canlı Çıkış Saati & "Müşteri Çıktı mı?" Hatırlatma Merkezi */}
             {(() => {
               const dueCheckouts = reservations.filter(
@@ -4387,6 +4511,47 @@ export default function YonetimApp() {
         {/* TAB 3: MUTFAK KDS & QR MENÜ ÜRÜN YÖNETİMİ */}
         {activeTab === 'kds' && (
           <div className="space-y-6">
+            {/* Mutfaktan Hizmetliye / Odaya Hızlı İstek Gönderimi */}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const custom = dispatchForm.note.trim();
+                const picked = dispatchForm.items;
+                if (picked.length === 0 && !custom) return;
+                const noteBody = `👨‍🍳 MUTFAK/SERVİS İSTEK: ${[...picked, custom].filter(Boolean).join(' • ')}`;
+                await updateHkStatus(dispatchForm.room_id, 'inspecting', noteBody);
+                setDispatchForm((prev) => ({ ...prev, items: [], note: '', markDirty: false }));
+              }}
+              className="rounded-3xl bg-[#182a50]/90 border border-amber-400/30 p-4 flex flex-wrap items-center gap-2 text-xs"
+            >
+              <span className="font-bold text-amber-300 mr-1">🛎️ Hizmetliye / Odaya İstek:</span>
+              <select
+                value={dispatchForm.room_id}
+                onChange={(e) => setDispatchForm({ ...dispatchForm, room_id: Number(e.target.value) })}
+                className="rounded-xl bg-[#101c36] border border-white/15 px-2.5 py-2 text-white font-bold"
+              >
+                {rooms.map((rm) => <option key={`kds-dp-${rm.id}`} value={rm.id}>Oda {rm.room_number}</option>)}
+              </select>
+              {['Su / Çay / Kahve İkram', 'Tabak / Çatal / Bardak Alımı', 'Oda Temizlik / Çöp'].map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => setDispatchForm((p) => ({ ...p, items: p.items.includes(q) ? p.items.filter((x) => x !== q) : [...p.items, q] }))}
+                  className={`px-2.5 py-1.5 rounded-xl font-bold border ${dispatchForm.items.includes(q) ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-white/[0.06] border-white/15 text-gray-200'}`}
+                >
+                  {q}
+                </button>
+              ))}
+              <input
+                value={dispatchForm.note}
+                onChange={(e) => setDispatchForm({ ...dispatchForm, note: e.target.value })}
+                placeholder="Not (ör. Oda 4 tepsi toplama)..."
+                className="flex-1 min-w-[160px] rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white"
+              />
+              <button type="submit" className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">
+                🚀 Gönder
+              </button>
+            </form>
             <div className="grid lg:grid-cols-2 gap-5">
               <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-3">
                 <h2 className="font-serif text-lg font-bold text-white">👨‍🍳 Canlı Mutfak &amp; Oda Servisi Siparişleri</h2>
@@ -4871,16 +5036,18 @@ export default function YonetimApp() {
                     ? (isEn ? '✅ Cleaned' : '✅ Temizlendi')
                     : hl.status === 'dirty'
                     ? (isEn ? '🧹 Needs Cleaning' : '🧹 Temizlik İstendi')
+                    : hl.status === 'inspecting'
+                    ? (isEn ? '🛎️ Room Request' : '🛎️ Oda İsteği')
                     : (isEn ? '🔧 Maintenance' : '🔧 Bakım');
                   return (
-                  <div key={hl.id} className="rounded-xl bg-white/[0.06] border border-white/10 p-2.5 space-y-1">
+                  <div key={hl.id} className={`rounded-xl border p-2.5 space-y-1.5 ${hl.status === 'inspecting' ? 'bg-amber-400/10 border-amber-400/40' : 'bg-white/[0.06] border-white/10'}`}>
                     <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-bold text-amber-300">
                           {isEn ? `Room ${hlRoom?.room_number || hl.room_id}` : `Oda ${hlRoom?.room_number || hl.room_id}`}
                         </span>
                         <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
-                          hl.status === 'clean' ? 'bg-emerald-500/20 text-emerald-200' : hl.status === 'dirty' ? 'bg-purple-500/25 text-purple-200' : 'bg-amber-500/20 text-amber-200'
+                          hl.status === 'clean' ? 'bg-emerald-500/20 text-emerald-200' : hl.status === 'dirty' ? 'bg-purple-500/25 text-purple-200' : hl.status === 'inspecting' ? 'bg-amber-400/25 text-amber-200' : 'bg-amber-500/20 text-amber-200'
                         }`}>
                           {stLabel}
                         </span>
@@ -4897,7 +5064,18 @@ export default function YonetimApp() {
                       <span className="text-gray-400">{new Date(hl.created_at).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
                     {(hl.note || hl.notes) && <div className="text-gray-200">{hl.note || hl.notes}</div>}
-                    {hl.staff_name && <div className="text-[10px] text-gray-400">👤 {hl.staff_name}</div>}
+                    <div className="flex items-center justify-between gap-2">
+                      {hl.staff_name && <div className="text-[10px] text-gray-400">👤 {hl.staff_name}</div>}
+                      {hl.status === 'inspecting' && (
+                        <button
+                          type="button"
+                          onClick={() => updateHkStatus(hl.room_id, 'clean', isEn ? 'Request Completed / Delivered ✓' : 'İstek Teslim Edildi / Tamamlandı ✓')}
+                          className="px-2 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[10px]"
+                        >
+                          {isEn ? '✅ Done' : '✅ Teslim Edildi'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                   );
                 });
