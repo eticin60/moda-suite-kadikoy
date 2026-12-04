@@ -4804,6 +4804,66 @@ export default function YonetimApp() {
                         </button>
                       ))}
                     </div>
+                    {(() => {
+                      const allResPool = historyReservations.length > 0 ? historyReservations : reservations;
+                      const roomStats = rooms.map((rm) => {
+                        const rLedger = ledger.filter((l) => {
+                          if (l.entry_type !== 'gelir') return false;
+                          const desc = String(l.description || '');
+                          const codeM = desc.match(/\b(MS-[A-Z0-9-]+)\b/i) || desc.match(/\(([A-Z0-9-]+)\)/);
+                          const mRes = codeM ? (reservations.find((r) => r.reservation_code === codeM[1]) || allResPool.find((r) => r.reservation_code === codeM[1])) : null;
+                          if (mRes) return mRes.room_id === rm.id;
+                          const rmM = desc.match(/Oda\s+(\d+)/i);
+                          return rmM && String(rmM[1]) === String(rm.room_number);
+                        });
+                        const rOrds = orders.filter((o) => o.status !== 'cancelled' && o.room_id === rm.id);
+                        const accTry = rLedger.filter((l) => !isBahceRow(l) && !isExtraRow(l) && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
+                        const accEur = rLedger.filter((l) => !isBahceRow(l) && !isExtraRow(l) && parseLedgerCurrency(l) === 'EUR').reduce((s, l) => s + Number(l.amount || 0), 0);
+                        const accUsd = rLedger.filter((l) => !isBahceRow(l) && !isExtraRow(l) && parseLedgerCurrency(l) === 'USD').reduce((s, l) => s + Number(l.amount || 0), 0);
+                        const bahceAmt = rLedger.filter((l) => isBahceRow(l)).reduce((s, l) => s + Number(l.amount || 0), 0) + rOrds.reduce((s, o) => s + Number(o.total_amount || 0), 0);
+                        const extraAmt = rLedger.filter((l) => isExtraRow(l)).reduce((s, l) => s + Number(l.amount || 0), 0);
+                        const cnt = rLedger.length + rOrds.length;
+                        return { rm, accTry, accEur, accUsd, bahceAmt, extraAmt, cnt };
+                      }).filter((x) => x.cnt > 0);
+                      if (roomStats.length === 0) return null;
+                      return (
+                        <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-3 space-y-2 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-bold text-amber-200">🏨 Oda Bazlı Tahsilat &amp; Harcama Dökümü (Tıklayarak Filtrele)</span>
+                            <span className="text-[10px] text-gray-400">{roomStats.length} Odada Hareket</span>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                            {roomStats.map(({ rm, accTry, accEur, accUsd, bahceAmt, extraAmt, cnt }) => (
+                              <button
+                                key={`rs-${rm.id}`}
+                                type="button"
+                                onClick={() => { setLedgerTypeFilter('all'); setLedgerSearch(`Oda ${rm.room_number}`); }}
+                                className="text-left rounded-xl bg-black/35 hover:bg-white/[0.08] border border-white/10 p-2.5 space-y-1 transition"
+                              >
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="font-bold text-white">Oda {rm.room_number}</span>
+                                  <span className="text-[10px] text-gray-400">{cnt} işlem</span>
+                                </div>
+                                {(accTry > 0 || accEur > 0 || accUsd > 0) && (
+                                  <div className="text-[11px] text-sky-200">
+                                    🏨 Konaklama:{' '}
+                                    <strong className="text-white">
+                                      {[accTry > 0 ? `₺${Math.round(accTry).toLocaleString('tr-TR')}` : '', accEur > 0 ? `€${accEur}` : '', accUsd > 0 ? `$${accUsd}` : ''].filter(Boolean).join(' + ')}
+                                    </strong>
+                                  </div>
+                                )}
+                                {bahceAmt > 0 && (
+                                  <div className="text-[11px] text-emerald-300">🌿 Arka Bahçe: <strong>₺{Math.round(bahceAmt).toLocaleString('tr-TR')}</strong></div>
+                                )}
+                                {extraAmt > 0 && (
+                                  <div className="text-[11px] text-amber-300">➕ Oda Ekstra: <strong>₺{Math.round(extraAmt).toLocaleString('tr-TR')}</strong></div>
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 );
               })()}
