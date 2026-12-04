@@ -1146,6 +1146,24 @@ export default function YonetimApp() {
   }
 
   const toLocalDateStr = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  const calcRoomStayPrice = (roomId, checkInStr, checkOutStr) => {
+    const selRoom = rooms.find((x) => x.id === Number(roomId));
+    if (!selRoom) return 0;
+    const wkday = Number(selRoom.weekday_price || 0);
+    const wkend = Number(selRoom.weekend_price || wkday);
+    if (!checkInStr || !checkOutStr || checkOutStr <= checkInStr) return wkday;
+    let total = 0;
+    const cur = new Date(`${checkInStr}T12:00:00`);
+    const end = new Date(`${checkOutStr}T12:00:00`);
+    let guard = 0;
+    while (cur < end && guard < 120) {
+      const dow = cur.getDay();
+      total += (dow === 5 || dow === 6) ? wkend : wkday;
+      cur.setDate(cur.getDate() + 1);
+      guard += 1;
+    }
+    return total || wkday;
+  };
   const nowObj = new Date();
   const todayStr = toLocalDateStr(nowObj);
   const nowHHMM = `${String(nowObj.getHours()).padStart(2, '0')}:${String(nowObj.getMinutes()).padStart(2, '0')}`;
@@ -1497,7 +1515,13 @@ export default function YonetimApp() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setShowNewBookingForm(true)}
+                  onClick={() => {
+                    const ci = newRes.check_in || todayStr;
+                    const co = newRes.check_out && newRes.check_out > ci ? newRes.check_out : toLocalDateStr(new Date(new Date(`${ci}T12:00:00`).getTime() + 86400000));
+                    const rid = Number(newRes.room_id || rooms[0]?.id || 2);
+                    setNewRes({ ...newRes, room_id: rid, check_in: ci, check_out: co, guest_paid_total: calcRoomStayPrice(rid, ci, co) });
+                    setShowNewBookingForm(true);
+                  }}
                   className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs"
                 >
                   + Yeni Otel Rezervasyonu
@@ -6866,9 +6890,7 @@ export default function YonetimApp() {
                   value={newRes.room_id}
                   onChange={(e) => {
                     const rid = Number(e.target.value);
-                    const selRoom = rooms.find((x) => x.id === rid);
-                    const nights = Math.max(1, Math.round((new Date(newRes.check_out) - new Date(newRes.check_in)) / 86400000) || 1);
-                    setNewRes({ ...newRes, room_id: rid, guest_paid_total: selRoom ? Number(selRoom.weekday_price) * nights : newRes.guest_paid_total });
+                    setNewRes({ ...newRes, room_id: rid, guest_paid_total: calcRoomStayPrice(rid, newRes.check_in, newRes.check_out) });
                   }}
                   className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white"
                 >
@@ -6882,9 +6904,11 @@ export default function YonetimApp() {
                   value={newRes.check_in}
                   onChange={(e) => {
                     const ci = e.target.value;
-                    const selRoom = rooms.find((x) => x.id === Number(newRes.room_id));
-                    const nights = Math.max(1, Math.round((new Date(newRes.check_out) - new Date(ci)) / 86400000) || 1);
-                    setNewRes({ ...newRes, check_in: ci, guest_paid_total: selRoom ? Number(selRoom.weekday_price) * nights : newRes.guest_paid_total });
+                    let co = newRes.check_out;
+                    if (!co || co <= ci) {
+                      co = toLocalDateStr(new Date(new Date(`${ci}T12:00:00`).getTime() + 86400000));
+                    }
+                    setNewRes({ ...newRes, check_in: ci, check_out: co, guest_paid_total: calcRoomStayPrice(newRes.room_id, ci, co) });
                   }}
                   className="w-full rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white"
                 />
@@ -6896,9 +6920,7 @@ export default function YonetimApp() {
                   value={newRes.check_out}
                   onChange={(e) => {
                     const co = e.target.value;
-                    const selRoom = rooms.find((x) => x.id === Number(newRes.room_id));
-                    const nights = Math.max(1, Math.round((new Date(co) - new Date(newRes.check_in)) / 86400000) || 1);
-                    setNewRes({ ...newRes, check_out: co, guest_paid_total: selRoom ? Number(selRoom.weekday_price) * nights : newRes.guest_paid_total });
+                    setNewRes({ ...newRes, check_out: co, guest_paid_total: calcRoomStayPrice(newRes.room_id, newRes.check_in, co) });
                   }}
                   className="w-full rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white"
                 />
@@ -6945,12 +6967,11 @@ export default function YonetimApp() {
                   onClick={() => {
                     const ci = newRes.check_in || todayStr;
                     const co = new Date(new Date(`${ci}T12:00:00`).getTime() + dur.days * 86400000).toISOString().slice(0, 10);
-                    const selRoom = rooms.find((x) => x.id === Number(newRes.room_id));
                     setNewRes({
                       ...newRes,
                       check_in: ci,
                       check_out: co,
-                      guest_paid_total: selRoom ? Number(selRoom.weekday_price) * dur.days : newRes.guest_paid_total,
+                      guest_paid_total: calcRoomStayPrice(newRes.room_id, ci, co),
                     });
                   }}
                   className="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-emerald-500 hover:text-black border border-white/10 text-emerald-200 font-semibold transition"
