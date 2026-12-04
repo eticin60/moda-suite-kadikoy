@@ -2888,7 +2888,8 @@ export default function YonetimApp() {
                     const toggleFlag = async (flagKey) => {
                       if (!parentRes) return;
                       const nextPb = { ...pb, guest_flags: { ...(pb.guest_flags || {}), [g.id]: { ...gFlags, [flagKey]: !gFlags[flagKey] } } };
-                      await supabase.from('reservations').update({ payment_breakdown: nextPb }).eq('id', parentRes.id);
+                      const pRes = await portalExec('update_res_details', { reservation_id: parentRes.id, payment_breakdown: nextPb });
+                      if (!pRes) await supabase.from('reservations').update({ payment_breakdown: nextPb }).eq('id', parentRes.id);
                       await loadAll();
                     };
                     const fullRoomObj = rooms.find((rm) => rm.id === (parentRes?.room_id || g.reservations?.room_id));
@@ -4993,15 +4994,26 @@ export default function YonetimApp() {
                           e.preventDefault();
                           const nextTotal = Number(roomPriceEdit.total) || 0;
                           const nextPaid = roomPriceEdit.paid !== undefined && roomPriceEdit.paid !== '' ? (Number(roomPriceEdit.paid) || 0) : Number(activeRes.paid_amount || 0);
-                          const { error } = await supabase.from('reservations').update({
+                          const pRes = await portalExec('update_res_details', {
+                            reservation_id: activeRes.id,
                             guest_paid_total: nextTotal,
                             paid_amount: nextPaid,
-                            payment_status: nextPaid >= nextTotal && nextTotal > 0 ? 'paid' : nextPaid > 0 ? 'partial' : 'unpaid',
                             currency: roomPriceEdit.currency,
                             notes: roomPriceEdit.notes,
-                          }).eq('id', activeRes.id);
-                          if (error) { setStatusMsg(`Güncelleme hatası: ${error.message}`); return; }
-                          await recordStaffAction('REZERVASYON_DUZENLE', activeRes.reservation_code, `${roomPriceEdit.currency} Toplam:${nextTotal} Alınan:${nextPaid}`);
+                          });
+                          if (pRes) {
+                            if (pRes.error) { setStatusMsg(`Güncelleme hatası: ${pRes.error.message}`); return; }
+                          } else {
+                            const { error } = await supabase.from('reservations').update({
+                              guest_paid_total: nextTotal,
+                              paid_amount: nextPaid,
+                              payment_status: nextPaid >= nextTotal && nextTotal > 0 ? 'paid' : nextPaid > 0 ? 'partial' : 'unpaid',
+                              currency: roomPriceEdit.currency,
+                              notes: roomPriceEdit.notes,
+                            }).eq('id', activeRes.id);
+                            if (error) { setStatusMsg(`Güncelleme hatası: ${error.message}`); return; }
+                            await recordStaffAction('REZERVASYON_DUZENLE', activeRes.reservation_code, `${roomPriceEdit.currency} Toplam:${nextTotal} Alınan:${nextPaid}`);
+                          }
                           setRoomPriceEdit({ open: false, total: '', paid: '', currency: 'TRY', notes: '' });
                           setStatusMsg('Fiyat, alınan ödeme ve oda notu güncellendi.');
                           loadAll();
@@ -5242,7 +5254,8 @@ export default function YonetimApp() {
                               onSubmit={async (e) => {
                                 e.preventDefault();
                                 const fullName = `${editGuestDraft.first_name} ${editGuestDraft.last_name}`.trim();
-                                await supabase.from('reservation_guests').update({
+                                const pRes = await portalExec('update_guest', {
+                                  guest_id: g.id,
                                   first_name: editGuestDraft.first_name.trim(),
                                   last_name: editGuestDraft.last_name.trim() || null,
                                   full_name: fullName,
@@ -5252,11 +5265,28 @@ export default function YonetimApp() {
                                   vehicle_plate: editGuestDraft.vehicle_plate.trim().toUpperCase() || null,
                                   phone: editGuestDraft.phone.trim() || null,
                                   gender: editGuestDraft.gender,
-                                  age: editGuestDraft.age ? Number(editGuestDraft.age) : null,
                                   birth_date: editGuestDraft.birth_date || null,
                                   id_document_path: editGuestDraft.id_document_path || g.id_document_path || null,
-                                }).eq('id', g.id);
-                                await recordStaffAction('KBS_KISI_GUNCELLE', activeRes.reservation_code, `${fullName} (${editGuestDraft.id_number || '—'})`);
+                                });
+                                if (pRes) {
+                                  if (pRes.error) { setStatusMsg(`Misafir güncelleme hatası: ${pRes.error.message}`); return; }
+                                } else {
+                                  await supabase.from('reservation_guests').update({
+                                    first_name: editGuestDraft.first_name.trim(),
+                                    last_name: editGuestDraft.last_name.trim() || null,
+                                    full_name: fullName,
+                                    id_type: editGuestDraft.id_type,
+                                    id_number: editGuestDraft.id_number.trim() || null,
+                                    nationality: editGuestDraft.nationality.trim().toUpperCase() || 'TÜRKİYE',
+                                    vehicle_plate: editGuestDraft.vehicle_plate.trim().toUpperCase() || null,
+                                    phone: editGuestDraft.phone.trim() || null,
+                                    gender: editGuestDraft.gender,
+                                    age: editGuestDraft.age ? Number(editGuestDraft.age) : null,
+                                    birth_date: editGuestDraft.birth_date || null,
+                                    id_document_path: editGuestDraft.id_document_path || g.id_document_path || null,
+                                  }).eq('id', g.id);
+                                  await recordStaffAction('KBS_KISI_GUNCELLE', activeRes.reservation_code, `${fullName} (${editGuestDraft.id_number || '—'})`);
+                                }
                                 setEditingGuestId(null);
                                 setStatusMsg('Misafir kimlik bilgileri güncellendi.');
                                 loadAll();
