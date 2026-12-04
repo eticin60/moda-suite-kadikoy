@@ -733,11 +733,22 @@ export default function YonetimApp() {
   const monthlyRevenue = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency !== 'EUR' && r.currency !== 'USD' && String(r.check_in || '').startsWith(activeMonthPrefix)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
   const monthlyRevenueEur = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency === 'EUR' && String(r.check_in || '').startsWith(activeMonthPrefix)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
   const monthlyRevenueUsd = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency === 'USD' && String(r.check_in || '').startsWith(activeMonthPrefix)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
-  const remainingRows = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && Number(r.remaining_balance || 0) > 0);
+  const isHotelCollectedChannel = (ch) => !['airbnb', 'expedia', 'booking'].includes((ch || '').toLowerCase());
+  const getChannelLabel = (ch) => ({
+    direct: 'Otel Müşterisi',
+    walk_in: 'Otel Müşterisi',
+    web: 'Direkt Web',
+    phone: 'Tel / Arama',
+    whatsapp: 'WhatsApp',
+    airbnb: 'Airbnb',
+    expedia: 'Expedia',
+    booking: 'Booking',
+  }[(ch || 'direct').toLowerCase()] || ch || 'Otel Müşterisi');
+  const remainingRows = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && isHotelCollectedChannel(r.channel) && Number(r.remaining_balance || 0) > 0);
   const totalRevenue = reservations.reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
-  const totalRemaining = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency !== 'EUR' && r.currency !== 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
-  const totalRemainingEur = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency === 'EUR').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
-  const totalRemainingUsd = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency === 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
+  const totalRemaining = remainingRows.filter((r) => r.currency !== 'EUR' && r.currency !== 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
+  const totalRemainingEur = remainingRows.filter((r) => r.currency === 'EUR').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
+  const totalRemainingUsd = remainingRows.filter((r) => r.currency === 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
   // A4: Gerçek müşteri doluluğu blokajlı odaları hariç tutar
   const occupiedToday = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && isResActiveNow(r) && r.status !== 'blocked')).length;
   const blockedToday = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && isResActiveNow(r) && r.status === 'blocked')).length;
@@ -1260,7 +1271,7 @@ export default function YonetimApp() {
                     if (roomFilter === 'today_out') return reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_out === todayStr);
                     if (roomFilter === 'today') return reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && (r.check_in === todayStr || r.check_out === todayStr));
                     if (roomFilter === 'cleaning') return rm.housekeeping_status === 'dirty';
-                    if (roomFilter === 'unpaid') return Boolean(activeRes && Number(activeRes.remaining_balance || 0) > 0);
+                    if (roomFilter === 'unpaid') return Boolean(activeRes && isHotelCollectedChannel(activeRes.channel) && Number(activeRes.remaining_balance || 0) > 0);
                     return true;
                   })
                   .map((rm) => {
@@ -1286,18 +1297,7 @@ export default function YonetimApp() {
                     : activeRes.status === 'checked_in'
                     ? '🔴 İçeride'
                     : '🔔 Giriş Bekliyor';
-                  const channelLabel =
-                    activeRes?.channel === 'phone'
-                      ? 'Tel/Rez'
-                      : activeRes?.channel === 'whatsapp'
-                      ? 'WhatsApp'
-                      : activeRes?.channel === 'airbnb'
-                      ? 'Airbnb'
-                      : activeRes?.channel === 'expedia'
-                      ? 'Expedia'
-                      : activeRes?.channel === 'booking'
-                      ? 'Booking'
-                      : activeRes?.channel || 'Direkt';
+                  const channelLabel = getChannelLabel(activeRes?.channel);
                   const rawTxt = (activeRes?.raw_excel_text || activeRes?.notes || '').trim();
                   const timeMatch = rawTxt.match(/\b(\d{1,2}[.:]\d{2})\b/);
                   const inTime = activeRes?.check_in_time || (timeMatch ? timeMatch[1].replace('.', ':') : '13:00');
@@ -1367,7 +1367,13 @@ export default function YonetimApp() {
                             <div className="flex justify-between items-center text-gray-300">
                               <span className="px-2 py-0.5 rounded bg-white/10 text-amber-200 font-semibold">{channelLabel}</span>
                               <span className="text-emerald-300">Bahçe: ₺{Number(activeRes.folio_extras_total || 0).toLocaleString('tr-TR')}</span>
-                              <span>Kalan: <strong className={Number(activeRes.remaining_balance || 0) > 0 ? 'text-rose-300' : 'text-emerald-300'}>{currencySymbol(activeRes.currency)}{Number(activeRes.remaining_balance || 0).toLocaleString('tr-TR')}</strong></span>
+                              <span>
+                                {!isHotelCollectedChannel(activeRes.channel) ? (
+                                  <strong className="text-emerald-300">✓ Platform Ödemeli</strong>
+                                ) : (
+                                  <>Kalan: <strong className={Number(activeRes.remaining_balance || 0) > 0 ? 'text-rose-300' : 'text-emerald-300'}>{currencySymbol(activeRes.currency)}{Number(activeRes.remaining_balance || 0).toLocaleString('tr-TR')}</strong></>
+                                )}
+                              </span>
                             </div>
                           </div>
 
@@ -1506,7 +1512,7 @@ export default function YonetimApp() {
                       const who = gNames || raw.split(/\s+/).slice(0, 2).join(' ') || res.reservation_code;
                       const timeMatch = raw.match(/\b(\d{1,2}[.:]\d{2})\b/);
                       const timeStr = timeMatch ? timeMatch[1].replace('.', ':') : '12:00';
-                      const ch = res.channel === 'phone' ? 'Tel/Rez' : (res.channel || 'Direkt').toUpperCase();
+                      const ch = getChannelLabel(res.channel);
                       return { who, raw, timeStr, ch };
                     };
                     const todayRes = reservations.find((r) => r.room_id === rm.id && isResActiveNow(r));
@@ -1690,7 +1696,7 @@ export default function YonetimApp() {
                       <option value="booking">Booking</option>
                       <option value="whatsapp">WhatsApp</option>
                       <option value="phone">Tel/Rez</option>
-                      <option value="direct">Direkt</option>
+                      <option value="direct">Otel Müşterisi (Direkt)</option>
                     </select>
                     <input placeholder="İsim / Oda / Not ara..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white w-40" />
                   </div>
