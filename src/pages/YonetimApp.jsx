@@ -76,6 +76,11 @@ export default function YonetimApp() {
   const staffPinRef = useRef(staffPin);
   const [ganttFullscreen, setGanttFullscreen] = useState(false);
   const ganttScrollRef = useRef(null);
+  const [liveClock, setLiveClock] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setLiveClock(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
   const [installPrompt, setInstallPrompt] = useState(null);
   useEffect(() => {
     const handler = (e) => { e.preventDefault(); setInstallPrompt(e); };
@@ -784,7 +789,7 @@ export default function YonetimApp() {
               </div>
             </div>
             {authError && <p className="text-xs text-rose-300 bg-rose-500/15 p-2.5 rounded-xl">{authError}</p>}
-            <input required placeholder="Çalışan ID (Örn: RS-01, MK-01, HZ-01)" value={staffLoginForm.code} onChange={(e) => setStaffLoginForm({ ...staffLoginForm, code: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white" />
+            <input required placeholder="Personel ID" value={staffLoginForm.code} onChange={(e) => setStaffLoginForm({ ...staffLoginForm, code: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white uppercase" />
             <input type="password" required placeholder="4 Haneli Personel PIN" value={staffLoginForm.pin} onChange={(e) => setStaffLoginForm({ ...staffLoginForm, pin: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white" />
             <button type="submit" className="w-full py-3 rounded-xl bg-emerald-500 text-black font-bold text-sm flex items-center justify-center gap-2">
               <Lock className="w-4 h-4" /> Personel Girişi Yap
@@ -842,7 +847,7 @@ export default function YonetimApp() {
             >
               <input
                 required
-                placeholder="Personel ID (Örn: ONUR01, BILAL01, TEST-RES)"
+                placeholder="Personel ID"
                 value={staffLoginForm.code}
                 onChange={(e) => setStaffLoginForm({ ...staffLoginForm, code: e.target.value })}
                 className="w-full rounded-xl bg-black/50 border border-emerald-400/25 px-3.5 py-2.5 text-sm text-white uppercase"
@@ -999,25 +1004,30 @@ export default function YonetimApp() {
       </div>
 
       {/* HEADER & SEKMELER */}
-      <header className="sticky top-0 z-40 bg-[#0b120f]/95 backdrop-blur-xl border-b border-white/10 px-4 py-3.5 shadow-lg shadow-black/40">
-        <div className="w-full px-2 sm:px-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3.5">
+      <header className="sticky top-0 z-40 bg-gradient-to-b from-[#0d1612]/98 to-[#09100d]/95 backdrop-blur-xl border-b border-emerald-400/15 px-3 sm:px-6 py-3 shadow-xl shadow-black/50">
+        <div className="w-full flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
             <img
               src="assets/main-logo.jpg"
-              alt="Moda Suites & Arka Bahçe"
-              className="w-11 h-11 rounded-xl object-cover border-2 border-emerald-400/60 shadow-lg shadow-emerald-500/20 shrink-0"
+              alt="Kadıköy Moda Suite & Arka Bahçe"
+              className="w-11 h-11 rounded-2xl object-cover border-2 border-amber-400/60 shadow-lg shadow-amber-500/15 shrink-0"
             />
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-serif text-xl sm:text-2xl font-bold text-white tracking-tight">Arka Bahçe</h1>
+                <h1 className="font-serif text-lg sm:text-2xl font-bold text-white tracking-tight">Kadıköy Moda Suite</h1>
                 <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[10px] font-bold tracking-wider uppercase">
-                  @ MODA SUİTES KADIKÖY
+                  Arka Bahçe • Caferağa
                 </span>
               </div>
-              <p className="text-xs text-gray-400">Caferağa • Moda Suites Gizli Avlu Restoranı &amp; Tam Otomatik Otel Ekosistemi</p>
+              <p className="text-[11px] text-gray-400">Butik Otel Yönetim Paneli (PMS), Emniyet KBS, Mutfak &amp; Operasyon Merkezi</p>
             </div>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-xs font-mono text-amber-200 flex items-center gap-2 shadow-inner">
+              <span>📅 {liveClock.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', weekday: 'short' })}</span>
+              <span className="text-white/25">|</span>
+              <span className="text-emerald-300 font-bold">🕒 {liveClock.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+            </div>
             {installPrompt && (
               <button
                 type="button"
@@ -1058,19 +1068,19 @@ export default function YonetimApp() {
           </div>
         </div>
 
-        <nav className="w-full px-2 sm:px-4 flex flex-wrap items-center gap-1.5 pt-3.5">
+        <nav className="w-full flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-3">
           {[
-            { id: 'rezervasyon', label: '1. Rezervasyon Çizelgesi', roles: ['patron', 'reception', 'technical'] },
-            { id: 'pms', label: '2. PMS & Doluluk', roles: ['patron', 'reception', 'technical'] },
-            { id: 'kbs', label: '3. Emniyet KBS', roles: ['patron', 'reception', 'technical'] },
+            { id: 'rezervasyon', label: '📅 Çizelge', roles: ['patron', 'reception', 'technical'] },
+            { id: 'pms', label: '🏨 Otel Yönetimi (PMS)', roles: ['patron', 'reception', 'technical'] },
+            { id: 'kbs', label: '🪪 Emniyet KBS', roles: ['patron', 'reception', 'technical'] },
             { id: 'history', label: '🗂️ Misafir Geçmişi', roles: ['patron', 'reception', 'technical'] },
-            { id: 'kds', label: '4. Mutfak & Menü', roles: ['patron', 'kitchen', 'technical'] },
-            { id: 'hk', label: '5. Temizlik, Kalite & Kasa', roles: ['patron', 'housekeeping', 'technical'] },
-            { id: 'import', label: '6. Aktarım & WA', roles: ['patron'] },
-            { id: 'marketing', label: '7. QR, Tablet/NFC & Sosyal', roles: ['patron'] },
-            { id: 'coworking', label: '8. Coworking & Özet', roles: ['patron'] },
-            { id: 'cameras', label: '9. Kameralar', roles: ['patron', 'technical'] },
-            { id: 'staff', label: '10. Personel & Log', roles: ['patron'] },
+            { id: 'kds', label: '👨‍🍳 Mutfak & Menü', roles: ['patron', 'kitchen', 'technical'] },
+            { id: 'hk', label: '🧹 Temizlik & Kasa', roles: ['patron', 'housekeeping', 'technical'] },
+            { id: 'import', label: '📥 Aktarım & WA', roles: ['patron'] },
+            { id: 'marketing', label: '📱 QR & Sosyal', roles: ['patron'] },
+            { id: 'coworking', label: '💼 Coworking', roles: ['patron'] },
+            { id: 'cameras', label: '📹 Kameralar', roles: ['patron', 'technical'] },
+            { id: 'staff', label: '👥 Personel & Log', roles: ['patron'] },
           ]
             .filter((t) => {
               const activeRole = expectedStaffRole || roleView || 'patron';
@@ -1081,10 +1091,10 @@ export default function YonetimApp() {
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition ${
+              className={`px-3 py-1.5 rounded-xl text-[11px] whitespace-nowrap transition shrink-0 ${
                 activeTab === t.id
-                  ? 'bg-emerald-500 text-black font-bold shadow-lg shadow-emerald-500/25'
-                  : 'bg-white/[0.04] border border-white/10 text-gray-300 hover:text-white hover:border-amber-400/35 font-medium'
+                  ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-black font-bold shadow-md shadow-emerald-500/25'
+                  : 'bg-white/[0.04] border border-white/10 text-gray-300 hover:text-white hover:bg-white/[0.08] hover:border-amber-400/35 font-medium'
               }`}
             >
               {t.label}
@@ -1970,10 +1980,10 @@ export default function YonetimApp() {
                 </div>
               </div>
               <div ref={ganttScrollRef} className="overflow-x-auto pb-2">
-              <table className="w-full text-left text-xs border-collapse">
+              <table className={`w-full text-left text-xs border-collapse ${ganttDays.length > 1 ? 'table-fixed' : ''}`}>
                 <thead>
                   <tr className="border-b border-white/10">
-                    <th className="py-3 pr-4 text-gray-400 font-semibold sticky left-0 z-20 bg-[#0f1814] shadow-[4px_0_12px_rgba(0,0,0,0.45)]">Oda</th>
+                    <th className="py-3 pr-4 w-[185px] text-gray-400 font-semibold sticky left-0 z-20 bg-[#0f1814] shadow-[4px_0_12px_rgba(0,0,0,0.45)]">Oda</th>
                     {ganttDays.map((d) => {
                       const dt = new Date(`${d}T12:00:00`);
                       const mon = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'][dt.getMonth()];
@@ -1981,7 +1991,7 @@ export default function YonetimApp() {
                       const dayNum = String(dt.getDate()).padStart(2, '0');
                       const isToday = d === todayStr;
                       return (
-                        <th key={d} className={`py-3 px-2 text-center whitespace-nowrap ${isToday ? 'text-emerald-400 font-bold' : 'text-gray-300 font-semibold'}`}>
+                        <th key={d} className={`py-3 px-1.5 text-center whitespace-nowrap ${ganttDays.length === 1 ? 'w-full' : ganttDays.length <= 7 ? 'w-[140px]' : 'w-[132px]'} ${isToday ? 'text-emerald-400 font-bold' : 'text-gray-300 font-semibold'}`}>
                           {isToday ? `Bugün (${dayNum} ${mon})` : `${dayNum} ${mon} ${wk}`}
                         </th>
                       );
@@ -1993,13 +2003,15 @@ export default function YonetimApp() {
                     const getResMini = (res) => {
                       if (!res) return null;
                       const gArr = res.reservation_guests?.length ? res.reservation_guests : guests.filter((g) => g.reservation_id === res.id);
-                      const gNames = gArr.map((g) => g.full_name).filter(Boolean).join(' & ');
+                      const validNames = gArr.map((g) => g.full_name).filter(Boolean);
+                      const gNames = validNames.join(' & ');
                       const raw = (res.raw_excel_text || res.notes || '').trim();
                       const who = gNames || raw.split(/\s+/).slice(0, 2).join(' ') || res.reservation_code;
+                      const compactWho = validNames.length > 1 ? `${validNames[0]} (+${validNames.length - 1})` : who;
                       const timeMatch = raw.match(/\b(\d{1,2}[.:]\d{2})\b/);
                       const timeStr = timeMatch ? timeMatch[1].replace('.', ':') : '12:00';
                       const ch = getChannelLabel(res.channel);
-                      return { who, raw, timeStr, ch };
+                      return { who, compactWho, raw, timeStr, ch };
                     };
                     const todayRes = reservations.find((r) => r.room_id === rm.id && isResActiveNow(r));
                     const todayMini = getResMini(todayRes);
@@ -2058,7 +2070,7 @@ export default function YonetimApp() {
                             pillClass = 'bg-rose-600/35 border border-rose-400 text-rose-100 font-bold animate-pulse';
                           } else if (stayHit) {
                             const m = getResMini(stayHit);
-                            const shortWho = m.who;
+                            const shortWho = m.compactWho || m.who;
                             const hasFlag = /çakış|yerleştirildi|oda değiş/i.test(stayHit.notes || '');
                             const inT = stayHit.check_in_time || m.timeStr || '13:00';
                             const outT = stayHit.check_out_time || '11:00';
@@ -2097,7 +2109,7 @@ export default function YonetimApp() {
                             const outT = checkoutHit.check_out_time || '11:00';
                             const alreadyOut = checkoutHit.status === 'checked_out';
                             const isDirtyToday = d === todayStr && rm.housekeeping_status !== 'clean';
-                            label = alreadyOut ? `✅ ${m.who} Çıkış Yaptı` : `🚪 ${m.who} Çıkış (${outT})`;
+                            label = alreadyOut ? `✅ ${m.compactWho} Çıkış` : `🚪 ${m.compactWho} (${outT})`;
                             subLine = isDirtyToday
                               ? (rm.housekeeping_status === 'dirty' ? '🧹 Temizlik Bekliyor' : '🔧 Bakımda')
                               : alreadyOut
@@ -2130,11 +2142,11 @@ export default function YonetimApp() {
                                   setShowNewBookingForm(true);
                                 }
                               }}
-                              className={`p-1 ${isSingleDay ? 'min-w-[320px] w-full' : ganttDays.length <= 7 ? 'min-w-[92px]' : 'min-w-[108px]'}`}
+                              className="p-1 align-middle"
                             >
-                              <div title={tooltip} className={`rounded-lg py-1.5 px-2 text-center transition hover:brightness-125 ${pillClass}`}>
-                                <div className="text-xs leading-tight">{label}</div>
-                                {subLine && <div className="text-[9px] font-normal opacity-85 truncate mt-0.5">{subLine}</div>}
+                              <div title={tooltip} className={`rounded-xl px-2 text-center transition hover:brightness-125 ${isSingleDay ? 'py-2' : 'h-[50px] flex flex-col items-center justify-center overflow-hidden'} ${pillClass}`}>
+                                <div className="text-[11px] leading-tight font-bold truncate w-full">{label}</div>
+                                {subLine && <div className="text-[9px] font-normal opacity-85 truncate w-full mt-0.5">{subLine}</div>}
                               </div>
                             </td>
                           );
