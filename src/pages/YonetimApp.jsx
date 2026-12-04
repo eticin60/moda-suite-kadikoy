@@ -1388,6 +1388,10 @@ export default function YonetimApp() {
                                 {activeRes.payment_collector === 'hotel_pos' ? '💳 POS' : activeRes.payment_collector === 'hotel_iban' ? '🏦 IBAN' : activeRes.payment_collector === 'airbnb_payout' || activeRes.payment_collector === 'expedia_payout' || !isHotelCollectedChannel(activeRes.channel) ? '🌐 Platform' : '💵 Nakit'}
                               </span>
                               <span className="text-emerald-300">Bahçe: ₺{Number(activeRes.folio_extras_total || 0).toLocaleString('tr-TR')}</span>
+                            </div>
+                            <div className="flex justify-between items-center text-[10px] pt-1 border-t border-white/5 text-gray-300 gap-1 flex-wrap">
+                              <span>Tutar: <strong className="text-white">{currencySymbol(activeRes.currency)}{Number(activeRes.guest_paid_total || 0).toLocaleString('tr-TR')}</strong></span>
+                              <span>Ödenen: <strong className="text-emerald-300">{currencySymbol(activeRes.currency)}{Number(activeRes.paid_amount || 0).toLocaleString('tr-TR')}</strong></span>
                               <span>
                                 {!isHotelCollectedChannel(activeRes.channel) ? (
                                   <strong className="text-emerald-300">✓ Platform Ödemeli</strong>
@@ -1414,6 +1418,13 @@ export default function YonetimApp() {
                                   ? `${todayIncoming.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || todayIncoming.reservation_code} (${todayIncoming.guest_count || 1} kişi • ${getChannelLabel(todayIncoming.channel)})`
                                   : 'Walk-in / WhatsApp / OTA için anında açılabilir'}
                               </div>
+                              {todayIncoming && (
+                                <div className="text-[10px] text-sky-200/90 mt-1 flex flex-wrap gap-x-2">
+                                  <span>Tutar: <strong className="text-white">{currencySymbol(todayIncoming.currency)}{Number(todayIncoming.guest_paid_total || 0).toLocaleString('tr-TR')}</strong></span>
+                                  <span>Ödenen: <strong className="text-emerald-300">{currencySymbol(todayIncoming.currency)}{Number(todayIncoming.paid_amount || 0).toLocaleString('tr-TR')}</strong></span>
+                                  <span>{!isHotelCollectedChannel(todayIncoming.channel) ? '✓ Platform Ödemeli' : `Kalan: ${currencySymbol(todayIncoming.currency)}${Number(todayIncoming.remaining_balance || 0).toLocaleString('tr-TR')}`}</span>
+                                </div>
+                              )}
                             </div>
                             <span className={`font-bold text-xs shrink-0 ${todayIncoming ? 'text-sky-300' : 'text-emerald-300'}`}>Bahçe: ₺0</span>
                           </div>
@@ -2849,8 +2860,9 @@ export default function YonetimApp() {
       {selectedRoomModal && (() => {
         const rm = rooms.find((x) => x.id === selectedRoomModal);
         const todayActiveRes = reservations.find((r) => r.room_id === selectedRoomModal && isResActiveNow(r));
+        const todayIncomingRes = reservations.find((r) => r.room_id === selectedRoomModal && r.status === 'confirmed' && r.check_in === todayStr);
         const focusedRes = focusedResId ? reservations.find((r) => r.id === focusedResId && r.status !== 'cancelled') : null;
-        const activeRes = focusedRes || todayActiveRes;
+        const activeRes = focusedRes || todayActiveRes || todayIncomingRes;
         const upcomingRes = reservations.filter((r) => r.room_id === selectedRoomModal && r.status !== 'cancelled' && r.check_in > todayStr && r.id !== focusedRes?.id).slice(0, 8);
         const sym = activeRes ? currencySymbol(activeRes.currency) : '₺';
         const nights = activeRes ? Math.max(1, Math.round((new Date(activeRes.check_out) - new Date(activeRes.check_in)) / 86400000)) : 1;
