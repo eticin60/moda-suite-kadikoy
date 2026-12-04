@@ -4105,16 +4105,22 @@ export default function YonetimApp() {
                   e.preventDefault();
                   const amt = Number(ledgerForm.amount);
                   if (!amt || amt <= 0) return;
-                  const { error } = await supabase.from('finance_ledger').insert({
+                  const payload = {
                     entry_date: ledgerForm.entry_date || todayStr,
                     entry_type: ledgerForm.entry_type,
                     category: ledgerForm.category || 'genel',
                     payment_method: `${ledgerForm.payment_method} [${ledgerForm.currency}]`,
                     amount: amt,
                     description: ledgerForm.description.trim() || `${ledgerForm.category} (${ledgerForm.currency})`,
-                  });
-                  if (error) { setStatusMsg(`Kasa kayıt hatası: ${error.message}`); return; }
-                  await recordStaffAction('KASA_HAREKET', ledgerForm.entry_type.toUpperCase(), `${currencySymbol(ledgerForm.currency)}${amt} - ${ledgerForm.description}`);
+                  };
+                  const pRes = await portalExec('ledger_add', payload);
+                  if (pRes) {
+                    if (pRes.error) { setStatusMsg(`Kasa kayıt hatası: ${pRes.error.message}`); return; }
+                  } else {
+                    const { error } = await supabase.from('finance_ledger').insert(payload);
+                    if (error) { setStatusMsg(`Kasa kayıt hatası: ${error.message}`); return; }
+                    await recordStaffAction('KASA_HAREKET', ledgerForm.entry_type.toUpperCase(), `${currencySymbol(ledgerForm.currency)}${amt} - ${ledgerForm.description}`);
+                  }
                   setLedgerForm({ ...ledgerForm, amount: '', description: '' });
                   setStatusMsg('Kasa hareketi kaydedildi.');
                   loadAll();
@@ -4158,9 +4164,14 @@ export default function YonetimApp() {
                             onChange={async (e) => {
                               const newDt = e.target.value;
                               if (!newDt) return;
-                              const { error } = await supabase.from('finance_ledger').update({ entry_date: newDt }).eq('id', l.id);
-                              if (error) { setStatusMsg(`Tarih güncelleme hatası: ${error.message}`); return; }
-                              await recordStaffAction('KASA_TARIH_GUNCELLE', l.id, `Yeni tarih: ${newDt}`);
+                              const pRes = await portalExec('ledger_update', { id: l.id, entry_date: newDt });
+                              if (pRes) {
+                                if (pRes.error) { setStatusMsg(`Tarih güncelleme hatası: ${pRes.error.message}`); return; }
+                              } else {
+                                const { error } = await supabase.from('finance_ledger').update({ entry_date: newDt }).eq('id', l.id);
+                                if (error) { setStatusMsg(`Tarih güncelleme hatası: ${error.message}`); return; }
+                                await recordStaffAction('KASA_TARIH_GUNCELLE', l.id, `Yeni tarih: ${newDt}`);
+                              }
                               setStatusMsg(`Kasa kaydı tarihi ${fmtDateTR(newDt)} olarak güncellendi.`);
                               loadAll();
                             }}
@@ -4185,9 +4196,14 @@ export default function YonetimApp() {
                               confirmLabel: 'Evet, Kaydı Sil',
                               tone: 'rose',
                               onConfirm: async () => {
-                                const { error } = await supabase.from('finance_ledger').delete().eq('id', l.id);
-                                if (error) { setStatusMsg(`Kasa silme hatası: ${error.message}`); return; }
-                                await recordStaffAction('KASA_SIL', l.entry_date, `${sym}${l.amount} - ${l.description}`);
+                                const pRes = await portalExec('ledger_delete', { id: l.id });
+                                if (pRes) {
+                                  if (pRes.error) { setStatusMsg(`Kasa silme hatası: ${pRes.error.message}`); return; }
+                                } else {
+                                  const { error } = await supabase.from('finance_ledger').delete().eq('id', l.id);
+                                  if (error) { setStatusMsg(`Kasa silme hatası: ${error.message}`); return; }
+                                  await recordStaffAction('KASA_SIL', l.entry_date, `${sym}${l.amount} - ${l.description}`);
+                                }
                                 setStatusMsg('Kasa kaydı silindi.');
                                 loadAll();
                               },
