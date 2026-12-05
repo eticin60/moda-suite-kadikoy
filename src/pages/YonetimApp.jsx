@@ -263,6 +263,7 @@ export default function YonetimApp() {
   const [remainingCategory, setRemainingCategory] = useState('all');
   const [kbsSearch, setKbsSearch] = useState('');
   const [kbsStatusFilter, setKbsStatusFilter] = useState('all');
+  const [kbsRoomFilter, setKbsRoomFilter] = useState('all');
   const [editingLedgerId, setEditingLedgerId] = useState(null);
   const [editLedgerDraft, setEditLedgerDraft] = useState({ entry_date: '', category: 'konaklama', method: 'Nakit', currency: 'TRY', amount: '', description: '' });
   const [chatOpen, setChatOpen] = useState(false);
@@ -3613,6 +3614,8 @@ export default function YonetimApp() {
             const pRes = findResForGuest(g);
             const st = pRes?.status;
             if (st === 'cancelled' || st === 'blocked') return false;
+            const gRoomId = String(pRes?.room_id || g.reservations?.room_id || '');
+            if (kbsRoomFilter !== 'all' && gRoomId !== String(kbsRoomFilter)) return false;
             if (kbsStatusFilter === 'pending_kbs' && g.kbs_reported) return false;
             if (kbsStatusFilter === 'reported_kbs' && !g.kbs_reported) return false;
             if (kbsStatusFilter === 'missing_id' && g.id_number) return false;
@@ -3626,8 +3629,13 @@ export default function YonetimApp() {
             }
             return true;
           };
-          const kbsFilteredGuests = guests.filter((g) => matchesKbsSearchAndFilter(g) && matchesKbsDate(g));
-          const inHouseKbsGuests = guests.filter((g) => findResForGuest(g)?.status === 'checked_in' && matchesKbsSearchAndFilter(g));
+          const sortByRoomNo = (list) => [...list].sort((a, b) => {
+            const ra = Number(rooms.find((rm) => rm.id === (findResForGuest(a)?.room_id || a.reservations?.room_id))?.room_number || a.reservations?.room_id || 99);
+            const rb = Number(rooms.find((rm) => rm.id === (findResForGuest(b)?.room_id || b.reservations?.room_id))?.room_number || b.reservations?.room_id || 99);
+            return ra - rb;
+          });
+          const kbsFilteredGuests = sortByRoomNo(guests.filter((g) => matchesKbsSearchAndFilter(g) && matchesKbsDate(g)));
+          const inHouseKbsGuests = sortByRoomNo(guests.filter((g) => findResForGuest(g)?.status === 'checked_in' && matchesKbsSearchAndFilter(g)));
           const inHouseIdSet = new Set(inHouseKbsGuests.map((g) => g.id));
           const dateOnlyKbsGuests = kbsFilteredGuests.filter((g) => !inHouseIdSet.has(g.id));
 
@@ -3928,6 +3936,47 @@ export default function YonetimApp() {
                   className={`bg-transparent text-xs font-bold focus:outline-none ${kbsDateMode === 'custom' ? 'text-amber-300' : 'text-white'}`}
                 />
               </label>
+            </div>
+
+            {/* ODA BAZLI HIZLI KBS SEKMELERİ (Oda 1 - Oda 10) */}
+            <div className="flex flex-wrap items-center gap-1.5 rounded-2xl bg-[#182a50]/90 border border-white/10 p-2.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setKbsRoomFilter('all')}
+                className={`px-3 py-1.5 rounded-xl font-bold transition ${kbsRoomFilter === 'all' ? 'bg-amber-400 text-slate-950 shadow' : 'bg-white/[0.06] hover:bg-white/10 text-gray-200'}`}
+              >
+                🏨 Tümü
+              </button>
+              {rooms.map((rm) => {
+                const rmActiveG = guests.filter((g) => {
+                  const pr = findResForGuest(g);
+                  return pr?.status === 'checked_in' && Number(pr?.room_id) === Number(rm.id);
+                });
+                const hasPending = rmActiveG.some((g) => !g.kbs_reported || !g.id_number);
+                const isSel = String(kbsRoomFilter) === String(rm.id);
+                return (
+                  <button
+                    key={`kbs-tab-${rm.id}`}
+                    type="button"
+                    onClick={() => setKbsRoomFilter(String(rm.id))}
+                    className={`px-2.5 py-1.5 rounded-xl font-bold border transition flex items-center gap-1.5 ${
+                      isSel
+                        ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow'
+                        : rmActiveG.length > 0
+                        ? 'bg-white/[0.07] hover:bg-white/15 border-emerald-400/30 text-white'
+                        : 'bg-white/[0.03] hover:bg-white/10 border-white/10 text-gray-400'
+                    }`}
+                  >
+                    <span>Oda {rm.room_number}</span>
+                    {rmActiveG.length > 0 && (
+                      <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${isSel ? 'bg-slate-950/20 text-slate-950' : 'bg-emerald-500/25 text-emerald-200'}`}>
+                        {rmActiveG.length}
+                      </span>
+                    )}
+                    {hasPending && <span className="text-[10px]" title="KBS veya Kimlik No eksik">⚠️</span>}
+                  </button>
+                );
+              })}
             </div>
 
             {/* 1. BÖLÜM: ŞU AN ODADA OLANLAR (HER ZAMAN ÜSTTE AYRI) */}
