@@ -180,6 +180,7 @@ export function createWebReservation({ suiteId, roomNum, suiteName, checkIn, nig
         apikey: SUPABASE_PUBLISHABLE_KEY,
         'Content-Type': 'application/json',
       },
+      keepalive: true,
       body: JSON.stringify({
         p_room_number: Number(assignedRoom),
         p_check_in: checkIn,
