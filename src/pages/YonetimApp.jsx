@@ -8063,19 +8063,40 @@ export default function YonetimApp() {
                           type="button"
                           onClick={async () => {
                             const ci = newRes.check_in || todayStr;
-                            const co = new Date(new Date(`${ci}T12:00:00`).getTime() + blk.days * 86400000).toISOString().slice(0, 10);
-                            const { error } = await supabase.from('reservations').insert({
-                              reservation_code: `BLK-${ci.replace(/-/g, '')}-R${rm.room_number}-${Math.floor(100 + Math.random() * 899)}`,
+                            const co = toLocalDateStr(new Date(new Date(`${ci}T12:00:00`).getTime() + blk.days * 86400000));
+                            const blkCode = `BLK-${ci.replace(/-/g, '')}-R${rm.room_number}-${Math.floor(100 + Math.random() * 899)}`;
+                            const blkNote = `Yönetim Blokajı (${blk.label})`;
+                            const pRes = await portalExec('create_reservation', {
+                              reservation_code: blkCode,
                               room_id: rm.id,
                               check_in: ci,
                               check_out: co,
                               channel: 'walk_in',
                               status: 'blocked',
-                              notes: `Yönetim Blokajı (${blk.label})`,
+                              guest_count: 1,
+                              guest_paid_total: 0,
+                              paid_amount: 0,
+                              payment_collector: 'unpaid',
+                              currency: 'TRY',
+                              notes: blkNote,
                             });
-                            if (error) { setStatusMsg(`Blokaj hatası: ${error.message}`); return; }
-                            await recordStaffAction('BLOKAJ_KAPAT', `Oda ${rm.room_number}`, `${blk.label} (${ci} → ${co})`);
-                            setStatusMsg(`Oda ${rm.room_number} ${blk.label} boyunca (${ci} → ${co}) satışa kapatıldı.`);
+                            if (pRes) {
+                              if (pRes.error) { setStatusMsg(`Blokaj hatası: ${pRes.error.message}`); return; }
+                            } else {
+                              const { error } = await supabase.from('reservations').insert({
+                                reservation_code: blkCode,
+                                room_id: rm.id,
+                                check_in: ci,
+                                check_out: co,
+                                channel: 'walk_in',
+                                status: 'blocked',
+                                notes: blkNote,
+                              });
+                              if (error) { setStatusMsg(`Blokaj hatası: ${error.message}`); return; }
+                              await recordStaffAction('BLOKAJ_KAPAT', `Oda ${rm.room_number}`, `${blk.label} (${ci} → ${co})`);
+                            }
+                            setStatusMsg(`🔒 Oda ${rm.room_number} ${blk.label} boyunca (${ci} → ${co}) satışa kapatıldı.`);
+                            setSelectedRoomModal(null);
                             await loadAll();
                           }}
                           className="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/35 text-rose-200 font-semibold"
