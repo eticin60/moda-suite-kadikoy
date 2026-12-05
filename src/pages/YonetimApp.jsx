@@ -10305,10 +10305,10 @@ export default function YonetimApp() {
 
         const combinedEvents = [
           ...liveEventFeed.map((e) => ({ id: e.id, title: e.title, body: e.body, at: e.at, isLive: true })),
-          ...(staffActionLogs || []).slice(0, 25).map((l) => ({
+          ...(staffLogs || []).slice(0, 25).map((l) => ({
             id: `log-${l.id}`,
-            title: `${l.action_type || 'İŞLEM'} • ${l.target_code || ''}`,
-            body: `${l.details || ''} (${l.staff_name || 'Sistem'})`,
+            title: `${l.action_type || 'İŞLEM'}${l.target_code ? ` • ${l.target_code}` : ''}`,
+            body: `${l.details || ''} (${l.staff_name || l.staff_code || 'Sistem'})`,
             at: l.created_at,
             isLive: false,
           })),
