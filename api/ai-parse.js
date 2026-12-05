@@ -1,7 +1,12 @@
-// Vercel AI Gateway ile düzensiz WhatsApp/mail notlarını veya sosyal medya metinlerini ayrıştırır
+// ModaAI — Vercel AI Gateway (Gemini 2.5 Flash) ile serbest metin, kimlik bilgileri ve resepsiyon komutlarini JSON'a cevirir
 export default async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-  const { text, mode = 'booking' } = req.body || {};
+
+  const { text, mode = 'booking', today = new Date().toISOString().slice(0, 10) } = req.body || {};
   if (!text) return res.status(400).json({ error: 'Text required' });
 
   const apiKey = process.env.VERCEL_AI_GATEWAY_API_KEY;
@@ -10,6 +15,47 @@ export default async function handler(req, res) {
   const prompt =
     mode === 'marketing'
       ? `Moda Suite Hotel & Arka Bahçe (Kadıköy Moda, İstanbul) için aşağıdaki kısa açıklamadan lüks Türkçe ve İngilizce Instagram/TikTok paylaşım metni ve 8 yerel hashtag üret (JSON: {caption_tr, caption_en, hashtags}):\n${text}`
+      : mode === 'smart_checkin'
+      ? `Sen Moda Suite Hotel'in akıllı operasyon asistanı ModaAI'sın. Bugünün tarihi: ${today}.
+Kullanıcının yazdığı serbest Türkçe komutu veya yapıştırdığı kimlik/pasaport metnini analiz edip TEK bir JSON nesnesi döndür:
+{
+  "action": "new_booking" | "checkout" | "checkin" | "hk_request" | "block_room" | "move_room",
+  "summary_tr": "Yapılacak işlemin 1 cümlelik net özeti",
+  "room_number": 1-10 arası tam sayı (yoksa null),
+  "target_room_number": move_room ise hedef oda 1-10 (yoksa null),
+  "check_in": "YYYY-MM-DD" (belirtilmemişse "${today}"),
+  "check_out": "YYYY-MM-DD" (belirtilmemişse ertesi gün),
+  "check_in_time": "HH:MM" (yoksa "12:00"),
+  "check_out_time": "HH:MM" (yoksa "11:00"),
+  "is_short_stay": boolean,
+  "status": "checked_in" | "confirmed",
+  "amount": sayı (ör. 2000, yoksa 0),
+  "currency": "TRY" | "EUR" | "USD",
+  "paid": boolean,
+  "payment_method": "Nakit" | "IBAN / Havale" | "POS / Kart" | "Ödenmedi",
+  "channel": "direct" | "whatsapp" | "airbnb" | "expedia" | "booking",
+  "note": "kısa özet not veya hizmetli isteği",
+  "block_days": block_room ise gün sayısı (varsayılan 1),
+  "guests": [
+    {
+      "full_name": "AD SOYAD",
+      "id_type": "TC_KIMLIK" | "PASAPORT" | "EHLIYET",
+      "id_number": "belge no veya null",
+      "birth_date": "YYYY-MM-DD veya null",
+      "nationality": "TR veya ülke",
+      "gender": "erkek" | "kadin" | "belirtilmedi",
+      "phone": "telefon veya null"
+    }
+  ]
+}
+Kurallar:
+- "X numaradaki müşteri çıktı / çıkış yap" -> action: "checkout"
+- "X numaradaki müşteri geldi / giriş yap" (yeni kimlik yoksa) -> action: "checkin"
+- "X numaraya havlu/yastık/temizlik gönder" -> action: "hk_request"
+- "X numarayı satışa kapat / bloke et" -> action: "block_room"
+- "X'deki müşteriyi Y'ye taşı" -> action: "move_room"
+- Kimlik bilgileri veya yeni rezervasyon/giriş verisi varsa -> action: "new_booking"
+Metin:\n${text}`
       : `Aşağıdaki düzensiz otel rezervasyon notunu JSON formatına çevir: {room_number (2-10), check_in (YYYY-MM-DD), check_out (YYYY-MM-DD), guest_name, phone, guest_count, amount, channel (airbnb|expedia|booking|whatsapp|direct), payment_collector (hotel_cash|hotel_iban|hotel_pos|airbnb_payout|expedia_payout|unpaid)}:\n${text}`;
 
   try {
