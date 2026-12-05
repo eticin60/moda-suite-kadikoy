@@ -2246,7 +2246,21 @@ export default function App() {
             style={{ y: heroTextY, z: heroTextZ }}
             className="relative z-20 max-w-4xl mx-auto px-4 sm:px-8 text-center"
           >
-            <div className="rounded-3xl bg-[#091122]/22 backdrop-blur-sm border border-white/25 px-5 py-5 sm:px-9 sm:py-6 shadow-[0_18px_50px_rgba(0,0,0,0.38)]">
+            <div className="relative overflow-hidden rounded-3xl bg-[#091122]/22 backdrop-blur-sm border border-amber-300/35 px-5 py-5 sm:px-9 sm:py-6 shadow-[0_18px_50px_rgba(0,0,0,0.38)]">
+              {/* Hafif transparan yılbaşı köşe süslemeleri & ışıkları (sıfır kasma) */}
+              <div aria-hidden="true" className="pointer-events-none select-none absolute top-2 left-3 sm:left-5 flex items-center gap-1.5 opacity-25 text-3xl sm:text-5xl">
+                <span>🎄</span>
+                <span className="text-xl sm:text-2xl -mt-3">✨</span>
+              </div>
+              <div aria-hidden="true" className="pointer-events-none select-none absolute top-2 right-3 sm:right-5 flex items-center gap-1.5 opacity-25 text-3xl sm:text-5xl">
+                <span className="text-xl sm:text-2xl -mt-3">🎁</span>
+                <span>🎅</span>
+              </div>
+              <div aria-hidden="true" className="pointer-events-none select-none absolute top-0 left-12 right-12 flex justify-around opacity-55">
+                {['bg-amber-300', 'bg-rose-400', 'bg-emerald-400', 'bg-amber-300', 'bg-rose-400', 'bg-emerald-400', 'bg-amber-300', 'bg-rose-400'].map((c, i) => (
+                  <span key={i} style={{ animationDelay: `${i * 220}ms` }} className={`w-1.5 h-1.5 rounded-full ${c} animate-pulse will-change-opacity`} />
+                ))}
+              </div>
             <motion.img
               src="assets/logo-badge.png"
               alt="Moda Suite Kadıköy & Boğaz Arması"
