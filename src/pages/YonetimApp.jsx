@@ -282,6 +282,57 @@ export default function YonetimApp() {
   const [chatInput, setChatInput] = useState('');
   const [chatError, setChatError] = useState('');
   const [notifPerm, setNotifPerm] = useState(() => (typeof Notification !== 'undefined' ? Notification.permission : 'default'));
+  const [showNotifCenter, setShowNotifCenter] = useState(false);
+  const [notifTab, setNotifTab] = useState('bookings');
+  const [notifWindow, setNotifWindow] = useState('24h');
+  const [liveEventFeed, setLiveEventFeed] = useState([]);
+
+  useEffect(() => {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+  }, []);
+
+  const pushLiveNotification = async (title, body, tone = 'info') => {
+    const evt = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, title, body, tone, at: new Date().toISOString() };
+    setLiveEventFeed((prev) => [evt, ...prev].slice(0, 50));
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(tone === 'alert' ? 784 : 880, ctx.currentTime);
+      osc.frequency.setValueAtTime(tone === 'alert' ? 1046 : 1174, ctx.currentTime + 0.12);
+      gain.gain.setValueAtTime(0.1, ctx.currentTime);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.28);
+    } catch {}
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+        if (reg && reg.showNotification) {
+          await reg.showNotification(title, { body, icon: '/app-icon-192.png', badge: '/favicon-48.png', tag: `ms-${Date.now()}` });
+          return;
+        }
+      } catch {}
+      try {
+        new Notification(title, { body, icon: '/app-icon-192.png' });
+      } catch {}
+    }
+  };
+
+  const requestPhoneNotifPermission = async () => {
+    if (typeof Notification === 'undefined') return;
+    try {
+      const p = await Notification.requestPermission();
+      setNotifPerm(p);
+      if (p === 'granted') {
+        await pushLiveNotification('🔔 Moda Suite Bildirimleri Aktif!', 'Yeni rezervasyon, giriş, çıkış ve temizlik hareketleri anında telefonunuza gelecek.', 'info');
+      }
+    } catch {}
+  };
   const lastChatMsgIdRef = useRef(null);
   const [lastCollectedUndo, setLastCollectedUndo] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
@@ -664,7 +715,31 @@ export default function YonetimApp() {
         }
         scheduleLoadAll();
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'reservations' }, () => scheduleLoadAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reservations' }, (payload) => {
+        const ev = payload?.eventType;
+        const nRow = payload?.new;
+        const oRow = payload?.old;
+        if (nRow && nRow.status !== 'blocked') {
+          const rmObj = rooms.find((x) => Number(x.id) === Number(nRow.room_id));
+          const rmNo = rmObj?.room_number || nRow.room_id || '?';
+          if (ev === 'INSERT') {
+            const msg = `Oda ${rmNo} • ${nRow.check_in} → ${nRow.check_out} (${nRow.channel || 'direct'})`;
+            setStatusMsg(`🆕 Yeni Rezervasyon Alındı: ${msg}`);
+            pushLiveNotification(`🆕 Yeni Rezervasyon! (Oda ${rmNo})`, msg, 'info');
+          } else if (ev === 'UPDATE' && nRow.status && nRow.status !== oRow?.status) {
+            if (nRow.status === 'checked_in') {
+              pushLiveNotification(`🏨 Oda ${rmNo} Giriş Yapıldı`, `${nRow.reservation_code || ''} misafiri odaya giriş yaptı.`, 'info');
+            } else if (nRow.status === 'checked_out') {
+              pushLiveNotification(`🚪 Oda ${rmNo} Çıkış Yapıldı`, `${nRow.reservation_code || ''} çıkış yaptı (Temizliğe alındı).`, 'alert');
+            } else if (nRow.status === 'cancelled') {
+              pushLiveNotification(`❌ Oda ${rmNo} İptal Edildi`, `${nRow.reservation_code || ''} rezervasyonu iptal edildi.`, 'alert');
+            } else if (nRow.status === 'no_show') {
+              pushLiveNotification(`👻 Oda ${rmNo} Askıya Alındı`, `${nRow.reservation_code || ''} gelmedi / askıya alındı.`, 'alert');
+            }
+          }
+        }
+        scheduleLoadAll();
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'reservation_guests' }, () => scheduleLoadAll())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'finance_ledger' }, () => scheduleLoadAll())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'folio_orders' }, () => scheduleLoadAll())
@@ -2108,6 +2183,45 @@ export default function YonetimApp() {
               <span className="text-white/25">|</span>
               <span className="text-emerald-300 font-bold">🕒 {liveClock.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
             </div>
+            {(() => {
+              const src = historyReservations.length ? historyReservations : reservations;
+              const nowMs = Date.now();
+              const ackSet = new Set(ackNewResIds || []);
+              const unreadCnt = src.filter((r) => {
+                if (!r || r.status === 'cancelled' || r.status === 'checked_out' || r.status === 'blocked') return false;
+                if (ackSet.has(r.id)) return false;
+                const cMs = r.created_at ? new Date(r.created_at).getTime() : 0;
+                return (cMs > 0 && (nowMs - cMs) <= 72 * 3600 * 1000) || r.status === 'pending';
+              }).length;
+              return (
+                <button
+                  type="button"
+                  onClick={() => setShowNotifCenter(true)}
+                  title="Yeni Gelen Rezervasyonlar & Canlı Bildirimler"
+                  className={`relative px-3 py-1.5 rounded-full border text-xs font-bold flex items-center gap-1.5 transition shadow-md ${
+                    unreadCnt > 0
+                      ? 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400/50 text-emerald-200'
+                      : 'bg-white/[0.06] hover:bg-white/10 border-white/15 text-gray-200'
+                  }`}
+                >
+                  <span className={unreadCnt > 0 ? 'animate-bounce' : ''}>🔔</span>
+                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none ${
+                    unreadCnt > 0 ? 'bg-emerald-400 text-slate-950' : 'bg-white/15 text-gray-300'
+                  }`}>
+                    {unreadCnt}
+                  </span>
+                </button>
+              );
+            })()}
+            {notifPerm !== 'granted' && typeof Notification !== 'undefined' && (
+              <button
+                type="button"
+                onClick={requestPhoneNotifPermission}
+                className="px-3 py-1.5 rounded-full bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/45 text-indigo-200 text-xs font-bold flex items-center gap-1 transition"
+              >
+                📲 Bildirimleri Aç
+              </button>
+            )}
             {installPrompt && (
               <button
                 type="button"
@@ -2258,200 +2372,298 @@ export default function YonetimApp() {
           </div>
         )}
 
-        {/* TAB 0 & 1: REZERVASYON ÇİZELGESİ & PMS DOLULUK */}
-        {(activeTab === 'pms' || activeTab === 'rezervasyon') && (
-          <div className="space-y-6">
-            {/* 🆕 YENİ GELEN REZERVASYON BİLDİRİMLERİ (İleri tarihli olsa bile son 72 saatte gelenler) */}
-            {(() => {
-              const sourceList = historyReservations.length ? historyReservations : reservations;
-              const nowMs = Date.now();
-              const cutoffMs = 72 * 3600 * 1000;
-              const ackSet = new Set(ackNewResIds || []);
-              const recentIncoming = sourceList
-                .filter((r) => {
-                  if (!r || r.status === 'cancelled' || r.status === 'checked_out' || r.status === 'blocked') return false;
-                  const createdMs = r.created_at ? new Date(r.created_at).getTime() : 0;
-                  const isRecent = createdMs > 0 && (nowMs - createdMs) <= cutoffMs;
-                  const isPending = r.status === 'pending';
-                  return isRecent || isPending;
-                })
-                .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+        {/* 🔔 MİNİ BİLDİRİM MERKEZİ MODALI (Yeni Rezervasyonlar + Canlı Otel Hareketleri) */}
+        {showNotifCenter && (() => {
+          const sourceList = historyReservations.length ? historyReservations : reservations;
+          const nowMs = Date.now();
+          const ackSet = new Set(ackNewResIds || []);
+          const windowMsMap = { '24h': 24 * 3600 * 1000, '3d': 72 * 3600 * 1000, '7d': 7 * 24 * 3600 * 1000, all: 365 * 24 * 3600 * 1000 };
+          const cutoffMs = windowMsMap[notifWindow] || windowMsMap['24h'];
 
-              const unreadIncoming = recentIncoming.filter((r) => !ackSet.has(r.id));
-              const visibleIncoming = showAckedNewRes ? recentIncoming : unreadIncoming;
+          const allActiveRes = sourceList
+            .filter((r) => r && r.status !== 'cancelled' && r.status !== 'checked_out' && r.status !== 'blocked')
+            .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
 
-              const markAckOne = (id) => {
-                const next = Array.from(new Set([...(ackNewResIds || []), id]));
-                setAckNewResIds(next);
-                try { localStorage.setItem('modasuite_ack_new_res_v1', JSON.stringify(next.slice(-300))); } catch {}
-              };
-              const markAckAll = () => {
-                const next = Array.from(new Set([...(ackNewResIds || []), ...recentIncoming.map((r) => r.id)]));
-                setAckNewResIds(next);
-                try { localStorage.setItem('modasuite_ack_new_res_v1', JSON.stringify(next.slice(-300))); } catch {}
-              };
-              const formatAgo = (iso) => {
-                if (!iso) return 'Yeni';
-                const diffMin = Math.max(0, Math.floor((nowMs - new Date(iso).getTime()) / 60000));
-                if (diffMin < 2) return 'Az önce';
-                if (diffMin < 60) return `${diffMin} dk önce`;
-                const diffH = Math.floor(diffMin / 60);
-                if (diffH < 24) return `${diffH} saat önce`;
-                return `${Math.floor(diffH / 24)} gün önce`;
-              };
-              const chLabel = (ch) => {
-                const c = String(ch || '').toLowerCase();
-                if (c.includes('web')) return { text: '🌐 Web / WhatsApp', cls: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' };
-                if (c.includes('airbnb')) return { text: '🏠 Airbnb', cls: 'bg-rose-500/20 text-rose-200 border-rose-400/40' };
-                if (c.includes('expedia')) return { text: '✈️ Expedia', cls: 'bg-sky-500/20 text-sky-200 border-sky-400/40' };
-                if (c.includes('booking')) return { text: '🏨 Booking', cls: 'bg-blue-500/20 text-blue-200 border-blue-400/40' };
-                return { text: '📞 Direkt / Resepsiyon', cls: 'bg-amber-400/20 text-amber-200 border-amber-400/40' };
-              };
+          const windowFiltered = allActiveRes.filter((r) => {
+            if (notifWindow === 'all') return !ackSet.has(r.id) || showAckedNewRes;
+            const cMs = r.created_at ? new Date(r.created_at).getTime() : 0;
+            return (cMs > 0 && (nowMs - cMs) <= cutoffMs) || r.status === 'pending';
+          });
+          const unreadInWindow = windowFiltered.filter((r) => !ackSet.has(r.id));
+          const visibleBookings = showAckedNewRes ? windowFiltered : unreadInWindow;
 
-              if (recentIncoming.length === 0) return null;
+          const markAckOne = (id) => {
+            const next = Array.from(new Set([...(ackNewResIds || []), id]));
+            setAckNewResIds(next);
+            try { localStorage.setItem('modasuite_ack_new_res_v1', JSON.stringify(next.slice(-500))); } catch {}
+          };
+          const markAckAll = () => {
+            const next = Array.from(new Set([...(ackNewResIds || []), ...windowFiltered.map((r) => r.id)]));
+            setAckNewResIds(next);
+            try { localStorage.setItem('modasuite_ack_new_res_v1', JSON.stringify(next.slice(-500))); } catch {}
+          };
+          const formatAgo = (iso) => {
+            if (!iso) return 'Yeni';
+            const diffMin = Math.max(0, Math.floor((nowMs - new Date(iso).getTime()) / 60000));
+            if (diffMin < 2) return 'Az önce';
+            if (diffMin < 60) return `${diffMin} dk önce`;
+            const diffH = Math.floor(diffMin / 60);
+            if (diffH < 24) return `${diffH} saat önce`;
+            return `${Math.floor(diffH / 24)} gün önce`;
+          };
+          const chLabel = (ch) => {
+            const c = String(ch || '').toLowerCase();
+            if (c.includes('web')) return { text: '🌐 Web / WhatsApp', cls: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' };
+            if (c.includes('airbnb')) return { text: '🏠 Airbnb', cls: 'bg-rose-500/20 text-rose-200 border-rose-400/40' };
+            if (c.includes('expedia')) return { text: '✈️ Expedia', cls: 'bg-sky-500/20 text-sky-200 border-sky-400/40' };
+            if (c.includes('booking')) return { text: '🏨 Booking', cls: 'bg-blue-500/20 text-blue-200 border-blue-400/40' };
+            return { text: '📞 Direkt', cls: 'bg-amber-400/20 text-amber-200 border-amber-400/40' };
+          };
 
-              return (
-                <div className={`rounded-3xl border p-4 sm:p-5 space-y-3 text-xs shadow-xl ${
-                  unreadIncoming.length > 0
-                    ? 'bg-gradient-to-br from-emerald-950/60 via-[#13293d]/90 to-[#101c36]/95 border-emerald-400/45'
-                    : 'bg-[#12203d]/80 border-white/10'
-                }`}>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <span className={`w-8 h-8 rounded-xl flex items-center justify-center text-base border ${
-                        unreadIncoming.length > 0
-                          ? 'bg-emerald-500/25 border-emerald-400/50 animate-pulse'
-                          : 'bg-white/5 border-white/15'
-                      }`}>
-                        🆕
-                      </span>
-                      <div>
-                        <div className="font-serif text-sm sm:text-base font-bold text-white flex flex-wrap items-center gap-2">
-                          <span>Yeni Gelen Rezervasyon Bildirimleri</span>
-                          {unreadIncoming.length > 0 ? (
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-400 text-slate-950 font-extrabold text-[10px]">
-                              {unreadIncoming.length} Yeni
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded-full bg-white/10 text-gray-300 font-semibold text-[10px]">
-                              Tümü Görüldü ({recentIncoming.length})
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-gray-300">
-                          İleri tarihli olsa bile son 72 saatte eklenen tüm yeni rezervasyonlar burada görünür.
-                        </div>
-                      </div>
+          const combinedEvents = [
+            ...liveEventFeed.map((e) => ({ id: e.id, title: e.title, body: e.body, at: e.at, isLive: true })),
+            ...(staffActionLogs || []).slice(0, 25).map((l) => ({
+              id: `log-${l.id}`,
+              title: `${l.action_type || 'İŞLEM'} • ${l.target_code || ''}`,
+              body: `${l.details || ''} (${l.staff_name || 'Sistem'})`,
+              at: l.created_at,
+              isLive: false,
+            })),
+          ].sort((a, b) => new Date(b.at || 0).getTime() - new Date(a.at || 0).getTime()).slice(0, 30);
+
+          return (
+            <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-start sm:items-center justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowNotifCenter(false)}>
+              <div
+                className="w-full max-w-3xl rounded-3xl bg-gradient-to-br from-[#12203f] via-[#0e1933] to-[#0a1224] border border-white/15 shadow-2xl overflow-hidden my-auto"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* Üst Başlık */}
+                <div className="p-4 sm:p-5 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-white/[0.02]">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-emerald-400/25 to-indigo-500/25 border border-emerald-400/40 flex items-center justify-center text-lg">
+                      🔔
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {unreadIncoming.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={markAckAll}
-                          className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-bold text-[11px]"
-                        >
-                          ✓ Tümünü Görüldü İşaretle
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setShowAckedNewRes((v) => !v)}
-                        className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-gray-200 font-semibold text-[11px]"
-                      >
-                        {showAckedNewRes ? 'Sadece Görülmemişleri Göster' : `Son 72 Saati Göster (${recentIncoming.length})`}
-                      </button>
+                    <div>
+                      <h3 className="font-serif text-base sm:text-lg font-bold text-white">Bildirim Merkezi</h3>
+                      <p className="text-[11px] text-gray-400">Yeni rezervasyonlar &amp; anlık otel hareketleri</p>
                     </div>
                   </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {notifPerm === 'granted' ? (
+                      <button
+                        type="button"
+                        onClick={() => pushLiveNotification('🔔 Test Bildirimi', 'Telefon ve tarayıcı bildirimleri sorunsuz çalışıyor!', 'info')}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-300 text-[11px] font-bold"
+                      >
+                        📲 Bildirimler Açık • 🔊 Test Et
+                      </button>
+                    ) : typeof Notification !== 'undefined' ? (
+                      <button
+                        type="button"
+                        onClick={requestPhoneNotifPermission}
+                        className="px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-[11px] font-extrabold shadow"
+                      >
+                        📲 Telefon Bildirimlerini Aç
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => setShowNotifCenter(false)}
+                      className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-gray-200 font-bold text-xs flex items-center justify-center"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
 
-                  {visibleIncoming.length > 0 && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
-                      {visibleIncoming.map((r) => {
-                        const rmNo = Number(r.rooms?.room_number || r.room_id);
-                        const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
-                        const gName = rG.map((g) => g.full_name).filter(Boolean).join(' & ') || r.reservation_code;
-                        const gPhone = rG.map((g) => g.phone).find(Boolean) || '';
-                        const ch = chLabel(r.channel);
-                        const isUnread = !ackSet.has(r.id);
-                        const isFuture = r.check_in > todayStr;
-                        const isToday = r.check_in === todayStr;
+                {/* Ana Sekmeler */}
+                <div className="px-4 sm:px-5 pt-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setNotifTab('bookings')}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
+                        notifTab === 'bookings'
+                          ? 'bg-emerald-400 text-slate-950 shadow'
+                          : 'bg-white/5 hover:bg-white/10 text-gray-300'
+                      }`}
+                    >
+                      🆕 Yeni Rezervasyonlar ({unreadInWindow.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNotifTab('events')}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
+                        notifTab === 'events'
+                          ? 'bg-amber-400 text-slate-950 shadow'
+                          : 'bg-white/5 hover:bg-white/10 text-gray-300'
+                      }`}
+                    >
+                      ⚡ Canlı Hareketler ({combinedEvents.length})
+                    </button>
+                  </div>
 
-                        return (
-                          <div
-                            key={`new-res-${r.id}`}
-                            className={`rounded-2xl p-3 border transition flex flex-col justify-between gap-2 ${
-                              isUnread
-                                ? 'bg-emerald-500/10 border-emerald-400/45 shadow-md shadow-emerald-950/30'
-                                : 'bg-white/[0.03] border-white/10 opacity-80'
-                            }`}
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="flex items-center gap-2 min-w-0">
-                                {renderRoomThumb(rmNo, 'w-9 h-9')}
-                                <div className="min-w-0">
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className="font-bold text-amber-300 text-xs">Oda {rmNo}</span>
-                                    <span className={`px-1.5 py-0.5 rounded-md border text-[10px] font-bold ${ch.cls}`}>{ch.text}</span>
+                  {notifTab === 'bookings' && unreadInWindow.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={markAckAll}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 text-[11px] font-bold"
+                    >
+                      ✓ Tümünü Görüldü İşaretle
+                    </button>
+                  )}
+                </div>
+
+                {/* İçerik */}
+                <div className="p-4 sm:p-5 space-y-3 max-h-[68vh] overflow-y-auto">
+                  {notifTab === 'bookings' ? (
+                    <>
+                      {/* Zaman Filtresi Tabları */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {[
+                            { id: '24h', label: 'Son 24 Saat' },
+                            { id: '3d', label: 'Son 3 Gün' },
+                            { id: '7d', label: 'Son 7 Gün' },
+                            { id: 'all', label: 'Tümü' },
+                          ].map((w) => (
+                            <button
+                              key={w.id}
+                              type="button"
+                              onClick={() => setNotifWindow(w.id)}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                                notifWindow === w.id
+                                  ? 'bg-indigo-500/30 border-indigo-400/60 text-white'
+                                  : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'
+                              }`}
+                            >
+                              {w.label}
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowAckedNewRes((v) => !v)}
+                          className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-gray-300 font-semibold"
+                        >
+                          {showAckedNewRes ? 'Sadece Görülmemişler' : `Görülenleri de Göster (${windowFiltered.length})`}
+                        </button>
+                      </div>
+
+                      {visibleBookings.length === 0 ? (
+                        <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-6 text-center text-xs text-gray-400">
+                          ✅ Bu zaman aralığında görülmemiş yeni rezervasyon yok.
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {visibleBookings.map((r) => {
+                            const rmNo = Number(r.rooms?.room_number || r.room_id);
+                            const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                            const gName = rG.map((g) => g.full_name).filter(Boolean).join(' & ') || r.reservation_code;
+                            const gPhone = rG.map((g) => g.phone).find(Boolean) || '';
+                            const ch = chLabel(r.channel);
+                            const isUnread = !ackSet.has(r.id);
+                            const isFuture = r.check_in > todayStr;
+                            const isToday = r.check_in === todayStr;
+
+                            return (
+                              <div
+                                key={`notif-res-${r.id}`}
+                                className={`rounded-2xl p-3 border transition flex flex-col justify-between gap-2 text-xs ${
+                                  isUnread
+                                    ? 'bg-emerald-500/10 border-emerald-400/45'
+                                    : 'bg-white/[0.03] border-white/10 opacity-75'
+                                }`}
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    {renderRoomThumb(rmNo, 'w-9 h-9')}
+                                    <div className="min-w-0">
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <span className="font-bold text-amber-300">Oda {rmNo}</span>
+                                        <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${ch.cls}`}>{ch.text}</span>
+                                      </div>
+                                      <div className="font-bold text-white truncate">{gName}</div>
+                                      {gPhone && (
+                                        <a href={`tel:${gPhone}`} className="text-[11px] text-emerald-300 hover:underline">
+                                          📞 {gPhone}
+                                        </a>
+                                      )}
+                                    </div>
                                   </div>
-                                  <div className="text-xs font-bold text-white truncate">{gName}</div>
-                                  {gPhone && (
-                                    <a href={`tel:${gPhone}`} className="text-[11px] text-emerald-300 hover:underline">
-                                      📞 {gPhone}
-                                    </a>
+                                  <span className="text-[10px] text-gray-300 whitespace-nowrap font-semibold">
+                                    🕒 {formatAgo(r.created_at)}
+                                  </span>
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] pt-1.5 border-t border-white/10">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="font-mono text-gray-200 font-semibold">{r.check_in} → {r.check_out}</span>
+                                    {isFuture && <span className="px-1.5 py-0.5 rounded bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 text-[10px] font-bold">📅 İleri Tarihli</span>}
+                                    {isToday && <span className="px-1.5 py-0.5 rounded bg-amber-400/25 border border-amber-400/45 text-amber-200 text-[10px] font-bold">⚡ Bugün</span>}
+                                  </div>
+                                  <span className="font-bold text-amber-300">{currencySymbol(r.currency)}{Number(r.guest_paid_total || 0).toLocaleString('tr-TR')}</span>
+                                </div>
+
+                                <div className="flex items-center justify-between gap-2 pt-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => { setShowNotifCenter(false); setSelectedRoomModal(r.room_id); }}
+                                    className="flex-1 py-1.5 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold text-[11px]"
+                                  >
+                                    🔍 Odayı Aç
+                                  </button>
+                                  {isUnread && (
+                                    <button
+                                      type="button"
+                                      onClick={() => markAckOne(r.id)}
+                                      className="py-1.5 px-2.5 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-400/40 text-emerald-200 font-bold text-[11px]"
+                                    >
+                                      ✓ Görüldü
+                                    </button>
                                   )}
                                 </div>
                               </div>
-                              <span className="text-[10px] text-gray-300 whitespace-nowrap font-semibold">
-                                🕒 {formatAgo(r.created_at)}
-                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="space-y-2">
+                      {combinedEvents.length === 0 ? (
+                        <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-6 text-center text-xs text-gray-400">
+                          Henüz canlı hareket kaydı yok.
+                        </div>
+                      ) : (
+                        combinedEvents.map((ev) => (
+                          <div
+                            key={ev.id}
+                            className={`rounded-2xl p-3 border flex items-start justify-between gap-3 text-xs ${
+                              ev.isLive ? 'bg-amber-400/10 border-amber-400/35' : 'bg-white/[0.03] border-white/10'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="font-bold text-white">{ev.title}</div>
+                              <div className="text-[11px] text-gray-300 mt-0.5">{ev.body}</div>
                             </div>
-
-                            <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] pt-1 border-t border-white/10">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="font-mono text-gray-200 font-semibold">
-                                  {r.check_in} → {r.check_out}
-                                </span>
-                                {isFuture && (
-                                  <span className="px-1.5 py-0.5 rounded bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 text-[10px] font-bold">
-                                    📅 İleri Tarihli
-                                  </span>
-                                )}
-                                {isToday && (
-                                  <span className="px-1.5 py-0.5 rounded bg-amber-400/25 border border-amber-400/45 text-amber-200 text-[10px] font-bold">
-                                    ⚡ Bugün Giriş
-                                  </span>
-                                )}
-                              </div>
-                              <span className="font-bold text-amber-300">
-                                {currencySymbol(r.currency)}{Number(r.guest_paid_total || 0).toLocaleString('tr-TR')}
-                              </span>
-                            </div>
-
-                            <div className="flex items-center justify-between gap-2 pt-1">
-                              <button
-                                type="button"
-                                onClick={() => setSelectedRoomModal(r.room_id)}
-                                className="flex-1 py-1.5 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold text-[11px]"
-                              >
-                                🔍 Odayı &amp; Detayı Aç
-                              </button>
-                              {isUnread && (
-                                <button
-                                  type="button"
-                                  onClick={() => markAckOne(r.id)}
-                                  className="py-1.5 px-2.5 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-400/40 text-emerald-200 font-bold text-[11px]"
-                                >
-                                  ✓ Görüldü
-                                </button>
-                              )}
-                            </div>
+                            <span className="text-[10px] text-gray-400 whitespace-nowrap font-mono">
+                              {ev.at ? new Date(ev.at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : ''}
+                            </span>
                           </div>
-                        );
-                      })}
+                        ))
+                      )}
                     </div>
                   )}
                 </div>
-              );
-            })()}
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* TAB 0 & 1: REZERVASYON ÇİZELGESİ & PMS DOLULUK */}
+        {(activeTab === 'pms' || activeTab === 'rezervasyon') && (
+          <div className="space-y-6">
             {activeTab === 'rezervasyon' && (
               <div className="rounded-3xl bg-[#182a50]/85 border border-emerald-400/30 p-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
