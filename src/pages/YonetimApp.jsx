@@ -1297,6 +1297,98 @@ export default function YonetimApp() {
 
   const [histFixRoomMap, setHistFixRoomMap] = useState({});
 
+  const parseSmartCommandLocally = (rawText, baseToday) => {
+    const txt = String(rawText || '').trim();
+    const low = txt.toLowerCase();
+    const nextDayStr = (dStr, days = 1) => toLocalDateStr(new Date(new Date(`${dStr}T12:00:00`).getTime() + days * 86400000));
+
+    // Oda numarası yakala
+    const roomMatches = [...txt.matchAll(/(?:oda\s*(\d{1,2})|(\d{1,2})\s*(?:numara(?:ya|da|dan)?|nolu|no\b))/gi)]
+      .map((m) => Number(m[1] || m[2]))
+      .filter((n) => n >= 1 && n <= 10);
+    const roomNum = roomMatches[0] || null;
+    const targetRoomNum = roomMatches[1] || null;
+
+    // Kimlik bloklarını ayır (1. ve 2. kimlik destekli)
+    const idBlocks = txt.split(/(?=(?:\d+\.\s*Kimlik|Belge\s*Türü\s*:|T\.?C\.?\s*Kimlik\s*No\s*:))/i).filter((b) => /(?:Kimlik\s*No|Adı\s*:|Soyadı\s*:)/i.test(b));
+    const mergedBlocks = [];
+    for (const b of idBlocks) {
+      if (mergedBlocks.length && !/Adı\s*:/i.test(b) && !/Kimlik\s*No/i.test(mergedBlocks[mergedBlocks.length - 1])) {
+        mergedBlocks[mergedBlocks.length - 1] += ' ' + b;
+      } else if (mergedBlocks.length && /T\.?C\.?\s*Kimlik\s*No/i.test(b) && !/T\.?C\.?\s*Kimlik\s*No/i.test(mergedBlocks[mergedBlocks.length - 1])) {
+        mergedBlocks[mergedBlocks.length - 1] += ' ' + b;
+      } else {
+        mergedBlocks.push(b);
+      }
+    }
+
+    const parsedGuests = mergedBlocks.map((blk) => {
+      const tc = blk.match(/Kimlik\s*No\s*[:\s]*(\d{11})/i)?.[1] || blk.match(/\b([1-9]\d{10})\b/)?.[1] || null;
+      const first = blk.match(/Adı\s*[:\s]*([A-ZÇĞİÖŞÜa-zçğıöşü\s]+?)(?=(?:Soyadı|Uyruk|Doğum|Cinsiyet|Son\s*Geçerlilik|$))/i)?.[1]?.trim() || '';
+      const last = blk.match(/Soyadı\s*[:\s]*([A-ZÇĞİÖŞÜa-zçğıöşü\s]+?)(?=(?:Uyruk|Doğum|Cinsiyet|Son\s*Geçerlilik|$))/i)?.[1]?.trim() || '';
+      const dobRaw = blk.match(/Doğum\s*Tarihi\s*[:\s]*(\d{2}\.\d{2}\.\d{4}|\d{4}-\d{2}-\d{2})/i)?.[1] || '';
+      const birthDate = dobRaw.includes('.') ? dobRaw.split('.').reverse().join('-') : (dobRaw || null);
+      const gender = /Kadın|K\s*\/\s*F/i.test(blk) ? 'kadin' : /Erkek|E\s*\/\s*M/i.test(blk) ? 'erkek' : 'belirtilmedi';
+      const nat = /Türkiye|T\.C\.|TUR/i.test(blk) ? 'TR' : (blk.match(/Uyruk\s*[:\s]*([A-Za-zÇĞİÖŞÜçğıöşü\s]+?)(?=(?:Doğum|Cinsiyet|$))/i)?.[1]?.trim() || 'TR');
+      const phone = blk.match(/(?:Tel(?:efon)?\s*[:\s]*|\b)(0?5\d{9})\b/i)?.[1] || null;
+      return {
+        full_name: `${first} ${last}`.trim() || 'Misafir',
+        id_type: 'TC_KIMLIK',
+        id_number: tc,
+        birth_date: birthDate,
+        nationality: nat,
+        gender,
+        phone,
+      };
+    }).filter((g) => g.id_number || g.full_name !== 'Misafir');
+
+    // Tutar & ödeme
+    const amtMatch = txt.match(/(\d[\d.,]*)\s*(?:tl|₺|eur|€|usd|\$)/i);
+    const amount = amtMatch ? Number(amtMatch[1].replace(/[.,]/g, '')) : 0;
+    const currency = /eur|€/i.test(amtMatch?.[0] || '') ? 'EUR' : /usd|\$/i.test(amtMatch?.[0] || '') ? 'USD' : 'TRY';
+    const payment_method = /iban|havale/i.test(low) ? 'IBAN / Havale' : /kart|pos/i.test(low) ? 'POS / Kart' : /nakit/i.test(low) ? 'Nakit' : 'Ödenmedi';
+    const paid = amount > 0 && (/ödendi|alındı|nakit|iban|kart|pos/i.test(low));
+    const is_short_stay = /kısa|saatlik/i.test(low);
+    const times = [...txt.matchAll(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g)].map((m) => `${m[1].padStart(2, '0')}:${m[2]}`);
+
+    let action = 'new_booking';
+    if (/taşı/i.test(low) && roomNum && targetRoomNum) action = 'move_room';
+    else if (/satışa\s*kapat|bloke\s*et/i.test(low)) action = 'block_room';
+    else if (/havlu|yastık|çarşaf|temizlik|sabun|buklet/i.test(low) && !/çıktı|çıkış/i.test(low)) action = 'hk_request';
+    else if (/çıktı|çıkış\s*yap|çıkış\s*ver/i.test(low)) action = 'checkout';
+    else if (parsedGuests.length === 0 && amount === 0 && /geldi|giriş/i.test(low)) action = 'checkin';
+
+    const summaryMap = {
+      checkout: `Oda ${roomNum || '?'} çıkış işlemi`,
+      checkin: `Oda ${roomNum || '?'} giriş işlemi`,
+      hk_request: `Oda ${roomNum || '?'} temizlik / oda isteği`,
+      block_room: `Oda ${roomNum || '?'} satışa kapatma`,
+      move_room: `Oda ${roomNum || '?'} → Oda ${targetRoomNum || '?'} taşıma`,
+      new_booking: `Oda ${roomNum || '?'} için ${parsedGuests.length ? `${parsedGuests.map((g) => g.full_name).join(' & ')} (${parsedGuests.length} kimlik)` : 'yeni kayıt'}`,
+    };
+
+    return {
+      action,
+      summary_tr: summaryMap[action],
+      room_number: roomNum,
+      target_room_number: targetRoomNum,
+      check_in: baseToday,
+      check_out: is_short_stay ? baseToday : nextDayStr(baseToday, 1),
+      check_in_time: times[0] || '12:00',
+      check_out_time: times[1] || '11:00',
+      is_short_stay,
+      status: /rezerve|gelecek/i.test(low) && !/geldi|girdi/i.test(low) ? 'confirmed' : 'checked_in',
+      amount,
+      currency,
+      paid,
+      payment_method,
+      channel: /airbnb/i.test(low) ? 'airbnb' : /expedia/i.test(low) ? 'expedia' : /whatsapp/i.test(low) ? 'whatsapp' : 'direct',
+      note: txt.slice(0, 140),
+      block_days: 1,
+      guests: parsedGuests,
+    };
+  };
+
   const analyzeWithModaAi = async () => {
     const raw = modaAiText.trim();
     if (!raw) return;
@@ -1309,11 +1401,15 @@ export default function YonetimApp() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: raw, mode: 'smart_checkin', today: todayStr }),
       });
-      const json = await resp.json();
-      if (!resp.ok || !json?.parsed) throw new Error(json?.error || 'ModaAI yanıt vermedi');
-      setModaAiPreview(json.parsed);
-    } catch (err) {
-      setModaAiError(`ModaAI bağlantı/analiz hatası: ${err.message}`);
+      const json = await resp.json().catch(() => null);
+      if (resp.ok && json?.parsed && json.parsed.action) {
+        setModaAiPreview(json.parsed);
+        return;
+      }
+      // 0 sermaye / ücretsiz yerel akıllı ayrıştırıcı (AI Gateway kredi kartı doğrulaması yoksa devreye girer)
+      setModaAiPreview(parseSmartCommandLocally(raw, todayStr));
+    } catch {
+      setModaAiPreview(parseSmartCommandLocally(raw, todayStr));
     } finally {
       setModaAiLoading(false);
     }
