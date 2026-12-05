@@ -4539,6 +4539,55 @@ export default function App() {
                     </p>
                   </div>
 
+                  {!selectedAvailability.isAvailable && (() => {
+                    const freeAlts = SUITES_DATA.filter(
+                      (s) => s.id !== bookingSuite.id && isRoomAvailable(s.roomNum, checkInDate, nights, syncedBookings).isAvailable
+                    );
+                    return (
+                      <div className="rounded-2xl bg-gradient-to-br from-rose-950/85 via-[#2a1324] to-[#1a1026] border border-rose-400/60 p-3.5 sm:p-4 space-y-2.5 shadow-xl">
+                        <div className="flex items-start gap-2.5">
+                          <span className="w-8 h-8 rounded-xl bg-rose-500/25 border border-rose-400/50 flex items-center justify-center text-base shrink-0">⚠️</span>
+                          <div className="min-w-0">
+                            <div className="text-xs sm:text-sm font-bold text-rose-200 leading-snug">
+                              {bookingSuite.name} seçtiğiniz tarihlerde dolu!
+                            </div>
+                            <p className="text-[11px] text-rose-100/80 mt-0.5 leading-snug">
+                              {checkInDate} ({nights} gece) için müsait süitlerimizden birine tek dokunuşla geçebilirsiniz:
+                            </p>
+                          </div>
+                        </div>
+                        {freeAlts.length > 0 ? (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1">
+                            {freeAlts.map((alt) => {
+                              const altPrice = calculateStayPricing(alt, checkInDate, nights);
+                              const altName = t.suites[alt.id]?.name || alt.name;
+                              return (
+                                <button
+                                  key={`alt-free-${alt.id}`}
+                                  type="button"
+                                  onClick={() => setBookingSuite(alt)}
+                                  className="min-h-[52px] text-left rounded-xl bg-white/[0.07] hover:bg-emerald-500/20 border border-white/15 hover:border-emerald-400/50 p-2.5 flex items-center gap-2.5 transition active:scale-95"
+                                >
+                                  <img src={alt.cover} alt={altName} className="w-11 h-11 rounded-lg object-cover shrink-0 border border-white/15" />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="text-xs font-bold text-white truncate">{altName}</div>
+                                    <div className="text-[11px] text-emerald-300 font-semibold">
+                                      ₺{altPrice.total.toLocaleString('tr-TR')} • Seç →
+                                    </div>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="rounded-xl bg-black/35 border border-white/10 p-2.5 text-[11px] text-amber-200">
+                            Seçtiğiniz tarihlerde tüm odalarımız dolu görünüyor. Yukarıdan tarih değiştirerek veya aşağıdan WhatsApp ile sorarak devam edebilirsiniz.
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
                   <div>
                     <label className="block text-xs text-stone-300 mb-1">{t.booking.fullName}</label>
                     <input
@@ -4655,55 +4704,6 @@ export default function App() {
                       {t.guideSection.checkinText} • {t.guideSection.breakfastText}. {t.booking.noteText}
                     </p>
                   </div>
-
-                  {!selectedAvailability.isAvailable && (() => {
-                    const freeAlts = SUITES_DATA.filter(
-                      (s) => s.id !== bookingSuite.id && isRoomAvailable(s.roomNum, checkInDate, nights, syncedBookings).isAvailable
-                    );
-                    return (
-                      <div className="rounded-2xl bg-gradient-to-br from-rose-950/75 via-[#2a1324] to-[#1a1026] border border-rose-400/55 p-4 space-y-3 shadow-xl">
-                        <div className="flex items-start gap-2.5">
-                          <span className="w-8 h-8 rounded-xl bg-rose-500/25 border border-rose-400/50 flex items-center justify-center text-base shrink-0">⚠️</span>
-                          <div>
-                            <div className="text-sm font-bold text-rose-200">
-                              {bookingSuite.name} seçtiğiniz tarihlerde dolu!
-                            </div>
-                            <p className="text-[11px] text-rose-100/80 mt-0.5">
-                              {checkInDate} ({nights} gece) için bu odada yer kalmamış. Hemen aşağıdaki müsait süitlerimizden birini tek tıkla seçebilirsiniz:
-                            </p>
-                          </div>
-                        </div>
-                        {freeAlts.length > 0 ? (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
-                            {freeAlts.map((alt) => {
-                              const altPrice = calculateStayPricing(alt, checkInDate, nights);
-                              const altName = t.suites[alt.id]?.name || alt.name;
-                              return (
-                                <button
-                                  key={`alt-free-${alt.id}`}
-                                  type="button"
-                                  onClick={() => setBookingSuite(alt)}
-                                  className="text-left rounded-xl bg-white/[0.06] hover:bg-emerald-500/15 border border-white/15 hover:border-emerald-400/50 p-2.5 flex items-center gap-2.5 transition"
-                                >
-                                  <img src={alt.cover} alt={altName} className="w-11 h-11 rounded-lg object-cover shrink-0 border border-white/15" />
-                                  <div className="min-w-0 flex-1">
-                                    <div className="text-xs font-bold text-white truncate">{altName}</div>
-                                    <div className="text-[11px] text-emerald-300 font-semibold">
-                                      ₺{altPrice.total.toLocaleString('tr-TR')} • Müsait →
-                                    </div>
-                                  </div>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                          <div className="rounded-xl bg-black/30 border border-white/10 p-2.5 text-[11px] text-amber-200">
-                            Seçtiğiniz tarihlerde tüm odalarımız dolu görünüyor. Tarih değiştirerek veya WhatsApp hattımızdan alternatif sorarak devam edebilirsiniz.
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
 
                   <div className="flex flex-col sm:flex-row gap-2.5">
                     <button
