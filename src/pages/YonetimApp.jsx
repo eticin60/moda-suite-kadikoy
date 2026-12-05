@@ -344,9 +344,20 @@ export default function YonetimApp() {
     if (!r) return false;
     if (r.check_in && r.check_out && r.check_in === r.check_out) return true;
     const txt = `${r.notes || ''} ${r.raw_excel_text || ''}`.toLowerCase();
-    if (/kısa|saatlik|day\s*use|\b\d{1,2}[:.]\d{2}\s*[-–→]\s*\d{1,2}[:.]\d{2}\b|\b\d{1,2}[:.]00\s*giriş.*\d{1,2}[:.]00\s*çıkış/i.test(txt)) return true;
-    const outT = String(r.check_out_time || '');
-    if (outT && outT !== '11:00' && outT >= '13:00' && outT <= '23:59' && Number(r.nights || 1) <= 1) return true;
+    if (/kısa|saatlik|günlük|day\s*use|\b\d{1,2}[:.]\d{2}\s*[-–→]\s*\d{1,2}[:.]\d{2}\b|\b\d{1,2}[:.]00\s*giriş.*\d{1,2}[:.]00\s*çıkış/i.test(txt)) return true;
+    const inT = String(r.check_in_time || '12:00');
+    const outT = String(r.check_out_time || '11:00');
+    if (outT && outT !== '11:00' && Number(r.nights || 1) <= 1) {
+      const [ih, im] = inT.split(':').map(Number);
+      const [oh, om] = outT.split(':').map(Number);
+      if (Number.isFinite(ih) && Number.isFinite(oh)) {
+        const inMin = ih * 60 + (im || 0);
+        let outMin = oh * 60 + (om || 0);
+        if (outMin <= inMin) outMin += 24 * 60;
+        const diffHrs = (outMin - inMin) / 60;
+        if (diffHrs > 0 && diffHrs <= 14) return true;
+      }
+    }
     return false;
   };
 
@@ -8244,6 +8255,50 @@ export default function YonetimApp() {
                       ))}
                     </div>
                   </div>
+
+                  {(() => {
+                    const suspendedForRoom = reservations.filter((r) => Number(r.room_id) === Number(rm?.id) && r.status === 'no_show' && r.check_out >= todayStr);
+                    if (suspendedForRoom.length === 0) return null;
+                    return (
+                      <div className="rounded-2xl bg-purple-500/15 border border-purple-400/40 p-3.5 space-y-2 text-xs">
+                        <div className="font-bold text-purple-200">👻 Bu Odada Askıda / Gelmedi Bekleyen Kayıtlar ({suspendedForRoom.length})</div>
+                        {suspendedForRoom.map((sr) => {
+                          const sGuests = sr.reservation_guests?.length ? sr.reservation_guests : guests.filter((g) => g.reservation_id === sr.id);
+                          const sName = sGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || sr.reservation_code;
+                          return (
+                            <div key={`susp-${sr.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-black/35 border border-white/10 p-2.5">
+                              <div className="min-w-0">
+                                <div className="font-bold text-white truncate">{sName}</div>
+                                <div className="text-[11px] text-gray-300">{fmtDateTR(sr.check_in)} → {fmtDateTR(sr.check_out)} • {sr.reservation_code}</div>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await quickFixReservation(sr, { status: 'checked_in' }, `${sName} askıdan çıkarılıp Oda ${rm.room_number}'a alındı`);
+                                    setSelectedRoomModal(null);
+                                  }}
+                                  className="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-[11px]"
+                                >
+                                  🏨 Askıdan Çıkar &amp; Odaya Al
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await quickFixReservation(sr, { status: 'confirmed' }, `${sName} rezerve durumuna alındı`);
+                                    setSelectedRoomModal(null);
+                                  }}
+                                  className="px-2.5 py-1.5 rounded-lg bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/40 text-sky-200 font-bold text-[11px]"
+                                >
+                                  📅 Rezerve Yap
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
 
                   <form
                     onSubmit={async (e) => {
