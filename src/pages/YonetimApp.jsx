@@ -1113,6 +1113,60 @@ export default function YonetimApp() {
     }
   };
 
+  const [histFixRoomMap, setHistFixRoomMap] = useState({});
+
+  const quickFixReservation = async (resObj, { room_id, status, check_out_time }, label) => {
+    try {
+      if (room_id !== undefined || check_out_time !== undefined) {
+        const detailPatch = {};
+        if (room_id !== undefined) detailPatch.room_id = Number(room_id);
+        if (check_out_time !== undefined) detailPatch.check_out_time = check_out_time;
+        const pRes = await portalExec('update_res_details', { reservation_id: resObj.id, ...detailPatch });
+        if (pRes?.error) {
+          const msg = String(pRes.error.message || '');
+          setStatusMsg(msg.includes('reservations_no_overlap')
+            ? '⚠️ Çakışma: Hedef odada bu tarihlerde aktif başka bir kayıt var.'
+            : `Güncelleme hatası: ${msg}`);
+          return;
+        }
+        if (!pRes) {
+          const { error } = await supabase.from('reservations').update(detailPatch).eq('id', resObj.id);
+          if (error) {
+            setStatusMsg(error.message.includes('reservations_no_overlap')
+              ? '⚠️ Çakışma: Hedef odada bu tarihlerde aktif başka bir kayıt var.'
+              : `Güncelleme hatası: ${error.message}`);
+            return;
+          }
+          await recordStaffAction('REZERVASYON_DUZELT', resObj.reservation_code, label);
+        }
+      }
+      if (status !== undefined) {
+        const sRes = await portalExec('res_status', { reservation_id: resObj.id, status });
+        if (sRes?.error) {
+          const msg = String(sRes.error.message || '');
+          setStatusMsg(msg.includes('reservations_no_overlap')
+            ? '⚠️ Çakışma: Bu odada aynı tarihlerde aktif başka bir kayıt var.'
+            : `Durum hatası: ${msg}`);
+          return;
+        }
+        if (!sRes) {
+          const { error } = await supabase.from('reservations').update({ status }).eq('id', resObj.id);
+          if (error) {
+            setStatusMsg(error.message.includes('reservations_no_overlap')
+              ? '⚠️ Çakışma: Bu odada aynı tarihlerde aktif başka bir kayıt var.'
+              : `Durum hatası: ${error.message}`);
+            return;
+          }
+          await recordStaffAction('REZERVASYON_DURUM', resObj.reservation_code, label);
+        }
+      }
+      setStatusMsg(`✅ ${label} (${resObj.reservation_code})`);
+      await loadAll();
+    } catch (err) {
+      setStatusMsg(`Hata: ${err.message}`);
+    }
+  };
+
   // Odayı doğrudan Müsait / Boş duruma çek (aktif/takılı konaklamayı kapatır ve odayı Temiz/Müsait yapar)
   const vacateRoomToAvailable = async (rmObj, activeRes) => {
     if (!rmObj?.id) return;
@@ -4593,6 +4647,62 @@ export default function YonetimApp() {
                                   ))}
                                 </div>
                               )}
+                              {/* ⚡ Hızlı Oda Taşı & Yanlış Çıkış / Durum Geri Alma */}
+                              <div className="pt-2 mt-2 border-t border-white/10 space-y-2">
+                                <div className="font-bold text-amber-300">⚡ Hızlı Oda Taşı &amp; Durum Düzelt (Yanlış Çıkış / Askıdan Al)</div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <select
+                                    value={histFixRoomMap[r.id] ?? r.room_id}
+                                    onChange={(e) => setHistFixRoomMap((prev) => ({ ...prev, [r.id]: Number(e.target.value) }))}
+                                    className="rounded-lg bg-[#101c36] border border-amber-400/35 px-2 py-1 text-white font-bold"
+                                  >
+                                    {rooms.map((rmOpt) => (
+                                      <option key={`hf-${r.id}-${rmOpt.id}`} value={rmOpt.id}>
+                                        Oda {rmOpt.room_number}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const targetId = Number(histFixRoomMap[r.id] ?? r.room_id);
+                                      const targetNo = rooms.find((x) => Number(x.id) === targetId)?.room_number || targetId;
+                                      quickFixReservation(r, { room_id: targetId }, `Oda ${rNum} → Oda ${targetNo} taşındı`);
+                                    }}
+                                    className="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold"
+                                  >
+                                    🔀 Odaya Taşı
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => quickFixReservation(r, { status: 'checked_in' }, 'Girişe geri alındı (Odada)')}
+                                    className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-bold"
+                                  >
+                                    🏨 Odada (Geri Al)
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => quickFixReservation(r, { status: 'confirmed' }, 'Rezerve durumuna alındı')}
+                                    className="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 font-bold"
+                                  >
+                                    📅 Rezerve (Gelmedi)
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => quickFixReservation(r, { status: 'no_show' }, 'Askıya alındı (No-Show)')}
+                                    className="px-2.5 py-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/35 border border-purple-400/40 text-purple-200 font-bold"
+                                  >
+                                    👻 Askıya Al
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => quickFixReservation(r, { status: 'checked_out' }, 'Çıkış yapıldı')}
+                                    className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-gray-200 font-bold"
+                                  >
+                                    ✅ Çıkış Yapıldı
+                                  </button>
+                                </div>
+                              </div>
                             </div>
                           )}
                         </div>
