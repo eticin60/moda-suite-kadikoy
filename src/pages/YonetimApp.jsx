@@ -750,6 +750,34 @@ export default function YonetimApp() {
         }
         scheduleLoadAll();
       })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'staff_action_logs' }, (payload) => {
+        const lg = payload?.new;
+        if (!lg) return;
+        const act = String(lg.action_type || 'İŞLEM');
+        const title = `${act}${lg.target_ref ? ` • ${lg.target_ref}` : ''}`;
+        const body = `${lg.details || ''} (${lg.staff_name || lg.staff_code || 'Personel'})`.trim();
+        setStaffLogs((prev) => (prev.some((x) => x.id === lg.id) ? prev : [lg, ...prev].slice(0, 60)));
+        const roleNow = staffSession?.role || 'patron';
+        const isMgr = roleNow === 'patron' || Boolean(session);
+        const allowRole =
+          isMgr ||
+          (roleNow === 'housekeeping' && /HOUSEKEEPING|ODA_BOSA_AL|ODA_MUSAIT|DURUM/i.test(act)) ||
+          (roleNow === 'kitchen' && /MUTFAK|KDS|SIPARIS/i.test(act)) ||
+          (roleNow === 'reception' && /REZERVASYON|HOUSEKEEPING|ODA_|TAHSILAT|ASKIYA/i.test(act));
+        if (allowRole) {
+          pushLiveNotification(`⚡ ${title}`, body, /IPTAL|ASKIYA|dirty/i.test(act + body) ? 'alert' : 'info');
+        }
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'folio_orders' }, (payload) => {
+        const ord = payload?.new;
+        if (ord) {
+          const roleNow = staffSession?.role || 'patron';
+          if (roleNow === 'patron' || roleNow === 'kitchen' || Boolean(session)) {
+            pushLiveNotification(`🍽️ Yeni Sipariş (Oda ${ord.room_id || '?'})`, `Tutar: ₺${Number(ord.total_amount || 0).toLocaleString('tr-TR')}`, 'info');
+          }
+        }
+        scheduleLoadAll();
+      })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'staff_messages' }, () => fetchChatMessages(true))
       .subscribe();
     fetchChatMessages(false);
@@ -814,10 +842,21 @@ export default function YonetimApp() {
   };
 
   const recordStaffAction = async (actionType, targetRef, details) => {
+    const actorName = staffSession?.full_name || session?.user?.email || 'Yönetici';
+    const actorCode = staffSession?.staff_code || 'ADMIN';
+    const nowIso = new Date().toISOString();
+    setLiveEventFeed((prev) => [
+      { id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, title: `${actionType}${targetRef ? ` • ${targetRef}` : ''}`, body: `${details || ''} (${actorName})`.trim(), tone: 'info', at: nowIso },
+      ...prev,
+    ].slice(0, 50));
+    setStaffLogs((prev) => [
+      { id: `loc-${Date.now()}`, staff_code: actorCode, staff_name: actorName, action_type: actionType, target_ref: targetRef || null, details: details || null, created_at: nowIso },
+      ...prev,
+    ].slice(0, 60));
     await supabase.rpc('log_staff_action', {
       p_staff_id: staffSession?.id || null,
-      p_staff_code: staffSession?.staff_code || 'ADMIN',
-      p_staff_name: staffSession?.full_name || session?.user?.email || 'Yönetici',
+      p_staff_code: actorCode,
+      p_staff_name: actorName,
       p_staff_role: staffSession?.role || 'patron',
       p_action_type: actionType,
       p_target_ref: targetRef || null,
@@ -1926,7 +1965,9 @@ export default function YonetimApp() {
     let guard = 0;
     while (cur < end && guard < 120) {
       const dow = cur.getDay();
-      total += (dow === 5 || dow === 6) ? wkend : wkday;
+      const baseNight = (dow === 5 || dow === 6) ? wkend : wkday;
+      const isNye = cur.getMonth() === 11 && cur.getDate() === 31;
+      total += isNye ? Math.round(baseNight * 1.2) : baseNight;
       cur.setDate(cur.getDate() + 1);
       guard += 1;
     }
@@ -2305,6 +2346,24 @@ export default function YonetimApp() {
       </header>
 
       <main className="relative z-10 w-full px-3 sm:px-6 pt-6 space-y-6">
+        {notifPerm === 'default' && typeof Notification !== 'undefined' && (
+          <div className="rounded-2xl bg-gradient-to-r from-indigo-600/30 via-purple-600/25 to-emerald-600/25 border border-indigo-400/45 p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5 shadow-lg">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-xl bg-indigo-500/30 border border-indigo-400/50 flex items-center justify-center text-base shrink-0 animate-pulse">🔔</span>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-bold text-white">Anlık Telefon &amp; Departman Bildirimlerini Açın</div>
+                <div className="text-[11px] text-gray-300">Yeni rezervasyon, oda giriş/çıkış, temizlik ve mutfak hareketleri anında telefonunuza gelsin.</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={requestPhoneNotifPermission}
+              className="min-h-[36px] px-4 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-xs shadow active:scale-95 shrink-0"
+            >
+              📲 Şimdi Bildirimleri Aç
+            </button>
+          </div>
+        )}
         {liveHkAlert && (
           <div className="fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[94vw] max-w-lg rounded-3xl bg-[#101c36]/95 backdrop-blur-xl border-2 border-amber-400 shadow-2xl shadow-amber-500/25 p-4 space-y-3 animate-bounce-once">
             <div className="flex items-start justify-between gap-2">
@@ -10315,12 +10374,23 @@ export default function YonetimApp() {
           ...liveEventFeed.map((e) => ({ id: e.id, title: e.title, body: e.body, at: e.at, isLive: true })),
           ...(staffLogs || []).slice(0, 25).map((l) => ({
             id: `log-${l.id}`,
-            title: `${l.action_type || 'İŞLEM'}${l.target_code ? ` • ${l.target_code}` : ''}`,
-            body: `${l.details || ''} (${l.staff_name || l.staff_code || 'Sistem'})`,
+            title: `${l.action_type || 'İŞLEM'}${l.target_ref ? ` • ${l.target_ref}` : ''}`,
+            body: `${l.details || ''} (${l.staff_name || l.staff_code || 'Sistem'})`.trim(),
             at: l.created_at,
             isLive: false,
           })),
-        ].sort((a, b) => new Date(b.at || 0).getTime() - new Date(a.at || 0).getTime()).slice(0, 30);
+          ...(hkLogs || []).slice(0, 15).map((h) => {
+            const rmObj = rooms.find((x) => Number(x.id) === Number(h.room_id));
+            const rmNo = rmObj?.room_number || h.room_id;
+            return {
+              id: `hk-${h.id}`,
+              title: `🧹 Oda ${rmNo} • ${h.status === 'dirty' ? 'Temizlik Bekliyor' : h.status === 'clean' ? 'Temiz & Hazır' : h.status === 'inspecting' ? 'Oda İsteği' : h.status}`,
+              body: `${h.note || 'Durum güncellendi'} (${h.staff_name || 'Temizlik / Resepsiyon'})`,
+              at: h.created_at,
+              isLive: false,
+            };
+          }),
+        ].sort((a, b) => new Date(b.at || 0).getTime() - new Date(a.at || 0).getTime()).slice(0, 35);
 
         return (
           <div

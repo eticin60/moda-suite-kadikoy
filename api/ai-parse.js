@@ -72,6 +72,10 @@ Metin:\n${text}`
       }),
     });
     const data = await aiResp.json();
+    if (!aiResp.ok) {
+      const errMsg = data?.error?.message || `AI Gateway HTTP ${aiResp.status}`;
+      return res.status(aiResp.status || 502).json({ error: errMsg });
+    }
     const content = data?.choices?.[0]?.message?.content || '{}';
     return res.status(200).json({ ok: true, parsed: JSON.parse(content) });
   } catch (err) {

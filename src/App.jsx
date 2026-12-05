@@ -1208,21 +1208,29 @@ const isWeekendNight = (dateStr, offsetDays = 0) => {
   return day === 5 || day === 6; // Cuma & Cumartesi geceleri hafta sonu
 };
 
+const isNewYearsEveNight = (dateStr, offsetDays = 0) => {
+  const base = dateStr ? new Date(`${dateStr}T12:00:00`) : new Date();
+  const d = new Date(base);
+  d.setDate(d.getDate() + offsetDays);
+  return d.getMonth() === 11 && d.getDate() === 31; // 31 Aralık Yılbaşı gecesi (+%20)
+};
+
 const calculateStayPricing = (suite, checkInStr, nightsCount) => {
   let total = 0;
   let weekendNights = 0;
   let weekdayNights = 0;
+  let hasNyeNight = false;
   for (let i = 0; i < nightsCount; i++) {
-    if (isWeekendNight(checkInStr, i)) {
-      total += suite.weekendPrice || suite.price;
-      weekendNights += 1;
-    } else {
-      total += suite.price;
-      weekdayNights += 1;
-    }
+    const isWknd = isWeekendNight(checkInStr, i);
+    const baseNight = isWknd ? (suite.weekendPrice || suite.price) : suite.price;
+    const isNye = isNewYearsEveNight(checkInStr, i);
+    if (isNye) hasNyeNight = true;
+    total += isNye ? Math.round(baseNight * 1.2) : baseNight;
+    if (isWknd) weekendNights += 1;
+    else weekdayNights += 1;
   }
   const avgRate = Math.round(total / Math.max(1, nightsCount));
-  return { total, avgRate, weekendNights, weekdayNights };
+  return { total, avgRate, weekendNights, weekdayNights, hasNyeNight };
 };
 
 const SUITES_DATA = [
@@ -4451,6 +4459,11 @@ export default function App() {
                       <span className="text-[11px] text-stone-400">
                         ({stayPricing.weekdayNights} {t.suitesSection.weekday} / {stayPricing.weekendNights} {t.suitesSection.weekend})
                       </span>
+                      {stayPricing.hasNyeNight && (
+                        <span className="ml-1.5 inline-block px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[10px] font-bold">
+                          🎄 Yılbaşı Gecesi (+%20)
+                        </span>
+                      )}
                     </p>
                   </div>
 
