@@ -340,6 +340,16 @@ export default function YonetimApp() {
     }
   };
 
+  const isShortStayRes = (r) => {
+    if (!r) return false;
+    if (r.check_in && r.check_out && r.check_in === r.check_out) return true;
+    const txt = `${r.notes || ''} ${r.raw_excel_text || ''}`.toLowerCase();
+    if (/kısa|saatlik|day\s*use|\b\d{1,2}[:.]\d{2}\s*[-–→]\s*\d{1,2}[:.]\d{2}\b|\b\d{1,2}[:.]00\s*giriş.*\d{1,2}[:.]00\s*çıkış/i.test(txt)) return true;
+    const outT = String(r.check_out_time || '');
+    if (outT && outT !== '11:00' && outT >= '13:00' && outT <= '23:59' && Number(r.nights || 1) <= 1) return true;
+    return false;
+  };
+
   const currencySymbol = (c) => (c === 'EUR' ? '€' : c === 'USD' ? '$' : '₺');
   const fmtDateTR = (iso) => {
     if (!iso || typeof iso !== 'string') return '—';
@@ -1158,6 +1168,14 @@ export default function YonetimApp() {
             return;
           }
           await recordStaffAction('REZERVASYON_DURUM', resObj.reservation_code, label);
+        }
+        if ((status === 'checked_in' || status === 'confirmed') && resObj.payment_breakdown?.early_checkout) {
+          const cleanPb = { ...(resObj.payment_breakdown || {}) };
+          delete cleanPb.early_checkout;
+          delete cleanPb.actual_check_out_date;
+          delete cleanPb.original_check_out;
+          const pbRes = await portalExec('update_res_details', { reservation_id: resObj.id, payment_breakdown: cleanPb });
+          if (!pbRes) await supabase.from('reservations').update({ payment_breakdown: cleanPb }).eq('id', resObj.id);
         }
       }
       setStatusMsg(`✅ ${label} (${resObj.reservation_code})`);
@@ -4474,13 +4492,16 @@ export default function YonetimApp() {
                     const curSym = currencySymbol(r.currency);
 
                     const statusBadge =
-                      period === 'active'
+                      r.status === 'no_show'
+                        ? { text: '👻 Askıda (Gelmedi)', cls: 'bg-purple-500/20 border-purple-400/40 text-purple-200' }
+                        : period === 'active'
                         ? { text: 'Odada', cls: 'bg-rose-500/20 border-rose-400/40 text-rose-200' }
                         : period === 'upcoming'
                         ? { text: 'Gelecek', cls: 'bg-amber-500/20 border-amber-400/40 text-amber-200' }
                         : period === 'cancelled'
                         ? { text: 'İptal', cls: 'bg-gray-500/20 border-gray-400/30 text-gray-300' }
                         : { text: 'Çıkış Yaptı', cls: 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200' };
+                    const isShort = isShortStayRes(r);
 
                     return (
                       <div
@@ -4501,9 +4522,16 @@ export default function YonetimApp() {
                                 </div>
                               </div>
                             </div>
-                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border shrink-0 ${statusBadge.cls}`}>
-                              {statusBadge.text}
-                            </span>
+                            <div className="flex flex-col items-end gap-1 shrink-0">
+                              <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${statusBadge.cls}`}>
+                                {statusBadge.text}
+                              </span>
+                              {isShort && (
+                                <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-400/20 border border-amber-400/40 text-amber-200">
+                                  ⏱️ Kısa / Saatlik ({r.check_in_time || '12:00'}→{r.check_out_time || '11:00'})
+                                </span>
+                              )}
+                            </div>
                           </div>
 
                           {/* Misafir Profil Başlığı */}
@@ -8553,9 +8581,14 @@ export default function YonetimApp() {
                                   <td className="py-2.5 px-3 text-gray-200">
                                     <div className="font-semibold text-white flex flex-wrap items-center gap-1.5">
                                       <span>{gFull}</span>
-                                      {pb.early_checkout && (
+                                      {r.status === 'checked_out' && pb.early_checkout && (
                                         <span className="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/40 text-amber-200 text-[10px] font-bold">
                                           ⚡ Erken Çıkış{pb.original_check_out ? ` (Plan: ${fmtDateTR(pb.original_check_out)})` : ''}
+                                        </span>
+                                      )}
+                                      {isShortStayRes(r) && (
+                                        <span className="px-1.5 py-0.5 rounded bg-purple-500/20 border border-purple-400/40 text-purple-200 text-[10px] font-bold">
+                                          ⏱️ Kısa / Saatlik ({r.check_in_time || '12:00'}→{r.check_out_time || '11:00'})
                                         </span>
                                       )}
                                     </div>
@@ -8618,9 +8651,14 @@ export default function YonetimApp() {
                                   <td className="py-2.5 px-3 text-gray-200">
                                     <div className="font-semibold text-white flex flex-wrap items-center gap-1.5">
                                       <span>{gFull}</span>
-                                      {pb.early_checkout && (
+                                      {r.status === 'checked_out' && pb.early_checkout && (
                                         <span className="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/40 text-amber-200 text-[10px] font-bold">
                                           ⚡ Erken Çıkış{pb.original_check_out ? ` (Plan: ${fmtDateTR(pb.original_check_out)})` : ''}
+                                        </span>
+                                      )}
+                                      {isShortStayRes(r) && (
+                                        <span className="px-1.5 py-0.5 rounded bg-purple-500/20 border border-purple-400/40 text-purple-200 text-[10px] font-bold">
+                                          ⏱️ Kısa / Saatlik ({r.check_in_time || '12:00'}→{r.check_out_time || '11:00'})
                                         </span>
                                       )}
                                     </div>
