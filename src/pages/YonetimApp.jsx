@@ -474,6 +474,69 @@ export default function YonetimApp() {
         ? supabase.from('folio_orders').select('*, folio_order_items(*)').gte('created_at', '2026-12-01T00:00:00Z').order('created_at', { ascending: false }).limit(60)
         : supabase.from('folio_orders').select('*, folio_order_items(*)').order('created_at', { ascending: false }).limit(40);
 
+    const hasSession = Boolean(session);
+    const activePin = staffPinRef.current || staffPin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('ms_staff_pin') || '' : '');
+    const normalizeResBalances = (list) => (list || []).map((r) => {
+      const tot = Number(r.guest_paid_total || 0);
+      const paid = Number(r.paid_amount || 0);
+      const ext = Number(r.folio_extras_total || 0) + Number(r.late_checkout_fee || 0);
+      const isForeign = r.currency === 'EUR' || r.currency === 'USD';
+      return { ...r, remaining_balance: isForeign ? Math.max(0, tot - paid) : Math.max(0, (tot + ext) - paid) };
+    });
+    const processHkLogs = (logsList, roomsList) => {
+      if (!Array.isArray(logsList)) return;
+      setHkLogs(logsList);
+      const newest = logsList[0];
+      if (!hkLogsInitRef.current) {
+        hkLogsInitRef.current = true;
+        if (newest?.id) lastAlertedHkLogIdRef.current = newest.id;
+      } else if (newest && newest.id !== lastAlertedHkLogIdRef.current && (newest.status === 'inspecting' || newest.status === 'dirty')) {
+        triggerHkAlert(newest, roomsList);
+      }
+    };
+    const sortRoomsList = (list) => [...(list || [])].sort((a, b) => Number(a.room_number || a.id) - Number(b.room_number || b.id));
+
+    if (!hasSession && staffSession && activePin) {
+      // Personel portallarında gereksiz 16 RLS sorgusu yerine tek seferde hafif RPC çağrısı (Disk I/O tasarrufu)
+      const [portalRes, dirRes, camRes, invRes] = await Promise.all([
+        supabase.rpc('portal_get_workspace_data', {
+          p_staff_code: staffSession.staff_code,
+          p_pin_code: activePin,
+        }),
+        supabase.rpc('list_staff_directory', {
+          p_staff_code: staffSession.staff_code,
+          p_pin_code: activePin,
+        }),
+        supabase.from('cameras').select('*').eq('active', true).order('channel_num'),
+        supabase.from('cafe_inventory').select('*').order('name'),
+      ]);
+      if (camRes?.data?.length) setCameras(camRes.data);
+      if (invRes?.data?.length) setInventory(invRes.data);
+      if (dirRes?.data) setStaffList(dirRes.data);
+      if (portalRes.error) {
+        setStatusMsg(`Portal veri yükleme hatası: ${portalRes.error.message}`);
+      } else if (portalRes.data?.ok) {
+        const portalData = portalRes.data;
+        const nextRooms = Array.isArray(portalData.rooms) && portalData.rooms.length > 0 ? sortRoomsList(portalData.rooms) : rooms;
+        if (Array.isArray(portalData.rooms) && portalData.rooms.length > 0) setRooms(nextRooms);
+        if (Array.isArray(portalData.reservations)) {
+          const normPortalRes = normalizeResBalances(portalData.reservations);
+          setReservations(
+            viewScope === 'from_dec1'
+              ? normPortalRes.filter((x) => x.check_in >= '2026-12-01')
+              : normPortalRes.filter((x) => x.check_out >= monthStart && x.check_in < nextM)
+          );
+          setHistoryReservations(normPortalRes.filter((x) => x.status !== 'blocked'));
+        }
+        if (Array.isArray(portalData.guests)) setGuests(portalData.guests);
+        if (Array.isArray(portalData.orders)) setOrders(portalData.orders);
+        if (Array.isArray(portalData.ledger)) setLedger(portalData.ledger);
+        if (Array.isArray(portalData.hk_logs)) processHkLogs(portalData.hk_logs, nextRooms);
+        if (Array.isArray(portalData.menu_items)) setMenuItems(portalData.menu_items);
+      }
+      return;
+    }
+
     const [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15, r16] = await Promise.all([
       supabase.from('rooms').select('*').order('id'),
       resQuery,
@@ -492,81 +555,22 @@ export default function YonetimApp() {
       supabase.from('housekeeping_logs').select('*').order('created_at', { ascending: false }).limit(25),
       supabase.from('reservations').select('*, rooms(room_number, name), reservation_guests(*)').neq('status', 'blocked').order('check_in', { ascending: false }).limit(600),
     ]);
-    const normalizeResBalances = (list) => (list || []).map((r) => {
-      const tot = Number(r.guest_paid_total || 0);
-      const paid = Number(r.paid_amount || 0);
-      const ext = Number(r.folio_extras_total || 0) + Number(r.late_checkout_fee || 0);
-      const isForeign = r.currency === 'EUR' || r.currency === 'USD';
-      return { ...r, remaining_balance: isForeign ? Math.max(0, tot - paid) : Math.max(0, (tot + ext) - paid) };
-    });
-    const hasSession = Boolean(session);
-    const activePin = staffPinRef.current || staffPin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('ms_staff_pin') || '' : '');
-    const processHkLogs = (logsList, roomsList) => {
-      if (!Array.isArray(logsList)) return;
-      setHkLogs(logsList);
-      const newest = logsList[0];
-      if (!hkLogsInitRef.current) {
-        hkLogsInitRef.current = true;
-        if (newest?.id) lastAlertedHkLogIdRef.current = newest.id;
-      } else if (newest && newest.id !== lastAlertedHkLogIdRef.current && (newest.status === 'inspecting' || newest.status === 'dirty')) {
-        triggerHkAlert(newest, roomsList);
-      }
-    };
-    const sortRoomsList = (list) => [...(list || [])].sort((a, b) => Number(a.room_number || a.id) - Number(b.room_number || b.id));
-    // Staff portallarında (!hasSession) anon RLS Oda 1'i (is_public=false) gizlediği için
-    // portal_get_workspace_data gelene kadar rooms/reservations/hkLogs üzerine yazma!
-    if (hasSession) {
-      if (r1.data) setRooms(sortRoomsList(r1.data));
-      if (r2.data) setReservations(normalizeResBalances(r2.data));
-      if (r3.data) setGuests(r3.data);
-      if (r4.data) setOrders(r4.data);
-      if (r6.data) setLedger(r6.data);
-      if (r14?.data) setMenuItems(r14.data);
-      if (r15?.data) processHkLogs(r15.data, r1?.data?.length ? r1.data : rooms);
-      if (r16?.data) setHistoryReservations(normalizeResBalances(r16.data));
-    }
-    if (r5.data && (hasSession || r5.data.length > 0)) setInventory(r5.data);
-    if (r7.data && (hasSession || r7.data.length > 0)) setSocialQueue(r7.data);
-    if (r8.data && (hasSession || r8.data.length > 0)) setCameras(r8.data);
-    if (r9.data && (hasSession || r9.data.length > 0)) setIcalFeeds(r9.data);
-    if (r10.data && (hasSession || r10.data.length > 0)) setAutoLogs(r10.data);
-    if (r11?.data && (hasSession || r11.data.length > 0)) setDigitalAccounts(r11.data);
-    if (r12?.data && r12.data.length > 0) {
-      setStaffList(r12.data);
-    } else if (staffSession?.staff_code && activePin) {
-      const { data: dirData } = await supabase.rpc('list_staff_directory', {
-        p_staff_code: staffSession.staff_code,
-        p_pin_code: activePin,
-      });
-      if (dirData) setStaffList(dirData);
-    }
-    if (r13?.data && (hasSession || r13.data.length > 0)) setStaffLogs(r13.data);
-    if (!session && staffSession && activePin) {
-      const { data: portalData, error: portalErr } = await supabase.rpc('portal_get_workspace_data', {
-        p_staff_code: staffSession.staff_code,
-        p_pin_code: activePin,
-      });
-      if (portalErr) {
-        setStatusMsg(`Portal veri yükleme hatası: ${portalErr.message}`);
-      } else if (portalData?.ok) {
-        const nextRooms = Array.isArray(portalData.rooms) && portalData.rooms.length > 0 ? sortRoomsList(portalData.rooms) : rooms;
-        if (Array.isArray(portalData.rooms) && portalData.rooms.length > 0) setRooms(nextRooms);
-        if (Array.isArray(portalData.reservations)) {
-          const normPortalRes = normalizeResBalances(portalData.reservations);
-          setReservations(
-            viewScope === 'from_dec1'
-              ? normPortalRes.filter((x) => x.check_in >= '2026-12-01')
-              : normPortalRes.filter((x) => x.check_out >= monthStart && x.check_in < nextM)
-          );
-          setHistoryReservations(normPortalRes.filter((x) => x.status !== 'blocked'));
-        }
-        if (Array.isArray(portalData.guests)) setGuests(portalData.guests);
-        if (Array.isArray(portalData.orders)) setOrders(portalData.orders);
-        if (Array.isArray(portalData.ledger)) setLedger(portalData.ledger);
-        if (Array.isArray(portalData.hk_logs)) processHkLogs(portalData.hk_logs, nextRooms);
-        if (Array.isArray(portalData.menu_items)) setMenuItems(portalData.menu_items);
-      }
-    }
+    if (r1.data) setRooms(sortRoomsList(r1.data));
+    if (r2.data) setReservations(normalizeResBalances(r2.data));
+    if (r3.data) setGuests(r3.data);
+    if (r4.data) setOrders(r4.data);
+    if (r6.data) setLedger(r6.data);
+    if (r14?.data) setMenuItems(r14.data);
+    if (r15?.data) processHkLogs(r15.data, r1?.data?.length ? r1.data : rooms);
+    if (r16?.data) setHistoryReservations(normalizeResBalances(r16.data));
+    if (r5.data) setInventory(r5.data);
+    if (r7.data) setSocialQueue(r7.data);
+    if (r8.data) setCameras(r8.data);
+    if (r9.data) setIcalFeeds(r9.data);
+    if (r10.data) setAutoLogs(r10.data);
+    if (r11?.data) setDigitalAccounts(r11.data);
+    if (r12?.data && r12.data.length > 0) setStaffList(r12.data);
+    if (r13?.data) setStaffLogs(r13.data);
     } finally {
       isFetchingRef.current = false;
       if (pendingReloadRef.current) {
@@ -633,10 +637,13 @@ export default function YonetimApp() {
     fetchChatMessages(false);
     const chatPoll = setInterval(() => {
       fetchChatMessages(true);
+    }, 20000);
+    const slowSync = setInterval(() => {
       loadAll();
-    }, 8000);
+    }, 60000);
     return () => {
       clearInterval(chatPoll);
+      clearInterval(slowSync);
       supabase.removeChannel(channel);
     };
   }, [session, staffSession, filterYear, filterMonth, viewScope]);
