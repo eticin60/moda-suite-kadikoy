@@ -3745,9 +3745,19 @@ export default function YonetimApp() {
                         detailLine = isBlk ? 'Satışa Kapalı' : `${fmtWho(stayHit)} • ${getChannelLabel(stayHit.channel)} (${fmtShortDateTR(stayHit.check_in)} → ${fmtShortDateTR(stayHit.check_out)})`;
                       } else if (checkoutHit) {
                         const isDirty = d === todayStr && rm.housekeeping_status !== 'clean';
-                        badgeText = isDirty ? '🧹 Temizlik' : '✅ Çıkış / Boş';
-                        badgeCls = isDirty ? 'bg-purple-500/25 border-purple-400/45 text-purple-200' : 'bg-orange-500/20 border-orange-400/40 text-orange-200';
-                        detailLine = `${fmtWho(checkoutHit)} (${checkoutHit.check_out_time || '11:00'})`;
+                        const alreadyOut = checkoutHit.status === 'checked_out';
+                        const outT = checkoutHit.check_out_time || '11:00';
+                        badgeText = isDirty ? '🧹 Temizlik' : alreadyOut ? '🟢 Boş' : `🟢 ${outT} Sonrası Boş`;
+                        badgeCls = isDirty
+                          ? 'bg-purple-500/25 border-purple-400/45 text-purple-200'
+                          : alreadyOut
+                          ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
+                          : 'bg-emerald-500/15 border-amber-400/40 text-emerald-200';
+                        detailLine = isDirty
+                          ? `Çıkan: ${fmtWho(checkoutHit)} • Temizlik bekliyor`
+                          : alreadyOut
+                          ? `Çıkan: ${fmtWho(checkoutHit)} • Oda müsait`
+                          : `Çıkacak: ${fmtWho(checkoutHit)} (${outT})`;
                       } else if (d === todayStr && rm.housekeeping_status === 'dirty') {
                         badgeText = '🧹 Temizlik';
                         badgeCls = 'bg-purple-500/25 border-purple-400/45 text-purple-200';
@@ -3921,18 +3931,26 @@ export default function YonetimApp() {
                             const outT = checkoutHit.check_out_time || '11:00';
                             const alreadyOut = checkoutHit.status === 'checked_out';
                             const isDirtyToday = d === todayStr && rm.housekeeping_status !== 'clean';
-                            label = alreadyOut ? `✅ ${m.compactWho} Çıkış` : `🚪 ${m.compactWho} (${outT})`;
-                            subLine = isDirtyToday
-                              ? (rm.housekeeping_status === 'dirty' ? '🧹 Temizlik Bekliyor' : '🔧 Bakımda')
+                            label = isDirtyToday
+                              ? (rm.housekeeping_status === 'dirty' ? '🧹 Temizlik' : '🔧 Bakım')
                               : alreadyOut
-                              ? '🟢 Oda Boş & Temiz'
-                              : `🟢 ${outT} Sonrası BOŞ`;
+                              ? '🟢 Boş'
+                              : `🟢 ${outT} Sonrası Boş`;
+                            subLine = isDirtyToday
+                              ? `Çıkan: ${m.compactWho}`
+                              : alreadyOut
+                              ? `Çıkan: ${m.compactWho}`
+                              : `Çıkacak: ${m.compactWho}`;
                             tooltip = isDirtyToday
                               ? `Çıkış: ${m.who} (${fmtDateTR(checkoutHit.check_out)} ${outT}) — Oda şu an ${rm.housekeeping_status === 'dirty' ? 'TEMİZLİKTE' : 'BAKIMDA'}`
-                              : `Çıkış: ${m.who} (${fmtDateTR(checkoutHit.check_out)} ${outT}) — ${outT} sonrası oda BOŞ & MÜSAİT`;
+                              : alreadyOut
+                              ? `Çıkış yapıldı: ${m.who} — Oda şu an BOŞ & TEMİZ`
+                              : `Bugün çıkacak: ${m.who} (${outT}) — ${outT} sonrası oda BOŞ & MÜSAİT`;
                             pillClass = isDirtyToday
                               ? 'bg-purple-500/25 border border-purple-400/45 text-purple-200 font-bold'
-                              : 'bg-gradient-to-r from-orange-500/25 to-emerald-500/20 border border-orange-400/40 text-orange-200 font-bold';
+                              : alreadyOut
+                              ? 'bg-emerald-500/12 border border-emerald-400/35 text-emerald-300 font-bold'
+                              : 'bg-gradient-to-r from-emerald-500/20 to-amber-500/15 border border-emerald-400/45 text-emerald-200 font-bold';
                           } else if (d === todayStr && rm.housekeeping_status === 'dirty') {
                             label = '🧹 Temizlik';
                             subLine = isSingleDay ? 'Temizlik bekliyor — tamamlanınca yeşile döner' : '';

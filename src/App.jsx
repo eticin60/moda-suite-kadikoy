@@ -1720,7 +1720,10 @@ export default function App() {
   const [bookingSuite, setBookingSuite] = useState(SUITES_DATA[0]);
   const [nights, setNights] = useState(2);
   const [guests, setGuests] = useState(2);
-  const [checkInDate, setCheckInDate] = useState('2026-12-12');
+  const [checkInDate, setCheckInDate] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
   const [includeArkaBahce, setIncludeArkaBahce] = useState(true);
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
