@@ -583,6 +583,14 @@ export default function YonetimApp() {
   useEffect(() => {
     if (!session && !staffSession) return undefined;
     loadAll();
+    let rtTimer = null;
+    const scheduleLoadAll = () => {
+      if (rtTimer) clearTimeout(rtTimer);
+      rtTimer = setTimeout(() => {
+        rtTimer = null;
+        loadAll();
+      }, 1500);
+    };
     const channel = supabase
       .channel('pms-live-sync')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, (payload) => {
@@ -619,31 +627,42 @@ export default function YonetimApp() {
             });
           }
         }
-        loadAll();
+        scheduleLoadAll();
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'reservations' }, () => loadAll())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'reservation_guests' }, () => loadAll())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'finance_ledger' }, () => loadAll())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'folio_orders' }, () => loadAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reservations' }, () => scheduleLoadAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reservation_guests' }, () => scheduleLoadAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'finance_ledger' }, () => scheduleLoadAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'folio_orders' }, () => scheduleLoadAll())
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'housekeeping_logs' }, (payload) => {
         const row = payload?.new;
         if (row && (row.status === 'inspecting' || row.status === 'dirty')) {
           triggerHkAlert(row, rooms);
         }
-        loadAll();
+        scheduleLoadAll();
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'staff_messages' }, () => fetchChatMessages(true))
       .subscribe();
     fetchChatMessages(false);
     const chatPoll = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       fetchChatMessages(true);
-    }, 20000);
+    }, 30000);
     const slowSync = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       loadAll();
-    }, 60000);
+    }, 120000);
+    const onVisible = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        scheduleLoadAll();
+        fetchChatMessages(true);
+      }
+    };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
     return () => {
+      if (rtTimer) clearTimeout(rtTimer);
       clearInterval(chatPoll);
       clearInterval(slowSync);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
       supabase.removeChannel(channel);
     };
   }, [session, staffSession, filterYear, filterMonth, viewScope]);
