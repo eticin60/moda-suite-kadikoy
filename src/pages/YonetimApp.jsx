@@ -430,6 +430,12 @@ export default function YonetimApp() {
   const [viewScope, setViewScope] = useState('from_dec1');
   const [roomFilter, setRoomFilter] = useState('all');
   const [showNewBookingForm, setShowNewBookingForm] = useState(false);
+  const [showModaAi, setShowModaAi] = useState(false);
+  const [modaAiText, setModaAiText] = useState('');
+  const [modaAiLoading, setModaAiLoading] = useState(false);
+  const [modaAiPreview, setModaAiPreview] = useState(null);
+  const [modaAiError, setModaAiError] = useState('');
+  const [modaAiExecBusy, setModaAiExecBusy] = useState(false);
   const [showRemainingModal, setShowRemainingModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -703,6 +709,27 @@ export default function YonetimApp() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [confirmAction, zoomedIdPhoto, editingGuestId, showNewBookingForm, selectedRoomModal, activeKpiModal, showRemainingModal]);
+
+  const getDeviceAuditInfo = async () => {
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+    const isPhone = /iPhone|Android.*Mobile/i.test(ua);
+    const isTablet = /iPad|Android(?!.*Mobile)/i.test(ua);
+    const os = /iPhone|iPad/i.test(ua) ? 'iOS' : /Android/i.test(ua) ? 'Android' : /Windows/i.test(ua) ? 'Windows' : /Mac OS/i.test(ua) ? 'Mac' : 'Diğer';
+    const browser = /Edg/i.test(ua) ? 'Edge' : /Chrome/i.test(ua) ? 'Chrome' : /Safari/i.test(ua) ? 'Safari' : /Firefox/i.test(ua) ? 'Firefox' : 'Tarayıcı';
+    const devLabel = `${isPhone ? '📱 Telefon' : isTablet ? '📲 Tablet' : '💻 Bilgisayar'} (${os} / ${browser})`;
+    let netInfo = '';
+    try {
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 1800);
+      const r = await fetch('https://ipapi.co/json/', { signal: ctrl.signal });
+      clearTimeout(tid);
+      if (r.ok) {
+        const j = await r.json();
+        if (j?.ip) netInfo = ` • IP: ${j.ip}${j.city ? ` • 📍 ${j.city}, ${j.country_code || ''}` : ''}`;
+      }
+    } catch {}
+    return `${devLabel}${netInfo}`;
+  };
 
   const recordStaffAction = async (actionType, targetRef, details) => {
     await supabase.rpc('log_staff_action', {
@@ -1137,6 +1164,156 @@ export default function YonetimApp() {
 
   const [histFixRoomMap, setHistFixRoomMap] = useState({});
 
+  const analyzeWithModaAi = async () => {
+    const raw = modaAiText.trim();
+    if (!raw) return;
+    setModaAiLoading(true);
+    setModaAiError('');
+    setModaAiPreview(null);
+    try {
+      const resp = await fetch('https://moda-suite-kadikoy.vercel.app/api/ai-parse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: raw, mode: 'smart_checkin', today: todayStr }),
+      });
+      const json = await resp.json();
+      if (!resp.ok || !json?.parsed) throw new Error(json?.error || 'ModaAI yanıt vermedi');
+      setModaAiPreview(json.parsed);
+    } catch (err) {
+      setModaAiError(`ModaAI bağlantı/analiz hatası: ${err.message}`);
+    } finally {
+      setModaAiLoading(false);
+    }
+  };
+
+  const executeModaAiAction = async () => {
+    if (!modaAiPreview) return;
+    setModaAiExecBusy(true);
+    setModaAiError('');
+    try {
+      const p = modaAiPreview;
+      const rmObj = rooms.find((r) => Number(r.room_number) === Number(p.room_number)) || rooms.find((r) => Number(r.id) === Number(p.room_number));
+      if (!rmObj && p.action !== 'new_booking') throw new Error(`Oda ${p.room_number || '?'} bulunamadı.`);
+
+      if (p.action === 'checkout') {
+        const activeR = reservations.find((r) => Number(r.room_id) === Number(rmObj.id) && r.status === 'checked_in');
+        if (!activeR) throw new Error(`Oda ${rmObj.room_number}'da aktif (checked_in) müşteri bulunamadı.`);
+        if (p.paid && Number(p.amount) > 0) {
+          const cur = p.currency || activeR.currency || 'TRY';
+          const pMethod = `${p.payment_method || 'Nakit'} [${cur}]`;
+          const desc = `Oda ${rmObj.room_number} Konaklama Tahsilat (${activeR.reservation_code}) - ModaAI`;
+          const lRes = await portalExec('ledger_add', { entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', payment_method: pMethod, amount: Number(p.amount), description: desc });
+          if (!lRes) await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', payment_method: pMethod, amount: Number(p.amount), description: desc });
+          const newPaid = Number(activeR.paid_amount || 0) + Number(p.amount);
+          await quickFixReservation(activeR, { status: 'checked_out' }, `ModaAI: Oda ${rmObj.room_number} çıkış + ${currencySymbol(cur)}${p.amount} tahsilat`);
+          const uRes = await portalExec('update_res_details', { reservation_id: activeR.id, paid_amount: newPaid });
+          if (!uRes) await supabase.from('reservations').update({ paid_amount: newPaid, payment_status: 'paid' }).eq('id', activeR.id);
+        } else {
+          await quickFixReservation(activeR, { status: 'checked_out' }, `ModaAI: Oda ${rmObj.room_number} çıkış yapıldı`);
+        }
+        await updateHkStatus(rmObj.id, 'dirty', 'ModaAI Çıkış — Temizlik Bekliyor');
+      } else if (p.action === 'checkin') {
+        const targetR = reservations.find((r) => Number(r.room_id) === Number(rmObj.id) && (r.status === 'confirmed' || r.status === 'no_show') && r.check_in <= todayStr && r.check_out >= todayStr);
+        if (!targetR) throw new Error(`Oda ${rmObj.room_number} için bekleyen rezervasyon bulunamadı.`);
+        await quickFixReservation(targetR, { status: 'checked_in' }, `ModaAI: Oda ${rmObj.room_number} giriş (Check-in) yapıldı`);
+      } else if (p.action === 'hk_request') {
+        await updateHkStatus(rmObj.id, 'inspecting', `🤖 ModaAI İstek: ${p.note || modaAiText.trim()}`);
+      } else if (p.action === 'block_room') {
+        const ci = p.check_in || todayStr;
+        const co = toLocalDateStr(new Date(new Date(`${ci}T12:00:00`).getTime() + Math.max(1, Number(p.block_days || 1)) * 86400000));
+        const blkCode = `BLK-${ci.replace(/-/g, '')}-R${rmObj.room_number}-${Math.floor(100 + Math.random() * 899)}`;
+        const pRes = await portalExec('create_reservation', { reservation_code: blkCode, room_id: rmObj.id, check_in: ci, check_out: co, channel: 'walk_in', status: 'blocked', guest_count: 1, guest_paid_total: 0, paid_amount: 0, payment_collector: 'unpaid', currency: 'TRY', notes: p.note || 'ModaAI Blokaj' });
+        if (pRes?.error) throw new Error(pRes.error.message);
+        if (!pRes) {
+          const { error } = await supabase.from('reservations').insert({ reservation_code: blkCode, room_id: rmObj.id, check_in: ci, check_out: co, channel: 'walk_in', status: 'blocked', notes: p.note || 'ModaAI Blokaj' });
+          if (error) throw new Error(error.message);
+        }
+        setStatusMsg(`🔒 ModaAI: Oda ${rmObj.room_number} satışa kapatıldı.`);
+      } else if (p.action === 'move_room') {
+        const activeR = reservations.find((r) => Number(r.room_id) === Number(rmObj.id) && (r.status === 'checked_in' || r.status === 'confirmed'));
+        const dstRm = rooms.find((r) => Number(r.room_number) === Number(p.target_room_number));
+        if (!activeR || !dstRm) throw new Error('Taşınacak kayıt veya hedef oda bulunamadı.');
+        await quickFixReservation(activeR, { room_id: dstRm.id }, `ModaAI: Oda ${rmObj.room_number} → Oda ${dstRm.room_number} taşındı`);
+      } else {
+        const targetRm = rmObj || rooms[0];
+        const ci = p.check_in || todayStr;
+        let co = p.check_out || toLocalDateStr(new Date(new Date(`${ci}T12:00:00`).getTime() + 86400000));
+        if (co <= ci) co = toLocalDateStr(new Date(new Date(`${ci}T12:00:00`).getTime() + 86400000));
+        const code = `MS-${ci.replace(/-/g, '')}-R${targetRm.room_number}-${Math.floor(100 + Math.random() * 899)}`;
+        const amt = Number(p.amount || 0);
+        const cur = p.currency || 'TRY';
+        const isPaid = Boolean(p.paid && amt > 0);
+        const collector = !isPaid ? 'unpaid' : /iban/i.test(p.payment_method || '') ? 'hotel_iban' : /pos|kart/i.test(p.payment_method || '') ? 'hotel_pos' : 'hotel_cash';
+        const gList = Array.isArray(p.guests) && p.guests.length > 0 ? p.guests : [{ full_name: 'Misafir', id_type: 'TC_KIMLIK', nationality: 'TR', gender: 'belirtilmedi' }];
+        const noteFull = `${p.is_short_stay ? '⏱️ Kısa / Saatlik • ' : ''}${p.note || p.summary_tr || 'ModaAI Kaydı'}`;
+
+        let createdId = null;
+        const pRes = await portalExec('create_reservation', {
+          reservation_code: code,
+          room_id: targetRm.id,
+          check_in: ci,
+          check_out: co,
+          check_in_time: p.check_in_time || '12:00',
+          check_out_time: p.check_out_time || '11:00',
+          channel: p.channel || 'direct',
+          status: p.status || 'checked_in',
+          guest_count: gList.length,
+          guest_paid_total: amt,
+          paid_amount: isPaid ? amt : 0,
+          payment_collector: collector,
+          currency: cur,
+          notes: noteFull,
+          guests: gList.map((g, idx) => ({
+            is_primary_guest: idx === 0,
+            first_name: (g.full_name || 'Misafir').split(' ')[0],
+            last_name: (g.full_name || '').split(' ').slice(1).join(' ') || null,
+            full_name: g.full_name || 'Misafir',
+            id_type: g.id_type || 'TC_KIMLIK',
+            id_number: g.id_number || null,
+            birth_date: g.birth_date || null,
+            nationality: g.nationality || 'TR',
+            gender: g.gender || 'belirtilmedi',
+            phone: g.phone || null,
+          })),
+        });
+        if (pRes?.error) throw new Error(pRes.error.message);
+        if (!pRes) {
+          const { data: cr, error } = await supabase.from('reservations').insert({
+            reservation_code: code, room_id: targetRm.id, check_in: ci, check_out: co,
+            check_in_time: p.check_in_time || '12:00', check_out_time: p.check_out_time || '11:00',
+            channel: p.channel || 'direct', status: p.status || 'checked_in', guest_count: gList.length,
+            guest_paid_total: amt, paid_amount: isPaid ? amt : 0, payment_status: isPaid ? 'paid' : 'unpaid',
+            payment_collector: collector, currency: cur, notes: noteFull,
+          }).select().single();
+          if (error) throw new Error(error.message);
+          createdId = cr.id;
+          await supabase.from('reservation_guests').insert(gList.map((g, idx) => ({
+            reservation_id: createdId, is_primary_guest: idx === 0,
+            first_name: (g.full_name || 'Misafir').split(' ')[0],
+            last_name: (g.full_name || '').split(' ').slice(1).join(' ') || null,
+            full_name: g.full_name || 'Misafir', id_type: g.id_type || 'TC_KIMLIK',
+            id_number: g.id_number || null, birth_date: g.birth_date || null,
+            nationality: g.nationality || 'TR', gender: g.gender || 'belirtilmedi', phone: g.phone || null,
+          })));
+        }
+        if (isPaid && amt > 0) {
+          const ledPayload = { entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', payment_method: `${p.payment_method || 'Nakit'} [${cur}]`, amount: amt, description: `Oda ${targetRm.room_number} Tahsilat (${code}) - ${gList.map((x) => x.full_name).join(', ')}` };
+          const pLed = await portalExec('ledger_add', ledPayload);
+          if (!pLed) await supabase.from('finance_ledger').insert(ledPayload);
+        }
+        setStatusMsg(`✨ ModaAI: Oda ${targetRm.room_number} (${gList.map((x) => x.full_name).join(', ')}) sisteme işlendi!`);
+      }
+      setShowModaAi(false);
+      setModaAiText('');
+      setModaAiPreview(null);
+      await loadAll();
+    } catch (err) {
+      setModaAiError(String(err.message || err));
+    } finally {
+      setModaAiExecBusy(false);
+    }
+  };
+
   const quickFixReservation = async (resObj, { room_id, status, check_out_time }, label) => {
     try {
       if (room_id !== undefined || check_out_time !== undefined) {
@@ -1478,15 +1655,17 @@ export default function YonetimApp() {
               setStaffPin(staffLoginForm.pin);
               setStaffSession(data);
               if (data?.role) setRoleView(data.role);
-              supabase.rpc('log_staff_action', {
-                p_staff_id: data?.id || null,
-                p_staff_code: data?.staff_code || staffLoginForm.code,
-                p_staff_name: data?.full_name || staffLoginForm.code,
-                p_staff_role: data?.role || expectedStaffRole || 'reception',
-                p_action_type: 'PERSONEL_GIRIS',
-                p_target_ref: `PORTAL:${expectedStaffRole}`,
-                p_details: `PIN ile portal girişi (${new Date().toLocaleString('tr-TR')})`,
-              }).catch(() => {});
+              getDeviceAuditInfo().then((dev) => {
+                supabase.rpc('log_staff_action', {
+                  p_staff_id: data?.id || null,
+                  p_staff_code: data?.staff_code || staffLoginForm.code,
+                  p_staff_name: data?.full_name || staffLoginForm.code,
+                  p_staff_role: data?.role || expectedStaffRole || 'reception',
+                  p_action_type: 'PERSONEL_GIRIS',
+                  p_target_ref: `PORTAL:${expectedStaffRole}`,
+                  p_details: `PIN ile portal girişi (${new Date().toLocaleString('tr-TR')}) • ${dev}`,
+                }).catch(() => {});
+              });
             }}
             className="relative z-10 max-w-md w-full rounded-3xl pms-modal border-emerald-400/35 p-7 space-y-4"
           >
@@ -1570,15 +1749,17 @@ export default function YonetimApp() {
                   setRoleView(data.role);
                   setActiveTab(data.role === 'kitchen' ? 'kds' : data.role === 'housekeeping' ? 'hk' : 'pms');
                 }
-                supabase.rpc('log_staff_action', {
-                  p_staff_id: data?.id || null,
-                  p_staff_code: data?.staff_code || staffLoginForm.code,
-                  p_staff_name: data?.full_name || staffLoginForm.code,
-                  p_staff_role: data?.role || 'reception',
-                  p_action_type: 'PERSONEL_GIRIS',
-                  p_target_ref: 'YÖNETİM PANELİ',
-                  p_details: `PIN ile giriş (${data?.role || 'personel'} • ${new Date().toLocaleString('tr-TR')})`,
-                }).catch(() => {});
+                getDeviceAuditInfo().then((dev) => {
+                  supabase.rpc('log_staff_action', {
+                    p_staff_id: data?.id || null,
+                    p_staff_code: data?.staff_code || staffLoginForm.code,
+                    p_staff_name: data?.full_name || staffLoginForm.code,
+                    p_staff_role: data?.role || 'reception',
+                    p_action_type: 'PERSONEL_GIRIS',
+                    p_target_ref: 'YÖNETİM PANELİ',
+                    p_details: `PIN ile giriş (${data?.role || 'personel'} • ${new Date().toLocaleString('tr-TR')}) • ${dev}`,
+                  }).catch(() => {});
+                });
               }}
               className="space-y-3"
             >
@@ -2048,24 +2229,101 @@ export default function YonetimApp() {
                   </h2>
                   <p className="text-xs text-gray-400">Dolu/Rezerve hücreye tıklayarak müşteri detayını açın; Boş hücreye tıklayarak o tarih için hızlı rezervasyon oluşturun.</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const ci = newRes.check_in || todayStr;
-                    const co = newRes.check_out && newRes.check_out > ci ? newRes.check_out : toLocalDateStr(new Date(new Date(`${ci}T12:00:00`).getTime() + 86400000));
-                    const rid = Number(newRes.room_id || rooms[0]?.id || 2);
-                    setNewRes({ ...newRes, room_id: rid, check_in: ci, check_out: co, guest_paid_total: calcRoomStayPrice(rid, ci, co) });
-                    setShowNewBookingForm(true);
-                  }}
-                  className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs"
-                >
-                  + Yeni Otel Rezervasyonu
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { setModaAiError(''); setShowModaAi(true); }}
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-400 hover:to-indigo-400 text-white font-extrabold text-xs shadow-lg shadow-purple-500/25 flex items-center gap-1.5"
+                  >
+                    <span>✨</span> ModaAI Akıllı İşlem
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const ci = newRes.check_in || todayStr;
+                      const co = newRes.check_out && newRes.check_out > ci ? newRes.check_out : toLocalDateStr(new Date(new Date(`${ci}T12:00:00`).getTime() + 86400000));
+                      const rid = Number(newRes.room_id || rooms[0]?.id || 2);
+                      setNewRes({ ...newRes, room_id: rid, check_in: ci, check_out: co, guest_paid_total: calcRoomStayPrice(rid, ci, co) });
+                      setShowNewBookingForm(true);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs"
+                  >
+                    + Yeni Otel Rezervasyonu
+                  </button>
+                </div>
               </div>
             )}
 
             {activeTab === 'pms' && (
               <>
+            {/* ✨ ModaAI Hızlı Çubuğu + 🔔 Akıllı Hatırlatma & Eksik Kimlik Panosu (PMS) */}
+            {(() => {
+              const activeCheckIns = reservations.filter((r) => r.status === 'checked_in' && r.status !== 'blocked');
+              const missingKbsList = activeCheckIns.filter((r) => {
+                const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                const exp = Math.max(Number(r.guest_count || 0), rG.length || 0, 1);
+                return rG.length < exp || rG.some((g) => !g.id_number || !g.kbs_reported);
+              });
+              const shortStayActive = activeCheckIns.filter((r) => isShortStayRes(r));
+              const suspendedToday = reservations.filter((r) => r.status === 'no_show' && r.check_out >= todayStr);
+              return (
+                <div className="rounded-3xl bg-[#182a50]/90 border border-indigo-400/35 p-3.5 sm:p-4 space-y-2.5 text-xs shadow-lg">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="font-bold text-indigo-200 flex items-center gap-2">
+                      <span>🔔</span> Akıllı Operasyon &amp; Kimlik / Kısa Konaklama Hatırlatıcı
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { setModaAiError(''); setShowModaAi(true); }}
+                      className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-400 hover:to-indigo-400 text-white font-extrabold text-[11px] shadow"
+                    >
+                      ✨ ModaAI ile Yaz / İşle
+                    </button>
+                  </div>
+                  {(missingKbsList.length > 0 || shortStayActive.length > 0 || suspendedToday.length > 0) ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {missingKbsList.map((r) => {
+                        const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                        const noId = rG.some((g) => !g.id_number) || rG.length < Math.max(Number(r.guest_count || 0), 1);
+                        return (
+                          <button
+                            key={`al-kbs-${r.id}`}
+                            type="button"
+                            onClick={() => setSelectedRoomModal(r.room_id)}
+                            className={`px-2.5 py-1 rounded-xl font-bold border text-[11px] ${noId ? 'bg-rose-500/20 border-rose-400/45 text-rose-200' : 'bg-amber-400/15 border-amber-400/40 text-amber-200'}`}
+                          >
+                            🪪 Oda {r.rooms?.room_number || r.room_id}: {noId ? 'Kimlik Eksik!' : 'KBS Bildirimi Bekliyor'}
+                          </button>
+                        );
+                      })}
+                      {shortStayActive.map((r) => (
+                        <button
+                          key={`al-short-${r.id}`}
+                          type="button"
+                          onClick={() => setSelectedRoomModal(r.room_id)}
+                          className="px-2.5 py-1 rounded-xl bg-purple-500/20 border border-purple-400/40 text-purple-200 font-bold text-[11px]"
+                        >
+                          ⏱️ Oda {r.rooms?.room_number || r.room_id}: Kısa Konaklama ({r.check_in_time || '12:00'}→{r.check_out_time || '11:00'})
+                        </button>
+                      ))}
+                      {suspendedToday.map((r) => (
+                        <button
+                          key={`al-susp-${r.id}`}
+                          type="button"
+                          onClick={() => setSelectedRoomModal(r.room_id)}
+                          className="px-2.5 py-1 rounded-xl bg-sky-500/15 border border-sky-400/35 text-sky-200 font-bold text-[11px]"
+                        >
+                          👻 Oda {r.rooms?.room_number || r.room_id}: Askıda Kayıt Var
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-[11px] text-emerald-300 font-semibold">✅ Tüm aktif odaların kimlik/KBS kayıtları tamam ve bekleyen kısa çıkış uyarısı yok.</div>
+                  )}
+                </div>
+              );
+            })()}
+
             {/* 🛎️ Oda İstek & Hizmetli / Ekip Görev Gönderme Paneli (Resepsiyon • Mutfak • Patron) */}
             {(() => {
               const quickItems = [
@@ -3439,7 +3697,8 @@ export default function YonetimApp() {
                 </div>
 
                 {/* Hızlı Durum Filtreleri */}
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                   {[
                     { id: 'current_upcoming', label: `✨ Aktif & Gelecek (${currentUpcomingCount})` },
                     { id: 'active', label: `🟢 Bugün Odada (${activeNowCount} Oda • ${occupiedGuestsCount} Kişi)` },
@@ -8117,7 +8376,8 @@ export default function YonetimApp() {
                     </div>
 
                     {(activeRes.reservation_guests || []).length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                         <span className="text-gray-400">Taşınacak Kişiler:</span>
                         {(activeRes.reservation_guests || []).map((g) => {
                           const checked = moveGuestIds.includes(g.id);
@@ -9288,6 +9548,120 @@ export default function YonetimApp() {
         );
       })()}
 
+      {/* MODAAI AKILLI ASİSTAN MODALI */}
+      {showModaAi && (
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setShowModaAi(false); }}
+          className="fixed inset-0 z-50 bg-[#0b1326]/80 backdrop-blur-md flex items-end sm:items-center justify-center p-2 sm:p-4"
+        >
+          <div className="max-w-2xl w-full rounded-3xl bg-gradient-to-br from-[#1b2952] to-[#111b36] border border-purple-400/50 p-5 sm:p-6 space-y-4 text-xs shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+              <div>
+                <span className="text-[10px] uppercase tracking-widest text-purple-300 font-bold">YAPAY ZEKÂ OPERASYON ASİSTANI</span>
+                <h3 className="font-serif text-xl font-bold text-white flex items-center gap-2">
+                  <span>✨</span> ModaAI — Akıllı Giriş, Çıkış &amp; Oda Asistanı
+                </h3>
+              </div>
+              <button type="button" onClick={() => setShowModaAi(false)} className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-500/30 text-white font-bold">✕</button>
+            </div>
+
+            <p className="text-gray-300 leading-relaxed">
+              Bana yazar gibi yazın veya kimlik/pasaport fotoğrafı çekin: örn. <em>&quot;Oda 4&apos;e 16:30 giriş 20:00 çıkış 2000 TL nakit aldım&quot;</em>, <em>&quot;4 numaradaki müşteriler çıktı&quot;</em> ya da <em>&quot;9 numaraya 2 ekstra havlu gönder&quot;</em>.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="cursor-pointer px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/45 text-amber-200 font-bold flex items-center gap-1.5">
+                <Camera className="w-4 h-4" />
+                <span>📷 Kimlik / Pasaport Çek &amp; Metne Ekle</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  multiple
+                  className="hidden"
+                  onChange={async (ev) => {
+                    const files = ev.target.files;
+                    if (!files?.length) return;
+                    setModaAiLoading(true);
+                    try {
+                      const res = await scanIdDocuments(files, setScanProgress);
+                      const ocrSnippet = [
+                        res.full_name && `Ad Soyad: ${res.full_name}`,
+                        res.id_type && `Belge: ${res.id_type}`,
+                        res.id_number && `No: ${res.id_number}`,
+                        res.birth_date && `Doğum: ${res.birth_date}`,
+                        res.nationality && `Uyruk: ${res.nationality}`,
+                        res.gender && `Cinsiyet: ${res.gender}`,
+                      ].filter(Boolean).join(' | ');
+                      if (ocrSnippet) {
+                        setModaAiText((prev) => (prev ? `${prev}\n${ocrSnippet}` : ocrSnippet));
+                      }
+                      setScanProgress('');
+                    } catch (err) {
+                      setModaAiError(`Kimlik okuma hatası: ${err.message}`);
+                    } finally {
+                      setModaAiLoading(false);
+                    }
+                  }}
+                />
+              </label>
+              {scanProgress && <span className="text-amber-300 font-bold animate-pulse">{scanProgress}</span>}
+            </div>
+
+            <textarea
+              rows={5}
+              value={modaAiText}
+              onChange={(e) => setModaAiText(e.target.value)}
+              placeholder="Kimlik bilgilerini yapıştırın veya komutu yazın (ör. Oda 4'e giriş yapacaklar, 2000₺ nakit alındı, akşam 20:00 çıkış)..."
+              className="w-full rounded-2xl bg-black/45 border border-white/15 p-3.5 text-xs text-white placeholder:text-gray-500 focus:border-purple-400 focus:outline-none"
+            />
+
+            {modaAiError && <div className="rounded-xl bg-rose-500/20 border border-rose-400/45 p-3 text-rose-200 font-semibold">{modaAiError}</div>}
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={modaAiLoading || !modaAiText.trim()}
+                onClick={analyzeWithModaAi}
+                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-400 hover:to-indigo-400 disabled:opacity-50 text-white font-extrabold shadow"
+              >
+                {modaAiLoading ? '⏳ ModaAI Çözümlüyor...' : '🧠 ModaAI ile Çözümle'}
+              </button>
+            </div>
+
+            {modaAiPreview && (
+              <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/40 p-4 space-y-2.5">
+                <div className="font-bold text-emerald-300 text-sm">✅ ModaAI Planı Hazır: {modaAiPreview.summary_tr || modaAiPreview.action}</div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] text-gray-200">
+                  <div><strong>İşlem:</strong> {modaAiPreview.action}</div>
+                  <div><strong>Oda:</strong> Oda {modaAiPreview.room_number || '—'}</div>
+                  <div><strong>Saat:</strong> {modaAiPreview.check_in_time || '12:00'} → {modaAiPreview.check_out_time || '11:00'}</div>
+                  <div><strong>Tutar:</strong> {currencySymbol(modaAiPreview.currency)}{Number(modaAiPreview.amount || 0).toLocaleString('tr-TR')} ({modaAiPreview.paid ? modaAiPreview.payment_method : 'Ödenmedi'})</div>
+                  <div><strong>Kısa/Saatlik:</strong> {modaAiPreview.is_short_stay ? 'Evet ⏱️' : 'Hayır'}</div>
+                  <div><strong>Durum:</strong> {modaAiPreview.status || '—'}</div>
+                </div>
+                {Array.isArray(modaAiPreview.guests) && modaAiPreview.guests.length > 0 && (
+                  <div className="text-[11px] text-gray-200 border-t border-white/10 pt-2 space-y-1">
+                    <div className="font-bold text-amber-300">Okunan Misafirler ({modaAiPreview.guests.length}):</div>
+                    {modaAiPreview.guests.map((g, i) => (
+                      <div key={i}>• {g.full_name} ({g.id_type}: {g.id_number || '—'} • {g.nationality || 'TR'} • {g.birth_date || '—'})</div>
+                    ))}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  disabled={modaAiExecBusy}
+                  onClick={executeModaAiAction}
+                  className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-extrabold text-xs shadow-lg"
+                >
+                  {modaAiExecBusy ? '⏳ Veritabanına İşleniyor...' : '🚀 Onayla & Veritabanına İşle'}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* YENİ OTEL REZERVASYONU MODALI (DETAYLI KİŞİ BOXLARI + KAMERA KİMLİK TARAMA) */}
       {showNewBookingForm && (
         <div
@@ -9371,6 +9745,27 @@ export default function YonetimApp() {
                 </>
               );
             })()}
+
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <button
+                type="button"
+                onClick={() => {
+                  const hasShort = /kısa|saatlik/i.test(newRes.notes || '');
+                  setNewRes((prev) => ({
+                    ...prev,
+                    notes: hasShort ? prev.notes : `⏱️ Kısa / Saatlik Konaklama${prev.notes ? ` • ${prev.notes}` : ''}`,
+                  }));
+                }}
+                className={`px-3 py-1.5 rounded-xl font-bold border transition ${
+                  /kısa|saatlik/i.test(newRes.notes || '')
+                    ? 'bg-purple-500/30 border-purple-400 text-purple-100'
+                    : 'bg-white/[0.06] border-white/15 text-gray-200 hover:bg-white/10'
+                }`}
+              >
+                ⏱️ Kısa / Saatlik İşaretle
+              </button>
+              <span className="text-gray-400">Saatlik / günlük giriş-çıkışlar için işaretleyin</span>
+            </div>
 
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
               <span className="text-gray-400">Hızlı Süre (Oto Fiyat):</span>
