@@ -8355,8 +8355,24 @@ export default function YonetimApp() {
                             if (error) { setStatusMsg(`Güncelleme hatası: ${error.message}`); return; }
                             await recordStaffAction('REZERVASYON_DUZENLE', activeRes.reservation_code, `${nextChannel} • ${nextCollector} • ${roomPriceEdit.currency} ${nextTotal}`);
                           }
+                          const prevPaid = Number(activeRes.paid_amount || 0);
+                          const deltaPaid = nextPaid - prevPaid;
+                          if (deltaPaid > 0 && ['hotel_cash', 'hotel_pos', 'hotel_iban'].includes(nextCollector)) {
+                            const mLabel = nextCollector === 'hotel_pos' ? 'POS' : nextCollector === 'hotel_iban' ? 'Havale/IBAN' : 'Nakit';
+                            const curCode = roomPriceEdit.currency || activeRes.currency || 'TRY';
+                            const ledPayload = {
+                              entry_date: roomPriceEdit.booking_date || todayStr,
+                              entry_type: 'gelir',
+                              category: 'konaklama',
+                              payment_method: `${mLabel} [${curCode}]`,
+                              amount: deltaPaid,
+                              description: `Oda ${rm?.room_number || activeRes.room_id} Konaklama Tahsilatı (${activeRes.reservation_code})`,
+                            };
+                            const lRes = await portalExec('ledger_add', ledPayload);
+                            if (!lRes) await supabase.from('finance_ledger').insert(ledPayload);
+                          }
                           setRoomPriceEdit({ open: false, total: '', extras: '', paid: '', currency: 'TRY', notes: '', booking_date: '' });
-                          setStatusMsg('Rezervasyon kanal, ödeme yöntemi, tarih, tutar ve not bilgileri güncellendi.');
+                          setStatusMsg(deltaPaid > 0 ? `Rezervasyon güncellendi ve ${currencySymbol(roomPriceEdit.currency)}${deltaPaid.toLocaleString('tr-TR')} kasaya işlendi.` : 'Rezervasyon kanal, ödeme yöntemi, tarih, tutar ve not bilgileri güncellendi.');
                           loadAll();
                         }}
                         className="space-y-2 pt-2 border-t border-white/10"
@@ -9452,13 +9468,13 @@ export default function YonetimApp() {
                             type="button"
                             onClick={() => {
                               const ci = newRes.check_in || todayStr;
-                              const co = new Date(new Date(`${ci}T12:00:00`).getTime() + dur.days * 86400000).toISOString().slice(0, 10);
+                              const co = toLocalDateStr(new Date(new Date(`${ci}T12:00:00`).getTime() + dur.days * 86400000));
                               setNewRes({
                                 ...newRes,
                                 room_id: rm.id,
                                 check_in: ci,
                                 check_out: co,
-                                guest_paid_total: Number(rm?.weekday_price || 0) * dur.days,
+                                guest_paid_total: calcRoomStayPrice(rm.id, ci, co),
                               });
                             }}
                             className="px-2 py-1 rounded bg-white/10 hover:bg-emerald-500 hover:text-black text-emerald-200 font-bold transition"
