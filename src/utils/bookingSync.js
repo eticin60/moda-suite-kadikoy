@@ -6,8 +6,9 @@ export const SEED_VER_KEY = 'modasuite_seed_ver';
 export const CURRENT_SEED_VER = 'v2026_12_supabase';
 export const ICAL_STORAGE_KEY = 'modasuite_ical_urls_v1';
 
-// Sayfa açıldığında Supabase'deki canlı dolu tarihleri arka planda çekip vitrin takvimini günceller (Pİİ olmadan)
-if (typeof window !== 'undefined') {
+// Sayfa açıldığında, pencere odaklandığında ve 60 sn'de bir Supabase'deki canlı dolu tarihleri çekip vitrin takvimini günceller (Pİİ olmadan)
+export function refreshPublicOccupiedDates() {
+  if (typeof window === 'undefined') return;
   fetch(`${SUPABASE_URL}/rest/v1/rpc/get_public_occupied_dates`, {
     method: 'POST',
     headers: {
@@ -18,7 +19,7 @@ if (typeof window !== 'undefined') {
   })
     .then((r) => (r.ok ? r.json() : null))
     .then((rows) => {
-      if (Array.isArray(rows) && rows.length > 0) {
+      if (Array.isArray(rows)) {
         const mapped = rows.map((r, idx) => ({
           id: `sb-${r.room}-${r.checkIn}-${idx}`,
           room: String(r.room),
@@ -32,6 +33,15 @@ if (typeof window !== 'undefined') {
       }
     })
     .catch(() => {});
+}
+
+if (typeof window !== 'undefined') {
+  refreshPublicOccupiedDates();
+  const pathNow = window.location.pathname || '';
+  if (!pathNow.includes('yonetim')) {
+    window.addEventListener('focus', refreshPublicOccupiedDates);
+    setInterval(refreshPublicOccupiedDates, 60000);
+  }
 
   // Ana vitrin sitesinde yalnızca Müşteri Girişleri (Otel & Arka Bahçe Kafe) üst menü kutusunun hemen altında gösterilir
   const path = window.location.pathname || '';
