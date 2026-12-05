@@ -2260,66 +2260,123 @@ export default function YonetimApp() {
             {(() => {
               const byRoomAsc = (a, b) => Number(a.rooms?.room_number || a.room_id) - Number(b.rooms?.room_number || b.room_id);
               const activeCheckIns = reservations.filter((r) => r.status === 'checked_in' && r.status !== 'blocked').sort(byRoomAsc);
-              const missingKbsList = activeCheckIns.filter((r) => {
+              const suspendedToday = reservations.filter((r) => r.status === 'no_show' && r.check_out >= todayStr).sort(byRoomAsc);
+
+              const alertByRoom = new Map();
+              activeCheckIns.forEach((r) => {
                 const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
                 const exp = Math.max(Number(r.guest_count || 0), rG.length || 0, 1);
-                return rG.length < exp || rG.some((g) => !g.id_number || !g.kbs_reported);
-              }).sort(byRoomAsc);
-              const shortStayActive = activeCheckIns.filter((r) => isShortStayRes(r)).sort(byRoomAsc);
-              const suspendedToday = reservations.filter((r) => r.status === 'no_show' && r.check_out >= todayStr).sort(byRoomAsc);
+                const missingId = rG.length < exp || rG.some((g) => !g.id_number);
+                const missingKbs = !missingId && rG.some((g) => !g.kbs_reported);
+                const isShort = isShortStayRes(r);
+                if (!missingId && !missingKbs && !isShort) return;
+                const rmNo = Number(r.rooms?.room_number || r.room_id);
+                const gName = rG.map((g) => g.full_name).filter(Boolean).join(' & ') || r.reservation_code;
+                alertByRoom.set(rmNo, {
+                  room_id: r.room_id,
+                  rmNo,
+                  gName,
+                  missingId,
+                  missingKbs,
+                  idProgress: `${rG.filter((g) => g.id_number).length}/${exp}`,
+                  isShort,
+                  timeSpan: `${r.check_in_time || '12:00'} → ${r.check_out_time || '11:00'}`,
+                  hasSuspended: false,
+                });
+              });
+              suspendedToday.forEach((r) => {
+                const rmNo = Number(r.rooms?.room_number || r.room_id);
+                const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                const gName = rG.map((g) => g.full_name).filter(Boolean).join(' & ') || r.reservation_code;
+                const existing = alertByRoom.get(rmNo);
+                if (existing) {
+                  existing.hasSuspended = true;
+                } else {
+                  alertByRoom.set(rmNo, {
+                    room_id: r.room_id,
+                    rmNo,
+                    gName,
+                    missingId: false,
+                    missingKbs: false,
+                    isShort: false,
+                    hasSuspended: true,
+                  });
+                }
+              });
+              const alertCards = Array.from(alertByRoom.values()).sort((a, b) => a.rmNo - b.rmNo);
+
               return (
-                <div className="rounded-3xl bg-[#182a50]/90 border border-indigo-400/35 p-3.5 sm:p-4 space-y-2.5 text-xs shadow-lg">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="font-bold text-indigo-200 flex items-center gap-2">
-                      <span>🔔</span> Akıllı Operasyon &amp; Kimlik / Kısa Konaklama Hatırlatıcı
+                <div className="rounded-3xl bg-gradient-to-br from-[#182a50]/95 to-[#101c36]/95 border border-indigo-400/30 p-4 sm:p-5 space-y-3 text-xs shadow-xl">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <span className="w-7 h-7 rounded-xl bg-indigo-500/25 border border-indigo-400/40 flex items-center justify-center text-sm">🔔</span>
+                      <div>
+                        <div className="font-serif text-sm sm:text-base font-bold text-white">Akıllı Operasyon &amp; Kimlik / Kısa Konaklama Hatırlatıcı</div>
+                        <div className="text-[11px] text-gray-400">
+                          {alertCards.length > 0 ? `${alertCards.length} odada kontrol veya hatırlatma var — açmak için karta tıklayın` : 'Tüm aktif odalar güncel'}
+                        </div>
+                      </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => { setModaAiError(''); setShowModaAi(true); }}
-                      className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-400 hover:to-indigo-400 text-white font-extrabold text-[11px] shadow"
+                      className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-400 hover:to-indigo-400 text-white font-extrabold text-[11px] shadow-lg shadow-purple-500/20"
                     >
                       ✨ ModaAI ile Yaz / İşle
                     </button>
                   </div>
-                  {(missingKbsList.length > 0 || shortStayActive.length > 0 || suspendedToday.length > 0) ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {missingKbsList.map((r) => {
-                        const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
-                        const noId = rG.some((g) => !g.id_number) || rG.length < Math.max(Number(r.guest_count || 0), 1);
-                        return (
-                          <button
-                            key={`al-kbs-${r.id}`}
-                            type="button"
-                            onClick={() => setSelectedRoomModal(r.room_id)}
-                            className={`px-2.5 py-1 rounded-xl font-bold border text-[11px] ${noId ? 'bg-rose-500/20 border-rose-400/45 text-rose-200' : 'bg-amber-400/15 border-amber-400/40 text-amber-200'}`}
-                          >
-                            🪪 Oda {r.rooms?.room_number || r.room_id}: {noId ? 'Kimlik Eksik!' : 'KBS Bildirimi Bekliyor'}
-                          </button>
-                        );
-                      })}
-                      {shortStayActive.map((r) => (
+
+                  {alertCards.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5">
+                      {alertCards.map((c) => (
                         <button
-                          key={`al-short-${r.id}`}
+                          key={`smart-al-${c.rmNo}`}
                           type="button"
-                          onClick={() => setSelectedRoomModal(r.room_id)}
-                          className="px-2.5 py-1 rounded-xl bg-purple-500/20 border border-purple-400/40 text-purple-200 font-bold text-[11px]"
+                          onClick={() => setSelectedRoomModal(c.room_id)}
+                          className={`text-left rounded-2xl p-3 border transition hover:scale-[1.01] space-y-2 ${
+                            c.missingId
+                              ? 'bg-rose-500/10 hover:bg-rose-500/15 border-rose-400/40'
+                              : c.isShort
+                              ? 'bg-purple-500/10 hover:bg-purple-500/15 border-purple-400/40'
+                              : 'bg-amber-400/10 hover:bg-amber-400/15 border-amber-400/35'
+                          }`}
                         >
-                          ⏱️ Oda {r.rooms?.room_number || r.room_id}: Kısa Konaklama ({r.check_in_time || '12:00'}→{r.check_out_time || '11:00'})
-                        </button>
-                      ))}
-                      {suspendedToday.map((r) => (
-                        <button
-                          key={`al-susp-${r.id}`}
-                          type="button"
-                          onClick={() => setSelectedRoomModal(r.room_id)}
-                          className="px-2.5 py-1 rounded-xl bg-sky-500/15 border border-sky-400/35 text-sky-200 font-bold text-[11px]"
-                        >
-                          👻 Oda {r.rooms?.room_number || r.room_id}: Askıda Kayıt Var
+                          <div className="flex items-center gap-2 min-w-0">
+                            {renderRoomThumb(c.rmNo, 'w-8 h-8')}
+                            <div className="min-w-0 flex-1">
+                              <div className="font-bold text-amber-300 text-xs leading-tight">Oda {c.rmNo}</div>
+                              <div className="text-[11px] text-white/90 font-medium truncate">{c.gName}</div>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {c.missingId && (
+                              <span className="px-2 py-0.5 rounded-lg bg-rose-500/25 border border-rose-400/40 text-rose-200 text-[10px] font-bold">
+                                🪪 Kimlik Eksik ({c.idProgress})
+                              </span>
+                            )}
+                            {c.missingKbs && (
+                              <span className="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-400/40 text-amber-200 text-[10px] font-bold">
+                                🪪 KBS Bekliyor
+                              </span>
+                            )}
+                            {c.isShort && (
+                              <span className="px-2 py-0.5 rounded-lg bg-purple-500/25 border border-purple-400/40 text-purple-200 text-[10px] font-bold">
+                                ⏱️ {c.timeSpan}
+                              </span>
+                            )}
+                            {c.hasSuspended && (
+                              <span className="px-2 py-0.5 rounded-lg bg-sky-500/25 border border-sky-400/40 text-sky-200 text-[10px] font-bold">
+                                👻 Askıda Kayıt
+                              </span>
+                            )}
+                          </div>
                         </button>
                       ))}
                     </div>
                   ) : (
-                    <div className="text-[11px] text-emerald-300 font-semibold">✅ Tüm aktif odaların kimlik/KBS kayıtları tamam ve bekleyen kısa çıkış uyarısı yok.</div>
+                    <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 px-3.5 py-2.5 text-[11px] text-emerald-300 font-semibold">
+                      ✅ Tüm aktif odaların kimlik/KBS kayıtları tamam ve bekleyen kısa çıkış uyarısı yok.
+                    </div>
                   )}
                 </div>
               );
