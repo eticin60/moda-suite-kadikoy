@@ -2258,14 +2258,15 @@ export default function YonetimApp() {
               <>
             {/* ✨ ModaAI Hızlı Çubuğu + 🔔 Akıllı Hatırlatma & Eksik Kimlik Panosu (PMS) */}
             {(() => {
-              const activeCheckIns = reservations.filter((r) => r.status === 'checked_in' && r.status !== 'blocked');
+              const byRoomAsc = (a, b) => Number(a.rooms?.room_number || a.room_id) - Number(b.rooms?.room_number || b.room_id);
+              const activeCheckIns = reservations.filter((r) => r.status === 'checked_in' && r.status !== 'blocked').sort(byRoomAsc);
               const missingKbsList = activeCheckIns.filter((r) => {
                 const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
                 const exp = Math.max(Number(r.guest_count || 0), rG.length || 0, 1);
                 return rG.length < exp || rG.some((g) => !g.id_number || !g.kbs_reported);
-              });
-              const shortStayActive = activeCheckIns.filter((r) => isShortStayRes(r));
-              const suspendedToday = reservations.filter((r) => r.status === 'no_show' && r.check_out >= todayStr);
+              }).sort(byRoomAsc);
+              const shortStayActive = activeCheckIns.filter((r) => isShortStayRes(r)).sort(byRoomAsc);
+              const suspendedToday = reservations.filter((r) => r.status === 'no_show' && r.check_out >= todayStr).sort(byRoomAsc);
               return (
                 <div className="rounded-3xl bg-[#182a50]/90 border border-indigo-400/35 p-3.5 sm:p-4 space-y-2.5 text-xs shadow-lg">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -5047,6 +5048,19 @@ export default function YonetimApp() {
                                     className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-gray-200 font-bold"
                                   >
                                     ✅ Çıkış Yapıldı
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmAction({
+                                      title: `❌ Rezervasyonu İptal Et (${r.reservation_code})`,
+                                      message: `Oda ${rNum} — ${displayTitle} kaydını kalıcı olarak İPTAL etmek istiyor musunuz?`,
+                                      confirmLabel: 'Evet, İptal Et',
+                                      tone: 'rose',
+                                      onConfirm: () => quickFixReservation(r, { status: 'cancelled' }, 'Rezervasyon iptal edildi'),
+                                    })}
+                                    className="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 font-bold"
+                                  >
+                                    ❌ İptal Et
                                   </button>
                                 </div>
                               </div>
