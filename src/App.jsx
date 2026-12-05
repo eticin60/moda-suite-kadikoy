@@ -1919,6 +1919,9 @@ export default function App() {
   const stayPricing = calculateStayPricing(bookingSuite, checkInDate, nights);
 
   const saveBookingRecord = () => {
+    if (!isRoomAvailable(bookingSuite.roomNum, checkInDate, nights, syncedBookings).isAvailable) {
+      return null;
+    }
     const extraParts = [
       guestCheckInTime && guestCheckInTime !== '12:00' ? `Giriş: ${guestCheckInTime}` : '',
       guestIdNumber.trim() ? `${guestIdType}: ${guestIdNumber.trim()}` : '',
@@ -4584,25 +4587,91 @@ export default function App() {
                     </p>
                   </div>
 
+                  {!selectedAvailability.isAvailable && (() => {
+                    const freeAlts = SUITES_DATA.filter(
+                      (s) => s.id !== bookingSuite.id && isRoomAvailable(s.roomNum, checkInDate, nights, syncedBookings).isAvailable
+                    );
+                    return (
+                      <div className="rounded-2xl bg-gradient-to-br from-rose-950/75 via-[#2a1324] to-[#1a1026] border border-rose-400/55 p-4 space-y-3 shadow-xl">
+                        <div className="flex items-start gap-2.5">
+                          <span className="w-8 h-8 rounded-xl bg-rose-500/25 border border-rose-400/50 flex items-center justify-center text-base shrink-0">⚠️</span>
+                          <div>
+                            <div className="text-sm font-bold text-rose-200">
+                              {bookingSuite.name} seçtiğiniz tarihlerde dolu!
+                            </div>
+                            <p className="text-[11px] text-rose-100/80 mt-0.5">
+                              {checkInDate} ({nights} gece) için bu odada yer kalmamış. Hemen aşağıdaki müsait süitlerimizden birini tek tıkla seçebilirsiniz:
+                            </p>
+                          </div>
+                        </div>
+                        {freeAlts.length > 0 ? (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                            {freeAlts.map((alt) => {
+                              const altPrice = calculateStayPricing(alt, checkInDate, nights);
+                              const altName = t.suites[alt.id]?.name || alt.name;
+                              return (
+                                <button
+                                  key={`alt-free-${alt.id}`}
+                                  type="button"
+                                  onClick={() => setBookingSuite(alt)}
+                                  className="text-left rounded-xl bg-white/[0.06] hover:bg-emerald-500/15 border border-white/15 hover:border-emerald-400/50 p-2.5 flex items-center gap-2.5 transition"
+                                >
+                                  <img src={alt.cover} alt={altName} className="w-11 h-11 rounded-lg object-cover shrink-0 border border-white/15" />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="text-xs font-bold text-white truncate">{altName}</div>
+                                    <div className="text-[11px] text-emerald-300 font-semibold">
+                                      ₺{altPrice.total.toLocaleString('tr-TR')} • Müsait →
+                                    </div>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="rounded-xl bg-black/30 border border-white/10 p-2.5 text-[11px] text-amber-200">
+                            Seçtiğiniz tarihlerde tüm odalarımız dolu görünüyor. Tarih değiştirerek veya WhatsApp hattımızdan alternatif sorarak devam edebilirsiniz.
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
                   <div className="flex flex-col sm:flex-row gap-2.5">
                     <button
                       type="submit"
-                      className="flex-1 py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold text-sm shadow-lg shadow-amber-500/25 hover:brightness-110 transition-all"
+                      disabled={!selectedAvailability.isAvailable}
+                      className={`flex-1 py-3.5 rounded-xl font-bold text-sm shadow-lg transition-all ${
+                        selectedAvailability.isAvailable
+                          ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 shadow-amber-500/25 hover:brightness-110'
+                          : 'bg-white/10 text-stone-400 border border-white/15 cursor-not-allowed'
+                      }`}
                     >
-                      {t.booking.submitBtn}
+                      {selectedAvailability.isAvailable ? t.booking.submitBtn : 'Bu Oda Dolu — Yukarıdan Boş Oda Seçin'}
                     </button>
-                    <a
-                      href={whatsappBookingHref}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={() => {
-                        if (!bookingConfirmed) saveBookingRecord();
-                      }}
-                      className="py-3.5 px-4 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 font-semibold text-sm flex items-center justify-center gap-2 transition-all"
-                    >
-                      <MessageCircle className="w-4 h-4" />
-                      <span>WhatsApp</span>
-                    </a>
+                    {selectedAvailability.isAvailable ? (
+                      <a
+                        href={whatsappBookingHref}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={() => {
+                          if (!bookingConfirmed) saveBookingRecord();
+                        }}
+                        className="py-3.5 px-4 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 font-semibold text-sm flex items-center justify-center gap-2 transition-all"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        <span>WhatsApp</span>
+                      </a>
+                    ) : (
+                      <a
+                        href={`https://wa.me/${HOTEL_INFO.whatsappNumber}?text=${encodeURIComponent(`Merhaba Moda Suite, ${checkInDate} (${nights} gece) için müsaitlik sormak istiyorum.`)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="py-3.5 px-4 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 font-semibold text-sm flex items-center justify-center gap-2 transition-all"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        <span>Müsaitlik Sor</span>
+                      </a>
+                    )}
                   </div>
                 </form>
               ) : (
