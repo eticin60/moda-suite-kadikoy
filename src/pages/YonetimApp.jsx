@@ -1349,7 +1349,7 @@ export default function YonetimApp() {
     const payment_method = /iban|havale/i.test(low) ? 'IBAN / Havale' : /kart|pos/i.test(low) ? 'POS / Kart' : /nakit/i.test(low) ? 'Nakit' : 'Ödenmedi';
     const paid = amount > 0 && (/ödendi|alındı|nakit|iban|kart|pos/i.test(low));
     const is_short_stay = /kısa|saatlik/i.test(low);
-    const times = [...txt.matchAll(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g)].map((m) => `${m[1].padStart(2, '0')}:${m[2]}`);
+    const times = [...txt.matchAll(/(?:^|\s)([01]?\d|2[0-3]):([0-5]\d)(?=\s|$)/g)].map((m) => `${m[1].padStart(2, '0')}:${m[2]}`);
 
     let action = 'new_booking';
     if (/taşı/i.test(low) && roomNum && targetRoomNum) action = 'move_room';
@@ -1374,8 +1374,8 @@ export default function YonetimApp() {
       target_room_number: targetRoomNum,
       check_in: baseToday,
       check_out: is_short_stay ? baseToday : nextDayStr(baseToday, 1),
-      check_in_time: times[0] || '12:00',
-      check_out_time: times[1] || '11:00',
+      check_in_time: times[0] || null,
+      check_out_time: times[1] || null,
       is_short_stay,
       status: /rezerve|gelecek/i.test(low) && !/geldi|girdi/i.test(low) ? 'confirmed' : 'checked_in',
       amount,
@@ -1505,12 +1505,34 @@ export default function YonetimApp() {
         const gList = Array.isArray(p.guests) && p.guests.length > 0 ? p.guests : [{ full_name: 'Misafir', id_type: 'TC_KIMLIK', nationality: 'TR', gender: 'belirtilmedi' }];
         const noteFull = `${p.is_short_stay ? '⏱️ Kısa / Saatlik • ' : ''}${p.note || p.summary_tr || 'ModaAI Kaydı'}`;
 
-        // Eğer o odada bugün için zaten 'confirmed' veya 'no_show' bekleyen rezervasyon varsa üzerine check-in + kimlik güncelle!
-        const existingPending = reservations.find((r) => Number(r.room_id) === Number(targetRm.id) && (r.status === 'confirmed' || r.status === 'no_show') && r.check_in <= ci && r.check_out >= ci);
-        if (existingPending && (p.status || 'checked_in') === 'checked_in') {
-          await quickFixReservation(existingPending, { status: 'checked_in', check_out_time: p.check_out_time || existingPending.check_out_time }, `ModaAI: ${existingPending.reservation_code} girişe alındı`);
-          await upsertGuestsForRes(existingPending, gList);
-          setStatusMsg(`✨ ModaAI: Oda ${targetRm.room_number} bekleyen kaydı (${existingPending.reservation_code}) girişe alındı & kimlikler işlendi!`);
+        // Eğer o odada bugün için zaten 'confirmed', 'no_show' veya 'checked_in' aktif kayıt varsa
+        // mevcut fiyat/kanal/ödeme/tarih bilgilerini HİÇ BOZMADAN sadece istenen giriş & kimlik (ve varsa yeni ödeme) eklenir!
+        const existingActive = reservations.find(
+          (r) => Number(r.room_id) === Number(targetRm.id) && (r.status === 'confirmed' || r.status === 'no_show' || r.status === 'checked_in') && r.check_in <= ci && r.check_out >= ci
+        );
+        if (existingActive && (p.status || 'checked_in') === 'checked_in') {
+          const patchOpts = {};
+          if (existingActive.status !== 'checked_in') patchOpts.status = 'checked_in';
+          if (p.check_out_time) patchOpts.check_out_time = p.check_out_time;
+          if (Object.keys(patchOpts).length > 0) {
+            await quickFixReservation(existingActive, patchOpts, `ModaAI: ${existingActive.reservation_code} girişe alındı`);
+          }
+          if (amt > 0 && p.paid) {
+            const payCur = p.currency || existingActive.currency || 'TRY';
+            const pMethod = `${p.payment_method || 'Nakit'} [${payCur}]`;
+            const desc = `Oda ${targetRm.room_number} Konaklama Tahsilat (${existingActive.reservation_code}) - ModaAI`;
+            const lRes = await portalExec('ledger_add', { entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', payment_method: pMethod, amount: amt, description: desc });
+            if (!lRes) await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', payment_method: pMethod, amount: amt, description: desc });
+            const newPaid = Number(existingActive.paid_amount || 0) + amt;
+            const updPaid = { paid_amount: newPaid };
+            if (Number(existingActive.guest_paid_total || 0) <= 0) updPaid.guest_paid_total = amt;
+            const uRes = await portalExec('update_res_details', { reservation_id: existingActive.id, ...updPaid });
+            if (!uRes) await supabase.from('reservations').update(updPaid).eq('id', existingActive.id);
+          }
+          if (Array.isArray(p.guests) && p.guests.length > 0) {
+            await upsertGuestsForRes(existingActive, gList);
+          }
+          setStatusMsg(`✨ ModaAI: Oda ${targetRm.room_number} mevcut kaydı (${existingActive.reservation_code}) bozulmadan giriş & kimlikler işlendi!`);
           setShowModaAi(false);
           setModaAiText('');
           setModaAiPreview(null);
@@ -10462,9 +10484,20 @@ export default function YonetimApp() {
               </button>
             </div>
 
-            {modaAiPreview && (
+            {modaAiPreview && (() => {
+              const prevRm = rooms.find((r) => Number(r.room_number) === Number(modaAiPreview.room_number));
+              const ciNow = modaAiPreview.check_in || todayStr;
+              const matchedRes = prevRm
+                ? reservations.find((r) => Number(r.room_id) === Number(prevRm.id) && (r.status === 'confirmed' || r.status === 'no_show' || r.status === 'checked_in') && r.check_in <= ciNow && r.check_out >= ciNow)
+                : null;
+              return (
               <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/40 p-4 space-y-2.5">
                 <div className="font-bold text-emerald-300 text-sm">✅ ModaAI Planı Hazır: {modaAiPreview.summary_tr || modaAiPreview.action}</div>
+                {matchedRes && (modaAiPreview.action === 'new_booking' || modaAiPreview.action === 'checkin') && (
+                  <div className="rounded-xl bg-indigo-500/20 border border-indigo-400/45 px-3 py-2 text-[11px] text-indigo-100">
+                    🔗 <strong>Mevcut Kayıt Korunacak:</strong> {matchedRes.reservation_code} ({getChannelLabel(matchedRes.channel)} • Tutar: {currencySymbol(matchedRes.currency)}{Number(matchedRes.guest_paid_total || 0).toLocaleString('tr-TR')} • Ödenen: {currencySymbol(matchedRes.currency)}{Number(matchedRes.paid_amount || 0).toLocaleString('tr-TR')}) — Mevcut fiyat ve kanal bilgileri bozulmadan sadece giriş ve kimlikler işlenecektir.
+                  </div>
+                )}
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] text-gray-200">
                   <div><strong>İşlem:</strong> {modaAiPreview.action}</div>
                   <div><strong>Oda:</strong> Oda {modaAiPreview.room_number || '—'}</div>
@@ -10490,7 +10523,8 @@ export default function YonetimApp() {
                   {modaAiExecBusy ? '⏳ Veritabanına İşleniyor...' : '🚀 Onayla & Veritabanına İşle'}
                 </button>
               </div>
-            )}
+              );
+            })()}
           </div>
         </div>
       )}
