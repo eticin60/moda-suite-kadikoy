@@ -4461,7 +4461,7 @@ export default function App() {
                       </span>
                       {stayPricing.hasNyeNight && (
                         <span className="ml-1.5 inline-block px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[10px] font-bold">
-                          🎄 Yılbaşı Gecesi (+%20)
+                          🎄 Yılbaşı Gecesi
                         </span>
                       )}
                     </p>
