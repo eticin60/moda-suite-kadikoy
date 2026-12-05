@@ -2083,6 +2083,15 @@ export default function YonetimApp() {
   };
   const nowObj = new Date();
   const todayStr = toLocalDateStr(nowObj);
+  const getNightlyPriceForDate = (rm, dateStr = todayStr) => {
+    if (!rm) return 0;
+    const d = dateStr ? new Date(`${dateStr}T12:00:00`) : nowObj;
+    const dow = d.getDay();
+    const wkday = Number(rm.weekday_price || 0);
+    const wkend = Number(rm.weekend_price || wkday);
+    const base = (dow === 5 || dow === 6) ? wkend : wkday;
+    return (d.getMonth() === 11 && d.getDate() === 31) ? Math.round(base * 1.2) : base;
+  };
   const nowHHMM = `${String(nowObj.getHours()).padStart(2, '0')}:${String(nowObj.getMinutes()).padStart(2, '0')}`;
   const isCheckoutPastCutoff = nowObj.getHours() >= 11;
   const isResActiveNow = (r) => {
@@ -3335,7 +3344,7 @@ export default function YonetimApp() {
                           other_guests: '',
                           paid_amount: 0,
                           notes: '',
-                          guest_paid_total: rm.weekday_price,
+                          guest_paid_total: getNightlyPriceForDate(rm, todayStr),
                         });
                         setSelectedRoomModal(rm.id);
                       }}
@@ -3356,7 +3365,7 @@ export default function YonetimApp() {
                             {renderRoomThumb(rm.room_number || rm.id, 'w-12 h-12')}
                             <div className="min-w-0">
                               <div className="font-serif font-bold text-white text-base sm:text-lg leading-snug">{rm.name || `Oda ${rm.room_number}`}</div>
-                              <div className="text-[11px] text-gray-200">Kapasite: {rm.capacity} Kişi • <strong className="text-amber-300">₺{Number(rm.weekday_price).toLocaleString('tr-TR')}/gece</strong></div>
+                              <div className="text-[11px] text-gray-200">Kapasite: {rm.capacity} Kişi • <strong className="text-amber-300">₺{getNightlyPriceForDate(rm, todayStr).toLocaleString('tr-TR')}/gece</strong></div>
                             </div>
                           </div>
                           <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold whitespace-nowrap shadow-sm ${activeRes ? 'bg-rose-500 text-white' : todayIncoming ? 'bg-sky-400 text-slate-950' : rm.housekeeping_status === 'dirty' ? 'bg-fuchsia-400 text-slate-950' : 'bg-emerald-400 text-slate-950'}`}>
@@ -3723,7 +3732,7 @@ export default function YonetimApp() {
                       };
                       let badgeText = '🟢 Boş';
                       let badgeCls = 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300';
-                      let detailLine = `Müsait • ₺${Number(rm.weekday_price || 0).toLocaleString('tr-TR')}/gece`;
+                      let detailLine = `Müsait • ₺${getNightlyPriceForDate(rm, d).toLocaleString('tr-TR')}/gece`;
                       if (stayHits.length > 1) {
                         badgeText = `⚠️ ÇAKIŞMA (${stayHits.length})`;
                         badgeCls = 'bg-rose-600/35 border-rose-400 text-rose-100';
@@ -3754,7 +3763,7 @@ export default function YonetimApp() {
                               setSelectedRoomModal(rm.id);
                             } else {
                               const nextDay = toLocalDateStr(new Date(new Date(`${d}T12:00:00`).getTime() + 86400000));
-                              setNewRes((prev) => ({ ...prev, room_id: rm.id, check_in: d, check_out: nextDay, guest_paid_total: rm.weekday_price }));
+                              setNewRes((prev) => ({ ...prev, room_id: rm.id, check_in: d, check_out: nextDay, guest_paid_total: getNightlyPriceForDate(rm, d) }));
                               setShowNewBookingForm(true);
                             }
                           }}
@@ -3818,7 +3827,7 @@ export default function YonetimApp() {
                         key={rm.id}
                         onClick={() => {
                           setFocusedResId(null);
-                          setNewRes((prev) => ({ ...prev, room_id: rm.id, guest_paid_total: rm.weekday_price }));
+                          setNewRes((prev) => ({ ...prev, room_id: rm.id, guest_paid_total: getNightlyPriceForDate(rm, todayStr) }));
                           setSelectedRoomModal(rm.id);
                         }}
                         className="hover:bg-white/[0.03] cursor-pointer transition"
@@ -3840,7 +3849,7 @@ export default function YonetimApp() {
                             </div>
                           ) : (
                             <div className={`text-[11px] mt-0.5 ${rm.housekeeping_status === 'dirty' ? 'text-purple-300' : 'text-gray-400'}`}>
-                              {rm.housekeeping_status === 'dirty' ? '🧹 Temizlik Bekliyor (Çıkış Yapıldı)' : `🟢 Müsait Oda • ₺${Number(rm.weekday_price || 0).toLocaleString('tr-TR')}/gece`}
+                              {rm.housekeeping_status === 'dirty' ? '🧹 Temizlik Bekliyor (Çıkış Yapıldı)' : `🟢 Müsait Oda • ₺${getNightlyPriceForDate(rm, todayStr).toLocaleString('tr-TR')}/gece`}
                             </div>
                           )}
                         </td>
@@ -3856,7 +3865,7 @@ export default function YonetimApp() {
                             : null;
                           let label = '🟢 Boş';
                           let subLine = isSingleDay
-                            ? `Müsait • ₺${Number(rm.weekday_price || 0).toLocaleString('tr-TR')}/gece${nextUpcoming ? ` • ⏭️ ${nextUpcoming.check_in}'e kadar boş (${getResMini(nextUpcoming).who.split(' ')[0]})` : ' • Önü Açık'}`
+                            ? `Müsait • ₺${getNightlyPriceForDate(rm, d).toLocaleString('tr-TR')}/gece${nextUpcoming ? ` • ⏭️ ${nextUpcoming.check_in}'e kadar boş (${getResMini(nextUpcoming).who.split(' ')[0]})` : ' • Önü Açık'}`
                             : '';
                           let tooltip = `${rm.name || `Oda ${rm.room_number}`} — ${d} Müsait (Tıkla & Rezerve Et)`;
                           let pillClass = 'bg-emerald-500/12 border border-emerald-400/30 text-emerald-300 font-semibold';
@@ -3941,7 +3950,7 @@ export default function YonetimApp() {
                                   setFocusedResId(clickedRes.id);
                                   setSelectedRoomModal(rm.id);
                                 } else {
-                                  setNewRes((prev) => ({ ...prev, room_id: rm.id, check_in: d, check_out: nextDay, guest_paid_total: rm.weekday_price }));
+                                  setNewRes((prev) => ({ ...prev, room_id: rm.id, check_in: d, check_out: nextDay, guest_paid_total: getNightlyPriceForDate(rm, d) }));
                                   setShowNewBookingForm(true);
                                 }
                               }}
@@ -8025,7 +8034,7 @@ export default function YonetimApp() {
                   <div className="flex items-center gap-3 mt-1">
                     {renderRoomThumb(rm?.room_number || selectedRoomModal, 'w-12 h-12')}
                     <h3 className="font-serif text-xl sm:text-2xl font-bold text-white">
-                      {rm?.name || `Oda ${selectedRoomModal}`} <span className="text-sm font-sans font-normal text-gray-400">• {rm?.capacity || 2} Kişilik • ₺{Number(rm?.weekday_price || 0).toLocaleString('tr-TR')}/gece</span>
+                      {rm?.name || `Oda ${selectedRoomModal}`} <span className="text-sm font-sans font-normal text-gray-400">• {rm?.capacity || 2} Kişilik • ₺{getNightlyPriceForDate(rm, todayStr).toLocaleString('tr-TR')}/gece</span>
                     </h3>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 mt-2">
@@ -9277,7 +9286,7 @@ export default function YonetimApp() {
                 <div className="space-y-4">
                   <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-3.5 space-y-2.5 text-emerald-200">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span>Bu oda bugün ({todayStr}) müsait • {Number(rm?.weekday_price || 0) > 0 ? `₺${Number(rm.weekday_price).toLocaleString('tr-TR')}/gece` : 'Fiyat tanımlanmamış'}</span>
+                      <span>Bu oda bugün ({todayStr}) müsait • {getNightlyPriceForDate(rm, todayStr) > 0 ? `₺${getNightlyPriceForDate(rm, todayStr).toLocaleString('tr-TR')}/gece` : 'Fiyat tanımlanmamış'}</span>
                     </div>
                     <div className="pt-2 border-t border-emerald-400/20 flex flex-wrap items-center gap-1.5 text-[11px]">
                       <span className="text-rose-200 font-bold">🔒 Satışa Kapat (Blokaj):</span>
