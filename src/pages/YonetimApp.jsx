@@ -10832,36 +10832,68 @@ export default function YonetimApp() {
           return { text: '📞 Direkt', cls: 'bg-amber-400/20 text-amber-200 border-amber-400/40' };
         };
 
-        const actionLabelTr = (act, ref) => {
+        const actionLabelTr = (act, ref, det) => {
+          const dLow = String(det || '').toLowerCase();
+          if (act === 'REZERVASYON_DURUM') {
+            if (dLow.includes('checked_in') || dLow.includes('giriş')) return { text: '🏨 Odaya Giriş Yapıldı', cls: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' };
+            if (dLow.includes('checked_out') || dLow.includes('çıkış')) return { text: '🚪 Çıkış Yapıldı (Temizliğe Alındı)', cls: 'bg-orange-500/20 text-orange-200 border-orange-400/40' };
+            if (dLow.includes('cancelled') || dLow.includes('iptal')) return { text: '❌ Rezervasyon İptal Edildi', cls: 'bg-rose-500/20 text-rose-200 border-rose-400/40' };
+            if (dLow.includes('no_show') || dLow.includes('askı')) return { text: '👻 Gelmedi / Askıya Alındı', cls: 'bg-purple-500/20 text-purple-200 border-purple-400/40' };
+          }
           const map = {
-            REZERVASYON_OLUSTUR: '🆕 Yeni Rezervasyon',
-            REZERVASYON_DURUM: '🏨 Oda Giriş / Çıkış',
-            REZERVASYON_DUZELT: '✏️ Rezervasyon Güncelleme',
-            REZERVASYON_UZAT: '📅 Konaklama Uzatıldı',
-            ODA_BOSA_AL: '🟢 Oda Müsaite Alındı',
-            ODA_MUSAIT: '🟢 Oda Müsaite Alındı',
-            TAHSILAT: '💰 Ödeme / Tahsilat',
-            ASKIYA_AL: '👻 Gelmedi / Askıya Alındı',
-            BLOKAJ_KALDIR: '🔓 Oda Satışa Açıldı',
-            TOPLU_FIYAT_GUNCELLE: '🛏️ Toplu Fiyat Güncelleme',
-            ODA_GUNCELLE: '🛏️ Oda Bilgisi Güncellendi',
-            MUTFAK_KDS: '🍽️ Mutfak / Sipariş',
-            HOUSEKEEPING: '🧹 Temizlik / Oda İsteği',
-            PERSONEL_GIRIS: '🔑 Personel Girişi',
-            PERSONEL_CIKIS: '🔑 Personel Çıkışı',
+            REZERVASYON_OLUSTUR: { text: '🆕 Yeni Rezervasyon Alındı', cls: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' },
+            REZERVASYON_DURUM: { text: '🏨 Rezervasyon Durumu Güncellendi', cls: 'bg-sky-500/20 text-sky-200 border-sky-400/40' },
+            REZERVASYON_DUZELT: { text: '✏️ Rezervasyon Güncellendi', cls: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40' },
+            REZERVASYON_UZAT: { text: '📅 Konaklama Uzatıldı', cls: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40' },
+            ODA_BOSA_AL: { text: '🟢 Oda Müsaite Alındı', cls: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' },
+            ODA_MUSAIT: { text: '🟢 Oda Müsaite Alındı', cls: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' },
+            TAHSILAT: { text: '💰 Ödeme / Tahsilat Alındı', cls: 'bg-amber-400/20 text-amber-200 border-amber-400/45' },
+            ASKIYA_AL: { text: '👻 Gelmedi / Askıya Alındı', cls: 'bg-purple-500/20 text-purple-200 border-purple-400/40' },
+            BLOKAJ_KALDIR: { text: '🔓 Oda Satışa Açıldı', cls: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' },
+            TOPLU_FIYAT_GUNCELLE: { text: '🛏️ Toplu Fiyat Güncellendi', cls: 'bg-amber-400/20 text-amber-200 border-amber-400/40' },
+            ODA_GUNCELLE: { text: '🛏️ Oda Bilgisi Güncellendi', cls: 'bg-amber-400/20 text-amber-200 border-amber-400/40' },
+            MUTFAK_KDS: { text: '🍽️ Mutfak / Sipariş', cls: 'bg-orange-500/20 text-orange-200 border-orange-400/40' },
+            HOUSEKEEPING: { text: '🧹 Temizlik / Oda İsteği', cls: 'bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/40' },
+            PERSONEL_GIRIS: { text: '🔑 Personel Girişi', cls: 'bg-white/10 text-gray-200 border-white/20' },
+            PERSONEL_CIKIS: { text: '🔑 Personel Çıkışı', cls: 'bg-white/10 text-gray-200 border-white/20' },
           };
-          const base = map[act] || `⚡ ${act || 'Operasyon'}`;
-          return ref ? `${base} • ${ref}` : base;
+          return map[act] || { text: `⚡ ${act || 'Operasyon'}`, cls: 'bg-white/10 text-gray-200 border-white/20' };
+        };
+
+        const trCleanText = (s) => String(s || '')
+          .replace(/checked_in/gi, 'Giriş Yapıldı')
+          .replace(/checked_out/gi, 'Çıkış Yapıldı')
+          .replace(/cancelled/gi, 'İptal Edildi')
+          .replace(/no_show/gi, 'Gelmedi / Askıda');
+
+        const enrichResMeta = (targetRef, details) => {
+          const byCode = targetRef ? sourceList.find((r) => r.reservation_code === targetRef) : null;
+          if (byCode) return byCode;
+          const rmMatch = `${targetRef || ''} ${details || ''}`.match(/Oda\s*(\d{1,2})/i);
+          if (rmMatch) {
+            const rNum = Number(rmMatch[1]);
+            const rmObj = rooms.find((x) => Number(x.room_number) === rNum);
+            return rmObj ? { room_id: rmObj.id, rooms: rmObj } : null;
+          }
+          return null;
         };
 
         const combinedEvents = [
-          ...liveEventFeed.map((e) => ({ id: e.id, title: e.title, body: e.body, at: e.at, isLive: true })),
+          ...liveEventFeed.map((e) => ({
+            id: e.id,
+            badge: { text: trCleanText(e.title), cls: e.tone === 'alert' ? 'bg-amber-400/20 text-amber-200 border-amber-400/45' : 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' },
+            body: trCleanText(e.body),
+            at: e.at,
+            isLive: true,
+            resMeta: enrichResMeta('', `${e.title} ${e.body}`),
+          })),
           ...(staffLogs || []).slice(0, 30).map((l) => ({
             id: `log-${l.id}`,
-            title: actionLabelTr(l.action_type, l.target_ref),
-            body: `${l.details || 'İşlem kaydedildi'} — ${l.staff_name || l.staff_code || 'Sistem'}`,
+            badge: actionLabelTr(l.action_type, l.target_ref, l.details),
+            body: `${trCleanText(l.details) || 'İşlem kaydedildi'} — 👤 ${l.staff_name || l.staff_code || 'Sistem'}`,
             at: l.created_at,
             isLive: false,
+            resMeta: enrichResMeta(l.target_ref, l.details),
           })),
           ...(hkLogs || [])
             .filter((h) => h.status === 'dirty' || h.status === 'inspecting')
@@ -10871,10 +10903,14 @@ export default function YonetimApp() {
               const rmNo = rmObj?.room_number || h.room_id;
               return {
                 id: `hk-${h.id}`,
-                title: `🧹 Oda ${rmNo} • ${h.status === 'dirty' ? 'Temizliğe Atıldı' : 'Yeni Oda İsteği'}`,
-                body: `${h.note || 'Oda hareketi'} — ${h.staff_name || 'Temizlik / Resepsiyon'}`,
+                badge: {
+                  text: h.status === 'dirty' ? `🧹 Oda ${rmNo} Temizliğe Atıldı` : `🛎️ Oda ${rmNo} Yeni İstek`,
+                  cls: 'bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/40',
+                },
+                body: `${h.note || 'Oda hareketi'} — 👤 ${h.staff_name || 'Temizlik / Resepsiyon'}`,
                 at: h.created_at,
                 isLive: false,
+                resMeta: rmObj ? { room_id: rmObj.id, rooms: rmObj } : null,
               };
             }),
         ].sort((a, b) => new Date(b.at || 0).getTime() - new Date(a.at || 0).getTime()).slice(0, 35);
@@ -11088,22 +11124,65 @@ export default function YonetimApp() {
                         Henüz canlı hareket kaydı yok.
                       </div>
                     ) : (
-                      combinedEvents.map((ev) => (
-                        <div
-                          key={ev.id}
-                          className={`rounded-2xl p-3 border flex items-start justify-between gap-3 text-xs ${
-                            ev.isLive ? 'bg-amber-400/10 border-amber-400/35' : 'bg-white/[0.03] border-white/10'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div className="font-bold text-white">{ev.title}</div>
-                            <div className="text-[11px] text-gray-300 mt-0.5">{ev.body}</div>
+                      combinedEvents.map((ev) => {
+                        const rm = ev.resMeta;
+                        const rmNo = rm?.rooms?.room_number || (rm?.room_id ? (rooms.find((x) => x.id === rm.room_id)?.room_number || rm.room_id) : null);
+                        const hasFullRes = Boolean(rm?.reservation_code);
+                        const rG = hasFullRes ? (rm.reservation_guests?.length ? rm.reservation_guests : guests.filter((g) => g.reservation_id === rm.id)) : [];
+                        const gName = hasFullRes ? (rG.map((g) => g.full_name).filter(Boolean).join(' & ') || rm.reservation_code) : '';
+                        const nCount = hasFullRes && rm.check_in && rm.check_out ? Math.max(1, Math.round((new Date(rm.check_out) - new Date(rm.check_in)) / 86400000)) : 0;
+                        const curSym = hasFullRes ? currencySymbol(rm.currency) : '₺';
+                        return (
+                          <div
+                            key={ev.id}
+                            className={`rounded-2xl p-3 border space-y-2 text-xs ${
+                              ev.isLive ? 'bg-amber-400/10 border-amber-400/35' : 'bg-white/[0.04] border-white/10'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                {rmNo && renderRoomThumb(rmNo, 'w-9 h-9')}
+                                <div className="min-w-0 space-y-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {rmNo && <span className="font-bold text-amber-300">Oda {rmNo}</span>}
+                                    <span className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold ${ev.badge.cls}`}>
+                                      {ev.badge.text}
+                                    </span>
+                                  </div>
+                                  {gName && <div className="font-bold text-white truncate">{gName}</div>}
+                                </div>
+                              </div>
+                              <span className="text-[10px] text-gray-400 whitespace-nowrap font-mono shrink-0">
+                                🕒 {ev.at ? new Date(ev.at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : ''}
+                              </span>
+                            </div>
+
+                            {hasFullRes && (
+                              <div className="flex flex-wrap items-center gap-1.5 text-[11px] bg-black/25 rounded-xl px-2.5 py-1.5 border border-white/10">
+                                <span className="text-gray-200 font-mono">{rm.check_in} → {rm.check_out}</span>
+                                <span className="text-gray-400">•</span>
+                                <span className="text-sky-200 font-semibold">{nCount} Gece • {rm.guest_count || 1} Kişi</span>
+                                <span className="text-gray-400">•</span>
+                                <span className="text-amber-300 font-bold">Fiyat: {curSym}{Number(rm.guest_paid_total || 0).toLocaleString('tr-TR')}</span>
+                                <span className="text-emerald-300 font-bold">• Tahsilat: {curSym}{Number(rm.paid_amount || 0).toLocaleString('tr-TR')}</span>
+                              </div>
+                            )}
+
+                            <div className="flex items-center justify-between gap-2 text-[11px] text-gray-300">
+                              <span className="truncate">{ev.body}</span>
+                              {rm?.room_id && (
+                                <button
+                                  type="button"
+                                  onClick={() => { setShowNotifCenter(false); setSelectedRoomModal(rm.room_id); }}
+                                  className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold text-[10px] shrink-0"
+                                >
+                                  🔍 Odayı Aç
+                                </button>
+                              )}
+                            </div>
                           </div>
-                          <span className="text-[10px] text-gray-400 whitespace-nowrap font-mono">
-                            {ev.at ? new Date(ev.at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : ''}
-                          </span>
-                        </div>
-                      ))
+                        );
+                      })
                     )}
                   </div>
                 )}
