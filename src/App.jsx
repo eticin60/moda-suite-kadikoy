@@ -1910,12 +1910,16 @@ export default function App() {
 
   const stayPricing = calculateStayPricing(bookingSuite, checkInDate, nights);
 
-  const handleBookingSubmit = (e) => {
-    e.preventDefault();
+  const saveBookingRecord = () => {
+    const extraParts = [
+      guestCheckInTime && guestCheckInTime !== '12:00' ? `Giriş: ${guestCheckInTime}` : '',
+      guestIdNumber.trim() ? `${guestIdType}: ${guestIdNumber.trim()}` : '',
+      guestNote.trim() ? `Not: ${guestNote.trim()}` : '',
+    ].filter(Boolean);
     const { booking, updatedBookings } = createWebReservation({
       suiteId: bookingSuite.id,
       roomNum: bookingSuite.roomNum,
-      suiteName: bookingSuite.name,
+      suiteName: `${bookingSuite.name}${extraParts.length ? ` (${extraParts.join(' • ')})` : ''}`,
       checkIn: checkInDate,
       nights,
       guests,
@@ -1927,6 +1931,12 @@ export default function App() {
     setSyncedBookings(updatedBookings);
     setConfirmedRoomNum(booking.room);
     setBookingConfirmed(true);
+    return booking;
+  };
+
+  const handleBookingSubmit = (e) => {
+    e.preventDefault();
+    saveBookingRecord();
   };
 
   const whatsappBookingHref = `https://wa.me/${HOTEL_INFO.whatsappNumber}?text=${encodeURIComponent(
@@ -4572,6 +4582,9 @@ export default function App() {
                       href={whatsappBookingHref}
                       target="_blank"
                       rel="noreferrer"
+                      onClick={() => {
+                        if (!bookingConfirmed) saveBookingRecord();
+                      }}
                       className="py-3.5 px-4 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 font-semibold text-sm flex items-center justify-center gap-2 transition-all"
                     >
                       <MessageCircle className="w-4 h-4" />
