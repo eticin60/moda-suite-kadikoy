@@ -140,6 +140,18 @@ export default function YonetimApp() {
     } catch { return []; }
   });
   const [showAckedNewRes, setShowAckedNewRes] = useState(false);
+  const [roomCovers, setRoomCovers] = useState(() => {
+    try {
+      const raw = localStorage.getItem('modasuite_room_covers_v1');
+      return raw ? JSON.parse(raw) : {};
+    } catch { return {}; }
+  });
+  const [roomDrafts, setRoomDrafts] = useState({});
+  const [selectedRoomIdsForBulk, setSelectedRoomIdsForBulk] = useState([]);
+  const [bulkPriceMode, setBulkPriceMode] = useState('percent');
+  const [bulkPriceVal, setBulkPriceVal] = useState('10');
+  const [bulkPriceTarget, setBulkPriceTarget] = useState('both');
+  const [roomMgmtBusy, setRoomMgmtBusy] = useState(false);
   const [histSearch, setHistSearch] = useState('');
   const [histPeriod, setHistPeriod] = useState('all');
   const [histPage, setHistPage] = useState(1);
@@ -2086,18 +2098,22 @@ export default function YonetimApp() {
     expedia: 'Expedia',
     booking: 'Booking',
   }[(ch || 'direct').toLowerCase()] || ch || 'Otel Müşterisi');
-  const getRoomLogo = (num) => ({
-    1: { icon: '🔑', tag: '01', cover: '' },
-    2: { icon: '🛁', tag: '02', cover: '/assets/hotel/2-numara/yatak-odasi.avif' },
-    3: { icon: '🚋', tag: '03', cover: '/assets/hotel/3-numara/oda1.avif' },
-    4: { icon: '🌅', tag: '04', cover: '/assets/hotel/4-numara/oda.jpg' },
-    5: { icon: '🌊', tag: '05', cover: '/assets/hotel/5-numara/yatak-odasi.avif' },
-    6: { icon: '🏡', tag: '06', cover: '/assets/hotel/6-numara/yatak-odasi1.avif' },
-    7: { icon: '🍳', tag: '07', cover: '/assets/hotel/7-numara/yatak-odasi1.avif' },
-    8: { icon: '🏛️', tag: '08', cover: '/assets/hotel/8-numara/yatak-odasi1.avif' },
-    9: { icon: '🏙️', tag: '09', cover: '/assets/hotel/9-numara/yatak-odasi.avif' },
-    10: { icon: '🫧', tag: '10', cover: '/assets/hotel/10-numara/1.yatak-odasi.jpg' },
-  }[Number(num)] || { icon: '🛏️', tag: String(num || '—').padStart(2, '0'), cover: '' });
+  const getRoomLogo = (num) => {
+    const base = {
+      1: { icon: '🔑', tag: '01', cover: '' },
+      2: { icon: '🛁', tag: '02', cover: '/assets/hotel/2-numara/yatak-odasi.avif' },
+      3: { icon: '🚋', tag: '03', cover: '/assets/hotel/3-numara/oda1.avif' },
+      4: { icon: '🌅', tag: '04', cover: '/assets/hotel/4-numara/oda.jpg' },
+      5: { icon: '🌊', tag: '05', cover: '/assets/hotel/5-numara/yatak-odasi.avif' },
+      6: { icon: '🏡', tag: '06', cover: '/assets/hotel/6-numara/yatak-odasi1.avif' },
+      7: { icon: '🍳', tag: '07', cover: '/assets/hotel/7-numara/yatak-odasi1.avif' },
+      8: { icon: '🏛️', tag: '08', cover: '/assets/hotel/8-numara/yatak-odasi1.avif' },
+      9: { icon: '🏙️', tag: '09', cover: '/assets/hotel/9-numara/yatak-odasi.avif' },
+      10: { icon: '🫧', tag: '10', cover: '/assets/hotel/10-numara/1.yatak-odasi.jpg' },
+    }[Number(num)] || { icon: '🛏️', tag: String(num || '—').padStart(2, '0'), cover: '' };
+    const custom = roomCovers?.[Number(num)];
+    return custom ? { ...base, cover: custom } : base;
+  };
 
   const renderRoomThumb = (num, sizeClass = 'w-11 h-11') => {
     const rLogo = getRoomLogo(num);
@@ -2325,6 +2341,7 @@ export default function YonetimApp() {
             { id: 'coworking', label: '💼 Coworking', roles: ['patron'] },
             { id: 'cameras', label: '📹 Kameralar', roles: ['patron', 'technical'] },
             { id: 'staff', label: '👥 Personel & Log', roles: ['patron'] },
+            { id: 'rooms_mgmt', label: '🛏️ Odalar & Fiyatlar', roles: ['patron'] },
             { id: 'kasa', label: '💰 Kasa & Ciro', roles: ['patron'] },
           ]
             .filter((t) => isPatron || t.roles.includes(effectiveRole))
@@ -7542,6 +7559,346 @@ export default function YonetimApp() {
             </div>
           </div>
         )}
+        {/* TAB: ODALAR, FİYATLAR & KAPAK FOTOĞRAFLARI YÖNETİMİ */}
+        {activeTab === 'rooms_mgmt' && isPatron && (() => {
+          const getDraft = (rm) => roomDrafts[rm.id] || {
+            room_number: rm.room_number || '',
+            name: rm.name || '',
+            capacity: Number(rm.capacity || 2),
+            area_m2: Number(rm.area_m2 || 25),
+            weekday_price: Number(rm.weekday_price || 0),
+            weekend_price: Number(rm.weekend_price || 0),
+            is_public: rm.is_public !== false,
+            active: rm.active !== false,
+          };
+          const setDraftField = (rm, field, val) => {
+            const cur = getDraft(rm);
+            setRoomDrafts((prev) => ({ ...prev, [rm.id]: { ...cur, [field]: val } }));
+          };
+          const saveSingleRoom = async (rm) => {
+            const d = getDraft(rm);
+            setRoomMgmtBusy(true);
+            try {
+              const { error } = await supabase.from('rooms').update({
+                room_number: String(d.room_number).trim(),
+                name: String(d.name).trim(),
+                capacity: Number(d.capacity || 2),
+                area_m2: Number(d.area_m2 || 25),
+                weekday_price: Number(d.weekday_price || 0),
+                weekend_price: Number(d.weekend_price || 0),
+                is_public: Boolean(d.is_public),
+                active: Boolean(d.active),
+              }).eq('id', rm.id);
+              if (error) throw error;
+              await recordStaffAction('ODA_GUNCELLE', `Oda ${d.room_number}`, `${d.name} • H.İçi ₺${d.weekday_price} / H.Sonu ₺${d.weekend_price}`);
+              setStatusMsg(`✅ Oda ${d.room_number} bilgileri ve fiyatları kaydedildi.`);
+              await loadAll();
+            } catch (err) {
+              setStatusMsg(`❌ Oda güncellenemedi: ${err.message}`);
+            } finally {
+              setRoomMgmtBusy(false);
+            }
+          };
+          const applyBulkPrices = async () => {
+            const targets = selectedRoomIdsForBulk.length ? rooms.filter((r) => selectedRoomIdsForBulk.includes(r.id)) : [];
+            if (!targets.length) {
+              setStatusMsg('⚠️ Önce toplu güncelleme yapılacak odaları seçin (veya "Tümünü Seç" butonuna basın).');
+              return;
+            }
+            const val = Number(bulkPriceVal || 0);
+            if (Number.isNaN(val)) return;
+            setRoomMgmtBusy(true);
+            try {
+              for (const rm of targets) {
+                const d = getDraft(rm);
+                const calcNew = (oldP) => {
+                  const base = Number(oldP || 0);
+                  if (bulkPriceMode === 'percent') return Math.max(0, Math.round(base * (1 + val / 100)));
+                  if (bulkPriceMode === 'fixed_delta') return Math.max(0, Math.round(base + val));
+                  return Math.max(0, Math.round(val));
+                };
+                const nextWkday = (bulkPriceTarget === 'both' || bulkPriceTarget === 'weekday') ? calcNew(d.weekday_price) : Number(d.weekday_price || 0);
+                const nextWkend = (bulkPriceTarget === 'both' || bulkPriceTarget === 'weekend') ? calcNew(d.weekend_price) : Number(d.weekend_price || 0);
+                const { error } = await supabase.from('rooms').update({ weekday_price: nextWkday, weekend_price: nextWkend }).eq('id', rm.id);
+                if (error) throw error;
+                setRoomDrafts((prev) => ({ ...prev, [rm.id]: { ...d, weekday_price: nextWkday, weekend_price: nextWkend } }));
+              }
+              await recordStaffAction('TOPLU_FIYAT_GUNCELLE', `${targets.length} ODA`, `Mod: ${bulkPriceMode} (${val}) • Hedef: ${bulkPriceTarget}`);
+              setStatusMsg(`⚡ ${targets.length} odanın fiyatları toplu olarak güncellendi!`);
+              await loadAll();
+            } catch (err) {
+              setStatusMsg(`❌ Toplu fiyat hatası: ${err.message}`);
+            } finally {
+              setRoomMgmtBusy(false);
+            }
+          };
+          const handleCoverUpload = (rmNo, file) => {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+              const img = new Image();
+              img.onload = () => {
+                const maxW = 720;
+                const scale = img.width > maxW ? maxW / img.width : 1;
+                const c = document.createElement('canvas');
+                c.width = Math.round(img.width * scale);
+                c.height = Math.round(img.height * scale);
+                c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                const dataUrl = c.toDataURL('image/jpeg', 0.82);
+                const next = { ...roomCovers, [Number(rmNo)]: dataUrl };
+                setRoomCovers(next);
+                try { localStorage.setItem('modasuite_room_covers_v1', JSON.stringify(next)); } catch {}
+                setStatusMsg(`📷 Oda ${rmNo} kapak fotoğrafı güncellendi.`);
+              };
+              img.src = reader.result;
+            };
+            reader.readAsDataURL(file);
+          };
+          const resetCover = (rmNo) => {
+            const next = { ...roomCovers };
+            delete next[Number(rmNo)];
+            setRoomCovers(next);
+            try { localStorage.setItem('modasuite_room_covers_v1', JSON.stringify(next)); } catch {}
+            setStatusMsg(`🖼️ Oda ${rmNo} varsayılan kapak fotoğrafına döndürüldü.`);
+          };
+
+          return (
+            <div className="space-y-5">
+              {/* Üst Başlık & Toplu Fiyat Güncelleme Barı */}
+              <div className="rounded-3xl bg-gradient-to-br from-[#182a50]/95 to-[#101c36]/95 border border-amber-400/35 p-4 sm:p-5 space-y-4 shadow-xl">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-serif text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+                      <span>🛏️ Odalar, Fiyatlar &amp; Kapak Fotoğrafları</span>
+                      <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 text-[10px] font-bold">
+                        {rooms.length} Oda
+                      </span>
+                    </h2>
+                    <p className="text-xs text-gray-300">
+                      Odaları seçip toplu fiyat artışı/indirimi yapın veya her odanın adını, numarasını, kapasitesini, fiyatını ve kapak fotoğrafını tek ekrandan yönetin.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRoomIdsForBulk(rooms.map((r) => r.id))}
+                      className="min-h-[36px] px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold"
+                    >
+                      ☑ Tümünü Seç ({rooms.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRoomIdsForBulk([])}
+                      className="min-h-[36px] px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 text-xs font-semibold"
+                    >
+                      ☐ Seçimi Temizle
+                    </button>
+                  </div>
+                </div>
+
+                {/* Toplu / Seçili Fiyat Güncelleme Kontrolleri */}
+                <div className="rounded-2xl bg-black/30 border border-white/10 p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end text-xs">
+                  <div>
+                    <label className="block text-[11px] text-gray-400 mb-1">İşlem Türü</label>
+                    <select
+                      value={bulkPriceMode}
+                      onChange={(e) => setBulkPriceMode(e.target.value)}
+                      className="w-full min-h-[38px] rounded-xl bg-[#0e1933] border border-white/15 px-3 py-2 text-white"
+                    >
+                      <option value="percent">% Yüzde Artır / Azalt</option>
+                      <option value="fixed_delta">₺ Tutar Ekle / Çıkar</option>
+                      <option value="exact">₺ Sabit Fiyat Belirle</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-gray-400 mb-1">
+                      {bulkPriceMode === 'percent' ? 'Oran (örn. 20 veya -10)' : 'Tutar (₺)'}
+                    </label>
+                    <input
+                      type="number"
+                      value={bulkPriceVal}
+                      onChange={(e) => setBulkPriceVal(e.target.value)}
+                      className="w-full min-h-[38px] rounded-xl bg-[#0e1933] border border-white/15 px-3 py-2 text-white font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-gray-400 mb-1">Hangi Fiyat?</label>
+                    <select
+                      value={bulkPriceTarget}
+                      onChange={(e) => setBulkPriceTarget(e.target.value)}
+                      className="w-full min-h-[38px] rounded-xl bg-[#0e1933] border border-white/15 px-3 py-2 text-white"
+                    >
+                      <option value="both">Hafta İçi + Hafta Sonu</option>
+                      <option value="weekday">Sadece Hafta İçi</option>
+                      <option value="weekend">Sadece Hafta Sonu</option>
+                    </select>
+                  </div>
+                  <div className="lg:col-span-2">
+                    <button
+                      type="button"
+                      disabled={roomMgmtBusy}
+                      onClick={applyBulkPrices}
+                      className="w-full min-h-[38px] px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 hover:brightness-110 text-slate-950 font-extrabold text-xs shadow-lg disabled:opacity-50 active:scale-98"
+                    >
+                      {roomMgmtBusy ? '⏳ Güncelleniyor...' : `⚡ Seçili ${selectedRoomIdsForBulk.length} Odaya Uygula & Kaydet`}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Oda Kartları Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {rooms.map((rm) => {
+                  const d = getDraft(rm);
+                  const isSel = selectedRoomIdsForBulk.includes(rm.id);
+                  const logo = getRoomLogo(rm.room_number);
+                  const nyePreview = Math.round(Number(d.weekday_price || 0) * 1.2);
+                  return (
+                    <div
+                      key={`rm-mgmt-${rm.id}`}
+                      className={`rounded-3xl border p-4 space-y-3 text-xs transition shadow-lg ${
+                        isSel
+                          ? 'bg-[#1a2f5c]/95 border-amber-400/70 ring-1 ring-amber-400/40'
+                          : 'bg-[#142344]/90 border-white/10'
+                      }`}
+                    >
+                      {/* Kart Üstü: Seçim + Kapak Fotoğrafı */}
+                      <div className="flex items-start gap-3">
+                        <label className="flex items-center gap-2 cursor-pointer pt-1 shrink-0">
+                          <input
+                            type="checkbox"
+                            checked={isSel}
+                            onChange={(e) => {
+                              setSelectedRoomIdsForBulk((prev) =>
+                                e.target.checked ? [...prev, rm.id] : prev.filter((id) => id !== rm.id)
+                              );
+                            }}
+                            className="w-4 h-4 accent-amber-400 rounded"
+                          />
+                        </label>
+                        <div className="w-20 h-20 rounded-2xl overflow-hidden border border-amber-400/40 bg-black/30 shrink-0 relative flex items-center justify-center">
+                          {logo.cover ? (
+                            <img src={logo.cover} alt={d.name} className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="text-2xl">{logo.icon}</span>
+                          )}
+                          <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-mono font-bold text-amber-300">
+                            #{d.room_number}
+                          </span>
+                        </div>
+                        <div className="flex-1 min-w-0 space-y-1.5">
+                          <div className="font-bold text-white text-sm truncate">{d.name || `Oda ${d.room_number}`}</div>
+                          <div className="flex flex-wrap gap-1.5">
+                            <label className="px-2.5 py-1 rounded-lg bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/40 text-indigo-200 font-bold text-[10px] cursor-pointer">
+                              📷 Fotoğraf Seç
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(e) => handleCoverUpload(rm.room_number, e.target.files?.[0])}
+                              />
+                            </label>
+                            {roomCovers?.[Number(rm.room_number)] && (
+                              <button
+                                type="button"
+                                onClick={() => resetCover(rm.room_number)}
+                                className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-gray-300 text-[10px]"
+                              >
+                                ↺ Varsayılan
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Düzenlenebilir Alanlar */}
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-[10px] text-gray-400 mb-0.5">Oda No</label>
+                          <input
+                            type="text"
+                            value={d.room_number}
+                            onChange={(e) => setDraftField(rm, 'room_number', e.target.value)}
+                            className="w-full rounded-xl bg-black/30 border border-white/15 px-2.5 py-1.5 text-white font-bold"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-gray-400 mb-0.5">Kapasite (Kişi) / m²</label>
+                          <div className="flex gap-1.5">
+                            <input
+                              type="number"
+                              value={d.capacity}
+                              onChange={(e) => setDraftField(rm, 'capacity', e.target.value)}
+                              className="w-1/2 rounded-xl bg-black/30 border border-white/15 px-2 py-1.5 text-white"
+                              title="Kapasite"
+                            />
+                            <input
+                              type="number"
+                              value={d.area_m2}
+                              onChange={(e) => setDraftField(rm, 'area_m2', e.target.value)}
+                              className="w-1/2 rounded-xl bg-black/30 border border-white/15 px-2 py-1.5 text-white"
+                              title="Alan m²"
+                            />
+                          </div>
+                        </div>
+                        <div className="col-span-2">
+                          <label className="block text-[10px] text-gray-400 mb-0.5">Oda Adı</label>
+                          <input
+                            type="text"
+                            value={d.name}
+                            onChange={(e) => setDraftField(rm, 'name', e.target.value)}
+                            className="w-full rounded-xl bg-black/30 border border-white/15 px-2.5 py-1.5 text-white font-semibold"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-gray-400 mb-0.5">Hafta İçi (₺)</label>
+                          <input
+                            type="number"
+                            value={d.weekday_price}
+                            onChange={(e) => setDraftField(rm, 'weekday_price', e.target.value)}
+                            className="w-full rounded-xl bg-black/30 border border-emerald-400/35 px-2.5 py-1.5 text-emerald-300 font-bold"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-gray-400 mb-0.5">Hafta Sonu (₺)</label>
+                          <input
+                            type="number"
+                            value={d.weekend_price}
+                            onChange={(e) => setDraftField(rm, 'weekend_price', e.target.value)}
+                            className="w-full rounded-xl bg-black/30 border border-amber-400/35 px-2.5 py-1.5 text-amber-300 font-bold"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/10 text-[11px]">
+                        <span className="text-rose-200 font-semibold">🎄 Yılbaşı (31 Ara): ₺{nyePreview.toLocaleString('tr-TR')}</span>
+                        <div className="flex items-center gap-3">
+                          <label className="flex items-center gap-1 text-gray-300 cursor-pointer">
+                            <input type="checkbox" checked={d.is_public} onChange={(e) => setDraftField(rm, 'is_public', e.target.checked)} className="accent-emerald-400" />
+                            <span>Sitede Göster</span>
+                          </label>
+                          <label className="flex items-center gap-1 text-gray-300 cursor-pointer">
+                            <input type="checkbox" checked={d.active} onChange={(e) => setDraftField(rm, 'active', e.target.checked)} className="accent-amber-400" />
+                            <span>Aktif</span>
+                          </label>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={roomMgmtBusy}
+                        onClick={() => saveSingleRoom(rm)}
+                        className="w-full min-h-[38px] py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs shadow active:scale-98 disabled:opacity-50"
+                      >
+                        💾 Oda {d.room_number} Değişikliklerini Kaydet
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
       </main>
 
       {/* DETAYLI ODA İÇERİK MODALI */}
