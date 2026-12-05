@@ -1247,6 +1247,40 @@ export default function YonetimApp() {
         const gList = Array.isArray(p.guests) && p.guests.length > 0 ? p.guests : [{ full_name: 'Misafir', id_type: 'TC_KIMLIK', nationality: 'TR', gender: 'belirtilmedi' }];
         const noteFull = `${p.is_short_stay ? '⏱️ Kısa / Saatlik • ' : ''}${p.note || p.summary_tr || 'ModaAI Kaydı'}`;
 
+        // Eğer o odada bugün için zaten 'confirmed' veya 'no_show' bekleyen rezervasyon varsa üzerine check-in + kimlik güncelle!
+        const existingPending = reservations.find((r) => Number(r.room_id) === Number(targetRm.id) && (r.status === 'confirmed' || r.status === 'no_show') && r.check_in <= ci && r.check_out >= ci);
+        if (existingPending && (p.status || 'checked_in') === 'checked_in') {
+          await quickFixReservation(existingPending, { status: 'checked_in', check_out_time: p.check_out_time || existingPending.check_out_time }, `ModaAI: ${existingPending.reservation_code} girişe alındı`);
+          const curGuests = existingPending.reservation_guests?.length ? existingPending.reservation_guests : guests.filter((g) => g.reservation_id === existingPending.id);
+          for (let idx = 0; idx < gList.length; idx++) {
+            const g = gList[idx];
+            const gPayload = {
+              first_name: (g.full_name || 'Misafir').split(' ')[0],
+              last_name: (g.full_name || '').split(' ').slice(1).join(' ') || null,
+              full_name: g.full_name || 'Misafir',
+              id_type: g.id_type || 'TC_KIMLIK',
+              id_number: g.id_number || null,
+              birth_date: g.birth_date || null,
+              nationality: g.nationality || 'TR',
+              gender: g.gender || 'belirtilmedi',
+              phone: g.phone || null,
+            };
+            if (curGuests[idx]) {
+              const uG = await portalExec('update_guest', { guest_id: curGuests[idx].id, ...gPayload });
+              if (!uG) await supabase.from('reservation_guests').update(gPayload).eq('id', curGuests[idx].id);
+            } else {
+              const aG = await portalExec('add_guest', { reservation_id: existingPending.id, is_primary_guest: idx === 0, ...gPayload });
+              if (!aG) await supabase.from('reservation_guests').insert({ reservation_id: existingPending.id, is_primary_guest: idx === 0, ...gPayload });
+            }
+          }
+          setStatusMsg(`✨ ModaAI: Oda ${targetRm.room_number} bekleyen kaydı (${existingPending.reservation_code}) girişe alındı & kimlikler işlendi!`);
+          setShowModaAi(false);
+          setModaAiText('');
+          setModaAiPreview(null);
+          await loadAll();
+          return;
+        }
+
         let createdId = null;
         const pRes = await portalExec('create_reservation', {
           reservation_code: code,
@@ -7421,7 +7455,32 @@ export default function YonetimApp() {
                             <>
                               <button type="button" onClick={() => updateReservationStatus(activeRes, 'checked_out')} className="px-3 py-1.5 rounded-lg bg-orange-400 text-black font-bold">🚪 Check-out (Temizliğe Al)</button>
                               <button type="button" onClick={() => vacateRoomToAvailable(rm, activeRes)} className="px-3 py-1.5 rounded-lg bg-emerald-400 text-slate-950 font-extrabold">🟢 Odayı Müsaite Al (Boş)</button>
+                              <button
+                                type="button"
+                                onClick={() => quickFixReservation(activeRes, { status: 'no_show' }, `Oda ${rm?.room_number} askıya alındı (Gelmedi)`)}
+                                className="px-3 py-1.5 rounded-lg bg-purple-500/25 hover:bg-purple-500/40 border border-purple-400/40 text-purple-200 font-bold"
+                              >
+                                👻 Askıya Al
+                              </button>
                             </>
+                          )}
+                          {activeRes.status !== 'cancelled' && (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmAction({
+                                title: `❌ Rezervasyonu İptal Et (${activeRes.reservation_code})`,
+                                message: `Oda ${rm?.room_number} (${activeRes.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(', ') || activeRes.reservation_code}) kaydını kalıcı olarak İPTAL etmek istiyor musunuz?`,
+                                confirmLabel: 'Evet, Rezervasyonu İptal Et',
+                                tone: 'rose',
+                                onConfirm: async () => {
+                                  await quickFixReservation(activeRes, { status: 'cancelled' }, `Oda ${rm?.room_number} rezervasyonu iptal edildi`);
+                                  setSelectedRoomModal(null);
+                                },
+                              })}
+                              className="px-3 py-1.5 rounded-lg bg-rose-600/30 hover:bg-rose-600/50 border border-rose-400/50 text-rose-200 font-extrabold"
+                            >
+                              ❌ Rezervasyon İptal
+                            </button>
                           )}
                           <button
                             type="button"
@@ -8821,30 +8880,65 @@ export default function YonetimApp() {
                 </div>
               )}
 
-              {/* B3: Oda Geçmişi (Son 30 Konaklama) */}
+              {/* B3: Oda Tüm Hareket & Rezervasyon Geçmişi (Giriş • Çıkış • Askıda • İptal) */}
               {(() => {
-                const roomHistory = reservations
-                  .filter((r) => r.room_id === selectedRoomModal && (r.status === 'checked_out' || r.check_out <= todayStr) && r.id !== activeRes?.id)
-                  .slice(0, 30);
+                const roomPool = historyReservations.length > 0 ? historyReservations : reservations;
+                const roomHistory = roomPool
+                  .filter((r) => Number(r.room_id) === Number(selectedRoomModal) && r.status !== 'blocked')
+                  .sort((a, b) => String(b.check_in || '').localeCompare(String(a.check_in || '')) || String(b.created_at || '').localeCompare(String(a.created_at || '')))
+                  .slice(0, 40);
                 if (roomHistory.length === 0) return null;
                 return (
                   <div className="pt-3 border-t border-white/10 space-y-2">
-                    <div className="font-bold text-gray-300 text-xs flex items-center justify-between">
-                      <span>📜 Oda {rm?.room_number} Konaklama Geçmişi (Son {roomHistory.length} Kayıt)</span>
+                    <div className="font-bold text-gray-200 text-xs flex items-center justify-between">
+                      <span>📜 Oda {rm?.room_number} Tüm Hareket &amp; Rezervasyon Geçmişi ({roomHistory.length} Kayıt)</span>
+                      <span className="text-[10px] text-gray-400">Giriş • Çıkış • Askıda • İptal</span>
                     </div>
-                    <div className="max-h-44 overflow-y-auto rounded-xl border border-white/10 bg-white/[0.05] divide-y divide-white/5 text-[11px]">
-                      {roomHistory.map((hr) => (
-                        <div key={`hr-${hr.id}`} className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <span className="font-bold text-white">{hr.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || hr.raw_excel_text || hr.reservation_code}</span>
-                            <span className="text-gray-400 ml-2">{hr.check_in} → {hr.check_out}</span>
+                    <div className="max-h-60 overflow-y-auto rounded-xl border border-white/10 bg-white/[0.05] divide-y divide-white/10 text-[11px]">
+                      {roomHistory.map((hr) => {
+                        const hrGuests = hr.reservation_guests?.length ? hr.reservation_guests : guests.filter((g) => g.reservation_id === hr.id);
+                        const hrName = hrGuests.map((g) => g.full_name).filter(Boolean).join(' & ') || hr.raw_excel_text || hr.reservation_code;
+                        const stBadge = hr.status === 'checked_in'
+                          ? { t: '🏨 Odada', c: 'bg-rose-500/25 text-rose-200' }
+                          : hr.status === 'confirmed'
+                          ? { t: '📅 Rezerve', c: 'bg-sky-500/25 text-sky-200' }
+                          : hr.status === 'no_show'
+                          ? { t: '👻 Askıda', c: 'bg-purple-500/25 text-purple-200' }
+                          : hr.status === 'cancelled'
+                          ? { t: '❌ İptal', c: 'bg-gray-500/30 text-gray-300 line-through' }
+                          : { t: '✅ Çıkış Yaptı', c: 'bg-emerald-500/20 text-emerald-200' };
+                        return (
+                          <div key={`hr-${hr.id}`} className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className={`px-1.5 py-0.5 rounded font-bold text-[10px] ${stBadge.c}`}>{stBadge.t}</span>
+                                <span className="font-bold text-white truncate">{hrName}</span>
+                                {isShortStayRes(hr) && (
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-200 text-[9px] font-bold">
+                                    ⏱️ {hr.check_in_time || '12:00'}→{hr.check_out_time || '11:00'}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[10px] text-gray-400">
+                                {fmtDateTR(hr.check_in)} → {fmtDateTR(hr.check_out)} • {getChannelLabel(hr.channel)} • {hr.reservation_code}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="text-emerald-300 font-bold">{currencySymbol(hr.currency)}{Number(hr.guest_paid_total || 0).toLocaleString('tr-TR')}</span>
+                              {(hr.status === 'no_show' || hr.status === 'checked_out' || hr.status === 'cancelled') && hr.check_out >= todayStr && (
+                                <button
+                                  type="button"
+                                  onClick={() => quickFixReservation(hr, { status: 'checked_in' }, `${hrName} Oda ${rm?.room_number}'a geri alındı`)}
+                                  className="px-2 py-0.5 rounded bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-200 font-bold text-[10px]"
+                                  title="Odaya geri al (Check-in)"
+                                >
+                                  ↩️ Geri Al
+                                </button>
+                              )}
+                            </div>
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className="px-1.5 py-0.5 rounded bg-white/10 text-amber-200">{getChannelLabel(hr.channel)}</span>
-                            <span className="text-emerald-300 font-bold">{currencySymbol(hr.currency)}{Number(hr.guest_paid_total || 0).toLocaleString('tr-TR')}</span>
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 );
