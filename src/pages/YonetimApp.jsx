@@ -1238,7 +1238,7 @@ export default function YonetimApp() {
           original_check_out: resRow.payment_breakdown?.original_check_out || resRow.check_out,
           actual_check_out_date: todayLocal,
         };
-        if (todayLocal > resRow.check_in) {
+        if (todayLocal >= resRow.check_in) {
           patch.check_out = todayLocal;
         }
       }
@@ -1663,7 +1663,7 @@ export default function YonetimApp() {
       const patch = {
         status: 'checked_out',
         check_out_time: outTimeStr,
-        ...(r.check_out > todayLocal && todayLocal > r.check_in ? { check_out: todayLocal } : {}),
+        ...(r.check_out > todayLocal && todayLocal >= r.check_in ? { check_out: todayLocal } : {}),
       };
       const pRes = await portalExec('res_status', {
         reservation_id: r.id,
