@@ -1268,6 +1268,32 @@ export default function YonetimApp() {
     }
   };
 
+  const upsertGuestsForRes = async (resObj, gList) => {
+    const curGuests = resObj.reservation_guests?.length ? resObj.reservation_guests : guests.filter((g) => g.reservation_id === resObj.id);
+    for (let idx = 0; idx < gList.length; idx++) {
+      const g = gList[idx];
+      const prev = curGuests[idx];
+      const gPayload = {
+        first_name: (g.full_name || prev?.full_name || 'Misafir').split(' ')[0],
+        last_name: (g.full_name || prev?.full_name || '').split(' ').slice(1).join(' ') || null,
+        full_name: g.full_name || prev?.full_name || 'Misafir',
+        id_type: g.id_type || prev?.id_type || 'TC_KIMLIK',
+        id_number: g.id_number || prev?.id_number || null,
+        birth_date: g.birth_date || prev?.birth_date || null,
+        nationality: g.nationality || prev?.nationality || 'TR',
+        gender: (g.gender && g.gender !== 'belirtilmedi') ? g.gender : (prev?.gender || 'belirtilmedi'),
+        phone: g.phone || prev?.phone || null,
+      };
+      if (prev) {
+        const uG = await portalExec('update_guest', { guest_id: prev.id, ...gPayload });
+        if (!uG) await supabase.from('reservation_guests').update(gPayload).eq('id', prev.id);
+      } else {
+        const aG = await portalExec('add_guest', { reservation_id: resObj.id, is_primary_guest: idx === 0, ...gPayload });
+        if (!aG) await supabase.from('reservation_guests').insert({ reservation_id: resObj.id, is_primary_guest: idx === 0, ...gPayload });
+      }
+    }
+  };
+
   const executeModaAiAction = async () => {
     if (!modaAiPreview) return;
     setModaAiExecBusy(true);
@@ -1297,7 +1323,10 @@ export default function YonetimApp() {
       } else if (p.action === 'checkin') {
         const targetR = reservations.find((r) => Number(r.room_id) === Number(rmObj.id) && (r.status === 'confirmed' || r.status === 'no_show') && r.check_in <= todayStr && r.check_out >= todayStr);
         if (!targetR) throw new Error(`Oda ${rmObj.room_number} için bekleyen rezervasyon bulunamadı.`);
-        await quickFixReservation(targetR, { status: 'checked_in' }, `ModaAI: Oda ${rmObj.room_number} giriş (Check-in) yapıldı`);
+        await quickFixReservation(targetR, { status: 'checked_in' }, `ModaAI: Oda ${rmObj.room_number} giriş yapıldı`);
+        if (Array.isArray(p.guests) && p.guests.length > 0) {
+          await upsertGuestsForRes(targetR, p.guests);
+        }
       } else if (p.action === 'hk_request') {
         await updateHkStatus(rmObj.id, 'inspecting', `🤖 ModaAI İstek: ${p.note || modaAiText.trim()}`);
       } else if (p.action === 'block_room') {
@@ -1333,28 +1362,7 @@ export default function YonetimApp() {
         const existingPending = reservations.find((r) => Number(r.room_id) === Number(targetRm.id) && (r.status === 'confirmed' || r.status === 'no_show') && r.check_in <= ci && r.check_out >= ci);
         if (existingPending && (p.status || 'checked_in') === 'checked_in') {
           await quickFixReservation(existingPending, { status: 'checked_in', check_out_time: p.check_out_time || existingPending.check_out_time }, `ModaAI: ${existingPending.reservation_code} girişe alındı`);
-          const curGuests = existingPending.reservation_guests?.length ? existingPending.reservation_guests : guests.filter((g) => g.reservation_id === existingPending.id);
-          for (let idx = 0; idx < gList.length; idx++) {
-            const g = gList[idx];
-            const gPayload = {
-              first_name: (g.full_name || 'Misafir').split(' ')[0],
-              last_name: (g.full_name || '').split(' ').slice(1).join(' ') || null,
-              full_name: g.full_name || 'Misafir',
-              id_type: g.id_type || 'TC_KIMLIK',
-              id_number: g.id_number || null,
-              birth_date: g.birth_date || null,
-              nationality: g.nationality || 'TR',
-              gender: g.gender || 'belirtilmedi',
-              phone: g.phone || null,
-            };
-            if (curGuests[idx]) {
-              const uG = await portalExec('update_guest', { guest_id: curGuests[idx].id, ...gPayload });
-              if (!uG) await supabase.from('reservation_guests').update(gPayload).eq('id', curGuests[idx].id);
-            } else {
-              const aG = await portalExec('add_guest', { reservation_id: existingPending.id, is_primary_guest: idx === 0, ...gPayload });
-              if (!aG) await supabase.from('reservation_guests').insert({ reservation_id: existingPending.id, is_primary_guest: idx === 0, ...gPayload });
-            }
-          }
+          await upsertGuestsForRes(existingPending, gList);
           setStatusMsg(`✨ ModaAI: Oda ${targetRm.room_number} bekleyen kaydı (${existingPending.reservation_code}) girişe alındı & kimlikler işlendi!`);
           setShowModaAi(false);
           setModaAiText('');
