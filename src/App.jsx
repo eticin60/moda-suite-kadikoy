@@ -1724,6 +1724,20 @@ export default function App() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   });
+  const [guestNotifPerm, setGuestNotifPerm] = useState(() => (typeof Notification !== 'undefined' ? Notification.permission : 'denied'));
+  const requestGuestNotif = async () => {
+    if (typeof Notification === 'undefined') return;
+    try {
+      const p = await Notification.requestPermission();
+      setGuestNotifPerm(p);
+      if (p === 'granted') {
+        new Notification('🎄 Kadıköy Moda Suite', {
+          body: 'Bildirimleriniz açıldı! Yılbaşı ve hafta sonu özel süit fırsatlarından anında haberdar olacaksınız.',
+          icon: '/app-icon-192.png',
+        });
+      }
+    } catch {}
+  };
   const [includeArkaBahce, setIncludeArkaBahce] = useState(true);
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
@@ -2250,6 +2264,25 @@ export default function App() {
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
               <span>{t.hero.badge}</span>
             </motion.div>
+
+            <div className="mb-3 flex justify-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setCheckInDate('2026-12-31');
+                  setNights(1);
+                  const firstFree = SUITES_DATA.find((s) => isRoomAvailable(s.roomNum, '2026-12-31', 1, syncedBookings).isAvailable);
+                  setBookingSuite(firstFree || SUITES_DATA[0]);
+                  setBookingConfirmed(false);
+                  setBookingModalOpen(true);
+                }}
+                className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gradient-to-r from-rose-600/35 via-amber-500/25 to-emerald-600/35 hover:brightness-115 border border-amber-300/55 text-amber-100 text-xs font-bold shadow-lg transition active:scale-95"
+              >
+                <span>🎄</span>
+                <span>🎅 Yılbaşı Gecesi Özel • 31 Aralık Süitlerini Gör</span>
+                <ArrowUpRight className="w-3.5 h-3.5 text-amber-300" />
+              </button>
+            </div>
 
             <motion.h1
               initial={{ opacity: 0, y: 36 }}
@@ -3692,8 +3725,19 @@ export default function App() {
       </footer>
       </motion.main>
 
-      {/* --- YÜZEN ARAMA & WHATSAPP WEB BALONCUKLARI --- */}
+      {/* --- YÜZEN ARAMA, BİLDİRİM & WHATSAPP WEB BALONCUKLARI --- */}
       <div className="fixed bottom-4 sm:bottom-6 right-4 sm:right-6 z-40 flex flex-col items-end gap-2.5">
+        {guestNotifPerm === 'default' && typeof Notification !== 'undefined' && (
+          <button
+            type="button"
+            onClick={requestGuestNotif}
+            aria-label="Fırsat Bildirimlerini Aç"
+            className="group flex items-center gap-2 px-3.5 py-2 rounded-full bg-indigo-500/90 hover:bg-indigo-400 text-white font-bold text-xs shadow-[0_10px_28px_rgba(99,102,241,0.45)] backdrop-blur-xl border border-indigo-200/40 transition-all hover:scale-105 active:scale-95"
+          >
+            <span className="animate-bounce">🔔</span>
+            <span className="hidden sm:inline">Fırsat Bildirimlerini Aç</span>
+          </button>
+        )}
         <a
           href={HOTEL_INFO.phoneHref}
           aria-label="Hemen Ara +90 544 715 82 00"

@@ -152,6 +152,9 @@ export default function YonetimApp() {
   const [bulkPriceVal, setBulkPriceVal] = useState('10');
   const [bulkPriceTarget, setBulkPriceTarget] = useState('both');
   const [roomMgmtBusy, setRoomMgmtBusy] = useState(false);
+  const [kasaRoomFilter, setKasaRoomFilter] = useState('all'); // 'all' | 'short' | 'long' | 'unpaid' | 'walkin'
+  const [kasaRoomPeriod, setKasaRoomPeriod] = useState('today'); // 'today' | 'month' | 'all'
+  const [quickRoomPay, setQuickRoomPay] = useState({ room_id: 2, type: 'Depozito / Peşinat', collector: 'hotel_cash', currency: 'TRY', amount: '', guest_note: '' });
   const [histSearch, setHistSearch] = useState('');
   const [histPeriod, setHistPeriod] = useState('all');
   const [histPage, setHistPage] = useState(1);
@@ -2489,7 +2492,7 @@ export default function YonetimApp() {
         </nav>
       </header>
 
-      <main className="relative z-10 w-full px-3 sm:px-6 pt-6 space-y-6">
+      <main className="relative z-10 w-full max-w-full px-2.5 sm:px-6 pt-4 sm:pt-6 space-y-5 overflow-x-hidden">
         {notifPerm === 'default' && typeof Notification !== 'undefined' && (
           <div className="rounded-2xl bg-gradient-to-r from-indigo-600/30 via-purple-600/25 to-emerald-600/25 border border-indigo-400/45 p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5 shadow-lg">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -6403,6 +6406,235 @@ export default function YonetimApp() {
                           </div>
                         );
                       })()}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* 🏨 ODA BAZLI PARASAL HESAP, DEPOZİTO, KISA/UZUN & REZERVASYONSUZ (WALK-IN) TAKİBİ */}
+              {(() => {
+                const srcRes = (historyReservations.length ? historyReservations : reservations).filter(
+                  (r) => r && r.status !== 'cancelled' && r.status !== 'blocked'
+                );
+                const monthPrefix = todayStr.slice(0, 7);
+                const periodFiltered = srcRes.filter((r) => {
+                  if (kasaRoomPeriod === 'today') return r.check_in <= todayStr && r.check_out >= todayStr;
+                  if (kasaRoomPeriod === 'month') return String(r.check_in || '').startsWith(monthPrefix) || String(r.check_out || '').startsWith(monthPrefix);
+                  return true;
+                });
+                const finalRows = periodFiltered.filter((r) => {
+                  const isShort = isShortStayRes(r);
+                  if (kasaRoomFilter === 'short') return isShort;
+                  if (kasaRoomFilter === 'long') return !isShort;
+                  if (kasaRoomFilter === 'unpaid') return Number(r.remaining_balance || 0) > 0;
+                  if (kasaRoomFilter === 'walkin') return ['walk_in', 'direct', 'phone', 'whatsapp'].includes(String(r.channel || '').toLowerCase());
+                  return true;
+                }).sort((a, b) => Number(a.rooms?.room_number || a.room_id) - Number(b.rooms?.room_number || b.room_id));
+
+                const roomSummaries = rooms.map((rm) => {
+                  const rmRows = periodFiltered.filter((r) => Number(r.room_id) === Number(rm.id));
+                  const tot = rmRows.reduce((s, r) => s + Number(r.guest_paid_total || 0) + Number(r.folio_extras_total || 0), 0);
+                  const paid = rmRows.reduce((s, r) => s + Number(r.paid_amount || 0), 0);
+                  const rem = rmRows.reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
+                  return { rm, count: rmRows.length, tot, paid, rem };
+                });
+
+                const submitQuickRoomPay = async (e) => {
+                  e.preventDefault();
+                  const amt = Number(quickRoomPay.amount || 0);
+                  if (amt <= 0) return;
+                  const rmObj = rooms.find((x) => Number(x.id) === Number(quickRoomPay.room_id));
+                  const rmNo = rmObj?.room_number || quickRoomPay.room_id;
+                  const mLabel = quickRoomPay.collector === 'hotel_pos' ? 'POS' : quickRoomPay.collector === 'hotel_iban' ? 'Havale/IBAN' : 'Nakit';
+                  const desc = `Oda ${rmNo} • ${quickRoomPay.type}${quickRoomPay.guest_note ? ` (${quickRoomPay.guest_note})` : ''}`;
+                  const ledPayload = {
+                    entry_date: todayStr,
+                    entry_type: 'gelir',
+                    category: 'konaklama',
+                    payment_method: `${mLabel} [${quickRoomPay.currency}]`,
+                    amount: amt,
+                    description: desc,
+                  };
+                  const lRes = await portalExec('ledger_add', ledPayload);
+                  if (!lRes) await supabase.from('finance_ledger').insert(ledPayload);
+
+                  const activeOnRoom = reservations.find(
+                    (r) => Number(r.room_id) === Number(quickRoomPay.room_id) && r.status !== 'cancelled' && r.status !== 'blocked' && r.check_in <= todayStr && r.check_out >= todayStr
+                  );
+                  if (activeOnRoom && quickRoomPay.type !== 'Rezervasyonsuz (Walk-in)') {
+                    const nextPaid = Number(activeOnRoom.paid_amount || 0) + amt;
+                    const uRes = await portalExec('update_res_details', { reservation_id: activeOnRoom.id, paid_amount: nextPaid });
+                    if (!uRes) await supabase.from('reservations').update({ paid_amount: nextPaid }).eq('id', activeOnRoom.id);
+                  }
+                  await recordStaffAction('TAHSILAT', `Oda ${rmNo}`, `${currencySymbol(quickRoomPay.currency)}${amt} • ${desc}`);
+                  setQuickRoomPay((prev) => ({ ...prev, amount: '', guest_note: '' }));
+                  setStatusMsg(`✅ Oda ${rmNo} için ${currencySymbol(quickRoomPay.currency)}${amt.toLocaleString('tr-TR')} kasaya ve oda hesabına işlendi!`);
+                  loadAll();
+                };
+
+                return (
+                  <div className="rounded-3xl bg-[#111e38]/95 border border-amber-400/30 p-3.5 sm:p-5 space-y-4 text-xs max-w-full overflow-hidden">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                      <div className="min-w-0">
+                        <h3 className="font-serif text-base sm:text-lg font-bold text-white">🏨 Oda Bazlı Parasal Hesap &amp; Kısa / Uzun Takip</h3>
+                        <p className="text-[11px] text-gray-300">Kısa/saatlik, uzun konaklama, depozito, kalan bakiye ve rezervasyonsuz (walk-in) tüm oda tahsilatları.</p>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { id: 'today', label: 'Bugün' },
+                          { id: 'month', label: 'Bu Ay' },
+                          { id: 'all', label: 'Tümü' },
+                        ].map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => setKasaRoomPeriod(p.id)}
+                            className={`px-2.5 py-1 rounded-lg font-bold border ${kasaRoomPeriod === p.id ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-white/5 text-gray-300 border-white/10'}`}
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <form onSubmit={submitQuickRoomPay} className="rounded-2xl bg-black/35 border border-emerald-400/30 p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 items-end">
+                      <div className="min-w-0">
+                        <label className="block text-[10px] text-gray-400 mb-0.5">Oda</label>
+                        <select value={quickRoomPay.room_id} onChange={(e) => setQuickRoomPay({ ...quickRoomPay, room_id: Number(e.target.value) })} className="w-full min-w-0 rounded-xl bg-[#0e1933] border border-white/15 px-2.5 py-1.5 text-white">
+                          {rooms.map((rm) => <option key={rm.id} value={rm.id}>Oda {rm.room_number}</option>)}
+                        </select>
+                      </div>
+                      <div className="min-w-0">
+                        <label className="block text-[10px] text-gray-400 mb-0.5">İşlem Türü</label>
+                        <select value={quickRoomPay.type} onChange={(e) => setQuickRoomPay({ ...quickRoomPay, type: e.target.value })} className="w-full min-w-0 rounded-xl bg-[#0e1933] border border-white/15 px-2.5 py-1.5 text-white">
+                          <option value="Depozito / Peşinat">Depozito / Peşinat</option>
+                          <option value="Konaklama Tahsilatı">Konaklama Tahsilatı</option>
+                          <option value="Rezervasyonsuz (Walk-in)">Rezervasyonsuz (Walk-in)</option>
+                          <option value="Ekstra / Minibar">Ekstra / Minibar</option>
+                        </select>
+                      </div>
+                      <div className="min-w-0">
+                        <label className="block text-[10px] text-gray-400 mb-0.5">Ödeme Yöntemi</label>
+                        <select value={quickRoomPay.collector} onChange={(e) => setQuickRoomPay({ ...quickRoomPay, collector: e.target.value })} className="w-full min-w-0 rounded-xl bg-[#0e1933] border border-white/15 px-2.5 py-1.5 text-white">
+                          <option value="hotel_cash">Nakit</option>
+                          <option value="hotel_pos">Kredi Kartı / POS</option>
+                          <option value="hotel_iban">Havale / IBAN</option>
+                        </select>
+                      </div>
+                      <div className="min-w-0">
+                        <label className="block text-[10px] text-gray-400 mb-0.5">Tutar ({quickRoomPay.currency})</label>
+                        <div className="flex gap-1">
+                          <input type="number" required min="1" placeholder="2000" value={quickRoomPay.amount} onChange={(e) => setQuickRoomPay({ ...quickRoomPay, amount: e.target.value })} className="w-full min-w-0 rounded-xl bg-[#0e1933] border border-emerald-400/40 px-2.5 py-1.5 text-white font-bold" />
+                          <select value={quickRoomPay.currency} onChange={(e) => setQuickRoomPay({ ...quickRoomPay, currency: e.target.value })} className="rounded-xl bg-[#0e1933] border border-white/15 px-1.5 py-1.5 text-amber-300 font-bold shrink-0">
+                            <option value="TRY">₺</option><option value="EUR">€</option><option value="USD">$</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div className="min-w-0">
+                        <label className="block text-[10px] text-gray-400 mb-0.5">Misafir / Açıklama</label>
+                        <input placeholder="Ad Soyad / Not" value={quickRoomPay.guest_note} onChange={(e) => setQuickRoomPay({ ...quickRoomPay, guest_note: e.target.value })} className="w-full min-w-0 rounded-xl bg-[#0e1933] border border-white/15 px-2.5 py-1.5 text-white" />
+                      </div>
+                      <button type="submit" className="min-h-[36px] py-1.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold shadow">
+                        💰 Kasaya &amp; Odaya İşle
+                      </button>
+                    </form>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2">
+                      {roomSummaries.map(({ rm, count, tot, paid, rem }) => (
+                        <button
+                          key={`ks-rm-${rm.id}`}
+                          type="button"
+                          onClick={() => setSelectedRoomModal(rm.id)}
+                          className={`rounded-2xl p-2.5 border text-left transition hover:scale-[1.02] space-y-1 min-w-0 ${
+                            rem > 0 ? 'bg-rose-500/10 border-rose-400/40' : paid > 0 ? 'bg-emerald-500/10 border-emerald-400/35' : 'bg-white/[0.03] border-white/10'
+                          }`}
+                        >
+                          <div className="font-bold text-amber-300 flex justify-between">
+                            <span>Oda {rm.room_number}</span>
+                            <span className="text-[10px] text-gray-400">{count}k</span>
+                          </div>
+                          <div className="text-[10px] text-emerald-300 font-bold truncate">Alınan: ₺{Math.round(paid).toLocaleString('tr-TR')}</div>
+                          <div className={`text-[10px] font-bold truncate ${rem > 0 ? 'text-rose-300' : 'text-gray-400'}`}>
+                            {rem > 0 ? `Kalan: ₺${Math.round(rem).toLocaleString('tr-TR')}` : `Top: ₺${Math.round(tot).toLocaleString('tr-TR')}`}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        { id: 'all', label: `Tümü (${periodFiltered.length})` },
+                        { id: 'short', label: '⏱️ Kısa / Saatlik' },
+                        { id: 'long', label: '📅 Uzun / Günlük' },
+                        { id: 'unpaid', label: '💳 Kalan Borçlu' },
+                        { id: 'walkin', label: '🚶 Direkt / Walk-in' },
+                      ].map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setKasaRoomFilter(f.id)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border ${kasaRoomFilter === f.id ? 'bg-indigo-500/35 border-indigo-400 text-white' : 'bg-white/5 border-white/10 text-gray-300'}`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
+                      {finalRows.length === 0 ? (
+                        <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-5 text-center text-gray-400">
+                          Bu filtrede kayıt bulunamadı.
+                        </div>
+                      ) : (
+                        finalRows.map((r) => {
+                          const rmNo = r.rooms?.room_number || r.room_id;
+                          const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                          const gName = rG.map((g) => g.full_name).filter(Boolean).join(' & ') || r.reservation_code;
+                          const isShort = isShortStayRes(r);
+                          const sym = currencySymbol(r.currency);
+                          const tot = Number(r.guest_paid_total || 0) + Number(r.folio_extras_total || 0);
+                          const paid = Number(r.paid_amount || 0);
+                          const rem = Number(r.remaining_balance || 0);
+                          return (
+                            <div key={`ks-row-${r.id}`} className="rounded-2xl bg-white/[0.04] border border-white/10 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-w-0">
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="font-bold text-amber-300">Oda {rmNo}</span>
+                                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${isShort ? 'bg-purple-500/25 text-purple-200' : 'bg-sky-500/20 text-sky-200'}`}>
+                                    {isShort ? '⏱️ Kısa / Saatlik' : '📅 Günlük / Uzun'}
+                                  </span>
+                                  <span className="px-1.5 py-0.5 rounded bg-white/10 text-gray-200 text-[10px] uppercase">{getChannelLabel(r.channel)}</span>
+                                  <span className="font-bold text-white truncate max-w-full">{gName}</span>
+                                </div>
+                                <div className="text-[11px] text-gray-300 flex flex-wrap gap-x-2 gap-y-0.5">
+                                  <span className="font-mono">{r.check_in} → {r.check_out}</span>
+                                  <span>• Toplam: <strong className="text-white">{sym}{tot.toLocaleString('tr-TR')}</strong></span>
+                                  <span>• Alınan: <strong className="text-emerald-300">{sym}{paid.toLocaleString('tr-TR')}</strong></span>
+                                  {rem > 0 && <span>• Kalan: <strong className="text-rose-300">{sym}{rem.toLocaleString('tr-TR')}</strong></span>}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {rem > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => collectReservationBalance(r)}
+                                    className="px-2.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-[11px]"
+                                  >
+                                    💰 {sym}{rem.toLocaleString('tr-TR')} Tahsil Et
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedRoomModal(r.room_id)}
+                                  className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-[11px]"
+                                >
+                                  🔍 Oda
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
                     </div>
                   </div>
                 );
