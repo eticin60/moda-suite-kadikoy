@@ -1140,13 +1140,13 @@ export default function YonetimApp() {
     const resGuests = resRow.reservation_guests || guests.filter((g) => g.reservation_id === resRow.id);
     if (nextStatus === 'checked_in') {
       const missingCount = resGuests.filter((g) => !g.id_number).length;
+      const remBal = Number(resRow.remaining_balance || 0);
+      const sym = currencySymbol(resRow.currency);
       setConfirmAction({
-        title: `🪪 Emniyet KBS Giriş Hatırlatması (Oda ${roomNum})`,
-        message: `Oda ${roomNum} girişi (Check-in) yapıldı! Emniyet KBS sistemine misafir girişini bildirmeyi unutmayın.`,
-        details: missingCount > 0
-          ? `⚠️ ${missingCount} misafirin TC / Pasaport numarası eksik — Oda Detayı'ndan kamera ile tarayıp tamamlayabilirsiniz.`
-          : `✅ ${resGuests.length} misafir KBS Excel çıktısı için hazır.`,
-        confirmLabel: '📥 Bu Odanın KBS Excel\'ini İndir',
+        title: `🪪 Adım Adım Giriş Kontrolü — KBS & Ödeme (Oda ${roomNum})`,
+        message: `Oda ${roomNum} girişi kaydedildi. Lütfen aşağıdaki 2 adımı kontrol edin (acilse "Vazgeç / Kapat" ile şimdilik atlayabilirsiniz; üstteki Akıllı Hatırlatıcı size tekrar hatırlatacaktır):`,
+        details: `${missingCount > 0 ? `1) ⚠️ ${missingCount} misafirin kimlik numarası eksik — Oda Detayı'ndan kamera ile tarayın.` : `1) ✅ ${resGuests.length} misafirin kimlik verisi hazır (KBS bildirimi bekliyor).`}${remBal > 0 ? `\n2) 💰 Ödeme Uyarısı: ${sym}${remBal.toLocaleString('tr-TR')} henüz tahsil edilmedi.` : '\n2) ✅ Ödeme durumu tamam.'}`,
+        confirmLabel: '📥 KBS Bildirimi İçin Excel İndir',
         tone: 'amber',
         onConfirm: () => exportKbsCsv(resGuests.map((g) => ({ ...g, reservations: resRow })), `oda-${roomNum}`),
       });
@@ -5128,7 +5128,7 @@ export default function YonetimApp() {
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => quickFixReservation(r, { status: 'no_show' }, 'Askıya alındı (No-Show)')}
+                                    onClick={() => quickFixReservation(r, { status: 'no_show' }, 'Misafir gelmedi / Askıya alındı')}
                                     className="px-2.5 py-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/35 border border-purple-400/40 text-purple-200 font-bold"
                                   >
                                     👻 Askıya Al
@@ -7447,13 +7447,13 @@ export default function YonetimApp() {
                       ) : (
                         <>
                           {activeRes.status !== 'checked_in' ? (
-                            <button type="button" onClick={() => updateReservationStatus(activeRes, 'checked_in')} className="px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-bold">✅ Check-in Yap</button>
+                            <button type="button" onClick={() => updateReservationStatus(activeRes, 'checked_in')} className="px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-bold">🏨 Odaya Giriş Ver</button>
                           ) : (
                             <button type="button" onClick={() => updateReservationStatus(activeRes, 'confirmed')} className="px-3 py-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold">↩️ Girişi Geri Al (Rezerve)</button>
                           )}
                           {activeRes.status !== 'checked_out' && (
                             <>
-                              <button type="button" onClick={() => updateReservationStatus(activeRes, 'checked_out')} className="px-3 py-1.5 rounded-lg bg-orange-400 text-black font-bold">🚪 Check-out (Temizliğe Al)</button>
+                              <button type="button" onClick={() => updateReservationStatus(activeRes, 'checked_out')} className="px-3 py-1.5 rounded-lg bg-orange-400 text-black font-bold">🚪 Çıkış Yap (Temizliğe Al)</button>
                               <button type="button" onClick={() => vacateRoomToAvailable(rm, activeRes)} className="px-3 py-1.5 rounded-lg bg-emerald-400 text-slate-950 font-extrabold">🟢 Odayı Müsaite Al (Boş)</button>
                               <button
                                 type="button"
@@ -7571,22 +7571,22 @@ export default function YonetimApp() {
                           <button
                             type="button"
                             onClick={() => setConfirmAction({
-                              title: `👻 No-Show (Gelmedi) İşaretle — Oda ${rm?.room_number}`,
-                              message: `${activeRes.reservation_code} rezervasyonunu "Gelmedi (No-Show)" olarak kapatmak istiyor musunuz?`,
-                              details: `${activeRes.check_in} → ${activeRes.check_out} • Oda takvimde boşa düşer ve No-Show notu işlenir.`,
-                              confirmLabel: '👻 Evet, No-Show İşaretle',
+                              title: `👻 Gelmedi / Askıya Al — Oda ${rm?.room_number}`,
+                              message: `${activeRes.reservation_code} rezervasyonunu "Misafir Gelmedi (Askıya Al)" olarak işaretlemek istiyor musunuz?`,
+                              details: `${activeRes.check_in} → ${activeRes.check_out} • Oda takvimde boşa düşer, ancak misafir sonradan gelirse "Askıdan Geri Al" ile tek tıkla tekrar odaya alabilirsiniz.`,
+                              confirmLabel: '👻 Evet, Gelmedi / Askıya Al',
                               tone: 'amber',
                               onConfirm: async () => {
-                                const pb = { ...(activeRes.payment_breakdown || {}), is_no_show: true, cancel_reason: 'No-Show (Gelmedi)' };
-                                await supabase.from('reservations').update({ status: 'cancelled', payment_breakdown: pb, notes: `${activeRes.notes || ''} | [NO-SHOW]`.trim() }).eq('id', activeRes.id);
-                                await recordStaffAction('NO_SHOW', activeRes.reservation_code, 'Misafir gelmedi (No-Show)');
-                                setStatusMsg(`${activeRes.reservation_code} No-Show olarak işaretlendi.`);
+                                const pb = { ...(activeRes.payment_breakdown || {}), is_no_show: true, cancel_reason: 'Misafir Gelmedi (Askıya Alındı)' };
+                                await supabase.from('reservations').update({ status: 'no_show', payment_breakdown: pb, notes: `${activeRes.notes || ''} | [ASKIYA ALINDI - GELMEDİ]`.trim() }).eq('id', activeRes.id);
+                                await recordStaffAction('ASKIYA_AL', activeRes.reservation_code, 'Misafir gelmedi (Askıya alındı)');
+                                setStatusMsg(`${activeRes.reservation_code} "Gelmedi / Askıya Alındı" olarak işaretlendi.`);
                                 await loadAll();
                               },
                             })}
                             className="px-3 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/35 border border-purple-400/35 text-purple-200 font-semibold"
                           >
-                            👻 No-Show
+                            👻 Gelmedi / Askıya Al
                           </button>
                           {isPatron && (
                           <button
