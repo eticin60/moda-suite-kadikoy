@@ -10727,26 +10727,51 @@ export default function YonetimApp() {
           return { text: '📞 Direkt', cls: 'bg-amber-400/20 text-amber-200 border-amber-400/40' };
         };
 
+        const actionLabelTr = (act, ref) => {
+          const map = {
+            REZERVASYON_OLUSTUR: '🆕 Yeni Rezervasyon',
+            REZERVASYON_DURUM: '🏨 Oda Giriş / Çıkış',
+            REZERVASYON_DUZELT: '✏️ Rezervasyon Güncelleme',
+            REZERVASYON_UZAT: '📅 Konaklama Uzatıldı',
+            ODA_BOSA_AL: '🟢 Oda Müsaite Alındı',
+            ODA_MUSAIT: '🟢 Oda Müsaite Alındı',
+            TAHSILAT: '💰 Ödeme / Tahsilat',
+            ASKIYA_AL: '👻 Gelmedi / Askıya Alındı',
+            BLOKAJ_KALDIR: '🔓 Oda Satışa Açıldı',
+            TOPLU_FIYAT_GUNCELLE: '🛏️ Toplu Fiyat Güncelleme',
+            ODA_GUNCELLE: '🛏️ Oda Bilgisi Güncellendi',
+            MUTFAK_KDS: '🍽️ Mutfak / Sipariş',
+            HOUSEKEEPING: '🧹 Temizlik / Oda İsteği',
+            PERSONEL_GIRIS: '🔑 Personel Girişi',
+            PERSONEL_CIKIS: '🔑 Personel Çıkışı',
+          };
+          const base = map[act] || `⚡ ${act || 'Operasyon'}`;
+          return ref ? `${base} • ${ref}` : base;
+        };
+
         const combinedEvents = [
           ...liveEventFeed.map((e) => ({ id: e.id, title: e.title, body: e.body, at: e.at, isLive: true })),
-          ...(staffLogs || []).slice(0, 25).map((l) => ({
+          ...(staffLogs || []).slice(0, 30).map((l) => ({
             id: `log-${l.id}`,
-            title: `${l.action_type || 'İŞLEM'}${l.target_ref ? ` • ${l.target_ref}` : ''}`,
-            body: `${l.details || ''} (${l.staff_name || l.staff_code || 'Sistem'})`.trim(),
+            title: actionLabelTr(l.action_type, l.target_ref),
+            body: `${l.details || 'İşlem kaydedildi'} — ${l.staff_name || l.staff_code || 'Sistem'}`,
             at: l.created_at,
             isLive: false,
           })),
-          ...(hkLogs || []).slice(0, 15).map((h) => {
-            const rmObj = rooms.find((x) => Number(x.id) === Number(h.room_id));
-            const rmNo = rmObj?.room_number || h.room_id;
-            return {
-              id: `hk-${h.id}`,
-              title: `🧹 Oda ${rmNo} • ${h.status === 'dirty' ? 'Temizlik Bekliyor' : h.status === 'clean' ? 'Temiz & Hazır' : h.status === 'inspecting' ? 'Oda İsteği' : h.status}`,
-              body: `${h.note || 'Durum güncellendi'} (${h.staff_name || 'Temizlik / Resepsiyon'})`,
-              at: h.created_at,
-              isLive: false,
-            };
-          }),
+          ...(hkLogs || [])
+            .filter((h) => h.status === 'dirty' || h.status === 'inspecting')
+            .slice(0, 10)
+            .map((h) => {
+              const rmObj = rooms.find((x) => Number(x.id) === Number(h.room_id));
+              const rmNo = rmObj?.room_number || h.room_id;
+              return {
+                id: `hk-${h.id}`,
+                title: `🧹 Oda ${rmNo} • ${h.status === 'dirty' ? 'Temizliğe Atıldı' : 'Yeni Oda İsteği'}`,
+                body: `${h.note || 'Oda hareketi'} — ${h.staff_name || 'Temizlik / Resepsiyon'}`,
+                at: h.created_at,
+                isLive: false,
+              };
+            }),
         ].sort((a, b) => new Date(b.at || 0).getTime() - new Date(a.at || 0).getTime()).slice(0, 35);
 
         return (
