@@ -4372,8 +4372,58 @@ export default function App() {
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.94, y: 16, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="relative max-w-lg w-full rounded-3xl overflow-hidden bg-white/[0.12] backdrop-blur-2xl border border-amber-400/45 shadow-2xl"
+              className={`relative max-w-lg w-full rounded-3xl overflow-hidden bg-white/[0.12] backdrop-blur-2xl shadow-2xl transition-colors duration-300 ${
+                stayPricing.hasNyeNight
+                  ? 'border-2 border-amber-300/75 ring-1 ring-rose-400/45'
+                  : 'border border-amber-400/45'
+              }`}
             >
+              {stayPricing.hasNyeNight && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none select-none relative z-20 flex items-center justify-between px-4 py-1.5 bg-gradient-to-r from-rose-950/90 via-emerald-950/90 to-rose-950/90 border-b border-amber-300/40"
+                >
+                  <div className="flex items-center gap-2">
+                    {[
+                      'bg-amber-300',
+                      'bg-rose-400',
+                      'bg-emerald-400',
+                      'bg-amber-300',
+                      'bg-rose-400',
+                      'bg-emerald-400',
+                    ].map((cls, i) => (
+                      <span
+                        key={i}
+                        style={{ animationDelay: `${i * 180}ms` }}
+                        className={`w-2 h-2 rounded-full ${cls} animate-pulse will-change-opacity`}
+                      />
+                    ))}
+                  </div>
+                  <span className="text-[11px] font-bold tracking-wide text-amber-200 flex items-center gap-1.5">
+                    <span>🎄</span>
+                    <span>🎅</span>
+                    <span>Yılbaşı Gecesi</span>
+                    <span>✨</span>
+                    <span>🎁</span>
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {[
+                      'bg-emerald-400',
+                      'bg-amber-300',
+                      'bg-rose-400',
+                      'bg-emerald-400',
+                      'bg-amber-300',
+                      'bg-rose-400',
+                    ].map((cls, i) => (
+                      <span
+                        key={i}
+                        style={{ animationDelay: `${i * 210}ms` }}
+                        className={`w-2 h-2 rounded-full ${cls} animate-pulse will-change-opacity`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
               <img
                 src="assets/69258.jpg"
                 alt=""
@@ -4390,6 +4440,22 @@ export default function App() {
 
               {!bookingConfirmed ? (
                 <form onSubmit={handleBookingSubmit} className="space-y-4">
+                  {stayPricing.hasNyeNight && (
+                    <div className="rounded-2xl bg-gradient-to-r from-rose-600/25 via-amber-500/20 to-emerald-600/25 border border-amber-300/45 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-xl leading-none shrink-0">🎄</span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-amber-200 truncate">
+                            🎅 Mutlu Yıllar • Yılbaşı Gecesi Özel
+                          </div>
+                          <div className="text-[10px] text-stone-200/90 truncate">
+                            Kadıköy Moda Suite ışıklar ve yılbaşı ruhuyla yeni yıla hazır ✨
+                          </div>
+                        </div>
+                      </div>
+                      <span className="text-lg leading-none shrink-0">🎁</span>
+                    </div>
+                  )}
                   <div>
                     <div className="flex items-center justify-between gap-2 pr-10">
                       <div className="flex items-center gap-2.5">
