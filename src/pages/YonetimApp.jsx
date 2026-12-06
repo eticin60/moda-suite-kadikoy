@@ -2261,19 +2261,22 @@ export default function YonetimApp() {
       ? guests.filter((g) => g.reservations?.check_in === todayIso || String(g.arrival_at || '').slice(0, 10) === todayIso)
       : guests;
     const header = ['TC KimlikNo', 'GecerliBelge', 'Adi', 'Soyadi', 'Dogum Tarihi', 'Cinsiyet', 'Cep Telefonu', 'Arac Plaka', 'VerilenOda', 'Uyruğu'].join(',');
+    const cleanAlphaSpace = (s) => String(s || '').replace(/[^a-zA-ZçğıöşüÇĞİÖŞÜ0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    const cleanAlphaNum = (s) => String(s || '').replace(/[^a-zA-ZçğıöşüÇĞİÖŞÜ0-9]/g, '').trim();
     const rows = list.map((g) => {
       const natUpper = String(g.nationality || '').toUpperCase();
       const isTc = g.id_type === 'TC_KIMLIK' || natUpper.includes('TÜRK') || natUpper === 'TR' || natUpper === 'TC' || natUpper === 'TUR';
-      const tc = isTc ? (g.id_number || '') : '';
-      const belge = isTc ? '0' : (g.id_number || '');
-      const ad = (g.first_name || (g.full_name || '').split(' ')[0] || '').trim();
-      const soyad = (g.last_name || (g.full_name || '').split(' ').slice(1).join(' ') || '').trim();
+      const rawDoc = cleanAlphaNum(g.id_number || '');
+      const tc = isTc ? rawDoc.replace(/\D/g, '') : '';
+      const belge = isTc ? '0' : rawDoc;
+      const ad = cleanAlphaSpace(g.first_name || (g.full_name || '').split(' ')[0] || '');
+      const soyad = cleanAlphaSpace(g.last_name || (g.full_name || '').split(' ').slice(1).join(' ') || '');
       let dob = '';
       if (g.birth_date && /^\d{4}-\d{2}-\d{2}/.test(g.birth_date)) {
         const [y, m, d] = g.birth_date.slice(0, 10).split('-');
         dob = `${d}.${m}.${y}`;
       } else if (g.birth_date) {
-        dob = g.birth_date;
+        dob = String(g.birth_date).replace(/[^\d.]/g, '');
       }
       const cinsiyet = g.gender === 'erkek' ? 'Erkek' : g.gender === 'kadin' ? 'Kadın' : '';
       let telDigits = String(g.phone || '').replace(/\D/g, '').replace(/^00/, '');
@@ -2281,10 +2284,11 @@ export default function YonetimApp() {
       else if (telDigits.startsWith('0') && telDigits.length === 11) telDigits = telDigits.slice(1);
       const tel = telDigits.length === 10 ? `${telDigits.slice(0, 3)} ${telDigits.slice(3, 6)} ${telDigits.slice(6, 8)} ${telDigits.slice(8, 10)}` : telDigits;
       const uyrukKod = isTc ? 1 : getKbsCountryCode(g.nationality);
-      const oda = g.reservations?.rooms?.room_number || g.reservations?.room_id || '';
-      return [tc, belge, ad, soyad, dob, cinsiyet, tel, g.vehicle_plate || '', oda, uyrukKod].map((v) => String(v).replace(/,/g, ' ')).join(',');
+      const plaka = cleanAlphaNum(g.vehicle_plate || '');
+      const oda = cleanAlphaNum(g.reservations?.rooms?.room_number || g.reservations?.room_id || '');
+      return [tc, belge, ad, soyad, dob, cinsiyet, tel, plaka, oda, uyrukKod].join(',');
     });
-    const blob = new Blob(['\uFEFF' + [header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob([[header, ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     const suffix = customLabel ? `${customLabel}-` : modeOrGuests === true ? 'bugun-giris-' : '';
