@@ -518,13 +518,22 @@ const chromeCandidates = [
 ];
 const detectedChrome = chromeCandidates.find((p) => fs.existsSync(p));
 
+const pairArg = process.argv.find((a) => a.startsWith('--pair='));
+const pairPhone = pairArg ? pairArg.split('=')[1].replace(/\D/g, '') : '';
+
 const client = new Client({
   authStrategy: new LocalAuth({ dataPath: path.join(ROOT, '.wwebjs_auth') }),
+  ...(pairPhone ? { pairWithPhoneNumber: { phoneNumber: pairPhone, showNotification: true } } : {}),
   puppeteer: {
     headless: true,
     ...(detectedChrome ? { executablePath: detectedChrome } : {}),
     args: ['--no-sandbox', '--disable-setuid-sandbox'],
   },
+});
+
+client.on('code', (code) => {
+  console.log(`\n🔑 WHATSAPP EŞLEŞTİRME KODU (QR GEREKMEZ): ${code}`);
+  console.log('📱 ANA TELEFONDAN -> WhatsApp Business -> Bağlı Cihazlar -> Cihaz Bağla -> "Telefon numarasıyla bağla" bölümüne bu kodu girin.\n');
 });
 
 client.on('qr', (qr) => {
