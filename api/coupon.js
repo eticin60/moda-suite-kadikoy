@@ -104,11 +104,11 @@ export default async function handler(req, res) {
     }
   } catch {}
 
-  // Ödül hesaplama matrisi (Anında konaklama sırasında veya sonraki gelişte içecek ikramı + %5 indirim)
+  // Ödül hesaplama matrisi (mevcut konaklama ödemesini bozmadan: anında içecek ikramı + sonraki direkt konaklamada %5 indirim)
   const isCouple = Number(partySize || 1) >= 2;
   const drinkText = isCouple ? 'Çift Kişilik Çay veya Kahve İkramı' : 'Tek Kişilik Çay veya Kahve İkramı';
   const parts = [];
-  if (didGoogleReview) parts.push('%5 Direkt Konaklama İndirimi + Anında Türk Kahvesi / Çay İkramı');
+  if (didGoogleReview) parts.push('Anında Türk Kahvesi / Çay İkramı + Sonraki Direkt Konaklamada %5 İndirim');
   if (didInstagram || didTiktok) parts.push(`Anında veya Sonraki Gelişte ${drinkText}`);
   if (didInstaStory) parts.push('Story (@moda.suit34) Hediyesi: Anında Soğuk/Sıcak İçecek İkramı');
   if (customGiftNote.trim()) parts.push(customGiftNote.trim());

@@ -369,7 +369,7 @@ export function buildOneHourSatisfactionMessage({ guestName = '', roomNumber = '
       `${cleanName ? `Dear ${cleanName},` : 'Dear Guest,'}`,
       ...(rmStr ? [`🔑 *Room ${rmStr}*`] : []),
       `We hope you have settled in comfortably! If anything is needed, just message us 24/7.`,
-      `⭐ *Instant Treat Right Now:* Leave a *5-star Google review* or follow/tag *@moda.suit34* on Instagram Story & *@moda.suite* on TikTok to unlock an *instant complimentary Turkish Coffee / Tea* in our garden or room + *5% Direct Stay Discount*!`,
+      `⭐ *Instant Treat Right Now:* Leave a *5-star Google review* or follow/tag *@moda.suit34* on Instagram Story & *@moda.suite* on TikTok to enjoy an *instant complimentary Turkish Coffee / Tea* in our garden or room (+ *5% Discount* on your next direct stay)!`,
       `🎁 ${rewardUrl}`,
     ].join('\n');
   }
@@ -378,7 +378,7 @@ export function buildOneHourSatisfactionMessage({ guestName = '', roomNumber = '
     `${cleanName ? `Merhaba ${cleanName},` : 'Merhaba Değerli Misafirimiz,'}`,
     ...(rmStr ? [`🔑 *Odanız: Oda ${rmStr}*`] : []),
     `Umarız odamıza rahatça yerleştiniz! Herhangi bir eksiğiniz veya isteğiniz varsa bize 7/24 yazabilirsiniz.`,
-    `⭐ *Şu An Anında İkram:* Google’da **5 yıldız + yorum** bırakarak veya Instagram’da **@moda.suit34** takip / Story etiketleme ya da TikTok **@moda.suite** takibi yaparak **hemen şimdi Arka Bahçe’de veya odanızda ücretsiz Türk Kahvesi / Çay İkramı + %5 İndirim QR Kartı** kazanabilirsiniz:`,
+    `⭐ *Şu An Anında İkram:* Google’da **5 yıldız + yorum** bırakarak veya Instagram’da **@moda.suit34** takip / Story etiketleme ya da TikTok **@moda.suite** takibi yaparak **hemen şimdi Arka Bahçe’de veya odanızda ücretsiz Türk Kahvesi / Çay İkramı** (+ bir sonraki direkt konaklamanızda **%5 İndirim QR Kartı**) kazanabilirsiniz:`,
     `🎁 ${rewardUrl}`,
   ].join('\n');
 }
