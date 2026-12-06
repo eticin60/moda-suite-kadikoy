@@ -37,14 +37,22 @@ function parseOtaEmail(subject = '', body = '') {
   const rawAmt = (payoutMatch?.[1] || anyAmountMatch?.[1] || '0').replace(/\.(?=\d{3})/g, '').replace(',', '.');
   const amount = Number(rawAmt) || 0;
 
+  // Onay kodu (Airbnb HM... veya Expedia/Booking numarası)
+  const confMatch = full.match(/\b(HM[A-Z0-9]{7,10})\b/) || full.match(/(?:rezervasyon\s*(?:kodu|no)|confirmation|itinerary)\s*[#:\s-]*(\d{8,12})/i);
+  const confirmation_code = confMatch ? confMatch[1] : '';
+
   // Misafir adı
   const guestMatch = full.match(/(?:misafir|guest|konuk|rezervasyon\s*sahibi)\s*[:\-]\s*([A-ZÇĞİÖŞÜa-zçğıöşü\s]{3,45})/i);
   const guest_name = guestMatch ? guestMatch[1].trim() : '';
 
-  return { channel, payment_collector, check_in, check_out, room_id, currency, amount, guest_name };
+  return { channel, payment_collector, check_in, check_out, room_id, currency, amount, guest_name, confirmation_code };
 }
 
 export default async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   const auth = req.headers.authorization || '';
   if (process.env.CRONJOB_SECRET && auth !== `Bearer ${process.env.CRONJOB_SECRET}`) {
@@ -59,13 +67,23 @@ export default async function handler(req, res) {
   const parsed = parseOtaEmail(subject, body);
   let resAction = 'logged_only';
 
-  if (baseUrl && secret && parsed.room_id && parsed.check_in && parsed.check_out && parsed.check_out > parsed.check_in) {
-    // Mevcut iCal rezervasyonu varsa güncelle, yoksa yeni oluştur
-    const existingResp = await fetch(
-      `${baseUrl}/rest/v1/reservations?room_id=eq.${parsed.room_id}&check_in=eq.${parsed.check_in}&check_out=eq.${parsed.check_out}&status=neq.cancelled&select=id,reservation_code`,
-      { headers }
-    );
-    const existing = await existingResp.json();
+  if (baseUrl && secret && (parsed.confirmation_code || (parsed.room_id && parsed.check_in && parsed.check_out && parsed.check_out > parsed.check_in))) {
+    // Mevcut iCal rezervasyonu varsa (onay kodu veya oda+tarih ile) güncelle, yoksa yeni oluştur
+    let existing = [];
+    if (parsed.confirmation_code) {
+      const byCodeResp = await fetch(
+        `${baseUrl}/rest/v1/reservations?or=(reservation_code.ilike.*${parsed.confirmation_code}*,notes.ilike.*${parsed.confirmation_code}*)&status=neq.cancelled&select=id,reservation_code`,
+        { headers }
+      );
+      existing = await byCodeResp.json().catch(() => []);
+    }
+    if ((!Array.isArray(existing) || existing.length === 0) && parsed.room_id && parsed.check_in && parsed.check_out) {
+      const existingResp = await fetch(
+        `${baseUrl}/rest/v1/reservations?room_id=eq.${parsed.room_id}&check_in=eq.${parsed.check_in}&check_out=eq.${parsed.check_out}&status=neq.cancelled&select=id,reservation_code`,
+        { headers }
+      );
+      existing = await existingResp.json().catch(() => []);
+    }
     if (Array.isArray(existing) && existing.length > 0) {
       await fetch(`${baseUrl}/rest/v1/reservations?id=eq.${existing[0].id}`, {
         method: 'PATCH',
