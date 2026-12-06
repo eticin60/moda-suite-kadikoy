@@ -900,12 +900,14 @@ export default function YonetimApp() {
     if (!session && !staffSession) return undefined;
     loadAll();
     let rtTimer = null;
+    let lastResumeSyncAt = Date.now();
     const scheduleLoadAll = () => {
       if (rtTimer) clearTimeout(rtTimer);
       rtTimer = setTimeout(() => {
         rtTimer = null;
+        lastResumeSyncAt = Date.now();
         loadAll();
-      }, 1500);
+      }, 700);
     };
     const channel = supabase
       .channel('pms-live-sync')
@@ -999,6 +1001,11 @@ export default function YonetimApp() {
         scheduleLoadAll();
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'staff_messages' }, () => fetchChatMessages(true))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'folio_order_items' }, () => scheduleLoadAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'cafe_menu_items' }, () => scheduleLoadAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'cafe_inventory' }, () => scheduleLoadAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'ical_feeds' }, () => scheduleLoadAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'digital_accounts' }, () => scheduleLoadAll())
       .subscribe();
     fetchChatMessages(false);
     const chatPoll = setInterval(() => {
@@ -1007,20 +1014,30 @@ export default function YonetimApp() {
     }, 30000);
     const slowSync = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
+      lastResumeSyncAt = Date.now();
       loadAll();
     }, 300000);
-    const onVisible = () => {
-      if (typeof document !== 'undefined' && !document.hidden) {
-        scheduleLoadAll();
-        fetchChatMessages(true);
-      }
+    const onResumeSync = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (Date.now() - lastResumeSyncAt < 15000) return;
+      lastResumeSyncAt = Date.now();
+      scheduleLoadAll();
+      fetchChatMessages(true);
     };
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onResumeSync);
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', onResumeSync);
+      window.addEventListener('online', onResumeSync);
+    }
     return () => {
       if (rtTimer) clearTimeout(rtTimer);
       clearInterval(chatPoll);
       clearInterval(slowSync);
-      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onResumeSync);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', onResumeSync);
+        window.removeEventListener('online', onResumeSync);
+      }
       supabase.removeChannel(channel);
     };
   }, [session, staffSession, filterYear, filterMonth, viewScope]);
