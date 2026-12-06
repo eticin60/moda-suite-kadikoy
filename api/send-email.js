@@ -1,8 +1,15 @@
-// Resend API ile rezervasyon, self check-in & Wi-Fi/kahvaltı onay e-postası gönderir
+// Resend API ile rezervasyon, self check-in & iletişim e-postaları gönderir
+const ALLOWED_SENDERS = {
+  rezervasyon: 'Moda Suite Hotel <rezervasyon@modasuitehotel.com>',
+  iletisim: 'Moda Suite Hotel <iletisim@modasuitehotel.com>',
+};
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-  const { to, subject, html, text } = req.body || {};
+  const { to, subject, html, text, sender = 'rezervasyon', replyTo } = req.body || {};
   if (!to || !subject) return res.status(400).json({ error: 'to and subject required' });
+
+  const from = ALLOWED_SENDERS[String(sender).toLowerCase()] || ALLOWED_SENDERS.rezervasyon;
 
   const resp = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -11,7 +18,8 @@ export default async function handler(req, res) {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: 'Moda Suite Hotel <onboarding@resend.dev>',
+      from,
+      reply_to: replyTo || 'iletisim@modasuitehotel.com',
       to: Array.isArray(to) ? to : [to],
       subject,
       html,
