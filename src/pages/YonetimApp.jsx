@@ -394,13 +394,13 @@ export default function YonetimApp() {
     } catch {}
   };
 
-  const sendBgWebPush = (title, body, tag = 'modasuite') => {
+  const sendBgWebPush = (title, body, tag = 'modasuite', targetRoles = ['patron', 'developer']) => {
     try {
       fetch('https://moda-suite-kadikoy.vercel.app/api/push-notify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         keepalive: true,
-        body: JSON.stringify({ action: 'send', title, body, url: '/yonetim.html', tag }),
+        body: JSON.stringify({ action: 'send', title, body, url: '/yonetim.html', tag, targetRoles }),
       }).catch(() => {});
     } catch {}
   };
@@ -408,12 +408,12 @@ export default function YonetimApp() {
   useEffect(() => {
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').then(() => {
-        if (isPatron && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        if ((session || staffSession || expectedStaffRole) && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           void subscribeBgWebPush(effectiveRole);
         }
       }).catch(() => {});
     }
-  }, [isPatron, effectiveRole]);
+  }, [isPatron, effectiveRole, session, staffSession]);
 
   const pushLiveNotification = async (title, body, tone = 'info') => {
     const evt = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, title, body, tone, at: new Date().toISOString() };
@@ -451,8 +451,8 @@ export default function YonetimApp() {
       const p = await Notification.requestPermission();
       setNotifPerm(p);
       if (p === 'granted') {
-        if (isPatron) await subscribeBgWebPush(effectiveRole);
-        await pushLiveNotification('🔔 Moda Suite Bildirimleri Aktif!', 'Sayfa kapalı olsa bile yeni rezervasyon, giriş, çıkış ve temizlik bildirimleri telefonunuza gelecek.', 'info');
+        await subscribeBgWebPush(effectiveRole);
+        await pushLiveNotification('🔔 Moda Suite Bildirimleri Aktif!', 'Sayfa kapalı olsa bile departmanınıza ait yeni rezervasyon, giriş, çıkış ve temizlik bildirimleri telefonunuza gelecek.', 'info');
       }
     } catch {}
   };
@@ -1437,7 +1437,12 @@ export default function YonetimApp() {
     const prevHk = rmObj?.housekeeping_status;
     setRooms((prev) => prev.map((rm) => (Number(rm.id) === Number(roomId) ? { ...rm, housekeeping_status: status } : rm)));
     setStatusMsg(`Oda ${rmNo} durumu güncellendi: ${status === 'clean' ? 'Temiz & Hazır ✓' : status === 'dirty' ? 'Temizlik Bekliyor' : status === 'inspecting' ? '🛎️ Oda İsteği Gönderildi' : '🔧 Bakımda'}`);
-    sendBgWebPush(`🧹 Oda ${rmNo} Temizlik`, `Durum: ${status === 'clean' ? 'Temiz & Hazır ✓' : status === 'dirty' ? 'Temizlik Bekliyor' : status}`, `hk-${roomId}`);
+    sendBgWebPush(
+      `🧹 Oda ${rmNo} Temizlik`,
+      `Durum: ${status === 'clean' ? 'Temiz & Hazır ✓' : status === 'dirty' ? 'Temizlik Bekliyor' : status}`,
+      `hk-${roomId}`,
+      status === 'clean' ? ['patron', 'developer', 'reception'] : ['patron', 'developer', 'reception', 'housekeeping']
+    );
     const pRes = await portalExec('hk_status', { room_id: Number(roomId), status, note: noteText || undefined });
     if (pRes) {
       if (pRes.error) {
@@ -1465,6 +1470,7 @@ export default function YonetimApp() {
 
   const advanceOrder = async (orderId, nextStatus) => {
     setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o)));
+    sendBgWebPush(`🍽️ Mutfak / Oda Servisi`, `Sipariş #${String(orderId).slice(0, 6)} → ${nextStatus}`, `ord-${orderId}`, ['patron', 'developer', 'reception', 'kitchen']);
     const pRes = await portalExec('order_status', { order_id: orderId, status: nextStatus });
     if (pRes) {
       if (pRes.error) { setStatusMsg(`Sipariş güncelleme hatası: ${pRes.error.message}`); void loadAll(); return; }
@@ -1539,7 +1545,8 @@ export default function YonetimApp() {
       sendBgWebPush(
         nextStatus === 'checked_in' ? `🛎️ Oda ${roomNum} Giriş (Check-in)` : `🚪 Oda ${roomNum} Çıkış (Check-out)`,
         `${gLabel} • ${resRow.reservation_code}`,
-        `res-${resRow.id}`
+        `res-${resRow.id}`,
+        nextStatus === 'checked_out' ? ['patron', 'developer', 'reception', 'housekeeping'] : ['patron', 'developer', 'reception']
       );
     }
     const pRes = await portalExec('res_status', {
@@ -1978,7 +1985,7 @@ export default function YonetimApp() {
           if (!pLed) await supabase.from('finance_ledger').insert(ledPayload);
         }
         setStatusMsg(`✨ ModaAI: Oda ${targetRm.room_number} (${gList.map((x) => x.full_name).join(', ')}) sisteme işlendi!`);
-        sendBgWebPush(`🆕 Yeni Rezervasyon — Oda ${targetRm.room_number}`, `${gList.map((x) => x.full_name).join(', ')} (${ci} → ${co})`, `new-${code}`);
+        sendBgWebPush(`🆕 Yeni Rezervasyon — Oda ${targetRm.room_number}`, `${gList.map((x) => x.full_name).join(', ')} (${ci} → ${co})`, `new-${code}`, ['patron', 'developer', 'reception']);
       }
       setShowModaAi(false);
       setModaAiText('');
