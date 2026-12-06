@@ -63,6 +63,7 @@ export default async function handler(req, res) {
     guestName = '',
     email = '',
     phone = '',
+    idNumber = '',
     partySize = 2,
     didGoogleReview = false,
     googleReviewerName = '',
@@ -70,11 +71,37 @@ export default async function handler(req, res) {
     instagramHandle = '',
     didTiktok = false,
     tiktokHandle = '',
+    customGiftNote = '',
+    validityDays = 7,
   } = body;
 
-  if (!guestName.trim() || (!didGoogleReview && !didInstagram && !didTiktok)) {
-    return res.status(400).json({ ok: false, error: 'Ad Soyad ve en az bir doğrulama adımı gerekli.' });
+  if (!guestName.trim() || (!didGoogleReview && !didInstagram && !didTiktok && !customGiftNote.trim())) {
+    return res.status(400).json({ ok: false, error: 'Ad Soyad ve en az bir doğrulama adımı veya hediye tanımı gerekli.' });
   }
+
+  // Eski konaklama & kimlik kayıtlarından gerçek kişiyi otomatik eşleştir
+  const normDigits10 = (v = '') => String(v || '').replace(/\D/g, '').slice(-10);
+  const normDoc = (v = '') => String(v || '').trim().toUpperCase();
+  const normName = (v = '') => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  let matchedGuest = null;
+  try {
+    const allGuests = await fetch(
+      `${baseUrl}/rest/v1/reservation_guests?select=id,full_name,phone,email,id_number,id_type,nationality,birth_date,gender,reservation_id,reservations(reservation_code,check_in,check_out,room_id,rooms(room_number))&order=id.desc&limit=500`,
+      { headers }
+    ).then((r) => r.json()).catch(() => []);
+    if (Array.isArray(allGuests)) {
+      const targetDoc = normDoc(idNumber);
+      const targetTel = normDigits10(phone);
+      const targetEmail = String(email || '').trim().toLowerCase();
+      const targetName = normName(guestName);
+      matchedGuest =
+        (targetDoc && allGuests.find((g) => normDoc(g.id_number) === targetDoc)) ||
+        (targetTel.length >= 10 && allGuests.find((g) => normDigits10(g.phone) === targetTel)) ||
+        (targetEmail && allGuests.find((g) => String(g.email || '').trim().toLowerCase() === targetEmail)) ||
+        (targetName && allGuests.find((g) => normName(g.full_name) === targetName)) ||
+        null;
+    }
+  } catch {}
 
   // Ödül hesaplama matrisi
   const isCouple = Number(partySize || 1) >= 2;
@@ -82,18 +109,29 @@ export default async function handler(req, res) {
   const parts = [];
   if (didGoogleReview) parts.push('%5 Direkt Konaklama İndirimi');
   if (didInstagram || didTiktok) parts.push(`Tekrar Konaklamada ${drinkText}`);
+  if (customGiftNote.trim()) parts.push(customGiftNote.trim());
   const rewardTitle = parts.join(' + ');
 
   const rand = Math.random().toString(36).slice(2, 8).toUpperCase();
   const code = `MS-VIP-${rand}`;
   const now = new Date();
-  const expires = new Date(now.getTime() + 7 * 86400000);
+  const days = Math.max(1, Math.min(365, Number(validityDays || 7)));
+  const expires = new Date(now.getTime() + days * 86400000);
 
   const details = {
     code,
-    guest_name: guestName.trim(),
-    email: email.trim(),
-    phone: phone.trim(),
+    guest_name: (matchedGuest?.full_name || guestName).trim(),
+    email: (email || matchedGuest?.email || '').trim(),
+    phone: (phone || matchedGuest?.phone || '').trim(),
+    id_number: (idNumber || matchedGuest?.id_number || '').trim(),
+    id_type: matchedGuest?.id_type || '',
+    nationality: matchedGuest?.nationality || '',
+    birth_date: matchedGuest?.birth_date || '',
+    gender: matchedGuest?.gender || '',
+    matched_guest_id: matchedGuest?.id || null,
+    last_reservation_code: matchedGuest?.reservations?.reservation_code || '',
+    last_room_number: matchedGuest?.reservations?.rooms?.room_number || '',
+    last_stay_dates: matchedGuest?.reservations?.check_in ? `${matchedGuest.reservations.check_in} → ${matchedGuest.reservations.check_out || ''}` : '',
     party_size: Number(partySize || 1),
     did_google_review: Boolean(didGoogleReview),
     google_reviewer_name: googleReviewerName.trim(),
@@ -101,6 +139,7 @@ export default async function handler(req, res) {
     instagram_handle: instagramHandle.trim(),
     did_tiktok: Boolean(didTiktok),
     tiktok_handle: tiktokHandle.trim(),
+    custom_gift_note: customGiftNote.trim(),
     reward_title: rewardTitle,
     discount_pct: didGoogleReview ? 5 : 0,
     free_drink: didInstagram || didTiktok ? drinkText : '',

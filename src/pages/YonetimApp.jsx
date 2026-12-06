@@ -336,6 +336,49 @@ export default function YonetimApp() {
   };
   const [editingGuestId, setEditingGuestId] = useState(null);
   const [editGuestDraft, setEditGuestDraft] = useState({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', nationality: 'TÜRKİYE', vehicle_plate: '', phone: '', gender: 'kadin', age: '' });
+  const [activeCoupons, setActiveCoupons] = useState([]);
+  const loadActiveCoupons = async () => {
+    const { data } = await supabase
+      .from('automation_logs')
+      .select('id,status,details,created_at')
+      .eq('job_name', 'guest_coupon')
+      .eq('status', 'active')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (Array.isArray(data)) {
+      setActiveCoupons(data.filter((c) => !c.details?.expires_at || new Date(c.details.expires_at).getTime() >= Date.now()));
+    }
+  };
+  useEffect(() => { void loadActiveCoupons(); }, []);
+  const findMatchingCoupons = ({ fullName = '', phone = '', idNumber = '', email = '' }) => {
+    const tel10 = String(phone || '').replace(/\D/g, '').slice(-10);
+    const doc = String(idNumber || '').trim().toUpperCase();
+    const em = String(email || '').trim().toLowerCase();
+    const nm = String(fullName || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!tel10 && !doc && !em && !nm) return [];
+    return activeCoupons.filter((c) => {
+      const d = c.details || {};
+      if (doc && String(d.id_number || '').trim().toUpperCase() === doc) return true;
+      if (tel10.length >= 10 && String(d.phone || '').replace(/\D/g, '').slice(-10) === tel10) return true;
+      if (em && String(d.email || '').trim().toLowerCase() === em) return true;
+      if (nm.length >= 3 && String(d.guest_name || '').trim().toLowerCase().replace(/\s+/g, ' ') === nm) return true;
+      return false;
+    });
+  };
+  const redeemCouponInline = async (code) => {
+    try {
+      const r = await fetch('/api/coupon', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'redeem', code, staff_name: staffSession?.full_name || session?.user?.email || 'Personel' }),
+      });
+      const d = await r.json();
+      if (r.ok && d.ok) {
+        pushLiveNotification('🎟️ Kupon Kullanıldı', `${code} başarıyla kullanıldı olarak işaretlendi.`, 'info');
+        await loadActiveCoupons();
+      }
+    } catch {}
+  };
   const [activeKpiModal, setActiveKpiModal] = useState(null);
   const [ledgerTypeFilter, setLedgerTypeFilter] = useState('all');
   const [ledgerSearch, setLedgerSearch] = useState('');
@@ -8665,7 +8708,12 @@ export default function YonetimApp() {
 
         {activeTab === 'coupons' && (
           <div className="space-y-6">
-            <CouponsPanel staffName={staffSession?.full_name || session?.user?.email || 'Personel'} />
+            <CouponsPanel
+              staffName={staffSession?.full_name || session?.user?.email || 'Personel'}
+              reservations={reservations}
+              rooms={rooms}
+              onCouponChanged={loadActiveCoupons}
+            />
             {isPatron && <SiteAnalyticsPanel />}
           </div>
         )}
@@ -11292,6 +11340,38 @@ export default function YonetimApp() {
                                 <input placeholder="Veren Makam (Pasaport)" value={editGuestDraft.doc_authority || ''} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, doc_authority: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
                                 <input placeholder="Araç Plakası" value={editGuestDraft.vehicle_plate || ''} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, vehicle_plate: e.target.value })} className="col-span-2 rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
                               </div>
+                              {(() => {
+                                const matches = findMatchingCoupons({
+                                  fullName: `${editGuestDraft.first_name || ''} ${editGuestDraft.last_name || ''}`.trim(),
+                                  phone: editGuestDraft.phone,
+                                  idNumber: editGuestDraft.id_number,
+                                });
+                                if (matches.length === 0) return null;
+                                return (
+                                  <div className="rounded-xl bg-amber-500/20 border border-amber-400/60 p-2.5 space-y-1.5 text-[11px]">
+                                    <div className="font-extrabold text-amber-300">🎁 BU MİSAFİRİN AKTİF VIP KUPONU / HEDİYESİ VAR!</div>
+                                    {matches.map((mc) => {
+                                      const md = mc.details || {};
+                                      const srcBadges = [
+                                        md.did_google_review ? '⭐ Google Yorum (%5 İndirim)' : '',
+                                        md.did_instagram ? '📸 Instagram Takip' : '',
+                                        md.did_tiktok ? '🎵 TikTok Takip' : '',
+                                      ].filter(Boolean).join(' • ');
+                                      return (
+                                        <div key={mc.id} className="rounded-lg bg-black/40 p-2 flex flex-wrap items-center justify-between gap-2">
+                                          <div>
+                                            <div className="font-mono font-bold text-white">{md.code} — <span className="text-emerald-300">{md.reward_title}</span></div>
+                                            {srcBadges && <div className="text-[10px] text-amber-200">{srcBadges}</div>}
+                                          </div>
+                                          <button type="button" onClick={() => redeemCouponInline(md.code)} className="px-2 py-1 rounded bg-emerald-500 text-slate-950 font-extrabold text-[10px]">
+                                            ✅ Kullanıldı İşaretle
+                                          </button>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                );
+                              })()}
                               <div className="flex gap-1.5">
                                 <button type="submit" className="flex-1 rounded-lg bg-emerald-500 text-black font-bold py-1.5">Kaydet</button>
                                 <button type="button" onClick={() => setEditingGuestId(null)} className="px-3 rounded-lg bg-white/10 text-white">İptal</button>

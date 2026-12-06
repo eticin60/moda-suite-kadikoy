@@ -6,6 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
+import QRCode from 'qrcode';
 import {
   buildWelcomeUpsellMessage,
   buildMorningBreakfastMessage,
@@ -195,6 +196,42 @@ async function safeSendMessage(client, chatId, content, options = {}) {
   }
 }
 
+async function renderCouponQrJpegBuffer(client, { guestName = '', rewardUrl = '', code = '', rewardTitle = '', lang = 'tr' }) {
+  const qrDataUrl = await QRCode.toDataURL(rewardUrl || `https://www.modasuitehotel.com/musteri.html?odul=${encodeURIComponent(code)}`, {
+    width: 420,
+    margin: 2,
+    color: { dark: '#0b1426', light: '#ffffff' },
+  });
+  const isTr = lang === 'tr';
+  const html = `<!doctype html><html><body style="margin:0;width:900px;height:1120px;background:linear-gradient(145deg,#0b1426,#172a4f);font-family:'Segoe UI',Arial,sans-serif;color:#fff;box-sizing:border-box;padding:56px;border-top:14px solid #f59e0b;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;">
+    <div>
+      <div style="color:#fbbf24;font-size:26px;font-weight:800;letter-spacing:3px;">KADIKÖY MODA SUITE HOTEL</div>
+      <div style="font-size:44px;font-weight:800;margin-top:10px;">${isTr ? 'VIP HEDİYE KARTI' : 'VIP GIFT CARD'}</div>
+      <div style="color:#cbd5e1;font-size:24px;margin-top:12px;">${isTr ? 'Sayın' : 'Dear'} <strong style="color:#fff;">${guestName || (isTr ? 'Değerli Misafirimiz' : 'Valued Guest')}</strong></div>
+    </div>
+    <div style="background:#ffffff;padding:24px;border-radius:32px;box-shadow:0 20px 50px rgba(0,0,0,0.45);">
+      <img src="${qrDataUrl}" style="width:390px;height:390px;display:block;" />
+    </div>
+    <div style="width:100%;background:rgba(255,255,255,0.08);border:2px solid rgba(251,191,36,0.45);border-radius:24px;padding:26px 32px;box-sizing:border-box;">
+      <div style="font-size:30px;font-weight:800;color:#fbbf24;letter-spacing:2px;">${code}</div>
+      <div style="font-size:22px;color:#6ee7b7;font-weight:700;margin-top:10px;">${rewardTitle || (isTr ? '%5 Direkt Konaklama İndirimi & İkram' : '5% Direct Stay Discount & Treat')}</div>
+      <div style="font-size:18px;color:#cbd5e1;margin-top:10px;">${isTr ? 'Resepsiyonumuzda bu QR kodu okutarak hemen kullanabilirsiniz.' : 'Simply scan this QR code at reception on your next visit.'}</div>
+    </div>
+    <div style="color:#94a3b8;font-size:18px;">www.modasuitehotel.com • Kadıköy / İstanbul</div>
+  </body></html>`;
+
+  const browser = client.pupBrowser;
+  const page = await browser.newPage();
+  try {
+    await page.setViewport({ width: 900, height: 1120, deviceScaleFactor: 1 });
+    await page.setContent(html, { waitUntil: 'load' });
+    return await page.screenshot({ type: 'jpeg', quality: 92 });
+  } finally {
+    await page.close().catch(() => {});
+    await client.pupPage?.bringToFront().catch(() => {});
+  }
+}
+
 async function processWelcomeMessages(client) {
   const now = new Date();
   const hh = now.getHours();
@@ -349,7 +386,7 @@ async function processSatisfactionAndCheckoutRewards(client) {
     }
   }
 
-  // Çıkıştan 2 saat sonra (110 - 360 dk arası) Hediye Kartı Linki (önizleme görseli + linkPreview)
+  // Çıkıştan 2 saat sonra (110 - 360 dk arası) Hediye Kartı Linki + Gerçek QR Görseli (dil otomatik)
   for (const r of (Array.isArray(checkedOutRes) ? checkedOutRes : [])) {
     const elapsedMin = (nowMs - new Date(r.updated_at).getTime()) / 60000;
     if (elapsedMin < 110 || elapsedMin > 360) continue;
@@ -362,12 +399,24 @@ async function processSatisfactionAndCheckoutRewards(client) {
       try {
         const wid = await client.getNumberId(found.digits);
         if (!wid) continue;
-        if (rewardMedia) {
-          await safeSendMessage(client, wid._serialized, rewardMedia, { caption: msg, linkPreview: true });
-        } else {
-          await safeSendMessage(client, wid._serialized, msg, { linkPreview: true });
+        try {
+          const qrBuf = await renderCouponQrJpegBuffer(client, {
+            guestName: found.guest?.full_name || '',
+            rewardUrl,
+            code: r.reservation_code,
+            rewardTitle: lang === 'tr' ? '%5 Direkt Konaklama İndirimi & İkram' : '5% Direct Stay Discount & Treat',
+            lang,
+          });
+          const qrMedia = new MessageMedia('image/jpeg', qrBuf.toString('base64'), `modasuite-vip-qr-${r.reservation_code}.jpg`);
+          await safeSendMessage(client, wid._serialized, qrMedia, { caption: msg, linkPreview: true });
+        } catch {
+          if (rewardMedia) {
+            await safeSendMessage(client, wid._serialized, rewardMedia, { caption: msg, linkPreview: true });
+          } else {
+            await safeSendMessage(client, wid._serialized, msg, { linkPreview: true });
+          }
         }
-        await logAutomation('wa_checkout_reward_sent', key, { code: r.reservation_code, phone: found.digits });
+        await logAutomation('wa_checkout_reward_sent', key, { code: r.reservation_code, phone: found.digits, lang });
       } catch {}
     }
   }
@@ -394,7 +443,20 @@ async function processOutboxQueue(client) {
         }).catch(() => {});
         continue;
       }
-      await client.sendMessage(wid._serialized, text);
+      if (row.details?.source === 'coupon_qr' && row.details?.qr_code) {
+        const lang = detectGuestLanguage({ phone: digits });
+        const qrBuf = await renderCouponQrJpegBuffer(client, {
+          guestName: row.details.guest_name || '',
+          rewardUrl: row.details.qr_url || '',
+          code: row.details.qr_code,
+          rewardTitle: row.details.reward_title || '',
+          lang,
+        });
+        const qrMedia = new MessageMedia('image/jpeg', qrBuf.toString('base64'), `${row.details.qr_code}.jpg`);
+        await safeSendMessage(client, wid._serialized, qrMedia, { caption: text, linkPreview: true });
+      } else {
+        await safeSendMessage(client, wid._serialized, text, { linkPreview: true });
+      }
       await fetch(`${SUPABASE_URL}/rest/v1/automation_logs?id=eq.${row.id}`, {
         method: 'PATCH', headers: sbHeaders,
         body: JSON.stringify({ status: 'sent', details: { ...row.details, sent_at: new Date().toISOString() } }),
