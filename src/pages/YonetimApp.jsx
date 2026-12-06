@@ -22,7 +22,7 @@ import {
 import { supabase } from '../lib/supabaseClient';
 import { scanIdDocument, scanIdDocuments, parseGuestImages } from '../lib/idScanner';
 import { downloadCsv, printHtmlReport } from '../lib/exportUtils';
-import { buildWelcomeUpsellMessage, buildZReportData, renderZReportJpeg, Z_REPORT_WHATSAPP_NUMBER } from '../lib/automationUtils';
+import { buildWelcomeUpsellMessage, detectGuestLanguage, buildZReportData, renderZReportJpeg, Z_REPORT_WHATSAPP_NUMBER } from '../lib/automationUtils';
 
 function parseWhatsAppQuickNote(text, rooms) {
   const roomMatch = text.match(/(?:oda\s*#?|room\s*)(\d{1,2})/i) || text.match(/\b([2-9]|10)\s*(?:nolu|numara|numaralı)/i);
@@ -9961,27 +9961,25 @@ export default function YonetimApp() {
                           {(() => {
                             const gPhone = (activeRes.reservation_guests?.[0]?.phone || '').replace(/\D/g, '');
                             const gName = activeRes.reservation_guests?.[0]?.full_name || '';
-                            const gNat = String(activeRes.reservation_guests?.[0]?.nationality || 'TR').toUpperCase();
-                            const autoLang = gNat === 'TR' || gNat === 'TC' || gNat === 'TÜRKİYE' ? 'tr' : 'en';
-                            const msgTr = buildWelcomeUpsellMessage({ guestName: gName, lang: 'tr' });
-                            const msgEn = buildWelcomeUpsellMessage({ guestName: gName, lang: 'en' });
+                            const gNat = activeRes.reservation_guests?.[0]?.nationality || '';
+                            const autoLang = detectGuestLanguage({ phone: gPhone, nationality: gNat });
+                            const msgAuto = buildWelcomeUpsellMessage({ guestName: gName, lang: autoLang });
                             const waTarget = gPhone || '905350209063';
                             return (
                               <>
                                 <a
-                                  href={`https://wa.me/${waTarget}?text=${encodeURIComponent(autoLang === 'en' ? msgEn : msgTr)}`}
+                                  href={`https://wa.me/${waTarget}?text=${encodeURIComponent(msgAuto)}`}
                                   target="_blank"
                                   rel="noreferrer"
                                   className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-semibold"
-                                  title="Oda no/kapı kodu olmadan 7/24 resepsiyon, kahvaltı (09:30-11:30), 7/24 oda servisi, gece 02:00 arka bahçe ve sosyal medya mesajı"
+                                  title="Telefon ülke kodu ve uyruğa göre otomatik dilde (TR/EN/RU/AR/DE) Hoş Geldin & Ek Satış mesajı"
                                 >
                                   ✨ Hoş Geldin &amp; Ek Satış ({autoLang.toUpperCase()})
                                 </a>
                                 <button
                                   type="button"
                                   onClick={async () => {
-                                    const txt = autoLang === 'en' ? msgEn : msgTr;
-                                    try { await navigator.clipboard.writeText(txt); } catch {}
+                                    try { await navigator.clipboard.writeText(msgAuto); } catch {}
                                     setStatusMsg(`Hoş Geldin & Ek Satış (${autoLang.toUpperCase()}) mesajı panoya kopyalandı!`);
                                   }}
                                   className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold"

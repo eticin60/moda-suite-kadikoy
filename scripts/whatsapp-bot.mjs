@@ -6,7 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
-import { buildWelcomeUpsellMessage, buildZReportData, Z_REPORT_WHATSAPP_NUMBER } from '../src/lib/automationUtils.js';
+import { buildWelcomeUpsellMessage, detectGuestLanguage, buildZReportData, Z_REPORT_WHATSAPP_NUMBER } from '../src/lib/automationUtils.js';
 
 const require = createRequire(import.meta.url);
 const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
@@ -153,8 +153,7 @@ async function processWelcomeMessages(client) {
     if (alreadySent.has(r.id)) continue;
     const found = extractPhoneFromReservation(r);
     if (!found) continue;
-    const nat = String(found.guest?.nationality || 'TR').toUpperCase();
-    const lang = nat === 'TR' || nat === 'TC' || nat === 'TÜRKİYE' ? 'tr' : 'en';
+    const lang = detectGuestLanguage({ phone: found.digits, nationality: found.guest?.nationality || '' });
     const msg = buildWelcomeUpsellMessage({ guestName: found.guest?.full_name || '', lang });
 
     try {

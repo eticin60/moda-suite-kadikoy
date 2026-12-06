@@ -3,11 +3,110 @@
 export const Z_REPORT_WHATSAPP_NUMBER = '905447158200'; // +90 544 715 82 00
 
 /**
+ * Telefon ülke kodu + uyruğa göre otomatik misafir dili belirler
+ * +90 / 05xx -> 'tr', +7/+375 -> 'ru', Körfez/Arap ülkeleri -> 'ar', +49/+43/+41 -> 'de', diğer -> 'en'
+ */
+export function detectGuestLanguage({ phone = '', nationality = '' } = {}) {
+  const digits = String(phone || '').replace(/\D/g, '').replace(/^00/, '');
+  if (digits) {
+    if (
+      (digits.length === 10 && digits.startsWith('5')) ||
+      (digits.length === 11 && digits.startsWith('05')) ||
+      digits.startsWith('90')
+    ) {
+      return 'tr';
+    }
+    if (digits.startsWith('7') || digits.startsWith('375') || digits.startsWith('380')) return 'ru';
+    if (/^(966|971|965|974|973|968|962|961|964|20|212)/.test(digits)) return 'ar';
+    if (/^(49|43|41)/.test(digits)) return 'de';
+    return 'en';
+  }
+  const nat = String(nationality || '').trim().toUpperCase();
+  if (!nat || /^(TR|TC|TUR|TURKEY|TÜRKİYE)$/.test(nat)) return 'tr';
+  if (/RUS|UKRA|BELARUS|KAZAK/.test(nat)) return 'ru';
+  if (/SUUD|SAUDI|ARAB|UAE|EMIRAT|KUWAIT|QATAR|EGYPT|MISIR|IRAQ|IRAK|JORDAN|ÜRDÜN|LEBANON|LÜBNAN|MOROCCO|FAS/.test(nat)) return 'ar';
+  if (/ALMAN|GERMAN|DEU|AUSTRIA|AVUSTUR|SWISS|İSVİÇRE/.test(nat)) return 'de';
+  return 'en';
+}
+
+/**
  * Madde 1: Misafir Hoş Geldin & Ek Satış (Upsell) WhatsApp Mesajı
  * ÖNEMLİ: Oda numarası ve kapı kodu KESİNLİKLE yer almaz (resepsiyon 7/24 açıktır).
  */
 export function buildWelcomeUpsellMessage({ guestName = '', lang = 'tr' } = {}) {
   const cleanName = String(guestName || '').trim();
+  if (lang === 'ru') {
+    const greet = cleanName ? `Здравствуйте, ${cleanName}!` : 'Уважаемый гость,';
+    return [
+      `✨ *Добро пожаловать в Kadıköy Moda Suite!*`,
+      `${greet}`,
+      `Мы рады приветствовать вас в самом сердце Моды. Наш ресепшн и кухня работают *круглосуточно (24/7)* — вы всегда можете написать нам в WhatsApp по любому вопросу!`,
+      ``,
+      `🥐 *Завтрак (09:30 – 11:30 | За доп. плату)*`,
+      `Начните утро в нашем саду *Arka Bahçe* или закажите завтрак прямо в номер через *Room Service*.`,
+      ``,
+      `🛎️ *Круглосуточное обслуживание номеров 24/7 (За доп. плату)*`,
+      `Вне зависимости от времени суток вы можете заказать в номер горячий чай, кофе, прохладительные напитки и свежие блюда.`,
+      ``,
+      `🌿 *Сад Arka Bahçe Lounge (Открыт до 02:00 ночи | За доп. плату)*`,
+      `Вечером спускайтесь в наш сад — отдых, напитки и уютная атмосфера ждут вас до *02:00 ночи*.`,
+      ``,
+      `📲 *Наши контакты и соцсети:*`,
+      `🌐 Сайт: https://www.modasuitehotel.com`,
+      `📸 Instagram (@moda.suit34): https://www.instagram.com/moda.suit34/`,
+      `🎵 TikTok (@moda.suite): https://www.tiktok.com/@moda.suite`,
+      ``,
+      `Просто напишите нам сюда в любое время — желаем вам прекрасного отдыха! 💛`,
+    ].join('\n');
+  }
+  if (lang === 'ar') {
+    const greet = cleanName ? `مرحباً ${cleanName}،` : 'ضيفنا العزيز،';
+    return [
+      `✨ *أهلاً بكم في Kadıköy Moda Suite!*`,
+      `${greet}`,
+      `يسعدنا استضافتكم في قلب منطقة مودا. مكتب الاستقبال والمطبخ لدينا مفتوحان *على مدار الساعة 24/7* — لا تترددوا في مراسلتنا عبر واتساب في أي وقت!`,
+      ``,
+      `🥐 *الإفطار الصباحي (09:30 – 11:30 | رسوم إضافية)*`,
+      `استمتعوا بالإفطار في حديقتنا *Arka Bahçe* أو اطلبوه مباشرة إلى جناحكم عبر *خدمة الغرف*.`,
+      ``,
+      `🛎️ *خدمة الغرف 24/7 (رسوم إضافية)*`,
+      `في أي وقت ليلاً أو نهاراً يمكنكم طلب الشاي الساخن، القهوة، المشروبات الباردة والوجبات الطازجة إلى غرفتكم.`,
+      ``,
+      `🌿 *حديقة Arka Bahçe (مفتوحة حتى 02:00 بعد منتصف الليل | رسوم إضافية)*`,
+      `تفضلوا بالنزول إلى الحديقة للاستمتاع بالأجواء والمشروبات حتى الساعة *02:00 فجراً*.`,
+      ``,
+      `📲 *تابعونا واستكشفوا المزيد:*`,
+      `🌐 الموقع: https://www.modasuitehotel.com`,
+      `📸 إنستغرام (@moda.suit34): https://www.instagram.com/moda.suit34/`,
+      `🎵 تيك توك (@moda.suite): https://www.tiktok.com/@moda.suite`,
+      ``,
+      `نتمنى لكم إقامة سعيدة ومريحة! 💛`,
+    ].join('\n');
+  }
+  if (lang === 'de') {
+    const greet = cleanName ? `Hallo ${cleanName},` : 'Liebe(r) Gast,';
+    return [
+      `✨ *Willkommen im Kadıköy Moda Suite!*`,
+      `${greet}`,
+      `Wir freuen uns, Sie im Herzen von Moda begrüßen zu dürfen. Unsere Rezeption & Küche sind *rund um die Uhr (24/7)* für Sie da — schreiben Sie uns jederzeit auf WhatsApp!`,
+      ``,
+      `🥐 *Frühstück (09:30 – 11:30 Uhr | Gegen Aufpreis)*`,
+      `Genießen Sie Ihr Frühstück in unserem Garten *Arka Bahçe* oder bestellen Sie es bequem per *Zimmerservice*.`,
+      ``,
+      `🛎️ *24/7 Zimmerservice (Gegen Aufpreis)*`,
+      `Rund um die Uhr servieren wir Ihnen heißen Tee, Kaffee, Erfrischungsgetränke und frische Speisen direkt aufs Zimmer.`,
+      ``,
+      `🌿 *Arka Bahçe Garten-Lounge (Bis 02:00 Uhr geöffnet | Gegen Aufpreis)*`,
+      `Entspannen Sie abends in unserem Garten bis *02:00 Uhr* nachts bei Drinks und guter Atmosphäre.`,
+      ``,
+      `📲 *Folgen & Entdecken:*`,
+      `🌐 Web: https://www.modasuitehotel.com`,
+      `📸 Instagram (@moda.suit34): https://www.instagram.com/moda.suit34/`,
+      `🎵 TikTok (@moda.suite): https://www.tiktok.com/@moda.suite`,
+      ``,
+      `Schreiben Sie uns hier jederzeit — wir wünschen Ihnen einen wundervollen Aufenthalt! 💛`,
+    ].join('\n');
+  }
   if (lang === 'en') {
     const greet = cleanName ? `Dear ${cleanName},` : 'Dear Guest,';
     return [
