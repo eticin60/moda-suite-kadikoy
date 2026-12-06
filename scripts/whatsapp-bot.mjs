@@ -1,0 +1,231 @@
+// Kadıköy Moda Suite — 0 TL Otomatik WhatsApp Web Köprüsü
+// 1) Yeni check-in olan ve telefonu girilen misafirlere (oda no olmadan) Hoş Geldin & Ek Satış mesajı atar.
+// 2) Her gece 23:55'te Oda Servisi + Arka Bahçe + Kasa + KBS Z-Raporunu JPEG olarak +90 544 715 82 00'a gönderir.
+
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { createRequire } from 'module';
+import { buildWelcomeUpsellMessage, buildZReportData, Z_REPORT_WHATSAPP_NUMBER } from '../src/lib/automationUtils.js';
+
+const require = createRequire(import.meta.url);
+const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
+const qrcode = require('qrcode-terminal');
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+
+function loadEnv() {
+  const envPath = path.join(ROOT, '.env.local');
+  if (!fs.existsSync(envPath)) return {};
+  return Object.fromEntries(
+    fs
+      .readFileSync(envPath, 'utf8')
+      .split(/\r?\n/)
+      .filter((l) => l && !l.trim().startsWith('#') && l.includes('='))
+      .map((l) => {
+        const i = l.indexOf('=');
+        return [l.slice(0, i).trim(), l.slice(i + 1).trim().replace(/^['"]|['"]$/g, '')];
+      })
+  );
+}
+
+const env = loadEnv();
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL || env.VITE_SUPABASE_URL;
+const SUPABASE_KEY = process.env.SUPABASE_SECRET_KEY || env.SUPABASE_SECRET_KEY;
+
+if (!SUPABASE_URL || !SUPABASE_KEY) {
+  console.error('❌ .env.local içinde VITE_SUPABASE_URL veya SUPABASE_SECRET_KEY eksik!');
+  process.exit(1);
+}
+
+const sbHeaders = {
+  apikey: SUPABASE_KEY,
+  Authorization: `Bearer ${SUPABASE_KEY}`,
+  'Content-Type': 'application/json',
+};
+
+const toLocalDateStr = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+function normalizePhoneDigits(raw = '') {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.length === 10 && d.startsWith('5')) return `90${d}`;
+  if (d.length === 11 && d.startsWith('05')) return `90${d.slice(1)}`;
+  if (d.length >= 10 && d.length <= 15) return d;
+  return '';
+}
+
+function extractPhoneFromReservation(r) {
+  const guests = Array.isArray(r.reservation_guests) ? r.reservation_guests : [];
+  for (const g of guests) {
+    const d = normalizePhoneDigits(g.phone);
+    if (d) return { digits: d, guest: g };
+  }
+  const text = `${r.notes || ''} ${r.raw_excel_text || ''}`;
+  const m = text.match(/(?:\+?90|0)?\s*5\d{2}[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}/);
+  if (m) {
+    const d = normalizePhoneDigits(m[0]);
+    if (d) return { digits: d, guest: guests[0] || null };
+  }
+  return null;
+}
+
+async function sbGet(tableQuery) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${tableQuery}`, { headers: sbHeaders });
+  return r.json();
+}
+
+async function logAutomation(jobName, status, details) {
+  await fetch(`${SUPABASE_URL}/rest/v1/automation_logs`, {
+    method: 'POST',
+    headers: sbHeaders,
+    body: JSON.stringify({ job_name: jobName, status, details }),
+  }).catch(() => {});
+}
+
+async function renderZReportJpegBuffer(client, report) {
+  const fmtTry = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`;
+  const html = `<!doctype html><html><body style="margin:0;background:#0b1426;font-family:'Segoe UI',Arial,sans-serif;color:#fff;width:1080px;height:1520px;box-sizing:border-box;padding:48px 64px;border-top:12px solid #f59e0b;">
+    <div style="color:#fbbf24;font-size:32px;font-weight:800;">KADIKÖY MODA SUITE</div>
+    <div style="font-size:44px;font-weight:800;margin-top:6px;">GÜN SONU Z-RAPORU</div>
+    <div style="color:#94a3b8;font-size:24px;margin-top:6px;">Tarih: ${report.dateStr} • Saat: ${report.generatedAt}</div>
+
+    <div style="margin-top:32px;background:rgba(255,255,255,0.06);border:2px solid rgba(255,255,255,0.14);border-radius:24px;padding:28px 32px;">
+      <div style="color:#fbbf24;font-size:24px;font-weight:800;margin-bottom:18px;">💰 KASA & TAHSİLAT DAĞILIMI (BUGÜN)</div>
+      ${[
+        ['Nakit Tahsilat', fmtTry(report.finance.cashIn), '#34d399'],
+        ['POS / Kredi Kartı', fmtTry(report.finance.posIn), '#38bdf8'],
+        ['Şirket IBAN', fmtTry(report.finance.companyIbanIn), '#a78bfa'],
+        ['Şahıs IBAN / Havale', fmtTry(report.finance.personalIbanIn), '#c084fc'],
+        ['Diğer Gelirler', fmtTry(report.finance.otherIn), '#e2e8f0'],
+        ['Toplam Gider / Masraf', `-${fmtTry(report.finance.totalExpense)}`, '#fb7185'],
+        ['NET KASA (GELİR - GİDER)', fmtTry(report.finance.netCashflow), '#fbbf24'],
+      ].map(([k, v, c]) => `<div style="display:flex;justify-content:space-between;font-size:24px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06);"><span style="color:#cbd5e1;">${k}</span><strong style="color:${c};">${v}</strong></div>`).join('')}
+    </div>
+
+    <div style="margin-top:26px;background:rgba(255,255,255,0.06);border:2px solid rgba(255,255,255,0.14);border-radius:24px;padding:28px 32px;">
+      <div style="color:#34d399;font-size:24px;font-weight:800;margin-bottom:18px;">🍽️ ODA SERVİSİ & ARKA BAHÇE DETAYI</div>
+      ${[
+        [`Oda Servisi Siparişleri (${report.fb.roomServiceCount} Adet)`, fmtTry(report.fb.roomServiceTotal), '#34d399'],
+        [`Arka Bahçe Masa Siparişleri (${report.fb.gardenOrderCount} Adet)`, fmtTry(report.fb.gardenOrderTotal), '#34d399'],
+        ['Arka Bahçe Kasa Geliri (Toplam)', fmtTry(report.fb.gardenIncome), '#6ee7b7'],
+        ['Arka Bahçe Gideri', `-${fmtTry(report.fb.gardenExpense)}`, '#fb7185'],
+        ['Bekleyen Açık Bakiye', `${report.finance.pendingCount} Rez • ${fmtTry(report.finance.pendingTotalTry)}`, '#fbbf24'],
+      ].map(([k, v, c]) => `<div style="display:flex;justify-content:space-between;font-size:24px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06);"><span style="color:#cbd5e1;">${k}</span><strong style="color:${c};">${v}</strong></div>`).join('')}
+    </div>
+
+    <div style="margin-top:26px;background:rgba(255,255,255,0.06);border:2px solid rgba(255,255,255,0.14);border-radius:24px;padding:28px 32px;">
+      <div style="color:#38bdf8;font-size:24px;font-weight:800;margin-bottom:18px;">🏨 OPERASYON, TEMİZLİK & KBS ÖZETİ</div>
+      ${[
+        ['Aktif Doluluk', `${report.occupancy.occupied} / ${report.occupancy.totalRooms} Oda`, '#ffffff'],
+        ['Bugünkü Giriş / Çıkış', `${report.occupancy.checkInsToday} Giriş • ${report.occupancy.checkOutsToday} Çıkış`, '#38bdf8'],
+        ['Temizlik Durumu', `${report.occupancy.cleanRooms} Temiz • ${report.occupancy.dirtyRooms} Temizlik Bekliyor`, '#a7f3d0'],
+        ['Emniyet KBS / Kimlik Eksik', report.occupancy.kbsMissingGuests > 0 ? `${report.occupancy.kbsMissingGuests} Kişi Eksik` : 'Tamam (0 Eksik)', report.occupancy.kbsMissingGuests > 0 ? '#fb7185' : '#34d399'],
+        ['Toplam Günlük Ciro', fmtTry(report.finance.totalIncome), '#fbbf24'],
+      ].map(([k, v, c]) => `<div style="display:flex;justify-content:space-between;font-size:24px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06);"><span style="color:#cbd5e1;">${k}</span><strong style="color:${c};">${v}</strong></div>`).join('')}
+    </div>
+
+    <div style="margin-top:34px;color:#64748b;font-size:20px;">Moda Suite PMS Otomatik Z-Raporu • www.modasuitehotel.com</div>
+  </body></html>`;
+
+  const browser = client.pupBrowser;
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1080, height: 1520, deviceScaleFactor: 1 });
+  await page.setContent(html, { waitUntil: 'load' });
+  const buf = await page.screenshot({ type: 'jpeg', quality: 92 });
+  await page.close();
+  return buf;
+}
+
+async function processWelcomeMessages(client) {
+  const today = toLocalDateStr();
+  const [checkedInRes, sentLogs] = await Promise.all([
+    sbGet(`reservations?status=eq.checked_in&check_out=gte.${today}&select=id,reservation_code,notes,raw_excel_text,reservation_guests(full_name,phone,nationality)`),
+    sbGet(`automation_logs?job_name=eq.wa_welcome_sent&order=created_at.desc&limit=200&select=status`),
+  ]);
+  if (!Array.isArray(checkedInRes)) return;
+  const alreadySent = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => l.status));
+
+  for (const r of checkedInRes) {
+    if (alreadySent.has(r.id)) continue;
+    const found = extractPhoneFromReservation(r);
+    if (!found) continue;
+    const nat = String(found.guest?.nationality || 'TR').toUpperCase();
+    const lang = nat === 'TR' || nat === 'TC' || nat === 'TÜRKİYE' ? 'tr' : 'en';
+    const msg = buildWelcomeUpsellMessage({ guestName: found.guest?.full_name || '', lang });
+
+    try {
+      const wid = await client.getNumberId(found.digits);
+      if (!wid) {
+        console.log(`⚠️ WhatsApp hesabı bulunamadı: ${found.digits} (${r.reservation_code})`);
+        await logAutomation('wa_welcome_sent', r.id, { code: r.reservation_code, phone: found.digits, skipped: 'not_on_whatsapp' });
+        continue;
+      }
+      await client.sendMessage(wid._serialized, msg);
+      await logAutomation('wa_welcome_sent', r.id, { code: r.reservation_code, phone: found.digits, lang });
+      console.log(`✅ Hoş Geldin mesajı gönderildi: ${found.digits} (${r.reservation_code})`);
+      await new Promise((res) => setTimeout(res, 2500));
+    } catch (err) {
+      console.error(`❌ Mesaj hatası (${r.reservation_code}):`, err.message);
+    }
+  }
+}
+
+async function processNightlyZReport(client, force = false) {
+  const now = new Date();
+  const today = toLocalDateStr(now);
+  if (!force && (now.getHours() !== 23 || now.getMinutes() < 55)) return;
+
+  const existing = await sbGet(`automation_logs?job_name=eq.wa_zreport_sent&status=eq.${today}&limit=1&select=id`);
+  if (!force && Array.isArray(existing) && existing.length > 0) return;
+
+  const [rooms, reservations, guests, ledger, orders] = await Promise.all([
+    sbGet('rooms?select=id,room_number,housekeeping_status'),
+    sbGet(`reservations?check_out=gte.${today}&status=neq.cancelled&select=*,reservation_guests(*)`),
+    sbGet('reservation_guests?select=id,reservation_id,id_number,kbs_reported'),
+    sbGet(`finance_ledger?entry_date=eq.${today}&select=*`),
+    sbGet(`folio_orders?created_at=gte.${today}T00:00:00&select=*`),
+  ]);
+
+  const report = buildZReportData({ dateStr: today, rooms, reservations, guests, ledger, orders });
+  const jpegBuf = await renderZReportJpegBuffer(client, report);
+  const media = new MessageMedia('image/jpeg', jpegBuf.toString('base64'), `modasuite-z-raporu-${today}.jpg`);
+
+  const wid = await client.getNumberId(Z_REPORT_WHATSAPP_NUMBER);
+  if (wid) {
+    await client.sendMessage(wid._serialized, media, {
+      caption: `📊 *Moda Suite Gün Sonu Z-Raporu (${today})*`,
+    });
+    await logAutomation('wa_zreport_sent', today, { to: Z_REPORT_WHATSAPP_NUMBER, totalIncome: report.finance.totalIncome });
+    console.log(`✅ Z-Raporu JPEG gönderildi -> +${Z_REPORT_WHATSAPP_NUMBER}`);
+  }
+}
+
+const client = new Client({
+  authStrategy: new LocalAuth({ dataPath: path.join(ROOT, '.wwebjs_auth') }),
+  puppeteer: { headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] },
+});
+
+client.on('qr', (qr) => {
+  console.log('\n📱 TELEFONUNUZDAN WHATSAPP -> BAĞLI CİHAZLAR -> CİHAZ BAĞLA İLE OKUTUN:\n');
+  qrcode.generate(qr, { small: true });
+});
+
+client.on('ready', async () => {
+  console.log('🚀 Kadıköy Moda Suite WhatsApp Web Köprüsü AKTİF!');
+  if (process.argv.includes('--test-zreport')) {
+    await processNightlyZReport(client, true);
+  }
+  const tick = async () => {
+    await processWelcomeMessages(client);
+    await processNightlyZReport(client, false);
+  };
+  await tick();
+  setInterval(tick, 30000);
+});
+
+client.on('auth_failure', (m) => console.error('❌ WhatsApp oturum hatası:', m));
+client.initialize();
