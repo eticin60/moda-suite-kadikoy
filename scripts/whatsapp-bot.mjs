@@ -143,7 +143,7 @@ async function renderZReportJpegBuffer(client, report) {
 async function processWelcomeMessages(client) {
   const today = toLocalDateStr();
   const [checkedInRes, sentLogs] = await Promise.all([
-    sbGet(`reservations?status=eq.checked_in&check_out=gte.${today}&select=id,reservation_code,notes,raw_excel_text,reservation_guests(full_name,phone,nationality)`),
+    sbGet(`reservations?status=eq.checked_in&check_out=gte.${today}&select=id,room_id,reservation_code,notes,raw_excel_text,rooms(room_number),reservation_guests(full_name,phone,nationality)`),
     sbGet(`automation_logs?job_name=eq.wa_welcome_sent&order=created_at.desc&limit=200&select=status`),
   ]);
   if (!Array.isArray(checkedInRes)) return;
@@ -154,7 +154,7 @@ async function processWelcomeMessages(client) {
     const found = extractPhoneFromReservation(r);
     if (!found) continue;
     const lang = detectGuestLanguage({ phone: found.digits, nationality: found.guest?.nationality || '' });
-    const msg = buildWelcomeUpsellMessage({ guestName: found.guest?.full_name || '', lang });
+    const msg = buildWelcomeUpsellMessage({ guestName: found.guest?.full_name || '', roomNumber: r.rooms?.room_number || r.room_id, lang });
 
     try {
       const wid = await client.getNumberId(found.digits);

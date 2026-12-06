@@ -9963,7 +9963,7 @@ export default function YonetimApp() {
                             const gName = activeRes.reservation_guests?.[0]?.full_name || '';
                             const gNat = activeRes.reservation_guests?.[0]?.nationality || '';
                             const autoLang = detectGuestLanguage({ phone: gPhone, nationality: gNat });
-                            const msgAuto = buildWelcomeUpsellMessage({ guestName: gName, lang: autoLang });
+                            const msgAuto = buildWelcomeUpsellMessage({ guestName: gName, roomNumber: rm?.room_number, lang: autoLang });
                             const waTarget = gPhone || '905350209063';
                             return (
                               <>

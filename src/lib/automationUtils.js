@@ -31,15 +31,17 @@ export function detectGuestLanguage({ phone = '', nationality = '' } = {}) {
 
 /**
  * Madde 1: Misafir Hoş Geldin & Ek Satış (Upsell) WhatsApp Mesajı
- * ÖNEMLİ: Oda numarası ve kapı kodu KESİNLİKLE yer almaz (resepsiyon 7/24 açıktır).
  */
-export function buildWelcomeUpsellMessage({ guestName = '', lang = 'tr' } = {}) {
+export function buildWelcomeUpsellMessage({ guestName = '', roomNumber = '', lang = 'tr' } = {}) {
   const cleanName = String(guestName || '').trim();
+  const rmStr = String(roomNumber || '').trim();
   if (lang === 'ru') {
     const greet = cleanName ? `Здравствуйте, ${cleanName}!` : 'Уважаемый гость,';
     return [
-      `✨ *Добро пожаловать в Kadıköy Moda Suite!*`,
+      `✨ *Добро пожаловать в Kadıköy Moda Suit Hotel!*`,
       `${greet}`,
+      ...(rmStr ? [`🔑 *Ваш номер: Комната ${rmStr}*`] : []),
+      `📍 *Адрес:* Caferağa Mah., Rıza Paşa Sok. No:33, Kadıköy / İstanbul`,
       `Мы рады приветствовать вас в самом сердце Моды. Наш ресепшн и кухня работают *круглосуточно (24/7)* — вы всегда можете написать нам в WhatsApp по любому вопросу!`,
       ``,
       `🥐 *Завтрак (09:30 – 11:30 | За доп. плату)*`,
@@ -62,8 +64,10 @@ export function buildWelcomeUpsellMessage({ guestName = '', lang = 'tr' } = {}) 
   if (lang === 'ar') {
     const greet = cleanName ? `مرحباً ${cleanName}،` : 'ضيفنا العزيز،';
     return [
-      `✨ *أهلاً بكم في Kadıköy Moda Suite!*`,
+      `✨ *أهلاً بكم في Kadıköy Moda Suit Hotel!*`,
       `${greet}`,
+      ...(rmStr ? [`🔑 *غرفتكم: غرفة ${rmStr}*`] : []),
+      `📍 *العنوان:* Caferağa Mah., Rıza Paşa Sok. No:33, Kadıköy / İstanbul`,
       `يسعدنا استضافتكم في قلب منطقة مودا. مكتب الاستقبال والمطبخ لدينا مفتوحان *على مدار الساعة 24/7* — لا تترددوا في مراسلتنا عبر واتساب في أي وقت!`,
       ``,
       `🥐 *الإفطار الصباحي (09:30 – 11:30 | رسوم إضافية)*`,
@@ -86,8 +90,10 @@ export function buildWelcomeUpsellMessage({ guestName = '', lang = 'tr' } = {}) 
   if (lang === 'de') {
     const greet = cleanName ? `Hallo ${cleanName},` : 'Liebe(r) Gast,';
     return [
-      `✨ *Willkommen im Kadıköy Moda Suite!*`,
+      `✨ *Willkommen im Kadıköy Moda Suit Hotel!*`,
       `${greet}`,
+      ...(rmStr ? [`🔑 *Ihr Zimmer: Zimmer ${rmStr}*`] : []),
+      `📍 *Adresse:* Caferağa Mah., Rıza Paşa Sok. No:33, Kadıköy / İstanbul`,
       `Wir freuen uns, Sie im Herzen von Moda begrüßen zu dürfen. Unsere Rezeption & Küche sind *rund um die Uhr (24/7)* für Sie da — schreiben Sie uns jederzeit auf WhatsApp!`,
       ``,
       `🥐 *Frühstück (09:30 – 11:30 Uhr | Gegen Aufpreis)*`,
@@ -110,8 +116,10 @@ export function buildWelcomeUpsellMessage({ guestName = '', lang = 'tr' } = {}) 
   if (lang === 'en') {
     const greet = cleanName ? `Dear ${cleanName},` : 'Dear Guest,';
     return [
-      `✨ *Welcome to Kadıköy Moda Suite!*`,
+      `✨ *Welcome to Kadıköy Moda Suit Hotel!*`,
       `${greet}`,
+      ...(rmStr ? [`🔑 *Your Room: Room ${rmStr}*`] : []),
+      `📍 *Address:* Caferağa Mah., Rıza Paşa Sok. No:33, Kadıköy / İstanbul`,
       `We are delighted to host you in the heart of Moda. Our reception & kitchen are open *24/7* — feel free to message us anytime on WhatsApp for whatever you need!`,
       ``,
       `🍽️ *Breakfast (09:30 – 11:30 | Extra Charge)*`,
@@ -134,8 +142,10 @@ export function buildWelcomeUpsellMessage({ guestName = '', lang = 'tr' } = {}) 
 
   const greet = cleanName ? `Merhaba ${cleanName},` : 'Merhaba Değerli Misafirimiz,';
   return [
-    `✨ *Kadıköy Moda Suite’e Hoş Geldiniz!*`,
+    `✨ *Kadıköy Moda Suit Hotel’e Hoş Geldiniz!*`,
     `${greet}`,
+    ...(rmStr ? [`🔑 *Odanız: Oda ${rmStr}*`] : []),
+    `📍 *Adres:* Caferağa Mah., Rıza Paşa Sok. No:33, Kadıköy / İstanbul`,
     `Moda’nın kalbinde sizi ağırlamaktan büyük mutluluk duyuyoruz. Resepsiyonumuz ve mutfağımız *7/24 kesintisiz açıktır* — tüm ihtiyaçlarınız için bize dilediğiniz an WhatsApp’tan ulaşabilirsiniz.`,
     ``,
     `🥐 *Sabah Kahvaltısı (09:30 – 11:30 | Ekstra Ücretli)*`,
