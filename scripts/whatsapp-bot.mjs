@@ -400,12 +400,18 @@ async function processNightlyZReport(client, force = false) {
     const jpegBuf = await renderZReportJpegBuffer(client, report);
     const media = new MessageMedia('image/jpeg', jpegBuf.toString('base64'), `modasuite-z-raporu-${reportDate}.jpg`);
     await client.sendMessage(wid._serialized, media, { caption: captionText });
+    await logAutomation('wa_zreport_sent', reportDate, { to: Z_REPORT_WHATSAPP_NUMBER, totalIncome: report.finance.totalIncome });
+    console.log(`✅ Z-Raporu gönderildi (${reportDate}) -> +${Z_REPORT_WHATSAPP_NUMBER}`);
   } catch (err) {
     console.error('⚠️ Z-Raporu JPEG üretilemedi, metin olarak gönderiliyor:', err?.message);
-    await client.sendMessage(wid._serialized, captionText);
+    try {
+      await client.sendMessage(wid._serialized, captionText);
+      await logAutomation('wa_zreport_sent', reportDate, { to: Z_REPORT_WHATSAPP_NUMBER, totalIncome: report.finance.totalIncome, fallback: 'text' });
+      console.log(`✅ Z-Raporu metin olarak gönderildi (${reportDate}) -> +${Z_REPORT_WHATSAPP_NUMBER}`);
+    } catch (err2) {
+      console.error('❌ Z-Raporu metin gönderimi de başarısız:', err2?.message);
+    }
   }
-  await logAutomation('wa_zreport_sent', reportDate, { to: Z_REPORT_WHATSAPP_NUMBER, totalIncome: report.finance.totalIncome });
-  console.log(`✅ Z-Raporu gönderildi (${reportDate}) -> +${Z_REPORT_WHATSAPP_NUMBER}`);
 }
 
 const chromeCandidates = [
@@ -436,11 +442,19 @@ client.on('ready', async () => {
     await processNightlyZReport(client, true);
   }
   const tick = async () => {
-    await processOutboxQueue(client);
-    await processWelcomeMessages(client);
-    await processScheduledUpsellMessages(client);
-    await processSatisfactionAndCheckoutRewards(client);
-    await processNightlyZReport(client, false);
+    for (const [name, fn] of [
+      ['outbox', () => processOutboxQueue(client)],
+      ['welcome', () => processWelcomeMessages(client)],
+      ['upsell', () => processScheduledUpsellMessages(client)],
+      ['reviews', () => processSatisfactionAndCheckoutRewards(client)],
+      ['zreport', () => processNightlyZReport(client, false)],
+    ]) {
+      try {
+        await fn();
+      } catch (err) {
+        console.error(`⚠️ ${name} döngü hatası:`, err?.message || err);
+      }
+    }
   };
   await tick();
   setInterval(tick, 15000);
