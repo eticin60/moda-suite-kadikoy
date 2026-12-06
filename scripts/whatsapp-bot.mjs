@@ -167,11 +167,32 @@ async function renderZReportJpegBuffer(client, report) {
 
   const browser = client.pupBrowser;
   const page = await browser.newPage();
-  await page.setViewport({ width: 1080, height: totalH, deviceScaleFactor: 1 });
-  await page.setContent(html, { waitUntil: 'load' });
-  const buf = await page.screenshot({ type: 'jpeg', quality: 92 });
-  await page.close();
-  return buf;
+  try {
+    await page.setViewport({ width: 1080, height: totalH, deviceScaleFactor: 1 });
+    await page.setContent(html, { waitUntil: 'load' });
+    return await page.screenshot({ type: 'jpeg', quality: 92 });
+  } finally {
+    await page.close().catch(() => {});
+    await client.pupPage?.bringToFront().catch(() => {});
+  }
+}
+
+async function safeSendMessage(client, chatId, content, options = {}) {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      await client.pupPage
+        ?.waitForFunction(() => Boolean(window.WWebJS && window.WWebJS.getChat), { timeout: 15000 })
+        .catch(() => {});
+      return await client.sendMessage(chatId, content, { sendSeen: false, ...options });
+    } catch (err) {
+      const msg = err?.message || '';
+      if (attempt === 1 && (msg.includes('getChat') || msg.includes('WWebJS'))) {
+        await new Promise((r) => setTimeout(r, 3000));
+        continue;
+      }
+      throw err;
+    }
+  }
 }
 
 async function processWelcomeMessages(client) {
@@ -399,13 +420,13 @@ async function processNightlyZReport(client, force = false) {
   try {
     const jpegBuf = await renderZReportJpegBuffer(client, report);
     const media = new MessageMedia('image/jpeg', jpegBuf.toString('base64'), `modasuite-z-raporu-${reportDate}.jpg`);
-    await client.sendMessage(wid._serialized, media, { caption: captionText });
+    await safeSendMessage(client, wid._serialized, media, { caption: captionText });
     await logAutomation('wa_zreport_sent', reportDate, { to: Z_REPORT_WHATSAPP_NUMBER, totalIncome: report.finance.totalIncome });
-    console.log(`✅ Z-Raporu gönderildi (${reportDate}) -> +${Z_REPORT_WHATSAPP_NUMBER}`);
+    console.log(`✅ Z-Raporu JPEG gönderildi (${reportDate}) -> +${Z_REPORT_WHATSAPP_NUMBER}`);
   } catch (err) {
-    console.error('⚠️ Z-Raporu JPEG üretilemedi, metin olarak gönderiliyor:', err?.message);
+    console.error('⚠️ Z-Raporu JPEG üretilemedi/gönderilemedi, metin olarak gönderiliyor:', err?.message);
     try {
-      await client.sendMessage(wid._serialized, captionText);
+      await safeSendMessage(client, wid._serialized, captionText);
       await logAutomation('wa_zreport_sent', reportDate, { to: Z_REPORT_WHATSAPP_NUMBER, totalIncome: report.finance.totalIncome, fallback: 'text' });
       console.log(`✅ Z-Raporu metin olarak gönderildi (${reportDate}) -> +${Z_REPORT_WHATSAPP_NUMBER}`);
     } catch (err2) {
