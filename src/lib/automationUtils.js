@@ -205,7 +205,7 @@ export function buildWelcomeUpsellMessage({ guestName = '', roomNumber = '', lan
  */
 export function buildArrivalDayPrepMessage({ guestName = '', lang = 'tr' } = {}) {
   const cleanName = String(guestName || '').trim();
-  const mapUrl = 'https://maps.google.com/?q=Moda+Suite+Hotel+Kadikoy+Istanbul';
+  const mapUrl = 'https://maps.app.goo.gl/u4JCWSmk3KDNT2WeA';
   if (lang === 'en') {
     return [
       `✨ *We’re Getting Your Suite Ready for Today!*`,
