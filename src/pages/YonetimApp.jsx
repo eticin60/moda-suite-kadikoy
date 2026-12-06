@@ -6400,6 +6400,75 @@ export default function YonetimApp() {
                   >
                     🖨️ Kasa PDF
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const todayLed = ledger.filter((l) => l.entry_date === todayStr);
+                      const sumMethod = (rx) => todayLed.filter((l) => l.entry_type === 'gelir' && parseLedgerCurrency(l) === 'TRY' && rx.test(l.payment_method || '')).reduce((s, l) => s + Number(l.amount || 0), 0);
+                      const cashIn = sumMethod(/nakit/i);
+                      const posIn = sumMethod(/pos|kart/i);
+                      const ibanIn = sumMethod(/iban|havale/i);
+                      const otherIn = todayLed.filter((l) => l.entry_type === 'gelir' && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0) - cashIn - posIn - ibanIn;
+                      const expOut = todayLed.filter((l) => l.entry_type !== 'gelir' && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
+                      const netToday = cashIn + posIn + ibanIn + otherIn - expOut;
+                      const occCnt = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && r.status === 'checked_in')).length;
+                      const occPct = rooms.length ? Math.round((occCnt / rooms.length) * 100) : 0;
+                      const todayTrs = todayLed.map((l) => `<tr><td>${l.entry_type.toUpperCase()}</td><td>${l.payment_method}</td><td>${l.description || ''}</td><td><strong>${l.entry_type === 'gelir' ? '+' : '-'}${currencySymbol(parseLedgerCurrency(l))}${Number(l.amount || 0).toLocaleString('tr-TR')}</strong></td></tr>`).join('') || '<tr><td colspan="4">Bugün kasa hareketi yok</td></tr>';
+                      const openBals = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && Number(r.remaining_balance || 0) > 0).map((r) => `<tr><td>Oda ${r.rooms?.room_number || r.room_id}</td><td>${r.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || r.reservation_code}</td><td>${r.check_in} → ${r.check_out}</td><td><strong>${currencySymbol(r.currency)}${Number(r.remaining_balance).toLocaleString('tr-TR')}</strong></td></tr>`).join('') || '<tr><td colspan="4">Açık bakiye yok</td></tr>';
+                      printHtmlReport(
+                        `Günlük Z-Raporu (${todayStr})`,
+                        `Doluluk: ${occCnt}/${rooms.length} Oda (%${occPct}) • Net Gün Sonu TL: ₺${netToday.toLocaleString('tr-TR')}`,
+                        `<div class="grid">
+                          <div class="stat"><span>💵 Nakit Giriş</span><strong>₺${cashIn.toLocaleString('tr-TR')}</strong></div>
+                          <div class="stat"><span>💳 POS / Kart</span><strong>₺${posIn.toLocaleString('tr-TR')}</strong></div>
+                          <div class="stat"><span>🏦 IBAN / Havale</span><strong>₺${ibanIn.toLocaleString('tr-TR')}</strong></div>
+                          <div class="stat"><span>➖ Bugünkü Gider</span><strong>-₺${expOut.toLocaleString('tr-TR')}</strong></div>
+                        </div>
+                        <h3>Bugünkü Kasa Hareketleri (${todayLed.length})</h3>
+                        <table><thead><tr><th>Tip</th><th>Yöntem</th><th>Açıklama</th><th>Tutar</th></tr></thead><tbody>${todayTrs}</tbody></table>
+                        <h3>Tahsil Edilecek Açık Bakiyeler</h3>
+                        <table><thead><tr><th>Oda</th><th>Misafir</th><th>Tarih</th><th>Kalan</th></tr></thead><tbody>${openBals}</tbody></table>`
+                      );
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/45 text-indigo-100 font-bold"
+                  >
+                    🧾 Günlük Z-Raporu
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const d7 = toLocalDateStr(new Date(nowObj.getTime() - 7 * 86400000));
+                      const d30 = toLocalDateStr(new Date(nowObj.getTime() - 30 * 86400000));
+                      const calcSpan = (fromStr) => {
+                        const rows = ledger.filter((l) => l.entry_date >= fromStr && parseLedgerCurrency(l) === 'TRY');
+                        const inc = rows.filter((l) => l.entry_type === 'gelir').reduce((s, l) => s + Number(l.amount || 0), 0);
+                        const exp = rows.filter((l) => l.entry_type !== 'gelir').reduce((s, l) => s + Number(l.amount || 0), 0);
+                        return { inc, exp, net: inc - exp, cnt: rows.length };
+                      };
+                      const s7 = calcSpan(d7);
+                      const s30 = calcSpan(d30);
+                      const chTotals = ['direct', 'airbnb', 'expedia', 'booking', 'whatsapp'].map((ch) => {
+                        const cRows = (historyReservations.length ? historyReservations : reservations).filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.check_in >= d30 && String(r.channel || '').toLowerCase().includes(ch));
+                        const sum = cRows.reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
+                        return `<tr><td>${getChannelLabel(ch)}</td><td>${cRows.length} Kayıt</td><td><strong>₺${Math.round(sum).toLocaleString('tr-TR')}</strong></td></tr>`;
+                      }).join('');
+                      printHtmlReport(
+                        '7 Günlük & 30 Günlük Finansal Performans Raporu',
+                        `Rapor Tarihi: ${todayStr}`,
+                        `<div class="grid">
+                          <div class="stat"><span>Son 7 Gün Gelir</span><strong>+₺${Math.round(s7.inc).toLocaleString('tr-TR')}</strong></div>
+                          <div class="stat"><span>Son 7 Gün Net Kâr</span><strong>₺${Math.round(s7.net).toLocaleString('tr-TR')}</strong></div>
+                          <div class="stat"><span>Son 30 Gün Gelir</span><strong>+₺${Math.round(s30.inc).toLocaleString('tr-TR')}</strong></div>
+                          <div class="stat"><span>Son 30 Gün Net Kâr</span><strong>₺${Math.round(s30.net).toLocaleString('tr-TR')}</strong></div>
+                        </div>
+                        <h3>Son 30 Gün Kanal Bazlı Konaklama Cirosu</h3>
+                        <table><thead><tr><th>Kanal</th><th>Kayıt Adedi</th><th>Toplam Tutar</th></tr></thead><tbody>${chTotals}</tbody></table>`
+                      );
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-purple-500/25 hover:bg-purple-500/40 border border-purple-400/45 text-purple-100 font-bold"
+                  >
+                    📈 7g / 30g Rapor
+                  </button>
                   <span className="text-gray-400">Kurlar:</span>
                   <label className="flex items-center gap-1 bg-white/[0.06] border border-white/10 rounded-lg px-2 py-1">
                     <span className="text-amber-300 font-bold">1 € =</span>
@@ -8831,6 +8900,76 @@ export default function YonetimApp() {
                         </div>
                       </button>
                     </div>
+
+                    {/* ⏱️ HIZLI SÜRE & KONAKLAMA UZATMA (+SAAT / +GECE) */}
+                    {activeRes.status !== 'cancelled' && activeRes.status !== 'checked_out' && (() => {
+                      const extendStayHours = async (addHours) => {
+                        const curT = (activeRes.check_out_time || '11:00').split(':').map(Number);
+                        const baseMin = (curT[0] || 11) * 60 + (curT[1] || 0) + addHours * 60;
+                        const clampedMin = Math.min(23 * 60 + 45, baseMin);
+                        const nextTime = `${String(Math.floor(clampedMin / 60)).padStart(2, '0')}:${String(clampedMin % 60).padStart(2, '0')}`;
+                        await quickFixReservation(activeRes, { check_out_time: nextTime }, `Oda ${rm?.room_number} çıkış saati +${addHours} saat (${nextTime}) uzatıldı`);
+                        await recordStaffAction('REZERVASYON_UZAT', activeRes.reservation_code, `Oda ${rm?.room_number} çıkış saati → ${nextTime}`);
+                      };
+                      const extendStayNights = async (addNights) => {
+                        const oldCo = activeRes.check_out || todayStr;
+                        const nextCo = toLocalDateStr(new Date(new Date(`${oldCo}T12:00:00`).getTime() + addNights * 86400000));
+                        const conflict = getDateConflict(activeRes.room_id, oldCo, nextCo, activeRes.id);
+                        if (conflict) {
+                          setStatusMsg(`⚠️ Uzatılamadı (${oldCo} → ${nextCo} dolu): ${conflict.reason}`);
+                          return;
+                        }
+                        const extraAmt = calcRoomStayPrice(activeRes.room_id, oldCo, nextCo);
+                        const nextTotal = Number(activeRes.guest_paid_total || 0) + extraAmt;
+                        const pRes = await portalExec('update_res_details', {
+                          reservation_id: activeRes.id,
+                          check_out: nextCo,
+                          guest_paid_total: nextTotal,
+                        });
+                        if (pRes?.error) { setStatusMsg(`Uzatma hatası: ${pRes.error.message}`); return; }
+                        if (!pRes) {
+                          const { error } = await supabase.from('reservations').update({ check_out: nextCo, guest_paid_total: nextTotal }).eq('id', activeRes.id);
+                          if (error) { setStatusMsg(`Uzatma hatası: ${error.message}`); return; }
+                        }
+                        await recordStaffAction('REZERVASYON_UZAT', activeRes.reservation_code, `Oda ${rm?.room_number} +${addNights} Gece (Yeni çıkış: ${nextCo} • +₺${extraAmt})`);
+                        setStatusMsg(`✅ Oda ${rm?.room_number} +${addNights} gece uzatıldı! Yeni çıkış: ${nextCo} (+₺${extraAmt.toLocaleString('tr-TR')})`);
+                        loadAll();
+                      };
+                      return (
+                        <div className="rounded-2xl bg-indigo-500/10 border border-indigo-400/30 p-3 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-bold text-indigo-200 text-xs">⏱️ Hızlı Süre / Gece Uzatma</span>
+                            <span className="text-[10px] text-gray-300">Mevcut Çıkış: <strong className="text-white">{activeRes.check_out} {activeRes.check_out_time || '11:00'}</strong></span>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {[1, 2, 3].map((h) => (
+                              <button
+                                key={`ext-h-${h}`}
+                                type="button"
+                                onClick={() => extendStayHours(h)}
+                                className="px-2.5 py-1 rounded-xl bg-white/10 hover:bg-indigo-400 hover:text-slate-950 border border-white/15 text-[11px] font-bold text-indigo-100 transition active:scale-95"
+                              >
+                                +{h} Saat
+                              </button>
+                            ))}
+                            {[
+                              { n: 1, label: '+1 Gece' },
+                              { n: 2, label: '+2 Gece' },
+                              { n: 7, label: '+1 Hafta' },
+                            ].map((d) => (
+                              <button
+                                key={`ext-n-${d.n}`}
+                                type="button"
+                                onClick={() => extendStayNights(d.n)}
+                                className="px-2.5 py-1 rounded-xl bg-indigo-500/25 hover:bg-indigo-400 hover:text-slate-950 border border-indigo-400/40 text-[11px] font-bold text-white transition active:scale-95"
+                              >
+                                📅 {d.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     {/* ☕ HIZLI ÇAY / KAHVE / MİNİBAR & İKRAM EKLEME */}
                     {(() => {
