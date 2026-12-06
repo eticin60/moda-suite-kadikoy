@@ -10530,11 +10530,14 @@ export default function YonetimApp() {
                               const nextExtra = Number(activeRes.folio_extras_total || 0) + preset.amt;
                               setReservations((prev) => prev.map((row) => (row.id === activeRes.id ? { ...row, folio_extras_total: nextExtra, notes: `${row.notes || ''} | +₺${preset.amt} ${preset.label}`.trim() } : row)));
                               setStatusMsg(`Oda ${rm?.room_number} hesabına +₺${preset.amt} (${preset.label}) eklendi.`);
-                              await supabase.from('reservations').update({
-                                folio_extras_total: nextExtra,
-                                notes: `${activeRes.notes || ''} | +₺${preset.amt} ${preset.label}`.trim(),
-                              }).eq('id', activeRes.id);
-                              await recordStaffAction('ODA_EKSTRA', activeRes.reservation_code, `+₺${preset.amt} ${preset.label}`);
+                              const pRes = await portalExec('add_extra', { reservation_id: activeRes.id, amount: preset.amt, label: preset.label });
+                              if (!pRes) {
+                                await supabase.from('reservations').update({
+                                  folio_extras_total: nextExtra,
+                                  notes: `${activeRes.notes || ''} | +₺${preset.amt} ${preset.label}`.trim(),
+                                }).eq('id', activeRes.id);
+                                await recordStaffAction('ODA_EKSTRA', activeRes.reservation_code, `+₺${preset.amt} ${preset.label}`);
+                              }
                               void loadAll();
                             }}
                             className="px-2 py-1 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/30 text-amber-200 font-semibold"
@@ -10564,26 +10567,29 @@ export default function YonetimApp() {
                                 const noteAdd = `${activeRes.notes || ''} | +₺${item.amt} ${item.label} (Arka Bahçe)`.trim();
                                 setReservations((prev) => prev.map((row) => (row.id === activeRes.id ? { ...row, folio_extras_total: nextExtra, notes: noteAdd } : row)));
                                 setStatusMsg(`🌿 Oda ${rm?.room_number} hesabına +₺${item.amt} (${item.label}) Arka Bahçe siparişi işlendi.`);
-                                await supabase.from('reservations').update({ folio_extras_total: nextExtra, notes: noteAdd }).eq('id', activeRes.id);
-                                const { data: ordRow } = await supabase.from('folio_orders').insert({
-                                  room_id: activeRes.room_id,
-                                  reservation_id: activeRes.id,
-                                  source_unit: `Oda ${rm?.room_number} — Arka Bahçe`,
-                                  total_amount: item.amt,
-                                  charge_to_room: true,
-                                  status: 'served',
-                                }).select().single();
-                                if (ordRow?.id) {
-                                  await supabase.from('folio_order_items').insert({
-                                    order_id: ordRow.id,
-                                    menu_item_id: item.id || null,
-                                    item_name: item.label,
-                                    quantity: 1,
-                                    unit_price: item.amt,
-                                    line_total: item.amt,
-                                  });
+                                const pRes = await portalExec('add_extra', { reservation_id: activeRes.id, amount: item.amt, label: `${item.label} (Arka Bahçe)` });
+                                if (!pRes) {
+                                  await supabase.from('reservations').update({ folio_extras_total: nextExtra, notes: noteAdd }).eq('id', activeRes.id);
+                                  const { data: ordRow } = await supabase.from('folio_orders').insert({
+                                    room_id: activeRes.room_id,
+                                    reservation_id: activeRes.id,
+                                    source_unit: `Oda ${rm?.room_number} — Arka Bahçe`,
+                                    total_amount: item.amt,
+                                    charge_to_room: true,
+                                    status: 'served',
+                                  }).select().single();
+                                  if (ordRow?.id) {
+                                    await supabase.from('folio_order_items').insert({
+                                      order_id: ordRow.id,
+                                      menu_item_id: item.id || null,
+                                      item_name: item.label,
+                                      quantity: 1,
+                                      unit_price: item.amt,
+                                      line_total: item.amt,
+                                    });
+                                  }
+                                  await recordStaffAction('BAHCE_ODAYA', activeRes.reservation_code, `+₺${item.amt} ${item.label} (Arka Bahçe)`);
                                 }
-                                await recordStaffAction('BAHCE_ODAYA', activeRes.reservation_code, `+₺${item.amt} ${item.label} (Arka Bahçe)`);
                                 void loadAll();
                               }}
                               className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 font-semibold text-[11px]"
