@@ -1547,7 +1547,21 @@ export default function YonetimApp() {
     // Ödeme SADECE açıkça tahsilat ifadesi geçerse alınmış sayılır (aksi halde sadece borç/toplam olarak işlenir)
     const paid = amount > 0 && /ödendi|alındı|peşin|ödedi|çekildi|tahsil\s*edildi/i.test(low);
     const is_short_stay = /kısa|saatlik/i.test(low);
-    const times = [...txt.matchAll(/(?:^|\s)([01]?\d|2[0-3]):([0-5]\d)(?=\s|$)/g)].map((m) => `${m[1].padStart(2, '0')}:${m[2]}`);
+    const times = [...txt.matchAll(/(?:^|[^\d])([01]?\d|2[0-3])[:.]([0-5]\d)(?=[^\d]|$)/g)].map((m) => `${m[1].padStart(2, '0')}:${m[2]}`);
+    if (parsedGuests.length === 0) {
+      const nameAdina = txt.match(/([A-ZÇĞİÖŞÜa-zçğıöşü]+(?:\s+[A-ZÇĞİÖŞÜa-zçğıöşü]+)?)\s+(?:bey|hanım|hanim|adına|adina)/i)?.[1]?.trim();
+      if (nameAdina && !/oda|numara|gün|gece|saat|nakit|kart|iban/i.test(nameAdina)) {
+        parsedGuests.push({
+          full_name: nameAdina.toLocaleUpperCase('tr-TR'),
+          id_type: 'TC_KIMLIK',
+          id_number: null,
+          birth_date: null,
+          nationality: 'TR',
+          gender: 'belirtilmedi',
+          phone: null,
+        });
+      }
+    }
 
     let action = 'new_booking';
     if (/taşı/i.test(low) && roomNum && targetRoomNum) action = 'move_room';
@@ -1564,7 +1578,7 @@ export default function YonetimApp() {
       hk_request: `Oda ${roomNum || '?'} temizlik / oda isteği`,
       block_room: `Oda ${roomNum || '?'} satışa kapatma`,
       move_room: `Oda ${roomNum || '?'} → Oda ${targetRoomNum || '?'} taşıma`,
-      new_booking: `Oda ${roomNum || '?'} için ${parsedGuests.length ? `${parsedGuests.map((g) => g.full_name).join(' & ')} (${parsedGuests.length} kimlik)` : 'yeni kayıt'}`,
+      new_booking: `Oda ${roomNum || '?'} için ${parsedGuests.length ? `${parsedGuests.map((g) => g.full_name).join(' & ')}` : 'yeni kayıt'}`,
     };
 
     return {
@@ -1578,7 +1592,7 @@ export default function YonetimApp() {
       check_in_time: times[0] || null,
       check_out_time: times[1] || null,
       is_short_stay,
-      status: /rezerve|gelecek/i.test(low) && !/geldi|girdi/i.test(low) ? 'confirmed' : 'checked_in',
+      status: /rezerve|rezervasyon|gelecek|girecek|yarın|alınacak/i.test(low) && !/geldi|girdi|giriş\s*yaptı|odada/i.test(low) ? 'confirmed' : 'checked_in',
       amount,
       currency,
       paid,
