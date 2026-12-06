@@ -836,7 +836,21 @@ export default function YonetimApp() {
     if (r5.data) setInventory(r5.data);
     if (r7.data) setSocialQueue(r7.data);
     if (r8.data) setCameras(r8.data);
-    if (r9.data) setIcalFeeds(r9.data);
+    if (r9.data) {
+      setIcalFeeds(r9.data);
+      const activeFeeds = r9.data.filter((f) => f.active);
+      const latestSyncMs = activeFeeds.reduce((mx, f) => Math.max(mx, f.last_synced_at ? new Date(f.last_synced_at).getTime() : 0), 0);
+      const nowMs = Date.now();
+      if (activeFeeds.length > 0 && nowMs - latestSyncMs > 15 * 60 * 1000 && nowMs - (window.__msLastOtaSync || 0) > 10 * 60 * 1000) {
+        window.__msLastOtaSync = nowMs;
+        fetch('/api/cron/sync-ota?manual=1', { method: 'POST' })
+          .then((res) => res.json())
+          .then((d) => {
+            if (d?.ok && Number(d.syncedCount || 0) > 0) loadAll();
+          })
+          .catch(() => {});
+      }
+    }
     if (r10.data) setAutoLogs(r10.data);
     if (r11?.data) setDigitalAccounts(r11.data);
     if (r12?.data && r12.data.length > 0) setStaffList(r12.data);
@@ -8102,7 +8116,27 @@ export default function YonetimApp() {
 
             {/* Sağ: iCal + TV/Mi Stick Kasası + Otomasyon Logları */}
             <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-4">
-              <h2 className="font-serif text-xl font-bold text-white">Airbnb / Expedia Çift Yönlü iCal Kanal Yöneticisi</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-serif text-xl font-bold text-white">Airbnb / Expedia Çift Yönlü iCal Kanal Yöneticisi</h2>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setStatusMsg('🔄 Airbnb & Expedia takvimleri taranıyor...');
+                    try {
+                      const r = await fetch('/api/cron/sync-ota?manual=1', { method: 'POST' });
+                      const d = await r.json();
+                      if (!r.ok || !d?.ok) throw new Error(d?.error || 'Senkronizasyon hatası');
+                      setStatusMsg(`✅ iCal tarandı (${d.feeds || 0} feed, +${d.syncedCount || 0} yeni kayıt takvime eklendi).`);
+                      void loadAll();
+                    } catch (err) {
+                      setStatusMsg(`⚠️ iCal senkron hatası: ${err.message}`);
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs shadow"
+                >
+                  🔄 Şimdi Senkronize Et
+                </button>
+              </div>
               <form onSubmit={handleAddIcalFeed} className="grid grid-cols-2 gap-2">
                 <select value={newFeed.room_id} onChange={(e) => setNewFeed({ ...newFeed, room_id: e.target.value })} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
                   {rooms.map((r) => <option key={r.id} value={r.id}>Oda {r.room_number}</option>)}

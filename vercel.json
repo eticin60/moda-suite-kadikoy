@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/nightly-backup",
       "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/cron/sync-ota",
+      "schedule": "0 6 * * *"
     }
   ]
 }
