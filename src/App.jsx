@@ -1758,6 +1758,31 @@ export default function App() {
   const [installPromptEvent, setInstallPromptEvent] = useState(null);
   const [installModalOpen, setInstallModalOpen] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
+  const [headerHidden, setHeaderHidden] = useState(false);
+
+  useEffect(() => {
+    let lastY = window.scrollY || 0;
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(() => {
+        const y = window.scrollY || 0;
+        const delta = y - lastY;
+        if (y <= 80) {
+          setHeaderHidden(false);
+        } else if (delta > 6) {
+          setHeaderHidden(true);
+        } else if (delta < -4) {
+          setHeaderHidden(false);
+        }
+        lastY = y;
+        ticking = false;
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     const standalone =
@@ -2003,11 +2028,15 @@ export default function App() {
       />
 
       {/* --- APPLE DYNAMIC ISLAND TARZI ÇİFT KATMANLI ŞEFFAF LIQUID GLASS ÜST BAR --- */}
-      <header className="fixed top-0 left-0 right-0 z-40 px-3 sm:px-6 safe-top pointer-events-none flex flex-col items-center gap-1.5">
+      <header
+        className={`fixed top-0 left-0 right-0 z-40 px-3 sm:px-6 safe-top pointer-events-none flex flex-col items-center gap-1.5 transition-all duration-300 ease-out ${
+          headerHidden ? 'opacity-0 -translate-y-8' : 'opacity-100 translate-y-0'
+        }`}
+      >
         {/* Üst Dynamic Island: Ortalanmış Büyük Logo & Marka */}
         <button
           onClick={() => scrollToSection('hero')}
-          className="pointer-events-auto group flex items-center gap-3 px-5 py-2 rounded-full liquid-glass bg-white/[0.1] hover:bg-white/[0.16] border border-amber-400/45 shadow-[0_12px_35px_rgba(0,0,0,0.32)] transition-all"
+          className={`${headerHidden ? 'pointer-events-none' : 'pointer-events-auto'} group flex items-center gap-3 px-5 py-2 rounded-full liquid-glass bg-white/[0.1] hover:bg-white/[0.16] border border-amber-400/45 shadow-[0_12px_35px_rgba(0,0,0,0.32)] transition-all`}
         >
           <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 border-amber-400/70 shadow-md shadow-amber-500/25 shrink-0">
             <img
@@ -2032,7 +2061,7 @@ export default function App() {
           style={{
             background: `linear-gradient(135deg, ${activeTheme.glowBg} 0%, rgba(13, 21, 40, 0.55) 55%, rgba(255, 255, 255, 0.04) 100%)`,
           }}
-          className={`relative overflow-hidden rounded-full liquid-glass ${activeTheme.borderClass} transition-all duration-700 px-2.5 sm:px-4 py-1.5 flex items-center justify-center gap-1.5 sm:gap-2.5 pointer-events-auto shadow-[0_12px_36px_rgba(0,0,0,0.4)] max-w-full`}
+          className={`relative overflow-hidden rounded-full liquid-glass ${activeTheme.borderClass} transition-all duration-700 px-2.5 sm:px-4 py-1.5 flex items-center justify-center gap-1.5 sm:gap-2.5 ${headerHidden ? 'pointer-events-none' : 'pointer-events-auto'} shadow-[0_12px_36px_rgba(0,0,0,0.4)] max-w-full`}
         >
           {/* Alt Kenar Canlı Scroll İlerleme Işık Çizgisi */}
           <motion.div
@@ -3740,7 +3769,7 @@ export default function App() {
       </motion.main>
 
       {/* --- YÜZEN ARAMA, BİLDİRİM & WHATSAPP WEB BALONCUKLARI --- */}
-      <div className="fixed bottom-4 sm:bottom-6 right-4 sm:right-6 z-40 flex flex-col items-end gap-2.5">
+      <div className={`fixed bottom-4 sm:bottom-6 right-4 sm:right-6 z-40 flex flex-col items-end gap-2 transition-all duration-300 ${headerHidden ? 'opacity-75 scale-95' : 'opacity-100 scale-100'}`}>
         {guestNotifPerm === 'default' && typeof Notification !== 'undefined' && (
           <button
             type="button"
