@@ -9959,26 +9959,38 @@ export default function YonetimApp() {
                             ✏️ Fiyat / Kanal / Ödeme / Tarih Düzenle
                           </button>
                           {(() => {
-                            const gPhone = (activeRes.reservation_guests?.[0]?.phone || '').replace(/\D/g, '');
-                            const gName = activeRes.reservation_guests?.[0]?.full_name || '';
-                            const gNat = activeRes.reservation_guests?.[0]?.nationality || '';
-                            const autoLang = detectGuestLanguage({ phone: gPhone, nationality: gNat });
-                            const msgAuto = buildWelcomeUpsellMessage({ guestName: gName, roomNumber: rm?.room_number, lang: autoLang });
-                            const waTarget = gPhone || '905350209063';
+                            const rGuests = activeRes.reservation_guests || [];
+                            const guestsWithPhone = rGuests.filter((g) => (g.phone || '').replace(/\D/g, '').length >= 10);
+                            const targets = guestsWithPhone.length > 0 ? guestsWithPhone : [rGuests[0] || {}];
                             return (
                               <>
-                                <a
-                                  href={`https://wa.me/${waTarget}?text=${encodeURIComponent(msgAuto)}`}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-semibold"
-                                  title="Telefon ülke kodu ve uyruğa göre otomatik dilde (TR/EN/RU/AR/DE) Hoş Geldin & Ek Satış mesajı"
-                                >
-                                  ✨ Hoş Geldin &amp; Ek Satış ({autoLang.toUpperCase()})
-                                </a>
+                                {targets.map((tg, idx) => {
+                                  const gPhone = (tg.phone || '').replace(/\D/g, '');
+                                  const gName = tg.full_name || '';
+                                  const gNat = tg.nationality || '';
+                                  const autoLang = detectGuestLanguage({ phone: gPhone, nationality: gNat });
+                                  const msgAuto = buildWelcomeUpsellMessage({ guestName: gName, roomNumber: rm?.room_number, lang: autoLang });
+                                  const waTarget = gPhone || '905350209063';
+                                  return (
+                                    <a
+                                      key={`wa-up-${tg.id || idx}`}
+                                      href={`https://wa.me/${waTarget}?text=${encodeURIComponent(msgAuto)}`}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-semibold"
+                                      title="Telefon ülke kodu ve uyruğa göre otomatik dilde (TR/EN/RU/AR/DE) Hoş Geldin & Ek Satış mesajı"
+                                    >
+                                      ✨ Hoş Geldin{targets.length > 1 ? ` (${(gName || '').split(' ')[0]})` : ' & Ek Satış'} ({autoLang.toUpperCase()})
+                                    </a>
+                                  );
+                                })}
                                 <button
                                   type="button"
                                   onClick={async () => {
+                                    const tg = targets[0] || {};
+                                    const gPhone = (tg.phone || '').replace(/\D/g, '');
+                                    const autoLang = detectGuestLanguage({ phone: gPhone, nationality: tg.nationality || '' });
+                                    const msgAuto = buildWelcomeUpsellMessage({ guestName: tg.full_name || '', roomNumber: rm?.room_number, lang: autoLang });
                                     try { await navigator.clipboard.writeText(msgAuto); } catch {}
                                     setStatusMsg(`Hoş Geldin & Ek Satış (${autoLang.toUpperCase()}) mesajı panoya kopyalandı!`);
                                   }}

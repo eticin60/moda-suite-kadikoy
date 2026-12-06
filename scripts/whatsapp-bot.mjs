@@ -58,19 +58,26 @@ function normalizePhoneDigits(raw = '') {
   return '';
 }
 
-function extractPhoneFromReservation(r) {
+function extractPhonesFromReservation(r) {
   const guests = Array.isArray(r.reservation_guests) ? r.reservation_guests : [];
+  const seen = new Set();
+  const list = [];
   for (const g of guests) {
     const d = normalizePhoneDigits(g.phone);
-    if (d) return { digits: d, guest: g };
+    if (d && !seen.has(d)) {
+      seen.add(d);
+      list.push({ digits: d, guest: g });
+    }
   }
-  const text = `${r.notes || ''} ${r.raw_excel_text || ''}`;
-  const m = text.match(/(?:\+?90|0)?\s*5\d{2}[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}/);
-  if (m) {
-    const d = normalizePhoneDigits(m[0]);
-    if (d) return { digits: d, guest: guests[0] || null };
+  if (list.length === 0) {
+    const text = `${r.notes || ''} ${r.raw_excel_text || ''}`;
+    const m = text.match(/(?:\+?90|0)?\s*5\d{2}[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}/);
+    if (m) {
+      const d = normalizePhoneDigits(m[0]);
+      if (d) list.push({ digits: d, guest: guests[0] || null });
+    }
   }
-  return null;
+  return list;
 }
 
 async function sbGet(tableQuery) {
@@ -150,25 +157,27 @@ async function processWelcomeMessages(client) {
   const alreadySent = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => l.status));
 
   for (const r of checkedInRes) {
-    if (alreadySent.has(r.id)) continue;
-    const found = extractPhoneFromReservation(r);
-    if (!found) continue;
-    const lang = detectGuestLanguage({ phone: found.digits, nationality: found.guest?.nationality || '' });
-    const msg = buildWelcomeUpsellMessage({ guestName: found.guest?.full_name || '', roomNumber: r.rooms?.room_number || r.room_id, lang });
+    const targets = extractPhonesFromReservation(r);
+    for (const found of targets) {
+      const dedupeKey = `${r.id}:${found.digits}`;
+      if (alreadySent.has(dedupeKey) || alreadySent.has(r.id)) continue;
+      const lang = detectGuestLanguage({ phone: found.digits, nationality: found.guest?.nationality || '' });
+      const msg = buildWelcomeUpsellMessage({ guestName: found.guest?.full_name || '', roomNumber: r.rooms?.room_number || r.room_id, lang });
 
-    try {
-      const wid = await client.getNumberId(found.digits);
-      if (!wid) {
-        console.log(`⚠️ WhatsApp hesabı bulunamadı: ${found.digits} (${r.reservation_code})`);
-        await logAutomation('wa_welcome_sent', r.id, { code: r.reservation_code, phone: found.digits, skipped: 'not_on_whatsapp' });
-        continue;
+      try {
+        const wid = await client.getNumberId(found.digits);
+        if (!wid) {
+          console.log(`⚠️ WhatsApp hesabı bulunamadı: ${found.digits} (${r.reservation_code})`);
+          await logAutomation('wa_welcome_sent', dedupeKey, { code: r.reservation_code, phone: found.digits, skipped: 'not_on_whatsapp' });
+          continue;
+        }
+        await client.sendMessage(wid._serialized, msg);
+        await logAutomation('wa_welcome_sent', dedupeKey, { code: r.reservation_code, phone: found.digits, lang });
+        console.log(`✅ Hoş Geldin mesajı gönderildi: ${found.digits} (${r.reservation_code})`);
+        await new Promise((res) => setTimeout(res, 2500));
+      } catch (err) {
+        console.error(`❌ Mesaj hatası (${r.reservation_code}):`, err.message);
       }
-      await client.sendMessage(wid._serialized, msg);
-      await logAutomation('wa_welcome_sent', r.id, { code: r.reservation_code, phone: found.digits, lang });
-      console.log(`✅ Hoş Geldin mesajı gönderildi: ${found.digits} (${r.reservation_code})`);
-      await new Promise((res) => setTimeout(res, 2500));
-    } catch (err) {
-      console.error(`❌ Mesaj hatası (${r.reservation_code}):`, err.message);
     }
   }
 }
