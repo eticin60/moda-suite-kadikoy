@@ -843,7 +843,10 @@ export default function YonetimApp() {
       const nowMs = Date.now();
       if (activeFeeds.length > 0 && nowMs - latestSyncMs > 15 * 60 * 1000 && nowMs - (window.__msLastOtaSync || 0) > 10 * 60 * 1000) {
         window.__msLastOtaSync = nowMs;
-        fetch('/api/cron/sync-ota?manual=1', { method: 'POST' })
+        const syncEndpoint = window.location.hostname.includes('vercel.app')
+          ? '/api/cron/sync-ota?manual=1'
+          : 'https://moda-suite-kadikoy.vercel.app/api/cron/sync-ota?manual=1';
+        fetch(syncEndpoint, { method: 'POST' })
           .then((res) => res.json())
           .then((d) => {
             if (d?.ok && Number(d.syncedCount || 0) > 0) loadAll();
@@ -8123,7 +8126,10 @@ export default function YonetimApp() {
                   onClick={async () => {
                     setStatusMsg('🔄 Airbnb & Expedia takvimleri taranıyor...');
                     try {
-                      const r = await fetch('/api/cron/sync-ota?manual=1', { method: 'POST' });
+                      const syncEndpoint = window.location.hostname.includes('vercel.app')
+                        ? '/api/cron/sync-ota?manual=1'
+                        : 'https://moda-suite-kadikoy.vercel.app/api/cron/sync-ota?manual=1';
+                      const r = await fetch(syncEndpoint, { method: 'POST' });
                       const d = await r.json();
                       if (!r.ok || !d?.ok) throw new Error(d?.error || 'Senkronizasyon hatası');
                       setStatusMsg(`✅ iCal tarandı (${d.feeds || 0} feed, +${d.syncedCount || 0} yeni kayıt takvime eklendi).`);
