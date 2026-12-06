@@ -45,7 +45,15 @@ function parseOtaEmail(subject = '', body = '') {
   const guestMatch = full.match(/(?:misafir|guest|konuk|rezervasyon\s*sahibi)\s*[:\-]\s*([A-ZÇĞİÖŞÜa-zçğıöşü\s]{3,45})/i);
   const guest_name = guestMatch ? guestMatch[1].trim() : '';
 
-  return { channel, payment_collector, check_in, check_out, room_id, currency, amount, guest_name, confirmation_code };
+  // Olay tipi: İptal, Tarih Değişikliği veya Onay
+  let event_type = 'confirmed';
+  if (/\b(iptal|cancelled|canceled|cancellation|rezervasyonunuz iptal|was canceled|has been cancelled)\b/i.test(full)) {
+    event_type = 'cancelled';
+  } else if (/\b(değişiklik|güncellendi|tarih değişikliği|modified|alteration|date change|amended|updated reservation|reservation change)\b/i.test(full)) {
+    event_type = 'modified';
+  }
+
+  return { channel, payment_collector, event_type, check_in, check_out, room_id, currency, amount, guest_name, confirmation_code };
 }
 
 export default async function handler(req, res) {
@@ -85,34 +93,80 @@ export default async function handler(req, res) {
       existing = await existingResp.json().catch(() => []);
     }
     if (Array.isArray(existing) && existing.length > 0) {
-      await fetch(`${baseUrl}/rest/v1/reservations?id=eq.${existing[0].id}`, {
-        method: 'PATCH',
-        headers,
-        body: JSON.stringify({
-          channel: parsed.channel,
-          currency: parsed.currency,
-          guest_paid_total: parsed.amount || undefined,
-          net_payout_to_hotel: parsed.amount || undefined,
-          paid_amount: parsed.amount || undefined,
-          payment_collector: parsed.payment_collector,
-          notes: `Gmail Oto-Aktarım: ${parsed.guest_name || subject}`.slice(0, 220),
-        }),
-      });
-      if (parsed.guest_name) {
-        await fetch(`${baseUrl}/rest/v1/reservation_guests`, {
+      if (parsed.event_type === 'cancelled') {
+        await fetch(`${baseUrl}/rest/v1/reservations?id=eq.${existing[0].id}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({
+            status: 'cancelled',
+            notes: `[GMAIL OTO-İPTAL] ${parsed.guest_name || subject}`.slice(0, 220),
+          }),
+        });
+        await fetch(`${baseUrl}/rest/v1/staff_action_logs`, {
           method: 'POST',
           headers,
           body: JSON.stringify({
-            reservation_id: existing[0].id,
-            is_primary_guest: true,
-            first_name: parsed.guest_name.split(' ')[0],
-            last_name: parsed.guest_name.split(' ').slice(1).join(' ') || null,
-            full_name: parsed.guest_name,
+            action_type: 'OTA_OTO_IPTAL',
+            target: existing[0].reservation_code || parsed.confirmation_code,
+            details: `Gmail oto-algılama ile iptal edildi: ${subject}`.slice(0, 220),
+            staff_name: 'Gmail Oto-Sync',
+          }),
+        }).catch(() => {});
+        resAction = 'auto_cancelled';
+      } else if (parsed.event_type === 'modified' && parsed.check_in && parsed.check_out && parsed.check_out > parsed.check_in) {
+        await fetch(`${baseUrl}/rest/v1/reservations?id=eq.${existing[0].id}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({
+            check_in: parsed.check_in,
+            check_out: parsed.check_out,
+            guest_paid_total: parsed.amount || undefined,
+            net_payout_to_hotel: parsed.amount || undefined,
+            paid_amount: parsed.amount || undefined,
+            notes: `[GMAIL OTO-TARİH GÜNCELLEME] ${parsed.check_in} → ${parsed.check_out} • ${parsed.guest_name || subject}`.slice(0, 220),
           }),
         });
+        await fetch(`${baseUrl}/rest/v1/staff_action_logs`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            action_type: 'OTA_OTO_DEGISIKLIK',
+            target: existing[0].reservation_code || parsed.confirmation_code,
+            details: `Yeni tarih: ${parsed.check_in} → ${parsed.check_out} • ${subject}`.slice(0, 220),
+            staff_name: 'Gmail Oto-Sync',
+          }),
+        }).catch(() => {});
+        resAction = 'auto_modified';
+      } else {
+        await fetch(`${baseUrl}/rest/v1/reservations?id=eq.${existing[0].id}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({
+            channel: parsed.channel,
+            currency: parsed.currency,
+            guest_paid_total: parsed.amount || undefined,
+            net_payout_to_hotel: parsed.amount || undefined,
+            paid_amount: parsed.amount || undefined,
+            payment_collector: parsed.payment_collector,
+            notes: `Gmail Oto-Aktarım: ${parsed.guest_name || subject}`.slice(0, 220),
+          }),
+        });
+        if (parsed.guest_name) {
+          await fetch(`${baseUrl}/rest/v1/reservation_guests`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              reservation_id: existing[0].id,
+              is_primary_guest: true,
+              first_name: parsed.guest_name.split(' ')[0],
+              last_name: parsed.guest_name.split(' ').slice(1).join(' ') || null,
+              full_name: parsed.guest_name,
+            }),
+          });
+        }
+        resAction = 'enriched_existing';
       }
-      resAction = 'enriched_existing';
-    } else {
+    } else if (parsed.event_type !== 'cancelled') {
       const code = `MAIL-${parsed.room_id}-${parsed.check_in.replace(/-/g, '')}`;
       const insResp = await fetch(`${baseUrl}/rest/v1/reservations`, {
         method: 'POST',

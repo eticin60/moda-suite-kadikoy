@@ -1,0 +1,283 @@
+// Kadıköy Moda Suite — Otomasyon Yardımcıları (Hoş Geldin & Ek Satış, 23:55 Z-Raporu JPEG)
+
+export const Z_REPORT_WHATSAPP_NUMBER = '905447158200'; // +90 544 715 82 00
+
+/**
+ * Madde 1: Misafir Hoş Geldin & Ek Satış (Upsell) WhatsApp Mesajı
+ * ÖNEMLİ: Oda numarası ve kapı kodu KESİNLİKLE yer almaz (resepsiyon 7/24 açıktır).
+ */
+export function buildWelcomeUpsellMessage({ guestName = '', lang = 'tr' } = {}) {
+  const cleanName = String(guestName || '').trim();
+  if (lang === 'en') {
+    const greet = cleanName ? `Dear ${cleanName},` : 'Dear Guest,';
+    return [
+      `✨ *Welcome to Kadıköy Moda Suite!*`,
+      `${greet}`,
+      `We are delighted to host you in the heart of Moda. Our reception & kitchen are open *24/7* — feel free to message us anytime on WhatsApp for whatever you need!`,
+      ``,
+      `🍽️ *Breakfast (09:30 – 11:30 | Extra Charge)*`,
+      `Start your morning in our *Arka Bahçe (Garden)* or order breakfast directly to your suite via *Room Service*.`,
+      ``,
+      `🛎️ *24/7 Room Service (Extra Charge)*`,
+      `Outside breakfast hours, regardless of the time, you can order hot tea, specialty coffee, cold soft drinks & fresh meals directly to your room.`,
+      ``,
+      `🌿 *Arka Bahçe Lounge (Open until 02:00 AM | Extra Charge)*`,
+      `Come downstairs to our garden lounge until *02:00 AM* for drinks, snacks, music & a great atmosphere.`,
+      ``,
+      `📲 *Follow & Explore Us:*`,
+      `🌐 Web: https://www.modasuitehotel.com`,
+      `📸 Instagram: @modasuitehotel`,
+      `🎵 TikTok: @modasuitehotel`,
+      ``,
+      `Simply reply here anytime — we wish you a wonderful stay! 💛`,
+    ].join('\n');
+  }
+
+  const greet = cleanName ? `Merhaba ${cleanName},` : 'Merhaba Değerli Misafirimiz,';
+  return [
+    `✨ *Kadıköy Moda Suite’e Hoş Geldiniz!*`,
+    `${greet}`,
+    `Moda’nın kalbinde sizi ağırlamaktan büyük mutluluk duyuyoruz. Resepsiyonumuz ve mutfağımız *7/24 kesintisiz açıktır* — tüm ihtiyaçlarınız için bize dilediğiniz an WhatsApp’tan ulaşabilirsiniz.`,
+    ``,
+    `🥐 *Sabah Kahvaltısı (09:30 – 11:30 | Ekstra Ücretli)*`,
+    `Sabahları *Arka Bahçe*’mizde keyifli bir kahvaltı yapabilir veya dilerseniz *Oda Servisi* ile odanıza kahvaltı isteyebilirsiniz.`,
+    ``,
+    `🛎️ *7/24 Oda Servisi (Ekstra Ücretli)*`,
+    `Kahvaltı saatleri dışında da saat fark etmeksizin günün ve gecenin her anında odanıza sıcak çay, kahve, soğuk meşrubat ve taze yemek servisi alabilirsiniz.`,
+    ``,
+    `🌿 *Arka Bahçe Keyfi & Eğlence (Gece 02:00’ye Kadar | Ekstra Ücretli)*`,
+    `Akşamları aşağıda yer alan *Arka Bahçe*’mize inerek gece *02:00’ye kadar* keyifli vakit geçirip eğlenceye katılabilirsiniz.`,
+    ``,
+    `📲 *Bizi Takip Edin & Keşfedin:*`,
+    `🌐 Web: https://www.modasuitehotel.com`,
+    `📸 Instagram: @modasuitehotel`,
+    `🎵 TikTok: @modasuitehotel`,
+    ``,
+    `Her türlü talebiniz için bu sohbetten 7/24 yazmanız yeterli — keyifli konaklamalar dileriz! 💛`,
+  ].join('\n');
+}
+
+/**
+ * Madde 2: Gece 23:55 Kapsamlı Z-Raporu Veri Toplayıcısı
+ * Konaklama + Oda Servisi + Arka Bahçe + Kasa + IBAN Ayrımı + Operasyon/KBS
+ */
+export function buildZReportData({
+  dateStr,
+  rooms = [],
+  reservations = [],
+  guests = [],
+  ledger = [],
+  orders = [],
+} = {}) {
+  const targetDate = dateStr || new Date().toISOString().slice(0, 10);
+  const todayLedger = ledger.filter((l) => String(l.entry_date || l.created_at || '').slice(0, 10) === targetDate);
+
+  const isGardenEntry = (l) => {
+    const cat = String(l.category || '').toLowerCase();
+    const desc = String(l.description || '').toLowerCase();
+    return cat.includes('bahce') || cat.includes('bahçe') || cat.includes('cafe') || desc.includes('arka bahçe') || desc.includes('bahçe');
+  };
+
+  let cashIn = 0;
+  let posIn = 0;
+  let companyIbanIn = 0;
+  let personalIbanIn = 0;
+  let otherIn = 0;
+  let gardenIncome = 0;
+  let gardenExpense = 0;
+  let totalExpense = 0;
+
+  todayLedger.forEach((l) => {
+    const amt = Number(l.amount_try ?? l.amount ?? 0) || 0;
+    const method = String(l.payment_method || '').toLowerCase();
+    const desc = String(l.description || '').toLowerCase();
+    if (l.entry_type === 'expense') {
+      totalExpense += amt;
+      if (isGardenEntry(l)) gardenExpense += amt;
+      return;
+    }
+    if (isGardenEntry(l)) gardenIncome += amt;
+    if (method === 'cash' || method === 'nakit') cashIn += amt;
+    else if (method === 'pos' || method === 'card' || method === 'kredi_karti') posIn += amt;
+    else if (method === 'sirket_iban' || desc.includes('şirket iban') || desc.includes('sirket iban')) companyIbanIn += amt;
+    else if (method === 'sahis_iban' || method === 'iban' || desc.includes('şahıs iban')) personalIbanIn += amt;
+    else otherIn += amt;
+  });
+
+  const todayOrders = orders.filter((o) => String(o.created_at || '').slice(0, 10) === targetDate && o.status !== 'cancelled');
+  const roomServiceOrders = todayOrders.filter((o) => !String(o.table_or_room || '').toLowerCase().includes('masa'));
+  const gardenOrders = todayOrders.filter((o) => String(o.table_or_room || '').toLowerCase().includes('masa'));
+
+  const roomServiceTotal = roomServiceOrders.reduce((s, o) => s + Number(o.total_amount || 0), 0);
+  const gardenOrderTotal = gardenOrders.reduce((s, o) => s + Number(o.total_amount || 0), 0);
+
+  const activeRes = reservations.filter((r) => r.status === 'checked_in' && r.status !== 'blocked');
+  const todayCheckIns = reservations.filter((r) => r.check_in === targetDate && r.status !== 'cancelled' && r.status !== 'blocked');
+  const todayCheckOuts = reservations.filter((r) => (r.check_out === targetDate || r.payment_breakdown?.actual_check_out_date === targetDate) && r.status === 'checked_out');
+
+  const pendingCollections = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && Number(r.remaining_balance || 0) > 0);
+  const pendingTotalTry = pendingCollections.reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
+
+  // KBS eksik sayısı (aktif odadakiler)
+  let kbsMissingGuests = 0;
+  activeRes.forEach((r) => {
+    const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+    kbsMissingGuests += rG.filter((g) => !g.id_number || !g.kbs_reported).length;
+  });
+
+  const cleanRooms = rooms.filter((r) => r.housekeeping_status === 'clean').length;
+  const dirtyRooms = rooms.filter((r) => r.housekeeping_status === 'dirty').length;
+
+  const totalIncome = cashIn + posIn + companyIbanIn + personalIbanIn + otherIn;
+  const netCashflow = totalIncome - totalExpense;
+
+  return {
+    dateStr: targetDate,
+    generatedAt: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
+    occupancy: {
+      occupied: activeRes.length,
+      totalRooms: rooms.length || 9,
+      checkInsToday: todayCheckIns.length,
+      checkOutsToday: todayCheckOuts.length,
+      cleanRooms,
+      dirtyRooms,
+      kbsMissingGuests,
+    },
+    finance: {
+      cashIn,
+      posIn,
+      companyIbanIn,
+      personalIbanIn,
+      otherIn,
+      totalIncome,
+      totalExpense,
+      netCashflow,
+      pendingCount: pendingCollections.length,
+      pendingTotalTry,
+    },
+    fb: {
+      roomServiceCount: roomServiceOrders.length,
+      roomServiceTotal,
+      gardenOrderCount: gardenOrders.length,
+      gardenOrderTotal,
+      gardenIncome,
+      gardenExpense,
+    },
+  };
+}
+
+const fmtTry = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`;
+
+/**
+ * HTML5 Canvas üzerinden yüksek çözünürlüklü Z-Raporu JPEG üretir (0 TL, bağımsız)
+ */
+export async function renderZReportJpeg(report) {
+  const W = 1080;
+  const H = 1520;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  // Arka plan
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, '#0b1426');
+  grad.addColorStop(1, '#132242');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Üst altın şerit
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(0, 0, W, 12);
+
+  // Başlık
+  ctx.fillStyle = '#fbbf24';
+  ctx.font = 'bold 40px Segoe UI, Arial, sans-serif';
+  ctx.fillText('KADIKÖY MODA SUITE', 64, 92);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 52px Segoe UI, Arial, sans-serif';
+  ctx.fillText('GÜN SONU Z-RAPORU', 64, 158);
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 28px Segoe UI, Arial, sans-serif';
+  ctx.fillText(`Tarih: ${report.dateStr}   •   Saat: ${report.generatedAt}`, 64, 206);
+
+  const drawCard = (x, y, w, h, title, accent = '#38bdf8') => {
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 24);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = accent;
+    ctx.font = 'bold 26px Segoe UI, Arial, sans-serif';
+    ctx.fillText(title, x + 32, y + 48);
+  };
+
+  const drawRow = (x, y, w, label, value, valueColor = '#ffffff') => {
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '500 26px Segoe UI, Arial, sans-serif';
+    ctx.fillText(label, x + 32, y);
+    ctx.fillStyle = valueColor;
+    ctx.font = 'bold 28px Segoe UI, Arial, sans-serif';
+    const m = ctx.measureText(value);
+    ctx.fillText(value, x + w - 32 - m.width, y);
+  };
+
+  // Kart 1: Kasa & Tahsilat Dağılımı
+  drawCard(64, 250, 952, 410, '💰 KASA & TAHSİLAT DAĞILIMI (BUGÜN)', '#fbbf24');
+  drawRow(64, 325, 952, 'Nakit Tahsilat', fmtTry(report.finance.cashIn), '#34d399');
+  drawRow(64, 378, 952, 'POS / Kredi Kartı', fmtTry(report.finance.posIn), '#38bdf8');
+  drawRow(64, 431, 952, 'Şirket IBAN', fmtTry(report.finance.companyIbanIn), '#a78bfa');
+  drawRow(64, 484, 952, 'Şahıs IBAN / Havale', fmtTry(report.finance.personalIbanIn), '#c084fc');
+  drawRow(64, 537, 952, 'Diğer Gelirler', fmtTry(report.finance.otherIn), '#e2e8f0');
+  drawRow(64, 590, 952, 'Toplam Gider / Masraf', `-${fmtTry(report.finance.totalExpense)}`, '#fb7185');
+  drawRow(64, 640, 952, 'NET KASA (GELİR - GİDER)', fmtTry(report.finance.netCashflow), '#fbbf24');
+
+  // Kart 2: Oda Servisi & Arka Bahçe
+  drawCard(64, 690, 952, 320, '🍽️ ODA SERVİSİ & ARKA BAHÇE DETAYI', '#34d399');
+  drawRow(64, 765, 952, `Oda Servisi Siparişleri (${report.fb.roomServiceCount} Adet)`, fmtTry(report.fb.roomServiceTotal), '#34d399');
+  drawRow(64, 820, 952, `Arka Bahçe Masa Siparişleri (${report.fb.gardenOrderCount} Adet)`, fmtTry(report.fb.gardenOrderTotal), '#34d399');
+  drawRow(64, 875, 952, 'Arka Bahçe Kasa Geliri (Toplam)', fmtTry(report.fb.gardenIncome), '#6ee7b7');
+  drawRow(64, 930, 952, 'Arka Bahçe Gideri', `-${fmtTry(report.fb.gardenExpense)}`, '#fb7185');
+  drawRow(64, 985, 952, 'Bekleyen Açık Bakiye (Tüm Odalar)', `${report.finance.pendingCount} Rez • ${fmtTry(report.finance.pendingTotalTry)}`, '#fbbf24');
+
+  // Kart 3: Operasyon & Güvenlik
+  drawCard(64, 1040, 952, 340, '🏨 OPERASYON, TEMİZLİK & KBS ÖZETİ', '#38bdf8');
+  drawRow(64, 1115, 952, 'Aktif Doluluk', `${report.occupancy.occupied} / ${report.occupancy.totalRooms} Oda`, '#ffffff');
+  drawRow(64, 1170, 952, 'Bugünkü Giriş / Çıkış', `${report.occupancy.checkInsToday} Giriş  •  ${report.occupancy.checkOutsToday} Çıkış`, '#38bdf8');
+  drawRow(64, 1225, 952, 'Temizlik Durumu', `${report.occupancy.cleanRooms} Temiz  •  ${report.occupancy.dirtyRooms} Temizlik Bekliyor`, '#a7f3d0');
+  drawRow(
+    64,
+    1280,
+    952,
+    'Emniyet KBS / Kimlik Eksik (Aktif)',
+    report.occupancy.kbsMissingGuests > 0 ? `${report.occupancy.kbsMissingGuests} Kişi Eksik` : 'Tamam (0 Eksik)',
+    report.occupancy.kbsMissingGuests > 0 ? '#fb7185' : '#34d399'
+  );
+  drawRow(64, 1340, 952, 'Toplam Günlük Ciro', fmtTry(report.finance.totalIncome), '#fbbf24');
+
+  // Alt bilgi
+  ctx.fillStyle = '#64748b';
+  ctx.font = '500 22px Segoe UI, Arial, sans-serif';
+  ctx.fillText('Moda Suite PMS Otomatik Z-Raporu • www.modasuitehotel.com', 64, 1455);
+
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.94));
+  const fileName = `modasuite-z-raporu-${report.dateStr}.jpg`;
+
+  const textSummary = [
+    `📊 *MODA SUITE Z-RAPORU (${report.dateStr} ${report.generatedAt})*`,
+    `• Nakit: ${fmtTry(report.finance.cashIn)} | POS: ${fmtTry(report.finance.posIn)}`,
+    `• Şirket IBAN: ${fmtTry(report.finance.companyIbanIn)} | Şahıs IBAN: ${fmtTry(report.finance.personalIbanIn)}`,
+    `• Gider: -${fmtTry(report.finance.totalExpense)} | *NET KASA: ${fmtTry(report.finance.netCashflow)}*`,
+    `• Oda Servisi: ${report.fb.roomServiceCount} sipariş (${fmtTry(report.fb.roomServiceTotal)})`,
+    `• Arka Bahçe: ${report.fb.gardenOrderCount} masa (${fmtTry(report.fb.gardenOrderTotal)}) | Bahçe Kasa: ${fmtTry(report.fb.gardenIncome)}`,
+    `• Doluluk: ${report.occupancy.occupied}/${report.occupancy.totalRooms} | KBS Eksik: ${report.occupancy.kbsMissingGuests}`,
+  ].join('\n');
+
+  return { dataUrl, blob, fileName, textSummary };
+}
