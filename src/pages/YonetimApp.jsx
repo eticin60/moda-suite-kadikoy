@@ -141,6 +141,8 @@ export default function YonetimApp() {
   const [authError, setAuthError] = useState('');
   const [zReportPreview, setZReportPreview] = useState(null);
   const [pmsSearch, setPmsSearch] = useState('');
+  const [invoiceSearch, setInvoiceSearch] = useState('');
+  const [invoiceFilter, setInvoiceFilter] = useState('all');
 
   const [roleView, setRoleView] = useState(() => {
     if (expectedStaffRole) return expectedStaffRole;
@@ -8362,6 +8364,200 @@ export default function YonetimApp() {
                 );
               })()}
             </div>
+
+            {/* 🧾 FATURA KESİM & DÖKÜM LİSTESİ (1 ARALIK+ TARİH & ODA SIRALI TÜM DETAYLAR) */}
+            {(() => {
+              const mergedMap = new Map();
+              [...(historyReservations || []), ...(reservations || [])].forEach((r) => {
+                if (!r || !r.id) return;
+                if (!mergedMap.has(r.id)) mergedMap.set(r.id, r);
+              });
+              const decList = Array.from(mergedMap.values())
+                .filter((r) => r.check_in >= '2026-12-01' && r.status !== 'cancelled' && r.status !== 'blocked')
+                .sort((a, b) => String(a.check_in).localeCompare(String(b.check_in)) || Number(a.rooms?.room_number || a.room_id) - Number(b.rooms?.room_number || b.room_id));
+
+              const filteredDec = decList.filter((r) => {
+                if (invoiceFilter === 'checked_out' && r.status !== 'checked_out') return false;
+                if (invoiceFilter === 'in_house' && r.status !== 'checked_in') return false;
+                if (invoiceFilter === 'pos_iban' && !['hotel_pos', 'hotel_iban', 'hotel_iban_gulex', 'hotel_iban_nurcan'].includes(r.payment_collector)) return false;
+                if (invoiceFilter === 'unpaid' && Number(r.remaining_balance || 0) <= 0) return false;
+                const q = invoiceSearch.trim().toLowerCase();
+                if (!q) return true;
+                const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                const hay = [
+                  `oda ${r.rooms?.room_number || r.room_id}`,
+                  r.reservation_code || '',
+                  r.check_in || '',
+                  r.check_out || '',
+                  r.channel || '',
+                  r.payment_collector || '',
+                  r.notes || '',
+                  ...rG.flatMap((g) => [g.full_name || '', g.id_number || '', g.phone || '', g.nationality || '', g.vehicle_plate || '']),
+                ].join(' ').toLowerCase();
+                return hay.includes(q);
+              });
+
+              return (
+                <div className="rounded-3xl bg-[#182a50]/90 border border-amber-400/35 p-5 space-y-4 shadow-xl">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+                    <div>
+                      <h2 className="font-serif text-lg sm:text-xl font-bold text-amber-300 flex items-center gap-2">
+                        <span>🧾</span> Fatura Kesim &amp; Tam Döküm Listesi (1 Aralık 2026+)
+                      </h2>
+                      <p className="text-xs text-gray-300 mt-0.5">
+                        Tarih tarih, oda oda sıralı; konaklayıp çıkmış, içerideki ve gelecek tüm misafirlerin kimlik, ücret, ekstra, kasa ve ödeme kanalı detayları.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const headers = ['Giriş', 'Çıkış', 'Oda', 'Kod', 'Durum', 'Kanal', 'Misafirler & Kimlik', 'Konaklama', 'Ekstra', 'Ödenen', 'Kalan', 'Ödeme Yöntemi', 'Notlar'];
+                          const rows = filteredDec.map((r) => {
+                            const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                            const gTxt = rG.map((g) => `${g.full_name} (${g.id_type || 'TC'}: ${g.id_number || '-'}, ${g.nationality || 'TR'}, Tel: ${g.phone || '-'})`).join(' | ');
+                            const sym = currencySymbol(r.currency);
+                            return [r.check_in, r.check_out, `Oda ${r.rooms?.room_number || r.room_id}`, r.reservation_code, r.status, r.channel, gTxt, `${sym}${r.guest_paid_total}`, `₺${r.folio_extras_total || 0}`, `${sym}${r.paid_amount}`, `${sym}${r.remaining_balance}`, r.payment_collector, r.notes || ''];
+                          });
+                          downloadCsv(`modasuite-fatura-dokum-1-aralik-${todayStr}.csv`, headers, rows);
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-bold"
+                      >
+                        📊 Fatura Excel (.CSV)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const trs = filteredDec.map((r) => {
+                            const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                            const gTxt = rG.map((g) => `${g.full_name} (${g.id_number || 'Kimlik Yok'})`).join('<br/>');
+                            const sym = currencySymbol(r.currency);
+                            return `<tr><td>${r.check_in} → ${r.check_out}</td><td>Oda ${r.rooms?.room_number || r.room_id}<br/><small>${r.reservation_code}</small></td><td>${gTxt}</td><td>${sym}${r.guest_paid_total} + ₺${r.folio_extras_total || 0}</td><td><strong>${sym}${r.paid_amount}</strong><br/><small>${r.payment_collector}</small></td></tr>`;
+                          }).join('');
+                          printHtmlReport('Fatura Kesim & Tam Döküm (1 Aralık 2026+)', `${filteredDec.length} Kayıt`, `<table><thead><tr><th>Tarih</th><th>Oda / Kod</th><th>Misafir & Kimlik</th><th>Tutar + Ekstra</th><th>Ödenen / Kanal</th></tr></thead><tbody>${trs}</tbody></table>`);
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/40 text-amber-200 font-bold"
+                      >
+                        🖨️ Fatura Dökümü PDF
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <input
+                      type="search"
+                      value={invoiceSearch}
+                      onChange={(e) => setInvoiceSearch(e.target.value)}
+                      placeholder="🔍 İsim, TC/Pasaport, Oda, Kod veya Ödeme ara..."
+                      className="flex-1 min-w-[220px] rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-white placeholder-gray-400"
+                    />
+                    {[
+                      { id: 'all', label: `Tümü (${decList.length})` },
+                      { id: 'checked_out', label: '🚪 Çıkış Yapanlar' },
+                      { id: 'in_house', label: '🔴 İçeridekiler' },
+                      { id: 'pos_iban', label: '💳 POS & IBAN (Faturalık)' },
+                      { id: 'unpaid', label: '⏳ Kalan Bakiyeli' },
+                    ].map((f) => (
+                      <button
+                        key={`inv-f-${f.id}`}
+                        type="button"
+                        onClick={() => setInvoiceFilter(f.id)}
+                        className={`px-3 py-2 rounded-xl font-bold transition ${invoiceFilter === f.id ? 'bg-amber-400 text-slate-950' : 'bg-white/5 hover:bg-white/10 text-gray-300 border border-white/10'}`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="space-y-2.5 max-h-[580px] overflow-y-auto pr-1">
+                    {filteredDec.map((r) => {
+                      const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                      const rmNo = r.rooms?.room_number || r.room_id;
+                      const sym = currencySymbol(r.currency);
+                      const rLed = ledger.filter((l) => String(l.description || '').includes(r.reservation_code));
+                      const copyTxt = [
+                        `Oda ${rmNo} | ${r.reservation_code} | ${r.check_in} → ${r.check_out} (${r.nights || 1} gece)`,
+                        ...rG.map((g) => `Misafir: ${g.full_name} | ${g.id_type || 'TC'}: ${g.id_number || 'Yok'} | Uyruk: ${g.nationality || 'TR'} | Tel: ${g.phone || '-'}`),
+                        `Konaklama: ${sym}${r.guest_paid_total} | Ekstra: ₺${r.folio_extras_total || 0} | Ödenen: ${sym}${r.paid_amount} | Kalan: ${sym}${r.remaining_balance} | Yöntem: ${r.payment_collector}`,
+                      ].join('\n');
+                      return (
+                        <div key={`inv-row-${r.id}`} className="rounded-2xl bg-black/30 border border-white/10 p-3.5 space-y-2 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-400/40 text-amber-300 font-extrabold">
+                                📅 {fmtDateTR(r.check_in)} → {fmtDateTR(r.check_out)} ({r.nights || 1} gece)
+                              </span>
+                              <span className="px-2.5 py-1 rounded-lg bg-white/10 text-white font-bold">
+                                🏨 Oda {rmNo}
+                              </span>
+                              <span className="text-gray-400 font-mono">{r.reservation_code}</span>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${r.status === 'checked_out' ? 'bg-slate-500/30 text-slate-200' : r.status === 'checked_in' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-sky-500/20 text-sky-300'}`}>
+                                {r.status === 'checked_out' ? '🚪 Konakladı & Çıktı' : r.status === 'checked_in' ? '🔴 İçeride' : '⏳ Gelecek'}
+                              </span>
+                              <span className="px-2 py-0.5 rounded bg-white/5 text-sky-200 text-[10px] font-semibold">
+                                {getChannelLabel(r.channel)}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try { await navigator.clipboard.writeText(copyTxt); } catch {}
+                                  setStatusMsg(`Oda ${rmNo} (${r.reservation_code}) fatura bilgileri panoya kopyalandı!`);
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11px]"
+                              >
+                                📋 Fatura Bilgisi Kopyala
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => { setFocusedResId(r.id); setSelectedRoomModal(r.room_id); }}
+                                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold text-[11px]"
+                              >
+                                Detay
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid sm:grid-cols-2 gap-2 pt-1">
+                            <div className="rounded-xl bg-white/[0.04] p-2.5 space-y-1">
+                              <div className="text-[10px] font-bold text-gray-400 uppercase">👤 Misafir &amp; Kimlik Bilgileri ({rG.length})</div>
+                              {rG.length === 0 ? (
+                                <div className="text-gray-400 italic">Misafir kaydı yok — Not: {r.raw_excel_text || r.notes || '—'}</div>
+                              ) : rG.map((g, gi) => (
+                                <div key={`inv-g-${g.id || gi}`} className="text-white/95">
+                                  <strong>{g.full_name}</strong> • {g.id_type || 'TC'}: <span className="text-amber-200 font-mono">{g.id_number || 'Eksik'}</span> • {g.nationality || 'TR'}
+                                  {g.birth_date ? ` • 🎂 ${g.birth_date}` : ''}
+                                  {g.phone ? ` • 📞 ${g.phone}` : ''}
+                                  {g.vehicle_plate ? ` • 🚗 ${g.vehicle_plate}` : ''}
+                                  <span className={`ml-1.5 text-[10px] font-bold ${g.kbs_reported ? 'text-emerald-300' : 'text-rose-300'}`}>
+                                    {g.kbs_reported ? '✅ KBS' : '🚨 KBS Yok'}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                            <div className="rounded-xl bg-white/[0.04] p-2.5 space-y-1">
+                              <div className="text-[10px] font-bold text-gray-400 uppercase">💰 Ücret, Ekstra &amp; Kasa Dökümü</div>
+                              <div className="flex flex-wrap gap-x-3 gap-y-1">
+                                <span>Konaklama: <strong className="text-white">{sym}{Number(r.guest_paid_total || 0).toLocaleString('tr-TR')}</strong></span>
+                                <span>Ekstra/Bahçe: <strong className="text-amber-300">₺{Number(r.folio_extras_total || 0).toLocaleString('tr-TR')}</strong></span>
+                                <span>Ödenen: <strong className="text-emerald-300">{sym}{Number(r.paid_amount || 0).toLocaleString('tr-TR')}</strong></span>
+                                <span>Kalan: <strong className={Number(r.remaining_balance || 0) > 0 ? 'text-rose-300' : 'text-emerald-300'}>{sym}{Number(r.remaining_balance || 0).toLocaleString('tr-TR')}</strong></span>
+                              </div>
+                              <div className="text-[11px] text-sky-200">
+                                Ödeme Kanalı: <strong>{r.payment_collector || '—'}</strong>
+                                {rLed.length > 0 && ` • Kasa Kaydı: ${rLed.map((l) => `${l.entry_date} ₺${l.amount} (${l.payment_method})`).join(' | ')}`}
+                              </div>
+                              {r.notes && <div className="text-[10px] text-gray-400 truncate" title={r.notes}>📝 {r.notes}</div>}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
 
@@ -8982,6 +9178,8 @@ export default function YonetimApp() {
                 );
               })()}
             </div>
+
+            
           </div>
         )}
         {/* TAB: ODALAR, FİYATLAR & KAPAK FOTOĞRAFLARI YÖNETİMİ */}
@@ -11683,6 +11881,8 @@ export default function YonetimApp() {
                 );
               })()}
             </div>
+
+            
           </div>
         );
       })()}
@@ -12437,6 +12637,8 @@ export default function YonetimApp() {
                 );
               })()}
             </div>
+
+            
           </div>
         );
       })()}
