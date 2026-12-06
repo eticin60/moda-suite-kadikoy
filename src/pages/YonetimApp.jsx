@@ -67,7 +67,7 @@ const IBAN_ACCOUNTS = [
     key: 'gulex',
     collector: 'hotel_iban_gulex',
     ledgerLabel: 'IBAN (Gulex Şirket)',
-    shortLabel: '🏢 IBAN — Gulex Turizm (Şirket)',
+    shortLabel: '🏢 Şirket IBAN',
     title: 'Gulex Turizm Otelcilik Limited Şirketi',
     iban: 'TR74 0001 5001 5800 7334 9651 74',
   },
@@ -75,7 +75,7 @@ const IBAN_ACCOUNTS = [
     key: 'nurcan',
     collector: 'hotel_iban_nurcan',
     ledgerLabel: 'IBAN (Nurcan)',
-    shortLabel: '👤 IBAN — Nurcan Fırıldak Çağlayan',
+    shortLabel: '👤 Şahıs IBAN',
     title: 'Nurcan Fırıldak Çağlayan',
     iban: 'TR32 0001 0023 5492 5031 7650 01',
   },
@@ -6922,8 +6922,8 @@ export default function YonetimApp() {
                 const methodDefs = [
                   { key: 'nakit', label: '💵 Gerçek Nakit', accent: 'text-emerald-300', bar: 'bg-emerald-400' },
                   { key: 'pos', label: '💳 POS / Kart', accent: 'text-sky-300', bar: 'bg-sky-400' },
-                  { key: 'iban_gulex', label: '🏢 IBAN (Gulex Şirket)', accent: 'text-indigo-300', bar: 'bg-indigo-400' },
-                  { key: 'iban_nurcan', label: '👤 IBAN (Nurcan)', accent: 'text-purple-300', bar: 'bg-purple-400' },
+                  { key: 'iban_gulex', label: '🏢 Şirket IBAN', accent: 'text-indigo-300', bar: 'bg-indigo-400' },
+                  { key: 'iban_nurcan', label: '👤 Şahıs IBAN', accent: 'text-purple-300', bar: 'bg-purple-400' },
                   { key: 'iban_other', label: '🏦 Diğer IBAN', accent: 'text-blue-200', bar: 'bg-blue-400' },
                   { key: 'airbnb', label: '🏠 Airbnb', accent: 'text-rose-300', bar: 'bg-rose-400' },
                   { key: 'expedia', label: '✈️ Expedia', accent: 'text-amber-300', bar: 'bg-amber-400' },
@@ -7065,6 +7065,7 @@ export default function YonetimApp() {
                         <div key={acc.key} className="rounded-2xl bg-indigo-950/35 border border-indigo-400/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
                           <div className="min-w-0">
                             <div className="font-bold text-indigo-200">{acc.shortLabel}</div>
+                            <div className="text-[11px] text-gray-300 truncate">{acc.title}</div>
                             <div className="text-[11px] font-mono text-white select-all truncate">{acc.iban}</div>
                           </div>
                           <button
@@ -7212,7 +7213,7 @@ export default function YonetimApp() {
                         <select value={quickRoomPay.collector} onChange={(e) => setQuickRoomPay({ ...quickRoomPay, collector: e.target.value })} className="w-full min-w-0 rounded-xl bg-[#0e1933] border border-white/15 px-2.5 py-1.5 text-white">
                           <option value="hotel_cash">Nakit</option>
                           <option value="hotel_pos">Kredi Kartı / POS</option>
-                          <option value="hotel_iban_gulex">🏢 IBAN — Gulex Şirket</option><option value="hotel_iban_nurcan">👤 IBAN — Nurcan Çağlayan</option>
+                          <option value="hotel_iban_gulex">🏢 Şirket IBAN</option><option value="hotel_iban_nurcan">👤 Şahıs IBAN</option>
                         </select>
                       </div>
                       <div className="min-w-0">
@@ -7430,7 +7431,7 @@ export default function YonetimApp() {
                 <select value={ledgerForm.payment_method} onChange={(e) => setLedgerForm({ ...ledgerForm, payment_method: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-2 text-white">
                   <option value="Nakit">Nakit</option>
                   <option value="POS">POS / Kart</option>
-                  <option value="IBAN (Gulex Şirket)">🏢 IBAN — Gulex Şirket</option><option value="IBAN (Nurcan)">👤 IBAN — Nurcan Çağlayan</option>
+                  <option value="IBAN (Gulex Şirket)">🏢 Şirket IBAN</option><option value="IBAN (Nurcan)">👤 Şahıs IBAN</option>
                   <option value="Airbnb">Airbnb</option>
                   <option value="Expedia">Expedia</option>
                 </select>
@@ -7945,7 +7946,7 @@ export default function YonetimApp() {
                           <select value={editLedgerDraft.method} onChange={(e) => setEditLedgerDraft({ ...editLedgerDraft, method: e.target.value })} className="rounded-lg bg-[#101c36] border border-white/15 px-2 py-1.5 text-white">
                             <option value="Nakit">Nakit</option>
                             <option value="POS">POS / Kart</option>
-                            <option value="IBAN (Gulex Şirket)">🏢 IBAN — Gulex Şirket</option><option value="IBAN (Nurcan)">👤 IBAN — Nurcan Çağlayan</option>
+                            <option value="IBAN (Gulex Şirket)">🏢 Şirket IBAN</option><option value="IBAN (Nurcan)">👤 Şahıs IBAN</option>
                             <option value="Airbnb">Airbnb</option>
                             <option value="Expedia">Expedia</option>
                           </select>
@@ -9655,7 +9656,7 @@ export default function YonetimApp() {
                             <select value={roomPriceEdit.payment_collector || activeRes.payment_collector || 'hotel_cash'} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, payment_collector: e.target.value })} className="w-full rounded-lg bg-[#101c36] border border-emerald-400/35 px-2 py-1.5 text-white font-semibold">
                               <option value="hotel_cash">Nakit</option>
                               <option value="hotel_pos">POS / Kart</option>
-                              <option value="hotel_iban_gulex">🏢 IBAN — Gulex Şirket</option><option value="hotel_iban_nurcan">👤 IBAN — Nurcan Çağlayan</option>
+                              <option value="hotel_iban_gulex">🏢 Şirket IBAN</option><option value="hotel_iban_nurcan">👤 Şahıs IBAN</option>
                               <option value="airbnb_payout">Airbnb</option>
                               <option value="expedia_payout">Expedia</option>
                               <option value="booking_payout">Booking</option>
@@ -9916,7 +9917,7 @@ export default function YonetimApp() {
                                   >
                                     <option value="hotel_cash">Nakit</option>
                                     <option value="hotel_pos">POS / Kart</option>
-                                    <option value="hotel_iban_gulex">🏢 IBAN — Gulex Şirket</option><option value="hotel_iban_nurcan">👤 IBAN — Nurcan Çağlayan</option>
+                                    <option value="hotel_iban_gulex">🏢 Şirket IBAN</option><option value="hotel_iban_nurcan">👤 Şahıs IBAN</option>
                                   </select>
                                 )}
                                 <button
@@ -10220,7 +10221,7 @@ export default function YonetimApp() {
                           </button>
                         </div>
                         <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1 text-[11px]">
-                          {roomAllRes.slice(0, 8).map((rr) => {
+                          {roomAllRes.slice(0, 30).map((rr) => {
                             const gNames = (rr.reservation_guests?.length ? rr.reservation_guests : guests.filter((g) => g.reservation_id === rr.id)).map((g) => g.full_name).filter(Boolean).join(' & ') || rr.raw_excel_text || rr.reservation_code;
                             const s = currencySymbol(rr.currency);
                             return (
@@ -10234,7 +10235,7 @@ export default function YonetimApp() {
                               </div>
                             );
                           })}
-                          {roomAllLedger.slice(0, 8).map((l) => (
+                          {roomAllLedger.slice(0, 30).map((l) => (
                             <div key={`rled-${l.id}`} className="rounded-xl bg-white/[0.04] border border-white/10 px-2.5 py-1 flex flex-wrap items-center justify-between gap-2">
                               <div className="min-w-0 flex-1 truncate text-gray-200">
                                 <span className="text-amber-200 font-mono mr-1.5">{fmtDateTR(l.entry_date)}</span>
@@ -10379,7 +10380,7 @@ export default function YonetimApp() {
                           <option value="TRY">₺ TRY</option><option value="EUR">€ EUR</option><option value="USD">$ USD</option>
                         </select>
                         <select value={roomPayForm.method} onChange={(e) => setRoomPayForm({ ...roomPayForm, method: e.target.value })} className="w-full min-w-0 rounded-lg bg-[#101c36] border border-white/15 px-2 py-1.5 text-white">
-                          <option value="Nakit">Nakit</option><option value="POS">POS / Kart</option><option value="IBAN (Gulex Şirket)">🏢 IBAN — Gulex Şirket</option><option value="IBAN (Nurcan)">👤 IBAN — Nurcan Çağlayan</option><option value="Airbnb">Airbnb</option><option value="Expedia">Expedia</option>
+                          <option value="Nakit">Nakit</option><option value="POS">POS / Kart</option><option value="IBAN (Gulex Şirket)">🏢 Şirket IBAN</option><option value="IBAN (Nurcan)">👤 Şahıs IBAN</option><option value="Airbnb">Airbnb</option><option value="Expedia">Expedia</option>
                         </select>
                       </div>
                       <div className="flex flex-col sm:flex-row gap-1.5 min-w-0">
@@ -11189,7 +11190,7 @@ export default function YonetimApp() {
                       <label className="space-y-1">
                         <span className="text-gray-400">💳 Ödeme Biçimi</span>
                         <select value={newRes.payment_collector} onChange={(e) => setNewRes({ ...newRes, payment_collector: e.target.value })} className="w-full rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
-                          <option value="hotel_cash">Nakit</option><option value="hotel_pos">POS / Kart</option><option value="hotel_iban_gulex">🏢 IBAN — Gulex Şirket</option><option value="hotel_iban_nurcan">👤 IBAN — Nurcan Çağlayan</option>
+                          <option value="hotel_cash">Nakit</option><option value="hotel_pos">POS / Kart</option><option value="hotel_iban_gulex">🏢 Şirket IBAN</option><option value="hotel_iban_nurcan">👤 Şahıs IBAN</option>
                         </select>
                       </label>
                       <label className="space-y-1">
@@ -12365,7 +12366,7 @@ export default function YonetimApp() {
               <label className="space-y-0.5">
                 <span className="text-gray-400">Tahsilat Yöntemi</span>
                 <select value={newRes.payment_collector} onChange={(e) => setNewRes({ ...newRes, payment_collector: e.target.value })} className="w-full rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
-                  <option value="hotel_cash">Nakit</option><option value="hotel_pos">POS / Kart</option><option value="hotel_iban_gulex">🏢 IBAN — Gulex Şirket</option><option value="hotel_iban_nurcan">👤 IBAN — Nurcan Çağlayan</option><option value="airbnb_payout">Airbnb</option><option value="expedia_payout">Expedia</option>
+                  <option value="hotel_cash">Nakit</option><option value="hotel_pos">POS / Kart</option><option value="hotel_iban_gulex">🏢 Şirket IBAN</option><option value="hotel_iban_nurcan">👤 Şahıs IBAN</option><option value="airbnb_payout">Airbnb</option><option value="expedia_payout">Expedia</option>
                 </select>
               </label>
             </div>
