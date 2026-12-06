@@ -161,15 +161,26 @@ export default async function handler(req, res) {
 
   let googleApiVerified = false;
   if (didGoogleReview && process.env.GOOGLE_PLACES_API_KEY && googleReviewerName.trim()) {
+    const targetRev = googleReviewerName.trim().toLowerCase();
     try {
-      const pRes = await fetch(
-        `https://maps.googleapis.com/maps/api/place/details/json?place_id=ChIJF86CM164yhQRgbvcN5BD8tY&fields=reviews&key=${encodeURIComponent(process.env.GOOGLE_PLACES_API_KEY)}`
+      // Places API (New) — Yerler API'si (Yeni)
+      const v1Res = await fetch(
+        `https://places.googleapis.com/v1/places/ChIJF86CM164yhQRgbvcN5BD8tY?fields=reviews&key=${encodeURIComponent(process.env.GOOGLE_PLACES_API_KEY)}`
       ).then((r) => r.json()).catch(() => null);
-      const revList = pRes?.result?.reviews || [];
-      const targetRev = googleReviewerName.trim().toLowerCase();
-      googleApiVerified = revList.some(
-        (rv) => Number(rv.rating || 0) >= 5 && String(rv.author_name || '').toLowerCase().includes(targetRev)
+      const v1Reviews = v1Res?.reviews || [];
+      googleApiVerified = v1Reviews.some(
+        (rv) => Number(rv.rating || 0) >= 5 && String(rv.authorAttribution?.displayName || '').toLowerCase().includes(targetRev)
       );
+      if (!googleApiVerified) {
+        // Legacy Places API fallback
+        const pRes = await fetch(
+          `https://maps.googleapis.com/maps/api/place/details/json?place_id=ChIJF86CM164yhQRgbvcN5BD8tY&fields=reviews&key=${encodeURIComponent(process.env.GOOGLE_PLACES_API_KEY)}`
+        ).then((r) => r.json()).catch(() => null);
+        const revList = pRes?.result?.reviews || [];
+        googleApiVerified = revList.some(
+          (rv) => Number(rv.rating || 0) >= 5 && String(rv.author_name || '').toLowerCase().includes(targetRev)
+        );
+      }
     } catch {}
   }
 
