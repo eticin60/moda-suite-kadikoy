@@ -11071,7 +11071,8 @@ export default function YonetimApp() {
                                   <div style="font-size:15px;font-weight:700;margin-bottom:6px;">${i + 1}. ${g.full_name || 'Misafir'} (${g.is_primary_guest ? 'Ana Misafir' : 'Refakatçi'})</div>
                                   <table style="width:100%;font-size:12px;margin-bottom:8px;">
                                     <tr><td><strong>Belge Tipi:</strong> ${g.id_type || 'TC_KIMLIK'}</td><td><strong>TC / Pasaport No:</strong> ${g.id_number || '—'}</td></tr>
-                                    <tr><td><strong>Seri No:</strong> ${activeRes.payment_breakdown?.guest_extra_meta?.[g.id]?.doc_serial || '—'}</td><td><strong>Son Geçerlilik:</strong> ${activeRes.payment_breakdown?.guest_extra_meta?.[g.id]?.doc_expiry || '—'}</td></tr>
+                                    <tr><td><strong>Seri No / Ülke Kodu:</strong> ${activeRes.payment_breakdown?.guest_extra_meta?.[g.id]?.doc_serial || '—'} ${activeRes.payment_breakdown?.guest_extra_meta?.[g.id]?.country_code ? `(${activeRes.payment_breakdown.guest_extra_meta[g.id].country_code})` : ''}</td><td><strong>Veriliş / Geçerlilik:</strong> ${activeRes.payment_breakdown?.guest_extra_meta?.[g.id]?.doc_issue_date || '—'} → ${activeRes.payment_breakdown?.guest_extra_meta?.[g.id]?.doc_expiry || '—'}</td></tr>
+                                    <tr><td><strong>Doğum Yeri:</strong> ${activeRes.payment_breakdown?.guest_extra_meta?.[g.id]?.birth_place || '—'}</td><td><strong>Veren Makam:</strong> ${activeRes.payment_breakdown?.guest_extra_meta?.[g.id]?.doc_authority || '—'}</td></tr>
                                     <tr><td><strong>Uyruk:</strong> ${g.nationality || 'TR'}</td><td><strong>Doğum Tarihi:</strong> ${g.birth_date || '—'}</td></tr>
                                     <tr><td><strong>Cinsiyet:</strong> ${g.gender || '—'}</td><td><strong>Telefon:</strong> ${g.phone || '—'}</td></tr>
                                     <tr><td><strong>Araç Plakası:</strong> ${g.vehicle_plate || '—'}</td><td><strong>KBS Durumu:</strong> ${g.kbs_reported ? '✅ Bildirildi' : '⏳ Bekliyor'}</td></tr>
@@ -11134,7 +11135,14 @@ export default function YonetimApp() {
                                   }).eq('id', g.id);
                                   await recordStaffAction('KBS_KISI_GUNCELLE', activeRes.reservation_code, `${fullName} (${editGuestDraft.id_number || '—'})`);
                                 }
-                                if ((editGuestDraft.doc_serial || '').trim() || editGuestDraft.doc_expiry) {
+                                if (
+                                  (editGuestDraft.doc_serial || '').trim() ||
+                                  editGuestDraft.doc_expiry ||
+                                  editGuestDraft.doc_issue_date ||
+                                  (editGuestDraft.country_code || '').trim() ||
+                                  (editGuestDraft.birth_place || '').trim() ||
+                                  (editGuestDraft.doc_authority || '').trim()
+                                ) {
                                   const nextPb = {
                                     ...(activeRes.payment_breakdown || {}),
                                     guest_extra_meta: {
@@ -11142,6 +11150,10 @@ export default function YonetimApp() {
                                       [g.id]: {
                                         doc_serial: (editGuestDraft.doc_serial || '').trim().toUpperCase() || null,
                                         doc_expiry: editGuestDraft.doc_expiry || null,
+                                        doc_issue_date: editGuestDraft.doc_issue_date || null,
+                                        country_code: (editGuestDraft.country_code || '').trim().toUpperCase() || null,
+                                        birth_place: (editGuestDraft.birth_place || '').trim() || null,
+                                        doc_authority: (editGuestDraft.doc_authority || '').trim() || null,
                                       },
                                     },
                                   };
@@ -11193,13 +11205,17 @@ export default function YonetimApp() {
                                 </select>
                                 <input placeholder="TC / Pasaport No" value={editGuestDraft.id_number} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, id_number: e.target.value })} className="rounded-lg bg-black/60 border border-amber-400/35 px-2 py-1 text-white font-mono" />
                                 <input placeholder="Seri No (ör. A31Y86856)" value={editGuestDraft.doc_serial || ''} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, doc_serial: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white font-mono" />
+                                <input placeholder="Ülke Kodu (ör. TUR / AUT)" value={editGuestDraft.country_code || ''} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, country_code: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white font-mono" />
+                                <input type="date" title="Veriliş Tarihi" placeholder="Veriliş Tarihi" value={editGuestDraft.doc_issue_date || ''} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, doc_issue_date: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
                                 <input type="date" title="Son Geçerlilik Tarihi" placeholder="Son Geçerlilik" value={editGuestDraft.doc_expiry || ''} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, doc_expiry: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
                                 <input type="date" title="Doğum Tarihi" value={editGuestDraft.birth_date || ''} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, birth_date: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
+                                <input placeholder="Doğum Yeri (Pasaport)" value={editGuestDraft.birth_place || ''} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, birth_place: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
                                 <select value={editGuestDraft.gender} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, gender: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white">
                                   <option value="kadin">Kadın</option><option value="erkek">Erkek</option><option value="belirtilmedi">Belirtilmedi</option>
                                 </select>
                                 <input placeholder="Uyruk" value={editGuestDraft.nationality} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, nationality: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
                                 <input placeholder="Telefon" value={editGuestDraft.phone} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, phone: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
+                                <input placeholder="Veren Makam (Pasaport)" value={editGuestDraft.doc_authority || ''} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, doc_authority: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
                                 <input placeholder="Araç Plakası" value={editGuestDraft.vehicle_plate || ''} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, vehicle_plate: e.target.value })} className="col-span-2 rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
                               </div>
                               <div className="flex gap-1.5">
@@ -11313,12 +11329,16 @@ export default function YonetimApp() {
                                   <div className="text-[10px] text-gray-400">📞 {g.phone || '—'} {g.vehicle_plate ? `• 🚗 ${g.vehicle_plate}` : ''}</div>
                                   {(() => {
                                     const gMeta = activeRes.payment_breakdown?.guest_extra_meta?.[g.id] || {};
-                                    if (!g.id_number && !gMeta.doc_serial && !gMeta.doc_expiry) return null;
+                                    if (!g.id_number && !gMeta.doc_serial && !gMeta.doc_expiry && !gMeta.country_code && !gMeta.birth_place && !gMeta.doc_authority) return null;
                                     return (
                                       <div className="text-[10px] text-amber-200/90 font-mono">
                                         {g.id_number ? `🪪 ${g.id_number}` : ''}
+                                        {gMeta.country_code ? ` (${gMeta.country_code})` : ''}
                                         {gMeta.doc_serial ? ` • Seri: ${gMeta.doc_serial}` : ''}
+                                        {gMeta.doc_issue_date ? ` • Veriliş: ${gMeta.doc_issue_date}` : ''}
                                         {gMeta.doc_expiry ? ` • Geçerlilik: ${gMeta.doc_expiry}` : ''}
+                                        {gMeta.birth_place ? ` • Doğum Yeri: ${gMeta.birth_place}` : ''}
+                                        {gMeta.doc_authority ? ` • Makam: ${gMeta.doc_authority}` : ''}
                                       </div>
                                     );
                                   })()}
@@ -11344,6 +11364,10 @@ export default function YonetimApp() {
                                         id_number: g.id_number || '',
                                         doc_serial: gMeta.doc_serial || '',
                                         doc_expiry: gMeta.doc_expiry || '',
+                                        doc_issue_date: gMeta.doc_issue_date || '',
+                                        country_code: gMeta.country_code || '',
+                                        birth_place: gMeta.birth_place || '',
+                                        doc_authority: gMeta.doc_authority || '',
                                         nationality: g.nationality || 'TÜRKİYE',
                                         vehicle_plate: g.vehicle_plate || '',
                                         phone: g.phone || '',
