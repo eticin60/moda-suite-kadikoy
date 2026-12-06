@@ -233,10 +233,7 @@ async function renderCouponQrJpegBuffer(client, { guestName = '', rewardUrl = ''
 }
 
 async function processWelcomeMessages(client) {
-  const now = new Date();
-  const hh = now.getHours();
-  const isQuietHours = hh < 9 || hh >= 22;
-  const today = toLocalDateStr(now);
+  const today = toLocalDateStr();
   const [checkedInRes, sentLogs] = await Promise.all([
     sbGet(`reservations?status=eq.checked_in&check_out=gte.${today}&select=id,room_id,reservation_code,created_at,updated_at,notes,raw_excel_text,rooms(room_number),reservation_guests(full_name,phone,nationality,arrival_at)`),
     sbGet(`automation_logs?job_name=eq.wa_welcome_sent&order=created_at.desc&limit=200&select=status`),
@@ -245,12 +242,6 @@ async function processWelcomeMessages(client) {
   const alreadySent = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => l.status));
 
   for (const r of checkedInRes) {
-    // Sessiz saatlerde (22:00 - 08:59) yalnızca son 90 dk içinde yeni check-in yapmış misafire hoş geldin at; uyuyan misafiri uyandırma
-    if (isQuietHours) {
-      const arrIso = r.reservation_guests?.[0]?.arrival_at || r.updated_at || r.created_at;
-      const elapsedMin = (Date.now() - new Date(arrIso).getTime()) / 60000;
-      if (!Number.isFinite(elapsedMin) || elapsedMin > 90) continue;
-    }
     const targets = extractPhonesFromReservation(r);
     for (const found of targets) {
       const dedupeKey = `${r.id}:${found.digits}`;

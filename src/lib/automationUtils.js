@@ -32,6 +32,30 @@ export function detectGuestLanguage({ phone = '', nationality = '' } = {}) {
 /**
  * Madde 1: Misafir Hoş Geldin & Ek Satış (Upsell) WhatsApp Mesajı
  */
+function buildWifiBlock(lang = 'tr') {
+  const titles = {
+    tr: '📶 *Ücretsiz Yüksek Hızlı Wi-Fi Ağlarımız:*',
+    en: '📶 *Complimentary High-Speed Wi-Fi:*',
+    ru: '📶 *Бесплатный высокоскоростной Wi-Fi:*',
+    ar: '📶 *شبكات الواي فاي المجانية السريعة:*',
+    de: '📶 *Kostenloses Highspeed-WLAN:*',
+  };
+  const passWord = {
+    tr: 'Şifre',
+    en: 'Password',
+    ru: 'Пароль',
+    ar: 'كلمة المرور',
+    de: 'Passwort',
+  }[lang] || 'Password';
+  return [
+    titles[lang] || titles.en,
+    `• \`MODASUITKAT1\` — ${passWord}: *modasuit34*`,
+    `• \`MODASUITKAT2\` — ${passWord}: *modasuit34*`,
+    `• \`MODASUITKAT1 5ghz\` — ${passWord}: *modasuit34*`,
+    `• \`MODA SUİT BAHÇE\` — ${passWord}: *Modasuit34*`,
+  ];
+}
+
 export function buildWelcomeUpsellMessage({ guestName = '', roomNumber = '', lang = 'tr' } = {}) {
   const cleanName = String(guestName || '').trim();
   const rmStr = String(roomNumber || '').trim();
@@ -52,6 +76,8 @@ export function buildWelcomeUpsellMessage({ guestName = '', roomNumber = '', lan
       ``,
       `🌿 *Сад Arka Bahçe Lounge (Открыт до 02:00 ночи | За доп. плату)*`,
       `Вечером спускайтесь в наш сад — отдых, напитки и уютная атмосфера ждут вас до *02:00 ночи*.`,
+      ``,
+      ...buildWifiBlock('ru'),
       ``,
       `📲 *Наши контакты и соцсети:*`,
       `🌐 Сайт: https://www.modasuitehotel.com`,
@@ -79,6 +105,8 @@ export function buildWelcomeUpsellMessage({ guestName = '', roomNumber = '', lan
       `🌿 *حديقة Arka Bahçe (مفتوحة حتى 02:00 بعد منتصف الليل | رسوم إضافية)*`,
       `تفضلوا بالنزول إلى الحديقة للاستمتاع بالأجواء والمشروبات حتى الساعة *02:00 فجراً*.`,
       ``,
+      ...buildWifiBlock('ar'),
+      ``,
       `📲 *تابعونا واستكشفوا المزيد:*`,
       `🌐 الموقع: https://www.modasuitehotel.com`,
       `📸 إنستغرام (@moda.suit34): https://www.instagram.com/moda.suit34/`,
@@ -104,6 +132,8 @@ export function buildWelcomeUpsellMessage({ guestName = '', roomNumber = '', lan
       ``,
       `🌿 *Arka Bahçe Garten-Lounge (Bis 02:00 Uhr geöffnet | Gegen Aufpreis)*`,
       `Entspannen Sie abends in unserem Garten bis *02:00 Uhr* nachts bei Drinks und guter Atmosphäre.`,
+      ``,
+      ...buildWifiBlock('de'),
       ``,
       `📲 *Folgen & Entdecken:*`,
       `🌐 Web: https://www.modasuitehotel.com`,
@@ -131,6 +161,8 @@ export function buildWelcomeUpsellMessage({ guestName = '', roomNumber = '', lan
       `🌿 *Arka Bahçe Lounge (Open until 02:00 AM | Extra Charge)*`,
       `Come downstairs to our garden lounge until *02:00 AM* for drinks, snacks, music & a great atmosphere.`,
       ``,
+      ...buildWifiBlock('en'),
+      ``,
       `📲 *Follow & Explore Us:*`,
       `🌐 Web: https://www.modasuitehotel.com`,
       `📸 Instagram (@moda.suit34): https://www.instagram.com/moda.suit34/`,
@@ -156,6 +188,8 @@ export function buildWelcomeUpsellMessage({ guestName = '', roomNumber = '', lan
     ``,
     `🌿 *Arka Bahçe Keyfi & Eğlence (Gece 02:00’ye Kadar | Ekstra Ücretli)*`,
     `Akşamları aşağıda yer alan *Arka Bahçe*’mize inerek gece *02:00’ye kadar* keyifli vakit geçirip eğlenceye katılabilirsiniz.`,
+    ``,
+    ...buildWifiBlock('tr'),
     ``,
     `📲 *Bizi Takip Edin & Keşfedin:*`,
     `🌐 Web: https://www.modasuitehotel.com`,
