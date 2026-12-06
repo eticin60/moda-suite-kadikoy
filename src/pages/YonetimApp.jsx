@@ -157,6 +157,7 @@ export default function YonetimApp() {
   const [quickRoomPay, setQuickRoomPay] = useState({ room_id: 2, type: 'Depozito / Peşinat', collector: 'hotel_cash', currency: 'TRY', amount: '', guest_note: '' });
   const [roomExtraQuick, setRoomExtraQuick] = useState({ item: '', amount: '', paidNow: false });
   const [stayExtDraft, setStayExtDraft] = useState(null); // { resId, mode: 'hours'|'nights', addVal, newCheckOut, newTime, amount, paidNow, collector }
+  const [manualDaysVal, setManualDaysVal] = useState('4');
   const [offlineCacheMeta, setOfflineCacheMeta] = useState({ active: false, at: '', reason: '' });
   const pinFailRef = useRef({ count: 0, lockUntil: 0 });
   const [wifiDevices, setWifiDevices] = useState(() => {
@@ -9274,6 +9275,28 @@ export default function YonetimApp() {
                                 📅 {d.label}
                               </button>
                             ))}
+                            <div className="flex items-center gap-1 bg-black/35 border border-indigo-400/35 rounded-xl px-2 py-0.5">
+                              <input
+                                type="number"
+                                min="1"
+                                max="90"
+                                value={manualDaysVal}
+                                onChange={(e) => setManualDaysVal(e.target.value)}
+                                className="w-11 bg-transparent text-white font-bold text-[11px] focus:outline-none text-center"
+                                title="Manuel gün sayısı"
+                              />
+                              <span className="text-[10px] text-gray-300">Gün</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const n = Math.max(1, Math.min(90, Number(manualDaysVal) || 1));
+                                  openNightExt(n);
+                                }}
+                                className="px-2 py-0.5 rounded-lg bg-indigo-400 hover:bg-indigo-300 text-slate-950 font-extrabold text-[10px]"
+                              >
+                                Uzat
+                              </button>
+                            </div>
                           </div>
                           {activeDraft && (
                             <div className="rounded-xl bg-black/40 border border-indigo-400/45 p-2.5 space-y-2 text-[11px]">
@@ -10426,6 +10449,36 @@ export default function YonetimApp() {
                             {dur.label}
                           </button>
                         ))}
+                        <div className="flex items-center gap-1 bg-black/35 border border-emerald-400/35 rounded-lg px-1.5 py-0.5">
+                          <input
+                            type="number"
+                            min="1"
+                            max="365"
+                            value={manualDaysVal}
+                            onChange={(e) => setManualDaysVal(e.target.value)}
+                            className="w-10 bg-transparent text-white font-bold text-[10px] focus:outline-none text-center"
+                            title="Manuel gece sayısı"
+                          />
+                          <span className="text-[10px] text-gray-300">Gün</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const n = Math.max(1, Math.min(365, Number(manualDaysVal) || 1));
+                              const ci = newRes.check_in || todayStr;
+                              const co = toLocalDateStr(new Date(new Date(`${ci}T12:00:00`).getTime() + n * 86400000));
+                              setNewRes({
+                                ...newRes,
+                                room_id: rm.id,
+                                check_in: ci,
+                                check_out: co,
+                                guest_paid_total: calcRoomStayPrice(rm.id, ci, co),
+                              });
+                            }}
+                            className="px-1.5 py-0.5 rounded bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-[10px]"
+                          >
+                            Seç
+                          </button>
+                        </div>
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2.5 text-[11px]">
