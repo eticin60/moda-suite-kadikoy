@@ -1489,23 +1489,31 @@ export default function YonetimApp() {
       };
     }).filter((g) => g.id_number || g.full_name !== 'Misafir');
 
-    // Tutar & ödeme
+    // Tutar, gün & ödeme
+    const daysMatch = txt.match(/(\d+)\s*(?:gün|gece)/i);
+    const extend_days = daysMatch ? Math.max(1, Math.min(60, Number(daysMatch[1]))) : 1;
     const amtMatch = txt.match(/(\d[\d.,]*)\s*(?:tl|₺|eur|€|usd|\$)/i);
-    const amount = amtMatch ? Number(amtMatch[1].replace(/[.,]/g, '')) : 0;
+    const rawAmt = amtMatch ? Number(amtMatch[1].replace(/[.,]/g, '')) : 0;
+    const isPerNight = /günlük|gecelik|gecesi|günü/i.test(low);
+    const isExtendIntent = /uzat|daha\s*kalacak|kalmaya\s*devam/i.test(low);
+    const amount = rawAmt > 0 ? (isPerNight || isExtendIntent && isPerNight ? rawAmt * extend_days : rawAmt) : 0;
     const currency = /eur|€/i.test(amtMatch?.[0] || '') ? 'EUR' : /usd|\$/i.test(amtMatch?.[0] || '') ? 'USD' : 'TRY';
     const payment_method = /iban|havale/i.test(low) ? 'IBAN / Havale' : /kart|pos/i.test(low) ? 'POS / Kart' : /nakit/i.test(low) ? 'Nakit' : 'Ödenmedi';
-    const paid = amount > 0 && (/ödendi|alındı|nakit|iban|kart|pos/i.test(low));
+    // Ödeme SADECE açıkça tahsilat ifadesi geçerse alınmış sayılır (aksi halde sadece borç/toplam olarak işlenir)
+    const paid = amount > 0 && /ödendi|alındı|peşin|ödedi|çekildi|tahsil\s*edildi/i.test(low);
     const is_short_stay = /kısa|saatlik/i.test(low);
     const times = [...txt.matchAll(/(?:^|\s)([01]?\d|2[0-3]):([0-5]\d)(?=\s|$)/g)].map((m) => `${m[1].padStart(2, '0')}:${m[2]}`);
 
     let action = 'new_booking';
     if (/taşı/i.test(low) && roomNum && targetRoomNum) action = 'move_room';
+    else if (isExtendIntent) action = 'extend_stay';
     else if (/satışa\s*kapat|bloke\s*et/i.test(low)) action = 'block_room';
     else if (/havlu|yastık|çarşaf|temizlik|sabun|buklet/i.test(low) && !/çıktı|çıkış/i.test(low)) action = 'hk_request';
     else if (/çıktı|çıkış\s*yap|çıkış\s*ver/i.test(low)) action = 'checkout';
     else if (parsedGuests.length === 0 && amount === 0 && /geldi|giriş/i.test(low)) action = 'checkin';
 
     const summaryMap = {
+      extend_stay: `Oda ${roomNum || '?'} +${extend_days} gün uzatma${amount > 0 ? ` (+₺${amount.toLocaleString('tr-TR')}${paid ? ' Ödendi' : ' Borç'})` : ''}`,
       checkout: `Oda ${roomNum || '?'} çıkış işlemi`,
       checkin: `Oda ${roomNum || '?'} giriş işlemi`,
       hk_request: `Oda ${roomNum || '?'} temizlik / oda isteği`,
@@ -1519,8 +1527,9 @@ export default function YonetimApp() {
       summary_tr: summaryMap[action],
       room_number: roomNum,
       target_room_number: targetRoomNum,
+      extend_days,
       check_in: baseToday,
-      check_out: is_short_stay ? baseToday : nextDayStr(baseToday, 1),
+      check_out: is_short_stay ? baseToday : nextDayStr(baseToday, isExtendIntent ? extend_days : 1),
       check_in_time: times[0] || null,
       check_out_time: times[1] || null,
       is_short_stay,
@@ -1639,6 +1648,49 @@ export default function YonetimApp() {
         const dstRm = rooms.find((r) => Number(r.room_number) === Number(p.target_room_number));
         if (!activeR || !dstRm) throw new Error('Taşınacak kayıt veya hedef oda bulunamadı.');
         await quickFixReservation(activeR, { room_id: dstRm.id }, `ModaAI: Oda ${rmObj.room_number} → Oda ${dstRm.room_number} taşındı`);
+      } else if (p.action === 'extend_stay') {
+        const targetR =
+          reservations.find((r) => Number(r.room_id) === Number(rmObj.id) && r.status === 'checked_in') ||
+          reservations.find((r) => Number(r.room_id) === Number(rmObj.id) && r.status === 'confirmed' && r.check_in <= todayStr && r.check_out >= todayStr);
+        if (!targetR) throw new Error(`Oda ${rmObj.room_number}'da uzatılacak aktif konaklama bulunamadı.`);
+        const extDays = Math.max(1, Number(p.extend_days || 1));
+        const oldCo = targetR.check_out || todayStr;
+        const nextCo = toLocalDateStr(new Date(new Date(`${oldCo}T12:00:00`).getTime() + extDays * 86400000));
+        const conflict = getDateConflict(rmObj.id, oldCo, nextCo, targetR.id);
+        if (conflict) {
+          throw new Error(`Oda ${rmObj.room_number} için ${fmtDateTR(oldCo)}–${fmtDateTR(nextCo)} aralığında çakışan kayıt var (${conflict.reservation_code}).`);
+        }
+        const addAmt = Number(p.amount) > 0 ? Number(p.amount) : calcRoomStayPrice(rmObj.id, oldCo, nextCo);
+        const cur = p.currency || targetR.currency || 'TRY';
+        const prevTotal = Number(targetR.guest_paid_total || 0);
+        const prevPaid = Number(targetR.paid_amount || 0);
+        const newTotal = prevTotal + addAmt;
+        const newPaid = p.paid && addAmt > 0 ? prevPaid + addAmt : prevPaid;
+        const updPayload = {
+          check_out: nextCo,
+          guest_paid_total: newTotal,
+          paid_amount: newPaid,
+          payment_status: newPaid >= newTotal && newTotal > 0 ? 'paid' : newPaid > 0 ? 'partial' : 'unpaid',
+        };
+        const uRes = await portalExec('update_res_details', { reservation_id: targetR.id, ...updPayload });
+        if (!uRes) {
+          const { error: uErr } = await supabase.from('reservations').update(updPayload).eq('id', targetR.id);
+          if (uErr) throw new Error(uErr.message);
+        }
+        if (p.paid && addAmt > 0) {
+          const pMethod = `${p.payment_method || 'Nakit'} [${cur}]`;
+          const desc = `Oda ${rmObj.room_number} Süre Uzatma Tahsilat (+${extDays} Gün • ${targetR.reservation_code}) - ModaAI`;
+          const lRes = await portalExec('ledger_add', { entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', payment_method: pMethod, amount: addAmt, description: desc });
+          if (!lRes) await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', payment_method: pMethod, amount: addAmt, description: desc });
+        }
+        await logStaffAction('REZERVASYON_UZAT', `ModaAI: Oda ${rmObj.room_number} (+${extDays} gün → ${nextCo}, +${currencySymbol(cur)}${addAmt.toLocaleString('tr-TR')}${p.paid ? ' Ödendi' : ' Borç Eklendi'})`);
+        await loadAll();
+        setStatusMsg(`✨ ModaAI: Oda ${rmObj.room_number} ${extDays} gün uzatıldı (${fmtDateTR(nextCo)}). +${currencySymbol(cur)}${addAmt.toLocaleString('tr-TR')} ${p.paid ? 'tahsil edildi' : 'borç olarak eklendi'}.`);
+        setShowModaAi(false);
+        setModaAiText('');
+        setModaAiPreview(null);
+        setModaAiExecBusy(false);
+        return;
       } else {
         const targetRm = rmObj || rooms[0];
         const ci = p.check_in || todayStr;
@@ -2452,7 +2504,7 @@ export default function YonetimApp() {
   const sellableRoomCount = Math.max(1, (rooms.length || 10) - blockedToday);
   const occupancyPct = Math.round((occupiedToday / sellableRoomCount) * 100);
   const vacantCleanCount = rooms.filter((rm) => rm.housekeeping_status === 'clean' && !reservations.some((r) => r.room_id === rm.id && isResActiveNow(r))).length;
-  const dirtyCount = rooms.filter((rm) => rm.housekeeping_status === 'dirty').length;
+  const dirtyCount = rooms.filter((rm) => rm.housekeeping_status && rm.housekeeping_status !== 'clean').length;
   const todayInCount = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.check_in === todayStr).length;
   const todayOutCount = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && (r.check_out === todayStr || r.payment_breakdown?.actual_check_out_date === todayStr)).length;
   // A7: Kasa defterindeki gerçek bugünkü TL gelirleri; Arka Bahçe tahsilatları Otel Gelirinden ayrı tutulur
@@ -3490,7 +3542,7 @@ export default function YonetimApp() {
                     if (roomFilter === 'today_in') return reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in === todayStr);
                     if (roomFilter === 'today_out') return reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_out === todayStr);
                     if (roomFilter === 'today') return reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && (r.check_in === todayStr || r.check_out === todayStr));
-                    if (roomFilter === 'cleaning') return rm.housekeeping_status === 'dirty';
+                    if (roomFilter === 'cleaning') return Boolean(rm.housekeeping_status && rm.housekeeping_status !== 'clean');
                     if (roomFilter === 'unpaid') return Boolean(activeRes && isHotelCollectedChannel(activeRes.channel) && Number(activeRes.remaining_balance || 0) > 0);
                     return true;
                   })
@@ -3506,9 +3558,16 @@ export default function YonetimApp() {
                   const flag = nat.includes('TR') || nat.includes('TÜRK') ? '🇹🇷' : nat.includes('RU') ? '🇷🇺' : nat.includes('DE') || nat.includes('ALM') ? '🇩🇪' : nat.includes('US') || nat.includes('ABD') ? '🇺🇸' : nat.includes('GB') || nat.includes('İNG') ? '🇬🇧' : nat.includes('FR') ? '🇫🇷' : nat.includes('SA') ? '🇸🇦' : '🌍';
                   const maleCnt = resGuests.filter((g) => g.gender === 'erkek').length;
                   const femaleCnt = resGuests.filter((g) => g.gender === 'kadin').length;
+                  const hkSt = rm.housekeeping_status || 'clean';
+                  const isHkPending = hkSt !== 'clean';
+                  const hkShortLabel = hkSt === 'dirty' ? '🧹 Temizlik' : hkSt === 'maintenance' ? '🔧 Bakım' : hkSt === 'inspecting' ? '🔔 İstek' : '';
                   const statusBadge = !activeRes
-                    ? rm.housekeeping_status === 'dirty'
+                    ? hkSt === 'dirty'
                       ? (todayIncoming ? `🧹 Temizlikte (${todayIncoming.check_in_time || '13:00'} Giriş!)` : '🧹 Temizlik Bekliyor')
+                      : hkSt === 'maintenance'
+                      ? (todayIncoming ? `🔧 Bakımda (${todayIncoming.check_in_time || '13:00'} Giriş!)` : '🔧 Bakımda')
+                      : hkSt === 'inspecting'
+                      ? (todayIncoming ? `🔔 İstek / Kontrol (${todayIncoming.check_in_time || '13:00'} Giriş!)` : '🔔 İstek / Kontrol')
                       : todayIncoming
                       ? `🛎️ Giriş Bekliyor (${todayIncoming.check_in_time || '13:00'})`
                       : '🟢 Müsait'
@@ -3548,14 +3607,16 @@ export default function YonetimApp() {
                       className={`rounded-3xl overflow-hidden p-5 text-left border shadow-xl shadow-black/35 transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between min-h-[255px] relative ${
                         activeRes
                           ? 'bg-gradient-to-br from-rose-600/25 via-[#2a1525]/95 to-[#1f1224]/95 border-rose-400/70 hover:border-rose-300'
-                          : rm.housekeeping_status === 'dirty'
+                          : hkSt === 'dirty'
                           ? 'bg-gradient-to-br from-fuchsia-500/30 via-purple-600/25 to-violet-900/45 border-fuchsia-300/80 hover:border-fuchsia-200'
+                          : hkSt === 'maintenance' || hkSt === 'inspecting'
+                          ? 'bg-gradient-to-br from-amber-500/25 via-orange-600/20 to-[#241a10]/95 border-amber-400/75 hover:border-amber-300'
                           : todayIncoming
                           ? 'bg-gradient-to-br from-sky-500/30 via-blue-600/22 to-indigo-800/40 border-sky-300/80 hover:border-sky-200'
                           : 'bg-gradient-to-br from-emerald-500/22 via-teal-600/18 to-[#132a47]/95 border-emerald-400/65 hover:border-emerald-300'
                       }`}
                     >
-                      <div className={`absolute top-0 left-0 right-0 h-1.5 ${activeRes ? 'bg-gradient-to-r from-rose-400 to-red-500' : rm.housekeeping_status === 'dirty' ? 'bg-gradient-to-r from-fuchsia-400 via-purple-300 to-pink-400' : todayIncoming ? 'bg-gradient-to-r from-sky-300 via-cyan-300 to-blue-400' : 'bg-gradient-to-r from-emerald-400 to-teal-400'}`} />
+                      <div className={`absolute top-0 left-0 right-0 h-1.5 ${activeRes ? 'bg-gradient-to-r from-rose-400 to-red-500' : hkSt === 'dirty' ? 'bg-gradient-to-r from-fuchsia-400 via-purple-300 to-pink-400' : isHkPending ? 'bg-gradient-to-r from-amber-400 to-orange-400' : todayIncoming ? 'bg-gradient-to-r from-sky-300 via-cyan-300 to-blue-400' : 'bg-gradient-to-r from-emerald-400 to-teal-400'}`} />
                       <div className="space-y-1.5">
                         <div className="flex justify-between items-start gap-2">
                           <div className="flex items-start gap-2.5 min-w-0">
@@ -3565,9 +3626,16 @@ export default function YonetimApp() {
                               <div className="text-[11px] text-gray-200">Kapasite: {rm.capacity} Kişi • <strong className="text-amber-300">₺{getNightlyPriceForDate(rm, todayStr).toLocaleString('tr-TR')}/gece</strong></div>
                             </div>
                           </div>
-                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold whitespace-nowrap shadow-sm ${activeRes ? 'bg-rose-500 text-white' : rm.housekeeping_status === 'dirty' ? 'bg-fuchsia-400 text-slate-950' : todayIncoming ? 'bg-sky-400 text-slate-950' : 'bg-emerald-400 text-slate-950'}`}>
-                            {statusBadge}
-                          </span>
+                          <div className="flex flex-col items-end gap-1 shrink-0">
+                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold whitespace-nowrap shadow-sm ${activeRes ? 'bg-rose-500 text-white' : hkSt === 'dirty' ? 'bg-fuchsia-400 text-slate-950' : isHkPending ? 'bg-amber-400 text-slate-950' : todayIncoming ? 'bg-sky-400 text-slate-950' : 'bg-emerald-400 text-slate-950'}`}>
+                              {statusBadge}
+                            </span>
+                            {activeRes && isHkPending && (
+                              <span className={`px-2 py-0.5 rounded-full text-[9px] font-extrabold whitespace-nowrap ${hkSt === 'dirty' ? 'bg-fuchsia-400/90 text-slate-950' : 'bg-amber-400/90 text-slate-950'}`}>
+                                {hkShortLabel}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
 
@@ -3664,16 +3732,24 @@ export default function YonetimApp() {
                         </div>
                       ) : (
                         <div className="space-y-2 pt-3 border-t border-white/10">
-                          <div className={`rounded-xl p-3 flex items-center justify-between gap-2 ${todayIncoming ? 'bg-sky-500/10 border border-sky-400/30' : rm.housekeeping_status === 'dirty' ? 'bg-purple-500/15 border border-purple-400/35' : 'bg-emerald-500/10 border border-emerald-400/20'}`}>
+                          <div className={`rounded-xl p-3 flex items-center justify-between gap-2 ${hkSt === 'dirty' ? 'bg-purple-500/15 border border-purple-400/35' : isHkPending ? 'bg-amber-500/15 border border-amber-400/35' : todayIncoming ? 'bg-sky-500/10 border border-sky-400/30' : 'bg-emerald-500/10 border border-emerald-400/20'}`}>
                             <div className="min-w-0">
-                              <div className={`font-bold text-sm ${todayIncoming ? 'text-sky-200' : rm.housekeeping_status === 'dirty' ? 'text-purple-200' : 'text-emerald-300'}`}>
-                                {todayIncoming ? `Şu An Boş • 🛎️ Bugün ${todayIncoming.check_in_time || '13:00'} Giriş` : rm.housekeeping_status === 'dirty' ? '🧹 KİRLİ ODA • Temizlik Bekliyor' : 'Müsait Suit • Hemen Girişe Hazır'}
+                              <div className={`font-bold text-sm ${hkSt === 'dirty' ? 'text-purple-200' : isHkPending ? 'text-amber-200' : todayIncoming ? 'text-sky-200' : 'text-emerald-300'}`}>
+                                {hkSt === 'dirty'
+                                  ? (todayIncoming ? `🧹 KİRLİ ODA • Bugün ${todayIncoming.check_in_time || '13:00'} Giriş!` : '🧹 KİRLİ ODA • Temizlik Bekliyor')
+                                  : hkSt === 'maintenance'
+                                  ? (todayIncoming ? `🔧 BAKIMDA • Bugün ${todayIncoming.check_in_time || '13:00'} Giriş!` : '🔧 Oda Bakımda')
+                                  : hkSt === 'inspecting'
+                                  ? (todayIncoming ? `🔔 İSTEK / KONTROL • Bugün ${todayIncoming.check_in_time || '13:00'} Giriş!` : '🔔 Oda İstek / Kontrol Bekliyor')
+                                  : todayIncoming
+                                  ? `Şu An Boş • 🛎️ Bugün ${todayIncoming.check_in_time || '13:00'} Giriş`
+                                  : 'Müsait Suit • Hemen Girişe Hazır'}
                               </div>
                               <div className="text-[11px] text-gray-300 mt-0.5 truncate">
                                 {todayIncoming
                                   ? `${todayIncoming.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || todayIncoming.reservation_code} (${todayIncoming.guest_count || 1} kişi • ${getChannelLabel(todayIncoming.channel)})`
-                                  : rm.housekeeping_status === 'dirty'
-                                  ? 'Temizlik tamamlanmadan girişe verilmemeli'
+                                  : isHkPending
+                                  ? 'Temizlik / kontrol tamamlanmadan girişe verilmemeli'
                                   : 'Walk-in / WhatsApp / OTA için anında açılabilir'}
                               </div>
                               {!todayIncoming && (() => {
@@ -3851,7 +3927,9 @@ export default function YonetimApp() {
                             return out ? `Çıkış (${outName} ${out.check_out_time || '11:00'}) → ${lbl} (${gN} ${stay.check_in_time || '13:00'})` : `${lbl} (${gN})`;
                           }
                           if (out) return `Çıkış: ${outName} (${d === todayStr && rm.housekeeping_status !== 'clean' ? (rm.housekeeping_status === 'dirty' ? 'Temizlik Bekliyor' : 'Bakımda') : `${out.check_out_time || '11:00'} Sonrası BOŞ`})`;
-                          return d === todayStr && rm.housekeeping_status === 'dirty' ? 'Temizlik' : 'Boş';
+                          return d === todayStr && rm.housekeeping_status && rm.housekeeping_status !== 'clean'
+                            ? (rm.housekeeping_status === 'dirty' ? 'Temizlik' : rm.housekeeping_status === 'maintenance' ? 'Bakım' : 'Kontrol')
+                            : 'Boş';
                         });
                         return [rm.name || `Oda ${rm.room_number}`, whoToday, ...cells];
                       });
@@ -3880,7 +3958,7 @@ export default function YonetimApp() {
                             return `<td><strong>${lbl}</strong><br/><small>${gN}</small></td>`;
                           }
                           if (out) return `<td><strong>Çıkış (${out.check_out_time || '11:00'})</strong><br/><small>${outName}</small><br/>${d === todayStr && rm.housekeeping_status === 'dirty' ? '<small style="color:#7e22ce;font-weight:700;">🧹 Temizlik Bekliyor</small>' : '<small style="color:#059669;font-weight:700;">11:00 Sonrası BOŞ</small>'}</td>`;
-                          return `<td style="color:#888">${d === todayStr && rm.housekeeping_status === 'dirty' ? 'Temizlik' : 'Boş'}</td>`;
+                          return `<td style="color:#888">${d === todayStr && rm.housekeeping_status && rm.housekeeping_status !== 'clean' ? (rm.housekeeping_status === 'dirty' ? 'Temizlik' : rm.housekeeping_status === 'maintenance' ? 'Bakım' : 'Kontrol') : 'Boş'}</td>`;
                         }).join('');
                         return `<tr><td><strong>${rm.name || `Oda ${rm.room_number}`}</strong></td>${tds}</tr>`;
                       }).join('');
@@ -3937,28 +4015,29 @@ export default function YonetimApp() {
                       } else if (stayHit) {
                         const isBlk = stayHit.status === 'blocked';
                         const isIn = stayHit.status === 'checked_in';
-                        badgeText = isBlk ? '🔒 Blokaj' : isIn ? '🔴 Dolu' : '🟡 Rezerve';
-                        badgeCls = isBlk ? 'bg-stone-800 border-rose-500/40 text-rose-300' : isIn ? 'bg-rose-500/20 border-rose-400/40 text-rose-200' : 'bg-amber-500/20 border-amber-400/40 text-amber-200';
+                        const isHkToday = d === todayStr && !isBlk && !isIn && rm.housekeeping_status && rm.housekeeping_status !== 'clean';
+                        badgeText = isBlk ? '🔒 Blokaj' : isIn ? '🔴 Dolu' : isHkToday ? (rm.housekeeping_status === 'dirty' ? '🧹 Temizlik • Rezerve' : '🔧 Bakım • Rezerve') : '🟡 Rezerve';
+                        badgeCls = isBlk ? 'bg-stone-800 border-rose-500/40 text-rose-300' : isIn ? 'bg-rose-500/20 border-rose-400/40 text-rose-200' : isHkToday ? 'bg-purple-500/25 border-purple-400/50 text-purple-200' : 'bg-amber-500/20 border-amber-400/40 text-amber-200';
                         detailLine = isBlk ? 'Satışa Kapalı' : `${fmtWho(stayHit)} • ${getChannelLabel(stayHit.channel)} (${fmtShortDateTR(stayHit.check_in)} → ${fmtShortDateTR(stayHit.check_out)})`;
                       } else if (checkoutHit) {
                         const isDirty = d === todayStr && rm.housekeeping_status !== 'clean';
                         const alreadyOut = checkoutHit.status === 'checked_out';
                         const outT = checkoutHit.check_out_time || '11:00';
-                        badgeText = isDirty ? '🧹 Temizlik' : alreadyOut ? '🟢 Boş' : `🟢 ${outT} Sonrası Boş`;
+                        badgeText = isDirty ? (rm.housekeeping_status === 'dirty' ? '🧹 Temizlik' : rm.housekeeping_status === 'maintenance' ? '🔧 Bakım' : '🔔 Kontrol') : alreadyOut ? '🟢 Boş' : `🟢 ${outT} Sonrası Boş`;
                         badgeCls = isDirty
                           ? 'bg-purple-500/25 border-purple-400/45 text-purple-200'
                           : alreadyOut
                           ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
                           : 'bg-emerald-500/15 border-amber-400/40 text-emerald-200';
                         detailLine = isDirty
-                          ? `Çıkan: ${fmtWho(checkoutHit)} • Temizlik bekliyor`
+                          ? `Çıkan: ${fmtWho(checkoutHit)} • ${rm.housekeeping_status === 'dirty' ? 'Temizlik bekliyor' : rm.housekeeping_status === 'maintenance' ? 'Bakımda' : 'Kontrol bekliyor'}`
                           : alreadyOut
                           ? `Çıkan: ${fmtWho(checkoutHit)} • Oda müsait`
                           : `Çıkacak: ${fmtWho(checkoutHit)} (${outT})`;
-                      } else if (d === todayStr && rm.housekeeping_status === 'dirty') {
-                        badgeText = '🧹 Temizlik';
-                        badgeCls = 'bg-purple-500/25 border-purple-400/45 text-purple-200';
-                        detailLine = 'Temizlik bekliyor';
+                      } else if (d === todayStr && rm.housekeeping_status && rm.housekeeping_status !== 'clean') {
+                        badgeText = rm.housekeeping_status === 'dirty' ? '🧹 Temizlik' : rm.housekeeping_status === 'maintenance' ? '🔧 Bakım' : '🔔 İstek/Kontrol';
+                        badgeCls = rm.housekeeping_status === 'dirty' ? 'bg-purple-500/25 border-purple-400/45 text-purple-200' : 'bg-amber-500/25 border-amber-400/45 text-amber-200';
+                        detailLine = rm.housekeeping_status === 'dirty' ? 'Temizlik bekliyor' : rm.housekeeping_status === 'maintenance' ? 'Oda bakımda' : 'İstek / kontrol bekliyor';
                       }
                       return (
                         <div
@@ -4055,8 +4134,14 @@ export default function YonetimApp() {
                               )}
                             </div>
                           ) : (
-                            <div className={`text-[11px] mt-0.5 ${rm.housekeeping_status === 'dirty' ? 'text-purple-300' : 'text-gray-400'}`}>
-                              {rm.housekeeping_status === 'dirty' ? '🧹 Temizlik Bekliyor (Çıkış Yapıldı)' : `🟢 Müsait Oda • ₺${getNightlyPriceForDate(rm, todayStr).toLocaleString('tr-TR')}/gece`}
+                            <div className={`text-[11px] mt-0.5 ${rm.housekeeping_status === 'dirty' ? 'text-purple-300' : rm.housekeeping_status && rm.housekeeping_status !== 'clean' ? 'text-amber-300' : 'text-gray-400'}`}>
+                              {rm.housekeeping_status === 'dirty'
+                                ? '🧹 Temizlik Bekliyor'
+                                : rm.housekeeping_status === 'maintenance'
+                                ? '🔧 Bakımda'
+                                : rm.housekeeping_status === 'inspecting'
+                                ? '🔔 İstek / Kontrol'
+                                : `🟢 Müsait Oda • ₺${getNightlyPriceForDate(rm, todayStr).toLocaleString('tr-TR')}/gece`}
                             </div>
                           )}
                         </td>
@@ -4111,7 +4196,9 @@ export default function YonetimApp() {
                                 ? 'bg-rose-600/30 border border-amber-400 text-rose-100 font-bold'
                                 : 'bg-rose-500/25 border border-rose-400/45 text-rose-200 font-bold';
                             } else {
-                              label = checkoutHit ? `🚪 ${getResMini(checkoutHit).who.split(' ')[0]} Çıkış (${checkoutHit.check_out_time || '11:00'})` : hasFlag ? '⚠️ Rezerve' : '🟡 Rezerve';
+                              const isHkToday = d === todayStr && rm.housekeeping_status && rm.housekeeping_status !== 'clean';
+                              const hkTag = rm.housekeeping_status === 'dirty' ? '🧹 Temizlik' : rm.housekeeping_status === 'maintenance' ? '🔧 Bakım' : '🔔 Kontrol';
+                              label = checkoutHit ? `🚪 ${getResMini(checkoutHit).who.split(' ')[0]} Çıkış (${checkoutHit.check_out_time || '11:00'})` : isHkToday ? `${hkTag} • Rezerve` : hasFlag ? '⚠️ Rezerve' : '🟡 Rezerve';
                               subLine = isSingleDay
                                 ? `${m.who} • ${totalN}g (Kalan ${remN}g) • 📥 ${stayHit.check_in} (${inT}) → 📤 ${stayHit.check_out} (${outT}) • ${m.ch}${nextInfo}`
                                 : checkoutHit
@@ -4119,7 +4206,9 @@ export default function YonetimApp() {
                                 : d === todayStr
                                 ? `${shortWho} • ${inT} • ${m.ch}`
                                 : `${shortWho} • ${m.ch}`;
-                              pillClass = hasFlag
+                              pillClass = isHkToday
+                                ? 'bg-purple-500/25 border border-purple-400/55 text-purple-200 font-bold'
+                                : hasFlag
                                 ? 'bg-rose-500/25 border border-amber-400 text-amber-200 font-bold'
                                 : 'bg-amber-500/20 border border-amber-400/35 text-amber-300 font-bold';
                             }
@@ -4129,7 +4218,7 @@ export default function YonetimApp() {
                             const alreadyOut = checkoutHit.status === 'checked_out';
                             const isDirtyToday = d === todayStr && rm.housekeeping_status !== 'clean';
                             label = isDirtyToday
-                              ? (rm.housekeeping_status === 'dirty' ? '🧹 Temizlik' : '🔧 Bakım')
+                              ? (rm.housekeeping_status === 'dirty' ? '🧹 Temizlik' : rm.housekeeping_status === 'maintenance' ? '🔧 Bakım' : '🔔 Kontrol')
                               : alreadyOut
                               ? '🟢 Boş'
                               : `🟢 ${outT} Sonrası Boş`;
@@ -4139,7 +4228,7 @@ export default function YonetimApp() {
                               ? `Çıkan: ${m.compactWho}`
                               : `Çıkacak: ${m.compactWho}`;
                             tooltip = isDirtyToday
-                              ? `Çıkış: ${m.who} (${fmtDateTR(checkoutHit.check_out)} ${outT}) — Oda şu an ${rm.housekeeping_status === 'dirty' ? 'TEMİZLİKTE' : 'BAKIMDA'}`
+                              ? `Çıkış: ${m.who} (${fmtDateTR(checkoutHit.check_out)} ${outT}) — Oda şu an ${rm.housekeeping_status === 'dirty' ? 'TEMİZLİKTE' : rm.housekeeping_status === 'maintenance' ? 'BAKIMDA' : 'KONTROLDE'}`
                               : alreadyOut
                               ? `Çıkış yapıldı: ${m.who} — Oda şu an BOŞ & TEMİZ`
                               : `Bugün çıkacak: ${m.who} (${outT}) — ${outT} sonrası oda BOŞ & MÜSAİT`;
@@ -4148,11 +4237,11 @@ export default function YonetimApp() {
                               : alreadyOut
                               ? 'bg-emerald-500/12 border border-emerald-400/35 text-emerald-300 font-bold'
                               : 'bg-gradient-to-r from-emerald-500/20 to-amber-500/15 border border-emerald-400/45 text-emerald-200 font-bold';
-                          } else if (d === todayStr && rm.housekeeping_status === 'dirty') {
-                            label = '🧹 Temizlik';
-                            subLine = isSingleDay ? 'Temizlik bekliyor — tamamlanınca yeşile döner' : '';
-                            tooltip = 'Temizlik bekliyor';
-                            pillClass = 'bg-purple-500/25 border border-purple-400/45 text-purple-200 font-bold';
+                          } else if (d === todayStr && rm.housekeeping_status && rm.housekeeping_status !== 'clean') {
+                            label = rm.housekeeping_status === 'dirty' ? '🧹 Temizlik' : rm.housekeeping_status === 'maintenance' ? '🔧 Bakım' : '🔔 Kontrol';
+                            subLine = isSingleDay ? 'Temizlik / kontrol tamamlanınca yeşile döner' : '';
+                            tooltip = label;
+                            pillClass = rm.housekeeping_status === 'dirty' ? 'bg-purple-500/25 border border-purple-400/45 text-purple-200 font-bold' : 'bg-amber-500/25 border border-amber-400/45 text-amber-200 font-bold';
                           }
                           return (
                             <td
