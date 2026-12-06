@@ -1784,6 +1784,9 @@ export default function App() {
   const [guestNationality, setGuestNationality] = useState('');
   const [guestCheckInTime, setGuestCheckInTime] = useState('12:00');
   const [guestNote, setGuestNote] = useState('');
+  const [couponCodeInput, setCouponCodeInput] = useState('');
+  const [couponInfo, setCouponInfo] = useState(null);
+  const [couponBusy, setCouponBusy] = useState(false);
   const [bookingConfirmed, setBookingConfirmed] = useState(false);
   const [confirmedRoomNum, setConfirmedRoomNum] = useState('');
   const [legalModal, setLegalModal] = useState(null); // 'privacy' | 'terms' | 'refund' | null
@@ -2000,6 +2003,39 @@ export default function App() {
   };
 
   const stayPricing = calculateStayPricing(bookingSuite, checkInDate, nights);
+  const activeDiscountPct = couponInfo?.valid ? Number(couponInfo.discountPct || 0) : 0;
+  const discountedTotal = activeDiscountPct > 0 ? Math.round(stayPricing.total * (1 - activeDiscountPct / 100)) : stayPricing.total;
+  const discountedAvgRate = activeDiscountPct > 0 ? Math.round(discountedTotal / Math.max(1, nights)) : stayPricing.avgRate;
+
+  const verifyBookingCoupon = async (rawCode = couponCodeInput) => {
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!code) { setCouponInfo(null); return; }
+    setCouponBusy(true);
+    try {
+      const r = await fetch(`/api/coupon?code=${encodeURIComponent(code)}`);
+      const d = await r.json();
+      if (!r.ok || !d.ok) {
+        setCouponInfo({ valid: false, msg: d?.error || 'Kupon bulunamadı.' });
+        return;
+      }
+      if (d.status !== 'active') {
+        setCouponInfo({ valid: false, msg: d.status === 'redeemed' ? 'Bu kupon daha önce kullanılmış.' : 'Bu kuponun süresi dolmuş.' });
+        return;
+      }
+      const pct = Number(d.coupon?.discount_pct || (d.coupon?.did_google_review ? 5 : 0));
+      setCouponInfo({
+        valid: true,
+        code,
+        discountPct: pct,
+        rewardTitle: d.coupon?.reward_title || '',
+        msg: pct > 0 ? `✅ ${code} aktif! %${pct} direkt indirim uygulandı.` : `✅ ${code} doğrulandı: ${d.coupon?.reward_title || 'İkram aktif'}`,
+      });
+    } catch {
+      setCouponInfo({ valid: false, msg: 'Kupon kontrol edilemedi, lütfen tekrar deneyin.' });
+    } finally {
+      setCouponBusy(false);
+    }
+  };
 
   const saveBookingRecord = () => {
     setBookingError('');
@@ -2021,6 +2057,7 @@ export default function App() {
     const extraParts = [
       guestCheckInTime && guestCheckInTime !== '12:00' ? `Giriş: ${guestCheckInTime}` : '',
       guestIdNumber.trim() ? `${guestIdType}: ${guestIdNumber.trim()}` : '',
+      couponInfo?.valid ? `VIP Kupon: ${couponInfo.code}${activeDiscountPct > 0 ? ` (-%${activeDiscountPct})` : ''}` : '',
       guestNote.trim() ? `Not: ${guestNote.trim()}` : '',
     ].filter(Boolean);
     const { booking, updatedBookings, syncPromise } = createWebReservation({
@@ -2032,9 +2069,16 @@ export default function App() {
       guests,
       guestName,
       guestPhone,
-      rate: stayPricing.avgRate,
+      rate: discountedAvgRate,
       includeArkaBahce,
     });
+    if (couponInfo?.valid && couponInfo.code) {
+      fetch('/api/coupon', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'redeem', code: couponInfo.code, staff_name: 'Web Rezervasyon Oto' }),
+      }).catch(() => {});
+    }
     setSyncedBookings(updatedBookings);
     setConfirmedRoomNum(booking.room);
     setBookingConfirmed(true);
@@ -4868,6 +4912,37 @@ export default function App() {
                       onChange={(e) => setGuestNote(e.target.value)}
                       className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                     />
+                  </div>
+
+                  <div className="rounded-xl bg-black/30 border border-emerald-400/25 p-3 space-y-2">
+                    <label className="block text-xs text-emerald-300 font-semibold">🎟️ VIP İndirim Kuponu (Varsa %5 İndirim Otomatik Uygulanır)</label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="Örn: MS-VIP-XXXXXX"
+                        value={couponCodeInput}
+                        onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
+                        className="flex-1 rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white font-mono uppercase focus:outline-none focus:border-emerald-400"
+                      />
+                      <button
+                        type="button"
+                        disabled={couponBusy}
+                        onClick={() => void verifyBookingCoupon()}
+                        className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs shrink-0"
+                      >
+                        {couponBusy ? 'Kontrol...' : 'Uygula'}
+                      </button>
+                    </div>
+                    {couponInfo && (
+                      <div className={`text-[11px] font-semibold ${couponInfo.valid ? 'text-emerald-300' : 'text-rose-300'}`}>
+                        {couponInfo.msg}
+                        {couponInfo.valid && activeDiscountPct > 0 && (
+                          <span className="ml-2 text-amber-300 font-bold">
+                            Yeni Toplam: ₺{discountedTotal.toLocaleString('tr-TR')} (Eski: ₺{stayPricing.total.toLocaleString('tr-TR')})
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="rounded-xl bg-amber-400/10 border border-amber-400/25 p-3.5 text-xs text-stone-100 space-y-2">
