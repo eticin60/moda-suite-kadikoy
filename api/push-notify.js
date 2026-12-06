@@ -15,7 +15,7 @@ export default async function handler(req, res) {
   if (!baseUrl || !secret) return res.status(500).json({ error: 'Missing Supabase env' });
   const headers = { apikey: secret, Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' };
 
-  const { action = 'send', subscription, role = 'patron', title = 'Moda Suite PMS', body = '', url = '/yonetim.html', tag = 'modasuite' } = req.body || {};
+  const { action = 'send', subscription, role = 'patron', targetRoles = ['patron', 'developer'], title = 'Moda Suite PMS', body = '', url = '/yonetim.html', tag = 'modasuite' } = req.body || {};
 
   // 1. Abonelik Kaydet (Yönetici / Yazılımcı cihazı)
   if (action === 'subscribe' && subscription?.endpoint) {
@@ -48,8 +48,9 @@ export default async function handler(req, res) {
   if (!VAPID_PRIVATE) return res.status(200).json({ ok: false, reason: 'VAPID_PRIVATE_KEY missing' });
   webpush.setVapidDetails('mailto:rezervasyon@modasuitehotel.com', VAPID_PUBLIC, VAPID_PRIVATE);
 
+  const allowedRoles = Array.isArray(targetRoles) && targetRoles.length > 0 ? targetRoles : ['patron', 'developer'];
   const subs = await fetch(
-    `${baseUrl}/rest/v1/automation_logs?job_name=eq.push_subscription&status=in.(patron,developer)&select=id,details`,
+    `${baseUrl}/rest/v1/automation_logs?job_name=eq.push_subscription&status=in.(${allowedRoles.join(',')})&select=id,details`,
     { headers }
   ).then((r) => r.json()).catch(() => []);
 
