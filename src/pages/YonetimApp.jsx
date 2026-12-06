@@ -12734,41 +12734,47 @@ export default function YonetimApp() {
             </p>
 
             <div className="flex flex-wrap items-center gap-2">
-              <label className="cursor-pointer px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/45 text-amber-200 font-bold flex items-center gap-1.5">
-                <Camera className="w-4 h-4" />
-                <span>📷 Kimlik / Pasaport Çek &amp; Metne Ekle</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  multiple
-                  className="hidden"
-                  onChange={async (ev) => {
-                    const files = ev.target.files;
-                    if (!files?.length) return;
-                    setModaAiLoading(true);
-                    try {
-                      const res = await scanIdDocuments(files, setScanProgress);
-                      const ocrSnippet = [
-                        res.full_name && `Ad Soyad: ${res.full_name}`,
-                        res.id_type && `Belge: ${res.id_type}`,
-                        res.id_number && `No: ${res.id_number}`,
-                        res.birth_date && `Doğum: ${res.birth_date}`,
-                        res.nationality && `Uyruk: ${res.nationality}`,
-                        res.gender && `Cinsiyet: ${res.gender}`,
-                      ].filter(Boolean).join(' | ');
-                      if (ocrSnippet) {
-                        setModaAiText((prev) => (prev ? `${prev}\n${ocrSnippet}` : ocrSnippet));
-                      }
-                      setScanProgress('');
-                    } catch (err) {
-                      setModaAiError(`Kimlik okuma hatası: ${err.message}`);
-                    } finally {
-                      setModaAiLoading(false);
+              {(() => {
+                const onModaAiScanFiles = async (ev) => {
+                  const files = ev.target.files;
+                  if (!files?.length) return;
+                  setModaAiLoading(true);
+                  try {
+                    const res = await scanIdDocuments(files, setScanProgress);
+                    const ocrSnippet = [
+                      res.full_name && `Ad Soyad: ${res.full_name}`,
+                      res.id_type && `Belge: ${res.id_type}`,
+                      res.id_number && `No: ${res.id_number}`,
+                      res.birth_date && `Doğum: ${res.birth_date}`,
+                      res.nationality && `Uyruk: ${res.nationality}`,
+                      res.gender && `Cinsiyet: ${res.gender}`,
+                    ].filter(Boolean).join(' | ');
+                    if (ocrSnippet) {
+                      setModaAiText((prev) => (prev ? `${prev}\n${ocrSnippet}` : ocrSnippet));
                     }
-                  }}
-                />
-              </label>
+                    setScanProgress('');
+                  } catch (err) {
+                    setModaAiError(`Kimlik okuma hatası: ${err.message}`);
+                  } finally {
+                    setModaAiLoading(false);
+                    ev.target.value = '';
+                  }
+                };
+                return (
+                  <>
+                    <label className="cursor-pointer px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/45 text-amber-200 font-bold flex items-center gap-1.5">
+                      <Camera className="w-4 h-4" />
+                      <span>📷 Kameradan Çek</span>
+                      <input type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={onModaAiScanFiles} />
+                    </label>
+                    <label className="cursor-pointer px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-emerald-200 font-bold flex items-center gap-1.5">
+                      <Upload className="w-4 h-4" />
+                      <span>🖼️ Galeriden Kimlik Yükle</span>
+                      <input type="file" accept="image/*" multiple className="hidden" onChange={onModaAiScanFiles} />
+                    </label>
+                  </>
+                );
+              })()}
               {scanProgress && <span className="text-amber-300 font-bold animate-pulse">{scanProgress}</span>}
             </div>
 
