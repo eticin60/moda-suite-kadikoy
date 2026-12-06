@@ -10442,19 +10442,70 @@ export default function YonetimApp() {
                             type="button"
                             onClick={async () => {
                               const nextExtra = Number(activeRes.folio_extras_total || 0) + preset.amt;
+                              setReservations((prev) => prev.map((row) => (row.id === activeRes.id ? { ...row, folio_extras_total: nextExtra, notes: `${row.notes || ''} | +₺${preset.amt} ${preset.label}`.trim() } : row)));
+                              setStatusMsg(`Oda ${rm?.room_number} hesabına +₺${preset.amt} (${preset.label}) eklendi.`);
                               await supabase.from('reservations').update({
                                 folio_extras_total: nextExtra,
                                 notes: `${activeRes.notes || ''} | +₺${preset.amt} ${preset.label}`.trim(),
                               }).eq('id', activeRes.id);
                               await recordStaffAction('ODA_EKSTRA', activeRes.reservation_code, `+₺${preset.amt} ${preset.label}`);
-                              setStatusMsg(`Oda ${rm?.room_number} hesabına +₺${preset.amt} (${preset.label}) eklendi.`);
-                              loadAll();
+                              void loadAll();
                             }}
                             className="px-2 py-1 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/30 text-amber-200 font-semibold"
                           >
                             +₺{preset.amt} {preset.label}
                           </button>
                         ))}
+                      </div>
+                      <div className="pt-1.5 border-t border-white/10 space-y-1">
+                        <div className="text-[10px] font-bold text-emerald-300">🌿 Arka Bahçe → Odaya İşle (Ayrı Sipariş Kaydı):</div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {(menuItems.length > 0
+                            ? menuItems.filter((m) => m.active !== false).map((m) => ({ id: m.id, label: m.name.replace('Közde Bakır Cezve ', ''), amt: Number(m.price || 0) }))
+                            : [
+                                { id: null, label: 'Türk Kahvesi', amt: 100 },
+                                { id: null, label: 'Çay (Küçük)', amt: 25 },
+                                { id: null, label: 'Çay (Büyük)', amt: 50 },
+                                { id: null, label: 'Soda', amt: 45 },
+                                { id: null, label: 'İçli Köfte (Tane)', amt: 100 },
+                              ]
+                          ).map((item) => (
+                            <button
+                              key={`b-${item.label}`}
+                              type="button"
+                              onClick={async () => {
+                                const nextExtra = Number(activeRes.folio_extras_total || 0) + item.amt;
+                                const noteAdd = `${activeRes.notes || ''} | +₺${item.amt} ${item.label} (Arka Bahçe)`.trim();
+                                setReservations((prev) => prev.map((row) => (row.id === activeRes.id ? { ...row, folio_extras_total: nextExtra, notes: noteAdd } : row)));
+                                setStatusMsg(`🌿 Oda ${rm?.room_number} hesabına +₺${item.amt} (${item.label}) Arka Bahçe siparişi işlendi.`);
+                                await supabase.from('reservations').update({ folio_extras_total: nextExtra, notes: noteAdd }).eq('id', activeRes.id);
+                                const { data: ordRow } = await supabase.from('folio_orders').insert({
+                                  room_id: activeRes.room_id,
+                                  reservation_id: activeRes.id,
+                                  source_unit: `Oda ${rm?.room_number} — Arka Bahçe`,
+                                  total_amount: item.amt,
+                                  charge_to_room: true,
+                                  status: 'served',
+                                }).select().single();
+                                if (ordRow?.id) {
+                                  await supabase.from('folio_order_items').insert({
+                                    order_id: ordRow.id,
+                                    menu_item_id: item.id || null,
+                                    item_name: item.label,
+                                    quantity: 1,
+                                    unit_price: item.amt,
+                                    line_total: item.amt,
+                                  });
+                                }
+                                await recordStaffAction('BAHCE_ODAYA', activeRes.reservation_code, `+₺${item.amt} ${item.label} (Arka Bahçe)`);
+                                void loadAll();
+                              }}
+                              className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 font-semibold text-[11px]"
+                            >
+                              +₺{item.amt} {item.label}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                       <form
                         onSubmit={async (e) => {
