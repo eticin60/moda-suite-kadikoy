@@ -283,6 +283,20 @@ export default function YonetimApp() {
   const [roomPayForm, setRoomPayForm] = useState({ amount: '', currency: 'TRY', method: 'Nakit', category: 'konaklama', note: '' });
   const [roomExtraForm, setRoomExtraForm] = useState({ amount: '', label: '' });
   const [roomPriceEdit, setRoomPriceEdit] = useState({ open: false, total: '', currency: 'TRY', notes: '' });
+  const [roomNoteEdit, setRoomNoteEdit] = useState({ resId: null, open: false, text: '' });
+  const toggleNoteTag = (curText, tagText, matchRx) => {
+    const base = String(curText || '').trim();
+    const rx = matchRx || new RegExp(tagText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    if (rx.test(base)) {
+      return base
+        .replace(rx, '')
+        .replace(/\s*[•|]+\s*(?=[•|]|$)/g, '')
+        .replace(/^\s*[•|]+\s*|\s*[•|]+\s*$/g, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+    }
+    return base ? `${tagText} • ${base}` : tagText;
+  };
   const [editingGuestId, setEditingGuestId] = useState(null);
   const [editGuestDraft, setEditGuestDraft] = useState({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', nationality: 'TÜRKİYE', vehicle_plate: '', phone: '', gender: 'kadin', age: '' });
   const [activeKpiModal, setActiveKpiModal] = useState(null);
@@ -424,7 +438,7 @@ export default function YonetimApp() {
       osc.stop(ctx.currentTime + 0.45);
     } catch {}
     if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-      new Notification(title, { body: msgTxt, icon: 'assets/main-logo.jpg' });
+      void sendPhonePush(title, msgTxt);
     }
   };
 
@@ -1074,10 +1088,7 @@ export default function YonetimApp() {
             osc.stop(ctx.currentTime + 0.16);
           } catch {}
           if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-            new Notification(`💬 ${newest.sender_name} (${newest.sender_code})`, {
-              body: newest.message,
-              icon: 'assets/main-logo.jpg',
-            });
+            void sendPhonePush(`💬 ${newest.sender_name} (${newest.sender_code})`, newest.message);
           }
         }
       }
@@ -9118,7 +9129,93 @@ export default function YonetimApp() {
                       </div>
                       <span className="text-amber-300 font-bold">{activeRes.check_in} → {activeRes.check_out} ({nights} Gece • {activeRes.guest_count} Kişi)</span>
                     </div>
-                    {activeRes.notes && <div className="text-gray-300 bg-white/[0.03] rounded-lg px-3 py-2">{activeRes.raw_excel_text || activeRes.notes}</div>}
+                    <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-gray-200 text-xs min-w-0 flex-1">
+                          <span className="text-amber-300 font-semibold mr-1.5">📝 Oda Notu:</span>
+                          {activeRes.notes || activeRes.raw_excel_text ? (
+                            <span>{activeRes.notes || activeRes.raw_excel_text}</span>
+                          ) : (
+                            <span className="text-gray-400 italic">Henüz not eklenmedi</span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const isOpenForThis = roomNoteEdit.open && roomNoteEdit.resId === activeRes.id;
+                            setRoomNoteEdit(
+                              isOpenForThis
+                                ? { resId: null, open: false, text: '' }
+                                : { resId: activeRes.id, open: true, text: activeRes.notes || activeRes.raw_excel_text || '' }
+                            );
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-amber-400/15 hover:bg-amber-400/30 border border-amber-400/35 text-amber-200 font-bold text-[11px] shrink-0"
+                        >
+                          {roomNoteEdit.open && roomNoteEdit.resId === activeRes.id ? '✕ Kapat' : '✏️ Notu Düzenle / Ekle'}
+                        </button>
+                      </div>
+                      {roomNoteEdit.open && roomNoteEdit.resId === activeRes.id && (
+                        <div className="space-y-2 pt-2 border-t border-white/10">
+                          <textarea
+                            rows={2}
+                            value={roomNoteEdit.text}
+                            onChange={(e) => setRoomNoteEdit((prev) => ({ ...prev, text: e.target.value }))}
+                            placeholder="Oda notu, özel istek, geç çıkış / erken giriş saati vb. yazın..."
+                            className="w-full rounded-xl bg-black/45 border border-amber-400/35 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+                          />
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                            <span className="text-gray-400">Hızlı Etiket (tıkla ekle/kaldır):</span>
+                            {[
+                              { tag: '⏱️ Kısa / Saatlik Konaklama', label: '⏱️ Kısa / Saatlik', rx: /⏱️?\s*Kısa\s*\/?\s*Saatlik(?:\s*Konaklama)?/gi },
+                              { tag: '🌙 Geç Çıkış', label: '🌙 Geç Çıkış', rx: /🌙?\s*Geç\s*Çıkış/gi },
+                              { tag: '🌅 Erken Giriş', label: '🌅 Erken Giriş', rx: /🌅?\s*Erken\s*Giriş/gi },
+                              { tag: '⭐ VIP Misafir', label: '⭐ VIP', rx: /⭐?\s*VIP(?:\s*Misafir)?/gi },
+                              { tag: '🔇 Sessiz Oda', label: '🔇 Sessiz Oda', rx: /🔇?\s*Sessiz\s*Oda/gi },
+                              { tag: '🛏️ Ekstra Yastık', label: '🛏️ Ekstra Yastık', rx: /🛏️?\s*Ekstra\s*Yastık/gi },
+                            ].map((chip) => {
+                              const isActive = chip.rx.test(roomNoteEdit.text || '');
+                              return (
+                                <button
+                                  key={chip.label}
+                                  type="button"
+                                  onClick={() => setRoomNoteEdit((prev) => ({ ...prev, text: toggleNoteTag(prev.text, chip.tag, chip.rx) }))}
+                                  className={`px-2 py-0.5 rounded-full border font-semibold transition ${isActive ? 'bg-purple-500/35 border-purple-400 text-purple-100' : 'bg-white/5 border-white/15 text-gray-300 hover:bg-white/10'}`}
+                                >
+                                  {isActive ? `✓ ${chip.label}` : chip.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setRoomNoteEdit({ resId: null, open: false, text: '' })}
+                              className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-gray-200 font-semibold text-[11px]"
+                            >
+                              Vazgeç
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const nextNotes = String(roomNoteEdit.text || '').trim();
+                                setReservations((prev) => prev.map((row) => (row.id === activeRes.id ? { ...row, notes: nextNotes } : row)));
+                                setRoomNoteEdit({ resId: null, open: false, text: '' });
+                                setStatusMsg(`Oda ${rm?.room_number} notu güncellendi.`);
+                                const pRes = await portalExec('update_res_details', { reservation_id: activeRes.id, notes: nextNotes });
+                                if (!pRes) {
+                                  await supabase.from('reservations').update({ notes: nextNotes }).eq('id', activeRes.id);
+                                  await recordStaffAction('NOT_GUNCELLE', activeRes.reservation_code, nextNotes || '(Not temizlendi)');
+                                }
+                                void loadAll();
+                              }}
+                              className="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-[11px]"
+                            >
+                              💾 Notu Kaydet
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
 
                     <div className="flex flex-wrap gap-2">
                       {activeRes.status === 'blocked' ? (
@@ -11948,10 +12045,9 @@ export default function YonetimApp() {
               <button
                 type="button"
                 onClick={() => {
-                  const hasShort = /kısa|saatlik/i.test(newRes.notes || '');
                   setNewRes((prev) => ({
                     ...prev,
-                    notes: hasShort ? prev.notes : `⏱️ Kısa / Saatlik Konaklama${prev.notes ? ` • ${prev.notes}` : ''}`,
+                    notes: toggleNoteTag(prev.notes, '⏱️ Kısa / Saatlik Konaklama', /⏱️?\s*Kısa\s*\/?\s*Saatlik(?:\s*Konaklama)?/gi),
                   }));
                 }}
                 className={`px-3 py-1.5 rounded-xl font-bold border transition ${
@@ -11960,7 +12056,7 @@ export default function YonetimApp() {
                     : 'bg-white/[0.06] border-white/15 text-gray-200 hover:bg-white/10'
                 }`}
               >
-                ⏱️ Kısa / Saatlik İşaretle
+                {/kısa|saatlik/i.test(newRes.notes || '') ? '✓ ⏱️ Kısa / Saatlik (Kaldırmak için tıkla)' : '⏱️ Kısa / Saatlik İşaretle'}
               </button>
               <span className="text-gray-400">Saatlik / günlük giriş-çıkışlar için işaretleyin</span>
             </div>
