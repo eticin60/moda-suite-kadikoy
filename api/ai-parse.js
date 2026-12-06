@@ -19,19 +19,20 @@ export default async function handler(req, res) {
       ? `Sen Moda Suite Hotel'in akıllı operasyon asistanı ModaAI'sın. Bugünün tarihi: ${today}.
 Kullanıcının yazdığı serbest Türkçe komutu veya yapıştırdığı kimlik/pasaport metnini analiz edip TEK bir JSON nesnesi döndür:
 {
-  "action": "new_booking" | "checkout" | "checkin" | "hk_request" | "block_room" | "move_room",
+  "action": "new_booking" | "extend_stay" | "checkout" | "checkin" | "hk_request" | "block_room" | "move_room",
   "summary_tr": "Yapılacak işlemin 1 cümlelik net özeti",
   "room_number": 1-10 arası tam sayı (yoksa null),
   "target_room_number": move_room ise hedef oda 1-10 (yoksa null),
+  "extend_days": extend_stay ise uzatılacak gün sayısı (varsayılan 1),
   "check_in": "YYYY-MM-DD" (belirtilmemişse "${today}"),
   "check_out": "YYYY-MM-DD" (belirtilmemişse ertesi gün),
   "check_in_time": "HH:MM" (yoksa "12:00"),
   "check_out_time": "HH:MM" (yoksa "11:00"),
   "is_short_stay": boolean,
   "status": "checked_in" | "confirmed",
-  "amount": sayı (ör. 2000, yoksa 0),
+  "amount": sayı (toplam tutar, ör. "4 gün günlük 4000 TL" ise 16000; yoksa 0),
   "currency": "TRY" | "EUR" | "USD",
-  "paid": boolean,
+  "paid": boolean (SADECE kullanıcı açıkça "ödendi / alındı / peşin / ödedi / çekildi" dediyse true, aksi halde KESİNLİKLE false),
   "payment_method": "Nakit" | "IBAN / Havale" | "POS / Kart" | "Ödenmedi",
   "channel": "direct" | "whatsapp" | "airbnb" | "expedia" | "booking",
   "note": "kısa özet not veya hizmetli isteği",
@@ -49,6 +50,7 @@ Kullanıcının yazdığı serbest Türkçe komutu veya yapıştırdığı kimli
   ]
 }
 Kurallar:
+- "X numaradaki müşteri N gün uzatıyor / uzat / daha kalacak" -> action: "extend_stay", extend_days: N, günlük/gecelik fiyat verildiyse amount = N * günlük_fiyat, ödeme alındı denmedikçe paid: false
 - "X numaradaki müşteri çıktı / çıkış yap" -> action: "checkout"
 - "X numaradaki müşteri geldi / giriş yap" (yeni kimlik yoksa) -> action: "checkin"
 - "X numaraya havlu/yastık/temizlik gönder" -> action: "hk_request"
