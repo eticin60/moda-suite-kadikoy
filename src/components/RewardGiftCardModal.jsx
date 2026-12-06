@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Star, Gift, CheckCircle2, Sparkles, ExternalLink, Copy } from 'lucide-react';
+import { Star, Gift, CheckCircle2, Sparkles, ExternalLink, Copy, Camera } from 'lucide-react';
+import Tesseract from 'tesseract.js';
 
 const COUPON_API = '/api/coupon';
 const GOOGLE_REVIEW_URL = 'https://search.google.com/local/writereview?placeid=ChIJF86CM164yhQRgbvcN5BD8tY';
@@ -31,6 +32,48 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
   const [copied, setCopied] = useState(false);
   const [recognizedGuest, setRecognizedGuest] = useState(null);
   const [idNumber, setIdNumber] = useState('');
+  const [ocrBusy, setOcrBusy] = useState('');
+  const [ocrVerifiedSteps, setOcrVerifiedSteps] = useState({});
+
+  const FOLLOWING_KEYWORDS = [
+    'takip ediliyor', 'takiptesin', 'following', 'requested', 'вы подписаны', 'подписки',
+    'تتابعه', 'أتابع', 'يتابع', 'gefolgt', 'abonniert', 'suivi', 'abonné',
+    'siguiendo', 'segui già', 'segui', 'izləyirsiniz', 'volgend', 'seguindo',
+  ];
+
+  const verifyScreenshotOcr = async (step, file) => {
+    if (!file) return;
+    setOcrBusy(step);
+    setError('');
+    try {
+      const res = await Tesseract.recognize(file, 'tur+eng');
+      const txt = String(res?.data?.text || '').toLowerCase().replace(/\s+/g, ' ');
+      const hasBrand = /moda\.?suit|arka\s*bah[cç]e|kad[ıi]k[öo]y|modasuite/i.test(txt);
+      const hasFollow = FOLLOWING_KEYWORDS.some((kw) => txt.includes(kw));
+      const hasReview = /yorum|review|local guide|отзыв|تقييم|rezension|5[\s/]*5|★/i.test(txt);
+
+      if (step === 'google' && (hasBrand || hasReview)) {
+        setGoogleOpenedAt(Date.now() - 6000);
+        setDidGoogleReview(true);
+        setOcrVerifiedSteps((p) => ({ ...p, google: true }));
+      } else if (step === 'instagram' && (hasFollow || hasBrand)) {
+        setInstaOpenedAt(Date.now() - 4000);
+        setDidInstagram(true);
+        if (txt.includes('hikaye') || txt.includes('story')) setDidInstaStory(true);
+        setOcrVerifiedSteps((p) => ({ ...p, instagram: true }));
+      } else if (step === 'tiktok' && (hasFollow || hasBrand)) {
+        setTiktokOpenedAt(Date.now() - 4000);
+        setDidTiktok(true);
+        setOcrVerifiedSteps((p) => ({ ...p, tiktok: true }));
+      } else {
+        setError('Ekran görüntüsünde takip/yorum bilgisi net okunamadı; kutucuğu manuel işaretleyebilirsiniz.');
+      }
+    } catch {
+      setError('Ekran görüntüsü okunamadı, kutucuğu manuel işaretleyebilirsiniz.');
+    } finally {
+      setOcrBusy('');
+    }
+  };
 
   useEffect(() => {
     const code = String(initialCode || '').trim();
@@ -95,6 +138,7 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
           didInstaStory,
           didTiktok,
           tiktokHandle,
+          ocrVerifiedSteps,
           refCode: initialCode,
         }),
       });
@@ -186,6 +230,11 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
                   <input type="checkbox" checked={didGoogleReview} onChange={(e) => { if (!googleOpenedAt) setGoogleOpenedAt(Date.now() - 6000); setDidGoogleReview(e.target.checked); }} />
                   <span>5 Yıldız &amp; Yorum Yaptım ✓</span>
                 </label>
+                <label className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-400/15 border border-amber-400/35 cursor-pointer text-amber-200 font-semibold text-[11px]">
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>{ocrBusy === 'google' ? 'Okunuyor...' : ocrVerifiedSteps.google ? '🤖 SS Doğrulandı' : 'SS Yükle'}</span>
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => { void verifyScreenshotOcr('google', e.target.files?.[0]); e.target.value = ''; }} />
+                </label>
               </div>
             </div>
 
@@ -218,6 +267,11 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
                   <input type="checkbox" checked={didInstaStory} onChange={(e) => { if (!instaOpenedAt) setInstaOpenedAt(Date.now() - 4000); setDidInstaStory(e.target.checked); }} />
                   <span>📲 Story Etiketledim ✓</span>
                 </label>
+                <label className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/20 cursor-pointer text-white font-semibold text-[11px]">
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>{ocrBusy === 'instagram' ? 'Okunuyor...' : ocrVerifiedSteps.instagram ? '🤖 SS Doğrulandı' : 'SS Yükle'}</span>
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => { void verifyScreenshotOcr('instagram', e.target.files?.[0]); e.target.value = ''; }} />
+                </label>
               </div>
             </div>
 
@@ -245,6 +299,11 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
                 <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/40 border border-white/15 cursor-pointer text-emerald-200 font-semibold">
                   <input type="checkbox" checked={didTiktok} onChange={(e) => { if (!tiktokOpenedAt) setTiktokOpenedAt(Date.now() - 4000); setDidTiktok(e.target.checked); }} />
                   <span>Takip Ettim ✓</span>
+                </label>
+                <label className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/20 cursor-pointer text-white font-semibold text-[11px]">
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>{ocrBusy === 'tiktok' ? 'Okunuyor...' : ocrVerifiedSteps.tiktok ? '🤖 SS Doğrulandı' : 'SS Yükle'}</span>
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => { void verifyScreenshotOcr('tiktok', e.target.files?.[0]); e.target.value = ''; }} />
                 </label>
               </div>
             </div>

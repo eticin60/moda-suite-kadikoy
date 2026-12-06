@@ -110,6 +110,7 @@ export default async function handler(req, res) {
     didInstaStory = false,
     didTiktok = false,
     tiktokHandle = '',
+    ocrVerifiedSteps = {},
     customGiftNote = '',
     validityDays = 7,
   } = body;
@@ -158,6 +159,20 @@ export default async function handler(req, res) {
   const days = Math.max(1, Math.min(365, Number(validityDays || 7)));
   const expires = new Date(now.getTime() + days * 86400000);
 
+  let googleApiVerified = false;
+  if (didGoogleReview && process.env.GOOGLE_PLACES_API_KEY && googleReviewerName.trim()) {
+    try {
+      const pRes = await fetch(
+        `https://maps.googleapis.com/maps/api/place/details/json?place_id=ChIJF86CM164yhQRgbvcN5BD8tY&fields=reviews&key=${encodeURIComponent(process.env.GOOGLE_PLACES_API_KEY)}`
+      ).then((r) => r.json()).catch(() => null);
+      const revList = pRes?.result?.reviews || [];
+      const targetRev = googleReviewerName.trim().toLowerCase();
+      googleApiVerified = revList.some(
+        (rv) => Number(rv.rating || 0) >= 5 && String(rv.author_name || '').toLowerCase().includes(targetRev)
+      );
+    } catch {}
+  }
+
   const details = {
     code,
     guest_name: (matchedGuest?.full_name || guestName).trim(),
@@ -175,11 +190,13 @@ export default async function handler(req, res) {
     party_size: Number(partySize || 1),
     did_google_review: Boolean(didGoogleReview),
     google_reviewer_name: googleReviewerName.trim(),
+    google_api_verified: googleApiVerified,
     did_instagram: Boolean(didInstagram),
     instagram_handle: instagramHandle.trim(),
     did_insta_story: Boolean(didInstaStory),
     did_tiktok: Boolean(didTiktok),
     tiktok_handle: tiktokHandle.trim(),
+    ocr_verified_steps: ocrVerifiedSteps && typeof ocrVerifiedSteps === 'object' ? ocrVerifiedSteps : {},
     custom_gift_note: customGiftNote.trim(),
     reward_title: rewardTitle,
     discount_pct: didGoogleReview ? 5 : 0,

@@ -698,6 +698,10 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
                   {/* Social Badges */}
                   {!isInvite && (
                     <div className="flex flex-wrap gap-1.5 text-[10px]">
+                      {e.google_api_verified && <span className="px-2 py-0.5 rounded bg-emerald-500/25 text-emerald-200 font-bold">✅ Google API 5★ Doğrulandı</span>}
+                      {(e.ocr_verified_steps?.google || e.ocr_verified_steps?.instagram || e.ocr_verified_steps?.tiktok) && (
+                        <span className="px-2 py-0.5 rounded bg-sky-500/25 text-sky-200 font-bold">🤖 Ekran Görüntüsü OCR Doğrulandı</span>
+                      )}
                       {e.did_google_review && (
                         <a href="https://www.google.com/maps/place//data=!4m2!3m1!19sChIJF86CM164yhQRgbvcN5BD8tY" target="_blank" rel="noopener noreferrer" className="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 font-semibold">
                           ⭐ Google 5 Yıldız {e.google_reviewer_name ? `(${e.google_reviewer_name})` : ''} ↗ Teyit Et
