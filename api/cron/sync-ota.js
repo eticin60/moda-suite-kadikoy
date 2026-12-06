@@ -1,4 +1,4 @@
-// 5 dakikada bir Airbnb & Expedia iCal linklerini tarayıp Supabase'e ekler
+// Airbnb & Expedia iCal linklerini tarayıp çakışma kontrolüyle Supabase'e ekler
 function parseIcs(icsText, roomId, channel) {
   const events = [];
   for (const blk of icsText.split('BEGIN:VEVENT').slice(1)) {
@@ -6,18 +6,27 @@ function parseIcs(icsText, roomId, channel) {
     const dtEnd = (blk.match(/DTEND[^:]*:(\d{8})/) || [])[1];
     const uid = ((blk.match(/UID[^:]*:([^\r\n]+)/) || [])[1] || '').trim();
     const summary = ((blk.match(/SUMMARY[^:]*:([^\r\n]+)/) || [])[1] || `${channel} Rezervasyon`).trim();
+    const descMatch = blk.match(/DESCRIPTION:([\s\S]*?)(?:\r?\n[A-Z-]+[:;]|$)/);
+    const desc = (descMatch?.[1] || '').replace(/\r?\n\s+/g, '').trim();
     if (!dtStart || !dtEnd) continue;
+    const ci = `${dtStart.slice(0, 4)}-${dtStart.slice(4, 6)}-${dtStart.slice(6, 8)}`;
+    const co = `${dtEnd.slice(0, 4)}-${dtEnd.slice(4, 6)}-${dtEnd.slice(6, 8)}`;
+    const isBlocked = /not\s*available|kapalı|blocked/i.test(summary);
+    const hmCode = (desc.match(/details\/([A-Z0-9]{8,14})/i) || [])[1] || '';
+    const resCode = hmCode ? `${channel.toUpperCase()}-${hmCode}` : `OTA-${roomId}-${dtStart}`;
     events.push({
       room_id: roomId,
-      check_in: `${dtStart.slice(0, 4)}-${dtStart.slice(4, 6)}-${dtStart.slice(6, 8)}`,
-      check_out: `${dtEnd.slice(0, 4)}-${dtEnd.slice(4, 6)}-${dtEnd.slice(6, 8)}`,
-      channel,
+      check_in: ci,
+      check_out: co,
+      channel: isBlocked ? 'walk_in' : channel,
       external_uid: uid || `ical-${channel}-${roomId}-${dtStart}-${dtEnd}`,
-      reservation_code: `OTA-${roomId}-${dtStart}`,
-      status: 'confirmed',
-      payment_status: 'ota_collected',
-      payment_collector: `${channel}_payout`,
-      notes: `iCal Oto-Senkron: ${summary}`,
+      reservation_code: resCode,
+      status: isBlocked ? 'blocked' : 'confirmed',
+      payment_status: isBlocked ? 'unpaid' : 'ota_collected',
+      payment_collector: isBlocked ? 'unpaid' : `${channel}_payout`,
+      notes: isBlocked
+        ? `${channel.toUpperCase()} Takvim Blokajı (iCal): ${summary}`
+        : `iCal Oto-Senkron (${channel}): ${summary}${hmCode ? ` • Kod: ${hmCode}` : ''}`,
     });
   }
   return events;
@@ -25,34 +34,53 @@ function parseIcs(icsText, roomId, channel) {
 
 export default async function handler(req, res) {
   const auth = req.headers.authorization || '';
-  if (process.env.CRONJOB_SECRET && auth !== `Bearer ${process.env.CRONJOB_SECRET}`) {
+  const isManual = req.query?.manual === '1' || req.method === 'POST';
+  if (!isManual && process.env.CRONJOB_SECRET && auth !== `Bearer ${process.env.CRONJOB_SECRET}`) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
-  const baseUrl = process.env.VITE_SUPABASE_URL;
-  const secret = process.env.SUPABASE_SECRET_KEY;
-  const headers = { apikey: secret, 'Content-Type': 'application/json' };
+  const baseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
+  const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!baseUrl || !secret) return res.status(500).json({ error: 'Supabase env missing' });
+  const headers = { apikey: secret, Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' };
 
-  const feedsResp = await fetch(`${baseUrl}/rest/v1/ical_feeds?active=eq.true&select=*`, { headers });
-  const feeds = await feedsResp.json();
+  const today = new Date().toISOString().slice(0, 10);
+  const [feedsResp, existingResp] = await Promise.all([
+    fetch(`${baseUrl}/rest/v1/ical_feeds?active=eq.true&select=*`, { headers }),
+    fetch(`${baseUrl}/rest/v1/reservations?status=neq.cancelled&check_out=gte.${today}&select=id,room_id,check_in,check_out,external_uid`, { headers }),
+  ]);
+  const feeds = await feedsResp.json().catch(() => []);
+  const existingRows = existingResp.ok ? await existingResp.json().catch(() => []) : [];
   let syncedCount = 0;
 
-  for (const feed of feeds || []) {
+  for (const feed of Array.isArray(feeds) ? feeds : []) {
     try {
       const ics = await fetch(feed.feed_url).then((r) => r.text());
-      const events = parseIcs(ics, feed.room_id, feed.channel);
+      const events = parseIcs(ics, feed.room_id, feed.channel).filter((ev) => ev.check_out >= today);
+      let feedNew = 0;
       for (const ev of events) {
-        const up = await fetch(`${baseUrl}/rest/v1/reservations?on_conflict=external_uid`, {
+        const dup = existingRows.some(
+          (r) =>
+            (r.external_uid && r.external_uid === ev.external_uid) ||
+            (Number(r.room_id) === Number(ev.room_id) && r.check_in < ev.check_out && r.check_out > ev.check_in)
+        );
+        if (dup) continue;
+        const up = await fetch(`${baseUrl}/rest/v1/reservations`, {
           method: 'POST',
-          headers: { ...headers, Prefer: 'resolution=ignore-duplicates' },
+          headers: { ...headers, Prefer: 'return=representation' },
           body: JSON.stringify(ev),
         });
-        if (up.ok) syncedCount++;
+        if (up.ok) {
+          const inserted = await up.json().catch(() => []);
+          if (Array.isArray(inserted) && inserted[0]) existingRows.push(inserted[0]);
+          feedNew++;
+          syncedCount++;
+        }
       }
       await fetch(`${baseUrl}/rest/v1/ical_feeds?id=eq.${feed.id}`, {
         method: 'PATCH',
         headers,
-        body: JSON.stringify({ last_synced_at: new Date().toISOString(), last_status: 'ok' }),
+        body: JSON.stringify({ last_synced_at: new Date().toISOString(), last_status: `ok (${events.length} etkinlik, +${feedNew} yeni)` }),
       });
     } catch (e) {
       await fetch(`${baseUrl}/rest/v1/ical_feeds?id=eq.${feed.id}`, {
@@ -67,7 +95,7 @@ export default async function handler(req, res) {
     method: 'POST',
     headers,
     body: JSON.stringify({ job_name: 'sync-ota', status: 'ok', details: { feeds: feeds?.length || 0, syncedCount } }),
-  });
+  }).catch(() => {});
 
-  return res.status(200).json({ ok: true, syncedCount });
+  return res.status(200).json({ ok: true, feeds: feeds?.length || 0, syncedCount });
 }
