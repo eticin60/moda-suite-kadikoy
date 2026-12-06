@@ -155,6 +155,7 @@ export default function YonetimApp() {
   const [kasaRoomFilter, setKasaRoomFilter] = useState('all'); // 'all' | 'short' | 'long' | 'unpaid' | 'walkin'
   const [kasaRoomPeriod, setKasaRoomPeriod] = useState('today'); // 'today' | 'month' | 'all'
   const [quickRoomPay, setQuickRoomPay] = useState({ room_id: 2, type: 'Depozito / Peşinat', collector: 'hotel_cash', currency: 'TRY', amount: '', guest_note: '' });
+  const [roomExtraQuick, setRoomExtraQuick] = useState({ item: '', amount: '', paidNow: false });
   const [histSearch, setHistSearch] = useState('');
   const [histPeriod, setHistPeriod] = useState('all');
   const [histPage, setHistPage] = useState(1);
@@ -8830,6 +8831,110 @@ export default function YonetimApp() {
                         </div>
                       </button>
                     </div>
+
+                    {/* ☕ HIZLI ÇAY / KAHVE / MİNİBAR & İKRAM EKLEME */}
+                    {(() => {
+                      const addRoomExtraItem = async (itemName, itemPrice, isPaidNow = false) => {
+                        const amt = Math.max(0, Number(itemPrice || 0));
+                        const nextExtras = Number(activeRes.folio_extras_total || 0) + amt;
+                        const nextPaid = isPaidNow && amt > 0 ? Number(activeRes.paid_amount || 0) + amt : Number(activeRes.paid_amount || 0);
+                        const stamp = `[${amt > 0 ? `Ekstra: ${itemName} ₺${amt}${isPaidNow ? ' (Peşin)' : ''}` : `İkram: ${itemName}`}]`;
+                        const nextNotes = `${activeRes.notes || ''} ${stamp}`.trim();
+                        const pRes = await portalExec('update_res_details', {
+                          reservation_id: activeRes.id,
+                          folio_extras_total: nextExtras,
+                          ...(isPaidNow && amt > 0 ? { paid_amount: nextPaid } : {}),
+                          notes: nextNotes,
+                        });
+                        if (pRes?.error) { setStatusMsg(`Ekstra hatası: ${pRes.error.message}`); return; }
+                        if (!pRes) {
+                          const { error } = await supabase.from('reservations').update({
+                            folio_extras_total: nextExtras,
+                            ...(isPaidNow && amt > 0 ? { paid_amount: nextPaid } : {}),
+                            notes: nextNotes,
+                          }).eq('id', activeRes.id);
+                          if (error) { setStatusMsg(`Ekstra hatası: ${error.message}`); return; }
+                        }
+                        if (isPaidNow && amt > 0) {
+                          const ledPayload = {
+                            entry_date: todayStr,
+                            entry_type: 'gelir',
+                            category: 'oda_ekstra',
+                            payment_method: 'Nakit [TRY]',
+                            amount: amt,
+                            description: `Oda ${rm?.room_number} • ${itemName} (${activeRes.reservation_code})`,
+                          };
+                          const lRes = await portalExec('ledger_add', ledPayload);
+                          if (!lRes) await supabase.from('finance_ledger').insert(ledPayload);
+                        }
+                        await recordStaffAction('ODA_EKSTRA', activeRes.reservation_code, `Oda ${rm?.room_number} • ${itemName}${amt > 0 ? ` (₺${amt})` : ' (Ücretsiz İkram)'}`);
+                        setRoomExtraQuick({ item: '', amount: '', paidNow: false });
+                        setStatusMsg(`☕ Oda ${rm?.room_number}: ${itemName}${amt > 0 ? ` (₺${amt})` : ' (İkram)'} eklendi!`);
+                        loadAll();
+                      };
+                      return (
+                        <div className="rounded-2xl bg-amber-500/10 border border-amber-400/30 p-3 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-bold text-amber-300 text-xs">☕ Hızlı Çay / Kahve / Minibar &amp; İkram Ekle</span>
+                            <label className="flex items-center gap-1.5 text-[10px] text-emerald-200 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={roomExtraQuick.paidNow}
+                                onChange={(e) => setRoomExtraQuick((prev) => ({ ...prev, paidNow: e.target.checked }))}
+                                className="accent-emerald-400"
+                              />
+                              <span>Peşin Ödendi (Kasaya İşle)</span>
+                            </label>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {[
+                              { label: '☕ Çay (₺50)', name: 'Çay', price: 50 },
+                              { label: '🇹🇷 Türk Kahvesi (₺120)', name: 'Türk Kahvesi', price: 120 },
+                              { label: '☕ Latte / Espresso (₺160)', name: 'Latte / Espresso', price: 160 },
+                              { label: '💧 Su (₺40)', name: 'Su', price: 40 },
+                              { label: '🥤 Soğuk İçecek (₺100)', name: 'Soğuk İçecek', price: 100 },
+                              { label: '🍳 Kahvaltı (₺350)', name: 'Kahvaltı', price: 350 },
+                              { label: '🎁 Ücretsiz İkram', name: 'Çay / Kahve İkramı', price: 0 },
+                            ].map((q) => (
+                              <button
+                                key={q.label}
+                                type="button"
+                                onClick={() => addRoomExtraItem(q.name, q.price, q.price > 0 && roomExtraQuick.paidNow)}
+                                className="px-2.5 py-1 rounded-xl bg-white/10 hover:bg-amber-400 hover:text-slate-950 border border-white/15 text-[11px] font-bold text-white transition active:scale-95"
+                              >
+                                {q.label}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            <input
+                              placeholder="Özel ürün (ör. 2 Çay + Tost)"
+                              value={roomExtraQuick.item}
+                              onChange={(e) => setRoomExtraQuick((prev) => ({ ...prev, item: e.target.value }))}
+                              className="flex-1 min-w-[140px] rounded-xl bg-black/35 border border-white/15 px-2.5 py-1.5 text-[11px] text-white"
+                            />
+                            <input
+                              type="number"
+                              min="0"
+                              placeholder="₺ Tutar"
+                              value={roomExtraQuick.amount}
+                              onChange={(e) => setRoomExtraQuick((prev) => ({ ...prev, amount: e.target.value }))}
+                              className="w-24 rounded-xl bg-black/35 border border-amber-400/35 px-2.5 py-1.5 text-[11px] text-amber-200 font-bold"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!roomExtraQuick.item.trim()) return;
+                                addRoomExtraItem(roomExtraQuick.item.trim(), roomExtraQuick.amount, roomExtraQuick.paidNow);
+                              }}
+                              className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11px]"
+                            >
+                              + Odaya Ekle
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     {/* B3: Depozito (Güvence) & Logolu Folio Makbuz Çıktısı */}
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-[11px]">
