@@ -1589,11 +1589,30 @@ export default function YonetimApp() {
     const isExtendIntent = /uzat|daha\s*kalacak|kalmaya\s*devam/i.test(low);
     const amount = rawAmt > 0 ? (isPerNight || isExtendIntent && isPerNight ? rawAmt * extend_days : rawAmt) : 0;
     const currency = /eur|€/i.test(amtMatch?.[0] || '') ? 'EUR' : /usd|\$/i.test(amtMatch?.[0] || '') ? 'USD' : 'TRY';
-    const payment_method = /iban|havale/i.test(low) ? 'IBAN / Havale' : /kart|pos/i.test(low) ? 'POS / Kart' : /nakit/i.test(low) ? 'Nakit' : 'Ödenmedi';
+    const payment_method = /iban|havale/i.test(low)
+      ? (/nurcan|şahıs|sahis/i.test(low) ? 'IBAN (Nurcan)' : /gulex|şirket|sirket/i.test(low) ? 'IBAN (Gulex Şirket)' : 'IBAN (Gulex Şirket)')
+      : /kart|pos/i.test(low)
+      ? 'POS'
+      : /nakit/i.test(low)
+      ? 'Nakit'
+      : 'Ödenmedi';
     // Ödeme SADECE açıkça tahsilat ifadesi geçerse alınmış sayılır (aksi halde sadece borç/toplam olarak işlenir)
     const paid = amount > 0 && /ödendi|alındı|peşin|ödedi|çekildi|tahsil\s*edildi/i.test(low);
     const is_short_stay = /kısa|saatlik/i.test(low);
-    const times = [...txt.matchAll(/(?:^|[^\d])([01]?\d|2[0-3])[:.]([0-5]\d)(?=[^\d]|$)/g)].map((m) => `${m[1].padStart(2, '0')}:${m[2]}`);
+    let times = [...txt.matchAll(/(?:^|[^\d])([01]?\d|2[0-3])[:.]([0-5]\d)(?=[^\d]|$)/g)].map((m) => `${m[1].padStart(2, '0')}:${m[2]}`);
+    if (times.length === 0) {
+      const natTimes = [...low.matchAll(/(sabah|öğlen|oglen|akşam|aksam|gece|saat)\s*(\d{1,2})(?!\d|[:.])/g)];
+      times = natTimes
+        .map((m) => {
+          const per = m[1];
+          let hr = Number(m[2]);
+          if (hr > 23) return null;
+          if ((per === 'akşam' || per === 'aksam' || per === 'gece') && hr >= 1 && hr <= 11) hr += 12;
+          else if (per === 'saat' && hr >= 1 && hr <= 7) hr += 12;
+          return `${String(hr).padStart(2, '0')}:00`;
+        })
+        .filter(Boolean);
+    }
     if (parsedGuests.length === 0) {
       const nameAdina = txt.match(/([A-ZÇĞİÖŞÜa-zçğıöşü]+(?:\s+[A-ZÇĞİÖŞÜa-zçğıöşü]+)?)\s+(?:bey|hanım|hanim|adına|adina)/i)?.[1]?.trim();
       if (nameAdina && !/oda|numara|gün|gece|saat|nakit|kart|iban/i.test(nameAdina)) {
@@ -2606,6 +2625,57 @@ export default function YonetimApp() {
     expedia: 'Expedia',
     booking: 'Booking',
   }[(ch || 'direct').toLowerCase()] || ch || 'Otel Müşterisi');
+
+  const printGuestInvoiceFolio = (resObj, roomObj) => {
+    if (!resObj) return;
+    const rmNo = roomObj?.room_number || resObj.rooms?.room_number || resObj.room_id;
+    const rSym = currencySymbol(resObj.currency);
+    const nCnt = Math.max(1, Math.round((new Date(`${resObj.check_out}T12:00:00`) - new Date(`${resObj.check_in}T12:00:00`)) / 86400000));
+    const rGuests = resObj.reservation_guests?.length ? resObj.reservation_guests : guests.filter((g) => g.reservation_id === resObj.id);
+    const pb = resObj.payment_breakdown || {};
+    const depText = pb.deposit_amount ? `${rSym}${pb.deposit_amount} (${pb.deposit_status === 'returned' ? 'İade Edildi' : 'Tutuluyor'})` : 'Yok';
+    const resOrdRows = orders.filter((o) => o.status !== 'cancelled' && o.reservation_id === resObj.id);
+    const resLedRows = ledger.filter((l) => String(l.description || '').includes(resObj.reservation_code));
+    const bahceTotal = resOrdRows.reduce((s, o) => s + Number(o.total_amount || 0), 0);
+    const guestRowsHtml = rGuests.length
+      ? rGuests.map((g) => `<tr><td><strong>${g.full_name || '—'}</strong></td><td>${g.id_type || 'TC_KIMLIK'}: ${g.id_number || '—'}</td><td>${g.nationality || 'TR'}</td><td>${g.birth_date || '—'}</td><td>${g.phone || '—'}</td></tr>`).join('')
+      : `<tr><td colspan="5">${resObj.raw_excel_text || 'Misafir detayı girilmedi'}</td></tr>`;
+    const expenseRowsHtml = [
+      `<tr><td>${fmtDateTR(resObj.check_in)}</td><td>🏨 Oda Konaklama</td><td>Oda ${rmNo} (${nCnt} Gece • ${getChannelLabel(resObj.channel)})</td><td><strong>${rSym}${Number(resObj.guest_paid_total || 0).toLocaleString('tr-TR')}</strong></td></tr>`,
+      ...resOrdRows.map((o) => {
+        const itemsTxt = (o.folio_order_items || []).map((it) => `${it.quantity}× ${it.item_name || 'Ürün'} (₺${Number(it.unit_price || 0).toLocaleString('tr-TR')})`).join(', ') || o.source_unit || 'Sipariş';
+        return `<tr><td>${fmtDateTR(String(o.created_at || '').slice(0, 10))}</td><td>🌿 Arka Bahçe / Oda Servisi</td><td>${itemsTxt}</td><td><strong>+₺${Number(o.total_amount || 0).toLocaleString('tr-TR')}</strong></td></tr>`;
+      }),
+      ...(Number(resObj.folio_extras_total || 0) > bahceTotal
+        ? [`<tr><td>${fmtDateTR(resObj.check_in)}</td><td>➕ Diğer Oda Ekstrası</td><td>Odaya işlenen ekstra / geç çıkış / minibar kalemleri</td><td><strong>+₺${(Number(resObj.folio_extras_total || 0) - bahceTotal).toLocaleString('tr-TR')}</strong></td></tr>`]
+        : []),
+    ].join('');
+    const paymentRowsHtml = resLedRows.length
+      ? resLedRows.map((l) => {
+          const lCur = parseLedgerCurrency(l);
+          const lSym = currencySymbol(lCur);
+          return `<tr><td>${fmtDateTR(l.entry_date)}</td><td>${l.payment_method || '—'}</td><td>${l.description || ''}</td><td style="color:${l.entry_type === 'gelir' ? '#065f46' : '#dc2626'}"><strong>${l.entry_type === 'gelir' ? '+' : '-'}${lSym}${Number(l.amount || 0).toLocaleString('tr-TR')}</strong></td></tr>`;
+        }).join('')
+      : `<tr><td colspan="4">${Number(resObj.paid_amount || 0) > 0 ? `Toplam Ödenen: ${rSym}${Number(resObj.paid_amount).toLocaleString('tr-TR')} (${getChannelLabel(resObj.channel)})` : 'Henüz tahsilat kaydı yok'}</td></tr>`;
+
+    printHtmlReport(
+      `Resmî Konaklama & Harcama Folyosu — Oda ${rmNo}`,
+      `${resObj.reservation_code} • ${fmtDateTR(resObj.check_in)} (${resObj.check_in_time || '13:00'}) → ${fmtDateTR(resObj.check_out)} (${resObj.check_out_time || '11:00'})`,
+      `<div class="grid">
+        <div class="stat"><span>Konaklama Bedeli</span><strong>${rSym}${Number(resObj.guest_paid_total || 0).toLocaleString('tr-TR')}</strong></div>
+        <div class="stat"><span>Oda Ekstra &amp; Bahçe</span><strong>₺${Number(resObj.folio_extras_total || 0).toLocaleString('tr-TR')}</strong></div>
+        <div class="stat"><span>Toplam Tahsil Edilen</span><strong style="color:#059669">${rSym}${Number(resObj.paid_amount || 0).toLocaleString('tr-TR')}</strong></div>
+        <div class="stat"><span>Kalan Bakiye</span><strong style="color:${Number(resObj.remaining_balance || 0) > 0 ? '#dc2626' : '#059669'}">${rSym}${Number(resObj.remaining_balance || 0).toLocaleString('tr-TR')}</strong></div>
+      </div>
+      <div class="box"><strong>İşletme:</strong> Gulex Turizm Otelcilik Ltd. Şti. (Moda Suites Kadıköy &amp; Arka Bahçe)<br/><strong>Kanal:</strong> ${getChannelLabel(resObj.channel)} • <strong>Depozito:</strong> ${depText}${resObj.notes ? `<br/><strong>Oda / Operasyon Notu:</strong> ${resObj.notes}` : ''}</div>
+      <h3>Konaklayan Misafir Bilgileri</h3>
+      <table><thead><tr><th>Ad Soyad</th><th>Kimlik / Pasaport</th><th>Uyruk</th><th>Doğum</th><th>Telefon</th></tr></thead><tbody>${guestRowsHtml}</tbody></table>
+      <h3>Kalem Kalem Konaklama, Oda &amp; Bahçe Harcamaları</h3>
+      <table><thead><tr><th>Tarih</th><th>Birim / Kategori</th><th>Açıklama / Kalemler</th><th>Tutar</th></tr></thead><tbody>${expenseRowsHtml}</tbody></table>
+      <h3>Tahsilat &amp; Ödeme Dökümü</h3>
+      <table><thead><tr><th>Tarih</th><th>Ödeme Yöntemi</th><th>Açıklama</th><th>Tutar</th></tr></thead><tbody>${paymentRowsHtml}</tbody></table>`
+    );
+  };
   const getRoomLogo = (num) => {
     const base = {
       1: { icon: '🔑', tag: '01', cover: '' },
@@ -10100,46 +10170,10 @@ export default function YonetimApp() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => {
-                          const rGuests = activeRes.reservation_guests?.length ? activeRes.reservation_guests : guests.filter((g) => g.reservation_id === activeRes.id);
-                          const pb = activeRes.payment_breakdown || {};
-                          const depText = pb.deposit_amount ? `${sym}${pb.deposit_amount} (${pb.deposit_status === 'returned' ? 'İade Edildi' : 'Tutuluyor'})` : 'Yok';
-                          const resOrdRows = orders.filter((o) => o.status !== 'cancelled' && o.reservation_id === activeRes.id);
-                          const resLedRows = ledger.filter((l) => String(l.description || '').includes(activeRes.reservation_code));
-                          const guestRowsHtml = rGuests.length
-                            ? rGuests.map((g) => `<tr><td><strong>${g.full_name || '—'}</strong></td><td>${g.id_type || 'TC_KIMLIK'}: ${g.id_number || '—'}</td><td>${g.nationality || 'TR'}</td><td>${g.birth_date || '—'}</td><td>${g.phone || '—'}</td></tr>`).join('')
-                            : `<tr><td colspan="5">${activeRes.raw_excel_text || 'Misafir detayı girilmedi'}</td></tr>`;
-                          const itemRowsHtml = [
-                            `<tr><td>${fmtDateTR(activeRes.check_in)}</td><td>🏨 Konaklama</td><td>Oda ${rm?.room_number} (${nights} Gece • ${getChannelLabel(activeRes.channel)})</td><td>—</td><td><strong>${sym}${Number(activeRes.guest_paid_total || 0).toLocaleString('tr-TR')}</strong></td></tr>`,
-                            ...resOrdRows.map((o) => {
-                              const itemsTxt = (o.folio_order_items || []).map((it) => `${it.quantity}× ${it.item_name || 'Ürün'}`).join(', ') || o.source_unit || 'Sipariş';
-                              return `<tr><td>${fmtDateTR(String(o.created_at || '').slice(0, 10))}</td><td>🌿 Bahçe / Oda Servisi</td><td>${itemsTxt}</td><td>Oda Hesabı</td><td><strong>+₺${Number(o.total_amount || 0).toLocaleString('tr-TR')}</strong></td></tr>`;
-                            }),
-                            ...resLedRows.map((l) => {
-                              const lCur = parseLedgerCurrency(l);
-                              const lSym = currencySymbol(lCur);
-                              return `<tr><td>${fmtDateTR(l.entry_date)}</td><td>${l.entry_type === 'gelir' ? '💳 Tahsilat' : '➖ İade/Gider'}</td><td>${l.description || ''}</td><td>${l.payment_method || '—'}</td><td style="color:${l.entry_type === 'gelir' ? '#065f46' : '#dc2626'}"><strong>${l.entry_type === 'gelir' ? '+' : '-'}${lSym}${Number(l.amount || 0).toLocaleString('tr-TR')}</strong></td></tr>`;
-                            }),
-                          ].join('');
-                          printHtmlReport(
-                            `Resmî Oda Folyosu & Hesap Dökümü — Oda ${rm?.room_number}`,
-                            `${activeRes.reservation_code} • ${fmtDateTR(activeRes.check_in)} (${activeRes.check_in_time || '13:00'}) → ${fmtDateTR(activeRes.check_out)} (${activeRes.check_out_time || '11:00'})`,
-                            `<div class="grid">
-                              <div class="stat"><span>Konaklama Bedeli</span><strong>${sym}${Number(activeRes.guest_paid_total || 0).toLocaleString('tr-TR')}</strong></div>
-                              <div class="stat"><span>Ekstra / Bahçe</span><strong>₺${Number(activeRes.folio_extras_total || 0).toLocaleString('tr-TR')}</strong></div>
-                              <div class="stat"><span>Toplam Tahsil Edilen</span><strong style="color:#059669">${sym}${Number(activeRes.paid_amount || 0).toLocaleString('tr-TR')}</strong></div>
-                              <div class="stat"><span>Kalan Bakiye</span><strong style="color:${Number(activeRes.remaining_balance || 0) > 0 ? '#dc2626' : '#059669'}">${sym}${Number(activeRes.remaining_balance || 0).toLocaleString('tr-TR')}</strong></div>
-                            </div>
-                            <div class="box"><strong>Kanal:</strong> ${getChannelLabel(activeRes.channel)} • <strong>Depozito:</strong> ${depText}${activeRes.notes ? `<br/><strong>Oda / Operasyon Notu:</strong> ${activeRes.notes}` : ''}</div>
-                            <h3>Konaklayan Misafir Bilgileri</h3>
-                            <table><thead><tr><th>Ad Soyad</th><th>Kimlik / Pasaport</th><th>Uyruk</th><th>Doğum</th><th>Telefon</th></tr></thead><tbody>${guestRowsHtml}</tbody></table>
-                            <h3>Kalem Kalem Harcama &amp; Tahsilat Hareketleri</h3>
-                            <table><thead><tr><th>Tarih</th><th>Kategori</th><th>Açıklama / Kalemler</th><th>Ödeme Yöntemi</th><th>Tutar</th></tr></thead><tbody>${itemRowsHtml}</tbody></table>`
-                          );
-                        }}
+                        onClick={() => printGuestInvoiceFolio(activeRes, rm)}
                         className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/35 text-amber-200 font-bold"
                       >
-                        🧾 Folio Makbuz (PDF)
+                        🧾 Folio / Fatura Dökümü (PDF)
                       </button>
                     </div>
                   </div>
@@ -10248,7 +10282,17 @@ export default function YonetimApp() {
                                   <span className="text-white font-semibold">{gNames}</span>
                                   <span className="text-gray-400 ml-1.5">• {fmtDateTR(rr.check_in)}→{fmtDateTR(rr.check_out)} • {getChannelLabel(rr.channel)}</span>
                                 </div>
-                                <span className="font-bold text-emerald-300 shrink-0">{s}{Number(rr.paid_amount || 0).toLocaleString('tr-TR')} / {s}{Number(rr.guest_paid_total || 0).toLocaleString('tr-TR')}</span>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <span className="font-bold text-emerald-300">{s}{Number(rr.paid_amount || 0).toLocaleString('tr-TR')} / {s}{Number(rr.guest_paid_total || 0).toLocaleString('tr-TR')}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => printGuestInvoiceFolio(rr, rm)}
+                                    className="px-2 py-0.5 rounded bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/35 text-amber-200 font-bold text-[10px]"
+                                    title="Bu misafirin fatura / hesap dökümünü yazdır"
+                                  >
+                                    🧾 Döküm
+                                  </button>
+                                </div>
                               </div>
                             );
                           })}
@@ -12237,12 +12281,84 @@ export default function YonetimApp() {
                   </div>
                 )}
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] text-gray-200">
-                  <div><strong>İşlem:</strong> {modaAiPreview.action}</div>
-                  <div><strong>Oda:</strong> Oda {modaAiPreview.room_number || '—'}</div>
-                  <div><strong>Saat:</strong> {modaAiPreview.check_in_time || '12:00'} → {modaAiPreview.check_out_time || '11:00'}</div>
-                  <div><strong>Tutar:</strong> {currencySymbol(modaAiPreview.currency)}{Number(modaAiPreview.amount || 0).toLocaleString('tr-TR')} ({modaAiPreview.paid ? modaAiPreview.payment_method : 'Ödenmedi'})</div>
-                  <div><strong>Kısa/Saatlik:</strong> {modaAiPreview.is_short_stay ? 'Evet ⏱️' : 'Hayır'}</div>
-                  <div><strong>Durum:</strong> {modaAiPreview.status || '—'}</div>
+                  <label className="space-y-0.5">
+                    <span className="text-[10px] text-gray-400">Oda</span>
+                    <select
+                      value={modaAiPreview.room_number || ''}
+                      onChange={(e) => setModaAiPreview((prev) => ({ ...prev, room_number: Number(e.target.value) }))}
+                      className="w-full rounded-lg bg-[#0e1933] border border-white/15 px-2 py-1 text-white font-bold"
+                    >
+                      {rooms.map((rm) => <option key={rm.id} value={rm.room_number}>Oda {rm.room_number}</option>)}
+                    </select>
+                  </label>
+                  <label className="space-y-0.5">
+                    <span className="text-[10px] text-gray-400">Giriş Saati</span>
+                    <input
+                      value={modaAiPreview.check_in_time || '12:00'}
+                      onChange={(e) => setModaAiPreview((prev) => ({ ...prev, check_in_time: e.target.value }))}
+                      className="w-full rounded-lg bg-black/35 border border-white/15 px-2 py-1 text-white font-mono"
+                    />
+                  </label>
+                  <label className="space-y-0.5">
+                    <span className="text-[10px] text-gray-400">Çıkış Saati</span>
+                    <input
+                      value={modaAiPreview.check_out_time || '11:00'}
+                      onChange={(e) => setModaAiPreview((prev) => ({ ...prev, check_out_time: e.target.value }))}
+                      className="w-full rounded-lg bg-black/35 border border-white/15 px-2 py-1 text-white font-mono"
+                    />
+                  </label>
+                  <label className="space-y-0.5">
+                    <span className="text-[10px] text-gray-400">Tutar ({currencySymbol(modaAiPreview.currency)})</span>
+                    <input
+                      type="number"
+                      value={modaAiPreview.amount ?? 0}
+                      onChange={(e) => setModaAiPreview((prev) => ({ ...prev, amount: Number(e.target.value) || 0 }))}
+                      className="w-full rounded-lg bg-black/35 border border-amber-400/35 px-2 py-1 text-amber-200 font-bold"
+                    />
+                  </label>
+                  <label className="space-y-0.5">
+                    <span className="text-[10px] text-gray-400">Ödeme &amp; Yöntem</span>
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setModaAiPreview((prev) => ({ ...prev, paid: !prev.paid }))}
+                        className={`px-2 py-1 rounded-lg font-bold border shrink-0 ${modaAiPreview.paid ? 'bg-emerald-500 text-black border-emerald-400' : 'bg-amber-400/20 text-amber-200 border-amber-400/35'}`}
+                      >
+                        {modaAiPreview.paid ? 'Ödendi' : 'Borç'}
+                      </button>
+                      <select
+                        value={modaAiPreview.payment_method || 'Nakit'}
+                        onChange={(e) => setModaAiPreview((prev) => ({ ...prev, payment_method: e.target.value }))}
+                        className="w-full min-w-0 rounded-lg bg-[#0e1933] border border-white/15 px-1.5 py-1 text-white"
+                      >
+                        <option value="Nakit">Nakit</option>
+                        <option value="POS">POS / Kart</option>
+                        <option value="IBAN (Gulex Şirket)">🏢 Şirket IBAN</option>
+                        <option value="IBAN (Nurcan)">👤 Şahıs IBAN</option>
+                      </select>
+                    </div>
+                  </label>
+                  <label className="space-y-0.5">
+                    <span className="text-[10px] text-gray-400">Durum &amp; Tip</span>
+                    <div className="flex gap-1">
+                      <select
+                        value={modaAiPreview.status || 'checked_in'}
+                        onChange={(e) => setModaAiPreview((prev) => ({ ...prev, status: e.target.value }))}
+                        className="w-full min-w-0 rounded-lg bg-[#0e1933] border border-white/15 px-1.5 py-1 text-white"
+                      >
+                        <option value="checked_in">İçeride</option>
+                        <option value="confirmed">Rezerve</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => setModaAiPreview((prev) => ({ ...prev, is_short_stay: !prev.is_short_stay }))}
+                        className={`px-2 py-1 rounded-lg font-bold border shrink-0 ${modaAiPreview.is_short_stay ? 'bg-purple-500/35 text-purple-100 border-purple-400' : 'bg-white/5 text-gray-300 border-white/15'}`}
+                        title="Kısa/Saatlik aç/kapa"
+                      >
+                        ⏱️
+                      </button>
+                    </div>
+                  </label>
                 </div>
                 {Array.isArray(modaAiPreview.guests) && modaAiPreview.guests.length > 0 && (
                   <div className="text-[11px] text-gray-200 border-t border-white/10 pt-2 space-y-1">
