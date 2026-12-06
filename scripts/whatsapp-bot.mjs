@@ -17,6 +17,7 @@ import {
   buildNightLastCallMessage,
   buildOneHourSatisfactionMessage,
   buildCheckoutRewardMessage,
+  buildCouponExpiryReminderMessage,
   detectGuestLanguage,
   buildZReportData,
   Z_REPORT_WHATSAPP_NUMBER,
@@ -574,6 +575,171 @@ async function processNightlyZReport(client, force = false) {
   }
 }
 
+// 5. Gün VIP Kupon Hatırlatması (11:00 - 19:59 arası, son 2 günü kalan aktif kuponlara + QR JPEG)
+async function processCouponExpiryReminders(client) {
+  const now = new Date();
+  const hh = now.getHours();
+  if (hh < 11 || hh >= 20) return;
+
+  const [coupons, sentLogs] = await Promise.all([
+    sbGet(`automation_logs?job_name=eq.guest_coupon&status=eq.active&order=created_at.desc&limit=150&select=id,details`),
+    sbGet(`automation_logs?job_name=eq.wa_coupon_expiry_reminder_sent&order=created_at.desc&limit=200&select=status`),
+  ]);
+  if (!Array.isArray(coupons)) return;
+  const alreadySent = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => l.status));
+  const nowMs = now.getTime();
+
+  for (const c of coupons) {
+    const d = c.details || {};
+    const code = String(d.code || '').trim();
+    const digits = normalizePhoneDigits(d.phone || '');
+    if (!code || !digits || alreadySent.has(code) || !d.expires_at) continue;
+    const remHours = (new Date(d.expires_at).getTime() - nowMs) / 3600000;
+    if (remHours < 12 || remHours > 54) continue;
+
+    const lang = detectGuestLanguage({ phone: digits, nationality: d.nationality || '' });
+    const rewardUrl = `https://www.modasuitehotel.com/musteri.html?odul=${encodeURIComponent(code)}`;
+    const msg = buildCouponExpiryReminderMessage({
+      guestName: d.guest_name || '',
+      code,
+      rewardTitle: d.reward_title || '',
+      rewardUrl,
+      lang,
+    });
+    try {
+      const wid = await client.getNumberId(digits);
+      if (!wid) continue;
+      try {
+        const qrBuf = await renderCouponQrJpegBuffer(client, {
+          guestName: d.guest_name || '',
+          rewardUrl,
+          code,
+          rewardTitle: d.reward_title || '',
+          lang,
+        });
+        const qrMedia = new MessageMedia('image/jpeg', qrBuf.toString('base64'), `${code}.jpg`);
+        await safeSendMessage(client, wid._serialized, qrMedia, { caption: msg, linkPreview: true });
+      } catch {
+        await safeSendMessage(client, wid._serialized, msg, { linkPreview: true });
+      }
+      await logAutomation('wa_coupon_expiry_reminder_sent', code, { phone: digits, guest_name: d.guest_name || '' });
+      console.log(`✅ 5. Gün kupon hatırlatması gönderildi: ${digits} (${code})`);
+      await new Promise((res) => setTimeout(res, 2500));
+    } catch {}
+  }
+}
+
+// Her Pazartesi 10:00-10:45 Haftalık Patron Özeti (Nurcan Hanım'a JPEG + Özet)
+async function renderWeeklyReportJpegBuffer(client, s) {
+  const fmtTry = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`;
+  const html = `<!doctype html><html><body style="margin:0;width:1080px;height:1260px;background:#0b1426;font-family:'Segoe UI',Arial,sans-serif;color:#fff;box-sizing:border-box;padding:52px 64px;border-top:14px solid #38bdf8;">
+    <div style="color:#38bdf8;font-size:28px;font-weight:800;">KADIKÖY MODA SUITE</div>
+    <div style="font-size:44px;font-weight:800;margin-top:6px;">HAFTALIK PATRON ÖZETİ</div>
+    <div style="color:#94a3b8;font-size:24px;margin-top:6px;">Dönem: ${s.startDate} → ${s.endDate} (Son 7 Gün)</div>
+
+    <div style="margin-top:32px;background:rgba(255,255,255,0.06);border:2px solid rgba(56,189,248,0.3);border-radius:24px;padding:28px 32px;">
+      <div style="color:#fbbf24;font-size:25px;font-weight:800;margin-bottom:16px;">💰 7 GÜNLÜK KASA & GELİR</div>
+      ${[
+        ['Toplam Otel & Kafe Geliri', fmtTry(s.totalIncome), '#34d399'],
+        ['Toplam Gider / Masraf', `-${fmtTry(s.totalExpense)}`, '#fb7185'],
+        ['NET HAFTALIK KASA', fmtTry(s.netCash), '#fbbf24'],
+        ['Arka Bahçe & Oda Servisi', `${s.fbCount} Sipariş • ${fmtTry(s.fbTotal)}`, '#6ee7b7'],
+      ].map(([k, v, c]) => `<div style="display:flex;justify-content:space-between;font-size:25px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.07);"><span style="color:#cbd5e1;">${k}</span><strong style="color:${c};">${v}</strong></div>`).join('')}
+    </div>
+
+    <div style="margin-top:28px;background:rgba(255,255,255,0.06);border:2px solid rgba(255,255,255,0.14);border-radius:24px;padding:28px 32px;">
+      <div style="color:#f472b6;font-size:25px;font-weight:800;margin-bottom:16px;">🌐 KANAL DAĞILIMI & DOLULUK</div>
+      ${[
+        ['Ortalama Doluluk Oranı', `%${s.occupancyPct} (${s.occupiedNights} Oda-Gece)`, '#ffffff'],
+        ['Direkt / Otel İçi Rezervasyon', `${s.directCount} Rez`, '#34d399'],
+        ['Airbnb', `${s.airbnbCount} Rez`, '#f9a8d4'],
+        ['Expedia / Booking / Diğer OTA', `${s.otaCount} Rez`, '#93c5fd'],
+      ].map(([k, v, c]) => `<div style="display:flex;justify-content:space-between;font-size:25px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.07);"><span style="color:#cbd5e1;">${k}</span><strong style="color:${c};">${v}</strong></div>`).join('')}
+    </div>
+    <div style="margin-top:34px;color:#64748b;font-size:20px;">Moda Suite PMS Otomatik Haftalık Rapor • www.modasuitehotel.com</div>
+  </body></html>`;
+
+  const browser = client.pupBrowser;
+  const page = await browser.newPage();
+  try {
+    await page.setViewport({ width: 1080, height: 1260, deviceScaleFactor: 1 });
+    await page.setContent(html, { waitUntil: 'load' });
+    return await page.screenshot({ type: 'jpeg', quality: 92 });
+  } finally {
+    await page.close().catch(() => {});
+    await client.pupPage?.bringToFront().catch(() => {});
+  }
+}
+
+async function processWeeklyMondaySummary(client) {
+  const now = new Date();
+  if (now.getDay() !== 1 || now.getHours() !== 10 || now.getMinutes() > 45) return;
+  const today = toLocalDateStr(now);
+  const existing = await sbGet(`automation_logs?job_name=eq.wa_weekly_summary_sent&status=eq.${today}&limit=1&select=id`);
+  if (Array.isArray(existing) && existing.length > 0) return;
+
+  const startDate = toLocalDateStr(new Date(now.getTime() - 7 * 86400000));
+  const endDate = toLocalDateStr(new Date(now.getTime() - 86400000));
+  const [ledger, reservations, orders, rooms] = await Promise.all([
+    sbGet(`finance_ledger?entry_date=gte.${startDate}&entry_date=lte.${endDate}&select=type,amount`),
+    sbGet(`reservations?check_in=lte.${endDate}&check_out=gte.${startDate}&status=neq.cancelled&select=id,channel,check_in,check_out`),
+    sbGet(`folio_orders?created_at=gte.${startDate}T00:00:00&created_at=lte.${endDate}T23:59:59&select=total_amount`),
+    sbGet('rooms?select=id'),
+  ]);
+
+  const totalIncome = (Array.isArray(ledger) ? ledger : []).filter((x) => x.type === 'income').reduce((a, b) => a + Number(b.amount || 0), 0);
+  const totalExpense = (Array.isArray(ledger) ? ledger : []).filter((x) => x.type === 'expense').reduce((a, b) => a + Number(b.amount || 0), 0);
+  const netCash = totalIncome - totalExpense;
+  const resList = Array.isArray(reservations) ? reservations : [];
+  const airbnbCount = resList.filter((r) => /airbnb/i.test(r.channel || '')).length;
+  const otaCount = resList.filter((r) => /expedia|booking|hotels|agoda/i.test(r.channel || '')).length;
+  const directCount = Math.max(0, resList.length - airbnbCount - otaCount);
+  const fbList = Array.isArray(orders) ? orders : [];
+  const fbTotal = fbList.reduce((a, b) => a + Number(b.total_amount || 0), 0);
+  const totalRooms = Math.max(1, Array.isArray(rooms) ? rooms.length : 10);
+  const occupiedNights = resList.reduce((sum, r) => {
+    const s = new Date(Math.max(new Date(r.check_in).getTime(), new Date(startDate).getTime()));
+    const e = new Date(Math.min(new Date(r.check_out).getTime(), new Date(today).getTime()));
+    return sum + Math.max(0, Math.round((e - s) / 86400000));
+  }, 0);
+  const occupancyPct = Math.min(100, Math.round((occupiedNights / (totalRooms * 7)) * 100));
+
+  const summary = {
+    startDate,
+    endDate,
+    totalIncome,
+    totalExpense,
+    netCash,
+    directCount,
+    airbnbCount,
+    otaCount,
+    fbCount: fbList.length,
+    fbTotal,
+    occupiedNights,
+    occupancyPct,
+  };
+  const wid = await client.getNumberId(Z_REPORT_WHATSAPP_NUMBER);
+  if (!wid) return;
+  const fmtTry = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`;
+  const caption = [
+    `Sayın Nurcan Fırıldak Çağlayan Hanımefendi,`,
+    `Kadıköy Moda Suit Hotel *Haftalık Özet (${startDate} → ${endDate})* bilgilerinize sunulur:`,
+    `• Toplam Gelir: ${fmtTry(totalIncome)} | Gider: -${fmtTry(totalExpense)} | *NET KASA: ${fmtTry(netCash)}*`,
+    `• Doluluk: %${occupancyPct} | Direkt: ${directCount} • Airbnb: ${airbnbCount} • OTA: ${otaCount}`,
+    `• Arka Bahçe & Oda Servisi: ${fbList.length} Sipariş (${fmtTry(fbTotal)})`,
+  ].join('\n');
+
+  try {
+    const buf = await renderWeeklyReportJpegBuffer(client, summary);
+    const media = new MessageMedia('image/jpeg', buf.toString('base64'), `modasuite-haftalik-${today}.jpg`);
+    await safeSendMessage(client, wid._serialized, media, { caption });
+  } catch {
+    await safeSendMessage(client, wid._serialized, caption);
+  }
+  await logAutomation('wa_weekly_summary_sent', today, summary);
+  console.log(`✅ Haftalık Pazartesi özeti gönderildi (${today}) -> +${Z_REPORT_WHATSAPP_NUMBER}`);
+}
+
 const chromeCandidates = [
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
   'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
@@ -618,6 +784,8 @@ client.on('ready', async () => {
       ['checkout_morning', () => processCheckoutMorningReminder(client)],
       ['upsell', () => processScheduledUpsellMessages(client)],
       ['reviews', () => processSatisfactionAndCheckoutRewards(client)],
+      ['coupon_expiry', () => processCouponExpiryReminders(client)],
+      ['weekly_summary', () => processWeeklyMondaySummary(client)],
       ['zreport', () => processNightlyZReport(client, false)],
     ]) {
       try {

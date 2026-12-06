@@ -455,6 +455,29 @@ export function buildCheckoutRewardMessage({ guestName = '', rewardUrl = 'https:
   ].join('\n');
 }
 
+export function buildCouponExpiryReminderMessage({ guestName = '', code = '', rewardTitle = '', rewardUrl = '', lang = 'tr' } = {}) {
+  const cleanName = String(guestName || '').trim();
+  const url = rewardUrl || `https://www.modasuitehotel.com/musteri.html?odul=${encodeURIComponent(code)}`;
+  if (lang === 'en') {
+    return [
+      `⏳ *Your VIP Gift Card Expires in 2 Days!*`,
+      `${cleanName ? `Dear ${cleanName},` : 'Dear Guest,'}`,
+      `Just a friendly reminder that your personal VIP code (*${code}*) is valid for *2 more days*:`,
+      `✨ *Reward:* ${rewardTitle || '5% Direct Stay Discount & Complimentary Coffee/Tea'}`,
+      `You can use it for your next direct booking or *share this QR card with a friend*! 🎁`,
+      `👉 ${url}`,
+    ].join('\n');
+  }
+  return [
+    `⏳ *VIP Hediye Kartınızın Son 2 Günü!*`,
+    `${cleanName ? `Merhaba ${cleanName},` : 'Merhaba Değerli Misafirimiz,'}`,
+    `Size özel VIP kuponunuzun (*${code}*) geçerlilik süresinin dolmasına *2 gün* kaldığını hatırlatmak istedik:`,
+    `✨ *Hediyeniz:* ${rewardTitle || '%5 Direkt Konaklama İndirimi + Çay/Kahve İkramı'}`,
+    `Bir sonraki direkt konaklamanızda kullanabilir veya *bu QR kartı bir arkadaşınızla paylaşabilirsiniz*! 🎁`,
+    `👉 ${url}`,
+  ].join('\n');
+}
+
 /**
  * Madde 2: Gece 23:55 Kapsamlı Z-Raporu Veri Toplayıcısı
  * Konaklama + Oda Servisi + Arka Bahçe + Kasa + IBAN Ayrımı + Operasyon/KBS
