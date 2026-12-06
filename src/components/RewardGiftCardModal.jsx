@@ -18,6 +18,7 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
 
   const [instaOpenedAt, setInstaOpenedAt] = useState(0);
   const [didInstagram, setDidInstagram] = useState(false);
+  const [didInstaStory, setDidInstaStory] = useState(false);
   const [instagramHandle, setInstagramHandle] = useState('');
 
   const [tiktokOpenedAt, setTiktokOpenedAt] = useState(0);
@@ -36,8 +37,8 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
     e.preventDefault();
     setError('');
     if (!guestName.trim()) { setError('Lütfen Ad Soyad girin.'); return; }
-    if (!didGoogleReview && !didInstagram && !didTiktok) {
-      setError('Hediye kartı oluşturmak için en az 1 adımı (Google Yorum, Instagram veya TikTok) tamamlayıp doğrulayın.');
+    if (!didGoogleReview && !didInstagram && !didInstaStory && !didTiktok) {
+      setError('Hediye kartı oluşturmak için en az 1 adımı (Google Yorum, Instagram/Story veya TikTok) tamamlayıp doğrulayın.');
       return;
     }
     if (didGoogleReview && (!googleReviewerName.trim() || Date.now() - googleOpenedAt < 5000)) {
@@ -68,6 +69,7 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
           googleReviewerName,
           didInstagram,
           instagramHandle,
+          didInstaStory,
           didTiktok,
           tiktokHandle,
           refCode: initialCode,
@@ -107,10 +109,10 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
         {!coupon ? (
           <form onSubmit={handleClaim} className="space-y-4">
             <div className="rounded-2xl bg-amber-400/10 border border-amber-400/30 p-3 space-y-1 text-[11px] text-amber-100">
-              <div className="font-bold text-amber-300 flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> Ödül Tablosu (7 Gün Geçerli QR Hediye Kartı)</div>
-              <div>• ⭐ <strong>Google 5 Yıldız + 📸 Instagram:</strong> %5 İndirim + Tekrar Konaklamada {drinkTxt}</div>
-              <div>• ⭐ <strong>Sadece Google Yorum:</strong> %5 Direkt Konaklama İndirimi</div>
-              <div>• 📸 <strong>Sadece Instagram (@moda.suit34)</strong> veya 🎵 <strong>TikTok (@moda.suite):</strong> {drinkTxt}</div>
+              <div className="font-bold text-amber-300 flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> Anında İkram &amp; VIP Ödül Tablosu (7 Gün Geçerli)</div>
+              <div>• ⭐ <strong>Google 5 Yıldız Yorum:</strong> <strong>Anında</strong> Türk Kahvesi / Çay İkramı + Sonraki Konaklamada %5 İndirim</div>
+              <div>• 📸 <strong>Instagram (@moda.suit34)</strong> veya 🎵 <strong>TikTok (@moda.suite) Takip:</strong> <strong>Anında</strong> veya Sonraki Gelişte {drinkTxt}</div>
+              <div>• 📲 <strong>Instagram Story (@moda.suit34) Etiketleme:</strong> <strong>Anında</strong> Soğuk / Sıcak İçecek İkramı (Arka Bahçe veya Odada)</div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -177,6 +179,10 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
                 <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/40 border border-white/15 cursor-pointer text-emerald-200 font-semibold">
                   <input type="checkbox" checked={didInstagram} onChange={(e) => { if (!instaOpenedAt) setInstaOpenedAt(Date.now() - 4000); setDidInstagram(e.target.checked); }} />
                   <span>Takip Ettim ✓</span>
+                </label>
+                <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-pink-500/20 border border-pink-400/35 cursor-pointer text-pink-200 font-semibold">
+                  <input type="checkbox" checked={didInstaStory} onChange={(e) => { if (!instaOpenedAt) setInstaOpenedAt(Date.now() - 4000); setDidInstaStory(e.target.checked); }} />
+                  <span>📲 Story Etiketledim ✓</span>
                 </label>
               </div>
             </div>

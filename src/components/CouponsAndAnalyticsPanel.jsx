@@ -51,6 +51,7 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
     partySize: 2,
     didGoogleReview: true,
     didInstagram: false,
+    didInstaStory: false,
     didTiktok: false,
     customGiftNote: '',
     validityDays: 30,
@@ -285,7 +286,7 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
       }
       setMsg(`🎁 ${d.coupon.code} oluşturuldu ve misafir kimliğiyle eşleştirildi!`);
       setShowCreate(false);
-      setForm({ guestName: '', phone: '', email: '', idNumber: '', partySize: 2, didGoogleReview: true, didInstagram: false, didTiktok: false, customGiftNote: '', validityDays: 30 });
+      setForm({ guestName: '', phone: '', email: '', idNumber: '', partySize: 2, didGoogleReview: true, didInstagram: false, didInstaStory: false, didTiktok: false, customGiftNote: '', validityDays: 30 });
       await loadCoupons();
       if (onCouponChanged) onCouponChanged();
     } finally {
@@ -422,6 +423,7 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
           <div className="flex flex-wrap gap-3 text-gray-200">
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.didGoogleReview} onChange={(e) => setForm({ ...form, didGoogleReview: e.target.checked })} /> ⭐ Google Yorum (%5 İndirim)</label>
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.didInstagram} onChange={(e) => setForm({ ...form, didInstagram: e.target.checked })} /> 📸 Instagram Takip (İkram)</label>
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.didInstaStory} onChange={(e) => setForm({ ...form, didInstaStory: e.target.checked })} /> 📲 @moda.suit34 Story Etiket (İçecek)</label>
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.didTiktok} onChange={(e) => setForm({ ...form, didTiktok: e.target.checked })} /> 🎵 TikTok Takip (İkram)</label>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -471,6 +473,7 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
                   <div className="flex flex-wrap gap-1.5 text-[10px]">
                     {e.did_google_review && <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-200">⭐ Google Yorum {e.google_reviewer_name ? `(${e.google_reviewer_name})` : ''}</span>}
                     {e.did_instagram && <span className="px-2 py-0.5 rounded bg-pink-500/20 text-pink-200">📸 Instagram {e.instagram_handle || ''}</span>}
+                    {e.did_insta_story && <span className="px-2 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-200">📲 @moda.suit34 Story</span>}
                     {e.did_tiktok && <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-200">🎵 TikTok {e.tiktok_handle || ''}</span>}
                   </div>
                   <div className="text-[11px] text-gray-300 pt-0.5">

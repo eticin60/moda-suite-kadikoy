@@ -69,13 +69,14 @@ export default async function handler(req, res) {
     googleReviewerName = '',
     didInstagram = false,
     instagramHandle = '',
+    didInstaStory = false,
     didTiktok = false,
     tiktokHandle = '',
     customGiftNote = '',
     validityDays = 7,
   } = body;
 
-  if (!guestName.trim() || (!didGoogleReview && !didInstagram && !didTiktok && !customGiftNote.trim())) {
+  if (!guestName.trim() || (!didGoogleReview && !didInstagram && !didInstaStory && !didTiktok && !customGiftNote.trim())) {
     return res.status(400).json({ ok: false, error: 'Ad Soyad ve en az bir doğrulama adımı veya hediye tanımı gerekli.' });
   }
 
@@ -103,12 +104,13 @@ export default async function handler(req, res) {
     }
   } catch {}
 
-  // Ödül hesaplama matrisi
+  // Ödül hesaplama matrisi (Anında konaklama sırasında veya sonraki gelişte içecek ikramı + %5 indirim)
   const isCouple = Number(partySize || 1) >= 2;
   const drinkText = isCouple ? 'Çift Kişilik Çay veya Kahve İkramı' : 'Tek Kişilik Çay veya Kahve İkramı';
   const parts = [];
-  if (didGoogleReview) parts.push('%5 Direkt Konaklama İndirimi');
-  if (didInstagram || didTiktok) parts.push(`Tekrar Konaklamada ${drinkText}`);
+  if (didGoogleReview) parts.push('%5 Direkt Konaklama İndirimi + Anında Türk Kahvesi / Çay İkramı');
+  if (didInstagram || didTiktok) parts.push(`Anında veya Sonraki Gelişte ${drinkText}`);
+  if (didInstaStory) parts.push('Story (@moda.suit34) Hediyesi: Anında Soğuk/Sıcak İçecek İkramı');
   if (customGiftNote.trim()) parts.push(customGiftNote.trim());
   const rewardTitle = parts.join(' + ');
 
@@ -137,6 +139,7 @@ export default async function handler(req, res) {
     google_reviewer_name: googleReviewerName.trim(),
     did_instagram: Boolean(didInstagram),
     instagram_handle: instagramHandle.trim(),
+    did_insta_story: Boolean(didInstaStory),
     did_tiktok: Boolean(didTiktok),
     tiktok_handle: tiktokHandle.trim(),
     custom_gift_note: customGiftNote.trim(),
