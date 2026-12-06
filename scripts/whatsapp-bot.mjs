@@ -196,15 +196,24 @@ async function safeSendMessage(client, chatId, content, options = {}) {
 }
 
 async function processWelcomeMessages(client) {
-  const today = toLocalDateStr();
+  const now = new Date();
+  const hh = now.getHours();
+  const isQuietHours = hh < 9 || hh >= 22;
+  const today = toLocalDateStr(now);
   const [checkedInRes, sentLogs] = await Promise.all([
-    sbGet(`reservations?status=eq.checked_in&check_out=gte.${today}&select=id,room_id,reservation_code,notes,raw_excel_text,rooms(room_number),reservation_guests(full_name,phone,nationality)`),
+    sbGet(`reservations?status=eq.checked_in&check_out=gte.${today}&select=id,room_id,reservation_code,created_at,updated_at,notes,raw_excel_text,rooms(room_number),reservation_guests(full_name,phone,nationality,arrival_at)`),
     sbGet(`automation_logs?job_name=eq.wa_welcome_sent&order=created_at.desc&limit=200&select=status`),
   ]);
   if (!Array.isArray(checkedInRes)) return;
   const alreadySent = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => l.status));
 
   for (const r of checkedInRes) {
+    // Sessiz saatlerde (22:00 - 08:59) yalnızca son 90 dk içinde yeni check-in yapmış misafire hoş geldin at; uyuyan misafiri uyandırma
+    if (isQuietHours) {
+      const arrIso = r.reservation_guests?.[0]?.arrival_at || r.updated_at || r.created_at;
+      const elapsedMin = (Date.now() - new Date(arrIso).getTime()) / 60000;
+      if (!Number.isFinite(elapsedMin) || elapsedMin > 90) continue;
+    }
     const targets = extractPhonesFromReservation(r);
     for (const found of targets) {
       const dedupeKey = `${r.id}:${found.digits}`;
@@ -219,7 +228,7 @@ async function processWelcomeMessages(client) {
           await logAutomation('wa_welcome_sent', dedupeKey, { code: r.reservation_code, phone: found.digits, skipped: 'not_on_whatsapp' });
           continue;
         }
-        await client.sendMessage(wid._serialized, msg);
+        await safeSendMessage(client, wid._serialized, msg, { linkPreview: true });
         await logAutomation('wa_welcome_sent', dedupeKey, { code: r.reservation_code, phone: found.digits, lang });
         console.log(`✅ Hoş Geldin mesajı gönderildi: ${found.digits} (${r.reservation_code})`);
         await new Promise((res) => setTimeout(res, 2500));
@@ -234,6 +243,8 @@ async function processScheduledUpsellMessages(client) {
   const now = new Date();
   const hh = now.getHours();
   const mm = now.getMinutes();
+  // Sessiz saatler (22:00 - 08:59): misafirleri gece geç saatte veya sabah erken rahatsız etme
+  if (hh < 9 || hh >= 22) return;
   const today = toLocalDateStr(now);
 
   // 09:30 Kahvaltı | 10:00 Geç Check-out | 18:00 Arka Bahçe | 21:30 Gece Son Çağrı
@@ -299,8 +310,13 @@ async function processScheduledUpsellMessages(client) {
 }
 
 async function processSatisfactionAndCheckoutRewards(client) {
-  const nowMs = Date.now();
-  const today = toLocalDateStr();
+  const now = new Date();
+  const hh = now.getHours();
+  // Sessiz saatler (22:00 - 08:59): uyuyan misafire 1 saat memnuniyet / hediye kuponu mesajı atma
+  if (hh < 9 || hh >= 22) return;
+
+  const nowMs = now.getTime();
+  const today = toLocalDateStr(now);
   const [checkedInRes, checkedOutRes, sent1h, sent2h] = await Promise.all([
     sbGet(`reservations?status=eq.checked_in&check_out=gte.${today}&select=id,room_id,reservation_code,created_at,updated_at,rooms(room_number),reservation_guests(full_name,phone,nationality,arrival_at)`),
     sbGet(`reservations?status=eq.checked_out&check_out=gte.${today}&select=id,room_id,reservation_code,updated_at,rooms(room_number),reservation_guests(full_name,phone,nationality)`),
@@ -310,8 +326,10 @@ async function processSatisfactionAndCheckoutRewards(client) {
 
   const set1h = new Set((Array.isArray(sent1h) ? sent1h : []).map((l) => l.status));
   const set2h = new Set((Array.isArray(sent2h) ? sent2h : []).map((l) => l.status));
+  const logoPath = path.join(ROOT, 'public', 'og-preview.jpg');
+  const rewardMedia = fs.existsSync(logoPath) ? MessageMedia.fromFilePath(logoPath) : null;
 
-  // Girişten 1 saat sonra (55 - 240 dk arası) Oda Memnuniyeti & Google 5 Yıldız
+  // Girişten 1 saat sonra (55 - 240 dk arası) Oda Memnuniyeti & Google 5 Yıldız (yalnızca 09:00-21:59)
   for (const r of (Array.isArray(checkedInRes) ? checkedInRes : [])) {
     const arrIso = r.reservation_guests?.[0]?.arrival_at || r.updated_at || r.created_at;
     const elapsedMin = (nowMs - new Date(arrIso).getTime()) / 60000;
@@ -325,13 +343,13 @@ async function processSatisfactionAndCheckoutRewards(client) {
       try {
         const wid = await client.getNumberId(found.digits);
         if (!wid) continue;
-        await client.sendMessage(wid._serialized, msg);
+        await safeSendMessage(client, wid._serialized, msg, { linkPreview: true });
         await logAutomation('wa_1h_review_sent', key, { code: r.reservation_code, phone: found.digits });
       } catch {}
     }
   }
 
-  // Çıkıştan 2 saat sonra (110 - 360 dk arası) Hediye Kartı Linki
+  // Çıkıştan 2 saat sonra (110 - 360 dk arası) Hediye Kartı Linki (önizleme görseli + linkPreview)
   for (const r of (Array.isArray(checkedOutRes) ? checkedOutRes : [])) {
     const elapsedMin = (nowMs - new Date(r.updated_at).getTime()) / 60000;
     if (elapsedMin < 110 || elapsedMin > 360) continue;
@@ -344,7 +362,11 @@ async function processSatisfactionAndCheckoutRewards(client) {
       try {
         const wid = await client.getNumberId(found.digits);
         if (!wid) continue;
-        await client.sendMessage(wid._serialized, msg);
+        if (rewardMedia) {
+          await safeSendMessage(client, wid._serialized, rewardMedia, { caption: msg, linkPreview: true });
+        } else {
+          await safeSendMessage(client, wid._serialized, msg, { linkPreview: true });
+        }
         await logAutomation('wa_checkout_reward_sent', key, { code: r.reservation_code, phone: found.digits });
       } catch {}
     }
@@ -387,8 +409,8 @@ async function processOutboxQueue(client) {
 
 async function processNightlyZReport(client, force = false) {
   const now = new Date();
-  // Her gece 00:00 - 00:20 arası (az önce biten günün raporu!)
-  if (!force && (now.getHours() !== 0 || now.getMinutes() > 20)) return;
+  // Her gece 00:00 - 00:45 arası (az önce biten günün raporu!)
+  if (!force && (now.getHours() !== 0 || now.getMinutes() > 45)) return;
   const reportDateObj = force ? now : new Date(now.getTime() - 86400000);
   const reportDate = toLocalDateStr(reportDateObj);
 
