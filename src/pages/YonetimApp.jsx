@@ -157,6 +157,8 @@ export default function YonetimApp() {
   const [quickRoomPay, setQuickRoomPay] = useState({ room_id: 2, type: 'Depozito / Peşinat', collector: 'hotel_cash', currency: 'TRY', amount: '', guest_note: '' });
   const [roomExtraQuick, setRoomExtraQuick] = useState({ item: '', amount: '', paidNow: false });
   const [stayExtDraft, setStayExtDraft] = useState(null); // { resId, mode: 'hours'|'nights', addVal, newCheckOut, newTime, amount, paidNow, collector }
+  const [offlineCacheMeta, setOfflineCacheMeta] = useState({ active: false, at: '', reason: '' });
+  const pinFailRef = useRef({ count: 0, lockUntil: 0 });
   const [histSearch, setHistSearch] = useState('');
   const [histPeriod, setHistPeriod] = useState('all');
   const [histPage, setHistPage] = useState(1);
@@ -709,25 +711,49 @@ export default function YonetimApp() {
       if (invRes?.data?.length) setInventory(invRes.data);
       if (dirRes?.data) setStaffList(dirRes.data);
       if (portalRes.error) {
-        setStatusMsg(`Portal veri yükleme hatası: ${portalRes.error.message}`);
+        try {
+          const cached = JSON.parse(localStorage.getItem('modasuite_pms_offline_cache_v1') || 'null');
+          if (cached?.rooms?.length) {
+            setRooms(sortRoomsList(cached.rooms));
+            if (Array.isArray(cached.reservations)) setReservations(normalizeResBalances(cached.reservations));
+            if (Array.isArray(cached.historyReservations)) setHistoryReservations(normalizeResBalances(cached.historyReservations));
+            if (Array.isArray(cached.guests)) setGuests(cached.guests);
+            if (Array.isArray(cached.ledger)) setLedger(cached.ledger);
+            setOfflineCacheMeta({ active: true, at: cached.savedAt || '', reason: portalRes.error.message });
+          }
+        } catch {}
+        setStatusMsg(`⚠️ Sunucu yoğun/kesinti (${portalRes.error.message}) — Çevrimdışı yedek önbellekten görüntülüyor.`);
       } else if (portalRes.data?.ok) {
         const portalData = portalRes.data;
         const nextRooms = Array.isArray(portalData.rooms) && portalData.rooms.length > 0 ? sortRoomsList(portalData.rooms) : rooms;
         if (Array.isArray(portalData.rooms) && portalData.rooms.length > 0) setRooms(nextRooms);
+        let nextResList = reservations;
+        let nextHistList = historyReservations;
         if (Array.isArray(portalData.reservations)) {
           const normPortalRes = normalizeResBalances(portalData.reservations);
-          setReservations(
-            viewScope === 'from_dec1'
-              ? normPortalRes.filter((x) => x.check_in >= '2026-12-01')
-              : normPortalRes.filter((x) => x.check_out >= monthStart && x.check_in < nextM)
-          );
-          setHistoryReservations(normPortalRes.filter((x) => x.status !== 'blocked'));
+          nextResList = viewScope === 'from_dec1'
+            ? normPortalRes.filter((x) => x.check_in >= '2026-12-01')
+            : normPortalRes.filter((x) => x.check_out >= monthStart && x.check_in < nextM);
+          nextHistList = normPortalRes.filter((x) => x.status !== 'blocked');
+          setReservations(nextResList);
+          setHistoryReservations(nextHistList);
         }
         if (Array.isArray(portalData.guests)) setGuests(portalData.guests);
         if (Array.isArray(portalData.orders)) setOrders(portalData.orders);
         if (Array.isArray(portalData.ledger)) setLedger(portalData.ledger);
         if (Array.isArray(portalData.hk_logs)) processHkLogs(portalData.hk_logs, nextRooms);
         if (Array.isArray(portalData.menu_items)) setMenuItems(portalData.menu_items);
+        setOfflineCacheMeta({ active: false, at: new Date().toISOString(), reason: '' });
+        try {
+          localStorage.setItem('modasuite_pms_offline_cache_v1', JSON.stringify({
+            rooms: nextRooms,
+            reservations: nextResList.slice(0, 250),
+            historyReservations: nextHistList.slice(0, 250),
+            guests: (portalData.guests || []).slice(0, 300),
+            ledger: (portalData.ledger || []).slice(0, 120),
+            savedAt: new Date().toISOString(),
+          }));
+        } catch {}
       }
       return;
     }
@@ -750,6 +776,31 @@ export default function YonetimApp() {
       supabase.from('housekeeping_logs').select('*').order('created_at', { ascending: false }).limit(25),
       supabase.from('reservations').select('*, rooms(room_number, name), reservation_guests(*)').neq('status', 'blocked').order('check_in', { ascending: false }).limit(600),
     ]);
+    if (r1.error || r2.error) {
+      try {
+        const cached = JSON.parse(localStorage.getItem('modasuite_pms_offline_cache_v1') || 'null');
+        if (cached?.rooms?.length) {
+          setRooms(sortRoomsList(cached.rooms));
+          if (Array.isArray(cached.reservations)) setReservations(normalizeResBalances(cached.reservations));
+          if (Array.isArray(cached.historyReservations)) setHistoryReservations(normalizeResBalances(cached.historyReservations));
+          if (Array.isArray(cached.guests)) setGuests(cached.guests);
+          if (Array.isArray(cached.ledger)) setLedger(cached.ledger);
+          setOfflineCacheMeta({ active: true, at: cached.savedAt || '', reason: (r1.error || r2.error)?.message || 'Bağlantı hatası' });
+        }
+      } catch {}
+    } else {
+      setOfflineCacheMeta({ active: false, at: new Date().toISOString(), reason: '' });
+      try {
+        localStorage.setItem('modasuite_pms_offline_cache_v1', JSON.stringify({
+          rooms: sortRoomsList(r1.data || []),
+          reservations: normalizeResBalances(r2.data || []).slice(0, 250),
+          historyReservations: normalizeResBalances(r16?.data || []).slice(0, 250),
+          guests: (r3.data || []).slice(0, 300),
+          ledger: (r6.data || []).slice(0, 120),
+          savedAt: new Date().toISOString(),
+        }));
+      } catch {}
+    }
     if (r1.data) setRooms(sortRoomsList(r1.data));
     if (r2.data) setReservations(normalizeResBalances(r2.data));
     if (r3.data) setGuests(r3.data);
@@ -897,7 +948,7 @@ export default function YonetimApp() {
     const slowSync = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       loadAll();
-    }, 120000);
+    }, 300000);
     const onVisible = () => {
       if (typeof document !== 'undefined' && !document.hidden) {
         scheduleLoadAll();
@@ -2027,12 +2078,29 @@ export default function YonetimApp() {
             onSubmit={async (e) => {
               e.preventDefault();
               setAuthError('');
+              const nowMs = Date.now();
+              if (pinFailRef.current.lockUntil > nowMs) {
+                const remS = Math.ceil((pinFailRef.current.lockUntil - nowMs) / 1000);
+                setAuthError(`Çok fazla hatalı PIN denemesi. Güvenlik için ${remS} sn bekleyin.`);
+                return;
+              }
               const { data, error } = await supabase.rpc('staff_pin_login', {
                 p_staff_code: staffLoginForm.code,
                 p_pin_code: staffLoginForm.pin,
                 p_expected_role: expectedStaffRole,
               });
-              if (error) { setAuthError(translateAuthError(error.message)); return; }
+              if (error) {
+                pinFailRef.current.count += 1;
+                if (pinFailRef.current.count >= 5) {
+                  pinFailRef.current.lockUntil = Date.now() + 30000;
+                  pinFailRef.current.count = 0;
+                  setAuthError('5 hatalı PIN denemesi — güvenlik nedeniyle 30 saniye kilitlendi.');
+                } else {
+                  setAuthError(translateAuthError(error.message));
+                }
+                return;
+              }
+              pinFailRef.current = { count: 0, lockUntil: 0 };
               if (session) {
                 await supabase.auth.signOut().catch(() => {});
                 setSession(null);
@@ -2587,6 +2655,16 @@ export default function YonetimApp() {
       </header>
 
       <main className="relative z-10 w-full max-w-full px-2.5 sm:px-6 pt-4 sm:pt-6 space-y-5 overflow-x-hidden">
+        {offlineCacheMeta.active && (
+          <div className="rounded-2xl bg-amber-500/20 border border-amber-400/50 p-3 text-xs text-amber-100 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+            <span>
+              📡 <strong>Çevrimdışı / Yedek Önbellek Modu:</strong> Veritabanı yoğun veya yanıt vermiyor ({offlineCacheMeta.reason}). Son yedekten görüntülüyorsunuz ({offlineCacheMeta.at ? new Date(offlineCacheMeta.at).toLocaleTimeString('tr-TR') : '—'}).
+            </span>
+            <button type="button" onClick={loadAll} className="px-3 py-1 rounded-xl bg-amber-400 text-slate-950 font-bold text-[11px]">
+              🔄 Tekrar Dene
+            </button>
+          </div>
+        )}
         {notifPerm === 'default' && typeof Notification !== 'undefined' && (
           <div className="rounded-2xl bg-gradient-to-r from-indigo-600/30 via-purple-600/25 to-emerald-600/25 border border-indigo-400/45 p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5 shadow-lg">
             <div className="flex items-center gap-2.5 min-w-0">
