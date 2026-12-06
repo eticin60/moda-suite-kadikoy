@@ -156,6 +156,7 @@ export default function YonetimApp() {
   const [kasaRoomPeriod, setKasaRoomPeriod] = useState('today'); // 'today' | 'month' | 'all'
   const [quickRoomPay, setQuickRoomPay] = useState({ room_id: 2, type: 'Depozito / Peşinat', collector: 'hotel_cash', currency: 'TRY', amount: '', guest_note: '' });
   const [roomExtraQuick, setRoomExtraQuick] = useState({ item: '', amount: '', paidNow: false });
+  const [stayExtDraft, setStayExtDraft] = useState(null); // { resId, mode: 'hours'|'nights', addVal, newCheckOut, newTime, amount, paidNow, collector }
   const [histSearch, setHistSearch] = useState('');
   const [histPeriod, setHistPeriod] = useState('all');
   const [histPage, setHistPage] = useState(1);
@@ -8901,17 +8902,25 @@ export default function YonetimApp() {
                       </button>
                     </div>
 
-                    {/* ⏱️ HIZLI SÜRE & KONAKLAMA UZATMA (+SAAT / +GECE) */}
+                    {/* ⏱️ HIZLI SÜRE & KONAKLAMA UZATMA (+SAAT / +GECE — FİYAT SEÇİMLİ) */}
                     {activeRes.status !== 'cancelled' && activeRes.status !== 'checked_out' && (() => {
-                      const extendStayHours = async (addHours) => {
+                      const openHourExt = (addHours) => {
                         const curT = (activeRes.check_out_time || '11:00').split(':').map(Number);
                         const baseMin = (curT[0] || 11) * 60 + (curT[1] || 0) + addHours * 60;
                         const clampedMin = Math.min(23 * 60 + 45, baseMin);
                         const nextTime = `${String(Math.floor(clampedMin / 60)).padStart(2, '0')}:${String(clampedMin % 60).padStart(2, '0')}`;
-                        await quickFixReservation(activeRes, { check_out_time: nextTime }, `Oda ${rm?.room_number} çıkış saati +${addHours} saat (${nextTime}) uzatıldı`);
-                        await recordStaffAction('REZERVASYON_UZAT', activeRes.reservation_code, `Oda ${rm?.room_number} çıkış saati → ${nextTime}`);
+                        setStayExtDraft({
+                          resId: activeRes.id,
+                          mode: 'hours',
+                          label: `+${addHours} Saat`,
+                          newCheckOut: activeRes.check_out,
+                          newTime: nextTime,
+                          amount: 0,
+                          paidNow: false,
+                          collector: activeRes.payment_collector || 'hotel_cash',
+                        });
                       };
-                      const extendStayNights = async (addNights) => {
+                      const openNightExt = (addNights) => {
                         const oldCo = activeRes.check_out || todayStr;
                         const nextCo = toLocalDateStr(new Date(new Date(`${oldCo}T12:00:00`).getTime() + addNights * 86400000));
                         const conflict = getDateConflict(activeRes.room_id, oldCo, nextCo, activeRes.id);
@@ -8919,24 +8928,63 @@ export default function YonetimApp() {
                           setStatusMsg(`⚠️ Uzatılamadı (${oldCo} → ${nextCo} dolu): ${conflict.reason}`);
                           return;
                         }
-                        const extraAmt = calcRoomStayPrice(activeRes.room_id, oldCo, nextCo);
-                        const nextTotal = Number(activeRes.guest_paid_total || 0) + extraAmt;
-                        const pRes = await portalExec('update_res_details', {
-                          reservation_id: activeRes.id,
-                          check_out: nextCo,
-                          guest_paid_total: nextTotal,
+                        const suggestedAmt = calcRoomStayPrice(activeRes.room_id, oldCo, nextCo);
+                        setStayExtDraft({
+                          resId: activeRes.id,
+                          mode: 'nights',
+                          label: `+${addNights} Gece`,
+                          newCheckOut: nextCo,
+                          newTime: activeRes.check_out_time || '11:00',
+                          amount: suggestedAmt,
+                          paidNow: false,
+                          collector: activeRes.payment_collector || 'hotel_cash',
                         });
+                      };
+                      const confirmStayExt = async () => {
+                        if (!stayExtDraft || stayExtDraft.resId !== activeRes.id) return;
+                        const addAmt = Math.max(0, Number(stayExtDraft.amount || 0));
+                        const nextTotal = Number(activeRes.guest_paid_total || 0) + addAmt;
+                        const nextPaid = stayExtDraft.paidNow && addAmt > 0
+                          ? Number(activeRes.paid_amount || 0) + addAmt
+                          : Number(activeRes.paid_amount || 0);
+                        const patchBody = {
+                          check_out: stayExtDraft.newCheckOut,
+                          check_out_time: stayExtDraft.newTime,
+                          guest_paid_total: nextTotal,
+                          ...(stayExtDraft.paidNow && addAmt > 0 ? { paid_amount: nextPaid } : {}),
+                        };
+                        const pRes = await portalExec('update_res_details', { reservation_id: activeRes.id, ...patchBody });
                         if (pRes?.error) { setStatusMsg(`Uzatma hatası: ${pRes.error.message}`); return; }
                         if (!pRes) {
-                          const { error } = await supabase.from('reservations').update({ check_out: nextCo, guest_paid_total: nextTotal }).eq('id', activeRes.id);
+                          const { error } = await supabase.from('reservations').update(patchBody).eq('id', activeRes.id);
                           if (error) { setStatusMsg(`Uzatma hatası: ${error.message}`); return; }
                         }
-                        await recordStaffAction('REZERVASYON_UZAT', activeRes.reservation_code, `Oda ${rm?.room_number} +${addNights} Gece (Yeni çıkış: ${nextCo} • +₺${extraAmt})`);
-                        setStatusMsg(`✅ Oda ${rm?.room_number} +${addNights} gece uzatıldı! Yeni çıkış: ${nextCo} (+₺${extraAmt.toLocaleString('tr-TR')})`);
+                        if (stayExtDraft.paidNow && addAmt > 0) {
+                          const mLabel = stayExtDraft.collector === 'hotel_pos' ? 'POS' : stayExtDraft.collector === 'hotel_iban' ? 'Havale/IBAN' : 'Nakit';
+                          const curCode = activeRes.currency || 'TRY';
+                          const ledPayload = {
+                            entry_date: todayStr,
+                            entry_type: 'gelir',
+                            category: 'konaklama',
+                            payment_method: `${mLabel} [${curCode}]`,
+                            amount: addAmt,
+                            description: `Oda ${rm?.room_number} Süre Uzatma (${stayExtDraft.label} • ${activeRes.reservation_code})`,
+                          };
+                          const lRes = await portalExec('ledger_add', ledPayload);
+                          if (!lRes) await supabase.from('finance_ledger').insert(ledPayload);
+                        }
+                        await recordStaffAction(
+                          'REZERVASYON_UZAT',
+                          activeRes.reservation_code,
+                          `Oda ${rm?.room_number} ${stayExtDraft.label} → ${stayExtDraft.newCheckOut} ${stayExtDraft.newTime} (+${sym}${addAmt})`
+                        );
+                        setStatusMsg(`✅ Oda ${rm?.room_number} ${stayExtDraft.label} uzatıldı! Yeni çıkış: ${stayExtDraft.newCheckOut} ${stayExtDraft.newTime} (+${sym}${addAmt.toLocaleString('tr-TR')})`);
+                        setStayExtDraft(null);
                         loadAll();
                       };
+                      const activeDraft = stayExtDraft?.resId === activeRes.id ? stayExtDraft : null;
                       return (
-                        <div className="rounded-2xl bg-indigo-500/10 border border-indigo-400/30 p-3 space-y-2">
+                        <div className="rounded-2xl bg-indigo-500/10 border border-indigo-400/30 p-3 space-y-2.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-bold text-indigo-200 text-xs">⏱️ Hızlı Süre / Gece Uzatma</span>
                             <span className="text-[10px] text-gray-300">Mevcut Çıkış: <strong className="text-white">{activeRes.check_out} {activeRes.check_out_time || '11:00'}</strong></span>
@@ -8946,7 +8994,7 @@ export default function YonetimApp() {
                               <button
                                 key={`ext-h-${h}`}
                                 type="button"
-                                onClick={() => extendStayHours(h)}
+                                onClick={() => openHourExt(h)}
                                 className="px-2.5 py-1 rounded-xl bg-white/10 hover:bg-indigo-400 hover:text-slate-950 border border-white/15 text-[11px] font-bold text-indigo-100 transition active:scale-95"
                               >
                                 +{h} Saat
@@ -8960,13 +9008,60 @@ export default function YonetimApp() {
                               <button
                                 key={`ext-n-${d.n}`}
                                 type="button"
-                                onClick={() => extendStayNights(d.n)}
+                                onClick={() => openNightExt(d.n)}
                                 className="px-2.5 py-1 rounded-xl bg-indigo-500/25 hover:bg-indigo-400 hover:text-slate-950 border border-indigo-400/40 text-[11px] font-bold text-white transition active:scale-95"
                               >
                                 📅 {d.label}
                               </button>
                             ))}
                           </div>
+                          {activeDraft && (
+                            <div className="rounded-xl bg-black/40 border border-indigo-400/45 p-2.5 space-y-2 text-[11px]">
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-indigo-200 font-bold">
+                                <span>{activeDraft.label} Uzatma → Yeni Çıkış: {activeDraft.newCheckOut} {activeDraft.newTime}</span>
+                                <button type="button" onClick={() => setStayExtDraft(null)} className="text-gray-400 hover:text-white">✕ Vazgeç</button>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <label className="flex items-center gap-1.5">
+                                  <span className="text-gray-300">Uzatma Ücreti ({sym}):</span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    value={activeDraft.amount}
+                                    onChange={(e) => setStayExtDraft((prev) => ({ ...prev, amount: e.target.value }))}
+                                    className="w-24 rounded-lg bg-[#0e1933] border border-amber-400/45 px-2 py-1 text-amber-300 font-bold"
+                                  />
+                                </label>
+                                <label className="flex items-center gap-1 text-emerald-200 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={activeDraft.paidNow}
+                                    onChange={(e) => setStayExtDraft((prev) => ({ ...prev, paidNow: e.target.checked }))}
+                                    className="accent-emerald-400"
+                                  />
+                                  <span>Peşin Ödendi (Kasaya İşle)</span>
+                                </label>
+                                {activeDraft.paidNow && (
+                                  <select
+                                    value={activeDraft.collector}
+                                    onChange={(e) => setStayExtDraft((prev) => ({ ...prev, collector: e.target.value }))}
+                                    className="rounded-lg bg-[#0e1933] border border-white/15 px-2 py-1 text-white"
+                                  >
+                                    <option value="hotel_cash">Nakit</option>
+                                    <option value="hotel_pos">POS / Kart</option>
+                                    <option value="hotel_iban">Havale / IBAN</option>
+                                  </select>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={confirmStayExt}
+                                  className="ml-auto px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold shadow"
+                                >
+                                  ✅ Uzatmayı Onayla
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       );
                     })()}
