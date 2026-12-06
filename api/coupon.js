@@ -222,5 +222,23 @@ export default async function handler(req, res) {
     body: JSON.stringify({ job_name: 'guest_coupon', status: 'active', details }),
   });
 
+  // Misafirin e-posta adresi varsa siteyle birebir uyumlu VIP QR Hediye Kartı mailini otomatik gönder
+  if (details.email && process.env.RESEND_API_KEY) {
+    const rewardUrl = `https://www.modasuitehotel.com/musteri.html?odul=${encodeURIComponent(code)}`;
+    const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&color=0c1427&bgcolor=ffffff&data=${encodeURIComponent(rewardUrl)}`;
+    const emailHtml = `<!doctype html><html lang="tr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head><body style="margin:0;padding:0;background-color:#0c1427;font-family:'Segoe UI',Inter,Arial,sans-serif;color:#f5f5f4;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#0c1427;background-image:linear-gradient(180deg,rgba(12,20,39,0.82) 0%,rgba(12,20,39,0.94) 100%),url('https://www.modasuitehotel.com/assets/69258.jpg');background-size:cover;background-position:center;padding:32px 12px;"><tr><td align="center"><table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background-color:rgba(16,25,45,0.80);border:1px solid rgba(255,255,255,0.22);border-radius:26px;overflow:hidden;"><tr><td style="padding:26px 28px 16px;text-align:center;border-bottom:1px solid rgba(255,255,255,0.12);"><span style="font-size:11px;letter-spacing:2.5px;color:#fcd34d;font-weight:700;text-transform:uppercase;">✨ KADIKÖY MODA SUITE &amp; ARKA BAHÇE</span><div style="margin-top:16px;"><img src="https://www.modasuitehotel.com/og-preview.jpg" alt="Kadıköy Moda Suite" width="90" height="90" style="border-radius:20px;border:2px solid rgba(251,191,36,0.75);object-fit:cover;" /></div><h1 style="margin:14px 0 6px;font-size:26px;color:#ffffff;font-family:Georgia,serif;">Sayın ${details.guest_name}, VIP Kartınız Hazır</h1><p style="margin:0;font-size:13px;color:#d6d3d1;">Bir sonraki direkt konaklamanızda ve Arka Bahçe’de geçerli kişisel QR Hediye Kartınız tanımlanmıştır.</p></td></tr><tr><td style="padding:22px 28px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.22);border-radius:22px;"><tr><td style="padding:22px;text-align:center;"><div style="display:inline-block;background:#ffffff;padding:10px;border-radius:16px;"><img src="${qrImgUrl}" alt="${code}" width="170" height="170" style="display:block;" /></div><div style="margin-top:14px;font-size:11px;color:#a8a29e;letter-spacing:2px;">KUPON KODUNUZ</div><div style="margin-top:4px;font-size:24px;font-weight:800;color:#fcd34d;font-family:monospace;">${code}</div><div style="margin-top:12px;padding:10px 14px;background-color:rgba(16,185,129,0.14);border:1px solid rgba(52,211,153,0.40);border-radius:12px;color:#6ee7b7;font-size:13px;font-weight:700;">✓ ${rewardTitle}</div></td></tr></table></td></tr><tr><td style="padding:0 28px 24px;text-align:center;"><a href="https://www.modasuitehotel.com/" style="display:inline-block;background-color:#fbbf24;color:#0c0a09;font-weight:800;font-size:13px;text-decoration:none;padding:13px 22px;border-radius:14px;margin:4px;">🏨 %5 İndirimli Rezervasyon Yap →</a><a href="${rewardUrl}" style="display:inline-block;background-color:rgba(255,255,255,0.10);border:1px solid rgba(255,255,255,0.24);color:#ffffff;font-weight:700;font-size:13px;text-decoration:none;padding:12px 18px;border-radius:14px;margin:4px;">🎁 Dijital Kartı Aç</a></td></tr><tr><td style="background-color:rgba(8,14,28,0.88);padding:20px 24px;border-top:1px solid rgba(255,255,255,0.14);text-align:center;font-size:12px;color:#a8a29e;line-height:1.7;"><div style="color:#fcd34d;font-family:Georgia,serif;font-weight:700;font-size:14px;">Kadıköy Moda Suite Hotel &amp; Arka Bahçe</div><div>📍 Caferağa Mah., Rıza Paşa Sok. No:33, Kadıköy / İstanbul</div><div>🌐 www.modasuitehotel.com • ✉️ iletisim@modasuitehotel.com</div></td></tr></table></td></tr></table></body></html>`;
+    await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from: 'Moda Suite Hotel <rezervasyon@modasuitehotel.com>',
+        reply_to: 'iletisim@modasuitehotel.com',
+        to: [details.email],
+        subject: `✨ Kadıköy Moda Suite | VIP Hediye Kartınız (${code})`,
+        html: emailHtml,
+      }),
+    }).catch(() => {});
+  }
+
   return res.status(200).json({ ok: true, coupon: details });
 }
