@@ -154,6 +154,7 @@ export default function YonetimApp() {
   const [roomMgmtBusy, setRoomMgmtBusy] = useState(false);
   const [kasaRoomFilter, setKasaRoomFilter] = useState('all'); // 'all' | 'short' | 'long' | 'unpaid' | 'walkin'
   const [kasaRoomPeriod, setKasaRoomPeriod] = useState('today'); // 'today' | 'month' | 'all'
+  const [kasaReportPeriod, setKasaReportPeriod] = useState('month'); // 'today' | '7d' | '30d' | 'month' | 'all'
   const [quickRoomPay, setQuickRoomPay] = useState({ room_id: 2, type: 'Depozito / Peşinat', collector: 'hotel_cash', currency: 'TRY', amount: '', guest_note: '' });
   const [roomExtraQuick, setRoomExtraQuick] = useState({ item: '', amount: '', paidNow: false });
   const [stayExtDraft, setStayExtDraft] = useState(null); // { resId, mode: 'hours'|'nights', addVal, newCheckOut, newTime, amount, paidNow, collector }
@@ -3154,12 +3155,12 @@ export default function YonetimApp() {
               );
               if (dueCheckouts.length === 0) return null;
               return (
-                <div className="rounded-2xl bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-rose-500/15 border border-amber-400/40 p-3.5 space-y-2 text-xs">
+                <div className="rounded-2xl bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-rose-500/15 border border-amber-400/40 p-3.5 space-y-2 text-xs max-w-full overflow-hidden">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-bold text-amber-300 flex items-center gap-1.5">
+                    <span className="font-bold text-amber-300 flex items-center gap-1.5 min-w-0">
                       🔔 Çıkış Saati (11:00) &amp; Müşteri Kontrol Hatırlatması ({dueCheckouts.length} Oda)
                     </span>
-                    <span className="text-[11px] text-gray-300">
+                    <span className="text-[11px] text-gray-300 min-w-0">
                       {isCheckoutPastCutoff ? '⏰ Saat 11:00 geçti — çıkış yapmayanları uzatın veya Check-out verin' : '⏳ Çıkış saati 11:00 — çıkışa kadar oda dolu görünür'}
                     </span>
                   </div>
@@ -3168,11 +3169,11 @@ export default function YonetimApp() {
                       const gName = r.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
                       const isOverdue = r.check_out < todayStr || isCheckoutPastCutoff;
                       return (
-                        <div key={r.id} className={`rounded-xl bg-white/[0.07] border p-2.5 flex flex-col justify-between gap-2 ${isOverdue ? 'border-rose-400/45' : 'border-amber-400/30'}`}>
-                          <div>
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="font-bold text-white">Oda {r.rooms?.room_number || r.room_id}</span>
-                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${isOverdue ? 'bg-rose-500/25 text-rose-200' : 'bg-amber-400/20 text-amber-200'}`}>
+                        <div key={r.id} className={`rounded-xl bg-white/[0.07] border p-2.5 flex flex-col justify-between gap-2 min-w-0 overflow-hidden ${isOverdue ? 'border-rose-400/45' : 'border-amber-400/30'}`}>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center justify-between gap-1">
+                              <span className="font-bold text-white shrink-0">Oda {r.rooms?.room_number || r.room_id}</span>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold max-w-full truncate ${isOverdue ? 'bg-rose-500/25 text-rose-200' : 'bg-amber-400/20 text-amber-200'}`}>
                                 {r.check_out < todayStr ? '🚨 Süre Doldu' : isCheckoutPastCutoff ? '⏰ 11:00 Geçti — Çıktı mı?' : '🚪 Bugün 11:00 Çıkış'}
                               </span>
                             </div>
@@ -3325,8 +3326,8 @@ export default function YonetimApp() {
               return (
                 <div className="grid md:grid-cols-2 gap-3.5 text-xs">
                   {/* SOL: BUGÜN ÇIKACAKLAR */}
-                  <div className="rounded-3xl bg-[#281e33]/90 border border-rose-400/35 p-4 space-y-2.5">
-                    <div className="font-bold text-rose-300 text-sm flex items-center justify-between gap-2">
+                  <div className="rounded-3xl bg-[#281e33]/90 border border-rose-400/35 p-3.5 sm:p-4 space-y-2.5 min-w-0 overflow-hidden">
+                    <div className="font-bold text-rose-300 text-sm flex flex-wrap items-center justify-between gap-1.5">
                       <span>🚪 Bugün Çıkacaklar ({dueCheckouts.length})</span>
                       <span className="text-[11px] font-normal text-gray-400">Saat: {nowHHMM} • Çıkış: 11:00</span>
                     </div>
@@ -3338,14 +3339,14 @@ export default function YonetimApp() {
                           const outT = r.check_out_time || '11:00';
                           const isOverdue = r.check_out < todayStr || nowHHMM >= outT;
                           return (
-                            <div key={`co-${r.id}`} className={`rounded-2xl p-3 border flex items-center justify-between gap-2 ${isOverdue ? 'bg-rose-950/45 border-rose-400/50' : 'bg-white/[0.06] border-amber-400/25'}`}>
-                              <div className="space-y-0.5 min-w-0">
-                                <div className={`font-bold ${isOverdue ? 'text-rose-300' : 'text-amber-200'}`}>
+                            <div key={`co-${r.id}`} className={`rounded-2xl p-3 border flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 min-w-0 ${isOverdue ? 'bg-rose-950/45 border-rose-400/50' : 'bg-white/[0.06] border-amber-400/25'}`}>
+                              <div className="space-y-0.5 min-w-0 flex-1">
+                                <div className={`font-bold break-words ${isOverdue ? 'text-rose-300' : 'text-amber-200'}`}>
                                   {isOverdue ? '🚨 Çıkış Saati Geldi/Geçti!' : `🚪 ${outT} Çıkış`} — Oda {r.rooms?.room_number || r.room_id}
                                 </div>
                                 <div className="text-white truncate">{fmtG(r)} • 👥 {Math.max(Number(r.guest_count || 0), (r.reservation_guests?.length || guests.filter((g) => g.reservation_id === r.id).length || 0), 1)} kişi • {getChannelLabel(r.channel)}</div>
                               </div>
-                              <button type="button" onClick={() => updateReservationStatus(r, 'checked_out')} className="px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold shrink-0">
+                              <button type="button" onClick={() => updateReservationStatus(r, 'checked_out')} className="px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold shrink-0 w-full sm:w-auto text-center">
                                 🚪 Çıkış Ver
                               </button>
                             </div>
@@ -3356,8 +3357,8 @@ export default function YonetimApp() {
                   </div>
 
                   {/* SAĞ: BUGÜN GİRİŞ YAPACAKLAR */}
-                  <div className="rounded-3xl bg-[#162d4f]/90 border border-sky-400/35 p-4 space-y-2.5">
-                    <div className="font-bold text-sky-300 text-sm flex items-center justify-between gap-2">
+                  <div className="rounded-3xl bg-[#162d4f]/90 border border-sky-400/35 p-3.5 sm:p-4 space-y-2.5 min-w-0 overflow-hidden">
+                    <div className="font-bold text-sky-300 text-sm flex flex-wrap items-center justify-between gap-1.5">
                       <span>🛎️ Bugün Giriş Yapacaklar ({todayCheckins.length})</span>
                       <span className="text-[11px] font-normal text-gray-400">Onaylayana kadar oda boş görünür</span>
                     </div>
@@ -3370,8 +3371,8 @@ export default function YonetimApp() {
                           const isArrivingNow = nowHHMM >= inT;
                           const rmHk = rooms.find((x) => x.id === r.room_id)?.housekeeping_status;
                           return (
-                            <div key={`ci-${r.id}`} className={`rounded-2xl p-3 border flex items-center justify-between gap-2 ${rmHk && rmHk !== 'clean' ? 'bg-purple-950/40 border-purple-400/50' : isArrivingNow ? 'bg-emerald-950/40 border-emerald-400/45' : 'bg-white/[0.06] border-sky-400/25'}`}>
-                              <div className="space-y-0.5 min-w-0">
+                            <div key={`ci-${r.id}`} className={`rounded-2xl p-3 border flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 min-w-0 ${rmHk && rmHk !== 'clean' ? 'bg-purple-950/40 border-purple-400/50' : isArrivingNow ? 'bg-emerald-950/40 border-emerald-400/45' : 'bg-white/[0.06] border-sky-400/25'}`}>
+                              <div className="space-y-0.5 min-w-0 flex-1">
                                 <div className={`font-bold flex flex-wrap items-center gap-1.5 ${isArrivingNow ? 'text-emerald-300' : 'text-sky-200'}`}>
                                   <span>{isArrivingNow ? `🔔 Giriş Saati Geldi (${inT})!` : `⏳ ${inT} Giriş Bekliyor`} — Oda {r.rooms?.room_number || r.room_id}</span>
                                   {rmHk && rmHk !== 'clean' && (
@@ -3382,7 +3383,7 @@ export default function YonetimApp() {
                                 </div>
                                 <div className="text-white truncate">{fmtG(r)} • 👥 {Math.max(Number(r.guest_count || 0), (r.reservation_guests?.length || guests.filter((g) => g.reservation_id === r.id).length || 0), 1)} kişi • {getChannelLabel(r.channel)}</div>
                               </div>
-                              <button type="button" onClick={() => updateReservationStatus(r, 'checked_in')} className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold shrink-0">
+                              <button type="button" onClick={() => updateReservationStatus(r, 'checked_in')} className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold shrink-0 w-full sm:w-auto text-center">
                                 ✅ Giriş Ver
                               </button>
                             </div>
@@ -6811,6 +6812,195 @@ export default function YonetimApp() {
                           </div>
                         );
                       })()}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* 📊 PROFESYONEL KASA RAPORLAMA: ÖDEME YÖNTEMİ (NAKİT/KART/IBAN/OTA) & KATEGORİ BAZLI DETAY */}
+              {(() => {
+                const d7 = toLocalDateStr(new Date(nowObj.getTime() - 7 * 86400000));
+                const d30 = toLocalDateStr(new Date(nowObj.getTime() - 30 * 86400000));
+                const monthPrefix = todayStr.slice(0, 7);
+                const repRows = ledger.filter((l) => {
+                  const dt = String(l.entry_date || '');
+                  if (kasaReportPeriod === 'today') return dt === todayStr;
+                  if (kasaReportPeriod === '7d') return dt >= d7;
+                  if (kasaReportPeriod === '30d') return dt >= d30;
+                  if (kasaReportPeriod === 'month') return dt.startsWith(monthPrefix);
+                  return true;
+                });
+                const toTry = (l) => {
+                  const cur = parseLedgerCurrency(l);
+                  const amt = Number(l.amount || 0);
+                  return cur === 'EUR' ? amt * fxRates.EUR : cur === 'USD' ? amt * fxRates.USD : amt;
+                };
+                const classifyMethod = (m) => {
+                  const s = String(m || '').toLowerCase();
+                  if (/pos|kart|kredi/.test(s)) return 'pos';
+                  if (/iban|havale|eft|banka/.test(s)) return 'iban';
+                  if (/airbnb|expedia|booking|ota|platform/.test(s)) return 'platform';
+                  if (/nakit|cash/.test(s)) return 'nakit';
+                  return 'diger';
+                };
+                const methodDefs = [
+                  { key: 'nakit', label: '💵 Nakit Kasa', accent: 'text-emerald-300', bar: 'bg-emerald-400' },
+                  { key: 'pos', label: '💳 POS / Kredi Kartı', accent: 'text-sky-300', bar: 'bg-sky-400' },
+                  { key: 'iban', label: '🏦 IBAN / Havale', accent: 'text-indigo-300', bar: 'bg-indigo-400' },
+                  { key: 'platform', label: '🌐 Platform / OTA', accent: 'text-amber-300', bar: 'bg-amber-400' },
+                  { key: 'diger', label: '🧾 Diğer Yöntem', accent: 'text-gray-300', bar: 'bg-gray-400' },
+                ];
+                const methodStats = methodDefs.map((md) => {
+                  const rows = repRows.filter((l) => classifyMethod(l.payment_method) === md.key);
+                  const inc = rows.filter((l) => l.entry_type === 'gelir').reduce((s, l) => s + toTry(l), 0);
+                  const exp = rows.filter((l) => l.entry_type !== 'gelir').reduce((s, l) => s + toTry(l), 0);
+                  return { ...md, count: rows.length, inc, exp, net: inc - exp };
+                });
+                const totalRepInc = repRows.filter((l) => l.entry_type === 'gelir').reduce((s, l) => s + toTry(l), 0);
+                const totalRepExp = repRows.filter((l) => l.entry_type !== 'gelir').reduce((s, l) => s + toTry(l), 0);
+                const totalRepNet = totalRepInc - totalRepExp;
+
+                const catLabelMap = {
+                  konaklama: '🏨 Konaklama Geliri',
+                  bahce: '🌿 Arka Bahçe / Kafe',
+                  oda_ekstra: '➕ Oda Ekstra / Minibar',
+                  personel: '👥 Personel / Maaş',
+                  maas: '👥 Personel / Maaş',
+                  tedarik: '🛒 Tedarik / Mutfak',
+                  mutfak: '🛒 Tedarik / Mutfak',
+                  fatura: '⚡ Fatura & Aidat',
+                  bakim: '🔧 Bakım & Onarım',
+                  temizlik: '🧹 Temizlik & Sarf',
+                  genel: '🧾 Genel / Diğer',
+                };
+                const resolveCat = (l) => {
+                  const c = String(l.category || '').toLowerCase();
+                  if (catLabelMap[c]) return catLabelMap[c];
+                  const d = String(l.description || '').toLowerCase();
+                  if (/arka bahçe|bahçe|bahce|kafe|masa/.test(d)) return '🌿 Arka Bahçe / Kafe';
+                  if (/ekstra|minibar|kahvaltı|geç çıkış|coworking/.test(d)) return '➕ Oda Ekstra / Minibar';
+                  if (/maaş|maas|personel|avans/.test(d)) return '👥 Personel / Maaş';
+                  if (/fatura|elektrik|su|doğalgaz|internet|aidat/.test(d)) return '⚡ Fatura & Aidat';
+                  if (/tamir|bakım|onarım/.test(d)) return '🔧 Bakım & Onarım';
+                  return l.entry_type === 'gelir' ? '🏨 Konaklama Geliri' : '🧾 Genel / Diğer';
+                };
+                const catMap = {};
+                repRows.forEach((l) => {
+                  const lbl = resolveCat(l);
+                  if (!catMap[lbl]) catMap[lbl] = { label: lbl, inc: 0, exp: 0, count: 0 };
+                  catMap[lbl].count += 1;
+                  if (l.entry_type === 'gelir') catMap[lbl].inc += toTry(l);
+                  else catMap[lbl].exp += toTry(l);
+                });
+                const catList = Object.values(catMap).sort((a, b) => (b.inc + b.exp) - (a.inc + a.exp));
+                const periodTitleMap = { today: `Bugün (${todayStr})`, '7d': 'Son 7 Gün', '30d': 'Son 30 Gün', month: `Bu Ay (${monthPrefix})`, all: 'Tüm Zamanlar' };
+
+                return (
+                  <div className="rounded-3xl bg-[#101c35]/95 border border-emerald-400/30 p-4 sm:p-5 space-y-4 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                      <div>
+                        <h3 className="font-serif text-base sm:text-lg font-bold text-white">📊 Ödeme Yöntemi &amp; Kategori Bazlı Finansal Rapor</h3>
+                        <p className="text-[11px] text-gray-300">
+                          Seçili Dönem: <strong className="text-amber-300">{periodTitleMap[kasaReportPeriod]}</strong> • {repRows.length} İşlem •{' '}
+                          Gelir: <strong className="text-emerald-300">+₺{Math.round(totalRepInc).toLocaleString('tr-TR')}</strong> •{' '}
+                          Gider: <strong className="text-rose-300">-₺{Math.round(totalRepExp).toLocaleString('tr-TR')}</strong> •{' '}
+                          Net: <strong className={totalRepNet >= 0 ? 'text-emerald-300' : 'text-rose-300'}>₺{Math.round(totalRepNet).toLocaleString('tr-TR')}</strong>
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {[
+                          { id: 'today', label: 'Bugün' },
+                          { id: '7d', label: '7 Gün' },
+                          { id: '30d', label: '30 Gün' },
+                          { id: 'month', label: 'Bu Ay' },
+                          { id: 'all', label: 'Tümü' },
+                        ].map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => setKasaReportPeriod(p.id)}
+                            className={`px-2.5 py-1 rounded-lg font-bold border transition ${kasaReportPeriod === p.id ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-white/5 text-gray-300 border-white/10 hover:bg-white/10'}`}
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const mRowsHtml = methodStats
+                              .filter((m) => m.count > 0)
+                              .map((m) => `<tr><td>${m.label}</td><td>${m.count}</td><td style="color:#059669">+₺${Math.round(m.inc).toLocaleString('tr-TR')}</td><td style="color:#dc2626">-₺${Math.round(m.exp).toLocaleString('tr-TR')}</td><td><strong>₺${Math.round(m.net).toLocaleString('tr-TR')}</strong></td></tr>`)
+                              .join('');
+                            const cRowsHtml = catList
+                              .map((c) => `<tr><td>${c.label}</td><td>${c.count}</td><td style="color:#059669">+₺${Math.round(c.inc).toLocaleString('tr-TR')}</td><td style="color:#dc2626">-₺${Math.round(c.exp).toLocaleString('tr-TR')}</td><td><strong>₺${Math.round(c.inc - c.exp).toLocaleString('tr-TR')}</strong></td></tr>`)
+                              .join('');
+                            const detHtml = repRows
+                              .map((l) => `<tr><td>${l.entry_date}</td><td>${l.entry_type.toUpperCase()}</td><td>${resolveCat(l)}</td><td>${l.payment_method || ''}</td><td>${l.description || ''}</td><td><strong>${l.entry_type === 'gelir' ? '+' : '-'}${currencySymbol(parseLedgerCurrency(l))}${Number(l.amount || 0).toLocaleString('tr-TR')}</strong></td></tr>`)
+                              .join('');
+                            printHtmlReport(
+                              `Detaylı Kasa Raporu — ${periodTitleMap[kasaReportPeriod]}`,
+                              `${repRows.length} Hareket • Net: ₺${Math.round(totalRepNet).toLocaleString('tr-TR')}`,
+                              `<div class="grid">
+                                <div class="stat"><span>Toplam Gelir (TL Eşdeğeri)</span><strong style="color:#059669">+₺${Math.round(totalRepInc).toLocaleString('tr-TR')}</strong></div>
+                                <div class="stat"><span>Toplam Gider (TL Eşdeğeri)</span><strong style="color:#dc2626">-₺${Math.round(totalRepExp).toLocaleString('tr-TR')}</strong></div>
+                                <div class="stat"><span>Net Kasa Kârı</span><strong>₺${Math.round(totalRepNet).toLocaleString('tr-TR')}</strong></div>
+                              </div>
+                              <h3>Ödeme Yöntemine Göre Dağılım</h3>
+                              <table><thead><tr><th>Yöntem</th><th>Adet</th><th>Gelir</th><th>Gider</th><th>Net</th></tr></thead><tbody>${mRowsHtml || '<tr><td colspan="5">Kayıt yok</td></tr>'}</tbody></table>
+                              <h3>Kategori Bazlı Dağılım</h3>
+                              <table><thead><tr><th>Kategori</th><th>Adet</th><th>Gelir</th><th>Gider</th><th>Net</th></tr></thead><tbody>${cRowsHtml || '<tr><td colspan="5">Kayıt yok</td></tr>'}</tbody></table>
+                              <h3>Hareket Dökümü</h3>
+                              <table><thead><tr><th>Tarih</th><th>Tip</th><th>Kategori</th><th>Yöntem</th><th>Açıklama</th><th>Tutar</th></tr></thead><tbody>${detHtml || '<tr><td colspan="6">Kayıt yok</td></tr>'}</tbody></table>`
+                            );
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/40 text-amber-200 font-bold"
+                        >
+                          🖨️ Detaylı Rapor Yazdır
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                      {methodStats.map((m) => {
+                        const share = totalRepInc > 0 ? Math.min(100, Math.round((m.inc / totalRepInc) * 100)) : 0;
+                        return (
+                          <div key={m.key} className="rounded-2xl bg-black/40 border border-white/10 p-3 space-y-1.5">
+                            <div className="flex items-center justify-between gap-1">
+                              <span className={`font-bold ${m.accent}`}>{m.label}</span>
+                              <span className="text-[10px] text-gray-400">{m.count} işlem</span>
+                            </div>
+                            <div className="text-base font-serif font-bold text-white">₺{Math.round(m.net).toLocaleString('tr-TR')}</div>
+                            <div className="flex justify-between text-[10px] text-gray-300">
+                              <span className="text-emerald-300">+₺{Math.round(m.inc).toLocaleString('tr-TR')}</span>
+                              <span className="text-rose-300">-₺{Math.round(m.exp).toLocaleString('tr-TR')}</span>
+                            </div>
+                            <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                              <div className={`h-full ${m.bar}`} style={{ width: `${share}%` }} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {catList.length === 0 ? (
+                        <div className="text-gray-400 col-span-full py-2">Seçili dönemde kategori hareketi bulunmuyor.</div>
+                      ) : (
+                        catList.map((c) => {
+                          const netC = c.inc - c.exp;
+                          return (
+                            <div key={c.label} className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2 flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="font-semibold text-white truncate">{c.label}</div>
+                                <div className="text-[10px] text-gray-400">{c.count} işlem • Gelir: +₺{Math.round(c.inc).toLocaleString('tr-TR')} • Gider: -₺{Math.round(c.exp).toLocaleString('tr-TR')}</div>
+                              </div>
+                              <div className={`font-bold whitespace-nowrap ${netC >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+                                {netC >= 0 ? '+' : ''}₺{Math.round(netC).toLocaleString('tr-TR')}
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
                     </div>
                   </div>
                 );
