@@ -159,6 +159,14 @@ export default function YonetimApp() {
   const [stayExtDraft, setStayExtDraft] = useState(null); // { resId, mode: 'hours'|'nights', addVal, newCheckOut, newTime, amount, paidNow, collector }
   const [offlineCacheMeta, setOfflineCacheMeta] = useState({ active: false, at: '', reason: '' });
   const pinFailRef = useRef({ count: 0, lockUntil: 0 });
+  const [wifiDevices, setWifiDevices] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('modasuite_wifi_devices_v1') || '[]'); } catch { return []; }
+  });
+  const [wifiRawPaste, setWifiRawPaste] = useState('');
+  const [wifiManual, setWifiManual] = useState({ name: '', model: '', guest_room: '', ip: '', mac: '' });
+  const [wifiCreds, setWifiCreds] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('modasuite_wifi_creds_v1') || '{"ssid":"ModaSuite_Guest","pass":"ModaSuite2026"}'); } catch { return { ssid: 'ModaSuite_Guest', pass: 'ModaSuite2026' }; }
+  });
   const [histSearch, setHistSearch] = useState('');
   const [histPeriod, setHistPeriod] = useState('all');
   const [histPage, setHistPage] = useState(1);
@@ -2632,6 +2640,7 @@ export default function YonetimApp() {
             { id: 'marketing', label: '📱 QR & Sosyal', roles: ['patron'] },
             { id: 'coworking', label: '💼 Coworking', roles: ['patron'] },
             { id: 'cameras', label: '📹 Kameralar', roles: ['patron', 'technical'] },
+            { id: 'wifi', label: '📶 Wi-Fi & Cihazlar', roles: ['patron', 'technical'] },
             { id: 'staff', label: '👥 Personel & Log', roles: ['patron'] },
             { id: 'rooms_mgmt', label: '🛏️ Odalar & Fiyatlar', roles: ['patron'] },
             { id: 'kasa', label: '💰 Kasa & Ciro', roles: ['patron'] },
@@ -8513,6 +8522,179 @@ export default function YonetimApp() {
                     </div>
                   );
                 })}
+              </div>
+            </div>
+          );
+        })()}
+        {/* TAB: OTEL Wİ-Fİ & BAĞLI CİHAZLAR */}
+        {activeTab === 'wifi' && (isPatron || effectiveRole === 'technical') && (() => {
+          const saveWifiList = (next) => {
+            setWifiDevices(next);
+            try { localStorage.setItem('modasuite_wifi_devices_v1', JSON.stringify(next.slice(0, 200))); } catch {}
+          };
+          const parseRouterDump = () => {
+            const lines = wifiRawPaste.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+            if (!lines.length) return;
+            const parsed = lines.map((line, i) => {
+              const ip = line.match(/\b((?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}|\d{1,3}(?:\.\d{1,3}){3})\b/)?.[1] || '—';
+              const mac = line.match(/\b([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b/)?.[0]?.toUpperCase() || '—';
+              const cleaned = line.replace(ip, '').replace(mac, '').replace(/[\t,;]+/g, ' ').trim();
+              const model = /iphone/i.test(cleaned) ? 'Apple iPhone' : /samsung|galaxy/i.test(cleaned) ? 'Samsung' : /xiaomi|redmi|poco/i.test(cleaned) ? 'Xiaomi' : /macbook|mac/i.test(cleaned) ? 'Apple Mac' : /windows|desktop|laptop/i.test(cleaned) ? 'Windows PC' : 'Wi-Fi Cihazı';
+              return {
+                id: `wf-${Date.now()}-${i}`,
+                name: cleaned || `Cihaz-${i + 1}`,
+                model,
+                guest_room: '—',
+                ip,
+                mac,
+                source: 'Modem / DHCP Aktarımı',
+                at: new Date().toISOString(),
+              };
+            });
+            saveWifiList([...parsed, ...wifiDevices]);
+            setWifiRawPaste('');
+            setStatusMsg(`📶 ${parsed.length} Wi-Fi cihazı modem listesinden aktarıldı.`);
+          };
+          const loginDevices = (staffLogs || []).filter((l) => /GIRIS/i.test(l.action_type || '')).slice(0, 25);
+
+          return (
+            <div className="space-y-5 text-xs">
+              <div className="rounded-3xl bg-[#182a50]/90 border border-sky-400/35 p-4 sm:p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-serif text-lg sm:text-xl font-bold text-white">📶 Otel Wi-Fi Ağı &amp; Bağlı Cihaz Takibi</h2>
+                    <p className="text-[11px] text-gray-300">
+                      Tarayıcı güvenlik kuralları gereği web sitesi yerel modemi doğrudan tarayamaz; bu ekranda <strong>Modem/Router DHCP listesini yapıştırarak</strong> cihazları oda/misafir ile eşleştirebilir ve <strong>panele giriş yapan tüm cihazların</strong> IP/model kayıtlarını görebilirsiniz.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Otel Wi-Fi Bilgileri (Misafirle Paylaşım) */}
+                <div className="rounded-2xl bg-black/35 border border-white/10 p-3 flex flex-wrap items-end gap-2">
+                  <div>
+                    <label className="block text-[10px] text-gray-400 mb-0.5">Wi-Fi Adı (SSID)</label>
+                    <input
+                      value={wifiCreds.ssid}
+                      onChange={(e) => {
+                        const next = { ...wifiCreds, ssid: e.target.value };
+                        setWifiCreds(next);
+                        try { localStorage.setItem('modasuite_wifi_creds_v1', JSON.stringify(next)); } catch {}
+                      }}
+                      className="rounded-xl bg-[#0e1933] border border-white/15 px-3 py-1.5 text-white font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-gray-400 mb-0.5">Wi-Fi Şifresi</label>
+                    <input
+                      value={wifiCreds.pass}
+                      onChange={(e) => {
+                        const next = { ...wifiCreds, pass: e.target.value };
+                        setWifiCreds(next);
+                        try { localStorage.setItem('modasuite_wifi_creds_v1', JSON.stringify(next)); } catch {}
+                      }}
+                      className="rounded-xl bg-[#0e1933] border border-amber-400/35 px-3 py-1.5 text-amber-300 font-bold"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(`Kadıköy Moda Suite Wi-Fi\nAğ Adı: ${wifiCreds.ssid}\nŞifre: ${wifiCreds.pass}`);
+                      setStatusMsg('📶 Wi-Fi adı ve şifresi panoya kopyalandı!');
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold"
+                  >
+                    📋 Wi-Fi Bilgisini Kopyala
+                  </button>
+                </div>
+              </div>
+
+              {/* Modem / DHCP Listesi İçe Aktar & Manuel Cihaz Ekle */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="rounded-3xl bg-[#142344]/90 border border-white/10 p-4 space-y-2.5">
+                  <div className="font-bold text-amber-300 text-sm">📡 Modem / Router Bağlı Cihaz Listesini Yapıştır</div>
+                  <textarea
+                    rows={4}
+                    value={wifiRawPaste}
+                    onChange={(e) => setWifiRawPaste(e.target.value)}
+                    placeholder="Modem arayüzündeki DHCP/Bağlı Cihazlar tablosunu kopyalayıp buraya yapıştırın (ör: iPhone-Ahmet 192.168.1.45 A4:83:E7:12:34:56)..."
+                    className="w-full rounded-2xl bg-black/40 border border-white/15 p-3 text-white placeholder:text-gray-500"
+                  />
+                  <button type="button" onClick={parseRouterDump} className="w-full py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold">
+                    ⚡ Listeyi Otomatik Ayrıştır &amp; Ekle
+                  </button>
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!wifiManual.name.trim()) return;
+                    saveWifiList([{ id: `wf-${Date.now()}`, ...wifiManual, source: 'Manuel Kayıt', at: new Date().toISOString() }, ...wifiDevices]);
+                    setWifiManual({ name: '', model: '', guest_room: '', ip: '', mac: '' });
+                    setStatusMsg('✅ Cihaz Wi-Fi listesine eklendi.');
+                  }}
+                  className="rounded-3xl bg-[#142344]/90 border border-white/10 p-4 space-y-2.5"
+                >
+                  <div className="font-bold text-emerald-300 text-sm">➕ Tek Cihaz / Misafir Eşleştir</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input required placeholder="Cihaz / Sahibi (ör. Ahmet iPhone)" value={wifiManual.name} onChange={(e) => setWifiManual({ ...wifiManual, name: e.target.value })} className="rounded-xl bg-black/35 border border-white/15 px-2.5 py-1.5 text-white" />
+                    <input placeholder="Model (ör. iPhone 15 Pro)" value={wifiManual.model} onChange={(e) => setWifiManual({ ...wifiManual, model: e.target.value })} className="rounded-xl bg-black/35 border border-white/15 px-2.5 py-1.5 text-white" />
+                    <input placeholder="Oda / Misafir (ör. Oda 4)" value={wifiManual.guest_room} onChange={(e) => setWifiManual({ ...wifiManual, guest_room: e.target.value })} className="rounded-xl bg-black/35 border border-white/15 px-2.5 py-1.5 text-white" />
+                    <input placeholder="IP Adresi (192.168.1.x)" value={wifiManual.ip} onChange={(e) => setWifiManual({ ...wifiManual, ip: e.target.value })} className="rounded-xl bg-black/35 border border-white/15 px-2.5 py-1.5 text-white font-mono" />
+                    <input placeholder="MAC (AA:BB:CC:DD:EE:FF)" value={wifiManual.mac} onChange={(e) => setWifiManual({ ...wifiManual, mac: e.target.value })} className="col-span-2 rounded-xl bg-black/35 border border-white/15 px-2.5 py-1.5 text-white font-mono" />
+                  </div>
+                  <button type="submit" className="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">
+                    ➕ Cihazı Kaydet
+                  </button>
+                </form>
+              </div>
+
+              {/* Kayıtlı Wi-Fi Cihazları Listesi */}
+              <div className="rounded-3xl bg-[#142344]/90 border border-white/10 p-4 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="font-bold text-white text-sm">📱 Ağdaki Cihazlar ({wifiDevices.length})</div>
+                  {wifiDevices.length > 0 && (
+                    <button type="button" onClick={() => saveWifiList([])} className="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-200 text-[11px] font-bold">
+                      Listeyi Temizle
+                    </button>
+                  )}
+                </div>
+                {wifiDevices.length === 0 ? (
+                  <div className="rounded-2xl bg-black/25 border border-white/10 p-4 text-center text-gray-400">
+                    Henüz Wi-Fi cihazı eklenmemiş. Yukarıdan modem listenizi yapıştırabilir veya manuel ekleyebilirsiniz.
+                  </div>
+                ) : (
+                  <div className="space-y-1.5 max-h-64 overflow-y-auto">
+                    {wifiDevices.map((d) => (
+                      <div key={d.id} className="rounded-xl bg-white/[0.04] border border-white/10 p-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-bold text-white">{d.name} <span className="text-amber-300 font-normal">({d.model})</span></div>
+                          <div className="text-[11px] text-gray-300 font-mono">
+                            Oda/Kişi: <strong className="text-emerald-300">{d.guest_room || '—'}</strong> • IP: {d.ip} • MAC: {d.mac}
+                          </div>
+                        </div>
+                        <button type="button" onClick={() => saveWifiList(wifiDevices.filter((x) => x.id !== d.id))} className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-200 text-[10px] font-bold">
+                          Sil
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Sisteme Giriş Yapan Personel / Yönetici Cihazları (Canlı IP & Model) */}
+              <div className="rounded-3xl bg-[#142344]/90 border border-white/10 p-4 space-y-2.5">
+                <div className="font-bold text-sky-300 text-sm">🔐 Panele Giriş Yapan Cihazlar (Canlı IP, Konum &amp; Model)</div>
+                <div className="space-y-1.5 max-h-60 overflow-y-auto">
+                  {loginDevices.map((lg) => (
+                    <div key={`lgn-${lg.id}`} className="rounded-xl bg-white/[0.04] border border-white/10 p-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-bold text-white">{lg.staff_name || lg.staff_code} <span className="text-sky-300 text-[10px]">({lg.target_ref || lg.action_type})</span></div>
+                        <div className="text-[11px] text-gray-300 break-all">{lg.details}</div>
+                      </div>
+                      <span className="text-[10px] text-gray-400 font-mono shrink-0">{new Date(lg.created_at).toLocaleString('tr-TR')}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           );
