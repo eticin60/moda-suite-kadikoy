@@ -12849,6 +12849,46 @@ export default function YonetimApp() {
               <button
                 type="button"
                 disabled={modaAiLoading || !modaAiText.trim()}
+                onClick={async () => {
+                  setModaAiError('');
+                  const txt = modaAiText.trim();
+                  const phoneM = txt.match(/(?:\+?\d[\d\s.-]{8,16}\d)/);
+                  let targetPhone = phoneM ? phoneM[0].replace(/\D/g, '') : '';
+                  let cleanMsg = txt;
+                  if (!targetPhone) {
+                    const rmM = txt.match(/(?:oda\s*#?|numara\s*)(\d{1,2})|(\d{1,2})\s*(?:numara|nolu|no)/i);
+                    const rmNo = rmM ? (rmM[1] || rmM[2]) : '';
+                    if (rmNo) {
+                      const rmObj = rooms.find((x) => String(x.room_number) === String(rmNo));
+                      const actRes = rmObj && reservations.find((r) => r.room_id === rmObj.id && isResActiveNow(r));
+                      const gWithPhone = actRes?.reservation_guests?.find((g) => (g.phone || '').replace(/\D/g, '').length >= 10);
+                      targetPhone = (gWithPhone?.phone || '').replace(/\D/g, '');
+                    }
+                  } else {
+                    cleanMsg = txt.replace(phoneM[0], '').replace(/^[\s:,-]+/, '').trim() || txt;
+                  }
+                  if (!targetPhone || targetPhone.length < 10) {
+                    setModaAiError('WhatsApp göndermek için metinde telefon numarası (ör. 0535...) veya telefonu kayıtlı bir oda numarası (ör. Oda 8) belirtin.');
+                    return;
+                  }
+                  const { error } = await supabase.from('automation_logs').insert({
+                    job_name: 'wa_outbox',
+                    status: 'pending',
+                    details: { phone: targetPhone, message: cleanMsg, source: 'ModaAI' },
+                  });
+                  if (error) { setModaAiError(`Kuyruk hatası: ${error.message}`); return; }
+                  setStatusMsg(`💬 WhatsApp bot kuyruğuna eklendi (${targetPhone}) — otel PC botu 15 sn içinde gönderecek!`);
+                  setModaAiText('');
+                  setShowModaAi(false);
+                }}
+                className="px-4 py-2.5 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-400/45 disabled:opacity-50 text-emerald-100 font-extrabold shadow"
+                title="Örn: '05351234567 Yarın kahvaltı 09:30da' veya 'Oda 8 Yarın çıkış saati 11:00'"
+              >
+                💬 WhatsApp Botuna Gönder
+              </button>
+              <button
+                type="button"
+                disabled={modaAiLoading || !modaAiText.trim()}
                 onClick={analyzeWithModaAi}
                 className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-400 hover:to-indigo-400 disabled:opacity-50 text-white font-extrabold shadow"
               >

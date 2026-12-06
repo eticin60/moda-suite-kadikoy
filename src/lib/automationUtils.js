@@ -177,44 +177,49 @@ export function buildMorningBreakfastMessage({ guestName = '', roomNumber = '', 
   if (lang === 'en') {
     return [
       `☀️ *Good Morning from Kadıköy Moda Suit Hotel!*`,
-      `${cleanName ? `Dear ${cleanName}${rmLine},` : `Dear Guest${rmLine},`}`,
+      `${cleanName ? `Dear ${cleanName},` : `Dear Guest,`}`,
       `Our breakfast service has started (*09:30 – 11:30*)! 🥐🍳`,
       `Whether you enjoy it downstairs in our *Arka Bahçe (Garden)* or prefer *Room Service* directly to your suite, the price is the same: *₺400 per person*.`,
+      ...(rmStr ? [`🔑 *To order to your room, your room number is: Room ${rmStr}*`] : []),
       `Just reply here on WhatsApp to order or reserve your table! 💛`,
     ].join('\n');
   }
   if (lang === 'ru') {
     return [
       `☀️ *Доброе утро от Kadıköy Moda Suit Hotel!*`,
-      `${cleanName ? `Здравствуйте, ${cleanName}${rmLine}!` : `Уважаемый гость${rmLine}!`}`,
+      `${cleanName ? `Здравствуйте, ${cleanName}!` : `Уважаемый гость!`}`,
       `Наш завтрак уже начался (*09:30 – 11:30*)! 🥐🍳`,
       `Вы можете позавтракать в нашем саду *Arka Bahçe* или заказать *завтрак в номер* — цена одинаковая: *₺400 с человека*.`,
+      ...(rmStr ? [`🔑 *Для заказа в номер ваш номер комнаты: Комната ${rmStr}*`] : []),
       `Просто напишите нам в WhatsApp для заказа! 💛`,
     ].join('\n');
   }
   if (lang === 'ar') {
     return [
       `☀️ *صباح الخير من Kadıköy Moda Suit Hotel!*`,
-      `${cleanName ? `مرحباً ${cleanName}${rmLine}،` : `ضيفنا العزيز${rmLine}،`}`,
+      `${cleanName ? `مرحباً ${cleanName}،` : `ضيفنا العزيز،`}`,
       `بدأت ساعات الإفطار لدينا (*09:30 – 11:30*)! 🥐🍳`,
       `سواء في حديقتنا *Arka Bahçe* أو عبر *خدمة الغرف*، السعر موحد: *400 ليرة تركية للشخص الواحد*.`,
+      ...(rmStr ? [`🔑 *للطلب إلى غرفتكم، رقم غرفتكم هو: غرفة ${rmStr}*`] : []),
       `يسعدنا تلبية طلبكم عبر الرد هنا على واتساب! 💛`,
     ].join('\n');
   }
   if (lang === 'de') {
     return [
       `☀️ *Guten Morgen aus dem Kadıköy Moda Suit Hotel!*`,
-      `${cleanName ? `Hallo ${cleanName}${rmLine},` : `Liebe(r) Gast${rmLine},`}`,
+      `${cleanName ? `Hallo ${cleanName},` : `Liebe(r) Gast,`}`,
       `Unser Frühstück hat begonnen (*09:30 – 11:30 Uhr*)! 🥐🍳`,
       `Ob in unserem Garten *Arka Bahçe* oder per *Zimmerservice* — der Preis ist gleich: *₺400 pro Person*.`,
+      ...(rmStr ? [`🔑 *Für Bestellungen aufs Zimmer lautet Ihre Zimmernummer: Zimmer ${rmStr}*`] : []),
       `Schreiben Sie uns einfach hier auf WhatsApp für Ihre Bestellung! 💛`,
     ].join('\n');
   }
   return [
     `☀️ *Günaydın! Kadıköy Moda Suit Hotel’de Kahvaltı Başladı*`,
-    `${cleanName ? `Merhaba ${cleanName}${rmLine},` : `Merhaba Değerli Misafirimiz${rmLine},`}`,
+    `${cleanName ? `Merhaba ${cleanName},` : `Merhaba Değerli Misafirimiz,`}`,
     `Sabah *09:30 – 11:30* arası kahvaltı servisimiz başlamıştır! 🥐🍳`,
     `Dilerseniz aşağıda *Arka Bahçe*’mizde, dilerseniz *Oda Servisi* ile odanızda kahvaltı yapabilirsiniz — her iki seçenekte de fiyat aynıdır: *Kişi başı ₺400*.`,
+    ...(rmStr ? [`🔑 *Odanıza sipariş vermek için oda numaranız: Oda ${rmStr}*`] : []),
     `İsteğinizi bu WhatsApp sohbetinden hemen iletebilirsiniz! 💛`,
   ].join('\n');
 }
@@ -480,7 +485,10 @@ export async function renderZReportJpeg(report) {
   const fileName = `modasuite-z-raporu-${report.dateStr}.jpg`;
 
   const textSummary = [
-    `📊 *MODA SUITE Z-RAPORU (${report.dateStr} ${report.generatedAt})*`,
+    `Sayın Nurcan Fırıldak Çağlayan Hanımefendi,`,
+    `Kadıköy Moda Suit Hotel *${report.dateStr}* (${report.generatedAt}) tarihli gün sonu Z-Raporu bilgilerinize saygıyla sunulur:`,
+    ``,
+    `📊 *GÜN SONU Z-RAPORU*`,
     `• Nakit: ${fmtTry(report.finance.cashIn)} | POS: ${fmtTry(report.finance.posIn)}`,
     `• Şirket IBAN: ${fmtTry(report.finance.companyIbanIn)} | Şahıs IBAN: ${fmtTry(report.finance.personalIbanIn)}`,
     `• Gider: -${fmtTry(report.finance.totalExpense)} | *NET KASA: ${fmtTry(report.finance.netCashflow)}*`,

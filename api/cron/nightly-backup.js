@@ -51,7 +51,7 @@ export default async function handler(req, res) {
     },
     body: JSON.stringify({
       from: 'Moda Suite PMS <onboarding@resend.dev>',
-      to: ['rezervasyon@modasuitehotel.com'],
+      to: ['iletisim@modasuitehotel.com'],
       subject: `Moda Suite Z-Raporu & Gece Yedeği — ${today} (${resData?.length || 0} Aktif Rezervasyon)`,
       text: [
         `Günlük otomatik Z-Raporu ve PMS/Kasa yedeği ektedir (${today}).`,

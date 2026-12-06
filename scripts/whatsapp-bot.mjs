@@ -202,6 +202,9 @@ async function processScheduledUpsellMessages(client) {
   if (!Array.isArray(checkedInRes)) return;
   const alreadySent = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => l.status));
 
+  const logoPath = path.join(ROOT, 'public', 'og-preview.jpg');
+  const logoMedia = mode === 'breakfast' && fs.existsSync(logoPath) ? MessageMedia.fromFilePath(logoPath) : null;
+
   for (const r of checkedInRes) {
     const targets = extractPhonesFromReservation(r);
     for (const found of targets) {
@@ -214,7 +217,11 @@ async function processScheduledUpsellMessages(client) {
       try {
         const wid = await client.getNumberId(found.digits);
         if (!wid) continue;
-        await client.sendMessage(wid._serialized, msg);
+        if (logoMedia) {
+          await client.sendMessage(wid._serialized, logoMedia, { caption: msg });
+        } else {
+          await client.sendMessage(wid._serialized, msg);
+        }
         await logAutomation(jobName, dedupeKey, { code: r.reservation_code, phone: found.digits, lang });
         console.log(`✅ ${mode === 'breakfast' ? '09:30 Kahvaltı' : '18:00 Arka Bahçe'} mesajı gönderildi: ${found.digits}`);
         await new Promise((res) => setTimeout(res, 2500));
@@ -280,7 +287,7 @@ async function processNightlyZReport(client, force = false) {
   const wid = await client.getNumberId(Z_REPORT_WHATSAPP_NUMBER);
   if (wid) {
     await client.sendMessage(wid._serialized, media, {
-      caption: `📊 *Moda Suite Gün Sonu Z-Raporu (${today})*`,
+      caption: `Sayın Nurcan Fırıldak Çağlayan Hanımefendi,\nKadıköy Moda Suit Hotel *${today}* tarihli gün sonu Z-Raporu bilgilerinize saygıyla sunulur. 📊`,
     });
     await logAutomation('wa_zreport_sent', today, { to: Z_REPORT_WHATSAPP_NUMBER, totalIncome: report.finance.totalIncome });
     console.log(`✅ Z-Raporu JPEG gönderildi -> +${Z_REPORT_WHATSAPP_NUMBER}`);
