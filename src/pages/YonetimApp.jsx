@@ -11048,7 +11048,39 @@ export default function YonetimApp() {
                   <div className="space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="font-bold text-white">🪪 Odadaki Kişi Boxları &amp; Kimlik Fotoğrafları ({activeRes.reservation_guests?.length || 0} / {activeRes.guest_count} Kişi)</div>
-                      {scanProgress && <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-bold animate-pulse">{scanProgress}</span>}
+                      <div className="flex items-center gap-2">
+                        {scanProgress && <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-bold animate-pulse">{scanProgress}</span>}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const rGuests = activeRes.reservation_guests || [];
+                            const cardsHtml = rGuests.length === 0
+                              ? '<p>Kayıtlı misafir yok.</p>'
+                              : rGuests.map((g, i) => `
+                                <div style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px;page-break-inside:avoid;">
+                                  <div style="font-size:15px;font-weight:700;margin-bottom:6px;">${i + 1}. ${g.full_name || 'Misafir'} (${g.is_primary_guest ? 'Ana Misafir' : 'Refakatçi'})</div>
+                                  <table style="width:100%;font-size:12px;margin-bottom:8px;">
+                                    <tr><td><strong>Belge Tipi:</strong> ${g.id_type || 'TC_KIMLIK'}</td><td><strong>TC / Pasaport No:</strong> ${g.id_number || '—'}</td></tr>
+                                    <tr><td><strong>Uyruk:</strong> ${g.nationality || 'TR'}</td><td><strong>Doğum Tarihi:</strong> ${g.birth_date || '—'}</td></tr>
+                                    <tr><td><strong>Cinsiyet:</strong> ${g.gender || '—'}</td><td><strong>Telefon:</strong> ${g.phone || '—'}</td></tr>
+                                    <tr><td><strong>Araç Plakası:</strong> ${g.vehicle_plate || '—'}</td><td><strong>KBS Durumu:</strong> ${g.kbs_reported ? '✅ Bildirildi' : '⏳ Bekliyor'}</td></tr>
+                                  </table>
+                                  ${g.id_document_path
+                                    ? `<div><div style="font-size:11px;font-weight:700;margin-bottom:4px;">Kimlik Fotoğrafı:</div><img src="${g.id_document_path}" style="max-width:340px;max-height:220px;border-radius:8px;border:1px solid #94a3b8;object-fit:contain;" /></div>`
+                                    : '<div style="font-size:11px;color:#64748b;">Kimlik fotoğrafı yüklenmemiş.</div>'}
+                                </div>
+                              `).join('');
+                            printHtmlReport(
+                              `Oda ${rm?.room_number} — Misafir & Kimlik Fotoları Dökümü`,
+                              `${activeRes.reservation_code} • ${activeRes.check_in} → ${activeRes.check_out} • ${rGuests.length} Kişi`,
+                              cardsHtml
+                            );
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/40 text-amber-200 font-bold text-[11px]"
+                        >
+                          🖨️ Kişi Boxları &amp; Kimlik Fotoları Yazdır
+                        </button>
+                      </div>
                     </div>
                     <div className="grid sm:grid-cols-2 gap-3">
                       {(activeRes.reservation_guests || []).map((g) => (
