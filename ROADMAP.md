@@ -18,3 +18,10 @@
    - Mobil veriden/dış ağdan izlemek için `.\scripts\start_camera_bridge.ps1 -WithTunnel` (veya PC kapalıyken telefondan **XMEye / iCSee** P2P uygulaması) kullanılacak.
 3. **Airbnb / Expedia iCal & Vercel Cron:** Projeyi Vercel'e bağlayıp `.env.local` değişkenlerini (`VITE_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `RESEND_API_KEY`, `CRONJOB_SECRET`, `VERCEL_AI_GATEWAY_API_KEY`) ekleyin; ardından `yonetim.html → Pazarlama & Sosyal` sekmesinden odaların `.ics` linklerini karşılıklı girin ve `cron-job.org` üzerinden 5 dk `/api/cron/sync-ota` tetikleyin.
 4. **WhatsApp Business (0 TL Hazır / Opsiyonel Meta API):** `yonetim.html → Akıllı Aktarım` içindeki 0 TL WhatsApp Business gönderici canlıda hazır. İleride tam insansız bot istenirse Meta Webhook veya yerel WhatsApp Web QR köprüsü bağlanabilir.
+
+## Planlanan Ek Otomasyonlar (Sonraki Adımlar)
+- [ ] **Tek Tık / Otomatik Misafir Hoş Geldin & Kapı Kodu Mesajı:** Misafir girişe alındığında (veya giriş saatinde) kapı kodu, Wi-Fi şifresi, konum ve Arka Bahçe QR menü linkini içeren hazır WhatsApp mesajı otomatik üretilecek.
+- [ ] **Otomatik Gece 23:55 Gün Sonu Z-Raporu & Kasa Özeti:** Günlük Nakit / POS / IBAN toplamları, açık bakiyeler ve yarının girişleri her gece yöneticinin e-postasına otomatik raporlanacak.
+- [ ] **Sabah 10:30 Çıkış & Kat Hizmetleri Otomatik İş Emri:** O gün çıkacak odalar ve bugün girişi olan kirli odalar sabah otomatik öncelik sırasıyla temizlik ekibine bildirim olarak düşecek.
+- [ ] **Otomatik Kimlik / KBS Eksik Alarmı:** İçeride (`checked_in`) olup henüz kimliği veya ödemesi girilmemiş odalar için resepsiyona canlı tek tık tamamlama kartı çıkacak.
+- [ ] **Airbnb / Expedia İptal & Tarih Değişikliği Oto-Algılama (Gmail):** Mevcut Gmail scriptine iptal/tarih değişikliği maili geldiğinde takvimdeki kaydı otomatik güncelleme/iptal etme desteği eklenecek.
