@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import RewardGiftCardModal from '../components/RewardGiftCardModal';
+import Moda3DTouristGuide from '../components/Moda3DTouristGuide';
 
 function buildVipQrSvg(seed) {
   let hash = 2166136261;
@@ -995,6 +996,7 @@ export default function MusteriApp() {
             )}
           </section>
         )}
+        <Moda3DTouristGuide />
       </main>
 
       {/* OTEL & KAFE MÜŞTERİ GİRİŞ MODALI */}

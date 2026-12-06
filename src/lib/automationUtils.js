@@ -203,15 +203,22 @@ export function buildWelcomeUpsellMessage({ guestName = '', roomNumber = '', lan
 /**
  * Sabah 09:30 Kahvaltı Hatırlatma Mesajı (Kişi başı ₺400 — Arka Bahçe & Oda Servisi aynı fiyat)
  */
-export function buildArrivalDayPrepMessage({ guestName = '', lang = 'tr' } = {}) {
+export function buildArrivalDayPrepMessage({ guestName = '', reservationCode = '', lang = 'tr' } = {}) {
   const cleanName = String(guestName || '').trim();
   const mapUrl = 'https://maps.app.goo.gl/u4JCWSmk3KDNT2WeA';
+  // Planlanan özellik (şimdilik pasif): true yapıldığında varış öncesi hızlı self check-in linki eklenir
+  const ENABLE_PRE_ARRIVAL_SELF_CHECKIN_LINK = false;
+  const selfCheckinUrl = reservationCode
+    ? `https://www.modasuitehotel.com/musteri.html?tip=otel&kod=${encodeURIComponent(reservationCode)}`
+    : 'https://www.modasuitehotel.com/musteri.html?tip=otel';
+
   if (lang === 'en') {
     return [
       `✨ *We’re Getting Your Suite Ready for Today!*`,
       `${cleanName ? `Dear ${cleanName},` : 'Dear Guest,'}`,
       `Your suite at *Kadıköy Moda Suit Hotel* is being prepared for your arrival — we’ve set the room temperature for your comfort. 🌿`,
       `If you arrive early or wish to unwind, our peaceful *Arka Bahçe* garden lounge and 24/7 reception are always ready to welcome you.`,
+      ...(ENABLE_PRE_ARRIVAL_SELF_CHECKIN_LINK ? [`🪪 *Fast Self Check-in:* ${selfCheckinUrl}`] : []),
       `📍 *Directions:* ${mapUrl}`,
       `Feel free to share your estimated arrival time whenever convenient — have a pleasant journey! 💛`,
     ].join('\n');
@@ -221,8 +228,29 @@ export function buildArrivalDayPrepMessage({ guestName = '', lang = 'tr' } = {})
     `${cleanName ? `Merhaba ${cleanName},` : 'Merhaba Değerli Misafirimiz,'}`,
     `*Kadıköy Moda Suit Hotel*’deki süitinizi sizin için özenle hazırlıyoruz — oda sıcaklığınızı konforunuz için ayarladık. 🌿`,
     `Erken varırsanız veya dinlenmek isterseniz huzurlu *Arka Bahçe*’miz ve 7/24 açık resepsiyonumuz sizi karşılamak için hazır.`,
+    ...(ENABLE_PRE_ARRIVAL_SELF_CHECKIN_LINK ? [`🪪 *Hızlı Ön Check-in:* ${selfCheckinUrl}`] : []),
     `📍 *Konum / Yol Tarifi:* ${mapUrl}`,
     `Tahmini varış saatinizi dilediğiniz zaman paylaşabilirsiniz — keyifli yolculuklar dileriz! 💛`,
+  ].join('\n');
+}
+
+export function buildCheckoutMorningReminderMessage({ guestName = '', lang = 'tr' } = {}) {
+  const cleanName = String(guestName || '').trim();
+  if (lang === 'en') {
+    return [
+      `☀️ *Good Morning from Kadıköy Moda Suit Hotel!*`,
+      `${cleanName ? `Dear ${cleanName},` : 'Dear Guest,'}`,
+      `We hope you had a restful stay! Just a gentle reminder that our standard check-out time today is *11:00*.`,
+      `🧳 If your plans in Kadıköy & Moda continue after check-out, you are welcome to leave your luggage with our reception *free of charge* and relax in our *Arka Bahçe* garden anytime! 🌿`,
+      `If you need late check-out or any assistance, simply reply here. 💛`,
+    ].join('\n');
+  }
+  return [
+    `☀️ *Günaydın! Kadıköy Moda Suit Hotel*`,
+    `${cleanName ? `Merhaba ${cleanName},` : 'Merhaba Değerli Misafirimiz,'}`,
+    `Umarız keyifli bir konaklama geçirdiniz! Bugünkü standart çıkış saatimizin *11:00* olduğunu nazikçe hatırlatmak isteriz.`,
+    `🧳 Çıkış sonrası Kadıköy ve Moda’daki planlarınız devam ediyorsa, valizlerinizi resepsiyonumuza *ücretsiz emanet* bırakabilir ve dilediğinizce *Arka Bahçe*’mizde dinlenebilirsiniz. 🌿`,
+    `Geç çıkış talebiniz veya herhangi bir ihtiyacınız olursa buradan yazmanız yeterli! 💛`,
   ].join('\n');
 }
 

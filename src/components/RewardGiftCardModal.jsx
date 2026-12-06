@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Star, Gift, CheckCircle2, Sparkles, ExternalLink, Copy } from 'lucide-react';
 
 const COUPON_API = 'https://moda-suite-kadikoy.vercel.app/api/coupon';
-const GOOGLE_REVIEW_URL = 'https://www.google.com/maps/search/?api=1&query=Moda+Suite+Hotel+Kadikoy+Istanbul';
+const GOOGLE_REVIEW_URL = 'https://search.google.com/local/writereview?placeid=ChIJF86CM164yhQRgbvcN5BD8tY';
 const INSTAGRAM_URL = 'https://www.instagram.com/moda.suit34/';
 const TIKTOK_URL = 'https://www.tiktok.com/@moda.suite';
 

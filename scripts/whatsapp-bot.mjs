@@ -10,6 +10,7 @@ import QRCode from 'qrcode';
 import {
   buildWelcomeUpsellMessage,
   buildArrivalDayPrepMessage,
+  buildCheckoutMorningReminderMessage,
   buildMorningBreakfastMessage,
   buildEveningGardenMessage,
   buildLateCheckoutOfferMessage,
@@ -285,13 +286,45 @@ async function processArrivalDayPrepMessages(client) {
       const key = `${today}:${r.id}:${found.digits}`;
       if (alreadySent.has(key)) continue;
       const lang = detectGuestLanguage({ phone: found.digits, nationality: found.guest?.nationality || '' });
-      const msg = buildArrivalDayPrepMessage({ guestName: found.guest?.full_name || '', lang });
+      const msg = buildArrivalDayPrepMessage({ guestName: found.guest?.full_name || '', reservationCode: r.reservation_code, lang });
       try {
         const wid = await client.getNumberId(found.digits);
         if (!wid) continue;
         await safeSendMessage(client, wid._serialized, msg, { linkPreview: true });
         await logAutomation('wa_arrival_prep_sent', key, { code: r.reservation_code, phone: found.digits, lang });
         console.log(`✅ Varış günü hazırlık mesajı gönderildi: ${found.digits} (${r.reservation_code})`);
+        await new Promise((res) => setTimeout(res, 2500));
+      } catch {}
+    }
+  }
+}
+
+async function processCheckoutMorningReminder(client) {
+  const now = new Date();
+  const hh = now.getHours();
+  const mm = now.getMinutes();
+  // Çıkış sabahı 08:30 - 09:15 arası nazik hatırlatma + ücretsiz valiz emaneti
+  if (!((hh === 8 && mm >= 30) || (hh === 9 && mm <= 15))) return;
+  const today = toLocalDateStr(now);
+  const [todayOuts, sentLogs] = await Promise.all([
+    sbGet(`reservations?status=eq.checked_in&check_out=eq.${today}&select=id,reservation_code,reservation_guests(full_name,phone,nationality)`),
+    sbGet(`automation_logs?job_name=eq.wa_checkout_morning_sent&order=created_at.desc&limit=200&select=status`),
+  ]);
+  if (!Array.isArray(todayOuts)) return;
+  const alreadySent = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => l.status));
+
+  for (const r of todayOuts) {
+    for (const found of extractPhonesFromReservation(r)) {
+      const key = `${today}:${r.id}:${found.digits}`;
+      if (alreadySent.has(key)) continue;
+      const lang = detectGuestLanguage({ phone: found.digits, nationality: found.guest?.nationality || '' });
+      const msg = buildCheckoutMorningReminderMessage({ guestName: found.guest?.full_name || '', lang });
+      try {
+        const wid = await client.getNumberId(found.digits);
+        if (!wid) continue;
+        await safeSendMessage(client, wid._serialized, msg, { linkPreview: true });
+        await logAutomation('wa_checkout_morning_sent', key, { code: r.reservation_code, phone: found.digits, lang });
+        console.log(`✅ Çıkış sabahı hatırlatması gönderildi: ${found.digits} (${r.reservation_code})`);
         await new Promise((res) => setTimeout(res, 2500));
       } catch {}
     }
@@ -582,6 +615,7 @@ client.on('ready', async () => {
       ['outbox', () => processOutboxQueue(client)],
       ['welcome', () => processWelcomeMessages(client)],
       ['arrival_prep', () => processArrivalDayPrepMessages(client)],
+      ['checkout_morning', () => processCheckoutMorningReminder(client)],
       ['upsell', () => processScheduledUpsellMessages(client)],
       ['reviews', () => processSatisfactionAndCheckoutRewards(client)],
       ['zreport', () => processNightlyZReport(client, false)],

@@ -5312,6 +5312,7 @@ export default function YonetimApp() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => exportKbsCsv(true)} className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs flex items-center gap-1.5 shadow"><Download className="w-4 h-4" /> Bugünün Girişleri KBS Excel</button>
+                <button type="button" onClick={() => exportKbsCsv(guests.filter((g) => g.reservations?.status === 'checked_in' && g.id_number), 'aktif-odalar')} className="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-black font-bold text-xs flex items-center gap-1.5 shadow"><Download className="w-4 h-4" /> Aktif Odalar Toplu KBS Excel</button>
                 <button type="button" onClick={() => exportKbsCsv(false)} className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-emerald-200 font-bold text-xs flex items-center gap-1.5"><Download className="w-4 h-4" /> Tüm Misafirler Excel</button>
                 <button type="button" onClick={exportKbsXml} className="px-3.5 py-2 rounded-xl bg-amber-400 text-black font-bold text-xs flex items-center gap-1.5"><Download className="w-4 h-4" /> KBS XML</button>
                 <button
