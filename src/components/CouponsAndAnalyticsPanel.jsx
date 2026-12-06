@@ -749,62 +749,157 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
   );
 }
 
-export function SiteAnalyticsPanel() {
+export function SiteAnalyticsPanel({ rooms = [] }) {
   const [events, setEvents] = useState([]);
 
-  useEffect(() => {
-    supabase
+  const loadAnalytics = async () => {
+    const { data } = await supabase
       .from('automation_logs')
       .select('id,status,details,created_at')
       .eq('job_name', 'site_analytics')
       .order('created_at', { ascending: false })
-      .limit(200)
-      .then(({ data }) => {
-        if (Array.isArray(data)) setEvents(data);
-      });
-  }, []);
+      .limit(300);
+    if (Array.isArray(data)) setEvents(data);
+  };
+
+  useEffect(() => { void loadAnalytics(); }, []);
+
+  const roomBySlug = new Map((rooms || []).map((rm) => [String(rm.slug || `oda-${rm.room_number}`).toLowerCase(), rm]));
+  const roomByNum = new Map((rooms || []).map((rm) => [String(rm.room_number), rm]));
+  const resolveRoomLabel = (suiteId, roomNum) => {
+    const rm = (roomNum && roomByNum.get(String(roomNum))) || (suiteId && roomBySlug.get(String(suiteId).toLowerCase()));
+    return rm ? `Oda ${rm.room_number} — ${rm.name}` : suiteId || 'Genel Vitrin';
+  };
 
   const totalViews = events.filter((e) => e.status === 'page_view').length;
   const mobileViews = events.filter((e) => e.status === 'page_view' && e.details?.device === 'mobile').length;
+  const desktopViews = Math.max(0, totalViews - mobileViews);
+  const mobilePct = totalViews > 0 ? Math.round((mobileViews / totalViews) * 100) : 0;
+
   const modalOpens = events.filter((e) => e.status === 'booking_modal_open');
   const submits = events.filter((e) => e.status === 'booking_submit').length;
   const abandoned = Math.max(0, modalOpens.length - submits);
+  const interestPct = totalViews > 0 ? Math.round((modalOpens.length / totalViews) * 100) : 0;
+  const completionPct = modalOpens.length > 0 ? Math.round((submits / modalOpens.length) * 100) : 0;
 
   const suiteCounts = {};
   const dateCounts = {};
   modalOpens.forEach((e) => {
-    const s = e.details?.meta?.suiteId || 'Belirsiz';
+    const label = resolveRoomLabel(e.details?.meta?.suiteId, e.details?.meta?.roomNum);
     const d = e.details?.meta?.checkInDate;
-    suiteCounts[s] = (suiteCounts[s] || 0) + 1;
+    suiteCounts[label] = (suiteCounts[label] || 0) + 1;
     if (d) dateCounts[d] = (dateCounts[d] || 0) + 1;
   });
-  const topSuites = Object.entries(suiteCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const topDates = Object.entries(dateCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const topSuites = Object.entries(suiteCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const maxSuite = Math.max(1, ...topSuites.map((x) => x[1]));
+  const topDates = Object.entries(dateCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const maxDate = Math.max(1, ...topDates.map((x) => x[1]));
+
+  const recentEvents = events.slice(0, 12);
 
   return (
-    <div className="rounded-3xl bg-gradient-to-br from-[#0e1b38] to-[#0a1326] border border-sky-400/35 p-5 sm:p-6 space-y-4 text-xs shadow-2xl">
-      <div className="border-b border-white/10 pb-3 flex items-center justify-between">
+    <div className="rounded-3xl bg-gradient-to-br from-[#0e1b38] via-[#102042] to-[#0a1326] border border-sky-400/35 p-5 sm:p-6 space-y-5 text-xs shadow-2xl">
+      <div className="border-b border-white/10 pb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-serif text-lg sm:text-xl font-bold text-sky-300 flex items-center gap-2">
             <BarChart3 className="w-5 h-5" /> Ana Site Çerez &amp; Müşteri Davranış Analizi
           </h2>
-          <p className="text-gray-300 text-[11px]">Siteye giren ziyaretçilerin çerez onaylı gezinme, süit ilgisi ve terk edilen rezervasyon verileri.</p>
+          <p className="text-gray-300 text-[11px]">Ziyaretçi cihaz dağılımı, süit ilgi hunisi, en çok aranan tarihler ve canlı aktivite akışı.</p>
         </div>
+        <button type="button" onClick={loadAnalytics} className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold">🔄 Yenile</button>
       </div>
+
+      {/* KPI CARDS */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="rounded-2xl bg-black/35 p-3.5 border border-white/10"><div className="text-gray-400 text-[10px]">Sayfa Ziyareti</div><div className="text-2xl font-extrabold text-white mt-1">{totalViews}</div></div>
-        <div className="rounded-2xl bg-black/35 p-3.5 border border-white/10"><div className="text-gray-400 text-[10px]">Mobil Ziyaretçi</div><div className="text-2xl font-extrabold text-sky-300 mt-1">{mobileViews} / {totalViews}</div></div>
-        <div className="rounded-2xl bg-black/35 p-3.5 border border-white/10"><div className="text-gray-400 text-[10px]">Rezervasyon İlgisi</div><div className="text-2xl font-extrabold text-amber-300 mt-1">{modalOpens.length}</div></div>
-        <div className="rounded-2xl bg-black/35 p-3.5 border border-white/10"><div className="text-gray-400 text-[10px]">Terk Edilen Form</div><div className="text-2xl font-extrabold text-rose-300 mt-1">{abandoned}</div></div>
-      </div>
-      <div className="grid sm:grid-cols-2 gap-3">
-        <div className="rounded-2xl bg-black/30 p-3.5 border border-white/10 space-y-1.5">
-          <div className="font-bold text-amber-300">🏨 En Çok İncelenen Süitler</div>
-          {topSuites.length === 0 ? <div className="text-gray-400">Veri toplanıyor...</div> : topSuites.map(([k, v]) => <div key={k} className="flex justify-between border-b border-white/5 pb-1"><span>{k}</span><strong>{v} kez</strong></div>)}
+        <div className="rounded-2xl bg-black/40 p-3.5 border border-white/10">
+          <div className="text-gray-400 text-[10px] font-bold uppercase">Sayfa Ziyareti</div>
+          <div className="text-2xl font-extrabold text-white mt-1">{totalViews}</div>
         </div>
-        <div className="rounded-2xl bg-black/30 p-3.5 border border-white/10 space-y-1.5">
+        <div className="rounded-2xl bg-black/40 p-3.5 border border-sky-400/25">
+          <div className="text-sky-300 text-[10px] font-bold uppercase">Mobil vs Masaüstü</div>
+          <div className="text-2xl font-extrabold text-sky-300 mt-1">%{mobilePct} Mobil</div>
+          <div className="text-[10px] text-gray-400">{mobileViews} Mobil • {desktopViews} Masaüstü</div>
+        </div>
+        <div className="rounded-2xl bg-black/40 p-3.5 border border-amber-400/25">
+          <div className="text-amber-300 text-[10px] font-bold uppercase">Rezervasyon İlgisi</div>
+          <div className="text-2xl font-extrabold text-amber-300 mt-1">{modalOpens.length} <span className="text-xs font-normal text-gray-400">(%{interestPct})</span></div>
+        </div>
+        <div className="rounded-2xl bg-black/40 p-3.5 border border-rose-400/25">
+          <div className="text-rose-300 text-[10px] font-bold uppercase">Terk Edilen / Tamamlanan</div>
+          <div className="text-2xl font-extrabold text-rose-300 mt-1">{abandoned} <span className="text-xs font-normal text-emerald-300">/ {submits} Tamam</span></div>
+        </div>
+      </div>
+
+      {/* VISUAL FUNNEL & DEVICE SPLIT BARS */}
+      <div className="grid sm:grid-cols-2 gap-3">
+        <div className="rounded-2xl bg-black/30 p-4 border border-white/10 space-y-2">
+          <div className="flex justify-between font-bold text-sky-200">
+            <span>📱 Cihaz Dağılımı</span>
+            <span>%{mobilePct} Mobil / %{100 - mobilePct} Masaüstü</span>
+          </div>
+          <div className="h-3 w-full rounded-full bg-indigo-500/30 overflow-hidden flex">
+            <div style={{ width: `${mobilePct}%` }} className="bg-sky-400 h-full transition-all" />
+          </div>
+        </div>
+        <div className="rounded-2xl bg-black/30 p-4 border border-white/10 space-y-2">
+          <div className="flex justify-between font-bold text-amber-200">
+            <span>🎯 Form Tamamlama Oranı</span>
+            <span>%{completionPct} ({submits}/{modalOpens.length})</span>
+          </div>
+          <div className="h-3 w-full rounded-full bg-rose-500/30 overflow-hidden flex">
+            <div style={{ width: `${completionPct}%` }} className="bg-emerald-400 h-full transition-all" />
+          </div>
+        </div>
+      </div>
+
+      {/* SUITE INTEREST & DATES BAR CHARTS */}
+      <div className="grid sm:grid-cols-2 gap-3">
+        <div className="rounded-2xl bg-black/30 p-4 border border-white/10 space-y-2.5">
+          <div className="font-bold text-amber-300">🏨 En Çok İncelenen Süitler</div>
+          {topSuites.length === 0 ? <div className="text-gray-400">Veri toplanıyor...</div> : topSuites.map(([k, v]) => (
+            <div key={k} className="space-y-1">
+              <div className="flex justify-between text-[11px]"><span className="text-white font-medium truncate pr-2">{k}</span><strong className="text-amber-300 shrink-0">{v} kez</strong></div>
+              <div className="h-2 rounded-full bg-white/10 overflow-hidden"><div style={{ width: `${Math.round((v / maxSuite) * 100)}%` }} className="h-full bg-gradient-to-r from-amber-400 to-amber-300 rounded-full" /></div>
+            </div>
+          ))}
+        </div>
+        <div className="rounded-2xl bg-black/30 p-4 border border-white/10 space-y-2.5">
           <div className="font-bold text-emerald-300">📅 En Çok Aranan Giriş Tarihleri</div>
-          {topDates.length === 0 ? <div className="text-gray-400">Veri toplanıyor...</div> : topDates.map(([k, v]) => <div key={k} className="flex justify-between border-b border-white/5 pb-1"><span>{k}</span><strong>{v} arama</strong></div>)}
+          {topDates.length === 0 ? <div className="text-gray-400">Veri toplanıyor...</div> : topDates.map(([k, v]) => (
+            <div key={k} className="space-y-1">
+              <div className="flex justify-between text-[11px]"><span className="text-white font-medium">{k}</span><strong className="text-emerald-300">{v} arama</strong></div>
+              <div className="h-2 rounded-full bg-white/10 overflow-hidden"><div style={{ width: `${Math.round((v / maxDate) * 100)}%` }} className="h-full bg-gradient-to-r from-emerald-400 to-teal-300 rounded-full" /></div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* RECENT VISITOR TIMELINE */}
+      <div className="rounded-2xl bg-black/30 p-4 border border-white/10 space-y-2">
+        <div className="font-bold text-white flex items-center justify-between">
+          <span>🕒 Son Ziyaretçi Hareketleri (Canlı Akış)</span>
+          <span className="text-[10px] text-gray-400">Son {recentEvents.length} kayıt</span>
+        </div>
+        <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+          {recentEvents.map((ev) => {
+            const dev = ev.details?.device === 'mobile' ? '📱 Mobil' : '💻 Masaüstü';
+            const rLabel = resolveRoomLabel(ev.details?.meta?.suiteId, ev.details?.meta?.roomNum);
+            const dt = ev.details?.meta?.checkInDate ? ` • Tarih: ${ev.details.meta.checkInDate}` : '';
+            const actLabel =
+              ev.status === 'page_view'
+                ? '👁️ Site Ziyareti'
+                : ev.status === 'booking_modal_open'
+                ? `🛏️ Süit İlgisi (${rLabel}${dt})`
+                : ev.status === 'booking_submit'
+                ? `✅ Rezervasyon Gönderildi (${rLabel}${dt})`
+                : `⚡ ${ev.status}`;
+            return (
+              <div key={ev.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/[0.04] border border-white/5 px-3 py-1.5 text-[11px]">
+                <span className="text-gray-200 font-medium">{actLabel}</span>
+                <span className="text-gray-400 text-[10px]">{dev} • {new Date(ev.created_at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })}</span>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

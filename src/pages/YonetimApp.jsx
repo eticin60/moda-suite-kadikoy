@@ -8726,7 +8726,7 @@ export default function YonetimApp() {
               rooms={rooms}
               onCouponChanged={loadActiveCoupons}
             />
-            {isPatron && <SiteAnalyticsPanel />}
+            {isPatron && <SiteAnalyticsPanel rooms={rooms} />}
           </div>
         )}
 
