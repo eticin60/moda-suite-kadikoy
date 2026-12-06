@@ -456,11 +456,12 @@ export default function YonetimApp() {
   const [resFilterStatus, setResFilterStatus] = useState('current_upcoming');
   const [resFilterRoom, setResFilterRoom] = useState('all');
   const [resFilterChannel, setResFilterChannel] = useState('all');
-  const getDateConflict = (roomId, checkIn, checkOut) => {
+  const getDateConflict = (roomId, checkIn, checkOut, excludeResId = null) => {
     if (!roomId || !checkIn || !checkOut) return null;
     if (checkOut < checkIn) return { reason: 'Çıkış tarihi giriş tarihinden önce olamaz.' };
     const hit = reservations.find(
       (r) =>
+        r.id !== excludeResId &&
         r.room_id === Number(roomId) &&
         r.status !== 'cancelled' &&
         r.status !== 'checked_out' &&
@@ -478,6 +479,97 @@ export default function YonetimApp() {
       hit,
       reason: `${hit.status === 'blocked' ? 'SATIŞA KAPALI (BLOKAJ)' : 'DOLU / REZERVE'} — Oda ${rmNo}: ${gName} (${gCnt} kişi) | 📥 Giriş: ${hit.check_in} ${inT} → 📤 Çıkış: ${hit.check_out} ${outT} • ${getChannelLabel(hit.channel)} [${hit.reservation_code}]`,
     };
+  };
+
+  const getFreeRoomsForRange = (checkIn, checkOut, excludeResId = null) =>
+    rooms.filter((rm) => !getDateConflict(rm.id, checkIn, checkOut, excludeResId));
+
+  const moveReservationSafely = (resObj, targetRoom, partnerRes = null) => {
+    if (!resObj?.id || !targetRoom?.id) return;
+    const targetConflict = getDateConflict(targetRoom.id, resObj.check_in, resObj.check_out, resObj.id);
+    if (targetConflict) {
+      setStatusMsg(`⚠️ Taşıma engellendi — Hedef Oda ${targetRoom.room_number} bu tarihlerde dolu: ${targetConflict.reason}`);
+      return;
+    }
+    const gNames = resObj.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || resObj.reservation_code;
+    const needCap = resObj.guest_count || resObj.reservation_guests?.length || 1;
+    const targetCap = targetRoom.capacity || 2;
+    const capWarn = targetCap < needCap ? `⚠️ DİKKAT: Misafir ${needCap} kişi, hedef Oda ${targetRoom.room_number} kapasitesi ${targetCap} kişilik!` : `✓ Kapasite uygun (${needCap} kişi / ${targetCap} kişilik oda).`;
+    const oldRmNo = resObj.rooms?.room_number || resObj.room_id;
+    setConfirmAction({
+      title: `🔀 Oda Taşıma Onayı (Oda ${oldRmNo} → Oda ${targetRoom.room_number})`,
+      message: `${gNames} (${getChannelLabel(resObj.channel)} • ${resObj.check_in} → ${resObj.check_out}) kaydını Oda ${targetRoom.room_number}'a taşımak istiyor musunuz?`,
+      details: `Hedef Oda: ${targetRoom.name || `Oda ${targetRoom.room_number}`} (₺${getNightlyPriceForDate(targetRoom, resObj.check_in).toLocaleString('tr-TR')}/gece)\n${capWarn}${partnerRes ? `\nKarşılaştırma: Diğer kayıt mevcut odasında kalır.` : ''}${resObj.status === 'checked_in' ? `\nNot: Misafir girişli olduğu için eski Oda ${oldRmNo}'nun temizlik durumunu kontrol etmeyi unutmayın.` : ''}`,
+      confirmLabel: `🔀 Evet, Oda ${targetRoom.room_number}'a Taşı`,
+      tone: targetCap < needCap ? 'rose' : 'amber',
+      onConfirm: async () => {
+        const cleanNotes = (resObj.notes || '').replace(/\s*\([^)]*çakış[^)]*\)/gi, '').trim();
+        const pRes = await portalExec('update_res_details', {
+          reservation_id: resObj.id,
+          room_id: targetRoom.id,
+          notes: cleanNotes || null,
+        });
+        if (pRes) {
+          if (pRes.error) { setStatusMsg(`Oda taşıma hatası: ${pRes.error.message}`); return; }
+        } else {
+          const { error } = await supabase.from('reservations').update({ room_id: targetRoom.id, notes: cleanNotes || null }).eq('id', resObj.id);
+          if (error) { setStatusMsg(`Oda taşıma hatası: ${error.message}`); return; }
+        }
+        await recordStaffAction('ODA_DEGISTIR', resObj.reservation_code, `${gNames}: Oda ${oldRmNo} → Oda ${targetRoom.room_number}`);
+        setStatusMsg(`✅ ${gNames} (${resObj.reservation_code}) → Oda ${targetRoom.room_number}'a taşındı! Tüm takvim ve hesaplar güncellendi.`);
+        await loadAll();
+      },
+    });
+  };
+
+  const renderConflictResolverBox = (conflict, checkIn, checkOut, onPickNewRoom) => {
+    if (!conflict) return null;
+    const altForNew = getFreeRoomsForRange(checkIn, checkOut);
+    const hitRes = conflict.hit;
+    const altForHit = hitRes ? getFreeRoomsForRange(hitRes.check_in, hitRes.check_out, hitRes.id).filter((rm) => rm.id !== hitRes.room_id) : [];
+    const hitName = hitRes?.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || hitRes?.reservation_code || 'Mevcut Kayıt';
+    return (
+      <div className="rounded-2xl bg-rose-950/60 border border-rose-400/55 p-3 space-y-2.5 text-xs">
+        <div className="text-rose-200 font-bold flex items-start gap-2">
+          <span className="shrink-0">⚠️</span>
+          <span>{conflict.reason}</span>
+        </div>
+        {altForNew.length > 0 && (
+          <div className="space-y-1">
+            <div className="text-[11px] text-emerald-300 font-bold">💡 Çözüm 1 — Yeni Kaydı Bu Tarihlerde Boş Olan Odaya Al:</div>
+            <div className="flex flex-wrap gap-1.5">
+              {altForNew.map((rm) => (
+                <button
+                  key={`alt-new-${rm.id}`}
+                  type="button"
+                  onClick={() => onPickNewRoom(rm)}
+                  className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/45 text-emerald-200 font-bold text-[11px]"
+                >
+                  🔀 Oda {rm.room_number} ({rm.capacity}k • ₺{calcRoomStayPrice(rm.id, checkIn, checkOut).toLocaleString('tr-TR')})
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {hitRes && altForHit.length > 0 && (
+          <div className="space-y-1 pt-1 border-t border-white/10">
+            <div className="text-[11px] text-amber-300 font-bold">📦 Çözüm 2 — Çakışan Kaydı ({hitName}) Başka Odaya Taşı:</div>
+            <div className="flex flex-wrap gap-1.5">
+              {altForHit.slice(0, 5).map((rm) => (
+                <button
+                  key={`alt-hit-${rm.id}`}
+                  type="button"
+                  onClick={() => moveReservationSafely(hitRes, rm)}
+                  className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/45 text-amber-200 font-bold text-[11px]"
+                >
+                  📦 {hitName.split(' ')[0]} → Oda {rm.room_number}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
   };
 
   const [waRaw, setWaRaw] = useState('');
@@ -8404,6 +8496,27 @@ export default function YonetimApp() {
                               ❌ Rezervasyon İptal
                             </button>
                           )}
+                          {activeRes.status !== 'cancelled' && activeRes.status !== 'checked_out' && (() => {
+                            const freeMoveTargets = getFreeRoomsForRange(activeRes.check_in, activeRes.check_out, activeRes.id).filter((x) => Number(x.id) !== Number(activeRes.room_id));
+                            return (
+                              <select
+                                value=""
+                                onChange={(e) => {
+                                  const tRm = rooms.find((x) => Number(x.id) === Number(e.target.value));
+                                  if (tRm) moveReservationSafely(activeRes, tRm);
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg bg-indigo-500/25 hover:bg-indigo-500/35 border border-indigo-400/45 text-indigo-100 font-bold text-xs cursor-pointer"
+                                title="Bu kaydı tarihlerinde boş olan başka bir odaya taşı"
+                              >
+                                <option value="" className="bg-[#0e1933]">🔀 Odayı Taşı ({freeMoveTargets.length} boş)</option>
+                                {freeMoveTargets.map((tRm) => (
+                                  <option key={`mv-${tRm.id}`} value={tRm.id} className="bg-[#0e1933]">
+                                    → Oda {tRm.room_number} ({tRm.capacity} Kişi • {tRm.housekeeping_status === 'clean' ? 'Temiz' : 'Temizlikte'})
+                                  </option>
+                                ))}
+                              </select>
+                            );
+                          })()}
                           <button
                             type="button"
                             onClick={() => setRoomPriceEdit({
@@ -9764,11 +9877,14 @@ export default function YonetimApp() {
                     </label>
                     {(() => {
                       const conflict = getDateConflict(rm?.id, newRes.check_in, newRes.check_out);
-                      return conflict ? (
-                        <div className="rounded-xl bg-rose-500/20 border border-rose-400/50 p-2.5 text-rose-200 font-semibold">
-                          ⚠️ {conflict.reason}
-                        </div>
-                      ) : null;
+                      return renderConflictResolverBox(conflict, newRes.check_in, newRes.check_out, (altRm) => {
+                        setNewRes((prev) => ({
+                          ...prev,
+                          room_id: altRm.id,
+                          guest_paid_total: calcRoomStayPrice(altRm.id, prev.check_in, prev.check_out),
+                        }));
+                        setSelectedRoomModal(altRm.id);
+                      });
                     })()}
                     <button type="submit" disabled={Boolean(getDateConflict(rm?.id, newRes.check_in, newRes.check_out))} className="w-full py-2.5 rounded-xl bg-emerald-500 disabled:bg-gray-600 disabled:text-gray-300 text-black font-bold">
                       Oda {rm?.room_number}'i Doldur &amp; Takvimi Kilitle
@@ -11063,12 +11179,13 @@ export default function YonetimApp() {
 
             {(() => {
               const conflict = getDateConflict(newRes.room_id, newRes.check_in, newRes.check_out);
-              return conflict ? (
-                <div className="rounded-2xl bg-rose-500/20 border border-rose-400/50 p-3 text-rose-200 font-semibold flex items-center gap-2">
-                  <span>⚠️</span>
-                  <span>{conflict.reason}</span>
-                </div>
-              ) : null;
+              return renderConflictResolverBox(conflict, newRes.check_in, newRes.check_out, (altRm) => {
+                setNewRes((prev) => ({
+                  ...prev,
+                  room_id: altRm.id,
+                  guest_paid_total: calcRoomStayPrice(altRm.id, prev.check_in, prev.check_out),
+                }));
+              });
             })()}
 
             {statusMsg && (statusMsg.toLowerCase().includes('hata') || statusMsg.toLowerCase().includes('kaydedilemedi')) ? (
