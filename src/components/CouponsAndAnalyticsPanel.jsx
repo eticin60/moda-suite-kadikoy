@@ -24,6 +24,30 @@ import { supabase } from '../lib/supabaseClient';
 
 const COUPON_API = '/api/coupon';
 
+const SUITE_MEDIA_MAP = {
+  '1': { name: 'Oda 1 — Uzun Dönem / Standart Süit', cover: '/og-preview.jpg' },
+  '2': { name: 'Oda 2 — Bahçe & Dış Oturmalı Süit', cover: '/assets/hotel/2-numara/yatak-odasi.avif' },
+  '3': { name: 'Oda 3 — Balkonlu & Bahçe Manzaralı Süit', cover: '/assets/hotel/3-numara/oda1.avif' },
+  '4': { name: 'Oda 4 — Geniş Aile & Balkonlu Süit', cover: '/assets/hotel/4-numara/oda.jpg' },
+  '5': { name: 'Oda 5 — Şehir Manzaralı Deluxe Süit', cover: '/assets/hotel/5-numara/yatak-odasi.avif' },
+  '6': { name: 'Oda 6 — Geniş 1+1 Mutfaklı Süit', cover: '/assets/hotel/6-numara/yatak-odasi1.avif' },
+  '7': { name: 'Oda 7 — Manzaralı 1+1 Mutfaklı Süit', cover: '/assets/hotel/7-numara/yatak-odasi1.avif' },
+  '8': { name: 'Oda 8 — Köşe 1+1 Aydınlık Süit', cover: '/assets/hotel/8-numara/yatak-odasi1.avif' },
+  '9': { name: 'Oda 9 — Çatı Katı & Özel Teraslı Süit', cover: '/assets/hotel/9-numara/yatak-odasi.avif' },
+  '10': { name: 'Oda 10 — Büyük 2+1 Aile Süiti', cover: '/assets/hotel/10-numara/1.yatak-odasi.jpg' },
+};
+
+function resolveSuiteInfo(suiteId, roomNum, rooms = []) {
+  const numFromSlug = String(suiteId || '').replace(/^oda[-_]?/i, '').trim();
+  const num = String(roomNum || numFromSlug || '').trim();
+  const rm = (rooms || []).find((r) => String(r.room_number) === num || String(r.slug || '').toLowerCase() === String(suiteId || '').toLowerCase());
+  const media = SUITE_MEDIA_MAP[num] || null;
+  return {
+    name: rm ? `Oda ${rm.room_number} — ${rm.name}` : media?.name || suiteId || 'Genel Vitrin',
+    cover: media?.cover || '/og-preview.jpg',
+  };
+}
+
 const normDigits10 = (v = '') => String(v || '').replace(/\D/g, '').slice(-10);
 const normDoc = (v = '') => String(v || '').trim().toUpperCase();
 const normName = (v = '') => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -783,11 +807,13 @@ export function SiteAnalyticsPanel({ rooms = [] }) {
   const completionPct = modalOpens.length > 0 ? Math.round((submits / modalOpens.length) * 100) : 0;
 
   const suiteCounts = {};
+  const suiteCovers = {};
   const dateCounts = {};
   modalOpens.forEach((e) => {
-    const label = resolveRoomLabel(e.details?.meta?.suiteId, e.details?.meta?.roomNum);
+    const info = resolveSuiteInfo(e.details?.meta?.suiteId, e.details?.meta?.roomNum, rooms);
     const d = e.details?.meta?.checkInDate;
-    suiteCounts[label] = (suiteCounts[label] || 0) + 1;
+    suiteCounts[info.name] = (suiteCounts[info.name] || 0) + 1;
+    suiteCovers[info.name] = info.cover;
     if (d) dateCounts[d] = (dateCounts[d] || 0) + 1;
   });
   const topSuites = Object.entries(suiteCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
@@ -857,9 +883,12 @@ export function SiteAnalyticsPanel({ rooms = [] }) {
         <div className="rounded-2xl bg-black/30 p-4 border border-white/10 space-y-2.5">
           <div className="font-bold text-amber-300">🏨 En Çok İncelenen Süitler</div>
           {topSuites.length === 0 ? <div className="text-gray-400">Veri toplanıyor...</div> : topSuites.map(([k, v]) => (
-            <div key={k} className="space-y-1">
-              <div className="flex justify-between text-[11px]"><span className="text-white font-medium truncate pr-2">{k}</span><strong className="text-amber-300 shrink-0">{v} kez</strong></div>
-              <div className="h-2 rounded-full bg-white/10 overflow-hidden"><div style={{ width: `${Math.round((v / maxSuite) * 100)}%` }} className="h-full bg-gradient-to-r from-amber-400 to-amber-300 rounded-full" /></div>
+            <div key={k} className="flex items-center gap-2.5 rounded-xl bg-white/[0.04] border border-white/5 p-2">
+              <img src={suiteCovers[k] || '/og-preview.jpg'} alt={k} className="w-11 h-11 rounded-lg object-cover border border-amber-400/35 shrink-0" />
+              <div className="flex-1 min-w-0 space-y-1">
+                <div className="flex justify-between text-[11px]"><span className="text-white font-semibold truncate pr-2">{k}</span><strong className="text-amber-300 shrink-0">{v} kez</strong></div>
+                <div className="h-2 rounded-full bg-white/10 overflow-hidden"><div style={{ width: `${Math.round((v / maxSuite) * 100)}%` }} className="h-full bg-gradient-to-r from-amber-400 to-amber-300 rounded-full" /></div>
+              </div>
             </div>
           ))}
         </div>
