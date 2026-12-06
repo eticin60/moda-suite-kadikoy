@@ -431,7 +431,7 @@ export function buildZReportData({
   const todayCheckIns = reservations.filter((r) => r.check_in === targetDate && r.status !== 'cancelled' && r.status !== 'blocked');
   const todayCheckOuts = reservations.filter((r) => (r.check_out === targetDate || r.payment_breakdown?.actual_check_out_date === targetDate) && r.status === 'checked_out');
 
-  const pendingCollections = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && Number(r.remaining_balance || 0) > 0);
+  const pendingCollections = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.check_in <= targetDate && Number(r.remaining_balance || 0) > 0);
   const pendingTotalTry = pendingCollections.reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
 
   // KBS eksik sayısı (aktif odadakiler)

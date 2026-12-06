@@ -346,7 +346,7 @@ export default function YonetimApp() {
   const [monthlyChannelFilter, setMonthlyChannelFilter] = useState('all');
   const [monthlySearch, setMonthlySearch] = useState('');
   const [remainingSearch, setRemainingSearch] = useState('');
-  const [remainingCategory, setRemainingCategory] = useState('all');
+  const [remainingCategory, setRemainingCategory] = useState('due_now');
   const [kbsSearch, setKbsSearch] = useState('');
   const [kbsStatusFilter, setKbsStatusFilter] = useState('all');
   const [kbsRoomFilter, setKbsRoomFilter] = useState('all');

@@ -366,32 +366,46 @@ async function processOutboxQueue(client) {
 
 async function processNightlyZReport(client, force = false) {
   const now = new Date();
-  const today = toLocalDateStr(now);
-  if (!force && (now.getHours() !== 23 || now.getMinutes() < 55)) return;
+  // Her gece 00:00 - 00:20 arası (az önce biten günün raporu!)
+  if (!force && (now.getHours() !== 0 || now.getMinutes() > 20)) return;
+  const reportDateObj = force ? now : new Date(now.getTime() - 86400000);
+  const reportDate = toLocalDateStr(reportDateObj);
 
-  const existing = await sbGet(`automation_logs?job_name=eq.wa_zreport_sent&status=eq.${today}&limit=1&select=id`);
+  const existing = await sbGet(`automation_logs?job_name=eq.wa_zreport_sent&status=eq.${reportDate}&limit=1&select=id`);
   if (!force && Array.isArray(existing) && existing.length > 0) return;
 
   const [rooms, reservations, guests, ledger, orders] = await Promise.all([
     sbGet('rooms?select=id,room_number,housekeeping_status'),
-    sbGet(`reservations?check_out=gte.${today}&status=neq.cancelled&select=*,reservation_guests(*)`),
+    sbGet(`reservations?check_out=gte.${reportDate}&status=neq.cancelled&select=*,reservation_guests(*)`),
     sbGet('reservation_guests?select=id,reservation_id,id_number,kbs_reported'),
-    sbGet(`finance_ledger?entry_date=eq.${today}&select=*`),
-    sbGet(`folio_orders?created_at=gte.${today}T00:00:00&select=*`),
+    sbGet(`finance_ledger?entry_date=eq.${reportDate}&select=*`),
+    sbGet(`folio_orders?created_at=gte.${reportDate}T00:00:00&select=*`),
   ]);
 
-  const report = buildZReportData({ dateStr: today, rooms, reservations, guests, ledger, orders });
-  const jpegBuf = await renderZReportJpegBuffer(client, report);
-  const media = new MessageMedia('image/jpeg', jpegBuf.toString('base64'), `modasuite-z-raporu-${today}.jpg`);
-
+  const report = buildZReportData({ dateStr: reportDate, rooms, reservations, guests, ledger, orders });
   const wid = await client.getNumberId(Z_REPORT_WHATSAPP_NUMBER);
-  if (wid) {
-    await client.sendMessage(wid._serialized, media, {
-      caption: `Sayın Nurcan Fırıldak Çağlayan Hanımefendi,\nKadıköy Moda Suit Hotel *${today}* tarihli gün sonu Z-Raporu bilgilerinize saygıyla sunulur. 📊`,
-    });
-    await logAutomation('wa_zreport_sent', today, { to: Z_REPORT_WHATSAPP_NUMBER, totalIncome: report.finance.totalIncome });
-    console.log(`✅ Z-Raporu JPEG gönderildi -> +${Z_REPORT_WHATSAPP_NUMBER}`);
+  if (!wid) return;
+
+  const fmtTry = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`;
+  const captionText = [
+    `Sayın Nurcan Fırıldak Çağlayan Hanımefendi,`,
+    `Kadıköy Moda Suit Hotel *${reportDate}* tarihli gün sonu Z-Raporu bilgilerinize saygıyla sunulur:`,
+    `• Nakit: ${fmtTry(report.finance.cashIn)} | POS: ${fmtTry(report.finance.posIn)} | Şirket IBAN: ${fmtTry(report.finance.companyIbanIn)} | Şahıs IBAN: ${fmtTry(report.finance.personalIbanIn)}`,
+    `• Gider: -${fmtTry(report.finance.totalExpense)} | *NET KASA: ${fmtTry(report.finance.netCashflow)}*`,
+    `• Platform (Ayrı): Airbnb ${report.ota?.airbnbLabel || '₺0'} | Expedia ${report.ota?.expediaLabel || '€0'}`,
+    `• Doluluk: ${report.occupancy.occupied}/${report.occupancy.totalRooms} Oda`,
+  ].join('\n');
+
+  try {
+    const jpegBuf = await renderZReportJpegBuffer(client, report);
+    const media = new MessageMedia('image/jpeg', jpegBuf.toString('base64'), `modasuite-z-raporu-${reportDate}.jpg`);
+    await client.sendMessage(wid._serialized, media, { caption: captionText });
+  } catch (err) {
+    console.error('⚠️ Z-Raporu JPEG üretilemedi, metin olarak gönderiliyor:', err?.message);
+    await client.sendMessage(wid._serialized, captionText);
   }
+  await logAutomation('wa_zreport_sent', reportDate, { to: Z_REPORT_WHATSAPP_NUMBER, totalIncome: report.finance.totalIncome });
+  console.log(`✅ Z-Raporu gönderildi (${reportDate}) -> +${Z_REPORT_WHATSAPP_NUMBER}`);
 }
 
 const chromeCandidates = [
