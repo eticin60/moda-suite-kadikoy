@@ -25,6 +25,7 @@ import { downloadCsv, printHtmlReport } from '../lib/exportUtils';
 import { buildWelcomeUpsellMessage, buildMorningBreakfastMessage, buildEveningGardenMessage, detectGuestLanguage, buildZReportData, renderZReportJpeg, Z_REPORT_WHATSAPP_NUMBER } from '../lib/automationUtils';
 import { CouponsPanel, SiteAnalyticsPanel } from '../components/CouponsAndAnalyticsPanel';
 import { getKbsCountryCode } from '../lib/kbsCountryMap';
+import * as XLSX from 'xlsx';
 
 function parseWhatsAppQuickNote(text, rooms) {
   const roomMatch = text.match(/(?:oda\s*#?|room\s*)(\d{1,2})/i) || text.match(/\b([2-9]|10)\s*(?:nolu|numara|numaralı)/i);
@@ -2260,7 +2261,7 @@ export default function YonetimApp() {
       : modeOrGuests === true
       ? guests.filter((g) => g.reservations?.check_in === todayIso || String(g.arrival_at || '').slice(0, 10) === todayIso)
       : guests;
-    const header = ['TC KimlikNo', 'GecerliBelge', 'Adi', 'Soyadi', 'Dogum Tarihi', 'Cinsiyet', 'Cep Telefonu', 'Arac Plaka', 'VerilenOda', 'Uyruğu'].join(',');
+    const header = ['TC KimlikNo', 'GecerliBelge', 'Adi', 'Soyadi', 'Dogum Tarihi', 'Cinsiyet', 'Cep Telefonu', 'Arac Plaka', 'VerilenOda', 'Uyruğu'];
     const cleanAlphaSpace = (s) => String(s || '').replace(/[^a-zA-ZçğıöşüÇĞİÖŞÜ0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
     const cleanAlphaNum = (s) => String(s || '').replace(/[^a-zA-ZçğıöşüÇĞİÖŞÜ0-9]/g, '').trim();
     const rows = list.map((g) => {
@@ -2286,15 +2287,14 @@ export default function YonetimApp() {
       const uyrukKod = isTc ? 1 : getKbsCountryCode(g.nationality);
       const plaka = cleanAlphaNum(g.vehicle_plate || '');
       const oda = cleanAlphaNum(g.reservations?.rooms?.room_number || g.reservations?.room_id || '');
-      return [tc, belge, ad, soyad, dob, cinsiyet, tel, plaka, oda, uyrukKod].join(',');
+      return [tc, belge, ad, soyad, dob, cinsiyet, tel, plaka, oda, uyrukKod];
     });
-    const blob = new Blob([[header, ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Sayfa1');
     const suffix = customLabel ? `${customLabel}-` : modeOrGuests === true ? 'bugun-giris-' : '';
-    a.download = `modasuite-emniyet-kbs-${suffix}${todayIso}.csv`;
-    a.click();
-    setStatusMsg(`${list.length} misafir resmi Emniyet KBS Excel (CSV) formatında indirildi.`);
+    XLSX.writeFile(wb, `modasuite-emniyet-kbs-${suffix}${todayIso}.xlsx`);
+    setStatusMsg(`${list.length} misafir resmi Emniyet KBS Excel (.xlsx) olarak indirildi.`);
   };
 
   const exportKbsXml = () => {
