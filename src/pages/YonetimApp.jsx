@@ -22,6 +22,7 @@ import {
 import { supabase } from '../lib/supabaseClient';
 import { scanIdDocument, scanIdDocuments, parseGuestImages } from '../lib/idScanner';
 import { downloadCsv, printHtmlReport } from '../lib/exportUtils';
+import { buildWelcomeUpsellMessage, buildZReportData, renderZReportJpeg, Z_REPORT_WHATSAPP_NUMBER } from '../lib/automationUtils';
 
 function parseWhatsAppQuickNote(text, rooms) {
   const roomMatch = text.match(/(?:oda\s*#?|room\s*)(\d{1,2})/i) || text.match(/\b([2-9]|10)\s*(?:nolu|numara|numaralı)/i);
@@ -138,6 +139,8 @@ export default function YonetimApp() {
   const [authEmail, setAuthEmail] = useState('admin@modasuitehotel.com');
   const [authPass, setAuthPass] = useState('');
   const [authError, setAuthError] = useState('');
+  const [zReportPreview, setZReportPreview] = useState(null);
+  const [pmsSearch, setPmsSearch] = useState('');
 
   const [roleView, setRoleView] = useState(() => {
     if (expectedStaffRole) return expectedStaffRole;
@@ -359,11 +362,56 @@ export default function YonetimApp() {
   const [notifWindow, setNotifWindow] = useState('24h');
   const [liveEventFeed, setLiveEventFeed] = useState([]);
 
+  const urlBase64ToUint8Array = (base64String) => {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+    return outputArray;
+  };
+
+  const subscribeBgWebPush = async (role = 'patron') => {
+    try {
+      if (typeof navigator === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+      if (Notification.permission !== 'granted') return;
+      const vapidKey = import.meta.env.VITE_VAPID_PUBLIC_KEY || 'BCvvdcplMA3UFfZqV9NyQ0w5ow5R_mYkSzjJlhvoQuOF6h8vqxJkDdnE3HusZT4i2ha19FzncQWx4NrwweEhjVM';
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vapidKey),
+        });
+      }
+      await fetch('https://moda-suite-kadikoy.vercel.app/api/push-notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'subscribe', role, subscription: sub.toJSON() }),
+      }).catch(() => {});
+    } catch {}
+  };
+
+  const sendBgWebPush = (title, body, tag = 'modasuite') => {
+    try {
+      fetch('https://moda-suite-kadikoy.vercel.app/api/push-notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({ action: 'send', title, body, url: '/yonetim.html', tag }),
+      }).catch(() => {});
+    } catch {}
+  };
+
   useEffect(() => {
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      navigator.serviceWorker.register('/sw.js').then(() => {
+        if (isPatron && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          void subscribeBgWebPush(effectiveRole);
+        }
+      }).catch(() => {});
     }
-  }, []);
+  }, [isPatron, effectiveRole]);
 
   const pushLiveNotification = async (title, body, tone = 'info') => {
     const evt = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, title, body, tone, at: new Date().toISOString() };
@@ -401,7 +449,8 @@ export default function YonetimApp() {
       const p = await Notification.requestPermission();
       setNotifPerm(p);
       if (p === 'granted') {
-        await pushLiveNotification('🔔 Moda Suite Bildirimleri Aktif!', 'Yeni rezervasyon, giriş, çıkış ve temizlik hareketleri anında telefonunuza gelecek.', 'info');
+        if (isPatron) await subscribeBgWebPush(effectiveRole);
+        await pushLiveNotification('🔔 Moda Suite Bildirimleri Aktif!', 'Sayfa kapalı olsa bile yeni rezervasyon, giriş, çıkış ve temizlik bildirimleri telefonunuza gelecek.', 'info');
       }
     } catch {}
   };
@@ -1386,6 +1435,7 @@ export default function YonetimApp() {
     const prevHk = rmObj?.housekeeping_status;
     setRooms((prev) => prev.map((rm) => (Number(rm.id) === Number(roomId) ? { ...rm, housekeeping_status: status } : rm)));
     setStatusMsg(`Oda ${rmNo} durumu güncellendi: ${status === 'clean' ? 'Temiz & Hazır ✓' : status === 'dirty' ? 'Temizlik Bekliyor' : status === 'inspecting' ? '🛎️ Oda İsteği Gönderildi' : '🔧 Bakımda'}`);
+    sendBgWebPush(`🧹 Oda ${rmNo} Temizlik`, `Durum: ${status === 'clean' ? 'Temiz & Hazır ✓' : status === 'dirty' ? 'Temizlik Bekliyor' : status}`, `hk-${roomId}`);
     const pRes = await portalExec('hk_status', { room_id: Number(roomId), status, note: noteText || undefined });
     if (pRes) {
       if (pRes.error) {
@@ -1482,6 +1532,14 @@ export default function YonetimApp() {
       setRooms((prev) => prev.map((rm) => (Number(rm.id) === Number(resRow.room_id) ? { ...rm, housekeeping_status: markClean ? 'clean' : 'dirty' } : rm)));
     }
     setStatusMsg(`Oda ${roomNum} (${resRow.reservation_code}) durumu: ${nextStatus}`);
+    if (nextStatus === 'checked_in' || nextStatus === 'checked_out') {
+      const gLabel = (resRow.reservation_guests || []).map((g) => g.full_name).filter(Boolean).join(', ') || resRow.reservation_code;
+      sendBgWebPush(
+        nextStatus === 'checked_in' ? `🛎️ Oda ${roomNum} Giriş (Check-in)` : `🚪 Oda ${roomNum} Çıkış (Check-out)`,
+        `${gLabel} • ${resRow.reservation_code}`,
+        `res-${resRow.id}`
+      );
+    }
     const pRes = await portalExec('res_status', {
       reservation_id: resRow.id,
       status: nextStatus,
@@ -1918,6 +1976,7 @@ export default function YonetimApp() {
           if (!pLed) await supabase.from('finance_ledger').insert(ledPayload);
         }
         setStatusMsg(`✨ ModaAI: Oda ${targetRm.room_number} (${gList.map((x) => x.full_name).join(', ')}) sisteme işlendi!`);
+        sendBgWebPush(`🆕 Yeni Rezervasyon — Oda ${targetRm.room_number}`, `${gList.map((x) => x.full_name).join(', ')} (${ci} → ${co})`, `new-${code}`);
       }
       setShowModaAi(false);
       setModaAiText('');
@@ -3112,7 +3171,8 @@ export default function YonetimApp() {
                 const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
                 const exp = Math.max(Number(r.guest_count || 0), rG.length || 0, 1);
                 const missingId = rG.length < exp || rG.some((g) => !g.id_number);
-                const missingKbs = !missingId && rG.some((g) => !g.kbs_reported);
+                const missingKbs = rG.length === 0 || rG.some((g) => !g.kbs_reported);
+                const kbsDone = !missingId && !missingKbs;
                 const isShort = isShortStayRes(r);
                 if (!missingId && !missingKbs && !isShort) return;
                 const rmNo = Number(r.rooms?.room_number || r.room_id);
@@ -3123,12 +3183,15 @@ export default function YonetimApp() {
                   gName,
                   missingId,
                   missingKbs,
+                  kbsDone,
                   idProgress: `${rG.filter((g) => g.id_number).length}/${exp}`,
                   isShort,
                   timeSpan: `${r.check_in_time || '12:00'} → ${r.check_out_time || '11:00'}`,
                   hasSuspended: false,
                 });
               });
+              const pendingCheckouts1030 = activeCheckIns.filter((r) => r.check_out <= todayStr);
+              const isZReportTime = nowObj.getHours() === 23 && nowObj.getMinutes() >= 55;
               suspendedToday.forEach((r) => {
                 const rmNo = Number(r.rooms?.room_number || r.room_id);
                 const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
@@ -3201,7 +3264,12 @@ export default function YonetimApp() {
                             )}
                             {c.missingKbs && (
                               <span className="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-400/40 text-amber-200 text-[10px] font-bold">
-                                🪪 KBS Bekliyor
+                                🚨 KBS Yapılmadı
+                              </span>
+                            )}
+                            {c.isShort && c.kbsDone && (
+                              <span className="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[10px] font-bold">
+                                ✅ KBS Yapıldı
                               </span>
                             )}
                             {c.isShort && (
@@ -3221,6 +3289,58 @@ export default function YonetimApp() {
                   ) : (
                     <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 px-3.5 py-2.5 text-[11px] text-emerald-300 font-semibold">
                       ✅ Tüm aktif odaların kimlik/KBS kayıtları tamam ve bekleyen kısa çıkış uyarısı yok.
+                    </div>
+                  )}
+
+                  {/* Madde 3: Sabah 10:30 Çıkış Bekleyen Odalar (Güvenli Mod — Check-out atılmadan temizliğe düşmez) */}
+                  {pendingCheckouts1030.length > 0 && (
+                    <div className="rounded-2xl bg-amber-500/10 border border-amber-400/35 p-3 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="font-bold text-amber-200 text-[11px]">
+                          ⏰ Çıkış Bekleyen Odalar ({pendingCheckouts1030.length}) — Güvenli Mod (Check-out onaylanmadan temizlik ekibi odaya girmez)
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {pendingCheckouts1030.map((r) => {
+                          const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                          const gName = rG.map((g) => g.full_name).filter(Boolean).join(' & ') || r.reservation_code;
+                          const rmNo = r.rooms?.room_number || r.room_id;
+                          return (
+                            <div key={`co1030-${r.id}`} className="flex items-center gap-2 rounded-xl bg-black/35 border border-amber-400/30 px-2.5 py-1.5">
+                              <span className="font-bold text-amber-300">Oda {rmNo}</span>
+                              <span className="text-white/90 truncate max-w-[140px]">{gName}</span>
+                              <span className="text-[10px] text-gray-400">({r.check_out_time || '11:00'})</span>
+                              <button
+                                type="button"
+                                onClick={() => updateReservationStatus(r, 'checked_out')}
+                                className="px-2 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[10px]"
+                              >
+                                🚪 Çıkış → Temizliğe At
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Madde 2: 23:55 Z-Raporu Hatırlatıcısı */}
+                  {isPatron && isZReportTime && (
+                    <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/45 p-3 flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-emerald-200 font-bold text-xs">
+                        🌙 Saat 23:55+ — Gün Sonu Z-Raporu (Oda Servisi + Arka Bahçe + Kasa) JPEG olarak +90 544 715 82 00 numarasına gönderime hazır!
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const rep = buildZReportData({ dateStr: todayStr, rooms, reservations, guests, ledger, orders });
+                          const jpg = await renderZReportJpeg(rep);
+                          setZReportPreview({ ...jpg, report: rep });
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-[11px]"
+                      >
+                        📸 Z-Raporu JPEG Oluştur &amp; Gönder
+                      </button>
                     </div>
                   )}
                 </div>
@@ -3763,6 +3883,8 @@ export default function YonetimApp() {
                     { id: 'today', label: '🔔 Giriş/Çıkış' },
                     { id: 'cleaning', label: `🧹 Temizlikte (${dirtyCount})` },
                     { id: 'unpaid', label: '💳 Kalan Ödemeli' },
+                    { id: 'kbs_missing', label: '🚨 KBS / Kimlik Eksik' },
+                    { id: 'short_stay', label: '⏱️ Kısa Konaklama' },
                   ].map((f) => (
                     <button
                       key={f.id}
@@ -3773,6 +3895,13 @@ export default function YonetimApp() {
                       {f.label}
                     </button>
                   ))}
+                  <input
+                    type="search"
+                    value={pmsSearch}
+                    onChange={(e) => setPmsSearch(e.target.value)}
+                    placeholder="🔍 Oda, misafir, tel, kod ara..."
+                    className="px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-white placeholder-gray-400 text-xs w-full sm:w-56"
+                  />
                   <button
                     type="button"
                     onClick={() => setShowNewBookingForm((v) => !v)}
@@ -3796,6 +3925,26 @@ export default function YonetimApp() {
                     if (roomFilter === 'today') return reservations.some((r) => r.room_id === rm.id && r.status !== 'cancelled' && (r.check_in === todayStr || r.check_out === todayStr));
                     if (roomFilter === 'cleaning') return Boolean(rm.housekeeping_status && rm.housekeeping_status !== 'clean');
                     if (roomFilter === 'unpaid') return Boolean(activeRes && isHotelCollectedChannel(activeRes.channel) && Number(activeRes.remaining_balance || 0) > 0);
+                    if (roomFilter === 'kbs_missing') {
+                      if (!activeRes) return false;
+                      const rG = activeRes.reservation_guests || [];
+                      return rG.length === 0 || rG.some((g) => !g.id_number || !g.kbs_reported);
+                    }
+                    if (roomFilter === 'short_stay') return Boolean(activeRes && isShortStayRes(activeRes));
+                    const q = pmsSearch.trim().toLowerCase();
+                    if (q) {
+                      const rList = [activeRes, todayIncoming].filter(Boolean);
+                      const hay = [
+                        `oda ${rm.room_number}`,
+                        rm.name || '',
+                        ...rList.flatMap((r) => [
+                          r.reservation_code || '',
+                          r.notes || '',
+                          ...(r.reservation_guests || []).flatMap((g) => [g.full_name || '', g.phone || '', g.id_number || '']),
+                        ]),
+                      ].join(' ').toLowerCase();
+                      if (!hay.includes(q)) return false;
+                    }
                     return true;
                   })
                   .map((rm) => {
@@ -6382,6 +6531,32 @@ export default function YonetimApp() {
               </button>
             </div>
 
+            {/* Güvenli Mod: Check-out Bekleyen Dolu Odalar (Müşteri çıkmadan temizlik ekibi GİRMEZ) */}
+            {(() => {
+              const awaitingCheckout = reservations.filter((r) => r.status === 'checked_in' && r.status !== 'blocked' && r.check_out <= todayStr);
+              if (awaitingCheckout.length === 0) return null;
+              return (
+                <div className="rounded-3xl bg-rose-500/15 border border-rose-400/45 p-4 space-y-2">
+                  <div className="font-serif text-sm font-extrabold text-rose-200 flex items-center gap-2">
+                    <span>🛑</span>
+                    {isEn
+                      ? `Occupied — Awaiting Check-out (${awaitingCheckout.length}) — DO NOT ENTER YET`
+                      : `Misafir Odada — Check-out Bekleniyor (${awaitingCheckout.length}) — TEMİZLİĞE GİRMEYİN`}
+                  </div>
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    {awaitingCheckout.map((r) => {
+                      const rmNo = r.rooms?.room_number || r.room_id;
+                      return (
+                        <span key={`hk-wait-${r.id}`} className="px-3 py-1.5 rounded-xl bg-black/40 border border-rose-400/35 text-rose-100 font-bold">
+                          ⏳ {isEn ? `Room ${rmNo}` : `Oda ${rmNo}`} ({r.check_out_time || '11:00'})
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Açık Oda İstekleri & Acil Görevler (Her Zaman En Üstte Görünür) */}
             {(() => {
               const urgentRooms = rooms
@@ -6827,6 +7002,17 @@ export default function YonetimApp() {
                     className="px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-400/35 text-amber-200 font-bold"
                   >
                     🖨️ Kasa PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const rep = buildZReportData({ dateStr: todayStr, rooms, reservations, guests, ledger, orders });
+                      const jpg = await renderZReportJpeg(rep);
+                      setZReportPreview({ ...jpg, report: rep });
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-400/45 text-emerald-100 font-bold"
+                  >
+                    📸 Z-Raporu JPEG → WhatsApp
                   </button>
                   <button
                     type="button"
@@ -9567,14 +9753,39 @@ export default function YonetimApp() {
                           >
                             ✏️ Fiyat / Kanal / Ödeme / Tarih Düzenle
                           </button>
-                          <a
-                            href={`https://wa.me/${(activeRes.reservation_guests?.[0]?.phone || '905350209063').replace(/\D/g, '')}?text=${encodeURIComponent(`Moda Suite Hotel (Oda ${rm?.room_number}) — Rezervasyon: ${activeRes.reservation_code}. Online check-in & oda menüsü: https://www.modasuitehotel.com/musteri.html?oda=${rm?.room_number}`)}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 font-semibold"
-                          >
-                            💬 WhatsApp Link Gönder
-                          </a>
+                          {(() => {
+                            const gPhone = (activeRes.reservation_guests?.[0]?.phone || '').replace(/\D/g, '');
+                            const gName = activeRes.reservation_guests?.[0]?.full_name || '';
+                            const gNat = String(activeRes.reservation_guests?.[0]?.nationality || 'TR').toUpperCase();
+                            const autoLang = gNat === 'TR' || gNat === 'TC' || gNat === 'TÜRKİYE' ? 'tr' : 'en';
+                            const msgTr = buildWelcomeUpsellMessage({ guestName: gName, lang: 'tr' });
+                            const msgEn = buildWelcomeUpsellMessage({ guestName: gName, lang: 'en' });
+                            const waTarget = gPhone || '905350209063';
+                            return (
+                              <>
+                                <a
+                                  href={`https://wa.me/${waTarget}?text=${encodeURIComponent(autoLang === 'en' ? msgEn : msgTr)}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-semibold"
+                                  title="Oda no/kapı kodu olmadan 7/24 resepsiyon, kahvaltı (09:30-11:30), 7/24 oda servisi, gece 02:00 arka bahçe ve sosyal medya mesajı"
+                                >
+                                  ✨ Hoş Geldin &amp; Ek Satış ({autoLang.toUpperCase()})
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const txt = autoLang === 'en' ? msgEn : msgTr;
+                                    try { await navigator.clipboard.writeText(txt); } catch {}
+                                    setStatusMsg(`Hoş Geldin & Ek Satış (${autoLang.toUpperCase()}) mesajı panoya kopyalandı!`);
+                                  }}
+                                  className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold"
+                                >
+                                  📋 Mesajı Kopyala
+                                </button>
+                              </>
+                            );
+                          })()}
                           <button
                             type="button"
                             onClick={() => exportKbsCsv((activeRes.reservation_guests || []).map((g) => ({ ...g, reservations: { ...activeRes, rooms: rm } })), `oda-${rm?.room_number}`)}
@@ -10518,10 +10729,10 @@ export default function YonetimApp() {
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {[
-                          { label: 'Kahvaltı', amt: 250 },
-                          { label: 'Minibar', amt: 200 },
-                          { label: 'Geç Çıkış', amt: 500 },
-                          { label: 'Coworking', amt: 350 },
+                          { label: 'Kahvaltı', amt: 400 },
+                          { label: 'Çay', amt: 50 },
+                          { label: 'Kahve', amt: 100 },
+                          { label: 'Soda', amt: 45 },
                         ].map((preset) => (
                           <button
                             key={preset.label}
@@ -10549,16 +10760,12 @@ export default function YonetimApp() {
                       <div className="pt-1.5 border-t border-white/10 space-y-1">
                         <div className="text-[10px] font-bold text-emerald-300">🌿 Arka Bahçe → Odaya İşle (Ayrı Sipariş Kaydı):</div>
                         <div className="flex flex-wrap gap-1.5">
-                          {(menuItems.length > 0
-                            ? menuItems.filter((m) => m.active !== false).map((m) => ({ id: m.id, label: m.name.replace('Közde Bakır Cezve ', ''), amt: Number(m.price || 0) }))
-                            : [
-                                { id: null, label: 'Türk Kahvesi', amt: 100 },
-                                { id: null, label: 'Çay (Küçük)', amt: 25 },
-                                { id: null, label: 'Çay (Büyük)', amt: 50 },
-                                { id: null, label: 'Soda', amt: 45 },
-                                { id: null, label: 'İçli Köfte (Tane)', amt: 100 },
-                              ]
-                          ).map((item) => (
+                          {[
+                            { id: null, label: 'Kahvaltı', amt: 400 },
+                            { id: null, label: 'Çay', amt: 50 },
+                            { id: null, label: 'Kahve', amt: 100 },
+                            { id: null, label: 'Soda', amt: 45 },
+                          ].map((item) => (
                             <button
                               key={`b-${item.label}`}
                               type="button"
@@ -11647,11 +11854,20 @@ export default function YonetimApp() {
                                           ⚡ Erken Çıkış{pb.original_check_out ? ` (Plan: ${fmtDateTR(pb.original_check_out)})` : ''}
                                         </span>
                                       )}
-                                      {isShortStayRes(r) && (
-                                        <span className="px-1.5 py-0.5 rounded bg-purple-500/20 border border-purple-400/40 text-purple-200 text-[10px] font-bold">
-                                          ⏱️ Kısa / Saatlik ({r.check_in_time || '12:00'}→{r.check_out_time || '11:00'})
-                                        </span>
-                                      )}
+                                      {isShortStayRes(r) && (() => {
+                                        const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                                        const kbsOk = rG.length > 0 && rG.every((g) => g.id_number && g.kbs_reported);
+                                        return (
+                                          <>
+                                            <span className="px-1.5 py-0.5 rounded bg-purple-500/20 border border-purple-400/40 text-purple-200 text-[10px] font-bold">
+                                              ⏱️ Kısa / Saatlik ({r.check_in_time || '12:00'}→{r.check_out_time || '11:00'})
+                                            </span>
+                                            <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${kbsOk ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200' : 'bg-rose-500/20 border-rose-400/40 text-rose-200'}`}>
+                                              {kbsOk ? '✅ KBS Yapıldı' : '🚨 KBS Yapılmadı'}
+                                            </span>
+                                          </>
+                                        );
+                                      })()}
                                     </div>
                                     <div className="text-[11px] text-gray-400">
                                       {getChannelLabel(r.channel)} • {pb.confirmation_code || r.reservation_code} • 👥 {r.guest_count || 1} kişi
@@ -11717,11 +11933,20 @@ export default function YonetimApp() {
                                           ⚡ Erken Çıkış{pb.original_check_out ? ` (Plan: ${fmtDateTR(pb.original_check_out)})` : ''}
                                         </span>
                                       )}
-                                      {isShortStayRes(r) && (
-                                        <span className="px-1.5 py-0.5 rounded bg-purple-500/20 border border-purple-400/40 text-purple-200 text-[10px] font-bold">
-                                          ⏱️ Kısa / Saatlik ({r.check_in_time || '12:00'}→{r.check_out_time || '11:00'})
-                                        </span>
-                                      )}
+                                      {isShortStayRes(r) && (() => {
+                                        const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+                                        const kbsOk = rG.length > 0 && rG.every((g) => g.id_number && g.kbs_reported);
+                                        return (
+                                          <>
+                                            <span className="px-1.5 py-0.5 rounded bg-purple-500/20 border border-purple-400/40 text-purple-200 text-[10px] font-bold">
+                                              ⏱️ Kısa / Saatlik ({r.check_in_time || '12:00'}→{r.check_out_time || '11:00'})
+                                            </span>
+                                            <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${kbsOk ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200' : 'bg-rose-500/20 border-rose-400/40 text-rose-200'}`}>
+                                              {kbsOk ? '✅ KBS Yapıldı' : '🚨 KBS Yapılmadı'}
+                                            </span>
+                                          </>
+                                        );
+                                      })()}
                                     </div>
                                     <div className="text-[11px] text-gray-400 mt-0.5">
                                       {getChannelLabel(r.channel)} • {pb.confirmation_code || r.reservation_code} • 👥 {r.guest_count || 1} kişi • {nights} gece
@@ -13455,6 +13680,52 @@ export default function YonetimApp() {
           )}
         </button>
       </div>
+
+      {/* Z-Raporu JPEG Önizleme & +90 544 715 82 00 WhatsApp Gönderim Modalı */}
+      {zReportPreview && createPortal(
+        <div className="fixed inset-0 z-[10000] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+          <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl bg-[#101c36] border border-amber-400/40 p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+              <div>
+                <h3 className="font-serif text-lg font-bold text-amber-300">📸 Gün Sonu Z-Raporu (JPEG)</h3>
+                <p className="text-xs text-gray-300">Oda Servisi, Arka Bahçe, Kasa (Nakit/POS/Şirket IBAN/Şahıs IBAN) ve KBS Özeti</p>
+              </div>
+              <button type="button" onClick={() => setZReportPreview(null)} className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">✕ Kapat</button>
+            </div>
+            <div className="rounded-2xl overflow-hidden border border-white/15 bg-black/40">
+              <img src={zReportPreview.dataUrl} alt="Z-Raporu JPEG" className="w-full h-auto max-h-[55vh] object-contain mx-auto" />
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2 text-xs">
+              <a
+                href={zReportPreview.dataUrl}
+                download={zReportPreview.fileName}
+                className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold"
+              >
+                ⬇️ JPEG İndir ({zReportPreview.fileName})
+              </a>
+              <button
+                type="button"
+                onClick={async () => {
+                  try { await navigator.clipboard.writeText(zReportPreview.textSummary); } catch {}
+                  setStatusMsg('Z-Raporu özeti panoya kopyalandı!');
+                }}
+                className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold"
+              >
+                📋 Özeti Kopyala
+              </button>
+              <a
+                href={`https://wa.me/${Z_REPORT_WHATSAPP_NUMBER}?text=${encodeURIComponent(zReportPreview.textSummary)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold"
+              >
+                💬 +90 544 715 82 00 WhatsApp’a Gönder
+              </a>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

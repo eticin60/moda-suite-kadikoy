@@ -183,8 +183,9 @@ export function createWebReservation({ suiteId, roomNum, suiteName, checkIn, nig
   const updated = [newBooking, ...bookings];
   saveSyncedBookings(updated);
 
+  let syncPromise = Promise.resolve({ ok: true });
   if (typeof window !== 'undefined') {
-    fetch(`${SUPABASE_URL}/rest/v1/rpc/create_public_web_reservation`, {
+    syncPromise = fetch(`${SUPABASE_URL}/rest/v1/rpc/create_public_web_reservation`, {
       method: 'POST',
       headers: {
         apikey: SUPABASE_PUBLISHABLE_KEY,
@@ -201,8 +202,28 @@ export function createWebReservation({ suiteId, roomNum, suiteName, checkIn, nig
         p_total_amount: newBooking.rate,
         p_notes: newBooking.note,
       }),
-    }).catch(() => {});
+    })
+      .then(async (r) => {
+        if (!r.ok) {
+          const errTxt = await r.text().catch(() => '');
+          return { ok: false, error: errTxt || `HTTP ${r.status}` };
+        }
+        fetch('https://moda-suite-kadikoy.vercel.app/api/push-notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({
+            action: 'send',
+            title: `🆕 Web Rezervasyon — Oda ${assignedRoom}`,
+            body: `${newBooking.guest} (${checkIn} → ${avail.checkOut}) • ₺${newBooking.rate}`,
+            url: '/yonetim.html',
+            tag: `web-${newBooking.id}`,
+          }),
+        }).catch(() => {});
+        return { ok: true };
+      })
+      .catch((e) => ({ ok: false, error: String(e?.message || e) }));
   }
 
-  return { booking: newBooking, updatedBookings: updated };
+  return { booking: newBooking, updatedBookings: updated, syncPromise };
 }

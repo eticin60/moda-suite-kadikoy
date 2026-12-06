@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { getCookieConsent, setCookieConsent, trackSiteEvent } from './utils/siteAnalytics';
 import {
   motion,
   useScroll,
@@ -1945,23 +1946,41 @@ export default function App() {
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const [bookingError, setBookingError] = useState('');
+  const [cookieConsent, setCookieConsentState] = useState(() => getCookieConsent());
+
+  useEffect(() => {
+    trackSiteEvent('page_view', { path: window.location.pathname }, lang);
+  }, []);
+
   const openBookingFor = (suite) => {
-    if (suite) {
-      setBookingSuite(suite);
-    } else {
-      const firstFree = SUITES_DATA.find(
-        (s) => isRoomAvailable(s.roomNum, checkInDate, nights, syncedBookings).isAvailable
-      );
-      setBookingSuite(firstFree || SUITES_DATA[0]);
-    }
+    setBookingError('');
+    const chosen = suite || SUITES_DATA.find(
+      (s) => isRoomAvailable(s.roomNum, checkInDate, nights, syncedBookings).isAvailable
+    ) || SUITES_DATA[0];
+    setBookingSuite(chosen);
     setBookingConfirmed(false);
     setBookingModalOpen(true);
+    trackSiteEvent('booking_modal_open', { suiteId: chosen.id, roomNum: chosen.roomNum, checkInDate, nights, guests }, lang);
   };
 
   const stayPricing = calculateStayPricing(bookingSuite, checkInDate, nights);
 
   const saveBookingRecord = () => {
+    setBookingError('');
     if (!isRoomAvailable(bookingSuite.roomNum, checkInDate, nights, syncedBookings).isAvailable) {
+      setBookingError('Seçili oda bu tarihlerde dolu. Lütfen yukarıdan müsait bir oda seçin.');
+      trackSiteEvent('booking_error', { reason: 'room_unavailable', roomNum: bookingSuite.roomNum }, lang);
+      return null;
+    }
+    if (String(guestName || '').trim().length < 2) {
+      setBookingError('Lütfen Ad Soyad alanını eksiksiz girin.');
+      trackSiteEvent('booking_error', { reason: 'missing_name' }, lang);
+      return null;
+    }
+    if (String(guestPhone || '').replace(/\D/g, '').length < 10) {
+      setBookingError('Lütfen geçerli bir telefon numarası girin (en az 10 hane).');
+      trackSiteEvent('booking_error', { reason: 'invalid_phone' }, lang);
       return null;
     }
     const extraParts = [
@@ -1969,7 +1988,7 @@ export default function App() {
       guestIdNumber.trim() ? `${guestIdType}: ${guestIdNumber.trim()}` : '',
       guestNote.trim() ? `Not: ${guestNote.trim()}` : '',
     ].filter(Boolean);
-    const { booking, updatedBookings } = createWebReservation({
+    const { booking, updatedBookings, syncPromise } = createWebReservation({
       suiteId: bookingSuite.id,
       roomNum: bookingSuite.roomNum,
       suiteName: `${bookingSuite.name}${extraParts.length ? ` (${extraParts.join(' • ')})` : ''}`,
@@ -1984,6 +2003,12 @@ export default function App() {
     setSyncedBookings(updatedBookings);
     setConfirmedRoomNum(booking.room);
     setBookingConfirmed(true);
+    trackSiteEvent('booking_submit', { roomNum: booking.room, checkInDate, nights, guests, rate: booking.rate }, lang);
+    syncPromise?.then((res) => {
+      if (res && !res.ok) {
+        setBookingError('Sunucu senkronizasyon uyarısı: Talebiniz kaydedildi, kesin onay için WhatsApp ile teyit edebilirsiniz.');
+      }
+    });
     return booking;
   };
 
@@ -4792,6 +4817,11 @@ export default function App() {
                     </p>
                   </div>
 
+                  {bookingError && (
+                    <div className="rounded-xl bg-rose-500/20 border border-rose-400/50 px-3.5 py-2.5 text-xs font-semibold text-rose-200">
+                      ⚠️ {bookingError}
+                    </div>
+                  )}
                   <div className="flex flex-col sm:flex-row gap-2.5">
                     <button
                       type="submit"
@@ -4952,6 +4982,41 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* KVKK Uyumlu Çerez & Analitik Onay Banner'ı */}
+      {!cookieConsent && (
+        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-md z-[60] rounded-2xl bg-[#0e172c]/95 backdrop-blur-xl border border-amber-400/35 p-4 shadow-2xl text-xs text-stone-200 space-y-3">
+          <div className="font-semibold text-amber-300 flex items-center gap-1.5">
+            <span>🍪</span> Çerezler &amp; Deneyim İyileştirme
+          </div>
+          <p className="text-[11px] text-stone-300 leading-relaxed">
+            Size daha uygun süit ve tarih önerileri sunabilmek için KVKK kapsamında anonim gezinme verileri ve çerezler kullanıyoruz.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setCookieConsent('all');
+                setCookieConsentState('all');
+                trackSiteEvent('cookie_accept_all', {}, lang);
+              }}
+              className="flex-1 py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-bold"
+            >
+              Tümünü Kabul Et
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCookieConsent('essential_only');
+                setCookieConsentState('essential_only');
+              }}
+              className="py-2 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-stone-200 font-semibold"
+            >
+              Sadece Zorunlu
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
