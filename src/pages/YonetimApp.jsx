@@ -2538,7 +2538,8 @@ export default function YonetimApp() {
   const getChannelLabel = (ch) => ({
     direct: 'Otel Müşterisi',
     walk_in: 'Otel Müşterisi',
-    web: 'Direkt Web',
+    web: '🌐 İnternet Sitesi',
+    website: '🌐 İnternet Sitesi',
     phone: 'Tel / Arama',
     whatsapp: 'WhatsApp',
     airbnb: 'Airbnb',
@@ -9980,19 +9981,40 @@ export default function YonetimApp() {
                       <button
                         type="button"
                         onClick={() => {
-                          const rGuests = activeRes.reservation_guests || [];
+                          const rGuests = activeRes.reservation_guests?.length ? activeRes.reservation_guests : guests.filter((g) => g.reservation_id === activeRes.id);
                           const pb = activeRes.payment_breakdown || {};
                           const depText = pb.deposit_amount ? `${sym}${pb.deposit_amount} (${pb.deposit_status === 'returned' ? 'İade Edildi' : 'Tutuluyor'})` : 'Yok';
+                          const resOrdRows = orders.filter((o) => o.status !== 'cancelled' && o.reservation_id === activeRes.id);
+                          const resLedRows = ledger.filter((l) => String(l.description || '').includes(activeRes.reservation_code));
+                          const guestRowsHtml = rGuests.length
+                            ? rGuests.map((g) => `<tr><td><strong>${g.full_name || '—'}</strong></td><td>${g.id_type || 'TC_KIMLIK'}: ${g.id_number || '—'}</td><td>${g.nationality || 'TR'}</td><td>${g.birth_date || '—'}</td><td>${g.phone || '—'}</td></tr>`).join('')
+                            : `<tr><td colspan="5">${activeRes.raw_excel_text || 'Misafir detayı girilmedi'}</td></tr>`;
+                          const itemRowsHtml = [
+                            `<tr><td>${fmtDateTR(activeRes.check_in)}</td><td>🏨 Konaklama</td><td>Oda ${rm?.room_number} (${nights} Gece • ${getChannelLabel(activeRes.channel)})</td><td>—</td><td><strong>${sym}${Number(activeRes.guest_paid_total || 0).toLocaleString('tr-TR')}</strong></td></tr>`,
+                            ...resOrdRows.map((o) => {
+                              const itemsTxt = (o.folio_order_items || []).map((it) => `${it.quantity}× ${it.item_name || 'Ürün'}`).join(', ') || o.source_unit || 'Sipariş';
+                              return `<tr><td>${fmtDateTR(String(o.created_at || '').slice(0, 10))}</td><td>🌿 Bahçe / Oda Servisi</td><td>${itemsTxt}</td><td>Oda Hesabı</td><td><strong>+₺${Number(o.total_amount || 0).toLocaleString('tr-TR')}</strong></td></tr>`;
+                            }),
+                            ...resLedRows.map((l) => {
+                              const lCur = parseLedgerCurrency(l);
+                              const lSym = currencySymbol(lCur);
+                              return `<tr><td>${fmtDateTR(l.entry_date)}</td><td>${l.entry_type === 'gelir' ? '💳 Tahsilat' : '➖ İade/Gider'}</td><td>${l.description || ''}</td><td>${l.payment_method || '—'}</td><td style="color:${l.entry_type === 'gelir' ? '#065f46' : '#dc2626'}"><strong>${l.entry_type === 'gelir' ? '+' : '-'}${lSym}${Number(l.amount || 0).toLocaleString('tr-TR')}</strong></td></tr>`;
+                            }),
+                          ].join('');
                           printHtmlReport(
-                            `Moda Suite Folio / Hesap Dökümü — Oda ${rm?.room_number}`,
-                            `${activeRes.reservation_code} • ${activeRes.check_in} (${activeRes.check_in_time || '13:00'}) → ${activeRes.check_out} (${activeRes.check_out_time || '11:00'})`,
+                            `Resmî Oda Folyosu & Hesap Dökümü — Oda ${rm?.room_number}`,
+                            `${activeRes.reservation_code} • ${fmtDateTR(activeRes.check_in)} (${activeRes.check_in_time || '13:00'}) → ${fmtDateTR(activeRes.check_out)} (${activeRes.check_out_time || '11:00'})`,
                             `<div class="grid">
-                              <div class="stat"><span>Konaklama</span><strong>${sym}${Number(activeRes.guest_paid_total || 0).toLocaleString('tr-TR')}</strong></div>
+                              <div class="stat"><span>Konaklama Bedeli</span><strong>${sym}${Number(activeRes.guest_paid_total || 0).toLocaleString('tr-TR')}</strong></div>
                               <div class="stat"><span>Ekstra / Bahçe</span><strong>₺${Number(activeRes.folio_extras_total || 0).toLocaleString('tr-TR')}</strong></div>
-                              <div class="stat"><span>Alınan</span><strong>${sym}${Number(activeRes.paid_amount || 0).toLocaleString('tr-TR')}</strong></div>
-                              <div class="stat"><span>Kalan Bakiye</span><strong>${sym}${Number(activeRes.remaining_balance || 0).toLocaleString('tr-TR')}</strong></div>
+                              <div class="stat"><span>Toplam Tahsil Edilen</span><strong style="color:#059669">${sym}${Number(activeRes.paid_amount || 0).toLocaleString('tr-TR')}</strong></div>
+                              <div class="stat"><span>Kalan Bakiye</span><strong style="color:${Number(activeRes.remaining_balance || 0) > 0 ? '#dc2626' : '#059669'}">${sym}${Number(activeRes.remaining_balance || 0).toLocaleString('tr-TR')}</strong></div>
                             </div>
-                            <div class="box"><strong>Misafirler:</strong> ${rGuests.map((g) => `${g.full_name} (${g.id_type || ''} ${g.id_number || '—'})`).join(', ') || activeRes.raw_excel_text || '—'}<br/><strong>Kanal:</strong> ${getChannelLabel(activeRes.channel)} • <strong>Depozito:</strong> ${depText}</div>`
+                            <div class="box"><strong>Kanal:</strong> ${getChannelLabel(activeRes.channel)} • <strong>Depozito:</strong> ${depText}${activeRes.notes ? `<br/><strong>Oda / Operasyon Notu:</strong> ${activeRes.notes}` : ''}</div>
+                            <h3>Konaklayan Misafir Bilgileri</h3>
+                            <table><thead><tr><th>Ad Soyad</th><th>Kimlik / Pasaport</th><th>Uyruk</th><th>Doğum</th><th>Telefon</th></tr></thead><tbody>${guestRowsHtml}</tbody></table>
+                            <h3>Kalem Kalem Harcama &amp; Tahsilat Hareketleri</h3>
+                            <table><thead><tr><th>Tarih</th><th>Kategori</th><th>Açıklama / Kalemler</th><th>Ödeme Yöntemi</th><th>Tutar</th></tr></thead><tbody>${itemRowsHtml}</tbody></table>`
                           );
                         }}
                         className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/35 text-amber-200 font-bold"
@@ -10043,6 +10065,83 @@ export default function YonetimApp() {
                               </div>
                             );
                           })}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* 📚 ODA BAZLI TAM GEÇMİŞ (TÜM KONAKLAMALAR, MİSAFİRLER & KASA/SİPARİŞ KAYITLARI) */}
+                  {(() => {
+                    const rmNo = rm?.room_number || rm?.id;
+                    const roomAllRes = (historyReservations.length ? historyReservations : reservations)
+                      .filter((r) => Number(r.room_id) === Number(rm?.id) && r.status !== 'cancelled')
+                      .sort((a, b) => String(b.check_in || '').localeCompare(String(a.check_in || '')));
+                    const rmRx = new RegExp(`\\bOda\\s*0?${rmNo}\\b`, 'i');
+                    const roomAllLedger = ledger
+                      .filter((l) => rmRx.test(String(l.description || '')) || roomAllRes.some((rr) => String(l.description || '').includes(rr.reservation_code)))
+                      .sort((a, b) => String(b.entry_date || '').localeCompare(String(a.entry_date || '')));
+                    const roomAllOrders = orders
+                      .filter((o) => Number(o.room_id) === Number(rm?.id) && o.status !== 'cancelled')
+                      .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+                    return (
+                      <div className="rounded-2xl bg-white/[0.04] border border-purple-400/25 p-3 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-purple-200">
+                            📚 Oda {rmNo} Tam Arşiv &amp; Hesap Geçmişi ({roomAllRes.length} Konaklama • {roomAllLedger.length + roomAllOrders.length} Finans/Sipariş)
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const resHtml = roomAllRes
+                                .map((rr) => {
+                                  const gs = (rr.reservation_guests?.length ? rr.reservation_guests : guests.filter((g) => g.reservation_id === rr.id)).map((g) => `${g.full_name}${g.id_number ? ` (${g.id_number})` : ''}`).join(', ') || rr.raw_excel_text || '—';
+                                  const s = currencySymbol(rr.currency);
+                                  return `<tr><td>${rr.reservation_code}</td><td>${fmtDateTR(rr.check_in)} → ${fmtDateTR(rr.check_out)}</td><td>${getChannelLabel(rr.channel)}</td><td>${gs}</td><td>${s}${Number(rr.guest_paid_total || 0).toLocaleString('tr-TR')}${Number(rr.folio_extras_total || 0) > 0 ? ` + ₺${rr.folio_extras_total}` : ''}</td><td>${s}${Number(rr.paid_amount || 0).toLocaleString('tr-TR')}</td><td>${rr.notes || '—'}</td></tr>`;
+                                })
+                                .join('') || '<tr><td colspan="7">Kayıt yok</td></tr>';
+                              const ledHtml = [
+                                ...roomAllOrders.map((o) => `<tr><td>${fmtDateTR(String(o.created_at || '').slice(0, 10))}</td><td>🌿 Sipariş</td><td>${(o.folio_order_items || []).map((it) => `${it.quantity}× ${it.item_name || 'Ürün'}`).join(', ') || o.source_unit}</td><td>Oda Hesabı</td><td>+₺${Number(o.total_amount || 0).toLocaleString('tr-TR')}</td></tr>`),
+                                ...roomAllLedger.map((l) => `<tr><td>${fmtDateTR(l.entry_date)}</td><td>${l.entry_type === 'gelir' ? '💳 Kasa Geliri' : '➖ Gider'}</td><td>${l.description || ''}</td><td>${l.payment_method || '—'}</td><td>${l.entry_type === 'gelir' ? '+' : '-'}${currencySymbol(parseLedgerCurrency(l))}${Number(l.amount || 0).toLocaleString('tr-TR')}</td></tr>`),
+                              ].join('') || '<tr><td colspan="5">Finans hareketi yok</td></tr>';
+                              printHtmlReport(
+                                `Oda ${rmNo} Tam Konaklama &amp; Harcama Arşivi`,
+                                `${roomAllRes.length} Konaklama • ${roomAllLedger.length + roomAllOrders.length} Harcama/Tahsilat`,
+                                `<h3>Oda ${rmNo} Tüm Konaklamalar</h3>
+                                <table><thead><tr><th>Kod</th><th>Tarih</th><th>Kanal</th><th>Misafirler</th><th>Toplam</th><th>Ödenen</th><th>Notlar</th></tr></thead><tbody>${resHtml}</tbody></table>
+                                <h3>Oda ${rmNo} Tüm Harcama, Sipariş &amp; Kasa Hareketleri</h3>
+                                <table><thead><tr><th>Tarih</th><th>Tür</th><th>Detay / Kalemler</th><th>Yöntem</th><th>Tutar</th></tr></thead><tbody>${ledHtml}</tbody></table>`
+                              );
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/35 border border-purple-400/35 text-purple-200 font-bold text-[11px]"
+                          >
+                            🖨️ Oda Tam Geçmiş PDF
+                          </button>
+                        </div>
+                        <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1 text-[11px]">
+                          {roomAllRes.slice(0, 8).map((rr) => {
+                            const gNames = (rr.reservation_guests?.length ? rr.reservation_guests : guests.filter((g) => g.reservation_id === rr.id)).map((g) => g.full_name).filter(Boolean).join(' & ') || rr.raw_excel_text || rr.reservation_code;
+                            const s = currencySymbol(rr.currency);
+                            return (
+                              <div key={`hist-${rr.id}`} className="rounded-xl bg-black/35 border border-white/10 px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2">
+                                <div className="min-w-0 flex-1">
+                                  <span className="font-mono text-amber-300 font-bold mr-1.5">{rr.reservation_code}</span>
+                                  <span className="text-white font-semibold">{gNames}</span>
+                                  <span className="text-gray-400 ml-1.5">• {fmtDateTR(rr.check_in)}→{fmtDateTR(rr.check_out)} • {getChannelLabel(rr.channel)}</span>
+                                </div>
+                                <span className="font-bold text-emerald-300 shrink-0">{s}{Number(rr.paid_amount || 0).toLocaleString('tr-TR')} / {s}{Number(rr.guest_paid_total || 0).toLocaleString('tr-TR')}</span>
+                              </div>
+                            );
+                          })}
+                          {roomAllLedger.slice(0, 8).map((l) => (
+                            <div key={`rled-${l.id}`} className="rounded-xl bg-white/[0.04] border border-white/10 px-2.5 py-1 flex flex-wrap items-center justify-between gap-2">
+                              <div className="min-w-0 flex-1 truncate text-gray-200">
+                                <span className="text-amber-200 font-mono mr-1.5">{fmtDateTR(l.entry_date)}</span>
+                                <span className="text-sky-300 mr-1.5">[{l.payment_method}]</span>
+                                <span>{l.description}</span>
+                              </div>
+                              <span className="font-bold text-emerald-300 shrink-0">+{currencySymbol(parseLedgerCurrency(l))}{Number(l.amount || 0).toLocaleString('tr-TR')}</span>
+                            </div>
+                          ))}
                         </div>
                       </div>
                     );
