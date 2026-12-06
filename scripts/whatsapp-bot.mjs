@@ -106,7 +106,7 @@ async function logAutomation(jobName, status, details) {
 
 async function renderZReportJpegBuffer(client, report) {
   const fmtTry = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`;
-  const html = `<!doctype html><html><body style="margin:0;background:#0b1426;font-family:'Segoe UI',Arial,sans-serif;color:#fff;width:1080px;height:1520px;box-sizing:border-box;padding:48px 64px;border-top:12px solid #f59e0b;">
+  const html = `<!doctype html><html><body style="margin:0;background:#0b1426;font-family:'Segoe UI',Arial,sans-serif;color:#fff;width:1080px;height:1720px;box-sizing:border-box;padding:48px 64px;border-top:12px solid #f59e0b;">
     <div style="color:#fbbf24;font-size:32px;font-weight:800;">KADIKÖY MODA SUITE</div>
     <div style="font-size:44px;font-weight:800;margin-top:6px;">GÜN SONU Z-RAPORU</div>
     <div style="color:#94a3b8;font-size:24px;margin-top:6px;">Tarih: ${report.dateStr} • Saat: ${report.generatedAt}</div>
@@ -146,12 +146,21 @@ async function renderZReportJpegBuffer(client, report) {
       ].map(([k, v, c]) => `<div style="display:flex;justify-content:space-between;font-size:24px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06);"><span style="color:#cbd5e1;">${k}</span><strong style="color:${c};">${v}</strong></div>`).join('')}
     </div>
 
-    <div style="margin-top:34px;color:#64748b;font-size:20px;">Moda Suite PMS Otomatik Z-Raporu • www.modasuitehotel.com</div>
+    <div style="margin-top:26px;background:rgba(255,255,255,0.06);border:2px solid rgba(255,255,255,0.14);border-radius:24px;padding:28px 32px;">
+      <div style="color:#f472b6;font-size:24px;font-weight:800;margin-bottom:18px;">🌐 PLATFORM HAKEDİŞLERİ (KASADAN AYRI)</div>
+      ${[
+        [`Airbnb (${report.ota?.airbnbCount || 0} Rez)`, report.ota?.airbnbLabel || '₺0', '#f9a8d4'],
+        [`Expedia / Hotels.com (${report.ota?.expediaCount || 0} Rez)`, report.ota?.expediaLabel || '₺0', '#93c5fd'],
+        ['Nakit/POS/IBAN Kasasına Karışmaz', 'Ayrı Takip ✓', '#94a3b8'],
+      ].map(([k, v, c]) => `<div style="display:flex;justify-content:space-between;font-size:24px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06);"><span style="color:#cbd5e1;">${k}</span><strong style="color:${c};">${v}</strong></div>`).join('')}
+    </div>
+
+    <div style="margin-top:28px;color:#64748b;font-size:20px;">Moda Suite PMS Otomatik Z-Raporu • www.modasuitehotel.com</div>
   </body></html>`;
 
   const browser = client.pupBrowser;
   const page = await browser.newPage();
-  await page.setViewport({ width: 1080, height: 1520, deviceScaleFactor: 1 });
+  await page.setViewport({ width: 1080, height: 1720, deviceScaleFactor: 1 });
   await page.setContent(html, { waitUntil: 'load' });
   const buf = await page.screenshot({ type: 'jpeg', quality: 92 });
   await page.close();

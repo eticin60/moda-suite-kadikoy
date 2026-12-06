@@ -441,6 +441,32 @@ export function buildZReportData({
   const cleanRooms = rooms.filter((r) => r.housekeeping_status === 'clean').length;
   const dirtyRooms = rooms.filter((r) => r.housekeeping_status === 'dirty').length;
 
+  // Platform (Airbnb & Expedia) Hakedişleri — Otel Nakit/POS/IBAN kasasına KESİNLİKLE karışmaz
+  const otaToday = reservations.filter(
+    (r) =>
+      r.status !== 'cancelled' &&
+      r.status !== 'blocked' &&
+      r.check_in <= targetDate &&
+      r.check_out >= targetDate &&
+      (['airbnb', 'expedia', 'hotels'].some((k) => String(r.channel || '').toLowerCase().includes(k)) ||
+        ['airbnb_payout', 'expedia_payout'].includes(r.payment_collector))
+  );
+  const sumOta = (list) => {
+    const byCur = { TRY: 0, EUR: 0, USD: 0 };
+    list.forEach((r) => {
+      const c = String(r.currency || 'TRY').toUpperCase();
+      const val = Number(r.net_payout_to_hotel || r.guest_paid_total || 0);
+      byCur[c] = (byCur[c] || 0) + val;
+    });
+    const parts = [];
+    if (byCur.TRY > 0) parts.push(`₺${Math.round(byCur.TRY).toLocaleString('tr-TR')}`);
+    if (byCur.EUR > 0) parts.push(`€${byCur.EUR.toFixed(2)}`);
+    if (byCur.USD > 0) parts.push(`$${byCur.USD.toFixed(2)}`);
+    return parts.length ? parts.join(' + ') : '₺0';
+  };
+  const airbnbRows = otaToday.filter((r) => String(r.channel || '').toLowerCase().includes('airbnb') || r.payment_collector === 'airbnb_payout');
+  const expediaRows = otaToday.filter((r) => String(r.channel || '').toLowerCase().includes('expedia') || String(r.channel || '').toLowerCase().includes('hotel') || r.payment_collector === 'expedia_payout');
+
   const totalIncome = cashIn + posIn + companyIbanIn + personalIbanIn + otherIn;
   const netCashflow = totalIncome - totalExpense;
 
@@ -468,6 +494,12 @@ export function buildZReportData({
       pendingCount: pendingCollections.length,
       pendingTotalTry,
     },
+    ota: {
+      airbnbCount: airbnbRows.length,
+      airbnbLabel: sumOta(airbnbRows),
+      expediaCount: expediaRows.length,
+      expediaLabel: sumOta(expediaRows),
+    },
     fb: {
       roomServiceCount: roomServiceOrders.length,
       roomServiceTotal,
@@ -486,7 +518,7 @@ const fmtTry = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`
  */
 export async function renderZReportJpeg(report) {
   const W = 1080;
-  const H = 1520;
+  const H = 1720;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -571,12 +603,18 @@ export async function renderZReportJpeg(report) {
     report.occupancy.kbsMissingGuests > 0 ? `${report.occupancy.kbsMissingGuests} Kişi Eksik` : 'Tamam (0 Eksik)',
     report.occupancy.kbsMissingGuests > 0 ? '#fb7185' : '#34d399'
   );
-  drawRow(64, 1340, 952, 'Toplam Günlük Ciro', fmtTry(report.finance.totalIncome), '#fbbf24');
+  drawRow(64, 1340, 952, 'Toplam Otel Kasası Cirosu (Nakit/POS/IBAN)', fmtTry(report.finance.totalIncome), '#fbbf24');
+
+  // Kart 4: Platform (Airbnb & Expedia) Bakiyeleri — Otel kasasına karışmaz
+  drawCard(64, 1405, 952, 210, '🌐 PLATFORM HAKEDİŞLERİ (KASADAN AYRI)', '#f472b6');
+  drawRow(64, 1480, 952, `Airbnb (${report.ota?.airbnbCount || 0} Aktif/Bugün Rez)`, report.ota?.airbnbLabel || '₺0', '#f9a8d4');
+  drawRow(64, 1535, 952, `Expedia / Hotels.com (${report.ota?.expediaCount || 0} Aktif/Bugün Rez)`, report.ota?.expediaLabel || '₺0', '#93c5fd');
+  drawRow(64, 1590, 952, 'Not: Platform ödemeleri Nakit/POS/IBAN kasasına eklenmez', 'Ayrı Takip ✓', '#94a3b8');
 
   // Alt bilgi
   ctx.fillStyle = '#64748b';
   ctx.font = '500 22px Segoe UI, Arial, sans-serif';
-  ctx.fillText('Moda Suite PMS Otomatik Z-Raporu • www.modasuitehotel.com', 64, 1455);
+  ctx.fillText('Moda Suite PMS Otomatik Z-Raporu • www.modasuitehotel.com', 64, 1665);
 
   const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.94));
@@ -586,12 +624,13 @@ export async function renderZReportJpeg(report) {
     `Sayın Nurcan Fırıldak Çağlayan Hanımefendi,`,
     `Kadıköy Moda Suit Hotel *${report.dateStr}* (${report.generatedAt}) tarihli gün sonu Z-Raporu bilgilerinize saygıyla sunulur:`,
     ``,
-    `📊 *GÜN SONU Z-RAPORU*`,
+    `📊 *GÜN SONU Z-RAPORU (OTEL KASASI)*`,
     `• Nakit: ${fmtTry(report.finance.cashIn)} | POS: ${fmtTry(report.finance.posIn)}`,
     `• Şirket IBAN: ${fmtTry(report.finance.companyIbanIn)} | Şahıs IBAN: ${fmtTry(report.finance.personalIbanIn)}`,
     `• Gider: -${fmtTry(report.finance.totalExpense)} | *NET KASA: ${fmtTry(report.finance.netCashflow)}*`,
     `• Oda Servisi: ${report.fb.roomServiceCount} sipariş (${fmtTry(report.fb.roomServiceTotal)})`,
     `• Arka Bahçe: ${report.fb.gardenOrderCount} masa (${fmtTry(report.fb.gardenOrderTotal)}) | Bahçe Kasa: ${fmtTry(report.fb.gardenIncome)}`,
+    `• *Platform Hakedişleri (Kasadan Ayrı):* Airbnb (${report.ota?.airbnbCount || 0}): ${report.ota?.airbnbLabel || '₺0'} | Expedia (${report.ota?.expediaCount || 0}): ${report.ota?.expediaLabel || '₺0'}`,
     `• Doluluk: ${report.occupancy.occupied}/${report.occupancy.totalRooms} | KBS Eksik: ${report.occupancy.kbsMissingGuests}`,
   ].join('\n');
 
