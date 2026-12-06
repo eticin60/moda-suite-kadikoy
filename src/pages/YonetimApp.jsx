@@ -1308,12 +1308,23 @@ export default function YonetimApp() {
   const updateHkStatus = async (roomId, status, noteText = '') => {
     const rmObj = rooms.find((x) => Number(x.id) === Number(roomId));
     const rmNo = rmObj?.room_number || roomId;
+    const prevHk = rmObj?.housekeeping_status;
+    setRooms((prev) => prev.map((rm) => (Number(rm.id) === Number(roomId) ? { ...rm, housekeeping_status: status } : rm)));
+    setStatusMsg(`Oda ${rmNo} durumu güncellendi: ${status === 'clean' ? 'Temiz & Hazır ✓' : status === 'dirty' ? 'Temizlik Bekliyor' : status === 'inspecting' ? '🛎️ Oda İsteği Gönderildi' : '🔧 Bakımda'}`);
     const pRes = await portalExec('hk_status', { room_id: Number(roomId), status, note: noteText || undefined });
     if (pRes) {
-      if (pRes.error) { setStatusMsg(`Temizlik güncelleme hatası: ${pRes.error.message}`); return; }
+      if (pRes.error) {
+        if (prevHk) setRooms((prev) => prev.map((rm) => (Number(rm.id) === Number(roomId) ? { ...rm, housekeeping_status: prevHk } : rm)));
+        setStatusMsg(`Temizlik güncelleme hatası: ${pRes.error.message}`);
+        return;
+      }
     } else {
       const { error } = await supabase.from('rooms').update({ housekeeping_status: status, last_cleaned_at: status === 'clean' ? new Date().toISOString() : undefined }).eq('id', Number(roomId));
-      if (error) { setStatusMsg(`Temizlik güncelleme hatası: ${error.message}`); return; }
+      if (error) {
+        if (prevHk) setRooms((prev) => prev.map((rm) => (Number(rm.id) === Number(roomId) ? { ...rm, housekeeping_status: prevHk } : rm)));
+        setStatusMsg(`Temizlik güncelleme hatası: ${error.message}`);
+        return;
+      }
       await supabase.from('housekeeping_logs').insert({
         room_id: Number(roomId),
         status,
@@ -1322,20 +1333,20 @@ export default function YonetimApp() {
       });
       await recordStaffAction('HOUSEKEEPING', `Oda ${rmNo}`, `Durum: ${status}${noteText ? ` • ${noteText}` : ''}`);
     }
-    setStatusMsg(`Oda ${rmNo} durumu güncellendi: ${status === 'clean' ? 'Temiz & Hazır ✓' : status === 'dirty' ? 'Temizlik Bekliyor' : status === 'inspecting' ? '🛎️ Oda İsteği Gönderildi' : '🔧 Bakımda'}`);
-    await loadAll();
+    void loadAll();
   };
 
   const advanceOrder = async (orderId, nextStatus) => {
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o)));
     const pRes = await portalExec('order_status', { order_id: orderId, status: nextStatus });
     if (pRes) {
-      if (pRes.error) { setStatusMsg(`Sipariş güncelleme hatası: ${pRes.error.message}`); return; }
+      if (pRes.error) { setStatusMsg(`Sipariş güncelleme hatası: ${pRes.error.message}`); void loadAll(); return; }
     } else {
       const { error } = await supabase.from('folio_orders').update({ status: nextStatus }).eq('id', orderId);
-      if (error) { setStatusMsg(`Sipariş güncelleme hatası: ${error.message}`); return; }
+      if (error) { setStatusMsg(`Sipariş güncelleme hatası: ${error.message}`); void loadAll(); return; }
       await recordStaffAction('MUTFAK_KDS', orderId, `Sipariş: ${nextStatus}`);
     }
-    await loadAll();
+    void loadAll();
   };
 
   const updateReservationStatus = async (resRow, nextStatus, forceUnpaidCheckout = false, markClean = false) => {
@@ -1390,6 +1401,12 @@ export default function YonetimApp() {
         }
       }
     }
+    // Anlık iyimser güncelleme (tık tık gecikmesiz)
+    setReservations((prev) => prev.map((row) => (row.id === resRow.id ? { ...row, ...patch } : row)));
+    if (nextStatus === 'checked_out' && resRow.room_id) {
+      setRooms((prev) => prev.map((rm) => (Number(rm.id) === Number(resRow.room_id) ? { ...rm, housekeeping_status: markClean ? 'clean' : 'dirty' } : rm)));
+    }
+    setStatusMsg(`Oda ${roomNum} (${resRow.reservation_code}) durumu: ${nextStatus}`);
     const pRes = await portalExec('res_status', {
       reservation_id: resRow.id,
       status: nextStatus,
@@ -1401,10 +1418,10 @@ export default function YonetimApp() {
       await portalExec('update_res_details', { reservation_id: resRow.id, payment_breakdown: patch.payment_breakdown });
     }
     if (pRes) {
-      if (pRes.error) { setStatusMsg(`Durum güncelleme hatası: ${pRes.error.message}`); return; }
+      if (pRes.error) { setStatusMsg(`Durum güncelleme hatası: ${pRes.error.message}`); void loadAll(); return; }
     } else {
       const { error } = await supabase.from('reservations').update(patch).eq('id', resRow.id);
-      if (error) { setStatusMsg(`Durum güncelleme hatası: ${error.message}`); return; }
+      if (error) { setStatusMsg(`Durum güncelleme hatası: ${error.message}`); void loadAll(); return; }
       if (nextStatus === 'checked_out' && resRow.room_id) {
         await supabase.from('rooms').update({
           housekeeping_status: markClean ? 'clean' : 'dirty',
@@ -1414,8 +1431,7 @@ export default function YonetimApp() {
       // Çıkış sonrası tüm misafir verileri, portreler ve kimlik kayıtları otel portföyü için eksiksiz korunur.
       await recordStaffAction('REZERVASYON_DURUM', resRow.reservation_code, `Yeni durum: ${nextStatus}${patch.check_out ? ` (Erken çıkış: ${patch.check_out})` : ''}`);
     }
-    setStatusMsg(`Oda ${roomNum} (${resRow.reservation_code}) durumu: ${nextStatus}`);
-    await loadAll();
+    void loadAll();
 
     const resGuests = resRow.reservation_guests || guests.filter((g) => g.reservation_id === resRow.id);
     if (nextStatus === 'checked_in') {
@@ -1939,6 +1955,17 @@ export default function YonetimApp() {
     const methodBase = resRow.payment_collector === 'hotel_pos' ? 'POS' : resRow.payment_collector === 'hotel_iban' ? 'Havale/IBAN' : resRow.payment_collector === 'airbnb_payout' ? 'Airbnb' : resRow.payment_collector === 'expedia_payout' ? 'Expedia' : 'Nakit';
     const newPaid = Number(resRow.paid_amount || 0) + due;
     const gNameForDesc = (resRow.reservation_guests?.length ? resRow.reservation_guests : guests.filter((g) => g.reservation_id === resRow.id)).map((g) => g.full_name).filter(Boolean).join(' & ') || resRow.raw_excel_text || '';
+    // Anlık iyimser güncelleme: buton tıklandığı anda bakiye 0 ve paid güncellenir
+    setReservations((prev) => prev.map((row) => (row.id === resRow.id ? { ...row, paid_amount: newPaid, remaining_balance: 0, payment_status: 'paid' } : row)));
+    setLastCollectedUndo({
+      resId: resRow.id,
+      prevPaid: Number(resRow.paid_amount || 0),
+      addedAmt: due,
+      code: resRow.reservation_code,
+      cur,
+      roomNum: resRow.rooms?.room_number || resRow.room_id,
+    });
+    setStatusMsg(`${sym}${due} tahsil edildi ve Kasa Defteri'ne (${cur}) işlendi.`);
     const pRes = await portalExec('collect_balance', {
       reservation_id: resRow.id,
       amount: due,
@@ -1946,10 +1973,10 @@ export default function YonetimApp() {
       description: `Oda ${resRow.rooms?.room_number || resRow.room_id}${gNameForDesc ? ` • ${gNameForDesc}` : ''} Kalan Tahsilat (${resRow.reservation_code})`,
     });
     if (pRes) {
-      if (pRes.error) { setStatusMsg(`Tahsilat hatası: ${pRes.error.message}`); return; }
+      if (pRes.error) { setStatusMsg(`Tahsilat hatası: ${pRes.error.message}`); void loadAll(); return; }
     } else {
       const { error } = await supabase.from('reservations').update({ paid_amount: newPaid, payment_status: 'paid' }).eq('id', resRow.id);
-      if (error) { setStatusMsg(`Tahsilat hatası: ${error.message}`); return; }
+      if (error) { setStatusMsg(`Tahsilat hatası: ${error.message}`); void loadAll(); return; }
       await supabase.from('finance_ledger').insert({
         entry_date: new Date().toISOString().slice(0, 10),
         entry_type: 'gelir',
@@ -1960,16 +1987,64 @@ export default function YonetimApp() {
       });
       await recordStaffAction('TAHSILAT', resRow.reservation_code, `${sym}${due} tahsil edildi`);
     }
-    setLastCollectedUndo({
-      resId: resRow.id,
-      prevPaid: Number(resRow.paid_amount || 0),
-      addedAmt: due,
-      code: resRow.reservation_code,
-      cur,
-      roomNum: resRow.rooms?.room_number || resRow.room_id,
+    void loadAll();
+  };
+
+  const openSmartClearDebtModal = (r) => {
+    const rmNo = r.rooms?.room_number || r.room_id;
+    const sym = currencySymbol(r.currency);
+    const remAmt = Number(r.remaining_balance || 0);
+    const gFull = (r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id)).map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.reservation_code;
+    setConfirmAction({
+      title: `Borç İşlemi Seçin — Oda ${rmNo}`,
+      message: `${gFull} (${r.reservation_code}) için kalan ${sym}${remAmt.toLocaleString('tr-TR')} borç nasıl kapatılsın?`,
+      details: 'Lütfen doğru finansal işlemi seçin: Kasaya nakit/kart girdiyse "Ödeme Alındı", ikram/indirim/hatalı bakiye ise "Almadan Sıfırla", konaklama hiç olmadıysa "Tamamen İptal Et" seçin.',
+      tone: 'amber',
+      choices: [
+        ...(remAmt > 0
+          ? [{
+              label: `💵 Ödeme Alındı → Kasaya İşle & Sıfırla (+${sym}${remAmt.toLocaleString('tr-TR')})`,
+              cls: 'bg-emerald-500 hover:bg-emerald-400 text-black',
+              onSelect: () => collectReservationBalance(r),
+            }]
+          : []),
+        {
+          label: '🧾 Borç Almadan Sıfırla (İndirim / İkram • Kasaya Yazılmaz)',
+          cls: 'bg-amber-400 hover:bg-amber-300 text-black',
+          onSelect: async () => {
+            const isOtaCh = !isHotelCollectedChannel(r.channel);
+            const nextTotal = isOtaCh ? Number(r.guest_paid_total || 0) : Number(r.paid_amount || 0);
+            const nextPaid = Number(r.paid_amount || 0);
+            setReservations((prev) => prev.map((row) => (row.id === r.id ? { ...row, guest_paid_total: nextTotal, folio_extras_total: 0, late_checkout_fee: 0, remaining_balance: 0, payment_status: isOtaCh ? 'ota_collected' : 'paid' } : row)));
+            setStatusMsg(`Oda ${rmNo} kalan borcu kasaya eklenmeden sıfırlandı.`);
+            const pRes = await portalExec('update_res_details', {
+              reservation_id: r.id,
+              guest_paid_total: nextTotal,
+              paid_amount: nextPaid,
+              folio_extras_total: 0,
+              late_checkout_fee: 0,
+            });
+            if (!pRes) {
+              await supabase.from('reservations').update({
+                guest_paid_total: nextTotal,
+                folio_extras_total: 0,
+                late_checkout_fee: 0,
+                payment_status: isOtaCh ? 'ota_collected' : 'paid',
+              }).eq('id', r.id);
+              await recordStaffAction('BORC_SIFIRLA', r.reservation_code, `Almadan sıfırlandı: Kalan ${sym}${remAmt} + ₺${r.folio_extras_total || 0} ekstra`);
+            }
+            void loadAll();
+          },
+        },
+        ...(isPatron
+          ? [{
+              label: '🗑️ İlgili Kaydı / Borcu Tamamen İptal Et (Takvimden Kaldır)',
+              cls: 'bg-rose-500/85 hover:bg-rose-500 text-white',
+              onSelect: () => updateReservationStatus(r, 'cancelled'),
+            }]
+          : []),
+      ],
     });
-    setStatusMsg(`${sym}${due} tahsil edildi ve Kasa Defteri'ne (${cur}) işlendi.`);
-    await loadAll();
   };
 
   const undoLastCollection = async () => {
@@ -11426,38 +11501,9 @@ export default function YonetimApp() {
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => setConfirmAction({
-                                      title: `Borcu Sıfırla — Oda ${r.rooms?.room_number || r.room_id}`,
-                                      message: `${gFull} için kalan ${currencySymbol(r.currency)}${r.remaining_balance} borcu silmek/sıfırlamak istiyor musunuz?`,
-                                      details: 'Kasa gelirine ekstra nakit yazılmaz; yalnızca kalan borç sıfırlanır (indirim / devir öncesi / düzeltme).',
-                                      confirmLabel: 'Evet, Borcu Sıfırla',
-                                      tone: 'amber',
-                                      onConfirm: async () => {
-                                        const isOtaCh = !isHotelCollectedChannel(r.channel);
-                                        const nextTotal = isOtaCh ? Number(r.guest_paid_total || 0) : Number(r.paid_amount || 0);
-                                        const nextPaid = Number(r.paid_amount || 0);
-                                        const pRes = await portalExec('update_res_details', {
-                                          reservation_id: r.id,
-                                          guest_paid_total: nextTotal,
-                                          paid_amount: nextPaid,
-                                          folio_extras_total: 0,
-                                          late_checkout_fee: 0,
-                                        });
-                                        if (!pRes) {
-                                          await supabase.from('reservations').update({
-                                            guest_paid_total: nextTotal,
-                                            folio_extras_total: 0,
-                                            late_checkout_fee: 0,
-                                            payment_status: isOtaCh ? 'ota_collected' : 'paid',
-                                          }).eq('id', r.id);
-                                          await recordStaffAction('BORC_SIFIRLA', r.reservation_code, `Kalan ${currencySymbol(r.currency)}${r.remaining_balance} + ₺${r.folio_extras_total || 0} ekstra sıfırlandı`);
-                                        }
-                                        setStatusMsg(`Oda ${r.rooms?.room_number || r.room_id} kalan borcu sıfırlandı.`);
-                                        await loadAll();
-                                      },
-                                    })}
+                                    onClick={() => openSmartClearDebtModal(r)}
                                     className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/35 text-amber-200 font-semibold"
-                                    title="Kasaya eklemeden kalan borcu sıfırla"
+                                    title="Ödeme alındı mı, almadan mı sıfırlansın, tamamen iptal mi?"
                                   >
                                     💸 Borcu Sil
                                   </button>
@@ -12358,20 +12404,42 @@ export default function YonetimApp() {
             {confirmAction.details && (
               <div className="rounded-xl bg-black/45 border border-white/10 p-3 text-amber-200 font-medium">{confirmAction.details}</div>
             )}
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
-              <button type="button" onClick={() => setConfirmAction(null)} className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-gray-200 font-semibold">Vazgeç (ESC)</button>
-              <button
-                type="button"
-                onClick={async () => {
-                  const fn = confirmAction.onConfirm;
-                  setConfirmAction(null);
-                  if (fn) await fn();
-                }}
-                className={`px-4 py-2 rounded-xl font-bold shadow ${confirmAction.tone === 'rose' ? 'bg-rose-500 hover:bg-rose-400 text-white' : 'bg-emerald-500 hover:bg-emerald-400 text-black'}`}
-              >
-                {confirmAction.confirmLabel || 'Onayla'}
-              </button>
-            </div>
+            {Array.isArray(confirmAction.choices) && confirmAction.choices.length > 0 ? (
+              <div className="space-y-2 pt-2 border-t border-white/10">
+                {confirmAction.choices.map((ch, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={async () => {
+                      const fn = ch.onSelect;
+                      setConfirmAction(null);
+                      if (fn) await fn();
+                    }}
+                    className={`w-full px-4 py-2.5 rounded-xl font-bold shadow text-left transition ${ch.cls || 'bg-amber-400 hover:bg-amber-300 text-black'}`}
+                  >
+                    {ch.label}
+                  </button>
+                ))}
+                <div className="flex justify-end pt-1">
+                  <button type="button" onClick={() => setConfirmAction(null)} className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-gray-200 font-semibold">Vazgeç (ESC)</button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+                <button type="button" onClick={() => setConfirmAction(null)} className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-gray-200 font-semibold">Vazgeç (ESC)</button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const fn = confirmAction.onConfirm;
+                    setConfirmAction(null);
+                    if (fn) await fn();
+                  }}
+                  className={`px-4 py-2 rounded-xl font-bold shadow ${confirmAction.tone === 'rose' ? 'bg-rose-500 hover:bg-rose-400 text-white' : 'bg-emerald-500 hover:bg-emerald-400 text-black'}`}
+                >
+                  {confirmAction.confirmLabel || 'Onayla'}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -12421,6 +12489,14 @@ export default function YonetimApp() {
                           <div className="inline-flex items-center justify-end gap-1.5">
                             <button type="button" onClick={() => collectReservationBalance(r)} className="px-2.5 py-1 rounded-lg bg-emerald-500 text-black font-bold">
                               ✅ Tahsil Et
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openSmartClearDebtModal(r)}
+                              className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/35 text-amber-200 font-semibold"
+                              title="Ödeme alındı mı, almadan mı sıfırlansın, tamamen iptal mi?"
+                            >
+                              💸 Borcu Sil
                             </button>
                             <button
                               type="button"
