@@ -203,6 +203,29 @@ export function buildWelcomeUpsellMessage({ guestName = '', roomNumber = '', lan
 /**
  * Sabah 09:30 Kahvaltı Hatırlatma Mesajı (Kişi başı ₺400 — Arka Bahçe & Oda Servisi aynı fiyat)
  */
+export function buildArrivalDayPrepMessage({ guestName = '', lang = 'tr' } = {}) {
+  const cleanName = String(guestName || '').trim();
+  const mapUrl = 'https://maps.google.com/?q=Moda+Suite+Hotel+Kadikoy+Istanbul';
+  if (lang === 'en') {
+    return [
+      `✨ *We’re Getting Your Suite Ready for Today!*`,
+      `${cleanName ? `Dear ${cleanName},` : 'Dear Guest,'}`,
+      `Your suite at *Kadıköy Moda Suit Hotel* is being prepared for your arrival — we’ve set the room temperature for your comfort. 🌿`,
+      `Whenever you arrive, a complimentary coffee or tea will be waiting for you in our *Arka Bahçe* garden! ☕`,
+      `📍 *Directions:* ${mapUrl}`,
+      `Feel free to share your estimated arrival time whenever convenient — have a pleasant journey! 💛`,
+    ].join('\n');
+  }
+  return [
+    `✨ *Bugün Sizi Ağırlamak İçin Sabırsızlanıyoruz!*`,
+    `${cleanName ? `Merhaba ${cleanName},` : 'Merhaba Değerli Misafirimiz,'}`,
+    `*Kadıköy Moda Suit Hotel*’deki süitinizi sizin için özenle hazırlıyoruz — oda sıcaklığınızı konforunuz için ayarladık. 🌿`,
+    `Geldiğinizde dilediğiniz zaman *Arka Bahçe*’mizde kahveniz ve çayınız hazır olacak! ☕`,
+    `📍 *Konum / Yol Tarifi:* ${mapUrl}`,
+    `Tahmini varış saatinizi dilediğiniz zaman paylaşabilirsiniz — keyifli yolculuklar dileriz! 💛`,
+  ].join('\n');
+}
+
 export function buildMorningBreakfastMessage({ guestName = '', roomNumber = '', lang = 'tr' } = {}) {
   const cleanName = String(guestName || '').trim();
   const rmStr = String(roomNumber || '').trim();

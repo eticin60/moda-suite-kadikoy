@@ -9,6 +9,7 @@ import { createRequire } from 'module';
 import QRCode from 'qrcode';
 import {
   buildWelcomeUpsellMessage,
+  buildArrivalDayPrepMessage,
   buildMorningBreakfastMessage,
   buildEveningGardenMessage,
   buildLateCheckoutOfferMessage,
@@ -263,6 +264,36 @@ async function processWelcomeMessages(client) {
       } catch (err) {
         console.error(`❌ Mesaj hatası (${r.reservation_code}):`, err.message);
       }
+    }
+  }
+}
+
+async function processArrivalDayPrepMessages(client) {
+  const now = new Date();
+  const hh = now.getHours();
+  if (hh < 10 || hh >= 20) return;
+  const today = toLocalDateStr(now);
+  const [todayArrivals, sentLogs] = await Promise.all([
+    sbGet(`reservations?status=eq.confirmed&check_in=eq.${today}&select=id,reservation_code,reservation_guests(full_name,phone,nationality)`),
+    sbGet(`automation_logs?job_name=eq.wa_arrival_prep_sent&order=created_at.desc&limit=200&select=status`),
+  ]);
+  if (!Array.isArray(todayArrivals)) return;
+  const alreadySent = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => l.status));
+
+  for (const r of todayArrivals) {
+    for (const found of extractPhonesFromReservation(r)) {
+      const key = `${today}:${r.id}:${found.digits}`;
+      if (alreadySent.has(key)) continue;
+      const lang = detectGuestLanguage({ phone: found.digits, nationality: found.guest?.nationality || '' });
+      const msg = buildArrivalDayPrepMessage({ guestName: found.guest?.full_name || '', lang });
+      try {
+        const wid = await client.getNumberId(found.digits);
+        if (!wid) continue;
+        await safeSendMessage(client, wid._serialized, msg, { linkPreview: true });
+        await logAutomation('wa_arrival_prep_sent', key, { code: r.reservation_code, phone: found.digits, lang });
+        console.log(`✅ Varış günü hazırlık mesajı gönderildi: ${found.digits} (${r.reservation_code})`);
+        await new Promise((res) => setTimeout(res, 2500));
+      } catch {}
     }
   }
 }
@@ -550,6 +581,7 @@ client.on('ready', async () => {
     for (const [name, fn] of [
       ['outbox', () => processOutboxQueue(client)],
       ['welcome', () => processWelcomeMessages(client)],
+      ['arrival_prep', () => processArrivalDayPrepMessages(client)],
       ['upsell', () => processScheduledUpsellMessages(client)],
       ['reviews', () => processSatisfactionAndCheckoutRewards(client)],
       ['zreport', () => processNightlyZReport(client, false)],
