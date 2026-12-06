@@ -401,19 +401,22 @@ export function buildZReportData({
   let totalExpense = 0;
 
   todayLedger.forEach((l) => {
-    const amt = Number(l.amount_try ?? l.amount ?? 0) || 0;
+    const rawAmt = Number(l.amount_try ?? l.amount ?? 0) || 0;
     const method = String(l.payment_method || '').toLowerCase();
     const desc = String(l.description || '').toLowerCase();
-    if (l.entry_type === 'expense') {
+    // EUR/USD dövizli nakit girişlerini TL karşılığına çevir (yaklaşık kur veya mevcut TL)
+    const amt = l.amount_try ? rawAmt : method.includes('[eur]') ? rawAmt * 38.5 : method.includes('[usd]') ? rawAmt * 35.5 : rawAmt;
+    const isExp = l.entry_type === 'expense' || l.entry_type === 'gider';
+    if (isExp) {
       totalExpense += amt;
       if (isGardenEntry(l)) gardenExpense += amt;
       return;
     }
     if (isGardenEntry(l)) gardenIncome += amt;
-    if (method === 'cash' || method === 'nakit') cashIn += amt;
-    else if (method === 'pos' || method === 'card' || method === 'kredi_karti') posIn += amt;
-    else if (method === 'sirket_iban' || desc.includes('şirket iban') || desc.includes('sirket iban')) companyIbanIn += amt;
-    else if (method === 'sahis_iban' || method === 'iban' || desc.includes('şahıs iban')) personalIbanIn += amt;
+    if (method.includes('nakit') || method.includes('cash')) cashIn += amt;
+    else if (method.includes('pos') || method.includes('kart') || method.includes('card')) posIn += amt;
+    else if (method.includes('gulex') || method.includes('şirket') || method.includes('sirket') || desc.includes('şirket iban') || desc.includes('sirket iban')) companyIbanIn += amt;
+    else if (method.includes('nurcan') || method.includes('şahıs') || method.includes('sahis') || method.includes('iban') || method.includes('havale') || desc.includes('şahıs iban')) personalIbanIn += amt;
     else otherIn += amt;
   });
 
@@ -467,6 +470,60 @@ export function buildZReportData({
   const airbnbRows = otaToday.filter((r) => String(r.channel || '').toLowerCase().includes('airbnb') || r.payment_collector === 'airbnb_payout');
   const expediaRows = otaToday.filter((r) => String(r.channel || '').toLowerCase().includes('expedia') || String(r.channel || '').toLowerCase().includes('hotel') || r.payment_collector === 'expedia_payout');
 
+  // Oda Oda Mevcut Durum (Dolu / Boş + Önceki Gün Ödenmiş İçeridekiler Detayı)
+  const roomDetails = [...rooms]
+    .sort((a, b) => Number(a.room_number || a.id) - Number(b.room_number || b.id))
+    .map((rm) => {
+      const rmNo = rm.room_number || rm.id;
+      const act = activeRes.find((r) => Number(r.room_id) === Number(rm.id));
+      if (!act) {
+        const hkTxt = rm.housekeeping_status === 'dirty' ? 'Boş (Temizlik Bekliyor)' : rm.housekeeping_status === 'maintenance' ? 'Bakımda' : 'Boş & Temiz';
+        return { roomNumber: rmNo, occupied: false, hk: rm.housekeeping_status, summary: hkTxt };
+      }
+      const rG = act.reservation_guests?.length ? act.reservation_guests : guests.filter((g) => g.reservation_id === act.id);
+      const gName = rG.map((g) => g.full_name).filter(Boolean).join(' & ') || act.reservation_code;
+      const sym = act.currency === 'EUR' ? '€' : act.currency === 'USD' ? '$' : '₺';
+      const isOta = ['airbnb_payout', 'expedia_payout', 'booking_payout'].includes(act.payment_collector) || ['airbnb', 'expedia', 'booking'].some((k) => String(act.channel || '').toLowerCase().includes(k));
+      const paid = Number(act.paid_amount || 0);
+      const rem = Number(act.remaining_balance || 0);
+      const paidToday = todayLedger.some((l) => l.entry_type === 'gelir' && String(l.description || '').includes(act.reservation_code));
+      let payNote = '';
+      if (isOta) {
+        payNote = `Platform (${act.channel?.toUpperCase() || 'OTA'})`;
+      } else if (rem > 0 && paid > 0) {
+        payNote = `Önceki/Kısmi: ${sym}${paid.toLocaleString('tr-TR')} • Kalan: ${sym}${rem.toLocaleString('tr-TR')}`;
+      } else if (rem > 0) {
+        payNote = `Kalan Borç: ${sym}${rem.toLocaleString('tr-TR')}`;
+      } else if (paid > 0) {
+        payNote = paidToday ? `Bugün Ödendi: ${sym}${paid.toLocaleString('tr-TR')}` : `Önceki Gün Ödendi: ${sym}${paid.toLocaleString('tr-TR')}`;
+      } else {
+        payNote = 'Ücretsiz / Cari (₺0)';
+      }
+      const span = `${String(act.check_in || '').slice(5)}→${String(act.check_out || '').slice(5)}`;
+      return {
+        roomNumber: rmNo,
+        occupied: true,
+        guestName: gName,
+        span,
+        payNote,
+        summary: `${gName.slice(0, 22)} (${span}) • ${payNote}`,
+      };
+    });
+
+  const pendingTodayList = activeRes
+    .filter((r) => Number(r.remaining_balance || 0) > 0)
+    .map((r) => {
+      const rmObj = rooms.find((x) => Number(x.id) === Number(r.room_id));
+      const rG = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+      const sym = r.currency === 'EUR' ? '€' : r.currency === 'USD' ? '$' : '₺';
+      return {
+        roomNumber: rmObj?.room_number || r.room_id,
+        guestName: rG.map((g) => g.full_name).filter(Boolean).join(' & ') || r.reservation_code,
+        amountLabel: `${sym}${Number(r.remaining_balance).toLocaleString('tr-TR')}`,
+        amount: Number(r.remaining_balance || 0),
+      };
+    });
+
   const totalIncome = cashIn + posIn + companyIbanIn + personalIbanIn + otherIn;
   const netCashflow = totalIncome - totalExpense;
 
@@ -500,6 +557,8 @@ export function buildZReportData({
       expediaCount: expediaRows.length,
       expediaLabel: sumOta(expediaRows),
     },
+    roomDetails,
+    pendingTodayList,
     fb: {
       roomServiceCount: roomServiceOrders.length,
       roomServiceTotal,
@@ -517,8 +576,9 @@ const fmtTry = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`
  * HTML5 Canvas üzerinden yüksek çözünürlüklü Z-Raporu JPEG üretir (0 TL, bağımsız)
  */
 export async function renderZReportJpeg(report) {
+  const roomRows = Array.isArray(report.roomDetails) ? report.roomDetails : [];
   const W = 1080;
-  const H = 1720;
+  const H = 1760 + Math.max(0, roomRows.length) * 46;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -611,15 +671,34 @@ export async function renderZReportJpeg(report) {
   drawRow(64, 1535, 952, `Expedia / Hotels.com (${report.ota?.expediaCount || 0} Aktif/Bugün Rez)`, report.ota?.expediaLabel || '₺0', '#93c5fd');
   drawRow(64, 1590, 952, 'Not: Platform ödemeleri Nakit/POS/IBAN kasasına eklenmez', 'Ayrı Takip ✓', '#94a3b8');
 
+  // Kart 5: Oda Oda Dolu / Boş & Önceki Gün Ödenenler Detayı
+  const card5H = 95 + roomRows.length * 46;
+  drawCard(64, 1645, 952, card5H, `🛏️ ODA ODA DURUM (${report.occupancy.occupied} DOLU / ${report.occupancy.totalRooms - report.occupancy.occupied} BOŞ)`, '#fbbf24');
+  roomRows.forEach((rm, idx) => {
+    const y = 1720 + idx * 46;
+    drawRow(
+      64,
+      y,
+      952,
+      `Oda ${rm.roomNumber} ${rm.occupied ? '🔴' : '🟢'} ${rm.occupied ? rm.guestName.slice(0, 22) + ' (' + rm.span + ')' : ''}`,
+      rm.occupied ? rm.payNote : rm.summary,
+      rm.occupied ? '#fde68a' : '#6ee7b7'
+    );
+  });
+
   // Alt bilgi
   ctx.fillStyle = '#64748b';
   ctx.font = '500 22px Segoe UI, Arial, sans-serif';
-  ctx.fillText('Moda Suite PMS Otomatik Z-Raporu • www.modasuitehotel.com', 64, 1665);
+  ctx.fillText('Moda Suite PMS Otomatik Z-Raporu • www.modasuitehotel.com', 64, H - 40);
 
   const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.94));
   const fileName = `modasuite-z-raporu-${report.dateStr}.jpg`;
 
+  const roomTextLines = roomRows.map((rm) => `• Oda ${rm.roomNumber}: ${rm.occupied ? `🔴 ${rm.summary}` : `🟢 ${rm.summary}`}`);
+  const pendingTodayLines = (Array.isArray(report.pendingTodayList) ? report.pendingTodayList : []).map(
+    (p) => `• Oda ${p.roomNumber} (${p.guestName}): *${p.amountLabel}*`
+  );
   const textSummary = [
     `Sayın Nurcan Fırıldak Çağlayan Hanımefendi,`,
     `Kadıköy Moda Suit Hotel *${report.dateStr}* (${report.generatedAt}) tarihli gün sonu Z-Raporu bilgilerinize saygıyla sunulur:`,
@@ -632,6 +711,12 @@ export async function renderZReportJpeg(report) {
     `• Arka Bahçe: ${report.fb.gardenOrderCount} masa (${fmtTry(report.fb.gardenOrderTotal)}) | Bahçe Kasa: ${fmtTry(report.fb.gardenIncome)}`,
     `• *Platform Hakedişleri (Kasadan Ayrı):* Airbnb (${report.ota?.airbnbCount || 0}): ${report.ota?.airbnbLabel || '₺0'} | Expedia (${report.ota?.expediaCount || 0}): ${report.ota?.expediaLabel || '₺0'}`,
     `• Doluluk: ${report.occupancy.occupied}/${report.occupancy.totalRooms} | KBS Eksik: ${report.occupancy.kbsMissingGuests}`,
+    ``,
+    `⏳ *BUGÜN TAHSİL EDİLMEMİŞ AÇIK BORÇLAR (${pendingTodayLines.length} Oda)*`,
+    ...(pendingTodayLines.length > 0 ? pendingTodayLines : ['• Bugün içeride tahsil edilmemiş borç yok ✓']),
+    ``,
+    `🛏️ *ODA ODA DURUM & ÖNCEKİ GÜN ÖDEME DETAYI*`,
+    ...roomTextLines,
   ].join('\n');
 
   return { dataUrl, blob, fileName, textSummary };
