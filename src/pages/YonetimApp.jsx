@@ -862,24 +862,14 @@ export default function YonetimApp() {
             ? (isEnNow ? `✅ Room ${rmNo} is Clean & Ready!` : `✅ Oda ${rmNo} Temiz & Hazır!`)
             : (isEnNow ? `🔧 Room ${rmNo} Maintenance` : `🔧 Oda ${rmNo} Bakıma Alındı`);
           setStatusMsg(title);
-          try {
-            const ctx = new (window.AudioContext || window.webkitAudioContext)();
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(nextSt === 'dirty' ? 784 : 988, ctx.currentTime);
-            osc.frequency.setValueAtTime(nextSt === 'dirty' ? 1046 : 1318, ctx.currentTime + 0.14);
-            gain.gain.setValueAtTime(0.12, ctx.currentTime);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start();
-            osc.stop(ctx.currentTime + 0.3);
-          } catch {}
-          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-            new Notification(title, {
-              body: isEnNow ? 'Moda Suites Live Housekeeping Alert' : 'Moda Suites Canlı Temizlik Bildirimi',
-              icon: 'assets/main-logo.jpg',
-            });
+          const roleNow = staffSession?.role || 'patron';
+          const canSeeHk = roleNow === 'patron' || roleNow === 'developer' || roleNow === 'reception' || roleNow === 'housekeeping' || Boolean(session);
+          if (canSeeHk) {
+            pushLiveNotification(
+              title,
+              isEnNow ? 'Moda Suites Live Housekeeping Alert' : 'Moda Suites Canlı Temizlik Bildirimi',
+              nextSt === 'dirty' || nextSt === 'inspecting' ? 'alert' : 'info'
+            );
           }
         }
         scheduleLoadAll();
@@ -927,7 +917,7 @@ export default function YonetimApp() {
         const body = `${lg.details || ''} (${lg.staff_name || lg.staff_code || 'Personel'})`.trim();
         setStaffLogs((prev) => (prev.some((x) => x.id === lg.id) ? prev : [lg, ...prev].slice(0, 60)));
         const roleNow = staffSession?.role || 'patron';
-        const isMgr = roleNow === 'patron' || Boolean(session);
+        const isMgr = roleNow === 'patron' || roleNow === 'developer' || Boolean(session);
         const allowRole =
           isMgr ||
           (roleNow === 'housekeeping' && /HOUSEKEEPING|ODA_BOSA_AL|ODA_MUSAIT|DURUM/i.test(act)) ||
