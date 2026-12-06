@@ -1,5 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { QrCode, Search, CheckCircle2, Gift, BarChart3, Camera, PlusCircle, Send, X, ShieldCheck, UserCheck } from 'lucide-react';
+import {
+  QrCode,
+  Search,
+  CheckCircle2,
+  Gift,
+  BarChart3,
+  Camera,
+  PlusCircle,
+  Send,
+  X,
+  ShieldCheck,
+  UserCheck,
+  Sparkles,
+  BedDouble,
+  Clock,
+  Phone,
+  Mail,
+  CreditCard,
+} from 'lucide-react';
 import jsQR from 'jsqr';
 import QRCode from 'qrcode';
 import { supabase } from '../lib/supabaseClient';
@@ -10,20 +28,28 @@ const normDigits10 = (v = '') => String(v || '').replace(/\D/g, '').slice(-10);
 const normDoc = (v = '') => String(v || '').trim().toUpperCase();
 const normName = (v = '') => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
-function findMatchedGuestForCoupon(details = {}, reservations = [], rooms = []) {
-  const roomMap = new Map((rooms || []).map((rm) => [rm.id, rm.room_number]));
+function findMatchedGuestForRecord(details = {}, reservations = [], rooms = []) {
+  const roomMap = new Map((rooms || []).map((rm) => [rm.id, rm]));
   const allEntries = [];
   for (const r of reservations || []) {
+    const rmObj = roomMap.get(r.room_id);
     for (const g of r.reservation_guests || []) {
-      allEntries.push({ r, g, roomNo: r.rooms?.room_number || roomMap.get(r.room_id) || r.room_id });
+      allEntries.push({
+        r,
+        g,
+        roomNumber: r.rooms?.room_number || rmObj?.room_number || r.room_id,
+        roomName: r.rooms?.name || rmObj?.name || '',
+      });
     }
   }
   const cDoc = normDoc(details.id_number);
   const cTel = normDigits10(details.phone);
   const cEmail = String(details.email || '').trim().toLowerCase();
   const cName = normName(details.guest_name);
+  const cResCode = String(details.code || details.reservation_code || '').trim().toUpperCase();
 
   return (
+    (cResCode && allEntries.find((x) => String(x.r.reservation_code || '').trim().toUpperCase() === cResCode)) ||
     (cDoc && allEntries.find((x) => normDoc(x.g.id_number) === cDoc)) ||
     (cTel.length >= 10 && allEntries.find((x) => normDigits10(x.g.phone) === cTel)) ||
     (cEmail && allEntries.find((x) => String(x.g.email || '').trim().toLowerCase() === cEmail)) ||
@@ -34,7 +60,9 @@ function findMatchedGuestForCoupon(details = {}, reservations = [], rooms = []) 
 
 export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms = [], onCouponChanged }) {
   const [coupons, setCoupons] = useState([]);
+  const [sentInvites, setSentInvites] = useState([]);
   const [searchCode, setSearchCode] = useState('');
+  const [subFilter, setSubFilter] = useState('all'); // 'all' | 'active' | 'invited' | 'redeemed'
   const [msg, setMsg] = useState('');
   const [scanning, setScanning] = useState(false);
   const [camOpen, setCamOpen] = useState(false);
@@ -62,30 +90,33 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
   const streamRef = useRef(null);
   const timerRef = useRef(null);
 
-  const loadCoupons = async () => {
-    const { data } = await supabase
-      .from('automation_logs')
-      .select('id,status,details,created_at')
-      .eq('job_name', 'guest_coupon')
-      .order('created_at', { ascending: false })
-      .limit(150);
-    if (Array.isArray(data)) setCoupons(data);
+  const loadAll = async () => {
+    const [cRes, invRes] = await Promise.all([
+      supabase
+        .from('automation_logs')
+        .select('id,status,details,created_at')
+        .eq('job_name', 'guest_coupon')
+        .order('created_at', { ascending: false })
+        .limit(150),
+      supabase
+        .from('automation_logs')
+        .select('id,job_name,status,details,created_at')
+        .in('job_name', ['wa_1h_review_sent', 'wa_checkout_reward_sent', 'wa_coupon_expiry_reminder_sent'])
+        .order('created_at', { ascending: false })
+        .limit(150),
+    ]);
+    if (Array.isArray(cRes.data)) setCoupons(cRes.data);
+    if (Array.isArray(invRes.data)) setSentInvites(invRes.data);
   };
 
   useEffect(() => {
-    void loadCoupons();
+    void loadAll();
     return () => stopCamera();
   }, []);
 
   const stopCamera = () => {
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    }
+    if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+    if (streamRef.current) { streamRef.current.getTracks().forEach((t) => t.stop()); streamRef.current = null; }
     setCamOpen(false);
   };
 
@@ -160,17 +191,11 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
       ctx.drawImage(bmp, 0, 0);
       const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const decoded = jsQR(imgData.data, canvas.width, canvas.height);
-      if (decoded?.data) {
-        await verifyCodeLive(decoded.data);
-        return;
-      }
+      if (decoded?.data) { await verifyCodeLive(decoded.data); return; }
       if ('BarcodeDetector' in window) {
         const det = new window.BarcodeDetector({ formats: ['qr_code'] });
         const res = await det.detect(bmp);
-        if (res?.[0]?.rawValue) {
-          await verifyCodeLive(res[0].rawValue);
-          return;
-        }
+        if (res?.[0]?.rawValue) { await verifyCodeLive(res[0].rawValue); return; }
       }
       setMsg('⚠️ Fotoğrafta QR kod bulunamadı, kodu manuel girin.');
     } catch {
@@ -192,7 +217,7 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
     if (!r.ok || !d.ok) { setMsg(`⚠️ ${d.error || 'İşlem başarısız'}`); return; }
     setMsg(`✅ ${code} kuponu kullanıldı olarak işaretlendi!`);
     setVerifiedCard((prev) => (prev?.coupon?.code === code ? { ...prev, status: 'redeemed' } : prev));
-    await loadCoupons();
+    await loadAll();
     if (onCouponChanged) onCouponChanged();
   };
 
@@ -207,12 +232,9 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
   };
 
   const handleSendCouponWhatsapp = async (c) => {
-    const d = c.details || {};
+    const d = c.enriched || c.details || {};
     const phoneDigits = String(d.phone || '').replace(/\D/g, '');
-    if (!phoneDigits) {
-      setMsg('⚠️ Bu kuponda telefon numarası yok, WhatsApp gönderilemedi.');
-      return;
-    }
+    if (!phoneDigits) { setMsg('⚠️ Bu kayıtta telefon numarası yok, WhatsApp gönderilemedi.'); return; }
     const url = `https://www.modasuitehotel.com/musteri.html?odul=${encodeURIComponent(d.code)}`;
     const isTr = phoneDigits.startsWith('90') || phoneDigits.startsWith('05') || String(d.nationality || '').toUpperCase().includes('TR') || String(d.nationality || '').toUpperCase().includes('TÜRK');
     const message = isTr
@@ -261,9 +283,7 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
     for (const r of reservations || []) {
       for (const g of r.reservation_guests || []) {
         const hay = `${g.full_name || ''} ${g.phone || ''} ${g.id_number || ''} ${r.reservation_code || ''}`.toLowerCase();
-        if (hay.includes(q)) {
-          out.push({ r, g });
-        }
+        if (hay.includes(q)) out.push({ r, g });
       }
     }
     return out.slice(0, 6);
@@ -280,14 +300,11 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
         body: JSON.stringify(form),
       });
       const d = await r.json();
-      if (!r.ok || !d.ok) {
-        setMsg(`⚠️ ${d.error || 'Kupon oluşturulamadı'}`);
-        return;
-      }
+      if (!r.ok || !d.ok) { setMsg(`⚠️ ${d.error || 'Kupon oluşturulamadı'}`); return; }
       setMsg(`🎁 ${d.coupon.code} oluşturuldu ve misafir kimliğiyle eşleştirildi!`);
       setShowCreate(false);
       setForm({ guestName: '', phone: '', email: '', idNumber: '', partySize: 2, didGoogleReview: true, didInstagram: false, didInstaStory: false, didTiktok: false, customGiftNote: '', validityDays: 30 });
-      await loadCoupons();
+      await loadAll();
       if (onCouponChanged) onCouponChanged();
     } finally {
       setCreating(false);
@@ -297,87 +314,205 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
   const enrichedCoupons = useMemo(() => {
     return coupons.map((c) => {
       const d = c.details || {};
-      const liveMatch = findMatchedGuestForCoupon(d, reservations, rooms);
+      const liveMatch = findMatchedGuestForRecord(d, reservations, rooms);
       const idNumber = d.id_number || liveMatch?.g?.id_number || '';
       const nationality = d.nationality || liveMatch?.g?.nationality || '';
       const birthDate = d.birth_date || liveMatch?.g?.birth_date || '';
       const phone = d.phone || liveMatch?.g?.phone || '';
       const email = d.email || liveMatch?.g?.email || '';
-      const lastRoom = d.last_room_number || liveMatch?.roomNo || '';
+      const lastRoom = d.last_room_number || liveMatch?.roomNumber || '';
+      const lastRoomName = liveMatch?.roomName || (lastRoom ? `Oda ${lastRoom}` : '');
       const lastResCode = d.last_reservation_code || liveMatch?.r?.reservation_code || '';
       const lastStay = d.last_stay_dates || (liveMatch?.r?.check_in ? `${liveMatch.r.check_in} → ${liveMatch.r.check_out || ''}` : '');
       const isIdentityMatched = Boolean(idNumber || liveMatch);
-      return { ...c, enriched: { ...d, idNumber, nationality, birthDate, phone, email, lastRoom, lastResCode, lastStay, isIdentityMatched } };
+      const expired = d.expires_at && new Date(d.expires_at).getTime() < Date.now();
+      const computedStatus = c.status === 'redeemed' ? 'redeemed' : expired ? 'expired' : 'active';
+      return {
+        ...c,
+        kind: 'coupon',
+        computedStatus,
+        enriched: { ...d, idNumber, nationality, birthDate, phone, email, lastRoom, lastRoomName, lastResCode, lastStay, isIdentityMatched },
+      };
     });
   }, [coupons, reservations, rooms]);
 
-  const filtered = enrichedCoupons.filter((c) => {
+  const enrichedInvites = useMemo(() => {
+    const couponPhones = new Set(enrichedCoupons.map((c) => normDigits10(c.enriched.phone)).filter(Boolean));
+    return sentInvites.map((inv) => {
+      const d = inv.details || {};
+      const liveMatch = findMatchedGuestForRecord(d, reservations, rooms);
+      const guestName = liveMatch?.g?.full_name || d.guest_name || 'Misafir';
+      const phone = d.phone || liveMatch?.g?.phone || '';
+      const idNumber = liveMatch?.g?.id_number || '';
+      const nationality = liveMatch?.g?.nationality || '';
+      const email = liveMatch?.g?.email || '';
+      const lastRoom = liveMatch?.roomNumber || '';
+      const lastRoomName = liveMatch?.roomName || (lastRoom ? `Oda ${lastRoom}` : '');
+      const lastResCode = d.code || liveMatch?.r?.reservation_code || '';
+      const lastStay = liveMatch?.r?.check_in ? `${liveMatch.r.check_in} → ${liveMatch.r.check_out || ''}` : '';
+      const hasClaimed = couponPhones.has(normDigits10(phone));
+      const inviteLabel =
+        inv.job_name === 'wa_1h_review_sent'
+          ? '⭐ 1. Saat Memnuniyet & Google Yorum Daveti'
+          : inv.job_name === 'wa_checkout_reward_sent'
+          ? '🎁 Çıkış +2 Saat VIP QR Hediye Daveti'
+          : '⏳ 5. Gün Süre Hatırlatma';
+      return {
+        ...inv,
+        kind: 'invite',
+        computedStatus: 'invited',
+        hasClaimed,
+        inviteLabel,
+        enriched: {
+          code: lastResCode || inv.status,
+          guest_name: guestName,
+          phone,
+          email,
+          idNumber,
+          nationality,
+          lastRoom,
+          lastRoomName,
+          lastResCode,
+          lastStay,
+          isIdentityMatched: Boolean(liveMatch),
+          reward_title: hasClaimed ? 'Misafir kuponunu oluşturdu ✓' : 'Link gönderildi — misafirin onaylaması bekleniyor',
+        },
+      };
+    });
+  }, [sentInvites, enrichedCoupons, reservations, rooms]);
+
+  const stats = useMemo(() => {
+    const active = enrichedCoupons.filter((c) => c.computedStatus === 'active').length;
+    const redeemed = enrichedCoupons.filter((c) => c.computedStatus === 'redeemed').length;
+    const invited = enrichedInvites.length;
+    const socialCount = enrichedCoupons.filter((c) => c.enriched.did_google_review || c.enriched.did_instagram || c.enriched.did_insta_story || c.enriched.did_tiktok).length;
+    return { active, redeemed, invited, socialCount };
+  }, [enrichedCoupons, enrichedInvites]);
+
+  const visibleList = useMemo(() => {
+    let pool = [];
+    if (subFilter === 'all') pool = [...enrichedCoupons, ...enrichedInvites];
+    else if (subFilter === 'active') pool = enrichedCoupons.filter((c) => c.computedStatus === 'active');
+    else if (subFilter === 'redeemed') pool = enrichedCoupons.filter((c) => c.computedStatus === 'redeemed');
+    else if (subFilter === 'invited') pool = enrichedInvites;
+
     const q = searchCode.trim().toLowerCase();
-    if (!q) return true;
-    const e = c.enriched;
-    return [e.code, e.guest_name, e.phone, e.email, e.idNumber, e.lastResCode, e.reward_title].join(' ').toLowerCase().includes(q);
-  });
+    if (!q) return pool;
+    return pool.filter((item) => {
+      const e = item.enriched || {};
+      return [e.code, e.guest_name, e.phone, e.email, e.idNumber, e.lastRoomName, e.lastResCode, e.reward_title]
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [subFilter, searchCode, enrichedCoupons, enrichedInvites]);
 
   return (
-    <div className="rounded-3xl bg-[#182a50]/90 border border-amber-400/35 p-5 space-y-4 text-xs shadow-xl">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
-        <div>
-          <h2 className="font-serif text-lg sm:text-xl font-bold text-amber-300 flex items-center gap-2">
-            <Gift className="w-5 h-5" /> Kuponlar, Canlı QR Doğrulama &amp; Misafir Eşleştirme
-          </h2>
-          <p className="text-gray-300 text-[11px]">Kameradan QR okutun, gerçek kimlik &amp; eski oda kayıtlarıyla eşleşen ödülleri tek tıkla doğrulayın.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={camOpen ? stopCamera : startLiveCamera}
-            className="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold flex items-center gap-1.5"
-          >
-            <Camera className="w-4 h-4" />
-            <span>{camOpen ? 'Kamerayı Kapat' : '📷 Canlı Kamera QR Okut'}</span>
-          </button>
-          <label className="cursor-pointer px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold flex items-center gap-1.5">
-            <QrCode className="w-4 h-4" />
-            <span>{scanning ? 'Okunuyor...' : 'Fotoğraftan QR'}</span>
-            <input type="file" accept="image/*" className="hidden" onChange={handleQrPhotoScan} />
-          </label>
-          <button
-            type="button"
-            onClick={() => setShowCreate((v) => !v)}
-            className="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold flex items-center gap-1.5"
-          >
-            <PlusCircle className="w-4 h-4" />
-            <span>Yeni Kupon Tanımla</span>
-          </button>
+    <div className="space-y-5 text-xs">
+      {/* HERO BANNER WITH LOGO & COVER ART */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0e1b38] via-[#13264d] to-[#0a1326] border border-amber-400/40 shadow-2xl">
+        <img
+          src="/og-preview.jpg"
+          alt="Moda Suite Cover"
+          className="pointer-events-none select-none absolute right-0 top-0 h-full w-1/2 object-cover opacity-20 mix-blend-lighten"
+        />
+        <div className="relative z-10 p-5 sm:p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <img
+                src="/og-preview.jpg"
+                alt="Moda Suite Logo"
+                className="w-14 h-14 rounded-2xl object-cover border-2 border-amber-400/70 shadow-lg shrink-0"
+              />
+              <div>
+                <div className="text-[10px] uppercase tracking-widest text-amber-300 font-extrabold flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5" /> KADIKÖY MODA SUITE VIP MERKEZİ
+                </div>
+                <h2 className="font-serif text-xl sm:text-2xl font-bold text-white">
+                  Kuponlar, WhatsApp Ödül Davetleri &amp; Canlı QR Doğrulama
+                </h2>
+                <p className="text-gray-300 text-[11px] mt-0.5">
+                  Oda kayıtları, kimlik bilgileri ve WhatsApp üzerinden gönderilen tüm ödül davetleri tek ekranda.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={camOpen ? stopCamera : startLiveCamera}
+                className="px-3.5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold flex items-center gap-1.5 shadow-lg shadow-amber-500/20"
+              >
+                <Camera className="w-4 h-4" />
+                <span>{camOpen ? 'Kamerayı Kapat' : '📷 Canlı Kamera QR Okut'}</span>
+              </button>
+              <label className="cursor-pointer px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-bold flex items-center gap-1.5">
+                <QrCode className="w-4 h-4" />
+                <span>{scanning ? 'Okunuyor...' : 'Fotoğraftan QR'}</span>
+                <input type="file" accept="image/*" className="hidden" onChange={handleQrPhotoScan} />
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowCreate((v) => !v)}
+                className="px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold flex items-center gap-1.5 shadow-lg"
+              >
+                <PlusCircle className="w-4 h-4" />
+                <span>Yeni Kupon Tanımla</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 4 KPI CARDS */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="rounded-2xl bg-black/40 backdrop-blur border border-emerald-400/30 p-3.5">
+              <div className="text-[10px] text-emerald-300 font-bold uppercase">Aktif VIP Kupon</div>
+              <div className="text-2xl font-extrabold text-white mt-1">{stats.active}</div>
+            </div>
+            <div className="rounded-2xl bg-black/40 backdrop-blur border border-sky-400/30 p-3.5">
+              <div className="text-[10px] text-sky-300 font-bold uppercase">WA Ödül Daveti Giden</div>
+              <div className="text-2xl font-extrabold text-white mt-1">{stats.invited}</div>
+            </div>
+            <div className="rounded-2xl bg-black/40 backdrop-blur border border-amber-400/30 p-3.5">
+              <div className="text-[10px] text-amber-300 font-bold uppercase">Kullanılan Ödül</div>
+              <div className="text-2xl font-extrabold text-white mt-1">{stats.redeemed}</div>
+            </div>
+            <div className="rounded-2xl bg-black/40 backdrop-blur border border-pink-400/30 p-3.5">
+              <div className="text-[10px] text-pink-300 font-bold uppercase">Google / Sosyal Dönüşüm</div>
+              <div className="text-2xl font-extrabold text-white mt-1">{stats.socialCount}</div>
+            </div>
+          </div>
         </div>
       </div>
 
+      {/* LIVE CAMERA & VERIFICATION */}
       {camOpen && (
-        <div className="rounded-2xl bg-black/70 border border-amber-400/50 p-3 space-y-2">
+        <div className="rounded-3xl bg-black/80 border border-amber-400/60 p-4 space-y-2 shadow-2xl">
           <div className="flex items-center justify-between text-amber-300 font-bold">
-            <span>📷 QR Kodu Kameraya Tutun (Otomatik Tanır)</span>
-            <button type="button" onClick={stopCamera} className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-white"><X className="w-4 h-4" /></button>
+            <span>📷 QR Kodu Kameraya Tutun (Anında Veritabanından Doğrular)</span>
+            <button type="button" onClick={stopCamera} className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white"><X className="w-4 h-4" /></button>
           </div>
-          <video ref={videoRef} className="w-full max-w-sm mx-auto rounded-xl border border-white/20" muted playsInline />
+          <video ref={videoRef} className="w-full max-w-sm mx-auto rounded-2xl border border-white/20" muted playsInline />
           <canvas ref={canvasRef} className="hidden" />
         </div>
       )}
 
       {verifiedCard && (
-        <div className={`rounded-2xl p-4 border ${verifiedCard.ok && verifiedCard.status === 'active' ? 'bg-emerald-950/60 border-emerald-400/60' : 'bg-rose-950/60 border-rose-400/60'} space-y-2`}>
+        <div className={`rounded-3xl p-4 border shadow-xl ${verifiedCard.ok && verifiedCard.status === 'active' ? 'bg-emerald-950/70 border-emerald-400/70' : 'bg-rose-950/70 border-rose-400/70'} space-y-2`}>
           {verifiedCard.ok ? (
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="font-extrabold text-sm text-white flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                  <ShieldCheck className="w-5 h-5 text-emerald-400" />
                   {verifiedCard.coupon.code} • {verifiedCard.coupon.guest_name}
-                  <span className="px-2 py-0.5 rounded-full text-[10px] bg-white/15">{verifiedCard.status === 'active' ? '✅ GERÇEK & GEÇERLİ' : verifiedCard.status === 'redeemed' ? '🎟️ DAHA ÖNCE KULLANILMIŞ' : '⌛ SÜRESİ DOLMUŞ'}</span>
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] bg-white/15">
+                    {verifiedCard.status === 'active' ? '✅ GERÇEK & GEÇERLİ' : verifiedCard.status === 'redeemed' ? '🎟️ DAHA ÖNCE KULLANILMIŞ' : '⌛ SÜRESİ DOLMUŞ'}
+                  </span>
                 </div>
-                <div className="text-emerald-300 font-bold mt-0.5">{verifiedCard.coupon.reward_title}</div>
-                <div className="text-[11px] text-gray-300">Tel: {verifiedCard.coupon.phone || '—'} • TC/Pas: {verifiedCard.coupon.id_number || '—'} • Son Oda: {verifiedCard.coupon.last_room_number || '—'}</div>
+                <div className="text-emerald-300 font-bold mt-1">{verifiedCard.coupon.reward_title}</div>
+                <div className="text-[11px] text-gray-300 mt-0.5">Tel: {verifiedCard.coupon.phone || '—'} • TC/Pas: {verifiedCard.coupon.id_number || '—'} • Son Oda: {verifiedCard.coupon.last_room_number || '—'}</div>
               </div>
               {verifiedCard.status === 'active' && (
-                <button type="button" onClick={() => handleRedeem(verifiedCard.coupon.code)} className="px-3 py-2 rounded-xl bg-emerald-400 text-slate-950 font-extrabold">✅ Kullanıldı İşaretle</button>
+                <button type="button" onClick={() => handleRedeem(verifiedCard.coupon.code)} className="px-4 py-2 rounded-xl bg-emerald-400 text-slate-950 font-extrabold">✅ Kullanıldı İşaretle</button>
               )}
             </div>
           ) : (
@@ -386,8 +521,9 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
         </div>
       )}
 
+      {/* CREATE COUPON FORM */}
       {showCreate && (
-        <form onSubmit={handleCreateCoupon} className="rounded-2xl bg-black/40 border border-emerald-400/40 p-4 space-y-3">
+        <form onSubmit={handleCreateCoupon} className="rounded-3xl bg-[#0e1b38]/95 border border-emerald-400/45 p-5 space-y-3 shadow-xl">
           <div className="font-bold text-emerald-300 text-sm">➕ Gerçek Misafire Kupon / Hediye Tanımla</div>
           <div className="space-y-1">
             <input
@@ -421,10 +557,10 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
             <input type="number" min="1" max="365" placeholder="Geçerlilik (Gün)" value={form.validityDays} onChange={(e) => setForm({ ...form, validityDays: Number(e.target.value || 30) })} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
           </div>
           <div className="flex flex-wrap gap-3 text-gray-200">
-            <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.didGoogleReview} onChange={(e) => setForm({ ...form, didGoogleReview: e.target.checked })} /> ⭐ Google Yorum (%5 İndirim)</label>
-            <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.didInstagram} onChange={(e) => setForm({ ...form, didInstagram: e.target.checked })} /> 📸 Instagram Takip (İkram)</label>
-            <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.didInstaStory} onChange={(e) => setForm({ ...form, didInstaStory: e.target.checked })} /> 📲 @moda.suit34 Story Etiket (İçecek)</label>
-            <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.didTiktok} onChange={(e) => setForm({ ...form, didTiktok: e.target.checked })} /> 🎵 TikTok Takip (İkram)</label>
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.didGoogleReview} onChange={(e) => setForm({ ...form, didGoogleReview: e.target.checked })} /> ⭐ Google Yorum</label>
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.didInstagram} onChange={(e) => setForm({ ...form, didInstagram: e.target.checked })} /> 📸 Instagram Takip</label>
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.didInstaStory} onChange={(e) => setForm({ ...form, didInstaStory: e.target.checked })} /> 📲 @moda.suit34 Story</label>
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.didTiktok} onChange={(e) => setForm({ ...form, didTiktok: e.target.checked })} /> 🎵 TikTok Takip</label>
           </div>
           <div className="flex flex-wrap gap-2">
             <input placeholder="Özel Hediye Notu (ör. Ücretsiz Geç Çıkış / Türk Kahvesi İkramı)" value={form.customGiftNote} onChange={(e) => setForm({ ...form, customGiftNote: e.target.value })} className="flex-1 min-w-[220px] rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
@@ -433,85 +569,152 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
         </form>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-2.5" />
+      {/* FILTER BAR & SEARCH */}
+      <div className="rounded-3xl bg-[#101c38]/90 border border-white/10 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { id: 'all', label: `Tümü (${enrichedCoupons.length + enrichedInvites.length})` },
+              { id: 'active', label: `🎁 Aktif Kuponlar (${stats.active})` },
+              { id: 'invited', label: `📨 WA Ödül Daveti Gidenler (${stats.invited})` },
+              { id: 'redeemed', label: `🎟️ Kullanılanlar (${stats.redeemed})` },
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setSubFilter(f.id)}
+                className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition ${
+                  subFilter === f.id ? 'bg-amber-400 text-slate-950' : 'bg-white/5 text-gray-300 hover:bg-white/10'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={loadAll} className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold">🔄 Yenile</button>
+        </div>
+
+        <div className="relative">
+          <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-2.5" />
           <input
             value={searchCode}
             onChange={(e) => setSearchCode(e.target.value)}
-            placeholder="Kupon kodu (MS-VIP-...), misafir adı, TC/Pasaport veya telefon ara..."
-            className="w-full rounded-xl bg-black/40 border border-white/15 pl-8 pr-3 py-2 text-white"
+            placeholder="Kupon kodu (MS-VIP-...), misafir adı, oda adı/no, TC/Pasaport veya telefon ara..."
+            className="w-full rounded-xl bg-black/45 border border-white/15 pl-10 pr-3 py-2 text-white"
           />
         </div>
-        <button type="button" onClick={loadCoupons} className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold">🔄 Yenile</button>
-      </div>
 
-      {msg && <div className="rounded-xl bg-amber-400/15 border border-amber-400/40 px-3 py-2 text-amber-200 font-bold">{msg}</div>}
+        {msg && <div className="rounded-xl bg-amber-400/15 border border-amber-400/40 px-3 py-2 text-amber-200 font-bold">{msg}</div>}
 
-      <div className="space-y-2.5 max-h-[520px] overflow-y-auto pr-1">
-        {filtered.length === 0 ? (
-          <div className="text-gray-400 py-4 text-center">Henüz kupon kaydı yok.</div>
-        ) : filtered.map((c) => {
-          const e = c.enriched;
-          const expired = e.expires_at && new Date(e.expires_at).getTime() < Date.now();
-          const st = c.status === 'redeemed' ? 'redeemed' : expired ? 'expired' : 'active';
-          return (
-            <div key={c.id} className="rounded-2xl bg-black/35 border border-white/10 p-3.5 space-y-2">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono font-extrabold text-amber-300">{e.code}</span>
-                    <span className="font-bold text-white text-sm">{e.guest_name}</span>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${st === 'active' ? 'bg-emerald-500/20 text-emerald-300' : st === 'redeemed' ? 'bg-sky-500/20 text-sky-300' : 'bg-rose-500/20 text-rose-300'}`}>
-                      {st === 'active' ? '✅ Geçerli (Aktif)' : st === 'redeemed' ? '🎟️ Kullanıldı' : '⌛ Süresi Doldu'}
+        {/* CARDS GRID */}
+        <div className="grid md:grid-cols-2 gap-3 max-h-[620px] overflow-y-auto pr-1">
+          {visibleList.length === 0 ? (
+            <div className="col-span-full text-gray-400 py-8 text-center">Bu filtrede henüz kayıt yok.</div>
+          ) : visibleList.map((item) => {
+            const e = item.enriched || {};
+            const isInvite = item.kind === 'invite';
+            return (
+              <div
+                key={`${item.kind}-${item.id}`}
+                className={`rounded-2xl border p-4 space-y-2.5 flex flex-col justify-between transition ${
+                  isInvite
+                    ? 'bg-sky-950/30 border-sky-400/30'
+                    : item.computedStatus === 'active'
+                    ? 'bg-gradient-to-br from-[#142347] to-[#0c162d] border-amber-400/40 shadow-lg'
+                    : 'bg-black/40 border-white/10 opacity-85'
+                }`}
+              >
+                <div className="space-y-2">
+                  {/* Top Row: Code + Status + Room Badge */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono font-extrabold text-amber-300 bg-amber-400/10 border border-amber-400/30 px-2 py-0.5 rounded-lg">{e.code}</span>
+                      {isInvite ? (
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${item.hasClaimed ? 'bg-emerald-500/20 text-emerald-300' : 'bg-sky-500/20 text-sky-200'}`}>
+                          {item.hasClaimed ? '✅ Kupon Oluşturdu' : '📨 WhatsApp Daveti Gönderildi'}
+                        </span>
+                      ) : (
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${item.computedStatus === 'active' ? 'bg-emerald-500/20 text-emerald-300' : item.computedStatus === 'redeemed' ? 'bg-sky-500/20 text-sky-300' : 'bg-rose-500/20 text-rose-300'}`}>
+                          {item.computedStatus === 'active' ? '✅ Geçerli (Aktif)' : item.computedStatus === 'redeemed' ? '🎟️ Kullanıldı' : '⌛ Süresi Doldu'}
+                        </span>
+                      )}
+                    </div>
+                    {e.lastRoomName && (
+                      <span className="px-2.5 py-0.5 rounded-lg bg-white/10 border border-white/15 text-amber-200 font-bold text-[10px] flex items-center gap-1">
+                        <BedDouble className="w-3 h-3" /> {e.lastRoomName}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Guest Name & Identity Match */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-base font-extrabold text-white">{e.guest_name}</div>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${e.isIdentityMatched ? 'bg-indigo-500/25 text-indigo-200' : 'bg-amber-500/15 text-amber-300'}`}>
+                      <UserCheck className="w-3 h-3" /> {e.isIdentityMatched ? 'Kimlik & Oda Eşleşti' : 'Eşleşme Bekliyor'}
                     </span>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${e.isIdentityMatched ? 'bg-indigo-500/20 text-indigo-200' : 'bg-amber-500/15 text-amber-300'}`}>
-                      <UserCheck className="w-3 h-3" /> {e.isIdentityMatched ? 'Kimlik & Oda Kaydı Eşleşti' : 'Kayıt Eşleşmedi'}
-                    </span>
                   </div>
-                  <div className="text-emerald-300 font-semibold">{e.reward_title}</div>
-                  <div className="flex flex-wrap gap-1.5 text-[10px]">
-                    {e.did_google_review && <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-200">⭐ Google Yorum {e.google_reviewer_name ? `(${e.google_reviewer_name})` : ''}</span>}
-                    {e.did_instagram && <span className="px-2 py-0.5 rounded bg-pink-500/20 text-pink-200">📸 Instagram {e.instagram_handle || ''}</span>}
-                    {e.did_insta_story && <span className="px-2 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-200">📲 @moda.suit34 Story</span>}
-                    {e.did_tiktok && <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-200">🎵 TikTok {e.tiktok_handle || ''}</span>}
+
+                  {/* Reward or Invite Description */}
+                  <div className="rounded-xl bg-black/35 border border-white/10 p-2.5 text-emerald-300 font-semibold text-[11px]">
+                    {isInvite ? `${item.inviteLabel} — ${e.reward_title}` : e.reward_title}
                   </div>
-                  <div className="text-[11px] text-gray-300 pt-0.5">
-                    📞 {e.phone || '—'} • 🪪 TC/Pas: <strong>{e.idNumber || '—'}</strong> • 🌍 {e.nationality || '—'} • 🎂 {e.birthDate || '—'} • ✉️ {e.email || '—'}
+
+                  {/* Social Badges */}
+                  {!isInvite && (
+                    <div className="flex flex-wrap gap-1.5 text-[10px]">
+                      {e.did_google_review && <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-200">⭐ Google 5 Yıldız {e.google_reviewer_name ? `(${e.google_reviewer_name})` : ''}</span>}
+                      {e.did_instagram && <span className="px-2 py-0.5 rounded bg-pink-500/20 text-pink-200">📸 Instagram {e.instagram_handle || ''}</span>}
+                      {e.did_insta_story && <span className="px-2 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-200">📲 @moda.suit34 Story</span>}
+                      {e.did_tiktok && <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-200">🎵 TikTok {e.tiktok_handle || ''}</span>}
+                    </div>
+                  )}
+
+                  {/* Full Guest Details */}
+                  <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] text-gray-300 pt-1">
+                    <span className="flex items-center gap-1 truncate"><Phone className="w-3 h-3 text-amber-300 shrink-0" /> {e.phone || '—'}</span>
+                    <span className="flex items-center gap-1 truncate"><CreditCard className="w-3 h-3 text-amber-300 shrink-0" /> {e.idNumber || '—'}</span>
+                    <span className="flex items-center gap-1 truncate"><Mail className="w-3 h-3 text-gray-400 shrink-0" /> {e.email || '—'}</span>
+                    <span className="flex items-center gap-1 truncate"><Clock className="w-3 h-3 text-gray-400 shrink-0" /> {new Date(item.created_at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })}</span>
                   </div>
-                  <div className="text-[10px] text-gray-400">
-                    🏨 Son Konaklama: {e.lastRoom ? `Oda ${e.lastRoom}` : '—'} {e.lastResCode ? `(${e.lastResCode})` : ''} {e.lastStay ? `• ${e.lastStay}` : ''} • Son Geçerlilik: {e.expires_at ? new Date(e.expires_at).toLocaleDateString('tr-TR') : '—'}
-                    {e.redeemed_by ? ` • Kullandıran: ${e.redeemed_by}` : ''}
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-1.5 shrink-0">
-                  <button type="button" onClick={() => toggleQrImage(e.code)} className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold flex items-center gap-1">
-                    <QrCode className="w-3.5 h-3.5" /> QR Göster
-                  </button>
-                  {st === 'active' && (
-                    <>
-                      <button type="button" onClick={() => handleSendCouponWhatsapp(c)} className="px-2.5 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 font-bold flex items-center gap-1">
-                        <Send className="w-3.5 h-3.5" /> WA QR Gönder
-                      </button>
-                      <button type="button" onClick={() => handleRedeem(e.code)} className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Kullanıldı İşaretle
-                      </button>
-                    </>
+                  {e.lastStay && (
+                    <div className="text-[10px] text-gray-400">
+                      🏨 Konaklama: {e.lastStay} {e.lastResCode ? `• ${e.lastResCode}` : ''} {e.nationality ? `• ${e.nationality}` : ''}
+                    </div>
                   )}
                 </div>
-              </div>
-              {qrPreviews[e.code] && (
-                <div className="pt-2 flex items-center gap-3 border-t border-white/10">
-                  <img src={qrPreviews[e.code]} alt={e.code} className="w-24 h-24 rounded-xl bg-white p-1" />
-                  <div className="text-[11px] text-gray-300">
-                    <div className="font-bold text-white">{e.code}</div>
-                    <div>Bu QR kodu misafire gösterebilir veya "WA QR Gönder" ile doğrudan WhatsApp'tan iletebilirsiniz.</div>
+
+                {/* Actions */}
+                {!isInvite && (
+                  <div className="pt-2 border-t border-white/10 flex flex-wrap gap-1.5">
+                    <button type="button" onClick={() => toggleQrImage(e.code)} className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold flex items-center gap-1">
+                      <QrCode className="w-3.5 h-3.5" /> QR Göster
+                    </button>
+                    {item.computedStatus === 'active' && (
+                      <>
+                        <button type="button" onClick={() => handleSendCouponWhatsapp(item)} className="px-2.5 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 font-bold flex items-center gap-1">
+                          <Send className="w-3.5 h-3.5" /> WA QR Gönder
+                        </button>
+                        <button type="button" onClick={() => handleRedeem(e.code)} className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold flex items-center gap-1 ml-auto">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Kullanıldı İşaretle
+                        </button>
+                      </>
+                    )}
                   </div>
-                </div>
-              )}
-            </div>
-          );
-        })}
+                )}
+
+                {qrPreviews[e.code] && (
+                  <div className="pt-2 flex items-center gap-3 border-t border-white/10">
+                    <img src={qrPreviews[e.code]} alt={e.code} className="w-24 h-24 rounded-xl bg-white p-1" />
+                    <div className="text-[11px] text-gray-300">
+                      <div className="font-bold text-white">{e.code}</div>
+                      <div>Bu QR kodu okutabilir veya &quot;WA QR Gönder&quot; ile WhatsApp&apos;tan gönderebilirsiniz.</div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
@@ -550,27 +753,29 @@ export function SiteAnalyticsPanel() {
   const topDates = Object.entries(dateCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
 
   return (
-    <div className="rounded-3xl bg-[#182a50]/90 border border-sky-400/35 p-5 space-y-4 text-xs shadow-xl">
-      <div className="border-b border-white/10 pb-2">
-        <h2 className="font-serif text-lg font-bold text-sky-300 flex items-center gap-2">
-          <BarChart3 className="w-5 h-5" /> Ana Site Çerez &amp; Müşteri Davranış Analizi
-        </h2>
-        <p className="text-gray-300 text-[11px]">Siteye giren ziyaretçilerin çerez onaylı gezinme, süit ilgisi ve terk edilen rezervasyon verileri.</p>
+    <div className="rounded-3xl bg-gradient-to-br from-[#0e1b38] to-[#0a1326] border border-sky-400/35 p-5 sm:p-6 space-y-4 text-xs shadow-2xl">
+      <div className="border-b border-white/10 pb-3 flex items-center justify-between">
+        <div>
+          <h2 className="font-serif text-lg sm:text-xl font-bold text-sky-300 flex items-center gap-2">
+            <BarChart3 className="w-5 h-5" /> Ana Site Çerez &amp; Müşteri Davranış Analizi
+          </h2>
+          <p className="text-gray-300 text-[11px]">Siteye giren ziyaretçilerin çerez onaylı gezinme, süit ilgisi ve terk edilen rezervasyon verileri.</p>
+        </div>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <div className="rounded-2xl bg-black/30 p-3 border border-white/10"><div className="text-gray-400 text-[10px]">Sayfa Ziyareti</div><div className="text-lg font-extrabold text-white">{totalViews}</div></div>
-        <div className="rounded-2xl bg-black/30 p-3 border border-white/10"><div className="text-gray-400 text-[10px]">Mobil Ziyaretçi</div><div className="text-lg font-extrabold text-sky-300">{mobileViews} / {totalViews}</div></div>
-        <div className="rounded-2xl bg-black/30 p-3 border border-white/10"><div className="text-gray-400 text-[10px]">Rezervasyon İlgisi</div><div className="text-lg font-extrabold text-amber-300">{modalOpens.length}</div></div>
-        <div className="rounded-2xl bg-black/30 p-3 border border-white/10"><div className="text-gray-400 text-[10px]">Terk Edilen Form</div><div className="text-lg font-extrabold text-rose-300">{abandoned}</div></div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="rounded-2xl bg-black/35 p-3.5 border border-white/10"><div className="text-gray-400 text-[10px]">Sayfa Ziyareti</div><div className="text-2xl font-extrabold text-white mt-1">{totalViews}</div></div>
+        <div className="rounded-2xl bg-black/35 p-3.5 border border-white/10"><div className="text-gray-400 text-[10px]">Mobil Ziyaretçi</div><div className="text-2xl font-extrabold text-sky-300 mt-1">{mobileViews} / {totalViews}</div></div>
+        <div className="rounded-2xl bg-black/35 p-3.5 border border-white/10"><div className="text-gray-400 text-[10px]">Rezervasyon İlgisi</div><div className="text-2xl font-extrabold text-amber-300 mt-1">{modalOpens.length}</div></div>
+        <div className="rounded-2xl bg-black/35 p-3.5 border border-white/10"><div className="text-gray-400 text-[10px]">Terk Edilen Form</div><div className="text-2xl font-extrabold text-rose-300 mt-1">{abandoned}</div></div>
       </div>
       <div className="grid sm:grid-cols-2 gap-3">
-        <div className="rounded-2xl bg-black/25 p-3 border border-white/10 space-y-1">
+        <div className="rounded-2xl bg-black/30 p-3.5 border border-white/10 space-y-1.5">
           <div className="font-bold text-amber-300">🏨 En Çok İncelenen Süitler</div>
-          {topSuites.length === 0 ? <div className="text-gray-400">Veri toplanıyor...</div> : topSuites.map(([k, v]) => <div key={k} className="flex justify-between"><span>{k}</span><strong>{v} kez</strong></div>)}
+          {topSuites.length === 0 ? <div className="text-gray-400">Veri toplanıyor...</div> : topSuites.map(([k, v]) => <div key={k} className="flex justify-between border-b border-white/5 pb-1"><span>{k}</span><strong>{v} kez</strong></div>)}
         </div>
-        <div className="rounded-2xl bg-black/25 p-3 border border-white/10 space-y-1">
+        <div className="rounded-2xl bg-black/30 p-3.5 border border-white/10 space-y-1.5">
           <div className="font-bold text-emerald-300">📅 En Çok Aranan Giriş Tarihleri</div>
-          {topDates.length === 0 ? <div className="text-gray-400">Veri toplanıyor...</div> : topDates.map(([k, v]) => <div key={k} className="flex justify-between"><span>{k}</span><strong>{v} arama</strong></div>)}
+          {topDates.length === 0 ? <div className="text-gray-400">Veri toplanıyor...</div> : topDates.map(([k, v]) => <div key={k} className="flex justify-between border-b border-white/5 pb-1"><span>{k}</span><strong>{v} arama</strong></div>)}
         </div>
       </div>
     </div>
