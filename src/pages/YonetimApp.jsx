@@ -24,6 +24,7 @@ import { scanIdDocument, scanIdDocuments, parseGuestImages } from '../lib/idScan
 import { downloadCsv, printHtmlReport } from '../lib/exportUtils';
 import { buildWelcomeUpsellMessage, buildMorningBreakfastMessage, buildEveningGardenMessage, detectGuestLanguage, buildZReportData, renderZReportJpeg, Z_REPORT_WHATSAPP_NUMBER } from '../lib/automationUtils';
 import { CouponsPanel, SiteAnalyticsPanel } from '../components/CouponsAndAnalyticsPanel';
+import { getKbsCountryCode } from '../lib/kbsCountryMap';
 
 function parseWhatsAppQuickNote(text, rooms) {
   const roomMatch = text.match(/(?:oda\s*#?|room\s*)(\d{1,2})/i) || text.match(/\b([2-9]|10)\s*(?:nolu|numara|numaralı)/i);
@@ -2259,21 +2260,29 @@ export default function YonetimApp() {
       : modeOrGuests === true
       ? guests.filter((g) => g.reservations?.check_in === todayIso || String(g.arrival_at || '').slice(0, 10) === todayIso)
       : guests;
-    const header = ['Tc Kimlik No', 'Geçerli Belge', 'Adı', 'Soyadı', 'Araç Plaka', 'Geliş Tarihi', 'Uyruğu', 'Verilen Oda'].join(',');
+    const header = ['TC KimlikNo', 'GecerliBelge', 'Adi', 'Soyadi', 'Dogum Tarihi', 'Cinsiyet', 'Cep Telefonu', 'Arac Plaka', 'VerilenOda', 'Uyruğu'].join(',');
     const rows = list.map((g) => {
-      const isTc = g.id_type === 'TC_KIMLIK' || (g.nationality || '').toUpperCase().includes('TÜRK') || g.nationality === 'TR';
+      const natUpper = String(g.nationality || '').toUpperCase();
+      const isTc = g.id_type === 'TC_KIMLIK' || natUpper.includes('TÜRK') || natUpper === 'TR' || natUpper === 'TC' || natUpper === 'TUR';
       const tc = isTc ? (g.id_number || '') : '';
-      const belge = !isTc ? (g.id_number || '') : '';
-      const ad = g.first_name || (g.full_name || '').split(' ')[0] || '';
-      const soyad = g.last_name || (g.full_name || '').split(' ').slice(1).join(' ') || '';
-      const rawDt = g.arrival_at
-        ? new Date(g.arrival_at)
-        : new Date(`${g.reservations?.check_in || todayIso}T12:00:00`);
-      const pad = (n) => String(n).padStart(2, '0');
-      const dt = `${rawDt.getFullYear()}-${pad(rawDt.getMonth() + 1)}-${pad(rawDt.getDate())} ${pad(rawDt.getHours())}:${pad(rawDt.getMinutes())}:${pad(rawDt.getSeconds())}`;
-      const uyruk = (g.nationality || 'TÜRKİYE') === 'TR' ? 'TÜRKİYE' : g.nationality || 'TÜRKİYE';
+      const belge = isTc ? '0' : (g.id_number || '');
+      const ad = (g.first_name || (g.full_name || '').split(' ')[0] || '').trim();
+      const soyad = (g.last_name || (g.full_name || '').split(' ').slice(1).join(' ') || '').trim();
+      let dob = '';
+      if (g.birth_date && /^\d{4}-\d{2}-\d{2}/.test(g.birth_date)) {
+        const [y, m, d] = g.birth_date.slice(0, 10).split('-');
+        dob = `${d}.${m}.${y}`;
+      } else if (g.birth_date) {
+        dob = g.birth_date;
+      }
+      const cinsiyet = g.gender === 'erkek' ? 'Erkek' : g.gender === 'kadin' ? 'Kadın' : '';
+      let telDigits = String(g.phone || '').replace(/\D/g, '').replace(/^00/, '');
+      if (telDigits.startsWith('90') && telDigits.length === 12) telDigits = telDigits.slice(2);
+      else if (telDigits.startsWith('0') && telDigits.length === 11) telDigits = telDigits.slice(1);
+      const tel = telDigits.length === 10 ? `${telDigits.slice(0, 3)} ${telDigits.slice(3, 6)} ${telDigits.slice(6, 8)} ${telDigits.slice(8, 10)}` : telDigits;
+      const uyrukKod = isTc ? 1 : getKbsCountryCode(g.nationality);
       const oda = g.reservations?.rooms?.room_number || g.reservations?.room_id || '';
-      return [tc, belge, ad, soyad, g.vehicle_plate || '', dt, uyruk, oda].map((v) => String(v).replace(/,/g, ' ')).join(',');
+      return [tc, belge, ad, soyad, dob, cinsiyet, tel, g.vehicle_plate || '', oda, uyrukKod].map((v) => String(v).replace(/,/g, ' ')).join(',');
     });
     const blob = new Blob(['\uFEFF' + [header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
@@ -2281,7 +2290,7 @@ export default function YonetimApp() {
     const suffix = customLabel ? `${customLabel}-` : modeOrGuests === true ? 'bugun-giris-' : '';
     a.download = `modasuite-emniyet-kbs-${suffix}${todayIso}.csv`;
     a.click();
-    setStatusMsg(`${list.length} misafir Emniyet KBS Excel (CSV) olarak indirildi.`);
+    setStatusMsg(`${list.length} misafir resmi Emniyet KBS Excel (CSV) formatında indirildi.`);
   };
 
   const exportKbsXml = () => {
@@ -2699,24 +2708,53 @@ export default function YonetimApp() {
     if (!resObj) return;
     const rmNo = roomObj?.room_number || resObj.rooms?.room_number || resObj.room_id;
     const rSym = currencySymbol(resObj.currency);
-    const nCnt = Math.max(1, Math.round((new Date(`${resObj.check_out}T12:00:00`) - new Date(`${resObj.check_in}T12:00:00`)) / 86400000));
     const rGuests = resObj.reservation_guests?.length ? resObj.reservation_guests : guests.filter((g) => g.reservation_id === resObj.id);
+
+    // Aynı misafirin oda değişikliği / uzatma zincirindeki tüm bağlantılı kayıtlarını birleştir
+    const primaryIds = new Set(rGuests.map((g) => String(g.id_number || '').trim().toUpperCase()).filter(Boolean));
+    const primaryNames = new Set(rGuests.map((g) => String(g.full_name || '').trim().toUpperCase()).filter((n) => n.length >= 4));
+    const poolMap = new Map();
+    [...(historyReservations || []), ...(reservations || [])].forEach((x) => {
+      if (x?.id && x.status !== 'cancelled' && x.status !== 'blocked') poolMap.set(x.id, x);
+    });
+    const baseCiMs = new Date(`${resObj.check_in}T12:00:00`).getTime();
+    const chainList = Array.from(poolMap.values())
+      .filter((x) => {
+        if (x.id === resObj.id) return true;
+        if (Math.abs(new Date(`${x.check_in}T12:00:00`).getTime() - baseCiMs) > 20 * 86400000) return false;
+        const xG = x.reservation_guests?.length ? x.reservation_guests : guests.filter((g) => g.reservation_id === x.id);
+        return xG.some((g) => (g.id_number && primaryIds.has(String(g.id_number).trim().toUpperCase())) || (g.full_name && primaryNames.has(String(g.full_name).trim().toUpperCase())));
+      })
+      .sort((a, b) => String(a.check_in).localeCompare(String(b.check_in)));
+
+    const chainIds = new Set(chainList.map((x) => x.id));
+    const chainCodes = chainList.map((x) => x.reservation_code).filter(Boolean);
+    const totalStay = chainList.reduce((s, x) => s + Number(x.guest_paid_total || 0), 0);
+    const totalExtras = chainList.reduce((s, x) => s + Number(x.folio_extras_total || 0), 0);
+    const totalPaid = chainList.reduce((s, x) => s + Number(x.paid_amount || 0), 0);
+    const totalRemaining = chainList.reduce((s, x) => s + Number(x.remaining_balance || 0), 0);
+
     const pb = resObj.payment_breakdown || {};
     const depText = pb.deposit_amount ? `${rSym}${pb.deposit_amount} (${pb.deposit_status === 'returned' ? 'İade Edildi' : 'Tutuluyor'})` : 'Yok';
-    const resOrdRows = orders.filter((o) => o.status !== 'cancelled' && o.reservation_id === resObj.id);
-    const resLedRows = ledger.filter((l) => String(l.description || '').includes(resObj.reservation_code));
+    const resOrdRows = orders.filter((o) => o.status !== 'cancelled' && chainIds.has(o.reservation_id));
+    const resLedRows = ledger.filter((l) => chainCodes.some((c) => String(l.description || '').includes(c)));
     const bahceTotal = resOrdRows.reduce((s, o) => s + Number(o.total_amount || 0), 0);
     const guestRowsHtml = rGuests.length
       ? rGuests.map((g) => `<tr><td><strong>${g.full_name || '—'}</strong></td><td>${g.id_type || 'TC_KIMLIK'}: ${g.id_number || '—'}</td><td>${g.nationality || 'TR'}</td><td>${g.birth_date || '—'}</td><td>${g.phone || '—'}</td></tr>`).join('')
       : `<tr><td colspan="5">${resObj.raw_excel_text || 'Misafir detayı girilmedi'}</td></tr>`;
     const expenseRowsHtml = [
-      `<tr><td>${fmtDateTR(resObj.check_in)}</td><td>🏨 Oda Konaklama</td><td>Oda ${rmNo} (${nCnt} Gece • ${getChannelLabel(resObj.channel)})</td><td><strong>${rSym}${Number(resObj.guest_paid_total || 0).toLocaleString('tr-TR')}</strong></td></tr>`,
+      ...chainList.map((ch) => {
+        const chRm = ch.rooms?.room_number || ch.room_id;
+        const chNights = Math.max(1, Math.round((new Date(`${ch.check_out}T12:00:00`) - new Date(`${ch.check_in}T12:00:00`)) / 86400000));
+        const chSym = currencySymbol(ch.currency);
+        return `<tr><td>${fmtDateTR(ch.check_in)} → ${fmtDateTR(ch.check_out)}</td><td>🏨 Oda ${chRm} (${ch.status === 'checked_out' ? 'Çıktı' : ch.status === 'checked_in' ? 'İçeride' : 'Planlı'})</td><td>${chNights} Gece • ${ch.reservation_code}${ch.notes ? ` • ${ch.notes}` : ''}</td><td><strong>${chSym}${Number(ch.guest_paid_total || 0).toLocaleString('tr-TR')}</strong></td></tr>`;
+      }),
       ...resOrdRows.map((o) => {
         const itemsTxt = (o.folio_order_items || []).map((it) => `${it.quantity}× ${it.item_name || 'Ürün'} (₺${Number(it.unit_price || 0).toLocaleString('tr-TR')})`).join(', ') || o.source_unit || 'Sipariş';
         return `<tr><td>${fmtDateTR(String(o.created_at || '').slice(0, 10))}</td><td>🌿 Arka Bahçe / Oda Servisi</td><td>${itemsTxt}</td><td><strong>+₺${Number(o.total_amount || 0).toLocaleString('tr-TR')}</strong></td></tr>`;
       }),
-      ...(Number(resObj.folio_extras_total || 0) > bahceTotal
-        ? [`<tr><td>${fmtDateTR(resObj.check_in)}</td><td>➕ Diğer Oda Ekstrası</td><td>Odaya işlenen ekstra / geç çıkış / minibar kalemleri</td><td><strong>+₺${(Number(resObj.folio_extras_total || 0) - bahceTotal).toLocaleString('tr-TR')}</strong></td></tr>`]
+      ...(totalExtras > bahceTotal
+        ? [`<tr><td>${fmtDateTR(resObj.check_in)}</td><td>➕ Diğer Oda Ekstrası</td><td>Odaya işlenen ekstra / geç çıkış / minibar kalemleri</td><td><strong>+₺${(totalExtras - bahceTotal).toLocaleString('tr-TR')}</strong></td></tr>`]
         : []),
     ].join('');
     const paymentRowsHtml = resLedRows.length
@@ -2725,22 +2763,24 @@ export default function YonetimApp() {
           const lSym = currencySymbol(lCur);
           return `<tr><td>${fmtDateTR(l.entry_date)}</td><td>${l.payment_method || '—'}</td><td>${l.description || ''}</td><td style="color:${l.entry_type === 'gelir' ? '#065f46' : '#dc2626'}"><strong>${l.entry_type === 'gelir' ? '+' : '-'}${lSym}${Number(l.amount || 0).toLocaleString('tr-TR')}</strong></td></tr>`;
         }).join('')
-      : `<tr><td colspan="4">${Number(resObj.paid_amount || 0) > 0 ? `Toplam Ödenen: ${rSym}${Number(resObj.paid_amount).toLocaleString('tr-TR')} (${getChannelLabel(resObj.channel)})` : 'Henüz tahsilat kaydı yok'}</td></tr>`;
+      : `<tr><td colspan="4">${totalPaid > 0 ? `Toplam Ödenen: ${rSym}${totalPaid.toLocaleString('tr-TR')} (${getChannelLabel(resObj.channel)})` : 'Henüz tahsilat kaydı yok'}</td></tr>`;
 
+    const chainStart = chainList[0]?.check_in || resObj.check_in;
+    const chainEnd = chainList[chainList.length - 1]?.check_out || resObj.check_out;
     printHtmlReport(
-      `Resmî Konaklama & Harcama Folyosu — Oda ${rmNo}`,
-      `${resObj.reservation_code} • ${fmtDateTR(resObj.check_in)} (${resObj.check_in_time || '13:00'}) → ${fmtDateTR(resObj.check_out)} (${resObj.check_out_time || '11:00'})`,
+      `Resmî Konaklama & Harcama Folyosu — Oda ${rmNo}${chainList.length > 1 ? ` (${chainList.length} Odalı Zincir)` : ''}`,
+      `${chainCodes.join(' + ')} • ${fmtDateTR(chainStart)} → ${fmtDateTR(chainEnd)}`,
       `<div class="grid">
-        <div class="stat"><span>Konaklama Bedeli</span><strong>${rSym}${Number(resObj.guest_paid_total || 0).toLocaleString('tr-TR')}</strong></div>
-        <div class="stat"><span>Oda Ekstra &amp; Bahçe</span><strong>₺${Number(resObj.folio_extras_total || 0).toLocaleString('tr-TR')}</strong></div>
-        <div class="stat"><span>Toplam Tahsil Edilen</span><strong style="color:#059669">${rSym}${Number(resObj.paid_amount || 0).toLocaleString('tr-TR')}</strong></div>
-        <div class="stat"><span>Kalan Bakiye</span><strong style="color:${Number(resObj.remaining_balance || 0) > 0 ? '#dc2626' : '#059669'}">${rSym}${Number(resObj.remaining_balance || 0).toLocaleString('tr-TR')}</strong></div>
+        <div class="stat"><span>Toplam Konaklama</span><strong>${rSym}${totalStay.toLocaleString('tr-TR')}</strong></div>
+        <div class="stat"><span>Oda Ekstra &amp; Bahçe</span><strong>₺${totalExtras.toLocaleString('tr-TR')}</strong></div>
+        <div class="stat"><span>Toplam Tahsil Edilen</span><strong style="color:#059669">${rSym}${totalPaid.toLocaleString('tr-TR')}</strong></div>
+        <div class="stat"><span>Toplam Kalan Bakiye</span><strong style="color:${totalRemaining > 0 ? '#dc2626' : '#059669'}">${rSym}${totalRemaining.toLocaleString('tr-TR')}</strong></div>
       </div>
-      <div class="box"><strong>İşletme:</strong> Gulex Turizm Otelcilik Ltd. Şti. (Moda Suites Kadıköy &amp; Arka Bahçe)<br/><strong>Kanal:</strong> ${getChannelLabel(resObj.channel)} • <strong>Depozito:</strong> ${depText}${resObj.notes ? `<br/><strong>Oda / Operasyon Notu:</strong> ${resObj.notes}` : ''}</div>
+      <div class="box"><strong>İşletme:</strong> Gulex Turizm Otelcilik Ltd. Şti. (Moda Suites Kadıköy &amp; Arka Bahçe)<br/><strong>Kanal:</strong> ${getChannelLabel(resObj.channel)} • <strong>Depozito:</strong> ${depText}${chainList.length > 1 ? `<br/><strong>🔗 Birleşik Konaklama Zinciri:</strong> ${chainList.map((c) => `Oda ${c.rooms?.room_number || c.room_id} (${fmtDateTR(c.check_in)}–${fmtDateTR(c.check_out)})`).join(' → ')}` : ''}</div>
       <h3>Konaklayan Misafir Bilgileri</h3>
       <table><thead><tr><th>Ad Soyad</th><th>Kimlik / Pasaport</th><th>Uyruk</th><th>Doğum</th><th>Telefon</th></tr></thead><tbody>${guestRowsHtml}</tbody></table>
-      <h3>Kalem Kalem Konaklama, Oda &amp; Bahçe Harcamaları</h3>
-      <table><thead><tr><th>Tarih</th><th>Birim / Kategori</th><th>Açıklama / Kalemler</th><th>Tutar</th></tr></thead><tbody>${expenseRowsHtml}</tbody></table>
+      <h3>Kalem Kalem Konaklama, Oda Değişimleri &amp; Bahçe Harcamaları</h3>
+      <table><thead><tr><th>Tarih</th><th>Oda / Birim</th><th>Açıklama / Kalemler</th><th>Tutar</th></tr></thead><tbody>${expenseRowsHtml}</tbody></table>
       <h3>Tahsilat &amp; Ödeme Dökümü</h3>
       <table><thead><tr><th>Tarih</th><th>Ödeme Yöntemi</th><th>Açıklama</th><th>Tutar</th></tr></thead><tbody>${paymentRowsHtml}</tbody></table>`
     );
