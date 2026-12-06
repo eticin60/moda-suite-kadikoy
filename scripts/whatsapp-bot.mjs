@@ -6,7 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
-import { buildWelcomeUpsellMessage, detectGuestLanguage, buildZReportData, Z_REPORT_WHATSAPP_NUMBER } from '../src/lib/automationUtils.js';
+import { buildWelcomeUpsellMessage, buildMorningBreakfastMessage, buildEveningGardenMessage, detectGuestLanguage, buildZReportData, Z_REPORT_WHATSAPP_NUMBER } from '../src/lib/automationUtils.js';
 
 const require = createRequire(import.meta.url);
 const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
@@ -182,6 +182,47 @@ async function processWelcomeMessages(client) {
   }
 }
 
+async function processScheduledUpsellMessages(client) {
+  const now = new Date();
+  const hh = now.getHours();
+  const mm = now.getMinutes();
+  const today = toLocalDateStr(now);
+
+  // 09:30 - 10:15 arası Kahvaltı Hatırlatması | 18:00 - 18:45 arası Arka Bahçe Akşam Daveti
+  let mode = null;
+  if (hh === 9 && mm >= 30) mode = 'breakfast';
+  else if (hh === 18 && mm <= 45) mode = 'evening';
+  if (!mode) return;
+
+  const jobName = mode === 'breakfast' ? 'wa_breakfast_sent' : 'wa_evening_sent';
+  const [checkedInRes, sentLogs] = await Promise.all([
+    sbGet(`reservations?status=eq.checked_in&check_out=gte.${today}&select=id,room_id,reservation_code,notes,raw_excel_text,rooms(room_number),reservation_guests(full_name,phone,nationality)`),
+    sbGet(`automation_logs?job_name=eq.${jobName}&order=created_at.desc&limit=200&select=status`),
+  ]);
+  if (!Array.isArray(checkedInRes)) return;
+  const alreadySent = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => l.status));
+
+  for (const r of checkedInRes) {
+    const targets = extractPhonesFromReservation(r);
+    for (const found of targets) {
+      const dedupeKey = `${today}:${r.id}:${found.digits}`;
+      if (alreadySent.has(dedupeKey)) continue;
+      const lang = detectGuestLanguage({ phone: found.digits, nationality: found.guest?.nationality || '' });
+      const msg = mode === 'breakfast'
+        ? buildMorningBreakfastMessage({ guestName: found.guest?.full_name || '', roomNumber: r.rooms?.room_number || r.room_id, lang })
+        : buildEveningGardenMessage({ guestName: found.guest?.full_name || '', roomNumber: r.rooms?.room_number || r.room_id, lang });
+      try {
+        const wid = await client.getNumberId(found.digits);
+        if (!wid) continue;
+        await client.sendMessage(wid._serialized, msg);
+        await logAutomation(jobName, dedupeKey, { code: r.reservation_code, phone: found.digits, lang });
+        console.log(`✅ ${mode === 'breakfast' ? '09:30 Kahvaltı' : '18:00 Arka Bahçe'} mesajı gönderildi: ${found.digits}`);
+        await new Promise((res) => setTimeout(res, 2500));
+      } catch {}
+    }
+  }
+}
+
 async function processNightlyZReport(client, force = false) {
   const now = new Date();
   const today = toLocalDateStr(now);
@@ -241,6 +282,7 @@ client.on('ready', async () => {
   }
   const tick = async () => {
     await processWelcomeMessages(client);
+    await processScheduledUpsellMessages(client);
     await processNightlyZReport(client, false);
   };
   await tick();

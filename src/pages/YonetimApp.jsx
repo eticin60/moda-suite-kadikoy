@@ -22,7 +22,7 @@ import {
 import { supabase } from '../lib/supabaseClient';
 import { scanIdDocument, scanIdDocuments, parseGuestImages } from '../lib/idScanner';
 import { downloadCsv, printHtmlReport } from '../lib/exportUtils';
-import { buildWelcomeUpsellMessage, detectGuestLanguage, buildZReportData, renderZReportJpeg, Z_REPORT_WHATSAPP_NUMBER } from '../lib/automationUtils';
+import { buildWelcomeUpsellMessage, buildMorningBreakfastMessage, buildEveningGardenMessage, detectGuestLanguage, buildZReportData, renderZReportJpeg, Z_REPORT_WHATSAPP_NUMBER } from '../lib/automationUtils';
 
 function parseWhatsAppQuickNote(text, rooms) {
   const roomMatch = text.match(/(?:oda\s*#?|room\s*)(\d{1,2})/i) || text.match(/\b([2-9]|10)\s*(?:nolu|numara|numaralı)/i);
@@ -9970,18 +9970,39 @@ export default function YonetimApp() {
                                   const gNat = tg.nationality || '';
                                   const autoLang = detectGuestLanguage({ phone: gPhone, nationality: gNat });
                                   const msgAuto = buildWelcomeUpsellMessage({ guestName: gName, roomNumber: rm?.room_number, lang: autoLang });
+                                  const msgBreakfast = buildMorningBreakfastMessage({ guestName: gName, roomNumber: rm?.room_number, lang: autoLang });
+                                  const msgEvening = buildEveningGardenMessage({ guestName: gName, roomNumber: rm?.room_number, lang: autoLang });
                                   const waTarget = gPhone || '905350209063';
+                                  const shortName = targets.length > 1 ? ` (${(gName || '').split(' ')[0]})` : '';
                                   return (
-                                    <a
-                                      key={`wa-up-${tg.id || idx}`}
-                                      href={`https://wa.me/${waTarget}?text=${encodeURIComponent(msgAuto)}`}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-semibold"
-                                      title="Telefon ülke kodu ve uyruğa göre otomatik dilde (TR/EN/RU/AR/DE) Hoş Geldin & Ek Satış mesajı"
-                                    >
-                                      ✨ Hoş Geldin{targets.length > 1 ? ` (${(gName || '').split(' ')[0]})` : ' & Ek Satış'} ({autoLang.toUpperCase()})
-                                    </a>
+                                    <React.Fragment key={`wa-up-${tg.id || idx}`}>
+                                      <a
+                                        href={`https://wa.me/${waTarget}?text=${encodeURIComponent(msgAuto)}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-semibold"
+                                      >
+                                        ✨ Hoş Geldin{shortName} ({autoLang.toUpperCase()})
+                                      </a>
+                                      <a
+                                        href={`https://wa.me/${waTarget}?text=${encodeURIComponent(msgBreakfast)}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="px-2.5 py-1.5 rounded-lg bg-amber-400/15 hover:bg-amber-400/30 border border-amber-400/35 text-amber-200 font-semibold"
+                                        title="09:30 Kahvaltı Hatırlatma (Kişi başı ₺400)"
+                                      >
+                                        🥐 Kahvaltı{shortName}
+                                      </a>
+                                      <a
+                                        href={`https://wa.me/${waTarget}?text=${encodeURIComponent(msgEvening)}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="px-2.5 py-1.5 rounded-lg bg-teal-500/15 hover:bg-teal-500/30 border border-teal-400/35 text-teal-200 font-semibold"
+                                        title="18:00 Arka Bahçe Çay/Kahve & Akşam Yemeği Daveti"
+                                      >
+                                        🌿 Akşam Bahçe{shortName}
+                                      </a>
+                                    </React.Fragment>
                                   );
                                 })}
                                 <button

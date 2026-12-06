@@ -167,6 +167,107 @@ export function buildWelcomeUpsellMessage({ guestName = '', roomNumber = '', lan
 }
 
 /**
+ * Sabah 09:30 Kahvaltı Hatırlatma Mesajı (Kişi başı ₺400 — Arka Bahçe & Oda Servisi aynı fiyat)
+ */
+export function buildMorningBreakfastMessage({ guestName = '', roomNumber = '', lang = 'tr' } = {}) {
+  const cleanName = String(guestName || '').trim();
+  const rmStr = String(roomNumber || '').trim();
+  const rmLine = rmStr ? (lang === 'en' ? ` (Room ${rmStr})` : lang === 'ru' ? ` (Комната ${rmStr})` : lang === 'ar' ? ` (غرفة ${rmStr})` : lang === 'de' ? ` (Zimmer ${rmStr})` : ` (Oda ${rmStr})`) : '';
+
+  if (lang === 'en') {
+    return [
+      `☀️ *Good Morning from Kadıköy Moda Suit Hotel!*`,
+      `${cleanName ? `Dear ${cleanName}${rmLine},` : `Dear Guest${rmLine},`}`,
+      `Our breakfast service has started (*09:30 – 11:30*)! 🥐🍳`,
+      `Whether you enjoy it downstairs in our *Arka Bahçe (Garden)* or prefer *Room Service* directly to your suite, the price is the same: *₺400 per person*.`,
+      `Just reply here on WhatsApp to order or reserve your table! 💛`,
+    ].join('\n');
+  }
+  if (lang === 'ru') {
+    return [
+      `☀️ *Доброе утро от Kadıköy Moda Suit Hotel!*`,
+      `${cleanName ? `Здравствуйте, ${cleanName}${rmLine}!` : `Уважаемый гость${rmLine}!`}`,
+      `Наш завтрак уже начался (*09:30 – 11:30*)! 🥐🍳`,
+      `Вы можете позавтракать в нашем саду *Arka Bahçe* или заказать *завтрак в номер* — цена одинаковая: *₺400 с человека*.`,
+      `Просто напишите нам в WhatsApp для заказа! 💛`,
+    ].join('\n');
+  }
+  if (lang === 'ar') {
+    return [
+      `☀️ *صباح الخير من Kadıköy Moda Suit Hotel!*`,
+      `${cleanName ? `مرحباً ${cleanName}${rmLine}،` : `ضيفنا العزيز${rmLine}،`}`,
+      `بدأت ساعات الإفطار لدينا (*09:30 – 11:30*)! 🥐🍳`,
+      `سواء في حديقتنا *Arka Bahçe* أو عبر *خدمة الغرف*، السعر موحد: *400 ليرة تركية للشخص الواحد*.`,
+      `يسعدنا تلبية طلبكم عبر الرد هنا على واتساب! 💛`,
+    ].join('\n');
+  }
+  if (lang === 'de') {
+    return [
+      `☀️ *Guten Morgen aus dem Kadıköy Moda Suit Hotel!*`,
+      `${cleanName ? `Hallo ${cleanName}${rmLine},` : `Liebe(r) Gast${rmLine},`}`,
+      `Unser Frühstück hat begonnen (*09:30 – 11:30 Uhr*)! 🥐🍳`,
+      `Ob in unserem Garten *Arka Bahçe* oder per *Zimmerservice* — der Preis ist gleich: *₺400 pro Person*.`,
+      `Schreiben Sie uns einfach hier auf WhatsApp für Ihre Bestellung! 💛`,
+    ].join('\n');
+  }
+  return [
+    `☀️ *Günaydın! Kadıköy Moda Suit Hotel’de Kahvaltı Başladı*`,
+    `${cleanName ? `Merhaba ${cleanName}${rmLine},` : `Merhaba Değerli Misafirimiz${rmLine},`}`,
+    `Sabah *09:30 – 11:30* arası kahvaltı servisimiz başlamıştır! 🥐🍳`,
+    `Dilerseniz aşağıda *Arka Bahçe*’mizde, dilerseniz *Oda Servisi* ile odanızda kahvaltı yapabilirsiniz — her iki seçenekte de fiyat aynıdır: *Kişi başı ₺400*.`,
+    `İsteğinizi bu WhatsApp sohbetinden hemen iletebilirsiniz! 💛`,
+  ].join('\n');
+}
+
+/**
+ * Akşam 18:00 Arka Bahçe Çay/Kahve, İçecek & Akşam Yemeği Daveti
+ */
+export function buildEveningGardenMessage({ guestName = '', roomNumber = '', lang = 'tr' } = {}) {
+  const cleanName = String(guestName || '').trim();
+  const rmStr = String(roomNumber || '').trim();
+  const rmLine = rmStr ? (lang === 'en' ? ` (Room ${rmStr})` : lang === 'ru' ? ` (Комната ${rmStr})` : lang === 'ar' ? ` (غرفة ${rmStr})` : lang === 'de' ? ` (Zimmer ${rmStr})` : ` (Oda ${rmStr})`) : '';
+
+  if (lang === 'en') {
+    return [
+      `🌿 *Evening Invitation — Arka Bahçe Lounge (Until 02:00 AM)*`,
+      `${cleanName ? `Dear ${cleanName}${rmLine},` : `Dear Guest${rmLine},`}`,
+      `We invite you downstairs to our *Arka Bahçe* garden for hot tea, specialty coffee, refreshing drinks, and delicious dinner options! 🍽️☕`,
+      `*(Prices vary depending on your menu selection. 24/7 Room Service is also available — simply reply here!)*`,
+    ].join('\n');
+  }
+  if (lang === 'ru') {
+    return [
+      `🌿 *Вечернее приглашение — Сад Arka Bahçe (до 02:00)*`,
+      `${cleanName ? `Здравствуйте, ${cleanName}${rmLine}!` : `Уважаемый гость${rmLine}!`}`,
+      `Приглашаем вас в наш сад *Arka Bahçe* на горячий чай, кофе, напитки и вкусный ужин! 🍽️☕`,
+      `*(Цены зависят от выбранных блюд меню. Также доступен круглосуточный Room Service — просто напишите нам!)*`,
+    ].join('\n');
+  }
+  if (lang === 'ar') {
+    return [
+      `🌿 *دعوة مسائية — حديقة Arka Bahçe (حتى 02:00 بعد منتصف الليل)*`,
+      `${cleanName ? `مرحباً ${cleanName}${rmLine}،` : `ضيفنا العزيز${rmLine}،`}`,
+      `يسعدنا دعوتكم إلى حديقتنا *Arka Bahçe* للاستمتاع بالشاي والقهوة والمشروبات ووجبات العشاء اللذيذة! 🍽️☕`,
+      `*(الأسعار تختلف حسب اختياركم من القائمة، وخدمة الغرف متوفرة أيضاً على مدار الساعة عبر واتساب.)*`,
+    ].join('\n');
+  }
+  if (lang === 'de') {
+    return [
+      `🌿 *Abendeinladung — Arka Bahçe Garten (Bis 02:00 Uhr)*`,
+      `${cleanName ? `Hallo ${cleanName}${rmLine},` : `Liebe(r) Gast${rmLine},`}`,
+      `Wir laden Sie herzlich in unseren Garten *Arka Bahçe* zu Tee, Kaffee, kühlen Getränken und Abendessen ein! 🍽️☕`,
+      `*(Die Preise variieren je nach Menüauswahl. 24/7 Zimmerservice ist ebenfalls verfügbar — schreiben Sie uns einfach!)*`,
+    ].join('\n');
+  }
+  return [
+    `🌿 *İyi Akşamlar! Arka Bahçe’ye Davetlisiniz (Gece 02:00’ye Kadar)*`,
+    `${cleanName ? `Merhaba ${cleanName}${rmLine},` : `Merhaba Değerli Misafirimiz${rmLine},`}`,
+    `Akşam keyfi için sizi aşağıda yer alan *Arka Bahçe*’mize bekliyoruz! Sıcak çay, kahve, soğuk içecekler ve taze akşam yemeği seçeneklerimizle gece *02:00’ye kadar* hizmetinizdeyiz. 🍽️☕`,
+    `*(Ücretler seçeceğiniz menü içeriğine göre değişkenlik göstermektedir. Dilerseniz odanıza çay, kahve, içecek ve yemek için 7/24 oda servisi de mümkündür — buradan yazmanız yeterli!)*`,
+  ].join('\n');
+}
+
+/**
  * Madde 2: Gece 23:55 Kapsamlı Z-Raporu Veri Toplayıcısı
  * Konaklama + Oda Servisi + Arka Bahçe + Kasa + IBAN Ayrımı + Operasyon/KBS
  */
