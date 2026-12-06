@@ -223,6 +223,40 @@ async function processScheduledUpsellMessages(client) {
   }
 }
 
+async function processOutboxQueue(client) {
+  const pending = await sbGet(`automation_logs?job_name=eq.wa_outbox&status=eq.pending&order=created_at.asc&limit=20&select=id,details`);
+  if (!Array.isArray(pending) || pending.length === 0) return;
+
+  for (const row of pending) {
+    const digits = normalizePhoneDigits(row.details?.phone || '');
+    const text = String(row.details?.message || '').trim();
+    if (!digits || !text) {
+      await fetch(`${SUPABASE_URL}/rest/v1/automation_logs?id=eq.${row.id}`, {
+        method: 'PATCH', headers: sbHeaders, body: JSON.stringify({ status: 'failed' }),
+      }).catch(() => {});
+      continue;
+    }
+    try {
+      const wid = await client.getNumberId(digits);
+      if (!wid) {
+        await fetch(`${SUPABASE_URL}/rest/v1/automation_logs?id=eq.${row.id}`, {
+          method: 'PATCH', headers: sbHeaders, body: JSON.stringify({ status: 'not_on_whatsapp' }),
+        }).catch(() => {});
+        continue;
+      }
+      await client.sendMessage(wid._serialized, text);
+      await fetch(`${SUPABASE_URL}/rest/v1/automation_logs?id=eq.${row.id}`, {
+        method: 'PATCH', headers: sbHeaders,
+        body: JSON.stringify({ status: 'sent', details: { ...row.details, sent_at: new Date().toISOString() } }),
+      }).catch(() => {});
+      console.log(`✅ Kuyruk mesajı gönderildi -> ${digits}`);
+      await new Promise((res) => setTimeout(res, 2000));
+    } catch (err) {
+      console.error(`❌ Kuyruk hatası (${digits}):`, err.message);
+    }
+  }
+}
+
 async function processNightlyZReport(client, force = false) {
   const now = new Date();
   const today = toLocalDateStr(now);
@@ -281,12 +315,13 @@ client.on('ready', async () => {
     await processNightlyZReport(client, true);
   }
   const tick = async () => {
+    await processOutboxQueue(client);
     await processWelcomeMessages(client);
     await processScheduledUpsellMessages(client);
     await processNightlyZReport(client, false);
   };
   await tick();
-  setInterval(tick, 30000);
+  setInterval(tick, 15000);
 });
 
 client.on('auth_failure', (m) => console.error('❌ WhatsApp oturum hatası:', m));
