@@ -11059,6 +11059,7 @@ export default function YonetimApp() {
                                   <div style="font-size:15px;font-weight:700;margin-bottom:6px;">${i + 1}. ${g.full_name || 'Misafir'} (${g.is_primary_guest ? 'Ana Misafir' : 'Refakatçi'})</div>
                                   <table style="width:100%;font-size:12px;margin-bottom:8px;">
                                     <tr><td><strong>Belge Tipi:</strong> ${g.id_type || 'TC_KIMLIK'}</td><td><strong>TC / Pasaport No:</strong> ${g.id_number || '—'}</td></tr>
+                                    <tr><td><strong>Seri No:</strong> ${activeRes.payment_breakdown?.guest_extra_meta?.[g.id]?.doc_serial || '—'}</td><td><strong>Son Geçerlilik:</strong> ${activeRes.payment_breakdown?.guest_extra_meta?.[g.id]?.doc_expiry || '—'}</td></tr>
                                     <tr><td><strong>Uyruk:</strong> ${g.nationality || 'TR'}</td><td><strong>Doğum Tarihi:</strong> ${g.birth_date || '—'}</td></tr>
                                     <tr><td><strong>Cinsiyet:</strong> ${g.gender || '—'}</td><td><strong>Telefon:</strong> ${g.phone || '—'}</td></tr>
                                     <tr><td><strong>Araç Plakası:</strong> ${g.vehicle_plate || '—'}</td><td><strong>KBS Durumu:</strong> ${g.kbs_reported ? '✅ Bildirildi' : '⏳ Bekliyor'}</td></tr>
@@ -11087,17 +11088,17 @@ export default function YonetimApp() {
                             <form
                               onSubmit={async (e) => {
                                 e.preventDefault();
-                                const fullName = `${editGuestDraft.first_name} ${editGuestDraft.last_name}`.trim();
+                                const fullName = `${editGuestDraft.first_name || ''} ${editGuestDraft.last_name || ''}`.trim() || g.full_name || 'Misafir';
                                 const pRes = await portalExec('update_guest', {
                                   guest_id: g.id,
-                                  first_name: editGuestDraft.first_name.trim(),
-                                  last_name: editGuestDraft.last_name.trim() || null,
+                                  first_name: (editGuestDraft.first_name || '').trim() || g.first_name || 'Misafir',
+                                  last_name: (editGuestDraft.last_name || '').trim() || null,
                                   full_name: fullName,
                                   id_type: editGuestDraft.id_type,
-                                  id_number: editGuestDraft.id_number.trim() || null,
-                                  nationality: editGuestDraft.nationality.trim().toUpperCase() || 'TÜRKİYE',
-                                  vehicle_plate: editGuestDraft.vehicle_plate.trim().toUpperCase() || null,
-                                  phone: editGuestDraft.phone.trim() || null,
+                                  id_number: (editGuestDraft.id_number || '').trim() || null,
+                                  nationality: (editGuestDraft.nationality || '').trim().toUpperCase() || 'TÜRKİYE',
+                                  vehicle_plate: (editGuestDraft.vehicle_plate || '').trim().toUpperCase() || null,
+                                  phone: (editGuestDraft.phone || '').trim() || null,
                                   gender: editGuestDraft.gender,
                                   birth_date: editGuestDraft.birth_date || null,
                                   id_document_path: editGuestDraft.id_document_path || g.id_document_path || null,
@@ -11106,20 +11107,34 @@ export default function YonetimApp() {
                                   if (pRes.error) { setStatusMsg(`Misafir güncelleme hatası: ${pRes.error.message}`); return; }
                                 } else {
                                   await supabase.from('reservation_guests').update({
-                                    first_name: editGuestDraft.first_name.trim(),
-                                    last_name: editGuestDraft.last_name.trim() || null,
+                                    first_name: (editGuestDraft.first_name || '').trim() || g.first_name || 'Misafir',
+                                    last_name: (editGuestDraft.last_name || '').trim() || null,
                                     full_name: fullName,
                                     id_type: editGuestDraft.id_type,
-                                    id_number: editGuestDraft.id_number.trim() || null,
-                                    nationality: editGuestDraft.nationality.trim().toUpperCase() || 'TÜRKİYE',
-                                    vehicle_plate: editGuestDraft.vehicle_plate.trim().toUpperCase() || null,
-                                    phone: editGuestDraft.phone.trim() || null,
+                                    id_number: (editGuestDraft.id_number || '').trim() || null,
+                                    nationality: (editGuestDraft.nationality || '').trim().toUpperCase() || 'TÜRKİYE',
+                                    vehicle_plate: (editGuestDraft.vehicle_plate || '').trim().toUpperCase() || null,
+                                    phone: (editGuestDraft.phone || '').trim() || null,
                                     gender: editGuestDraft.gender,
                                     age: editGuestDraft.age ? Number(editGuestDraft.age) : null,
                                     birth_date: editGuestDraft.birth_date || null,
                                     id_document_path: editGuestDraft.id_document_path || g.id_document_path || null,
                                   }).eq('id', g.id);
                                   await recordStaffAction('KBS_KISI_GUNCELLE', activeRes.reservation_code, `${fullName} (${editGuestDraft.id_number || '—'})`);
+                                }
+                                if ((editGuestDraft.doc_serial || '').trim() || editGuestDraft.doc_expiry) {
+                                  const nextPb = {
+                                    ...(activeRes.payment_breakdown || {}),
+                                    guest_extra_meta: {
+                                      ...(activeRes.payment_breakdown?.guest_extra_meta || {}),
+                                      [g.id]: {
+                                        doc_serial: (editGuestDraft.doc_serial || '').trim().toUpperCase() || null,
+                                        doc_expiry: editGuestDraft.doc_expiry || null,
+                                      },
+                                    },
+                                  };
+                                  const pbRes = await portalExec('update_res_details', { reservation_id: activeRes.id, payment_breakdown: nextPb });
+                                  if (!pbRes) await supabase.from('reservations').update({ payment_breakdown: nextPb }).eq('id', activeRes.id);
                                 }
                                 setEditingGuestId(null);
                                 setStatusMsg('Misafir kimlik bilgileri güncellendi.');
@@ -11159,18 +11174,21 @@ export default function YonetimApp() {
                                 </label>
                               </div>
                               <div className="grid grid-cols-2 gap-1.5">
-                                <input required placeholder="Adı" value={editGuestDraft.first_name} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, first_name: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
+                                <input placeholder="Adı (İsteğe Bağlı)" value={editGuestDraft.first_name} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, first_name: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
                                 <input placeholder="Soyadı" value={editGuestDraft.last_name} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, last_name: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
                                 <select value={editGuestDraft.id_type} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, id_type: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white">
                                   <option value="TC_KIMLIK">T.C. Kimlik</option><option value="PASAPORT">Pasaport / ID</option><option value="EHLIYET">Ehliyet</option>
                                 </select>
                                 <input placeholder="TC / Pasaport No" value={editGuestDraft.id_number} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, id_number: e.target.value })} className="rounded-lg bg-black/60 border border-amber-400/35 px-2 py-1 text-white font-mono" />
-                                <input type="date" value={editGuestDraft.birth_date || ''} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, birth_date: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
+                                <input placeholder="Seri No (ör. A31Y86856)" value={editGuestDraft.doc_serial || ''} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, doc_serial: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white font-mono" />
+                                <input type="date" title="Son Geçerlilik Tarihi" placeholder="Son Geçerlilik" value={editGuestDraft.doc_expiry || ''} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, doc_expiry: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
+                                <input type="date" title="Doğum Tarihi" value={editGuestDraft.birth_date || ''} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, birth_date: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
                                 <select value={editGuestDraft.gender} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, gender: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white">
                                   <option value="kadin">Kadın</option><option value="erkek">Erkek</option><option value="belirtilmedi">Belirtilmedi</option>
                                 </select>
                                 <input placeholder="Uyruk" value={editGuestDraft.nationality} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, nationality: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
                                 <input placeholder="Telefon" value={editGuestDraft.phone} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, phone: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
+                                <input placeholder="Araç Plakası" value={editGuestDraft.vehicle_plate || ''} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, vehicle_plate: e.target.value })} className="col-span-2 rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
                               </div>
                               <div className="flex gap-1.5">
                                 <button type="submit" className="flex-1 rounded-lg bg-emerald-500 text-black font-bold py-1.5">Kaydet</button>
@@ -11281,6 +11299,17 @@ export default function YonetimApp() {
                                     {g.gender === 'erkek' ? '👨 Erkek' : g.gender === 'kadin' ? '👩 Kadın' : '👤 Misafir'} • {g.nationality} {g.birth_date ? `• 🎂 ${g.birth_date}` : g.age ? `• ${g.age} yaş` : ''}
                                   </div>
                                   <div className="text-[10px] text-gray-400">📞 {g.phone || '—'} {g.vehicle_plate ? `• 🚗 ${g.vehicle_plate}` : ''}</div>
+                                  {(() => {
+                                    const gMeta = activeRes.payment_breakdown?.guest_extra_meta?.[g.id] || {};
+                                    if (!g.id_number && !gMeta.doc_serial && !gMeta.doc_expiry) return null;
+                                    return (
+                                      <div className="text-[10px] text-amber-200/90 font-mono">
+                                        {g.id_number ? `🪪 ${g.id_number}` : ''}
+                                        {gMeta.doc_serial ? ` • Seri: ${gMeta.doc_serial}` : ''}
+                                        {gMeta.doc_expiry ? ` • Geçerlilik: ${gMeta.doc_expiry}` : ''}
+                                      </div>
+                                    );
+                                  })()}
                                 </div>
                                 <div className="flex items-center gap-1 shrink-0">
                                   <button
@@ -11294,12 +11323,15 @@ export default function YonetimApp() {
                                   <button
                                     type="button"
                                     onClick={() => {
+                                      const gMeta = activeRes.payment_breakdown?.guest_extra_meta?.[g.id] || {};
                                       setEditingGuestId(g.id);
                                       setEditGuestDraft({
                                         first_name: g.first_name || (g.full_name || '').split(' ')[0] || '',
                                         last_name: g.last_name || (g.full_name || '').split(' ').slice(1).join(' ') || '',
                                         id_type: g.id_type || 'TC_KIMLIK',
                                         id_number: g.id_number || '',
+                                        doc_serial: gMeta.doc_serial || '',
+                                        doc_expiry: gMeta.doc_expiry || '',
                                         nationality: g.nationality || 'TÜRKİYE',
                                         vehicle_plate: g.vehicle_plate || '',
                                         phone: g.phone || '',
