@@ -7,3 +7,6 @@ dist
 
 .vercel
 .env*
+
+.wwebjs_auth/
+.wwebjs_cache/
