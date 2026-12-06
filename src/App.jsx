@@ -4990,19 +4990,24 @@ export default function App() {
             <span>🍪</span> Çerezler &amp; Deneyim İyileştirme
           </div>
           <p className="text-[11px] text-stone-300 leading-relaxed">
-            Size daha uygun süit ve tarih önerileri sunabilmek için KVKK kapsamında anonim gezinme verileri ve çerezler kullanıyoruz.
+            Size daha uygun süit, tarih ve anlık fiyat fırsatları sunabilmemiz için KVKK kapsamındaki çerezlere ve bildirimlere izin verin.
           </p>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 setCookieConsent('all');
                 setCookieConsentState('all');
                 trackSiteEvent('cookie_accept_all', {}, lang);
+                try {
+                  if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+                    await Notification.requestPermission();
+                  }
+                } catch {}
               }}
               className="flex-1 py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-bold"
             >
-              Tümünü Kabul Et
+              Çerez &amp; Bildirimlere İzin Ver
             </button>
             <button
               type="button"

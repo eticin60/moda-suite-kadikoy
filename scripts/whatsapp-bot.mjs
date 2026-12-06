@@ -6,7 +6,18 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
-import { buildWelcomeUpsellMessage, buildMorningBreakfastMessage, buildEveningGardenMessage, detectGuestLanguage, buildZReportData, Z_REPORT_WHATSAPP_NUMBER } from '../src/lib/automationUtils.js';
+import {
+  buildWelcomeUpsellMessage,
+  buildMorningBreakfastMessage,
+  buildEveningGardenMessage,
+  buildLateCheckoutOfferMessage,
+  buildNightLastCallMessage,
+  buildOneHourSatisfactionMessage,
+  buildCheckoutRewardMessage,
+  detectGuestLanguage,
+  buildZReportData,
+  Z_REPORT_WHATSAPP_NUMBER,
+} from '../src/lib/automationUtils.js';
 
 const require = createRequire(import.meta.url);
 const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
@@ -188,32 +199,52 @@ async function processScheduledUpsellMessages(client) {
   const mm = now.getMinutes();
   const today = toLocalDateStr(now);
 
-  // 09:30 - 10:15 arası Kahvaltı Hatırlatması | 18:00 - 18:45 arası Arka Bahçe Akşam Daveti
+  // 09:30 Kahvaltı | 10:00 Geç Check-out | 18:00 Arka Bahçe | 21:30 Gece Son Çağrı
   let mode = null;
   if (hh === 9 && mm >= 30) mode = 'breakfast';
+  else if (hh === 10 && mm <= 45) mode = 'late_co';
   else if (hh === 18 && mm <= 45) mode = 'evening';
+  else if (hh === 21 && mm >= 30) mode = 'night_call';
   if (!mode) return;
 
-  const jobName = mode === 'breakfast' ? 'wa_breakfast_sent' : 'wa_evening_sent';
-  const [checkedInRes, sentLogs] = await Promise.all([
-    sbGet(`reservations?status=eq.checked_in&check_out=gte.${today}&select=id,room_id,reservation_code,notes,raw_excel_text,rooms(room_number),reservation_guests(full_name,phone,nationality)`),
+  const jobMap = {
+    breakfast: 'wa_breakfast_sent',
+    late_co: 'wa_lateco_sent',
+    evening: 'wa_evening_sent',
+    night_call: 'wa_nightcall_sent',
+  };
+  const jobName = jobMap[mode];
+  const [checkedInRes, todayArrivals, sentLogs] = await Promise.all([
+    sbGet(`reservations?status=eq.checked_in&check_out=gte.${today}&select=id,room_id,check_out,reservation_code,notes,raw_excel_text,rooms(room_number),reservation_guests(full_name,phone,nationality)`),
+    mode === 'late_co'
+      ? sbGet(`reservations?status=eq.confirmed&check_in=eq.${today}&select=room_id`)
+      : Promise.resolve([]),
     sbGet(`automation_logs?job_name=eq.${jobName}&order=created_at.desc&limit=200&select=status`),
   ]);
   if (!Array.isArray(checkedInRes)) return;
   const alreadySent = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => l.status));
+  const incomingRoomsToday = new Set((Array.isArray(todayArrivals) ? todayArrivals : []).map((x) => x.room_id));
 
   const logoPath = path.join(ROOT, 'public', 'og-preview.jpg');
-  const logoMedia = mode === 'breakfast' && fs.existsSync(logoPath) ? MessageMedia.fromFilePath(logoPath) : null;
+  const useLogo = mode === 'breakfast' || mode === 'evening' || mode === 'night_call';
+  const logoMedia = useLogo && fs.existsSync(logoPath) ? MessageMedia.fromFilePath(logoPath) : null;
 
   for (const r of checkedInRes) {
+    if (mode === 'late_co' && (r.check_out !== today || incomingRoomsToday.has(r.room_id))) continue;
     const targets = extractPhonesFromReservation(r);
     for (const found of targets) {
       const dedupeKey = `${today}:${r.id}:${found.digits}`;
       if (alreadySent.has(dedupeKey)) continue;
       const lang = detectGuestLanguage({ phone: found.digits, nationality: found.guest?.nationality || '' });
+      const rmNo = r.rooms?.room_number || r.room_id;
+      const gName = found.guest?.full_name || '';
       const msg = mode === 'breakfast'
-        ? buildMorningBreakfastMessage({ guestName: found.guest?.full_name || '', roomNumber: r.rooms?.room_number || r.room_id, lang })
-        : buildEveningGardenMessage({ guestName: found.guest?.full_name || '', roomNumber: r.rooms?.room_number || r.room_id, lang });
+        ? buildMorningBreakfastMessage({ guestName: gName, roomNumber: rmNo, lang })
+        : mode === 'late_co'
+        ? buildLateCheckoutOfferMessage({ guestName: gName, roomNumber: rmNo, lang })
+        : mode === 'evening'
+        ? buildEveningGardenMessage({ guestName: gName, roomNumber: rmNo, lang })
+        : buildNightLastCallMessage({ guestName: gName, roomNumber: rmNo, lang });
       try {
         const wid = await client.getNumberId(found.digits);
         if (!wid) continue;
@@ -223,8 +254,61 @@ async function processScheduledUpsellMessages(client) {
           await client.sendMessage(wid._serialized, msg);
         }
         await logAutomation(jobName, dedupeKey, { code: r.reservation_code, phone: found.digits, lang });
-        console.log(`✅ ${mode === 'breakfast' ? '09:30 Kahvaltı' : '18:00 Arka Bahçe'} mesajı gönderildi: ${found.digits}`);
+        console.log(`✅ ${mode} mesajı gönderildi: ${found.digits}`);
         await new Promise((res) => setTimeout(res, 2500));
+      } catch {}
+    }
+  }
+}
+
+async function processSatisfactionAndCheckoutRewards(client) {
+  const nowMs = Date.now();
+  const today = toLocalDateStr();
+  const [checkedInRes, checkedOutRes, sent1h, sent2h] = await Promise.all([
+    sbGet(`reservations?status=eq.checked_in&check_out=gte.${today}&select=id,room_id,reservation_code,created_at,updated_at,rooms(room_number),reservation_guests(full_name,phone,nationality,arrival_at)`),
+    sbGet(`reservations?status=eq.checked_out&check_out=gte.${today}&select=id,room_id,reservation_code,updated_at,rooms(room_number),reservation_guests(full_name,phone,nationality)`),
+    sbGet(`automation_logs?job_name=eq.wa_1h_review_sent&order=created_at.desc&limit=200&select=status`),
+    sbGet(`automation_logs?job_name=eq.wa_checkout_reward_sent&order=created_at.desc&limit=200&select=status`),
+  ]);
+
+  const set1h = new Set((Array.isArray(sent1h) ? sent1h : []).map((l) => l.status));
+  const set2h = new Set((Array.isArray(sent2h) ? sent2h : []).map((l) => l.status));
+
+  // Girişten 1 saat sonra (55 - 240 dk arası) Oda Memnuniyeti & Google 5 Yıldız
+  for (const r of (Array.isArray(checkedInRes) ? checkedInRes : [])) {
+    const arrIso = r.reservation_guests?.[0]?.arrival_at || r.updated_at || r.created_at;
+    const elapsedMin = (nowMs - new Date(arrIso).getTime()) / 60000;
+    if (elapsedMin < 55 || elapsedMin > 240) continue;
+    for (const found of extractPhonesFromReservation(r)) {
+      const key = `${r.id}:${found.digits}`;
+      if (set1h.has(key)) continue;
+      const lang = detectGuestLanguage({ phone: found.digits, nationality: found.guest?.nationality || '' });
+      const rewardUrl = `https://www.modasuitehotel.com/musteri.html?odul=${encodeURIComponent(r.reservation_code)}`;
+      const msg = buildOneHourSatisfactionMessage({ guestName: found.guest?.full_name || '', roomNumber: r.rooms?.room_number || r.room_id, rewardUrl, lang });
+      try {
+        const wid = await client.getNumberId(found.digits);
+        if (!wid) continue;
+        await client.sendMessage(wid._serialized, msg);
+        await logAutomation('wa_1h_review_sent', key, { code: r.reservation_code, phone: found.digits });
+      } catch {}
+    }
+  }
+
+  // Çıkıştan 2 saat sonra (110 - 360 dk arası) Hediye Kartı Linki
+  for (const r of (Array.isArray(checkedOutRes) ? checkedOutRes : [])) {
+    const elapsedMin = (nowMs - new Date(r.updated_at).getTime()) / 60000;
+    if (elapsedMin < 110 || elapsedMin > 360) continue;
+    for (const found of extractPhonesFromReservation(r)) {
+      const key = `${r.id}:${found.digits}`;
+      if (set2h.has(key)) continue;
+      const lang = detectGuestLanguage({ phone: found.digits, nationality: found.guest?.nationality || '' });
+      const rewardUrl = `https://www.modasuitehotel.com/musteri.html?odul=${encodeURIComponent(r.reservation_code)}`;
+      const msg = buildCheckoutRewardMessage({ guestName: found.guest?.full_name || '', rewardUrl, lang });
+      try {
+        const wid = await client.getNumberId(found.digits);
+        if (!wid) continue;
+        await client.sendMessage(wid._serialized, msg);
+        await logAutomation('wa_checkout_reward_sent', key, { code: r.reservation_code, phone: found.digits });
       } catch {}
     }
   }
@@ -325,6 +409,7 @@ client.on('ready', async () => {
     await processOutboxQueue(client);
     await processWelcomeMessages(client);
     await processScheduledUpsellMessages(client);
+    await processSatisfactionAndCheckoutRewards(client);
     await processNightlyZReport(client, false);
   };
   await tick();

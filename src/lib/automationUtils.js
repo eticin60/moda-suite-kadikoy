@@ -235,40 +235,138 @@ export function buildEveningGardenMessage({ guestName = '', roomNumber = '', lan
   if (lang === 'en') {
     return [
       `🌿 *Evening Invitation — Arka Bahçe Lounge (Until 02:00 AM)*`,
-      `${cleanName ? `Dear ${cleanName}${rmLine},` : `Dear Guest${rmLine},`}`,
+      `${cleanName ? `Dear ${cleanName},` : `Dear Guest,`}`,
       `We invite you downstairs to our *Arka Bahçe* garden for hot tea, specialty coffee, refreshing drinks, and delicious dinner options! 🍽️☕`,
+      ...(rmStr ? [`🔑 *To order to your room, your room number is: Room ${rmStr}*`] : []),
       `*(Prices vary depending on your menu selection. 24/7 Room Service is also available — simply reply here!)*`,
     ].join('\n');
   }
   if (lang === 'ru') {
     return [
       `🌿 *Вечернее приглашение — Сад Arka Bahçe (до 02:00)*`,
-      `${cleanName ? `Здравствуйте, ${cleanName}${rmLine}!` : `Уважаемый гость${rmLine}!`}`,
+      `${cleanName ? `Здравствуйте, ${cleanName}!` : `Уважаемый гость!`}`,
       `Приглашаем вас в наш сад *Arka Bahçe* на горячий чай, кофе, напитки и вкусный ужин! 🍽️☕`,
+      ...(rmStr ? [`🔑 *Для заказа в номер ваш номер комнаты: Комната ${rmStr}*`] : []),
       `*(Цены зависят от выбранных блюд меню. Также доступен круглосуточный Room Service — просто напишите нам!)*`,
     ].join('\n');
   }
   if (lang === 'ar') {
     return [
       `🌿 *دعوة مسائية — حديقة Arka Bahçe (حتى 02:00 بعد منتصف الليل)*`,
-      `${cleanName ? `مرحباً ${cleanName}${rmLine}،` : `ضيفنا العزيز${rmLine}،`}`,
+      `${cleanName ? `مرحباً ${cleanName}،` : `ضيفنا العزيز،`}`,
       `يسعدنا دعوتكم إلى حديقتنا *Arka Bahçe* للاستمتاع بالشاي والقهوة والمشروبات ووجبات العشاء اللذيذة! 🍽️☕`,
+      ...(rmStr ? [`🔑 *للطلب إلى غرفتكم، رقم غرفتكم هو: غرفة ${rmStr}*`] : []),
       `*(الأسعار تختلف حسب اختياركم من القائمة، وخدمة الغرف متوفرة أيضاً على مدار الساعة عبر واتساب.)*`,
     ].join('\n');
   }
   if (lang === 'de') {
     return [
       `🌿 *Abendeinladung — Arka Bahçe Garten (Bis 02:00 Uhr)*`,
-      `${cleanName ? `Hallo ${cleanName}${rmLine},` : `Liebe(r) Gast${rmLine},`}`,
+      `${cleanName ? `Hallo ${cleanName},` : `Liebe(r) Gast,`}`,
       `Wir laden Sie herzlich in unseren Garten *Arka Bahçe* zu Tee, Kaffee, kühlen Getränken und Abendessen ein! 🍽️☕`,
+      ...(rmStr ? [`🔑 *Für Bestellungen aufs Zimmer lautet Ihre Zimmernummer: Zimmer ${rmStr}*`] : []),
       `*(Die Preise variieren je nach Menüauswahl. 24/7 Zimmerservice ist ebenfalls verfügbar — schreiben Sie uns einfach!)*`,
     ].join('\n');
   }
   return [
     `🌿 *İyi Akşamlar! Arka Bahçe’ye Davetlisiniz (Gece 02:00’ye Kadar)*`,
-    `${cleanName ? `Merhaba ${cleanName}${rmLine},` : `Merhaba Değerli Misafirimiz${rmLine},`}`,
+    `${cleanName ? `Merhaba ${cleanName},` : `Merhaba Değerli Misafirimiz,`}`,
     `Akşam keyfi için sizi aşağıda yer alan *Arka Bahçe*’mize bekliyoruz! Sıcak çay, kahve, soğuk içecekler ve taze akşam yemeği seçeneklerimizle gece *02:00’ye kadar* hizmetinizdeyiz. 🍽️☕`,
+    ...(rmStr ? [`🔑 *Odanıza sipariş vermek için oda numaranız: Oda ${rmStr}*`] : []),
     `*(Ücretler seçeceğiniz menü içeriğine göre değişkenlik göstermektedir. Dilerseniz odanıza çay, kahve, içecek ve yemek için 7/24 oda servisi de mümkündür — buradan yazmanız yeterli!)*`,
+  ].join('\n');
+}
+
+/**
+ * Sabah 10:00 Geç Check-out Ek Satış Teklifi (Arkası boş odalar için +₺500 -> 14:00)
+ */
+export function buildLateCheckoutOfferMessage({ guestName = '', roomNumber = '', lang = 'tr' } = {}) {
+  const cleanName = String(guestName || '').trim();
+  const rmStr = String(roomNumber || '').trim();
+  if (lang === 'en') {
+    return [
+      `⏰ *Relax Longer Today — Late Check-out Offer*`,
+      `${cleanName ? `Dear ${cleanName},` : 'Dear Guest,'}`,
+      ...(rmStr ? [`🔑 *Room ${rmStr}*`] : []),
+      `Good news! Your suite is available later today — if you wish, you can extend your stay until *14:00* for just *+₺500*.`,
+      `Simply reply here on WhatsApp to confirm! 💛`,
+    ].join('\n');
+  }
+  return [
+    `⏰ *Bugün Keyfinizi Uzatın — Geç Çıkış Fırsatı*`,
+    `${cleanName ? `Merhaba ${cleanName},` : 'Merhaba Değerli Misafirimiz,'}`,
+    ...(rmStr ? [`🔑 *Odanız: Oda ${rmStr}*`] : []),
+    `Bugün odanızın müsaitliği bulunuyor — dilerseniz sadece *+₺500* farkla çıkış saatinizi *14:00*’e kadar uzatabilirsiniz. ✨`,
+    `Onaylamak için bu sohbetten yazmanız yeterli! 💛`,
+  ].join('\n');
+}
+
+/**
+ * Gece 21:30 Son Çağrı (Oda Servisi & Arka Bahçe 02:00'ye kadar açık)
+ */
+export function buildNightLastCallMessage({ guestName = '', roomNumber = '', lang = 'tr' } = {}) {
+  const cleanName = String(guestName || '').trim();
+  const rmStr = String(roomNumber || '').trim();
+  if (lang === 'en') {
+    return [
+      `🌙 *Late Night Cravings? We’re Open Until 02:00 AM!*`,
+      `${cleanName ? `Dear ${cleanName},` : 'Dear Guest,'}`,
+      ...(rmStr ? [`🔑 *Your Room: Room ${rmStr}*`] : []),
+      `Our kitchen & *Arka Bahçe* are open until *02:00 AM* — would you like hot tea, coffee, cold drinks, or fresh snacks delivered straight to your room? ☕🍽️`,
+    ].join('\n');
+  }
+  return [
+    `🌙 *Gece Keyfi — Mutfak & Arka Bahçe 02:00’ye Kadar Açık!*`,
+    `${cleanName ? `Merhaba ${cleanName},` : 'Merhaba Değerli Misafirimiz,'}`,
+    ...(rmStr ? [`🔑 *Odanız: Oda ${rmStr}*`] : []),
+    `Mutfağımız ve *Arka Bahçe* gece *02:00*’ye kadar açıktır — odanıza sıcak çay, kahve, soğuk içecek veya taze atıştırmalık ister misiniz? ☕🍽️`,
+  ].join('\n');
+}
+
+/**
+ * Girişten 1 Saat Sonra Oda Memnuniyeti & Google 5 Yıldız Yorum Mesajı
+ */
+export function buildOneHourSatisfactionMessage({ guestName = '', roomNumber = '', rewardUrl = 'https://www.modasuitehotel.com/musteri.html?odul=yeni', lang = 'tr' } = {}) {
+  const cleanName = String(guestName || '').trim();
+  const rmStr = String(roomNumber || '').trim();
+  if (lang === 'en') {
+    return [
+      `💛 *How Is Your Suite So Far?*`,
+      `${cleanName ? `Dear ${cleanName},` : 'Dear Guest,'}`,
+      ...(rmStr ? [`🔑 *Room ${rmStr}*`] : []),
+      `We hope you have settled in comfortably! Did you like your room? If anything is needed, just message us 24/7.`,
+      `⭐ If you’re happy with your stay, leaving us a *5-star Google review* takes 30 seconds and unlocks your *%5 Discount & Free Coffee/Tea Gift Card* for your next visit:`,
+      `🎁 ${rewardUrl}`,
+    ].join('\n');
+  }
+  return [
+    `💛 *Odanızı Beğendiniz mi?*`,
+    `${cleanName ? `Merhaba ${cleanName},` : 'Merhaba Değerli Misafirimiz,'}`,
+    ...(rmStr ? [`🔑 *Odanız: Oda ${rmStr}*`] : []),
+    `Umarız odamıza rahatça yerleştiniz! Herhangi bir eksiğiniz veya isteğiniz varsa bize 7/24 yazabilirsiniz.`,
+    `⭐ Odamızı beğendiyseniz, Google’da **5 yıldız + yorum** bırakarak hem bize destek olabilir hem de bir sonraki gelişiniz için **%5 İndirim + Çay/Kahve İkramı Hediye Kartı** kazanabilirsiniz:`,
+    `🎁 ${rewardUrl}`,
+  ].join('\n');
+}
+
+/**
+ * Check-out'tan 2 Saat Sonra Hediye Kartı & Yorum/Takip Ödül Mesajı (OTA adı geçmez)
+ */
+export function buildCheckoutRewardMessage({ guestName = '', rewardUrl = 'https://www.modasuitehotel.com/musteri.html?odul=yeni', lang = 'tr' } = {}) {
+  const cleanName = String(guestName || '').trim();
+  if (lang === 'en') {
+    return [
+      `🎁 *Thank You for Staying at Kadıköy Moda Suit Hotel!*`,
+      `${cleanName ? `Dear ${cleanName},` : 'Dear Guest,'}`,
+      `We loved hosting you! As a thank-you, claim your personal **7-Day QR Gift Card** (*5% Direct Stay Discount + Free Tea/Coffee* on your next stay):`,
+      `👉 ${rewardUrl}`,
+    ].join('\n');
+  }
+  return [
+    `🎁 *Kadıköy Moda Suit Hotel’i Tercih Ettiğiniz İçin Teşekkürler!*`,
+    `${cleanName ? `Merhaba ${cleanName},` : 'Merhaba Değerli Misafirimiz,'}`,
+    `Sizi ağırlamaktan çok mutlu olduk! Bir sonraki konaklamanızda geçerli **%5 İndirim** ve **Çay/Kahve İkramı** içeren **7 Gün Geçerli QR Hediye Kartınızı** aşağıdaki linkten hemen oluşturabilirsiniz:`,
+    `👉 ${rewardUrl}`,
   ].join('\n');
 }
 

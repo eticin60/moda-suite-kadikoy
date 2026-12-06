@@ -23,6 +23,7 @@ import { supabase } from '../lib/supabaseClient';
 import { scanIdDocument, scanIdDocuments, parseGuestImages } from '../lib/idScanner';
 import { downloadCsv, printHtmlReport } from '../lib/exportUtils';
 import { buildWelcomeUpsellMessage, buildMorningBreakfastMessage, buildEveningGardenMessage, detectGuestLanguage, buildZReportData, renderZReportJpeg, Z_REPORT_WHATSAPP_NUMBER } from '../lib/automationUtils';
+import { CouponsPanel, SiteAnalyticsPanel } from '../components/CouponsAndAnalyticsPanel';
 
 function parseWhatsAppQuickNote(text, rooms) {
   const roomMatch = text.match(/(?:oda\s*#?|room\s*)(\d{1,2})/i) || text.match(/\b([2-9]|10)\s*(?:nolu|numara|numaralı)/i);
@@ -3001,6 +3002,7 @@ export default function YonetimApp() {
             { id: 'hk', label: '🧹 Temizlik', roles: ['patron', 'housekeeping', 'technical'] },
             { id: 'import', label: '📥 Aktarım & WA', roles: ['patron'] },
             { id: 'marketing', label: '📱 QR & Sosyal', roles: ['patron'] },
+            { id: 'coupons', label: '🎁 Kuponlar & Analitik', roles: ['patron', 'developer', 'reception', 'kitchen'] },
             { id: 'coworking', label: '💼 Coworking', roles: ['patron'] },
             { id: 'cameras', label: '📹 Kameralar', roles: ['patron', 'technical'] },
             { id: 'wifi', label: '📶 Wi-Fi & Cihazlar', roles: ['patron', 'technical'] },
@@ -8614,6 +8616,13 @@ export default function YonetimApp() {
                 </div>
               )}
             </div>
+          </div>
+        )}
+
+        {activeTab === 'coupons' && (
+          <div className="space-y-6">
+            <CouponsPanel staffName={staffSession?.full_name || session?.user?.email || 'Personel'} />
+            {isPatron && <SiteAnalyticsPanel />}
           </div>
         )}
 

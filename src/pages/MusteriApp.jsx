@@ -15,6 +15,7 @@ import {
   Tv,
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
+import RewardGiftCardModal from '../components/RewardGiftCardModal';
 
 function buildVipQrSvg(seed) {
   let hash = 2166136261;
@@ -69,6 +70,8 @@ export default function MusteriApp() {
   const urlRoom = params.get('oda');
   const urlCheckin = params.get('checkin');
   const urlTip = params.get('tip');
+  const urlOdul = params.get('odul');
+  const [showRewardModal, setShowRewardModal] = useState(Boolean(urlOdul));
 
   const [hotelSession, setHotelSession] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem('ms_hotel_guest_session') || 'null'); } catch { return null; }
@@ -1119,6 +1122,9 @@ export default function MusteriApp() {
             )}
           </div>
         </div>
+      )}
+      {showRewardModal && (
+        <RewardGiftCardModal initialCode={urlOdul || ''} onClose={() => setShowRewardModal(false)} />
       )}
     </div>
   );
