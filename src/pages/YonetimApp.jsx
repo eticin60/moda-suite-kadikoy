@@ -5910,6 +5910,14 @@ export default function YonetimApp() {
                               </button>
                               <button
                                 type="button"
+                                onClick={() => printGuestInvoiceFolio(r, r.rooms || rooms.find((x) => Number(x.id) === Number(r.room_id)))}
+                                className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/35 text-[11px] text-amber-200 font-bold"
+                                title="Bu misafirin konaklama, bahçe ve ödeme faturasını/dökümünü yazdır"
+                              >
+                                🧾 Fatura
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => setHistExpandedId(isExpanded ? null : r.id)}
                                 className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-[11px] text-emerald-200 font-bold"
                               >
