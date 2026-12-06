@@ -2710,15 +2710,32 @@ export default function YonetimApp() {
       </div>
     );
   };
+  const getUnpaidExtraTry = (r) => {
+    const tot = Number(r.guest_paid_total || 0);
+    const paid = Number(r.paid_amount || 0);
+    const ext = Number(r.folio_extras_total || 0) + Number(r.late_checkout_fee || 0);
+    if (ext <= 0) return 0;
+    if (r.currency === 'EUR' || r.currency === 'USD') {
+      // Yabancı dövizli odalarda konaklama sonrası TL ekstra ödendiyse paid > tot ise düş
+      return Math.max(0, ext - Math.max(0, paid - tot));
+    }
+    return Number(r.remaining_balance || 0) > 0 ? Math.min(ext, Number(r.remaining_balance || 0)) : 0;
+  };
   const remainingRows = reservations
-    .filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && ((isHotelCollectedChannel(r.channel) && Number(r.remaining_balance || 0) > 0) || Number(r.folio_extras_total || 0) > 0))
+    .filter((r) => {
+      if (r.status === 'cancelled' || r.status === 'blocked') return false;
+      if (isHotelCollectedChannel(r.channel)) {
+        return Number(r.remaining_balance || 0) > 0 || getUnpaidExtraTry(r) > 0;
+      }
+      return getUnpaidExtraTry(r) > 0;
+    })
     .sort((a, b) => {
       const aDueNow = a.check_in <= todayStr ? 0 : 1;
       const bDueNow = b.check_in <= todayStr ? 0 : 1;
       if (aDueNow !== bDueNow) return aDueNow - bDueNow;
       const dateCmp = String(a.check_in || '').localeCompare(String(b.check_in || ''));
       if (dateCmp !== 0) return dateCmp;
-      return Number(b.remaining_balance || b.folio_extras_total || 0) - Number(a.remaining_balance || a.folio_extras_total || 0);
+      return Number(b.remaining_balance || getUnpaidExtraTry(b) || 0) - Number(a.remaining_balance || getUnpaidExtraTry(a) || 0);
     });
   const totalRevenue = reservations.reduce((s, r) => s + Number(r.guest_paid_total || 0), 0);
   const totalRemaining =
@@ -2727,7 +2744,7 @@ export default function YonetimApp() {
       .reduce((s, r) => s + Number(r.remaining_balance || 0), 0)
     + remainingRows
       .filter((r) => !isHotelCollectedChannel(r.channel) || r.currency === 'EUR' || r.currency === 'USD')
-      .reduce((s, r) => s + Number(r.folio_extras_total || 0), 0);
+      .reduce((s, r) => s + getUnpaidExtraTry(r), 0);
   const totalRemainingEur = remainingRows.filter((r) => isHotelCollectedChannel(r.channel) && r.currency === 'EUR').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
   const totalRemainingUsd = remainingRows.filter((r) => isHotelCollectedChannel(r.channel) && r.currency === 'USD').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
   // A4: Gerçek müşteri doluluğu blokajlı odaları hariç tutar
@@ -12089,7 +12106,7 @@ export default function YonetimApp() {
                           <div className="text-white font-semibold">{gFull}</div>
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-white/10">
                             <span>
-                              Toplam: <strong>{currencySymbol(r.currency)}{r.guest_paid_total}</strong> • Kalan:{' '}
+                              Toplam: <strong>{currencySymbol(r.currency)}{r.guest_paid_total}</strong> • Ödenen: <strong className="text-emerald-300">{currencySymbol(r.currency)}{Number(r.paid_amount || 0)}</strong> • Kalan:{' '}
                               <strong className={isAbnb ? 'text-amber-300' : 'text-rose-300'}>
                                 {isAbnb ? `${currencySymbol(r.currency)}${r.guest_paid_total} (Check-in)` : `${currencySymbol(r.currency)}${r.remaining_balance}`}
                               </strong>
