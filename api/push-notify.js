@@ -1,6 +1,3 @@
-import { createRequire } from 'module';
-
-const require = createRequire(import.meta.url);
 const VAPID_PUBLIC = process.env.VITE_VAPID_PUBLIC_KEY || 'BCvvdcplMA3UFfZqV9NyQ0w5ow5R_mYkSzjJlhvoQuOF6h8vqxJkDdnE3HusZT4i2ha19FzncQWx4NrwweEhjVM';
 const VAPID_PRIVATE = process.env.VAPID_PRIVATE_KEY || '';
 
@@ -47,7 +44,8 @@ export default async function handler(req, res) {
 
   // 2. Yönetici & Yazılımcı cihazlarına arka plan Web Push gönder
   if (!VAPID_PRIVATE) return res.status(200).json({ ok: false, reason: 'VAPID_PRIVATE_KEY missing' });
-  const webpush = require('web-push');
+  const wpMod = await import('web-push');
+  const webpush = wpMod.default || wpMod;
   webpush.setVapidDetails('mailto:rezervasyon@modasuitehotel.com', VAPID_PUBLIC, VAPID_PRIVATE);
 
   const allowedRoles = Array.isArray(targetRoles) && targetRoles.length > 0 ? targetRoles : ['patron', 'developer'];
