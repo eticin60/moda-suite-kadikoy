@@ -211,7 +211,7 @@ export function buildArrivalDayPrepMessage({ guestName = '', lang = 'tr' } = {})
       `✨ *We’re Getting Your Suite Ready for Today!*`,
       `${cleanName ? `Dear ${cleanName},` : 'Dear Guest,'}`,
       `Your suite at *Kadıköy Moda Suit Hotel* is being prepared for your arrival — we’ve set the room temperature for your comfort. 🌿`,
-      `Whenever you arrive, a complimentary coffee or tea will be waiting for you in our *Arka Bahçe* garden! ☕`,
+      `If you arrive early or wish to unwind, our peaceful *Arka Bahçe* garden lounge and 24/7 reception are always ready to welcome you.`,
       `📍 *Directions:* ${mapUrl}`,
       `Feel free to share your estimated arrival time whenever convenient — have a pleasant journey! 💛`,
     ].join('\n');
@@ -220,7 +220,7 @@ export function buildArrivalDayPrepMessage({ guestName = '', lang = 'tr' } = {})
     `✨ *Bugün Sizi Ağırlamak İçin Sabırsızlanıyoruz!*`,
     `${cleanName ? `Merhaba ${cleanName},` : 'Merhaba Değerli Misafirimiz,'}`,
     `*Kadıköy Moda Suit Hotel*’deki süitinizi sizin için özenle hazırlıyoruz — oda sıcaklığınızı konforunuz için ayarladık. 🌿`,
-    `Geldiğinizde dilediğiniz zaman *Arka Bahçe*’mizde kahveniz ve çayınız hazır olacak! ☕`,
+    `Erken varırsanız veya dinlenmek isterseniz huzurlu *Arka Bahçe*’miz ve 7/24 açık resepsiyonumuz sizi karşılamak için hazır.`,
     `📍 *Konum / Yol Tarifi:* ${mapUrl}`,
     `Tahmini varış saatinizi dilediğiniz zaman paylaşabilirsiniz — keyifli yolculuklar dileriz! 💛`,
   ].join('\n');
