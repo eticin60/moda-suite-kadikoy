@@ -3517,10 +3517,10 @@ export default function YonetimApp() {
                   const maleCnt = resGuests.filter((g) => g.gender === 'erkek').length;
                   const femaleCnt = resGuests.filter((g) => g.gender === 'kadin').length;
                   const statusBadge = !activeRes
-                    ? todayIncoming
+                    ? rm.housekeeping_status === 'dirty'
+                      ? (todayIncoming ? `🧹 Temizlikte (${todayIncoming.check_in_time || '13:00'} Giriş!)` : '🧹 Temizlik Bekliyor')
+                      : todayIncoming
                       ? `🛎️ Giriş Bekliyor (${todayIncoming.check_in_time || '13:00'})`
-                      : rm.housekeeping_status === 'dirty'
-                      ? '🧹 Temizlik Bekliyor'
                       : '🟢 Müsait'
                     : activeRes.status === 'blocked'
                     ? '🔒 Satışa Kapalı'
@@ -3558,14 +3558,14 @@ export default function YonetimApp() {
                       className={`rounded-3xl overflow-hidden p-5 text-left border shadow-xl shadow-black/35 transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between min-h-[255px] relative ${
                         activeRes
                           ? 'bg-gradient-to-br from-rose-600/25 via-[#2a1525]/95 to-[#1f1224]/95 border-rose-400/70 hover:border-rose-300'
-                          : todayIncoming
-                          ? 'bg-gradient-to-br from-sky-500/30 via-blue-600/22 to-indigo-800/40 border-sky-300/80 hover:border-sky-200'
                           : rm.housekeeping_status === 'dirty'
                           ? 'bg-gradient-to-br from-fuchsia-500/30 via-purple-600/25 to-violet-900/45 border-fuchsia-300/80 hover:border-fuchsia-200'
+                          : todayIncoming
+                          ? 'bg-gradient-to-br from-sky-500/30 via-blue-600/22 to-indigo-800/40 border-sky-300/80 hover:border-sky-200'
                           : 'bg-gradient-to-br from-emerald-500/22 via-teal-600/18 to-[#132a47]/95 border-emerald-400/65 hover:border-emerald-300'
                       }`}
                     >
-                      <div className={`absolute top-0 left-0 right-0 h-1.5 ${activeRes ? 'bg-gradient-to-r from-rose-400 to-red-500' : todayIncoming ? 'bg-gradient-to-r from-sky-300 via-cyan-300 to-blue-400' : rm.housekeeping_status === 'dirty' ? 'bg-gradient-to-r from-fuchsia-400 via-purple-300 to-pink-400' : 'bg-gradient-to-r from-emerald-400 to-teal-400'}`} />
+                      <div className={`absolute top-0 left-0 right-0 h-1.5 ${activeRes ? 'bg-gradient-to-r from-rose-400 to-red-500' : rm.housekeeping_status === 'dirty' ? 'bg-gradient-to-r from-fuchsia-400 via-purple-300 to-pink-400' : todayIncoming ? 'bg-gradient-to-r from-sky-300 via-cyan-300 to-blue-400' : 'bg-gradient-to-r from-emerald-400 to-teal-400'}`} />
                       <div className="space-y-1.5">
                         <div className="flex justify-between items-start gap-2">
                           <div className="flex items-start gap-2.5 min-w-0">
@@ -3575,7 +3575,7 @@ export default function YonetimApp() {
                               <div className="text-[11px] text-gray-200">Kapasite: {rm.capacity} Kişi • <strong className="text-amber-300">₺{getNightlyPriceForDate(rm, todayStr).toLocaleString('tr-TR')}/gece</strong></div>
                             </div>
                           </div>
-                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold whitespace-nowrap shadow-sm ${activeRes ? 'bg-rose-500 text-white' : todayIncoming ? 'bg-sky-400 text-slate-950' : rm.housekeeping_status === 'dirty' ? 'bg-fuchsia-400 text-slate-950' : 'bg-emerald-400 text-slate-950'}`}>
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold whitespace-nowrap shadow-sm ${activeRes ? 'bg-rose-500 text-white' : rm.housekeeping_status === 'dirty' ? 'bg-fuchsia-400 text-slate-950' : todayIncoming ? 'bg-sky-400 text-slate-950' : 'bg-emerald-400 text-slate-950'}`}>
                             {statusBadge}
                           </span>
                         </div>
