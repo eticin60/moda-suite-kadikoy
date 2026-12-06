@@ -62,6 +62,35 @@ function buildQrSvgMarkup(seed) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 134 134" width="134" height="134"><rect width="134" height="134" rx="12" fill="#ffffff"/>${rects.join('')}</svg>`;
 }
 
+const IBAN_ACCOUNTS = [
+  {
+    key: 'gulex',
+    collector: 'hotel_iban_gulex',
+    ledgerLabel: 'IBAN (Gulex Şirket)',
+    shortLabel: '🏢 IBAN — Gulex Turizm (Şirket)',
+    title: 'Gulex Turizm Otelcilik Limited Şirketi',
+    iban: 'TR74 0001 5001 5800 7334 9651 74',
+  },
+  {
+    key: 'nurcan',
+    collector: 'hotel_iban_nurcan',
+    ledgerLabel: 'IBAN (Nurcan)',
+    shortLabel: '👤 IBAN — Nurcan Fırıldak Çağlayan',
+    title: 'Nurcan Fırıldak Çağlayan',
+    iban: 'TR32 0001 0023 5492 5031 7650 01',
+  },
+];
+
+const collectorToLedgerMethod = (collector) => {
+  if (collector === 'hotel_pos') return 'POS';
+  if (collector === 'hotel_iban_gulex') return 'IBAN (Gulex Şirket)';
+  if (collector === 'hotel_iban_nurcan') return 'IBAN (Nurcan)';
+  if (collector === 'hotel_iban') return 'Havale/IBAN';
+  if (collector === 'airbnb_payout') return 'Airbnb';
+  if (collector === 'expedia_payout') return 'Expedia';
+  return 'Nakit';
+};
+
 export default function YonetimApp() {
   const portalParam = new URLSearchParams(window.location.search).get('portal');
   const expectedStaffRole =
@@ -1224,7 +1253,7 @@ export default function YonetimApp() {
             })),
         ] : []);
 
-    const mBase = newRes.payment_collector === 'hotel_pos' ? 'POS' : newRes.payment_collector === 'hotel_iban' ? 'Havale/IBAN' : newRes.payment_collector === 'airbnb_payout' ? 'Airbnb' : newRes.payment_collector === 'expedia_payout' ? 'Expedia' : 'Nakit';
+    const mBase = collectorToLedgerMethod(newRes.payment_collector);
     const pRes = await portalExec('create_reservation', {
       reservation_code: code,
       room_id: targetRoomId,
@@ -1995,7 +2024,7 @@ export default function YonetimApp() {
     if (due <= 0) return;
     const cur = resRow.currency || 'TRY';
     const sym = currencySymbol(cur);
-    const methodBase = resRow.payment_collector === 'hotel_pos' ? 'POS' : resRow.payment_collector === 'hotel_iban' ? 'Havale/IBAN' : resRow.payment_collector === 'airbnb_payout' ? 'Airbnb' : resRow.payment_collector === 'expedia_payout' ? 'Expedia' : 'Nakit';
+    const methodBase = collectorToLedgerMethod(resRow.payment_collector);
     const newPaid = Number(resRow.paid_amount || 0) + due;
     const gNameForDesc = (resRow.reservation_guests?.length ? resRow.reservation_guests : guests.filter((g) => g.reservation_id === resRow.id)).map((g) => g.full_name).filter(Boolean).join(' & ') || resRow.raw_excel_text || '';
     // Anlık iyimser güncelleme: buton tıklandığı anda bakiye 0 ve paid güncellenir
@@ -2511,7 +2540,7 @@ export default function YonetimApp() {
     if (!['expedia', 'hotels_com'].includes(ch)) return false;
     const txt = `${r?.raw_excel_text || ''} ${r?.notes || ''}`;
     if (/hotel collect|otelde tahsil/i.test(txt)) return false;
-    if (['hotel_cash', 'hotel_pos', 'hotel_iban'].includes(r?.payment_collector)) return false;
+    if (['hotel_cash', 'hotel_pos', 'hotel_iban', 'hotel_iban_gulex', 'hotel_iban_nurcan'].includes(r?.payment_collector)) return false;
     return true;
   };
   const getExpediaPayoutDate = (r) => {
@@ -3811,7 +3840,7 @@ export default function YonetimApp() {
                             <div className="flex justify-between items-center text-gray-300 gap-1 flex-wrap">
                               <span className="px-2 py-0.5 rounded bg-white/10 text-amber-200 font-semibold">{channelLabel}</span>
                               <span className="px-1.5 py-0.5 rounded bg-white/5 text-sky-200 text-[10px]">
-                                {activeRes.payment_collector === 'hotel_pos' ? '💳 POS' : activeRes.payment_collector === 'hotel_iban' ? '🏦 IBAN' : activeRes.payment_collector === 'airbnb_payout' || activeRes.payment_collector === 'expedia_payout' || !isHotelCollectedChannel(activeRes.channel) ? '🌐 Platform' : '💵 Nakit'}
+                                {activeRes.payment_collector === 'hotel_pos' ? '💳 POS' : activeRes.payment_collector === 'hotel_iban_gulex' ? '🏢 Gulex IBAN' : activeRes.payment_collector === 'hotel_iban_nurcan' ? '👤 Nurcan IBAN' : activeRes.payment_collector === 'hotel_iban' ? '🏦 IBAN' : activeRes.payment_collector === 'airbnb_payout' || activeRes.payment_collector === 'expedia_payout' || !isHotelCollectedChannel(activeRes.channel) ? '🌐 Platform' : '💵 Nakit'}
                               </span>
                               <span className="text-emerald-300">
                                 Bahçe: ₺{Number(activeRes.folio_extras_total || 0).toLocaleString('tr-TR')}
@@ -6881,17 +6910,23 @@ export default function YonetimApp() {
                 const classifyMethod = (m) => {
                   const s = String(m || '').toLowerCase();
                   if (/pos|kart|kredi/.test(s)) return 'pos';
-                  if (/iban|havale|eft|banka/.test(s)) return 'iban';
-                  if (/airbnb|expedia|booking|ota|platform/.test(s)) return 'platform';
+                  if (/nurcan/.test(s)) return 'iban_nurcan';
+                  if (/gulex|şirket|sirket/.test(s)) return 'iban_gulex';
+                  if (/iban|havale|eft|banka/.test(s)) return 'iban_other';
+                  if (/airbnb/.test(s)) return 'airbnb';
+                  if (/expedia|hotels\.com/.test(s)) return 'expedia';
+                  if (/booking|ota|platform/.test(s)) return 'airbnb';
                   if (/nakit|cash/.test(s)) return 'nakit';
                   return 'diger';
                 };
                 const methodDefs = [
-                  { key: 'nakit', label: '💵 Nakit Kasa', accent: 'text-emerald-300', bar: 'bg-emerald-400' },
-                  { key: 'pos', label: '💳 POS / Kredi Kartı', accent: 'text-sky-300', bar: 'bg-sky-400' },
-                  { key: 'iban', label: '🏦 IBAN / Havale', accent: 'text-indigo-300', bar: 'bg-indigo-400' },
-                  { key: 'platform', label: '🌐 Platform / OTA', accent: 'text-amber-300', bar: 'bg-amber-400' },
-                  { key: 'diger', label: '🧾 Diğer Yöntem', accent: 'text-gray-300', bar: 'bg-gray-400' },
+                  { key: 'nakit', label: '💵 Gerçek Nakit', accent: 'text-emerald-300', bar: 'bg-emerald-400' },
+                  { key: 'pos', label: '💳 POS / Kart', accent: 'text-sky-300', bar: 'bg-sky-400' },
+                  { key: 'iban_gulex', label: '🏢 IBAN (Gulex Şirket)', accent: 'text-indigo-300', bar: 'bg-indigo-400' },
+                  { key: 'iban_nurcan', label: '👤 IBAN (Nurcan)', accent: 'text-purple-300', bar: 'bg-purple-400' },
+                  { key: 'iban_other', label: '🏦 Diğer IBAN', accent: 'text-blue-200', bar: 'bg-blue-400' },
+                  { key: 'airbnb', label: '🏠 Airbnb', accent: 'text-rose-300', bar: 'bg-rose-400' },
+                  { key: 'expedia', label: '✈️ Expedia', accent: 'text-amber-300', bar: 'bg-amber-400' },
                 ];
                 const methodStats = methodDefs.map((md) => {
                   const rows = repRows.filter((l) => classifyMethod(l.payment_method) === md.key);
@@ -7003,7 +7038,7 @@ export default function YonetimApp() {
                       </div>
                     </div>
 
-                    <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                    <div className="grid sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-2.5">
                       {methodStats.map((m) => {
                         const share = totalRepInc > 0 ? Math.min(100, Math.round((m.inc / totalRepInc) * 100)) : 0;
                         return (
@@ -7023,6 +7058,27 @@ export default function YonetimApp() {
                           </div>
                         );
                       })}
+                    </div>
+
+                    <div className="grid sm:grid-cols-2 gap-2.5">
+                      {IBAN_ACCOUNTS.map((acc) => (
+                        <div key={acc.key} className="rounded-2xl bg-indigo-950/35 border border-indigo-400/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="font-bold text-indigo-200">{acc.shortLabel}</div>
+                            <div className="text-[11px] font-mono text-white select-all truncate">{acc.iban}</div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(`${acc.title}\n${acc.iban}`);
+                              setStatusMsg(`📋 ${acc.title} IBAN kopyalandı!`);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-indigo-500/25 hover:bg-indigo-500/45 border border-indigo-400/40 text-indigo-100 font-bold text-[11px] shrink-0"
+                          >
+                            📋 Kopyala
+                          </button>
+                        </div>
+                      ))}
                     </div>
 
                     <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -7083,7 +7139,7 @@ export default function YonetimApp() {
                   if (amt <= 0) return;
                   const rmObj = rooms.find((x) => Number(x.id) === Number(quickRoomPay.room_id));
                   const rmNo = rmObj?.room_number || quickRoomPay.room_id;
-                  const mLabel = quickRoomPay.collector === 'hotel_pos' ? 'POS' : quickRoomPay.collector === 'hotel_iban' ? 'Havale/IBAN' : 'Nakit';
+                  const mLabel = collectorToLedgerMethod(quickRoomPay.collector);
                   const desc = `Oda ${rmNo} • ${quickRoomPay.type}${quickRoomPay.guest_note ? ` (${quickRoomPay.guest_note})` : ''}`;
                   const ledPayload = {
                     entry_date: todayStr,
@@ -7156,7 +7212,7 @@ export default function YonetimApp() {
                         <select value={quickRoomPay.collector} onChange={(e) => setQuickRoomPay({ ...quickRoomPay, collector: e.target.value })} className="w-full min-w-0 rounded-xl bg-[#0e1933] border border-white/15 px-2.5 py-1.5 text-white">
                           <option value="hotel_cash">Nakit</option>
                           <option value="hotel_pos">Kredi Kartı / POS</option>
-                          <option value="hotel_iban">Havale / IBAN</option>
+                          <option value="hotel_iban_gulex">🏢 IBAN — Gulex Şirket</option><option value="hotel_iban_nurcan">👤 IBAN — Nurcan Çağlayan</option>
                         </select>
                       </div>
                       <div className="min-w-0">
@@ -7374,7 +7430,7 @@ export default function YonetimApp() {
                 <select value={ledgerForm.payment_method} onChange={(e) => setLedgerForm({ ...ledgerForm, payment_method: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-2 text-white">
                   <option value="Nakit">Nakit</option>
                   <option value="POS">POS / Kart</option>
-                  <option value="Havale/IBAN">Havale / IBAN</option>
+                  <option value="IBAN (Gulex Şirket)">🏢 IBAN — Gulex Şirket</option><option value="IBAN (Nurcan)">👤 IBAN — Nurcan Çağlayan</option>
                   <option value="Airbnb">Airbnb</option>
                   <option value="Expedia">Expedia</option>
                 </select>
@@ -7863,7 +7919,7 @@ export default function YonetimApp() {
                               const delta = newAmt - Number(l.amount || 0);
                               const nextPaid = Math.max(0, Number(matchedRes.paid_amount || 0) + delta);
                               const nextTotal = Number(matchedRes.guest_paid_total || 0);
-                              const collectorMap = { Nakit: 'hotel_cash', POS: 'hotel_pos', 'Havale/IBAN': 'hotel_iban', Airbnb: 'airbnb_payout', Expedia: 'expedia_payout' };
+                              const collectorMap = { Nakit: 'hotel_cash', POS: 'hotel_pos', 'IBAN (Gulex Şirket)': 'hotel_iban_gulex', 'IBAN (Nurcan)': 'hotel_iban_nurcan', 'Havale/IBAN': 'hotel_iban', Airbnb: 'airbnb_payout', Expedia: 'expedia_payout' };
                               const nextCollector = collectorMap[editLedgerDraft.method] || matchedRes.payment_collector;
                               const rRes = await portalExec('update_res_details', {
                                 reservation_id: matchedRes.id,
@@ -7889,7 +7945,7 @@ export default function YonetimApp() {
                           <select value={editLedgerDraft.method} onChange={(e) => setEditLedgerDraft({ ...editLedgerDraft, method: e.target.value })} className="rounded-lg bg-[#101c36] border border-white/15 px-2 py-1.5 text-white">
                             <option value="Nakit">Nakit</option>
                             <option value="POS">POS / Kart</option>
-                            <option value="Havale/IBAN">Havale / IBAN</option>
+                            <option value="IBAN (Gulex Şirket)">🏢 IBAN — Gulex Şirket</option><option value="IBAN (Nurcan)">👤 IBAN — Nurcan Çağlayan</option>
                             <option value="Airbnb">Airbnb</option>
                             <option value="Expedia">Expedia</option>
                           </select>
@@ -9562,8 +9618,8 @@ export default function YonetimApp() {
                           }
                           const prevPaid = Number(activeRes.paid_amount || 0);
                           const deltaPaid = nextPaid - prevPaid;
-                          if (deltaPaid > 0 && ['hotel_cash', 'hotel_pos', 'hotel_iban'].includes(nextCollector)) {
-                            const mLabel = nextCollector === 'hotel_pos' ? 'POS' : nextCollector === 'hotel_iban' ? 'Havale/IBAN' : 'Nakit';
+                          if (deltaPaid > 0 && ['hotel_cash', 'hotel_pos', 'hotel_iban', 'hotel_iban_gulex', 'hotel_iban_nurcan'].includes(nextCollector)) {
+                            const mLabel = collectorToLedgerMethod(nextCollector);
                             const curCode = roomPriceEdit.currency || activeRes.currency || 'TRY';
                             const ledPayload = {
                               entry_date: roomPriceEdit.booking_date || todayStr,
@@ -9599,7 +9655,7 @@ export default function YonetimApp() {
                             <select value={roomPriceEdit.payment_collector || activeRes.payment_collector || 'hotel_cash'} onChange={(e) => setRoomPriceEdit({ ...roomPriceEdit, payment_collector: e.target.value })} className="w-full rounded-lg bg-[#101c36] border border-emerald-400/35 px-2 py-1.5 text-white font-semibold">
                               <option value="hotel_cash">Nakit</option>
                               <option value="hotel_pos">POS / Kart</option>
-                              <option value="hotel_iban">Havale / IBAN</option>
+                              <option value="hotel_iban_gulex">🏢 IBAN — Gulex Şirket</option><option value="hotel_iban_nurcan">👤 IBAN — Nurcan Çağlayan</option>
                               <option value="airbnb_payout">Airbnb</option>
                               <option value="expedia_payout">Expedia</option>
                               <option value="booking_payout">Booking</option>
@@ -9749,7 +9805,7 @@ export default function YonetimApp() {
                           if (error) { setStatusMsg(`Uzatma hatası: ${error.message}`); return; }
                         }
                         if (stayExtDraft.paidNow && addAmt > 0) {
-                          const mLabel = stayExtDraft.collector === 'hotel_pos' ? 'POS' : stayExtDraft.collector === 'hotel_iban' ? 'Havale/IBAN' : 'Nakit';
+                          const mLabel = collectorToLedgerMethod(stayExtDraft.collector);
                           const curCode = activeRes.currency || 'TRY';
                           const ledPayload = {
                             entry_date: todayStr,
@@ -9860,7 +9916,7 @@ export default function YonetimApp() {
                                   >
                                     <option value="hotel_cash">Nakit</option>
                                     <option value="hotel_pos">POS / Kart</option>
-                                    <option value="hotel_iban">Havale / IBAN</option>
+                                    <option value="hotel_iban_gulex">🏢 IBAN — Gulex Şirket</option><option value="hotel_iban_nurcan">👤 IBAN — Nurcan Çağlayan</option>
                                   </select>
                                 )}
                                 <button
@@ -10323,7 +10379,7 @@ export default function YonetimApp() {
                           <option value="TRY">₺ TRY</option><option value="EUR">€ EUR</option><option value="USD">$ USD</option>
                         </select>
                         <select value={roomPayForm.method} onChange={(e) => setRoomPayForm({ ...roomPayForm, method: e.target.value })} className="w-full min-w-0 rounded-lg bg-[#101c36] border border-white/15 px-2 py-1.5 text-white">
-                          <option value="Nakit">Nakit</option><option value="POS">POS / Kart</option><option value="Havale/IBAN">Havale / IBAN</option><option value="Airbnb">Airbnb</option><option value="Expedia">Expedia</option>
+                          <option value="Nakit">Nakit</option><option value="POS">POS / Kart</option><option value="IBAN (Gulex Şirket)">🏢 IBAN — Gulex Şirket</option><option value="IBAN (Nurcan)">👤 IBAN — Nurcan Çağlayan</option><option value="Airbnb">Airbnb</option><option value="Expedia">Expedia</option>
                         </select>
                       </div>
                       <div className="flex flex-col sm:flex-row gap-1.5 min-w-0">
@@ -11133,7 +11189,7 @@ export default function YonetimApp() {
                       <label className="space-y-1">
                         <span className="text-gray-400">💳 Ödeme Biçimi</span>
                         <select value={newRes.payment_collector} onChange={(e) => setNewRes({ ...newRes, payment_collector: e.target.value })} className="w-full rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-white">
-                          <option value="hotel_cash">Nakit</option><option value="hotel_pos">POS / Kart</option><option value="hotel_iban">Havale / IBAN</option>
+                          <option value="hotel_cash">Nakit</option><option value="hotel_pos">POS / Kart</option><option value="hotel_iban_gulex">🏢 IBAN — Gulex Şirket</option><option value="hotel_iban_nurcan">👤 IBAN — Nurcan Çağlayan</option>
                         </select>
                       </label>
                       <label className="space-y-1">
@@ -11768,7 +11824,7 @@ export default function YonetimApp() {
                           if (monthlyChannelFilter === 'expedia' && ch !== 'expedia' && ch !== 'hotels_com') return false;
                           if (monthlyChannelFilter === 'whatsapp' && ch !== 'whatsapp') return false;
                           if (monthlyChannelFilter === 'pos' && pc !== 'hotel_pos') return false;
-                          if (monthlyChannelFilter === 'iban' && pc !== 'hotel_iban') return false;
+                          if (monthlyChannelFilter === 'iban' && !String(pc || '').startsWith('hotel_iban')) return false;
                           if (monthlyChannelFilter === 'cash' && !(['direct', 'walk_in', 'phone'].includes(ch) && pc === 'hotel_cash')) return false;
                           if (monthlySearch.trim()) {
                             const q = monthlySearch.toLowerCase();
@@ -12309,7 +12365,7 @@ export default function YonetimApp() {
               <label className="space-y-0.5">
                 <span className="text-gray-400">Tahsilat Yöntemi</span>
                 <select value={newRes.payment_collector} onChange={(e) => setNewRes({ ...newRes, payment_collector: e.target.value })} className="w-full rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
-                  <option value="hotel_cash">Nakit</option><option value="hotel_pos">POS / Kart</option><option value="hotel_iban">Havale/IBAN</option><option value="airbnb_payout">Airbnb</option><option value="expedia_payout">Expedia</option>
+                  <option value="hotel_cash">Nakit</option><option value="hotel_pos">POS / Kart</option><option value="hotel_iban_gulex">🏢 IBAN — Gulex Şirket</option><option value="hotel_iban_nurcan">👤 IBAN — Nurcan Çağlayan</option><option value="airbnb_payout">Airbnb</option><option value="expedia_payout">Expedia</option>
                 </select>
               </label>
             </div>
