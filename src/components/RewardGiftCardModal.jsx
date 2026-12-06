@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Star, Gift, CheckCircle2, Sparkles, ExternalLink, Copy } from 'lucide-react';
 
-const COUPON_API = 'https://moda-suite-kadikoy.vercel.app/api/coupon';
+const COUPON_API = '/api/coupon';
 const GOOGLE_REVIEW_URL = 'https://search.google.com/local/writereview?placeid=ChIJF86CM164yhQRgbvcN5BD8tY';
 const INSTAGRAM_URL = 'https://www.instagram.com/moda.suit34/';
 const TIKTOK_URL = 'https://www.tiktok.com/@moda.suite';
@@ -29,6 +29,28 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
   const [error, setError] = useState('');
   const [coupon, setCoupon] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [recognizedGuest, setRecognizedGuest] = useState(null);
+  const [idNumber, setIdNumber] = useState('');
+
+  useEffect(() => {
+    const code = String(initialCode || '').trim();
+    if (!code || code.toLowerCase() === 'yeni') return;
+    fetch(`${COUPON_API}?code=${encodeURIComponent(code)}&lookupGuest=1`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.ok && d.coupon) {
+          setCoupon(d.coupon);
+        } else if (d?.ok && d.status === 'guest_found' && d.guest) {
+          setRecognizedGuest(d.guest);
+          if (d.guest.fullName) setGuestName(d.guest.fullName);
+          if (d.guest.phone) setPhone(d.guest.phone);
+          if (d.guest.email) setEmail(d.guest.email);
+          if (d.guest.idNumber) setIdNumber(d.guest.idNumber);
+          if (d.guest.partySize) setPartySize(d.guest.partySize >= 2 ? 2 : 1);
+        }
+      })
+      .catch(() => {});
+  }, [initialCode]);
 
   const isCouple = Number(partySize || 1) >= 2;
   const drinkTxt = isCouple ? 'Çift Kişilik Çay / Kahve İkramı' : 'Tek Kişilik Çay / Kahve İkramı';
@@ -64,6 +86,7 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
           guestName,
           email,
           phone,
+          idNumber,
           partySize,
           didGoogleReview,
           googleReviewerName,
@@ -108,6 +131,17 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
 
         {!coupon ? (
           <form onSubmit={handleClaim} className="space-y-4">
+            {recognizedGuest && (
+              <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/45 p-3 flex items-center justify-between gap-2 text-[11px]">
+                <div>
+                  <div className="font-extrabold text-emerald-300">👋 Hoş Geldiniz, {recognizedGuest.fullName}</div>
+                  <div className="text-gray-200">
+                    {recognizedGuest.roomName || (recognizedGuest.roomNumber ? `Oda ${recognizedGuest.roomNumber}` : '')} • Bilgileriniz otomatik tanındı ✓
+                  </div>
+                </div>
+                <span className="font-mono text-[10px] px-2 py-1 rounded-lg bg-black/40 text-amber-300">{recognizedGuest.reservationCode}</span>
+              </div>
+            )}
             <div className="rounded-2xl bg-amber-400/10 border border-amber-400/30 p-3 space-y-1 text-[11px] text-amber-100">
               <div className="font-bold text-amber-300 flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> Anında İkram &amp; VIP Ödül Tablosu (7 Gün Geçerli)</div>
               <div>• ⭐ <strong>Google 5 Yıldız Yorum:</strong> <strong>Anında</strong> Türk Kahvesi / Çay İkramı + <strong>Sonraki Direkt Konaklamada</strong> %5 İndirim</div>

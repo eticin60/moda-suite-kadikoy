@@ -10,7 +10,7 @@ export default async function handler(req, res) {
   if (!baseUrl || !secret) return res.status(500).json({ error: 'Missing Supabase env' });
   const headers = { apikey: secret, Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' };
 
-  // GET ?code=... -> Kupon doğrula
+  // GET ?code=... -> Kupon doğrula veya rezervasyon kodundan misafiri tanı
   if (req.method === 'GET') {
     const code = String(req.query?.code || '').trim().toUpperCase();
     if (!code) return res.status(400).json({ ok: false, error: 'code required' });
@@ -19,14 +19,41 @@ export default async function handler(req, res) {
       { headers }
     ).then((r) => r.json()).catch(() => []);
     const row = Array.isArray(rows) ? rows[0] : null;
-    if (!row) return res.status(404).json({ ok: false, error: 'Kupon bulunamadı' });
-    const expired = row.details?.expires_at && new Date(row.details.expires_at).getTime() < Date.now();
-    return res.status(200).json({
-      ok: true,
-      id: row.id,
-      status: expired && row.status === 'active' ? 'expired' : row.status,
-      coupon: row.details,
-    });
+    if (row) {
+      const expired = row.details?.expires_at && new Date(row.details.expires_at).getTime() < Date.now();
+      return res.status(200).json({
+        ok: true,
+        id: row.id,
+        status: expired && row.status === 'active' ? 'expired' : row.status,
+        coupon: row.details,
+      });
+    }
+    if (req.query?.lookupGuest === '1' && code !== 'YENI') {
+      const resRows = await fetch(
+        `${baseUrl}/rest/v1/reservations?reservation_code=eq.${encodeURIComponent(code)}&limit=1&select=id,reservation_code,room_id,check_in,check_out,rooms(room_number,name),reservation_guests(full_name,phone,email,id_number,is_primary_guest)`,
+        { headers }
+      ).then((r) => r.json()).catch(() => []);
+      const resRow = Array.isArray(resRows) ? resRows[0] : null;
+      if (resRow) {
+        const gList = Array.isArray(resRow.reservation_guests) ? resRow.reservation_guests : [];
+        const primary = gList.find((g) => g.is_primary_guest) || gList[0] || {};
+        return res.status(200).json({
+          ok: true,
+          status: 'guest_found',
+          guest: {
+            fullName: primary.full_name || '',
+            phone: primary.phone || '',
+            email: primary.email || '',
+            idNumber: primary.id_number || '',
+            roomNumber: resRow.rooms?.room_number || resRow.room_id || '',
+            roomName: resRow.rooms?.name || '',
+            partySize: Math.max(1, gList.length || 2),
+            reservationCode: resRow.reservation_code,
+          },
+        });
+      }
+    }
+    return res.status(404).json({ ok: false, error: 'Kupon bulunamadı' });
   }
 
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -47,15 +74,26 @@ export default async function handler(req, res) {
     if (row.details?.expires_at && new Date(row.details.expires_at).getTime() < Date.now()) {
       return res.status(400).json({ ok: false, error: 'Kuponun 7 günlük geçerlilik süresi dolmuş!' });
     }
+    const redeemedAtIso = new Date().toISOString();
     await fetch(`${baseUrl}/rest/v1/automation_logs?id=eq.${row.id}`, {
       method: 'PATCH',
       headers,
       body: JSON.stringify({
         status: 'redeemed',
-        details: { ...row.details, redeemed_at: new Date().toISOString(), redeemed_by: staffName },
+        details: { ...row.details, redeemed_at: redeemedAtIso, redeemed_by: staffName },
       }),
     });
-    return res.status(200).json({ ok: true, status: 'redeemed' });
+    await fetch(`${baseUrl}/rest/v1/staff_action_logs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        staff_name: staffName,
+        action_type: 'KUPON_KULLANILDI',
+        target_ref: code,
+        details: `${row.details?.guest_name || 'Misafir'} — ${row.details?.reward_title || ''}`,
+      }),
+    }).catch(() => {});
+    return res.status(200).json({ ok: true, status: 'redeemed', redeemed_at: redeemedAtIso, redeemed_by: staffName });
   }
 
   // Yeni Hediye Kartı / Kupon Oluştur

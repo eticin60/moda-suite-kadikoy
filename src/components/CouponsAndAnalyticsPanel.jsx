@@ -681,6 +681,11 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
                       🏨 Konaklama: {e.lastStay} {e.lastResCode ? `• ${e.lastResCode}` : ''} {e.nationality ? `• ${e.nationality}` : ''}
                     </div>
                   )}
+                  {item.computedStatus === 'redeemed' && (
+                    <div className="rounded-lg bg-sky-500/15 border border-sky-400/35 px-2.5 py-1 text-[10px] text-sky-200 font-semibold">
+                      🎟️ Kullanıldı: {e.redeemed_at ? new Date(e.redeemed_at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : '—'} • İşleyen: {e.redeemed_by || 'Personel'}
+                    </div>
+                  )}
                 </div>
 
                 {/* Actions */}
