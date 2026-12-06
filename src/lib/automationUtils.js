@@ -26,8 +26,8 @@ export function buildWelcomeUpsellMessage({ guestName = '', lang = 'tr' } = {}) 
       ``,
       `📲 *Follow & Explore Us:*`,
       `🌐 Web: https://www.modasuitehotel.com`,
-      `📸 Instagram: @modasuitehotel`,
-      `🎵 TikTok: @modasuitehotel`,
+      `📸 Instagram (@moda.suit34): https://www.instagram.com/moda.suit34/`,
+      `🎵 TikTok (@moda.suite): https://www.tiktok.com/@moda.suite`,
       ``,
       `Simply reply here anytime — we wish you a wonderful stay! 💛`,
     ].join('\n');
@@ -50,8 +50,8 @@ export function buildWelcomeUpsellMessage({ guestName = '', lang = 'tr' } = {}) 
     ``,
     `📲 *Bizi Takip Edin & Keşfedin:*`,
     `🌐 Web: https://www.modasuitehotel.com`,
-    `📸 Instagram: @modasuitehotel`,
-    `🎵 TikTok: @modasuitehotel`,
+    `📸 Instagram (@moda.suit34): https://www.instagram.com/moda.suit34/`,
+    `🎵 TikTok (@moda.suite): https://www.tiktok.com/@moda.suite`,
     ``,
     `Her türlü talebiniz için bu sohbetten 7/24 yazmanız yeterli — keyifli konaklamalar dileriz! 💛`,
   ].join('\n');

@@ -204,9 +204,21 @@ async function processNightlyZReport(client, force = false) {
   }
 }
 
+const chromeCandidates = [
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+];
+const detectedChrome = chromeCandidates.find((p) => fs.existsSync(p));
+
 const client = new Client({
   authStrategy: new LocalAuth({ dataPath: path.join(ROOT, '.wwebjs_auth') }),
-  puppeteer: { headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] },
+  puppeteer: {
+    headless: true,
+    ...(detectedChrome ? { executablePath: detectedChrome } : {}),
+    args: ['--no-sandbox', '--disable-setuid-sandbox'],
+  },
 });
 
 client.on('qr', (qr) => {
