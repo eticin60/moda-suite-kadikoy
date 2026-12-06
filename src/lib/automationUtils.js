@@ -444,13 +444,13 @@ export function buildZReportData({
   const cleanRooms = rooms.filter((r) => r.housekeeping_status === 'clean').length;
   const dirtyRooms = rooms.filter((r) => r.housekeeping_status === 'dirty').length;
 
-  // Platform (Airbnb & Expedia) Hakedişleri — Otel Nakit/POS/IBAN kasasına KESİNLİKLE karışmaz
+  // Platform (Airbnb & Expedia) Günlük Hakedişleri — Yalnızca O Günün (targetDate) Gecelik Payı & Kasaya Karışmaz
   const otaToday = reservations.filter(
     (r) =>
       r.status !== 'cancelled' &&
       r.status !== 'blocked' &&
       r.check_in <= targetDate &&
-      r.check_out >= targetDate &&
+      r.check_out > targetDate &&
       (['airbnb', 'expedia', 'hotels'].some((k) => String(r.channel || '').toLowerCase().includes(k)) ||
         ['airbnb_payout', 'expedia_payout'].includes(r.payment_collector))
   );
@@ -458,7 +458,8 @@ export function buildZReportData({
     const byCur = { TRY: 0, EUR: 0, USD: 0 };
     list.forEach((r) => {
       const c = String(r.currency || 'TRY').toUpperCase();
-      const val = Number(r.net_payout_to_hotel || r.guest_paid_total || 0);
+      const nights = Math.max(1, Number(r.nights || 0) || Math.round((new Date(`${r.check_out}T12:00:00`) - new Date(`${r.check_in}T12:00:00`)) / 86400000) || 1);
+      const val = Number(r.net_payout_to_hotel || r.guest_paid_total || 0) / nights;
       byCur[c] = (byCur[c] || 0) + val;
     });
     const parts = [];
