@@ -386,7 +386,11 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
     const redeemed = enrichedCoupons.filter((c) => c.computedStatus === 'redeemed').length;
     const invited = enrichedInvites.length;
     const socialCount = enrichedCoupons.filter((c) => c.enriched.did_google_review || c.enriched.did_instagram || c.enriched.did_insta_story || c.enriched.did_tiktok).length;
-    return { active, redeemed, invited, socialCount };
+    const googleCount = enrichedCoupons.filter((c) => c.enriched.did_google_review).length;
+    const instaCount = enrichedCoupons.filter((c) => c.enriched.did_instagram).length;
+    const storyCount = enrichedCoupons.filter((c) => c.enriched.did_insta_story).length;
+    const tiktokCount = enrichedCoupons.filter((c) => c.enriched.did_tiktok).length;
+    return { active, redeemed, invited, socialCount, googleCount, instaCount, storyCount, tiktokCount };
   }, [enrichedCoupons, enrichedInvites]);
 
   const visibleList = useMemo(() => {
@@ -395,6 +399,10 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
     else if (subFilter === 'active') pool = enrichedCoupons.filter((c) => c.computedStatus === 'active');
     else if (subFilter === 'redeemed') pool = enrichedCoupons.filter((c) => c.computedStatus === 'redeemed');
     else if (subFilter === 'invited') pool = enrichedInvites;
+    else if (subFilter === 'google') pool = enrichedCoupons.filter((c) => c.enriched.did_google_review);
+    else if (subFilter === 'instagram') pool = enrichedCoupons.filter((c) => c.enriched.did_instagram);
+    else if (subFilter === 'story') pool = enrichedCoupons.filter((c) => c.enriched.did_insta_story);
+    else if (subFilter === 'tiktok') pool = enrichedCoupons.filter((c) => c.enriched.did_tiktok);
 
     const q = searchCode.trim().toLowerCase();
     if (!q) return pool;
@@ -576,8 +584,12 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
             {[
               { id: 'all', label: `Tümü (${enrichedCoupons.length + enrichedInvites.length})` },
               { id: 'active', label: `🎁 Aktif Kuponlar (${stats.active})` },
-              { id: 'invited', label: `📨 WA Ödül Daveti Gidenler (${stats.invited})` },
-              { id: 'redeemed', label: `🎟️ Kullanılanlar (${stats.redeemed})` },
+              { id: 'google', label: `⭐ Google Yorum (${stats.googleCount})` },
+              { id: 'instagram', label: `📸 Instagram (${stats.instaCount})` },
+              { id: 'story', label: `📲 Story (${stats.storyCount})` },
+              { id: 'tiktok', label: `🎵 TikTok (${stats.tiktokCount})` },
+              { id: 'invited', label: `📨 WA Davet (${stats.invited})` },
+              { id: 'redeemed', label: `🎟️ Kullanılan (${stats.redeemed})` },
             ].map((f) => (
               <button
                 key={f.id}
@@ -662,10 +674,22 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
                   {/* Social Badges */}
                   {!isInvite && (
                     <div className="flex flex-wrap gap-1.5 text-[10px]">
-                      {e.did_google_review && <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-200">⭐ Google 5 Yıldız {e.google_reviewer_name ? `(${e.google_reviewer_name})` : ''}</span>}
-                      {e.did_instagram && <span className="px-2 py-0.5 rounded bg-pink-500/20 text-pink-200">📸 Instagram {e.instagram_handle || ''}</span>}
+                      {e.did_google_review && (
+                        <a href="https://www.google.com/maps/place//data=!4m2!3m1!19sChIJF86CM164yhQRgbvcN5BD8tY" target="_blank" rel="noopener noreferrer" className="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 font-semibold">
+                          ⭐ Google 5 Yıldız {e.google_reviewer_name ? `(${e.google_reviewer_name})` : ''} ↗ Teyit Et
+                        </a>
+                      )}
+                      {e.did_instagram && (
+                        <a href="https://www.instagram.com/moda.suit34/" target="_blank" rel="noopener noreferrer" className="px-2 py-0.5 rounded bg-pink-500/20 hover:bg-pink-500/35 text-pink-200 font-semibold">
+                          📸 Instagram {e.instagram_handle || ''} ↗
+                        </a>
+                      )}
                       {e.did_insta_story && <span className="px-2 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-200">📲 @moda.suit34 Story</span>}
-                      {e.did_tiktok && <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-200">🎵 TikTok {e.tiktok_handle || ''}</span>}
+                      {e.did_tiktok && (
+                        <a href="https://www.tiktok.com/@moda.suite" target="_blank" rel="noopener noreferrer" className="px-2 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-200 font-semibold">
+                          🎵 TikTok {e.tiktok_handle || ''} ↗
+                        </a>
+                      )}
                     </div>
                   )}
 
