@@ -911,7 +911,7 @@ export default function YonetimApp() {
     const [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15, r16] = await Promise.all([
       supabase.from('rooms').select('*').order('id'),
       resQuery,
-      supabase.from('reservation_guests').select('*, reservations(reservation_code, check_in, check_out, room_id, rooms(room_number))').order('created_at', { ascending: false }).limit(500),
+      supabase.from('reservation_guests').select('*, reservations(reservation_code, status, check_in, check_out, room_id, rooms(room_number))').order('created_at', { ascending: false }).limit(500),
       ordersQuery,
       supabase.from('cafe_inventory').select('*').order('name'),
       ledgerQuery,
@@ -5312,8 +5312,19 @@ export default function YonetimApp() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => exportKbsCsv(true)} className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs flex items-center gap-1.5 shadow"><Download className="w-4 h-4" /> Bugünün Girişleri KBS Excel</button>
-                <button type="button" onClick={() => exportKbsCsv(guests.filter((g) => g.reservations?.status === 'checked_in' && g.id_number), 'aktif-odalar')} className="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-black font-bold text-xs flex items-center gap-1.5 shadow"><Download className="w-4 h-4" /> Aktif Odalar Toplu KBS Excel</button>
-                <button type="button" onClick={() => exportKbsCsv(false)} className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-emerald-200 font-bold text-xs flex items-center gap-1.5"><Download className="w-4 h-4" /> Tüm Misafirler Excel</button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const activeRoomGuests = reservations
+                      .filter((r) => r.status === 'checked_in')
+                      .flatMap((r) => (r.reservation_guests || []).map((g) => ({ ...g, reservations: r })));
+                    exportKbsCsv(activeRoomGuests, 'aktif-odalar');
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-black font-bold text-xs flex items-center gap-1.5 shadow"
+                >
+                  <Download className="w-4 h-4" /> Aktif Odalar Toplu KBS Excel
+                </button>
+                <button type="button" onClick={() => exportKbsCsv(kbsFilteredGuests, 'ekrandaki-liste')} className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-emerald-200 font-bold text-xs flex items-center gap-1.5"><Download className="w-4 h-4" /> Ekrandaki Liste KBS Excel</button>
                 <button type="button" onClick={exportKbsXml} className="px-3.5 py-2 rounded-xl bg-amber-400 text-black font-bold text-xs flex items-center gap-1.5"><Download className="w-4 h-4" /> KBS XML</button>
                 <button
                   type="button"

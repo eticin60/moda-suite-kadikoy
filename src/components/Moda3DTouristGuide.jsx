@@ -1,11 +1,14 @@
-import React, { useRef, useState } from 'react';
-import { motion, useScroll, useTransform } from 'framer-motion';
+import React, { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { motion } from 'framer-motion';
 import { Compass, MapPin, Navigation, Footprints, Train, Ship, Coffee, Sparkles } from 'lucide-react';
 
 const STOPS = [
   {
     id: 'hotel',
     walkMin: 0,
+    pos: [0, 0, 0],
+    color: 0xfbbf24,
     badgeTr: 'Başlangıç Noktası',
     badgeEn: 'Starting Point',
     titleTr: 'Kadıköy Moda Suit Hotel & Arka Bahçe',
@@ -19,6 +22,8 @@ const STOPS = [
   {
     id: 'bahariye',
     walkMin: 3,
+    pos: [2.8, 0, -2.4],
+    color: 0xfb7185,
     badgeTr: '3 dk Yürüme',
     badgeEn: '3 min Walk',
     titleTr: 'Bahariye Caddesi & Nostaljik Tramvay',
@@ -32,6 +37,8 @@ const STOPS = [
   {
     id: 'moda-sahil',
     walkMin: 6,
+    pos: [-3.8, 0, 3.2],
+    color: 0x34d399,
     badgeTr: '6 dk Yürüme',
     badgeEn: '6 min Walk',
     titleTr: 'Moda Sahili & Tarihi Çay Bahçesi',
@@ -45,6 +52,8 @@ const STOPS = [
   {
     id: 'vapur',
     walkMin: 7,
+    pos: [-5.4, 0, -3.5],
+    color: 0x38bdf8,
     badgeTr: '7 dk Yürüme',
     badgeEn: '7 min Walk',
     titleTr: 'Kadıköy Vapur İskelesi (Karaköy / Beşiktaş / Eminönü)',
@@ -58,6 +67,8 @@ const STOPS = [
   {
     id: 'marmaray',
     walkMin: 8,
+    pos: [5.0, 0, -5.0],
+    color: 0x818cf8,
     badgeTr: '8 dk Yürüme',
     badgeEn: '8 min Walk',
     titleTr: 'Metro (M4) & Marmaray Ayrılık Çeşmesi',
@@ -70,94 +81,153 @@ const STOPS = [
   },
 ];
 
-function StopCard3D({ stop, index, lang }) {
-  const cardRef = useRef(null);
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
-  const { scrollYProgress } = useScroll({ target: cardRef, offset: ['start end', 'end start'] });
-  const zRotate = useTransform(scrollYProgress, [0, 0.5, 1], [index % 2 === 0 ? 7 : -7, 0, index % 2 === 0 ? -5 : 5]);
-  const scale = useTransform(scrollYProgress, [0, 0.5, 1], [0.92, 1.02, 0.94]);
-  const yShift = useTransform(scrollYProgress, [0, 0.5, 1], [28, 0, -18]);
-  const Icon = stop.icon;
+function ModaThreeCanvas({ activeIdx }) {
+  const mountRef = useRef(null);
+  const targetIdxRef = useRef(activeIdx);
+  targetIdxRef.current = activeIdx;
 
-  const handleMove = (e) => {
-    const rect = cardRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const x = (e.clientX - rect.left) / rect.width - 0.5;
-    const y = (e.clientY - rect.top) / rect.height - 0.5;
-    setTilt({ rx: -y * 10, ry: x * 12 });
-  };
+  useEffect(() => {
+    const el = mountRef.current;
+    if (!el) return undefined;
+    const width = el.clientWidth || 720;
+    const height = 340;
 
-  return (
-    <motion.div
-      ref={cardRef}
-      style={{ perspective: 1100, y: yShift, scale, rotateX: zRotate }}
-      onMouseMove={handleMove}
-      onMouseLeave={() => setTilt({ rx: 0, ry: 0 })}
-      className="relative"
-    >
-      <div
-        style={{
-          transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-          transformStyle: 'preserve-3d',
-          transition: 'transform 160ms ease-out',
-        }}
-        className={`rounded-3xl bg-gradient-to-br ${stop.accent} bg-[#0e192f]/90 border p-4 sm:p-5 shadow-2xl backdrop-blur-md`}
-      >
-        <div className="flex flex-wrap items-start justify-between gap-3" style={{ transform: 'translateZ(20px)' }}>
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-amber-300 shrink-0 shadow-lg">
-              <Icon className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 text-[10px] font-extrabold uppercase tracking-wider">
-                  {lang === 'en' ? stop.badgeEn : stop.badgeTr}
-                </span>
-                <span className="text-[10px] text-gray-400 font-mono">0{index + 1}</span>
-              </div>
-              <h3 className="font-serif text-base sm:text-lg font-bold text-white mt-1">
-                {lang === 'en' ? stop.titleEn : stop.titleTr}
-              </h3>
-              <p className="text-xs text-gray-300 mt-1 leading-relaxed">
-                {lang === 'en' ? stop.descEn : stop.descTr}
-              </p>
-            </div>
-          </div>
-          <a
-            href={stop.mapUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-3 py-2 rounded-xl bg-white/10 hover:bg-amber-400 hover:text-slate-950 border border-white/20 text-white text-[11px] font-bold flex items-center gap-1.5 transition-colors shrink-0"
-          >
-            <Navigation className="w-3.5 h-3.5" />
-            <span>{lang === 'en' ? 'Route' : 'Yol Tarifi'}</span>
-          </a>
-        </div>
-      </div>
-    </motion.div>
-  );
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x070d1a);
+    scene.fog = new THREE.FogExp2(0x070d1a, 0.042);
+
+    const camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 100);
+    camera.position.set(0, 6.5, 9.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(width, height);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    el.innerHTML = '';
+    el.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.7));
+    const dirLight = new THREE.DirectionalLight(0xfde68a, 1.4);
+    dirLight.position.set(8, 14, 6);
+    scene.add(dirLight);
+
+    // Grid / Kadikoy urban ground
+    const grid = new THREE.GridHelper(28, 28, 0x1e3a5f, 0x111c33);
+    scene.add(grid);
+
+    // Marmara Sea animated water strip on the left/front
+    const seaGeo = new THREE.PlaneGeometry(14, 28, 20, 20);
+    const seaMat = new THREE.MeshStandardMaterial({ color: 0x0c4a6e, roughness: 0.25, metalness: 0.6, transparent: true, opacity: 0.78 });
+    const sea = new THREE.Mesh(seaGeo, seaMat);
+    sea.rotation.x = -Math.PI / 2;
+    sea.position.set(-10.5, -0.05, 0);
+    scene.add(sea);
+
+    // Glowing walking route curves from hotel to each stop
+    const origin = new THREE.Vector3(0, 0.08, 0);
+    const beacons = [];
+    STOPS.forEach((st, idx) => {
+      const p = new THREE.Vector3(st.pos[0], 0, st.pos[2]);
+      const h = idx === 0 ? 1.8 : 1.05;
+      const bldg = new THREE.Mesh(
+        new THREE.BoxGeometry(idx === 0 ? 1.15 : 0.75, h, idx === 0 ? 1.15 : 0.75),
+        new THREE.MeshStandardMaterial({ color: st.color, emissive: st.color, emissiveIntensity: idx === 0 ? 0.45 : 0.22, roughness: 0.3, metalness: 0.5 })
+      );
+      bldg.position.set(p.x, h / 2, p.z);
+      scene.add(bldg);
+
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.65, 0.9, 32),
+        new THREE.MeshBasicMaterial({ color: st.color, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(p.x, 0.04, p.z);
+      scene.add(ring);
+      beacons.push({ bldg, ring, basePos: p });
+
+      if (idx > 0) {
+        const mid = origin.clone().lerp(p, 0.5);
+        mid.y = 0.35;
+        const curve = new THREE.QuadraticBezierCurve3(origin, mid, new THREE.Vector3(p.x, 0.08, p.z));
+        const tube = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 24, 0.05, 8, false),
+          new THREE.MeshBasicMaterial({ color: st.color, transparent: true, opacity: 0.7 })
+        );
+        scene.add(tube);
+      }
+    });
+
+    // Moving 3D ferry on Marmara Sea
+    const ferry = new THREE.Mesh(
+      new THREE.BoxGeometry(0.55, 0.35, 1.3),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x38bdf8, emissiveIntensity: 0.35 })
+    );
+    scene.add(ferry);
+
+    let rafId = 0;
+    const lookTarget = new THREE.Vector3(0, 0.6, 0);
+    const desiredCam = new THREE.Vector3(0, 5.2, 6.8);
+    const desiredLook = new THREE.Vector3(0, 0.6, 0);
+
+    const animate = (t) => {
+      rafId = requestAnimationFrame(animate);
+      const sec = t * 0.001;
+      const activeStop = STOPS[targetIdxRef.current] || STOPS[0];
+      desiredLook.set(activeStop.pos[0], 0.7, activeStop.pos[2]);
+      desiredCam.set(activeStop.pos[0] + Math.sin(sec * 0.35) * 1.4, 4.4, activeStop.pos[2] + 5.6);
+
+      camera.position.lerp(desiredCam, 0.055);
+      lookTarget.lerp(desiredLook, 0.07);
+      camera.lookAt(lookTarget);
+
+      beacons.forEach((b, i) => {
+        const isSel = i === targetIdxRef.current;
+        const pulse = 1 + Math.sin(sec * 3.2 + i) * (isSel ? 0.18 : 0.06);
+        b.ring.scale.set(pulse, pulse, 1);
+        b.bldg.material.emissiveIntensity = isSel ? 0.65 : 0.22;
+      });
+
+      ferry.position.set(-7.5 + Math.sin(sec * 0.4) * 0.4, 0.22, ((sec * 1.1) % 18) - 9);
+      renderer.render(scene, camera);
+    };
+    rafId = requestAnimationFrame(animate);
+
+    const onResize = () => {
+      if (!el) return;
+      const w = el.clientWidth || 720;
+      camera.aspect = w / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, height);
+    };
+    window.addEventListener('resize', onResize);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', onResize);
+      renderer.dispose();
+    };
+  }, []);
+
+  return <div ref={mountRef} className="w-full h-[340px] rounded-2xl overflow-hidden border border-amber-400/30 shadow-2xl" />;
 }
 
 export default function Moda3DTouristGuide() {
   const [lang, setLang] = useState('tr');
-  const containerRef = useRef(null);
-  const { scrollYProgress } = useScroll({ target: containerRef, offset: ['start end', 'end start'] });
-  const routeHeight = useTransform(scrollYProgress, [0.1, 0.9], ['0%', '100%']);
+  const [activeIdx, setActiveIdx] = useState(0);
 
   return (
-    <section ref={containerRef} className="rounded-3xl bg-gradient-to-b from-[#0f1b33]/95 via-[#0b1324]/95 to-[#090f1d]/95 border border-amber-400/30 p-5 sm:p-7 space-y-5 shadow-2xl overflow-hidden">
+    <section className="rounded-3xl bg-gradient-to-b from-[#0f1b33]/95 via-[#0b1324]/95 to-[#090f1d]/95 border border-amber-400/35 p-5 sm:p-7 space-y-5 shadow-2xl">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
         <div>
           <div className="text-[10px] uppercase tracking-widest text-amber-300 font-bold flex items-center gap-1.5">
-            <Compass className="w-3.5 h-3.5" /> {lang === 'en' ? '3D Interactive Walking Guide' : '3D İnteraktif Yürüyüş Rehberi'}
+            <Compass className="w-3.5 h-3.5" /> {lang === 'en' ? 'Interactive 3D WebGL Neighborhood Fly-Through' : 'Gerçek 3D WebGL Moda & Kadıköy Keşif Haritası'}
           </div>
           <h2 className="font-serif text-xl sm:text-2xl font-bold text-white mt-1">
-            {lang === 'en' ? 'Explore Kadıköy & Moda from Your Suite' : 'Moda & Kadıköy Mini Keşif Rotası'}
+            {lang === 'en' ? 'Explore Kadıköy & Moda in 3D' : 'Moda & Kadıköy 3 Boyutlu Keşif Rotası'}
           </h2>
           <p className="text-xs text-gray-300 mt-0.5">
             {lang === 'en'
-              ? 'Scroll down to travel along our real walking route — tap any stop for instant Google Maps directions.'
-              : 'Aşağı kaydırdıkça otelimizden başlayan gerçek yürüyüş rotasını 3 boyutlu deneyimleyin.'}
+              ? 'Select any landmark below to fly the 3D camera directly there and open walking directions.'
+              : 'Aşağıdaki duraklardan birine dokunun, 3 boyutlu kamera sizi doğrudan o noktaya uçursun.'}
           </p>
         </div>
         <div className="flex items-center gap-1 bg-black/40 p-1 rounded-xl border border-white/15 text-[11px] font-bold">
@@ -166,16 +236,50 @@ export default function Moda3DTouristGuide() {
         </div>
       </div>
 
-      <div className="relative pl-5 sm:pl-7 space-y-4">
-        <div className="absolute left-1.5 sm:left-2.5 top-2 bottom-2 w-1 rounded-full bg-white/10 overflow-hidden">
-          <motion.div style={{ height: routeHeight }} className="w-full bg-gradient-to-b from-amber-400 via-emerald-400 to-sky-400 rounded-full" />
-        </div>
-        {STOPS.map((stop, idx) => (
-          <div key={stop.id} className="relative">
-            <span className="absolute -left-[22px] sm:-left-[26px] top-6 w-3.5 h-3.5 rounded-full bg-amber-400 border-2 border-[#0b1324] shadow" />
-            <StopCard3D stop={stop} index={idx} lang={lang} />
-          </div>
-        ))}
+      <ModaThreeCanvas activeIdx={activeIdx} />
+
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {STOPS.map((stop, idx) => {
+          const Icon = stop.icon;
+          const isSel = idx === activeIdx;
+          return (
+            <motion.div
+              key={stop.id}
+              whileHover={{ scale: 1.02, y: -2 }}
+              onClick={() => setActiveIdx(idx)}
+              className={`cursor-pointer rounded-2xl bg-gradient-to-br ${stop.accent} border p-4 space-y-2 transition-all ${
+                isSel ? 'ring-2 ring-amber-400 shadow-lg shadow-amber-500/20' : 'opacity-85 hover:opacity-100'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 text-[10px] font-extrabold uppercase">
+                  {lang === 'en' ? stop.badgeEn : stop.badgeTr}
+                </span>
+                <Icon className="w-4 h-4 text-amber-300" />
+              </div>
+              <h3 className="font-serif text-sm font-bold text-white">
+                {lang === 'en' ? stop.titleEn : stop.titleTr}
+              </h3>
+              <p className="text-[11px] text-gray-300 leading-relaxed">
+                {lang === 'en' ? stop.descEn : stop.descTr}
+              </p>
+              <div className="pt-1 flex items-center justify-between">
+                <span className="text-[10px] text-amber-200 font-semibold">
+                  {isSel ? (lang === 'en' ? '● 3D Camera Focused' : '● 3D Kamera Odaklı') : (lang === 'en' ? 'Tap to Fly 3D' : '3D Odaklan')}
+                </span>
+                <a
+                  href={stop.mapUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-amber-400 hover:text-slate-950 text-white text-[10px] font-bold flex items-center gap-1"
+                >
+                  <Navigation className="w-3 h-3" /> {lang === 'en' ? 'Maps' : 'Yol Tarifi'}
+                </a>
+              </div>
+            </motion.div>
+          );
+        })}
       </div>
 
       <div className="flex items-center justify-between text-[11px] text-gray-400 pt-2 border-t border-white/10">

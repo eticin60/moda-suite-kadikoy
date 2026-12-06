@@ -13,6 +13,7 @@ import {
   Clock,
   Sparkles,
   Tv,
+  Compass,
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import RewardGiftCardModal from '../components/RewardGiftCardModal';
@@ -392,6 +393,7 @@ export default function MusteriApp() {
             { id: 'odeme', label: '3. QR Ödeme & Hesap', icon: CreditCard },
             { id: 'checkin', label: '4. Self Check-in & Oda Tableti', icon: ScanLine },
             { id: 'yorum', label: '5. Google Yorum & Ödül', icon: Star },
+            { id: 'rehber', label: '6. 3D Moda & Kadıköy Rehberi', icon: Compass },
           ].map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -996,7 +998,7 @@ export default function MusteriApp() {
             )}
           </section>
         )}
-        <Moda3DTouristGuide />
+        {activeTab === 'rehber' && <Moda3DTouristGuide />}
       </main>
 
       {/* OTEL & KAFE MÜŞTERİ GİRİŞ MODALI */}
