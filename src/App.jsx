@@ -1205,7 +1205,7 @@ const isWeekendNight = (dateStr, offsetDays = 0) => {
   const d = new Date(base);
   d.setDate(d.getDate() + offsetDays);
   const day = d.getDay();
-  return day === 5 || day === 6; // Cuma & Cumartesi geceleri hafta sonu
+  return day === 5 || day === 6 || day === 0; // Cuma, Cumartesi & Pazar hafta sonu (Pzt-Per hafta içi)
 };
 
 const isNewYearsEveNight = (dateStr, offsetDays = 0) => {

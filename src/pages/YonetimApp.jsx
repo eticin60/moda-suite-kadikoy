@@ -2415,7 +2415,7 @@ export default function YonetimApp() {
     let guard = 0;
     while (cur < end && guard < 120) {
       const dow = cur.getDay();
-      const baseNight = (dow === 5 || dow === 6) ? wkend : wkday;
+      const baseNight = (dow === 5 || dow === 6 || dow === 0) ? wkend : wkday;
       const isNye = cur.getMonth() === 11 && cur.getDate() === 31;
       total += isNye ? Math.round(baseNight * 1.2) : baseNight;
       cur.setDate(cur.getDate() + 1);
@@ -2431,7 +2431,7 @@ export default function YonetimApp() {
     const dow = d.getDay();
     const wkday = Number(rm.weekday_price || 0);
     const wkend = Number(rm.weekend_price || wkday);
-    const base = (dow === 5 || dow === 6) ? wkend : wkday;
+    const base = (dow === 5 || dow === 6 || dow === 0) ? wkend : wkday;
     return (d.getMonth() === 11 && d.getDate() === 31) ? Math.round(base * 1.2) : base;
   };
   const nowHHMM = `${String(nowObj.getHours()).padStart(2, '0')}:${String(nowObj.getMinutes()).padStart(2, '0')}`;
@@ -8171,6 +8171,38 @@ export default function YonetimApp() {
                     </div>
                   );
                 })}
+              </div>
+              <div className="rounded-2xl bg-black/40 border border-sky-400/30 p-3 space-y-2 text-[11px]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-sky-300">📧 Gmail Airbnb / Expedia Otomatik İsim &amp; Fiyat Aktarımı</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const gasCode = `function syncModaSuiteOtaEmails() {
+  const threads = GmailApp.search('is:unread (from:airbnb OR from:expedia OR from:hotels.com OR from:booking.com)');
+  threads.slice(0, 15).forEach(function(t) {
+    const msg = t.getMessages().pop();
+    if (!msg) return;
+    UrlFetchApp.fetch('https://moda-suite-kadikoy.vercel.app/api/gmail-import', {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({ subject: msg.getSubject(), body: msg.getPlainBody(), messageId: msg.getId() }),
+      muteHttpExceptions: true
+    });
+    msg.markRead();
+  });
+}`;
+                      navigator.clipboard?.writeText(gasCode);
+                      setStatusMsg('📋 Gmail Apps Script kopyalandı! script.google.com adresine yapıştırıp 5 dk tetikleyici ekleyin.');
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/35 text-sky-200 font-bold"
+                  >
+                    📋 Gmail Scripti Kopyala
+                  </button>
+                </div>
+                <p className="text-gray-300 leading-relaxed">
+                  Airbnb / Expedia onay e-postalarından misafir adı ve tutarın otomatik dolması için: <strong>script.google.com</strong> → Yeni Proje → Kopyaladığınız kodu yapıştırın → <em>Tetikleyiciler (5 dakikada bir)</em> ekleyin.
+                </p>
               </div>
 
               <div className="pt-3 border-t border-white/10 space-y-2">
