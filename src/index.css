@@ -111,7 +111,7 @@
     0 0 38px -6px rgba(186, 230, 253, 0.28);
 }
 
-/* Köşelerde Kristal Buz Çatlakları & Kırağı Dokusu */
+/* Köşelerde İnce Buz Kristali & Kırağı Dokusu */
 .liquid-glass-card::before,
 .winter-frost-corners {
   content: '';
@@ -121,43 +121,11 @@
   pointer-events: none;
   z-index: 22;
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg stroke='%23e0f2fe' stroke-opacity='0.58' stroke-width='1' fill='none'%3E%3Cpath d='M0 232 L46 190 M10 240 L68 206 M0 202 L34 176 M20 222 L54 174 M240 232 L194 190 M230 240 L172 206 M240 202 L206 176 M220 222 L186 174 M0 16 L36 38 M14 0 L48 22 M240 16 L204 38 M226 0 L192 22'/%3E%3C/g%3E%3Cg fill='%23ffffff' fill-opacity='0.65'%3E%3Ccircle cx='14' cy='224' r='1.2'/%3E%3Ccircle cx='30' cy='212' r='1'/%3E%3Ccircle cx='46' cy='228' r='1'/%3E%3Ccircle cx='226' cy='224' r='1.2'/%3E%3Ccircle cx='210' cy='212' r='1'/%3E%3Ccircle cx='194' cy='228' r='1'/%3E%3C/g%3E%3C/svg%3E"),
-    radial-gradient(170px 110px at 0% 100%, rgba(224, 242, 254, 0.34) 0%, rgba(186, 230, 253, 0.12) 45%, transparent 74%),
-    radial-gradient(170px 110px at 100% 100%, rgba(224, 242, 254, 0.34) 0%, rgba(186, 230, 253, 0.12) 45%, transparent 74%),
-    radial-gradient(130px 70px at 0% 0%, rgba(224, 242, 254, 0.18) 0%, transparent 70%),
-    radial-gradient(130px 70px at 100% 0%, rgba(224, 242, 254, 0.18) 0%, transparent 70%);
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg stroke='%23e0f2fe' stroke-opacity='0.42' stroke-width='0.85' fill='none'%3E%3Cpath d='M0 232 L40 194 M10 240 L58 210 M0 205 L28 182 M240 232 L200 194 M230 240 L182 210 M240 205 L212 182 M0 16 L30 34 M240 16 L210 34'/%3E%3C/g%3E%3Cg fill='%23ffffff' fill-opacity='0.5'%3E%3Ccircle cx='14' cy='224' r='1'/%3E%3Ccircle cx='28' cy='212' r='0.9'/%3E%3Ccircle cx='226' cy='224' r='1'/%3E%3Ccircle cx='212' cy='212' r='0.9'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(145px 90px at 0% 100%, rgba(224, 242, 254, 0.22) 0%, rgba(186, 230, 253, 0.06) 45%, transparent 72%),
+    radial-gradient(145px 90px at 100% 100%, rgba(224, 242, 254, 0.22) 0%, rgba(186, 230, 253, 0.06) 45%, transparent 72%);
   background-repeat: no-repeat;
   background-size: 100% 100%;
-}
-
-@keyframes snowAccumulate {
-  0% {
-    transform: scaleY(0.25);
-    opacity: 0.4;
-  }
-  100% {
-    transform: scaleY(1);
-    opacity: 1;
-  }
-}
-
-/* Kartın Üst Kenarında Büyüyen Kar Birikintisi (Snow Cap + Buz Sarkıtı) */
-.liquid-glass-card::after,
-.winter-snow-cap {
-  content: '';
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  top: -8px;
-  height: 15px;
-  pointer-events: none;
-  z-index: 25;
-  transform-origin: bottom center;
-  animation: snowAccumulate 4.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 18' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='sg' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff' stop-opacity='0.96'/%3E%3Cstop offset='75%25' stop-color='%23e0f2fe' stop-opacity='0.9'/%3E%3Cstop offset='100%25' stop-color='%23bae6fd' stop-opacity='0.45'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0,14 Q14,3 32,10 T74,6 T116,9 T160,4 T206,10 T250,5 T294,9 T338,4 T378,10 Q391,7 400,14 L400,16 L385,18 L372,15 L320,17 L260,15 L205,18 L145,15 L88,18 L34,15 L0,16 Z' fill='url(%23sg)'/%3E%3C/svg%3E");
-  background-size: 280px 100%;
-  background-repeat: repeat-x;
-  filter: drop-shadow(0 3px 6px rgba(186, 230, 253, 0.6));
 }
 
 .liquid-glass-pill {

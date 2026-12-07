@@ -662,7 +662,6 @@ const SpatialGlassCard = ({ children, className = '', accent = 'rgba(251,191,36,
         style={{ rotateX, rotateY, transformStyle: 'preserve-3d' }}
         className={`relative liquid-glass-card transition-shadow duration-300 ${className}`}
       >
-        <div className="winter-snow-cap" style={{ transform: 'translateZ(20px)' }} aria-hidden="true" />
         <div className="winter-frost-corners" aria-hidden="true" />
         <motion.div
           className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 hover:opacity-100 transition-opacity duration-300 z-20"
@@ -699,30 +698,82 @@ const WinterSnowCanvas = () => {
     };
     window.addEventListener('resize', onResize);
 
-    const count = Math.min(165, Math.max(95, Math.floor((w * h) / 11000)));
+    let boxTargets = [];
+    const refreshBoxes = () => {
+      const els = document.querySelectorAll('.liquid-glass-card');
+      const next = [];
+      els.forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 40 && rect.bottom > 0 && rect.top < h) {
+          next.push({ el, left: rect.left, right: rect.right, top: rect.top });
+        }
+      });
+      boxTargets = next;
+    };
+    refreshBoxes();
+    window.addEventListener('scroll', refreshBoxes, { passive: true });
+
+    const count = Math.min(180, Math.max(100, Math.floor((w * h) / 9800)));
     const flakes = Array.from({ length: count }, (_, idx) => {
-      const layer = idx % 3; // 0: uzak ince, 1: orta, 2: yakın iri
+      const layer = idx % 3;
       return {
         x: Math.random() * w,
         y: Math.random() * h,
-        r: layer === 2 ? 2.4 + Math.random() * 2.2 : layer === 1 ? 1.4 + Math.random() * 1.4 : 0.8 + Math.random() * 0.9,
-        vy: layer === 2 ? 1.15 + Math.random() * 1.0 : layer === 1 ? 0.65 + Math.random() * 0.65 : 0.35 + Math.random() * 0.4,
+        r: layer === 2 ? 2.3 + Math.random() * 2.0 : layer === 1 ? 1.4 + Math.random() * 1.3 : 0.8 + Math.random() * 0.9,
+        vy: layer === 2 ? 1.35 + Math.random() * 1.0 : layer === 1 ? 0.75 + Math.random() * 0.65 : 0.4 + Math.random() * 0.4,
         vx: (Math.random() - 0.5) * 0.45,
         phase: Math.random() * Math.PI * 2,
         amp: layer === 2 ? 0.85 : 0.45,
-        alpha: layer === 2 ? 0.78 + Math.random() * 0.2 : layer === 1 ? 0.52 + Math.random() * 0.25 : 0.32 + Math.random() * 0.25,
+        alpha: layer === 2 ? 0.82 + Math.random() * 0.18 : layer === 1 ? 0.55 + Math.random() * 0.25 : 0.35 + Math.random() * 0.25,
       };
     });
 
+    const settled = [];
+    const sparks = [];
+    let frame = 0;
     let t = 0;
     const tick = () => {
       t += 0.016;
+      frame += 1;
+      if (frame % 25 === 0) refreshBoxes();
+
       ctx.clearRect(0, 0, w, h);
+
       for (let i = 0; i < flakes.length; i++) {
         const f = flakes[i];
+        const prevY = f.y;
         f.y += f.vy;
         f.x += f.vx + Math.sin(t + f.phase) * f.amp;
-        if (f.y > h + 8) {
+
+        // Kutu üst kenarıyla gerçek çarpışma kontrolü
+        let hit = false;
+        for (let b = 0; b < boxTargets.length; b++) {
+          const box = boxTargets[b];
+          if (f.x >= box.left + 8 && f.x <= box.right - 8 && prevY <= box.top && f.y >= box.top) {
+            hit = true;
+            if (settled.length < 240) {
+              settled.push({
+                el: box.el,
+                offsetX: f.x - box.left,
+                r: Math.min(2.6, f.r + 0.3),
+                life: 1.0,
+              });
+            }
+            for (let s = 0; s < 2; s++) {
+              sparks.push({
+                x: f.x,
+                y: box.top - 1,
+                vx: (Math.random() - 0.5) * 1.8,
+                vy: -(0.6 + Math.random() * 1.3),
+                r: 0.9 + Math.random() * 0.8,
+                life: 1.0,
+              });
+            }
+            break;
+          }
+        }
+
+        if (hit || f.y > h + 8) {
           f.y = -8;
           f.x = Math.random() * w;
         }
@@ -732,11 +783,42 @@ const WinterSnowCanvas = () => {
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
         ctx.fillStyle = `rgba(232, 246, 255, ${f.alpha})`;
-        ctx.shadowColor = 'rgba(186, 230, 253, 0.75)';
-        ctx.shadowBlur = f.r > 2.4 ? 6 : 2;
         ctx.fill();
       }
-      ctx.shadowBlur = 0;
+
+      // Kutuların üstüne konan gerçek kar taneleri (scroll ile kutuya yapışık kalır, yavaşça erir)
+      for (let i = settled.length - 1; i >= 0; i--) {
+        const st = settled[i];
+        st.life -= 0.0022;
+        if (st.life <= 0) {
+          settled.splice(i, 1);
+          continue;
+        }
+        const rect = st.el.getBoundingClientRect();
+        if (rect.bottom < 0 || rect.top > h) continue;
+        ctx.beginPath();
+        ctx.arc(rect.left + st.offsetX, rect.top + 0.5, st.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(240, 249, 255, ${Math.min(0.92, st.life * 0.95)})`;
+        ctx.fill();
+      }
+
+      // Çarpışma anında sıçrayan mikro kar kıvılcımları
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i];
+        sp.x += sp.vx;
+        sp.y += sp.vy;
+        sp.vy += 0.08;
+        sp.life -= 0.045;
+        if (sp.life <= 0) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(224, 242, 254, ${sp.life * 0.8})`;
+        ctx.fill();
+      }
+
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
@@ -744,6 +826,7 @@ const WinterSnowCanvas = () => {
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', refreshBoxes);
     };
   }, []);
 
