@@ -2432,7 +2432,21 @@ export default function App() {
   const [cookieConsent, setCookieConsentState] = useState(() => getCookieConsent());
 
   useEffect(() => {
-    trackSiteEvent('page_view', { path: window.location.pathname }, lang);
+    trackSiteEvent('page_view', { path: window.location.pathname, title: document.title.slice(0, 60) }, lang);
+    const firedDepths = new Set();
+    const onScrollDepth = () => {
+      const docH = document.documentElement.scrollHeight - window.innerHeight;
+      if (docH <= 200) return;
+      const pct = Math.round((window.scrollY / docH) * 100);
+      for (const mark of [50, 85]) {
+        if (pct >= mark && !firedDepths.has(mark)) {
+          firedDepths.add(mark);
+          trackSiteEvent('scroll_depth', { depth: mark, path: window.location.pathname }, lang);
+        }
+      }
+    };
+    window.addEventListener('scroll', onScrollDepth, { passive: true });
+    return () => window.removeEventListener('scroll', onScrollDepth);
   }, []);
 
   useEffect(() => {

@@ -10,7 +10,27 @@ export default async function handler(req, res) {
   const secret = process.env.SUPABASE_SECRET_KEY;
   if (!baseUrl || !secret) return res.status(200).json({ ok: false });
 
-  const { event = 'page_view', meta = {}, lang = 'tr', device = 'unknown', referrer = '' } = req.body || {};
+  const {
+    event = 'page_view',
+    meta = {},
+    lang = 'tr',
+    device = 'unknown',
+    os = '',
+    browser = '',
+    screen = '',
+    tz = '',
+    source = 'Direkt',
+    referrer = '',
+    utm = {},
+    visitor_id = '',
+    session_id = '',
+    is_returning = false,
+    consent = 'pending',
+  } = req.body || {};
+
+  const country = req.headers['x-vercel-ip-country'] || '';
+  const city = decodeURIComponent(String(req.headers['x-vercel-ip-city'] || '')).replace(/\+/g, ' ');
+
   try {
     await fetch(`${baseUrl}/rest/v1/automation_logs`, {
       method: 'POST',
@@ -25,8 +45,20 @@ export default async function handler(req, res) {
         details: {
           event: String(event).slice(0, 60),
           lang,
+          consent,
+          visitor_id: String(visitor_id || '').slice(0, 48),
+          session_id: String(session_id || '').slice(0, 48),
+          is_returning: Boolean(is_returning),
           device,
+          os: String(os || '').slice(0, 24),
+          browser: String(browser || '').slice(0, 32),
+          screen: String(screen || '').slice(0, 24),
+          tz: String(tz || '').slice(0, 48),
+          source: String(source || 'Direkt').slice(0, 48),
+          city: String(city || '').slice(0, 48),
+          country: String(country || '').slice(0, 12),
           referrer: String(referrer || '').slice(0, 180),
+          utm: utm && typeof utm === 'object' ? utm : {},
           meta,
           at: new Date().toISOString(),
         },

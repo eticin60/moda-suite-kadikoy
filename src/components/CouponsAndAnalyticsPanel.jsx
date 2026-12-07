@@ -779,6 +779,8 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
 
 export function SiteAnalyticsPanel({ rooms = [] }) {
   const [events, setEvents] = useState([]);
+  const [period, setPeriod] = useState('30d'); // 'today' | '7d' | '30d' | 'all'
+  const [feedFilter, setFeedFilter] = useState('all'); // 'all' | 'page_view' | 'booking' | 'click'
 
   const loadAnalytics = async () => {
     const { data } = await supabase
@@ -786,7 +788,7 @@ export function SiteAnalyticsPanel({ rooms = [] }) {
       .select('id,status,details,created_at')
       .eq('job_name', 'site_analytics')
       .order('created_at', { ascending: false })
-      .limit(300);
+      .limit(1500);
     if (Array.isArray(data)) setEvents(data);
   };
 
@@ -799,16 +801,52 @@ export function SiteAnalyticsPanel({ rooms = [] }) {
     return rm ? `Oda ${rm.room_number} — ${rm.name}` : suiteId || 'Genel Vitrin';
   };
 
-  const totalViews = events.filter((e) => e.status === 'page_view').length;
-  const mobileViews = events.filter((e) => e.status === 'page_view' && e.details?.device === 'mobile').length;
+  const nowMs = Date.now();
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const isToday = (ev) => String(ev.created_at || '').slice(0, 10) === todayStr;
+  const withinDays = (ev, days) => {
+    const t = new Date(ev.created_at).getTime();
+    return Number.isFinite(t) && nowMs - t <= days * 86400000;
+  };
+
+  const filteredEvents = events.filter((ev) => {
+    if (period === 'today') return isToday(ev);
+    if (period === '7d') return withinDays(ev, 7);
+    if (period === '30d') return withinDays(ev, 30);
+    return true;
+  });
+
+  const countUniqueVisitors = (list) => {
+    const set = new Set();
+    list.forEach((e) => {
+      if (e.details?.visitor_id) set.add(e.details.visitor_id);
+      else if (e.details?.session_id) set.add(e.details.session_id);
+      else set.add(e.id);
+    });
+    return set.size;
+  };
+
+  const todayAll = events.filter(isToday);
+  const d7All = events.filter((e) => withinDays(e, 7));
+  const d30All = events.filter((e) => withinDays(e, 30));
+
+  const viewEvents = filteredEvents.filter((e) => e.status === 'page_view');
+  const totalViews = viewEvents.length;
+  const uniqueVisitors = countUniqueVisitors(filteredEvents);
+  const returningCount = countUniqueVisitors(filteredEvents.filter((e) => e.details?.is_returning));
+  const mobileViews = viewEvents.filter((e) => e.details?.device === 'mobile').length;
   const desktopViews = Math.max(0, totalViews - mobileViews);
   const mobilePct = totalViews > 0 ? Math.round((mobileViews / totalViews) * 100) : 0;
 
-  const modalOpens = events.filter((e) => e.status === 'booking_modal_open');
-  const submits = events.filter((e) => e.status === 'booking_submit').length;
+  const modalOpens = filteredEvents.filter((e) => e.status === 'booking_modal_open');
+  const submits = filteredEvents.filter((e) => e.status === 'booking_submit').length;
   const abandoned = Math.max(0, modalOpens.length - submits);
   const interestPct = totalViews > 0 ? Math.round((modalOpens.length / totalViews) * 100) : 0;
   const completionPct = modalOpens.length > 0 ? Math.round((submits / modalOpens.length) * 100) : 0;
+
+  const clickEvents = filteredEvents.filter((e) => e.status === 'site_click');
+  const waClicks = clickEvents.filter((e) => e.details?.meta?.type === 'whatsapp').length;
+  const telClicks = clickEvents.filter((e) => e.details?.meta?.type === 'phone').length;
 
   const suiteCounts = {};
   const suiteCovers = {};
@@ -825,25 +863,118 @@ export function SiteAnalyticsPanel({ rooms = [] }) {
   const topDates = Object.entries(dateCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
   const maxDate = Math.max(1, ...topDates.map((x) => x[1]));
 
-  const recentEvents = events.slice(0, 12);
+  // En çok bakılan / tıklanan aksiyonlar
+  const actionCounts = {};
+  filteredEvents.forEach((e) => {
+    if (e.status === 'site_click') {
+      const t = e.details?.meta?.type || 'button';
+      const lbl = e.details?.meta?.label || t;
+      const key =
+        t === 'whatsapp' ? '💬 WhatsApp Butonu' :
+        t === 'phone' ? '📞 Telefonla Ara' :
+        t === 'arka_bahce' ? '🌿 Arka Bahçe / Menü' :
+        t === 'otel_giris' ? '🛎️ Otel Misafir Portalı' :
+        t === 'external' ? `🌐 Dış Link (${lbl})` :
+        `🖱️ ${lbl}`;
+      actionCounts[key] = (actionCounts[key] || 0) + 1;
+    } else if (e.status === 'booking_modal_open') {
+      actionCounts['🛏️ Rezervasyon Formu Açma'] = (actionCounts['🛏️ Rezervasyon Formu Açma'] || 0) + 1;
+    } else if (e.status === 'scroll_depth') {
+      const d = e.details?.meta?.depth || 50;
+      actionCounts[`📜 Sayfa %${d} İnceleme`] = (actionCounts[`📜 Sayfa %${d} İnceleme`] || 0) + 1;
+    } else if (e.status === 'cookie_accept_all') {
+      actionCounts['🍪 Çerez Tam Onay'] = (actionCounts['🍪 Çerez Tam Onay'] || 0) + 1;
+    }
+  });
+  const topActions = Object.entries(actionCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const maxAction = Math.max(1, ...topActions.map((x) => x[1]));
+
+  // Kaynak, Şehir & OS Dağılımı
+  const sourceCounts = {};
+  const cityCounts = {};
+  const osCounts = {};
+  filteredEvents.forEach((e) => {
+    if (e.status !== 'page_view' && e.status !== 'site_click' && e.status !== 'booking_modal_open') return;
+    const src = e.details?.source || (e.details?.referrer && e.details.referrer !== 'direct' ? e.details.referrer : 'Direkt');
+    sourceCounts[src] = (sourceCounts[src] || 0) + 1;
+    if (e.details?.city || e.details?.country) {
+      const cLabel = [e.details.city, e.details.country].filter(Boolean).join(', ');
+      if (cLabel) cityCounts[cLabel] = (cityCounts[cLabel] || 0) + 1;
+    }
+    if (e.details?.os) osCounts[e.details.os] = (osCounts[e.details.os] || 0) + 1;
+  });
+  const topSources = Object.entries(sourceCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const topCities = Object.entries(cityCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const topOs = Object.entries(osCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+  const feedEvents = filteredEvents
+    .filter((ev) => {
+      if (feedFilter === 'page_view') return ev.status === 'page_view';
+      if (feedFilter === 'booking') return ev.status === 'booking_modal_open' || ev.status === 'booking_submit' || ev.status === 'booking_error';
+      if (feedFilter === 'click') return ev.status === 'site_click';
+      return true;
+    })
+    .slice(0, 35);
+
+  const topInterestSummary = topSuites[0]
+    ? `${topSuites[0][0]} (${topSuites[0][1]}x)`
+    : topActions[0]
+    ? `${topActions[0][0]} (${topActions[0][1]}x)`
+    : 'Veri toplanıyor';
 
   return (
     <div className="rounded-3xl bg-gradient-to-br from-[#0e1b38] via-[#102042] to-[#0a1326] border border-sky-400/35 p-5 sm:p-6 space-y-5 text-xs shadow-2xl">
       <div className="border-b border-white/10 pb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-serif text-lg sm:text-xl font-bold text-sky-300 flex items-center gap-2">
-            <BarChart3 className="w-5 h-5" /> Ana Site Çerez &amp; Müşteri Davranış Analizi
+            <BarChart3 className="w-5 h-5" /> Ana Site Çerez &amp; Akıllı Ziyaretçi Analizi
           </h2>
-          <p className="text-gray-300 text-[11px]">Ziyaretçi cihaz dağılımı, süit ilgi hunisi, en çok aranan tarihler ve canlı aktivite akışı.</p>
+          <p className="text-gray-300 text-[11px]">Günlük / 7 Gün / 30 Gün / Toplam sayaçlar, kaynak-şehir analizi, en çok bakılan süitler ve canlı akış.</p>
         </div>
-        <button type="button" onClick={loadAnalytics} className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold">🔄 Yenile</button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            ['today', 'Bugün'],
+            ['7d', '7 Gün'],
+            ['30d', '30 Gün'],
+            ['all', 'Toplam'],
+          ].map(([k, lbl]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setPeriod(k)}
+              className={`px-2.5 py-1.5 rounded-xl font-bold transition ${
+                period === k ? 'bg-sky-400 text-slate-950' : 'bg-white/10 text-gray-200 hover:bg-white/20'
+              }`}
+            >
+              {lbl}
+            </button>
+          ))}
+          <button type="button" onClick={loadAnalytics} className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold">🔄</button>
+        </div>
       </div>
 
-      {/* KPI CARDS */}
+      {/* DÖNEM SAYAÇ ŞERİDİ (GÜNLÜK / 7 GÜN / 30 GÜN / TOPLAM) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        {[
+          { lbl: 'Bugün Hareket', val: todayAll.length, sub: `${todayAll.filter((e) => e.status === 'page_view').length} ziyaret • ${countUniqueVisitors(todayAll)} kişi`, cls: 'border-emerald-400/30 text-emerald-300' },
+          { lbl: 'Son 7 Gün', val: d7All.length, sub: `${d7All.filter((e) => e.status === 'page_view').length} ziyaret • ${countUniqueVisitors(d7All)} kişi`, cls: 'border-sky-400/30 text-sky-300' },
+          { lbl: 'Son 30 Gün', val: d30All.length, sub: `${d30All.filter((e) => e.status === 'page_view').length} ziyaret • ${countUniqueVisitors(d30All)} kişi`, cls: 'border-amber-400/30 text-amber-300' },
+          { lbl: 'Toplam Kayıt', val: events.length, sub: `${events.filter((e) => e.status === 'page_view').length} ziyaret • ${countUniqueVisitors(events)} kişi`, cls: 'border-purple-400/30 text-purple-300' },
+        ].map((c) => (
+          <div key={c.lbl} className={`rounded-2xl bg-black/45 p-3 border ${c.cls}`}>
+            <div className="text-[10px] font-bold uppercase opacity-85">{c.lbl}</div>
+            <div className="text-xl font-extrabold text-white mt-0.5">{c.val}</div>
+            <div className="text-[10px] text-gray-400 mt-0.5">{c.sub}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* KPI CARDS (SEÇİLİ DÖNEM) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="rounded-2xl bg-black/40 p-3.5 border border-white/10">
-          <div className="text-gray-400 text-[10px] font-bold uppercase">Sayfa Ziyareti</div>
-          <div className="text-2xl font-extrabold text-white mt-1">{totalViews}</div>
+          <div className="text-gray-400 text-[10px] font-bold uppercase">Sayfa Ziyareti / Tekil</div>
+          <div className="text-2xl font-extrabold text-white mt-1">{totalViews} <span className="text-xs font-normal text-sky-300">/ {uniqueVisitors} kişi</span></div>
+          <div className="text-[10px] text-gray-400">{returningCount} tekrar gelen misafir</div>
         </div>
         <div className="rounded-2xl bg-black/40 p-3.5 border border-sky-400/25">
           <div className="text-sky-300 text-[10px] font-bold uppercase">Mobil vs Masaüstü</div>
@@ -851,12 +982,14 @@ export function SiteAnalyticsPanel({ rooms = [] }) {
           <div className="text-[10px] text-gray-400">{mobileViews} Mobil • {desktopViews} Masaüstü</div>
         </div>
         <div className="rounded-2xl bg-black/40 p-3.5 border border-amber-400/25">
-          <div className="text-amber-300 text-[10px] font-bold uppercase">Rezervasyon İlgisi</div>
+          <div className="text-amber-300 text-[10px] font-bold uppercase">Rezervasyon &amp; WhatsApp</div>
           <div className="text-2xl font-extrabold text-amber-300 mt-1">{modalOpens.length} <span className="text-xs font-normal text-gray-400">(%{interestPct})</span></div>
+          <div className="text-[10px] text-emerald-300">💬 {waClicks} WhatsApp • 📞 {telClicks} Arama</div>
         </div>
         <div className="rounded-2xl bg-black/40 p-3.5 border border-rose-400/25">
           <div className="text-rose-300 text-[10px] font-bold uppercase">Terk Edilen / Tamamlanan</div>
           <div className="text-2xl font-extrabold text-rose-300 mt-1">{abandoned} <span className="text-xs font-normal text-emerald-300">/ {submits} Tamam</span></div>
+          <div className="text-[10px] text-gray-400">Dönüşüm: %{completionPct}</div>
         </div>
       </div>
 
@@ -882,7 +1015,7 @@ export function SiteAnalyticsPanel({ rooms = [] }) {
         </div>
       </div>
 
-      {/* SUITE INTEREST & DATES BAR CHARTS */}
+      {/* SUITE INTEREST & TOP CLICKED ACTIONS */}
       <div className="grid sm:grid-cols-2 gap-3">
         <div className="rounded-2xl bg-black/30 p-4 border border-white/10 space-y-2.5">
           <div className="font-bold text-amber-300">🏨 En Çok İncelenen Süitler</div>
@@ -897,6 +1030,19 @@ export function SiteAnalyticsPanel({ rooms = [] }) {
           ))}
         </div>
         <div className="rounded-2xl bg-black/30 p-4 border border-white/10 space-y-2.5">
+          <div className="font-bold text-sky-300">🔥 En Çok Şunlara Bakıldı / Tıklandı</div>
+          {topActions.length === 0 ? <div className="text-gray-400">Veri toplanıyor...</div> : topActions.map(([k, v]) => (
+            <div key={k} className="space-y-1">
+              <div className="flex justify-between text-[11px]"><span className="text-white font-medium truncate pr-2">{k}</span><strong className="text-sky-300 shrink-0">{v} kez</strong></div>
+              <div className="h-2 rounded-full bg-white/10 overflow-hidden"><div style={{ width: `${Math.round((v / maxAction) * 100)}%` }} className="h-full bg-gradient-to-r from-sky-400 to-indigo-400 rounded-full" /></div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* DATES + SOURCES / CITIES / OS */}
+      <div className="grid sm:grid-cols-2 gap-3">
+        <div className="rounded-2xl bg-black/30 p-4 border border-white/10 space-y-2.5">
           <div className="font-bold text-emerald-300">📅 En Çok Aranan Giriş Tarihleri</div>
           {topDates.length === 0 ? <div className="text-gray-400">Veri toplanıyor...</div> : topDates.map(([k, v]) => (
             <div key={k} className="space-y-1">
@@ -905,17 +1051,70 @@ export function SiteAnalyticsPanel({ rooms = [] }) {
             </div>
           ))}
         </div>
+        <div className="rounded-2xl bg-black/30 p-4 border border-white/10 space-y-3">
+          <div className="font-bold text-purple-300">🌍 Ziyaretçi Kaynağı, Şehir &amp; Sistem</div>
+          <div className="flex flex-wrap gap-1.5">
+            {topSources.length === 0 ? <span className="text-gray-400">Kaynak verisi bekleniyor...</span> : topSources.map(([k, v]) => (
+              <span key={k} className="px-2 py-1 rounded-lg bg-purple-500/15 border border-purple-400/30 text-purple-200 text-[10px] font-bold">{k}: {v}</span>
+            ))}
+          </div>
+          {topCities.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {topCities.map(([k, v]) => (
+                <span key={k} className="px-2 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 text-[10px] font-bold">📍 {k}: {v}</span>
+              ))}
+            </div>
+          )}
+          {topOs.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {topOs.map(([k, v]) => (
+                <span key={k} className="px-2 py-1 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-200 text-[10px] font-bold">💻 {k}: {v}</span>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* RECENT VISITOR TIMELINE */}
-      <div className="rounded-2xl bg-black/30 p-4 border border-white/10 space-y-2">
-        <div className="font-bold text-white flex items-center justify-between">
-          <span>🕒 Son Ziyaretçi Hareketleri (Canlı Akış)</span>
-          <span className="text-[10px] text-gray-400">Son {recentEvents.length} kayıt</span>
+      <div className="rounded-2xl bg-black/30 p-4 border border-white/10 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="font-bold text-white flex items-center gap-2">
+              <span>🕒 Son Ziyaretçi Hareketleri (Canlı Akış)</span>
+              <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-200 text-[10px]">🔥 En Çok: {topInterestSummary}</span>
+            </div>
+            <div className="text-[10px] text-gray-400 mt-0.5">
+              Bugün: <strong className="text-emerald-300">{todayAll.length}</strong> • 7 Gün: <strong className="text-sky-300">{d7All.length}</strong> • 30 Gün: <strong className="text-amber-300">{d30All.length}</strong> • Toplam: <strong className="text-white">{events.length}</strong>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {[
+              ['all', `Tümü (${filteredEvents.length})`],
+              ['page_view', 'Ziyaret'],
+              ['booking', 'Süit / Rez'],
+              ['click', 'Tıklamalar'],
+            ].map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setFeedFilter(k)}
+                className={`px-2 py-1 rounded-lg text-[10px] font-bold ${
+                  feedFilter === k ? 'bg-amber-400 text-slate-950' : 'bg-white/10 text-gray-300 hover:bg-white/20'
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-          {recentEvents.map((ev) => {
-            const dev = ev.details?.device === 'mobile' ? '📱 Mobil' : '💻 Masaüstü';
+        <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+          {feedEvents.length === 0 ? (
+            <div className="text-gray-400 py-3 text-center">Bu filtrede henüz hareket yok.</div>
+          ) : feedEvents.map((ev) => {
+            const osLabel = ev.details?.os ? ` (${ev.details.os})` : '';
+            const dev = (ev.details?.device === 'mobile' ? '📱 Mobil' : '💻 Masaüstü') + osLabel;
+            const cityTag = ev.details?.city ? ` • 📍 ${ev.details.city}` : ev.details?.country ? ` • 📍 ${ev.details.country}` : '';
+            const srcTag = ev.details?.source && ev.details.source !== 'Direkt' ? ` • ${ev.details.source}` : '';
             const rLabel = resolveRoomLabel(ev.details?.meta?.suiteId, ev.details?.meta?.roomNum);
             const dt = ev.details?.meta?.checkInDate ? ` • Tarih: ${ev.details.meta.checkInDate}` : '';
             const actLabel =
@@ -925,11 +1124,17 @@ export function SiteAnalyticsPanel({ rooms = [] }) {
                 ? `🛏️ Süit İlgisi (${rLabel}${dt})`
                 : ev.status === 'booking_submit'
                 ? `✅ Rezervasyon Gönderildi (${rLabel}${dt})`
+                : ev.status === 'site_click'
+                ? `🖱️ Tıklandı: ${ev.details?.meta?.label || ev.details?.meta?.type || 'Buton'}`
+                : ev.status === 'scroll_depth'
+                ? `📜 Sayfanın %${ev.details?.meta?.depth || 50}'sine İndi`
+                : ev.status === 'cookie_accept_all'
+                ? '🍪 Çerez Onayı Verildi'
                 : `⚡ ${ev.status}`;
             return (
               <div key={ev.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/[0.04] border border-white/5 px-3 py-1.5 text-[11px]">
                 <span className="text-gray-200 font-medium">{actLabel}</span>
-                <span className="text-gray-400 text-[10px]">{dev} • {new Date(ev.created_at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })}</span>
+                <span className="text-gray-400 text-[10px]">{dev}{cityTag}{srcTag} • {new Date(ev.created_at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })}</span>
               </div>
             );
           })}
