@@ -9067,6 +9067,7 @@ export default function YonetimApp() {
               <div className="flex flex-wrap items-center gap-2">
                 <input placeholder="Dış Ağ / Mobil Tünel URL" value={camBridgeBase} onChange={(e) => { setCamBridgeBase(e.target.value); localStorage.setItem('ms_cam_bridge', e.target.value); }} className="rounded-full bg-white/[0.07] border border-white/15 px-3 py-1.5 text-white w-56" />
                 <button type="button" onClick={() => setCamNonce((n) => n + 1)} className="px-3 py-1.5 rounded-full bg-amber-400 text-black font-bold flex items-center gap-1"><RefreshCw className="w-3.5 h-3.5" /> Yeniden Bağlan</button>
+                <a href="./kameralar.html" target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-full bg-sky-500 text-black font-bold">📹 Ayrı Kamera Uygulaması ↗</a>
                 <button type="button" onClick={loadAll} className="px-3 py-1.5 rounded-full bg-emerald-500 text-black font-bold">⚡ Canlı Sistemi Test Et</button>
               </div>
             </div>

@@ -13,6 +13,7 @@ export default defineConfig({
         main: resolve(__dirname, 'index.html'),
         musteri: resolve(__dirname, 'musteri.html'),
         yonetim: resolve(__dirname, 'yonetim.html'),
+        kameralar: resolve(__dirname, 'kameralar.html'),
       },
     },
   },
