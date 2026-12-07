@@ -741,7 +741,7 @@ export default function YonetimApp() {
   const [reviewReply, setReviewReply] = useState('');
   const [cameras, setCameras] = useState([]);
   const [camNonce, setCamNonce] = useState(0);
-  const [camBridgeBase, setCamBridgeBase] = useState(() => localStorage.getItem('ms_cam_bridge') || '');
+  const [camBridgeBase, setCamBridgeBase] = useState(() => localStorage.getItem('ms_cam_bridge') || 'https://cam.modasuitehotel.com');
   const [qrType, setQrType] = useState('table');
   const [qrUnit, setQrUnit] = useState('04');
   const [filterYear, setFilterYear] = useState(2026);
