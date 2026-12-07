@@ -4206,6 +4206,86 @@ export default function App() {
         </div>
       </section>
 
+      {/* --- SIKÇA SORULAN SORULAR (GÖRÜNÜR SSS / FAQ BÖLÜMÜ) --- */}
+      <section id="sss" className="relative z-20 py-10 sm:py-14 px-4 sm:px-8">
+        <div className="max-w-5xl mx-auto">
+          <div className="text-center mb-7">
+            <span className="inline-block px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/35 text-[11px] font-bold tracking-wider text-amber-300 uppercase">
+              {lang === 'tr' ? 'Merak Edilenler' : 'Frequently Asked Questions'}
+            </span>
+            <h2 className="mt-2 font-serif text-2xl sm:text-3xl font-bold text-white">
+              {lang === 'tr' ? 'Sıkça Sorulan Sorular' : 'Frequently Asked Questions'}
+            </h2>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {(lang === 'tr'
+              ? [
+                  {
+                    q: '🐾 Evcil hayvan kabul ediyor musunuz?',
+                    a: 'Evet! Moda Suite Hotel evcil hayvan dostu bir butik oteldir. Patili dostlarınızla süitlerimizde rahatça konaklayabilirsiniz; talep halinde evcil hayvan kabul eden taksi yönlendirmesi de sağlıyoruz.',
+                  },
+                  {
+                    q: '🚕 Havalimanı transferi ve taksi çağırma desteğiniz var mı?',
+                    a: 'Evet. Şehir dışından veya yurt dışından gelen misafirlerimiz için 7/24 resepsiyondan kapıya güvenilir taksi çağırma ve Sabiha Gökçen / İstanbul Havalimanı ulaşım desteği sunuyoruz.',
+                  },
+                  {
+                    q: '🕒 Giriş (Check-in), çıkış (Check-out) ve kahvaltı saatleri nedir?',
+                    a: 'Giriş saati 12:00, çıkış saati net 11:00’dir (müsaitliğe bağlı geç çıkış opsiyonu sunulabilir). Arka Bahçe’de kahvaltı her gün 09:30 – 11:30 arasındadır.',
+                  },
+                  {
+                    q: '🚋 Vapur, Metro, Tramvay ve Kadife Sokak’a ne kadar yakınsınız?',
+                    a: 'Nostaljik Moda Tramvayı tam kapının önündedir. Bahariye ve Kadife Sokak (Barlar Sokağı) 2 dk, Moda Sahili 4 dk, Rıhtım Vapur İskelesi ve M4 Metro 4-5 dk yürüme mesafesindedir.',
+                  },
+                  {
+                    q: '🛁 Jakuzili, teraslı veya 1+1/2+1 mutfaklı süitiniz var mı?',
+                    a: 'Evet. Oda 10 özel jakuzili ve teraslı süitimizdir. Oda 2 bahçeli dış oturmalı; Oda 5, 6, 7 ve 8 ise geniş 1+1 / 2+1 süit seçeneklerimizdir.',
+                  },
+                  {
+                    q: '🚗 Otopark ve direkt rezervasyon avantajı nedir?',
+                    a: 'Otelimizin hemen bitişiğinde güvenli ücretli özel otopark bulunur. Direkt modasuitehotel.com veya WhatsApp üzerinden yapılan rezervasyonlarda aracı komisyonu olmadan en iyi fiyat garantisi sunulur.',
+                  },
+                ]
+              : [
+                  {
+                    q: '🐾 Are pets allowed at Moda Suite Hotel?',
+                    a: 'Yes! We are a pet-friendly boutique hotel. You are welcome to stay comfortably with your pets, and we can also arrange pet-friendly taxis upon request.',
+                  },
+                  {
+                    q: '🚕 Do you offer taxi dispatch and airport transfer assistance?',
+                    a: 'Yes. We provide 24/7 reliable taxi dispatch right to our door and airport transfer guidance from/to Sabiha Gökçen (SAW) and Istanbul Airport (IST).',
+                  },
+                  {
+                    q: '🕒 What are the check-in, check-out, and breakfast hours?',
+                    a: 'Check-in starts at 12:00 and check-out is at 11:00 (late check-out subject to availability). Breakfast at Arka Bahçe is served daily from 09:30 to 11:30.',
+                  },
+                  {
+                    q: '🚋 How close are you to the Ferry, Metro, and Tram?',
+                    a: 'The Nostalgic Moda Tram stops right at our doorstep. Bahariye & Kadife Street are 2 min away, Moda Seaside 4 min, and Kadıköy Ferry Pier & M4 Metro 4-5 min on foot.',
+                  },
+                  {
+                    q: '🛁 Do you have a Jacuzzi terrace suite or 1+1/2+1 suites?',
+                    a: 'Yes. Room 10 is our private rooftop Jacuzzi & Terrace Suite, Room 2 offers a private garden patio, and Rooms 5, 6, 7, 8 provide spacious 1+1 & 2+1 layouts.',
+                  },
+                  {
+                    q: '🚗 Is parking available and why book direct?',
+                    a: 'Secure paid private parking is right next door. Booking directly on modasuitehotel.com or WhatsApp guarantees the best rate with zero OTA platform fees.',
+                  },
+                ]
+            ).map((item) => (
+              <details
+                key={item.q}
+                className="group rounded-2xl bg-white/[0.06] border border-white/15 px-4 py-3.5 backdrop-blur-md open:border-amber-400/45 transition"
+              >
+                <summary className="cursor-pointer list-none font-semibold text-sm text-white flex items-center justify-between gap-2">
+                  <span>{item.q}</span>
+                  <span className="text-amber-300 text-xs shrink-0 group-open:rotate-45 transition-transform">＋</span>
+                </summary>
+                <p className="mt-2.5 text-xs text-stone-300 leading-relaxed">{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* --- YENİ NESİL TRANSPARAN LIQUID GLASS FOOTER (logo-banner.png ARKA PLANLI) --- */}
       <footer className="relative z-20 px-4 sm:px-8 pt-4 pb-24 lg:pb-16">
