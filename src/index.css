@@ -84,33 +84,63 @@
 
 .liquid-glass-card {
   position: relative;
-  overflow: hidden;
+  overflow: visible;
   background: linear-gradient(
     145deg,
     rgba(224, 242, 254, 0.1) 0%,
-    rgba(12, 22, 42, 0.36) 50%,
-    rgba(186, 230, 253, 0.05) 100%
+    rgba(10, 18, 36, 0.42) 52%,
+    rgba(186, 230, 253, 0.06) 100%
   );
   backdrop-filter: blur(20px) saturate(170%);
   -webkit-backdrop-filter: blur(20px) saturate(170%);
-  border: 1px solid rgba(224, 242, 254, 0.24);
+  border: 1px solid rgba(224, 242, 254, 0.28);
   box-shadow:
-    inset 0 2px 0 0 rgba(248, 250, 252, 0.42),
-    inset 0 -1px 0 0 rgba(125, 211, 252, 0.14),
+    inset 0 2px 0 0 rgba(248, 250, 252, 0.45),
+    inset 0 -1px 0 0 rgba(125, 211, 252, 0.16),
     0 25px 70px -15px rgba(0, 0, 0, 0.72),
-    0 0 28px -8px rgba(186, 230, 253, 0.18);
+    0 0 32px -8px rgba(186, 230, 253, 0.2);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), border-color 280ms ease, box-shadow 280ms ease;
 }
 
+.liquid-glass-card:hover {
+  border-color: rgba(224, 242, 254, 0.42);
+  box-shadow:
+    inset 0 2px 0 0 rgba(248, 250, 252, 0.55),
+    inset 0 -1px 0 0 rgba(186, 230, 253, 0.24),
+    0 28px 75px -15px rgba(0, 0, 0, 0.78),
+    0 0 38px -6px rgba(186, 230, 253, 0.28);
+}
+
+/* Köşelerde Kristal Buz Çatlakları & Kırağı Dokusu */
 .liquid-glass-card::before {
   content: '';
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   pointer-events: none;
   z-index: 1;
-  background:
-    linear-gradient(180deg, rgba(248, 250, 252, 0.22) 0px, rgba(224, 242, 254, 0.07) 3px, transparent 10px),
-    radial-gradient(140px 90px at 0% 100%, rgba(224, 242, 254, 0.18) 0%, rgba(186, 230, 253, 0.06) 45%, transparent 72%),
-    radial-gradient(140px 90px at 100% 100%, rgba(224, 242, 254, 0.18) 0%, rgba(186, 230, 253, 0.06) 45%, transparent 72%);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg stroke='%23e0f2fe' stroke-opacity='0.35' stroke-width='0.8' fill='none'%3E%3Cpath d='M0 215 L38 182 M12 220 L55 196 M0 190 L26 172 M18 205 L44 170 M220 215 L182 182 M208 220 L165 196 M220 190 L194 172 M202 205 L176 170 M0 15 L28 32 M220 15 L192 32'/%3E%3C/g%3E%3Cg fill='%23f0f9ff' fill-opacity='0.45'%3E%3Ccircle cx='14' cy='206' r='1'/%3E%3Ccircle cx='28' cy='195' r='0.9'/%3E%3Ccircle cx='42' cy='210' r='0.8'/%3E%3Ccircle cx='206' cy='206' r='1'/%3E%3Ccircle cx='192' cy='195' r='0.9'/%3E%3Ccircle cx='178' cy='210' r='0.8'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(150px 95px at 0% 100%, rgba(224, 242, 254, 0.24) 0%, rgba(186, 230, 253, 0.08) 45%, transparent 72%),
+    radial-gradient(150px 95px at 100% 100%, rgba(224, 242, 254, 0.24) 0%, rgba(186, 230, 253, 0.08) 45%, transparent 72%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+
+/* Kartın Üst Kenarında Organik Kar Birikintisi (Snow Cap) */
+.liquid-glass-card::after {
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: -5px;
+  height: 8px;
+  pointer-events: none;
+  z-index: 2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 12' preserveAspectRatio='none'%3E%3Cpath d='M0,12 Q18,4 36,9 T76,7 T118,8 T160,5 T204,9 T248,6 T292,8 T336,5 T376,9 Q390,7 400,12 Z' fill='%23f0f9ff' fill-opacity='0.82'/%3E%3C/svg%3E");
+  background-size: 260px 100%;
+  background-repeat: repeat-x;
+  filter: drop-shadow(0 2px 4px rgba(186, 230, 253, 0.45));
 }
 
 .liquid-glass-pill {

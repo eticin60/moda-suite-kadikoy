@@ -2131,19 +2131,20 @@ export default function App() {
         className="fixed inset-0 pointer-events-none z-0 bg-[radial-gradient(circle_at_75%_30%,rgba(16,185,129,0.18),transparent_55%),radial-gradient(circle_at_20%_80%,rgba(245,158,11,0.14),transparent_50%)]"
       />
 
-      {/* Kış Kar Yağışı Efekti (GPU Hızlandırmalı, Tıklamaları Engellemez) */}
+      {/* Kış Kar Yağışı Efekti (2 Katmanlı Derinlik, GPU Hızlandırmalı) */}
       <div className="fixed inset-0 pointer-events-none z-30 overflow-hidden" aria-hidden="true">
-        {Array.from({ length: 28 }, (_, i) => {
-          const left = ((i * 37 + 11) % 98) + 1;
-          const size = (i % 3 === 0 ? 4 : i % 2 === 0 ? 3 : 2);
-          const dur = 10 + (i % 7) * 2.2;
-          const delay = -((i * 1.7) % 14);
-          const drift = ((i % 2 === 0 ? 1 : -1) * (12 + (i % 5) * 6));
-          const op = (0.35 + (i % 4) * 0.14).toFixed(2);
+        {Array.from({ length: 40 }, (_, i) => {
+          const left = ((i * 31 + 7) % 98) + 1;
+          const isBokeh = i % 5 === 0;
+          const size = isBokeh ? 5 : i % 2 === 0 ? 3 : 2;
+          const dur = 9 + (i % 8) * 2.1;
+          const delay = -((i * 1.4) % 14);
+          const drift = ((i % 2 === 0 ? 1 : -1) * (10 + (i % 5) * 6));
+          const op = (isBokeh ? 0.35 : 0.45 + (i % 4) * 0.13).toFixed(2);
           return (
             <span
               key={`snow-${i}`}
-              className="winter-snowflake rounded-full bg-sky-50"
+              className={`winter-snowflake rounded-full bg-sky-50 ${isBokeh ? 'blur-[1px]' : ''}`}
               style={{
                 left: `${left}%`,
                 width: `${size}px`,
