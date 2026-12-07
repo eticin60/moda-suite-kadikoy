@@ -675,7 +675,7 @@ const SpatialGlassCard = ({ children, className = '', accent = 'rgba(251,191,36,
   );
 };
 
-// --- 60FPS CANVAS KIŞ KAR YAĞIŞI & PARALLAX DERİNLİK SİSTEMİ ---
+// --- KIŞ SAHNESİ: GERÇEKÇİ KAR YAĞIŞI, KUTULARIN ÜSTÜNDE BİRİKEN & ERİYEN KAR ---
 const WinterSnowCanvas = () => {
   const canvasRef = useRef(null);
 
@@ -688,134 +688,265 @@ const WinterSnowCanvas = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return undefined;
 
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     let rafId = 0;
-    let w = (canvas.width = window.innerWidth);
-    let h = (canvas.height = window.innerHeight);
-
-    const onResize = () => {
-      w = canvas.width = window.innerWidth;
-      h = canvas.height = window.innerHeight;
+    let w = 0;
+    let h = 0;
+    const fit = () => {
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
-    window.addEventListener('resize', onResize);
+    fit();
 
-    let boxTargets = [];
+    const STEP = 4; // kar yığını çözünürlüğü (px)
+    const MAX_PILE = 11;
+    const piles = new Map(); // element -> { cols: Float32Array }
+    let boxes = [];
+
     const refreshBoxes = () => {
-      const els = document.querySelectorAll('.liquid-glass-card');
+      const els = document.querySelectorAll('.liquid-glass-card, .liquid-glass');
       const next = [];
       els.forEach((el) => {
+        if (el.closest('header') || el.closest('nav')) return;
         const rect = el.getBoundingClientRect();
-        if (rect.width > 40 && rect.bottom > 0 && rect.top < h) {
-          next.push({ el, left: rect.left, right: rect.right, top: rect.top });
+        if (rect.width < 150 || rect.height < 60) return;
+        if (rect.bottom < -20 || rect.top > h + 20) return;
+        const n = Math.ceil(rect.width / STEP) + 1;
+        let pile = piles.get(el);
+        if (!pile || pile.cols.length !== n) {
+          const cols = new Float32Array(n);
+          if (pile) cols.set(pile.cols.subarray(0, Math.min(n, pile.cols.length)));
+          pile = { cols };
+          piles.set(el, pile);
         }
+        next.push({ el, pile, left: rect.left, right: rect.right, top: rect.top, width: rect.width });
       });
-      boxTargets = next;
+      boxes = next;
     };
     refreshBoxes();
-    window.addEventListener('scroll', refreshBoxes, { passive: true });
 
-    const count = Math.min(180, Math.max(100, Math.floor((w * h) / 9800)));
-    const flakes = Array.from({ length: count }, (_, idx) => {
-      const layer = idx % 3;
+    let scrolling = false;
+    const onScroll = () => {
+      if (scrolling) return;
+      scrolling = true;
+      requestAnimationFrame(() => {
+        refreshBoxes();
+        scrolling = false;
+      });
+    };
+    const onResize = () => {
+      fit();
+      refreshBoxes();
+    };
+    window.addEventListener('resize', onResize);
+    window.addEventListener('scroll', onScroll, { passive: true });
+
+    const count = Math.min(190, Math.max(110, Math.floor((w * h) / 9000)));
+    const mkFlake = (randomY) => {
+      const layer = Math.random();
+      const depth = layer < 0.45 ? 0 : layer < 0.82 ? 1 : 2;
       return {
         x: Math.random() * w,
-        y: Math.random() * h,
-        r: layer === 2 ? 2.3 + Math.random() * 2.0 : layer === 1 ? 1.4 + Math.random() * 1.3 : 0.8 + Math.random() * 0.9,
-        vy: layer === 2 ? 1.35 + Math.random() * 1.0 : layer === 1 ? 0.75 + Math.random() * 0.65 : 0.4 + Math.random() * 0.4,
-        vx: (Math.random() - 0.5) * 0.45,
+        y: randomY ? Math.random() * h : -10 - Math.random() * 60,
+        r: depth === 2 ? 2.2 + Math.random() * 1.8 : depth === 1 ? 1.3 + Math.random() * 1.1 : 0.7 + Math.random() * 0.8,
+        vy: depth === 2 ? 1.5 + Math.random() * 0.9 : depth === 1 ? 0.85 + Math.random() * 0.55 : 0.45 + Math.random() * 0.35,
+        sway: 0.5 + Math.random() * 1.2,
         phase: Math.random() * Math.PI * 2,
-        amp: layer === 2 ? 0.85 : 0.45,
-        alpha: layer === 2 ? 0.82 + Math.random() * 0.18 : layer === 1 ? 0.55 + Math.random() * 0.25 : 0.35 + Math.random() * 0.25,
+        alpha: depth === 2 ? 0.88 : depth === 1 ? 0.65 : 0.4,
+        depth,
       };
-    });
-
-    const settled = [];
-    const sparks = [];
+    };
+    const flakes = Array.from({ length: count }, () => mkFlake(true));
+    const puffs = [];
+    const drops = [];
     let frame = 0;
     let t = 0;
+    let wind = 0;
+    let windTarget = 0;
+
+    const addSnow = (box, localX, amount) => {
+      const cols = box.pile.cols;
+      const c = Math.round(localX / STEP);
+      for (let k = -5; k <= 5; k++) {
+        const i = c + k;
+        if (i < 0 || i >= cols.length) continue;
+        cols[i] = Math.min(MAX_PILE, cols[i] + amount * Math.exp(-(k * k) / 5));
+      }
+    };
+
     const tick = () => {
       t += 0.016;
       frame += 1;
-      if (frame % 25 === 0) refreshBoxes();
+      if (frame % 20 === 0) refreshBoxes();
+      if (frame % 240 === 0) windTarget = (Math.random() - 0.5) * 1.4;
+      wind += (windTarget - wind) * 0.01;
 
       ctx.clearRect(0, 0, w, h);
 
+      // 1) Yağan kar taneleri
       for (let i = 0; i < flakes.length; i++) {
         const f = flakes[i];
         const prevY = f.y;
         f.y += f.vy;
-        f.x += f.vx + Math.sin(t + f.phase) * f.amp;
+        f.x += Math.sin(t * f.sway + f.phase) * 0.55 + wind * (0.5 + f.depth * 0.35);
 
-        // Kutu üst kenarıyla gerçek çarpışma kontrolü
-        let hit = false;
-        for (let b = 0; b < boxTargets.length; b++) {
-          const box = boxTargets[b];
-          if (f.x >= box.left + 8 && f.x <= box.right - 8 && prevY <= box.top && f.y >= box.top) {
-            hit = true;
-            if (settled.length < 240) {
-              settled.push({
-                el: box.el,
-                offsetX: f.x - box.left,
-                r: Math.min(2.6, f.r + 0.3),
-                life: 1.0,
-              });
+        if (f.depth > 0) {
+          for (let b = 0; b < boxes.length; b++) {
+            const box = boxes[b];
+            const lx = f.x - box.left;
+            if (lx < 10 || lx > box.width - 10) continue;
+            const ci = Math.min(box.pile.cols.length - 1, Math.max(0, Math.round(lx / STEP)));
+            const landY = box.top - box.pile.cols[ci];
+            if (prevY < landY && f.y >= landY) {
+              addSnow(box, lx, f.r * 1.5);
+              for (let s = 0; s < 2; s++) {
+                puffs.push({
+                  x: f.x,
+                  y: landY - 1,
+                  vx: (Math.random() - 0.5) * 1.6,
+                  vy: -(0.5 + Math.random() * 1.1),
+                  r: 0.7 + Math.random() * 0.8,
+                  life: 1,
+                });
+              }
+              f.y = h + 50; // yeniden doğsun
+              break;
             }
-            for (let s = 0; s < 2; s++) {
-              sparks.push({
-                x: f.x,
-                y: box.top - 1,
-                vx: (Math.random() - 0.5) * 1.8,
-                vy: -(0.6 + Math.random() * 1.3),
-                r: 0.9 + Math.random() * 0.8,
-                life: 1.0,
-              });
-            }
-            break;
           }
         }
 
-        if (hit || f.y > h + 8) {
-          f.y = -8;
-          f.x = Math.random() * w;
+        if (f.y > h + 8) {
+          const nf = mkFlake(false);
+          f.x = nf.x;
+          f.y = nf.y;
         }
-        if (f.x > w + 8) f.x = -8;
-        if (f.x < -8) f.x = w + 8;
+        if (f.x > w + 10) f.x = -10;
+        if (f.x < -10) f.x = w + 10;
 
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(232, 246, 255, ${f.alpha})`;
+        ctx.fillStyle = `rgba(236, 248, 255, ${f.alpha})`;
+        ctx.fill();
+        if (f.depth === 2) {
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r * 2.2, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(186, 230, 253, 0.10)';
+          ctx.fill();
+        }
+      }
+
+      // 2) Kutuların üstünde biriken, yayılan ve eriyen kar
+      for (let b = 0; b < boxes.length; b++) {
+        const box = boxes[b];
+        const cols = box.pile.cols;
+        const n = cols.length;
+        let maxH = 0;
+
+        // kar yığını yerçekimiyle yana doğru yumuşar
+        for (let i = 1; i < n - 1; i++) {
+          const d1 = cols[i] - cols[i - 1];
+          const d2 = cols[i] - cols[i + 1];
+          if (d1 > 1.1) { const m = (d1 - 1.1) * 0.12; cols[i] -= m; cols[i - 1] += m; }
+          if (d2 > 1.1) { const m = (d2 - 1.1) * 0.12; cols[i] -= m; cols[i + 1] += m; }
+        }
+
+        for (let i = 0; i < n; i++) {
+          if (cols[i] > 0) {
+            // erime: ince katman hızlı, kalın katman yavaş erir
+            cols[i] = Math.max(0, cols[i] - (0.0014 + cols[i] * 0.00045));
+            if (cols[i] > maxH) maxH = cols[i];
+          }
+        }
+
+        // erirken kutunun kenarından su damlası
+        if (maxH > 3 && frame % 70 === 0 && Math.random() < 0.55) {
+          const ci = Math.floor(Math.random() * n);
+          if (cols[ci] > 2) {
+            drops.push({ x: box.left + ci * STEP, y: box.top + 2, vy: 0.2, life: 1, r: 1.1 });
+          }
+        }
+
+        if (maxH < 0.25) continue;
+
+        const edge = (x) => {
+          const d = Math.min(x, box.width - x);
+          const s = Math.min(1, d / 30);
+          return s * s * (3 - 2 * s);
+        };
+
+        ctx.beginPath();
+        ctx.moveTo(box.left, box.top + 1.5);
+        for (let i = 0; i < n; i++) {
+          const x = i * STEP;
+          const ht = cols[i] * edge(x);
+          ctx.lineTo(box.left + x, box.top - ht);
+        }
+        ctx.lineTo(box.right, box.top + 1.5);
+        ctx.closePath();
+        const grad = ctx.createLinearGradient(0, box.top - maxH, 0, box.top + 2);
+        grad.addColorStop(0, 'rgba(255,255,255,0.98)');
+        grad.addColorStop(0.55, 'rgba(236,247,255,0.94)');
+        grad.addColorStop(1, 'rgba(186,222,245,0.78)');
+        ctx.fillStyle = grad;
+        ctx.shadowColor = 'rgba(186, 230, 253, 0.55)';
+        ctx.shadowBlur = 7;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // üst kenarda parlak kristal çizgi
+        ctx.beginPath();
+        for (let i = 0; i < n; i++) {
+          const x = i * STEP;
+          const ht = cols[i] * edge(x);
+          if (i === 0) ctx.moveTo(box.left + x, box.top - ht);
+          else ctx.lineTo(box.left + x, box.top - ht);
+        }
+        ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+
+        // kar kristali pırıltıları
+        if (frame % 6 === 0) {
+          const si = Math.floor(Math.random() * n);
+          if (cols[si] > 2.2) {
+            puffs.push({ x: box.left + si * STEP, y: box.top - cols[si] * edge(si * STEP) - 1, vx: 0, vy: 0, r: 1.1, life: 0.9, twinkle: true });
+          }
+        }
+      }
+
+      // 3) Çarpma toz bulutu & pırıltılar
+      for (let i = puffs.length - 1; i >= 0; i--) {
+        const p = puffs[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += p.twinkle ? 0 : 0.07;
+        p.life -= p.twinkle ? 0.06 : 0.045;
+        if (p.life <= 0) {
+          puffs.splice(i, 1);
+          continue;
+        }
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * (p.twinkle ? 1 + (1 - p.life) * 1.6 : 1), 0, Math.PI * 2);
+        ctx.fillStyle = p.twinkle ? `rgba(255,255,255,${p.life})` : `rgba(224, 242, 254, ${p.life * 0.8})`;
         ctx.fill();
       }
 
-      // Kutuların üstüne konan gerçek kar taneleri (scroll ile kutuya yapışık kalır, yavaşça erir)
-      for (let i = settled.length - 1; i >= 0; i--) {
-        const st = settled[i];
-        st.life -= 0.0022;
-        if (st.life <= 0) {
-          settled.splice(i, 1);
-          continue;
-        }
-        const rect = st.el.getBoundingClientRect();
-        if (rect.bottom < 0 || rect.top > h) continue;
-        ctx.beginPath();
-        ctx.arc(rect.left + st.offsetX, rect.top + 0.5, st.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(240, 249, 255, ${Math.min(0.92, st.life * 0.95)})`;
-        ctx.fill();
-      }
-
-      // Çarpışma anında sıçrayan mikro kar kıvılcımları
-      for (let i = sparks.length - 1; i >= 0; i--) {
-        const sp = sparks[i];
-        sp.x += sp.vx;
-        sp.y += sp.vy;
-        sp.vy += 0.08;
-        sp.life -= 0.045;
-        if (sp.life <= 0) {
-          sparks.splice(i, 1);
+      // 4) Eriyen kardan damlayan su
+      for (let i = drops.length - 1; i >= 0; i--) {
+        const d = drops[i];
+        d.vy += 0.11;
+        d.y += d.vy;
+        d.life -= 0.018;
+        if (d.life <= 0 || d.y > h + 20) {
+          drops.splice(i, 1);
           continue;
         }
         ctx.beginPath();
-        ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(224, 242, 254, ${sp.life * 0.8})`;
+        ctx.ellipse(d.x, d.y, d.r * 0.8, d.r * 1.5, 0, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(190, 228, 255, ${d.life * 0.7})`;
         ctx.fill();
       }
 
@@ -826,7 +957,7 @@ const WinterSnowCanvas = () => {
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
-      window.removeEventListener('scroll', refreshBoxes);
+      window.removeEventListener('scroll', onScroll);
     };
   }, []);
 
@@ -836,6 +967,65 @@ const WinterSnowCanvas = () => {
       aria-hidden="true"
       className="fixed inset-0 w-full h-full pointer-events-none z-30"
     />
+  );
+};
+
+// --- YILBAŞI: IŞIK GİRLANDI & GERERİ SAYIM ---
+const NewYearGarland = () => {
+  const SEGMENTS = 11;
+  const colors = ['#ef4444', '#fbbf24', '#22c55e', '#38bdf8', '#f472b6'];
+  const bulbs = [];
+  const peak = 11;
+  let d = 'M0 2';
+  for (let s = 0; s < SEGMENTS; s++) {
+    const x0 = (s / SEGMENTS) * 1100;
+    const x1 = ((s + 1) / SEGMENTS) * 1100;
+    d += ` Q ${(x0 + x1) / 2} ${2 + peak * 2} ${x1} 2`;
+    [0.28, 0.72].forEach((tt, k) => {
+      const y = 2 * ((1 - tt) * (1 - tt) + tt * tt) + (2 + peak * 2) * 2 * tt * (1 - tt);
+      bulbs.push({
+        left: ((s + tt) / SEGMENTS) * 100,
+        top: y,
+        color: colors[(s * 2 + k) % colors.length],
+        delay: ((s * 2 + k) * 0.37) % 2.4,
+      });
+    });
+  }
+  return (
+    <div className="fixed top-0 left-0 right-0 h-[26px] z-[45] pointer-events-none" aria-hidden="true">
+      <svg viewBox="0 0 1100 26" preserveAspectRatio="none" className="absolute inset-0 w-full h-full">
+        <path d={d} fill="none" stroke="rgba(30,41,59,0.85)" strokeWidth="1.6" />
+      </svg>
+      {bulbs.map((b, i) => (
+        <span
+          key={i}
+          className="winter-bulb"
+          style={{ left: `${b.left}%`, top: `${b.top}px`, '--bulb': b.color, animationDelay: `${b.delay}s` }}
+        />
+      ))}
+    </div>
+  );
+};
+
+const NewYearCountdown = ({ lang }) => {
+  const now = new Date();
+  const target = new Date(now.getFullYear() + 1, 0, 1);
+  const days = Math.ceil((target.getTime() - now.getTime()) / 86400000);
+  if (now.getMonth() !== 11 || days < 1) return null;
+  const text =
+    lang === 'tr'
+      ? `Yılbaşına ${days} gün kaldı`
+      : lang === 'ru'
+      ? `До Нового года ${days} дн.`
+      : `${days} days until New Year`;
+  return (
+    <div className="fixed left-3 bottom-3 sm:left-5 sm:bottom-5 z-40 pointer-events-none">
+      <div className="winter-countdown flex items-center gap-2 px-3.5 py-2 rounded-full text-[11px] sm:text-xs font-semibold text-sky-50 liquid-glass-pill">
+        <span className="text-base leading-none">🎄</span>
+        <span>{text}</span>
+        <span className="text-amber-300">✦</span>
+      </div>
+    </div>
   );
 };
 
@@ -2319,8 +2509,11 @@ export default function App() {
         className="fixed inset-0 pointer-events-none z-0 bg-[radial-gradient(circle_at_75%_30%,rgba(16,185,129,0.18),transparent_55%),radial-gradient(circle_at_20%_80%,rgba(245,158,11,0.14),transparent_50%)]"
       />
 
-      {/* Kış Kar Yağışı Efekti (60FPS 3 Katmanlı Canvas) */}
+      {/* Kış: Buzlu Pencere Vinyeti + Gerçekçi Kar Yağışı + Yılbaşı Işıkları */}
+      <div className="fixed inset-0 pointer-events-none z-[29] winter-vignette" aria-hidden="true" />
       <WinterSnowCanvas />
+      <NewYearGarland />
+      <NewYearCountdown lang={lang} />
 
       {/* --- APPLE DYNAMIC ISLAND TARZI ÇİFT KATMANLI ŞEFFAF LIQUID GLASS ÜST BAR --- */}
       <header
