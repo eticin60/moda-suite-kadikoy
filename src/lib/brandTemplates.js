@@ -9,7 +9,7 @@ export const MODA_SUITE_BRAND = {
   phone: '+90 544 715 82 00',
   whatsapp: '+90 535 020 90 63',
   email: 'iletisim@modasuitehotel.com',
-  logoUrl: 'https://www.modasuitehotel.com/assets/logo-badge.png',
+  logoUrl: 'https://www.modasuitehotel.com/assets/main-logo.png',
   heroPhotoUrl: 'https://www.modasuitehotel.com/assets/69258.jpg',
   ogPreviewUrl: 'https://www.modasuitehotel.com/og-preview.jpg',
   highlightsTr: '1+1 & Jakuzili Teras Süitler • Evcil Hayvan Dostu • Tramvay Kapıda • Arka Bahçe Kafe',

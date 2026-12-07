@@ -205,9 +205,9 @@ async function renderCouponQrJpegBuffer(client, { guestName = '', rewardUrl = ''
     margin: 2,
     color: { dark: '#0b1426', light: '#ffffff' },
   });
-  let logoSrc = 'https://www.modasuitehotel.com/assets/logo-badge.png';
+  let logoSrc = 'https://www.modasuitehotel.com/assets/main-logo.png';
   try {
-    const localLogoPath = path.join(ROOT, 'public', 'assets', 'logo-badge.png');
+    const localLogoPath = path.join(ROOT, 'public', 'assets', 'main-logo.png');
     if (fs.existsSync(localLogoPath)) {
       logoSrc = `data:image/png;base64,${fs.readFileSync(localLogoPath).toString('base64')}`;
     }
