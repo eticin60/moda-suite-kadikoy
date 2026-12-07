@@ -2661,8 +2661,8 @@ export default function App() {
               className="w-full h-full object-cover group-hover:scale-105 transition-transform"
             />
           </div>
-          <div className="flex flex-col items-start text-left leading-tight whitespace-nowrap">
-            <span className="font-serif tracking-[0.16em] text-sm sm:text-base font-bold text-white">
+          <div className="flex flex-col items-center text-center leading-tight whitespace-nowrap">
+            <span className="font-serif tracking-[0.18em] text-sm sm:text-base font-bold text-white">
               {HOTEL_INFO.name}
             </span>
             <span className="text-[10px] sm:text-[11px] text-amber-200/95 font-medium tracking-wider mt-0.5">
