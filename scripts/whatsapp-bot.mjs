@@ -721,7 +721,7 @@ async function processNightlyZReport(client, force = false) {
 
   const fmtTry = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`;
   const captionText = [
-    `Sayın Nurcan Fırıldak Çağlayan Hanımefendi,`,
+    `Sayın Nurcan Fırıldak Çağlayan,`,
     `Kadıköy Moda Suit Hotel *${reportDate}* tarihli gün sonu Z-Raporu bilgilerinize saygıyla sunulur:`,
     `• Nakit: ${fmtTry(report.finance.cashIn)} | POS: ${fmtTry(report.finance.posIn)} | Şirket IBAN: ${fmtTry(report.finance.companyIbanIn)} | Şahıs IBAN: ${fmtTry(report.finance.personalIbanIn)}`,
     `• Gider: -${fmtTry(report.finance.totalExpense)} | *NET KASA: ${fmtTry(report.finance.netCashflow)}*`,
@@ -759,7 +759,7 @@ async function processNightlyZReport(client, force = false) {
         to: [Z_REPORT_EMAIL],
         subject: `📊 Kadıköy Moda Suite | Gün Sonu Z-Raporu (${reportDate})`,
         html: `<div style="font-family:sans-serif;line-height:1.6;color:#111827;">
-          <h2 style="color:#065f46;">Sayın Nurcan Fırıldak Çağlayan Hanımefendi,</h2>
+          <h2 style="color:#065f46;">Sayın Nurcan Fırıldak Çağlayan,</h2>
           <p>Kadıköy Moda Suite Hotel <strong>${reportDate}</strong> tarihli Gün Sonu Z-Raporunuz ektedir:</p>
           <ul>
             <li>Nakit: <strong>${fmtTry(report.finance.cashIn)}</strong> • POS: <strong>${fmtTry(report.finance.posIn)}</strong> • Şirket IBAN: <strong>${fmtTry(report.finance.companyIbanIn)}</strong> • Şahıs IBAN: <strong>${fmtTry(report.finance.personalIbanIn)}</strong></li>
@@ -931,7 +931,7 @@ async function processWeeklyMondaySummary(client) {
   if (!wid) return;
   const fmtTry = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`;
   const caption = [
-    `Sayın Nurcan Fırıldak Çağlayan Hanımefendi,`,
+    `Sayın Nurcan Fırıldak Çağlayan,`,
     `Kadıköy Moda Suit Hotel *Haftalık Özet (${startDate} → ${endDate})* bilgilerinize sunulur:`,
     `• Toplam Gelir: ${fmtTry(totalIncome)} | Gider: -${fmtTry(totalExpense)} | *NET KASA: ${fmtTry(netCash)}*`,
     `• Doluluk: %${occupancyPct} | Direkt: ${directCount} • Airbnb: ${airbnbCount} • OTA: ${otaCount}`,
