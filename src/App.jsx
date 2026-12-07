@@ -2131,6 +2131,33 @@ export default function App() {
         className="fixed inset-0 pointer-events-none z-0 bg-[radial-gradient(circle_at_75%_30%,rgba(16,185,129,0.18),transparent_55%),radial-gradient(circle_at_20%_80%,rgba(245,158,11,0.14),transparent_50%)]"
       />
 
+      {/* Kış Kar Yağışı Efekti (GPU Hızlandırmalı, Tıklamaları Engellemez) */}
+      <div className="fixed inset-0 pointer-events-none z-30 overflow-hidden" aria-hidden="true">
+        {Array.from({ length: 28 }, (_, i) => {
+          const left = ((i * 37 + 11) % 98) + 1;
+          const size = (i % 3 === 0 ? 4 : i % 2 === 0 ? 3 : 2);
+          const dur = 10 + (i % 7) * 2.2;
+          const delay = -((i * 1.7) % 14);
+          const drift = ((i % 2 === 0 ? 1 : -1) * (12 + (i % 5) * 6));
+          const op = (0.35 + (i % 4) * 0.14).toFixed(2);
+          return (
+            <span
+              key={`snow-${i}`}
+              className="winter-snowflake rounded-full bg-sky-50"
+              style={{
+                left: `${left}%`,
+                width: `${size}px`,
+                height: `${size}px`,
+                '--snow-dur': `${dur}s`,
+                '--snow-delay': `${delay}s`,
+                '--snow-drift': `${drift}px`,
+                '--snow-opacity': op,
+              }}
+            />
+          );
+        })}
+      </div>
+
       {/* --- APPLE DYNAMIC ISLAND TARZI ÇİFT KATMANLI ŞEFFAF LIQUID GLASS ÜST BAR --- */}
       <header
         className={`fixed top-0 left-0 right-0 z-40 px-3 sm:px-6 safe-top pointer-events-none flex flex-col items-center gap-1.5 transition-all duration-300 ease-out ${
@@ -2249,6 +2276,15 @@ export default function App() {
                 <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
               </svg>
             </a>
+            <a
+              href="musteri.html?tip=otel"
+              title="Otel Misafiri Girişi (T.C. Kimlik / Pasaport)"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-500/15 hover:bg-sky-500/25 border border-sky-300/35 text-sky-200 text-[11px] font-semibold whitespace-nowrap transition-all"
+            >
+              <span>🏨</span>
+              <span className="hidden sm:inline">Misafir Girişi</span>
+            </a>
+
             <button
               onClick={() => setPhotoManagerOpen(true)}
               title={t.galleryModal.title}
@@ -3045,19 +3081,26 @@ export default function App() {
                   {t.bahceSection.desc}
                 </p>
 
-                <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3 w-full">
+                <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3 gap-2.5 w-full">
                   <a
                     href="musteri.html"
-                    className="w-full px-4 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold text-xs sm:text-sm shadow-lg shadow-emerald-500/25 transition-all flex items-center justify-center text-center gap-2 whitespace-nowrap"
+                    className="w-full px-3.5 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold text-xs shadow-lg shadow-emerald-500/25 transition-all flex items-center justify-center text-center gap-1.5 whitespace-nowrap"
                   >
                     <Coffee className="w-4 h-4 shrink-0" />
                     <span>{t.bahceSection.qrBtn}</span>
                   </a>
                   <a
+                    href="musteri.html?tip=otel"
+                    className="w-full px-3.5 py-3.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/45 text-amber-200 font-bold text-xs transition-all flex items-center justify-center text-center gap-1.5 whitespace-nowrap"
+                  >
+                    <span>🏨</span>
+                    <span>Otel Misafiri Girişi</span>
+                  </a>
+                  <a
                     href={`https://wa.me/${HOTEL_INFO.whatsappNumber}?text=${encodeURIComponent('Merhaba, Arka Bahçe Kafe / Kahvaltı için masa ayırtmak istiyorum.')}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="w-full px-4 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-emerald-400/30 text-emerald-200 font-semibold text-xs sm:text-sm transition-all flex items-center justify-center text-center gap-2 whitespace-nowrap"
+                    className="w-full px-3.5 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-emerald-400/30 text-emerald-200 font-semibold text-xs transition-all flex items-center justify-center text-center gap-1.5 whitespace-nowrap"
                   >
                     <MessageCircle className="w-4 h-4 shrink-0" />
                     <span>{t.bahceSection.waBtn}</span>

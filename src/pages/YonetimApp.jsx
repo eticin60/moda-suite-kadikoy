@@ -451,6 +451,11 @@ export default function YonetimApp() {
     } catch {}
   };
 
+  const sendPhonePush = async (title, body, targetRoles = ['patron', 'developer']) => {
+    await pushLiveNotification(title, body, 'alert');
+    sendBgWebPush(title, body, `phone-${Date.now()}`, targetRoles);
+  };
+
   useEffect(() => {
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').then(() => {
@@ -1192,23 +1197,50 @@ export default function YonetimApp() {
     return `${devLabel}${netInfo}`;
   };
 
+  const ACTION_PUSH_TITLES = {
+    REZERVASYON_OLUSTUR: '🆕 Yeni Rezervasyon',
+    REZERVASYON_DURUM: '🏨 Giriş / Çıkış / Durum',
+    REZERVASYON_UZAT: '⏱️ Konaklama Uzatma',
+    REZERVASYON_DUZELT: '✏️ Rezervasyon Güncellendi',
+    ODA_DEGISTIR: '🔀 Oda Taşıma',
+    ODA_TOPLU_TASI: '🔀 Toplu Oda Taşıma',
+    KISI_ODA_TASI: '🔀 Kişi Oda Taşıma',
+    ODA_BIRLESTIR: '🔗 Oda Birleştirme',
+    ODA_BOSA_AL: '🟢 Oda Boşa Alındı',
+    ODA_MUSAIT: '🟢 Oda Müsait Yapıldı',
+    ASKIYA_AL: '👻 No-Show / Askıya Alındı',
+    TAHSILAT: '💳 Tahsilat Alındı',
+    ODA_TAHSILAT: '💳 Oda Tahsilatı',
+    EKSTRA_TAHSILAT: '💳 Ekstra Tahsilat',
+    ODA_EKSTRA: '➕ Oda Ekstrası',
+    HOUSEKEEPING: '🧹 Temizlik / Oda Durumu',
+    MUTFAK_KDS: '🍽️ Mutfak / Oda Servisi',
+    BLOKAJ_KAPAT: '🔒 Oda Blokajı',
+    BLOKAJ_KALDIR: '🔓 Blokaj Kaldırıldı',
+  };
+
   const recordStaffAction = async (actionType, targetRef, details) => {
     const actorName = staffSession?.full_name || session?.user?.email || 'Yönetici';
     const actorCode = staffSession?.staff_code || 'ADMIN';
+    const actorRole = effectiveRole || staffSession?.role || 'patron';
     const nowIso = new Date().toISOString();
+    const niceTitle = ACTION_PUSH_TITLES[actionType] || `⚡ ${actionType}`;
+    const fullTitle = `${niceTitle}${targetRef ? ` • ${targetRef}` : ''}`;
+    const fullBody = `${details || ''} (${actorName})`.trim();
     setLiveEventFeed((prev) => [
-      { id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, title: `${actionType}${targetRef ? ` • ${targetRef}` : ''}`, body: `${details || ''} (${actorName})`.trim(), tone: 'info', at: nowIso },
+      { id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, title: fullTitle, body: fullBody, tone: /IPTAL|ASKIYA|dirty/i.test(actionType + fullBody) ? 'alert' : 'info', at: nowIso },
       ...prev,
     ].slice(0, 50));
     setStaffLogs((prev) => [
       { id: `loc-${Date.now()}`, staff_code: actorCode, staff_name: actorName, action_type: actionType, target_ref: targetRef || null, details: details || null, created_at: nowIso },
       ...prev,
     ].slice(0, 60));
+    sendBgWebPush(fullTitle, fullBody, `action-${String(actionType).toLowerCase()}`, ['patron', 'developer']);
     await supabase.rpc('log_staff_action', {
       p_staff_id: staffSession?.id || null,
       p_staff_code: actorCode,
       p_staff_name: actorName,
-      p_staff_role: staffSession?.role || 'patron',
+      p_staff_role: actorRole,
       p_action_type: actionType,
       p_target_ref: targetRef || null,
       p_details: details || null,
@@ -1937,7 +1969,7 @@ export default function YonetimApp() {
           const lRes = await portalExec('ledger_add', { entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', payment_method: pMethod, amount: addAmt, description: desc });
           if (!lRes) await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', payment_method: pMethod, amount: addAmt, description: desc });
         }
-        await logStaffAction('REZERVASYON_UZAT', `ModaAI: Oda ${rmObj.room_number} (+${extDays} gün → ${nextCo}, +${currencySymbol(cur)}${addAmt.toLocaleString('tr-TR')}${p.paid ? ' Ödendi' : ' Borç Eklendi'})`);
+        await recordStaffAction('REZERVASYON_UZAT', targetR.reservation_code, `ModaAI: Oda ${rmObj.room_number} (+${extDays} gün → ${nextCo}, +${currencySymbol(cur)}${addAmt.toLocaleString('tr-TR')}${p.paid ? ' Ödendi' : ' Borç Eklendi'})`);
         await loadAll();
         setStatusMsg(`✨ ModaAI: Oda ${rmObj.room_number} ${extDays} gün uzatıldı (${fmtDateTR(nextCo)}). +${currencySymbol(cur)}${addAmt.toLocaleString('tr-TR')} ${p.paid ? 'tahsil edildi' : 'borç olarak eklendi'}.`);
         setShowModaAi(false);
@@ -2658,12 +2690,30 @@ export default function YonetimApp() {
   const nowHHMM = `${String(nowObj.getHours()).padStart(2, '0')}:${String(nowObj.getMinutes()).padStart(2, '0')}`;
   const isCheckoutPastCutoff = nowObj.getHours() >= 11;
   const isResActiveNow = (r) => {
-    if (!r || r.status === 'cancelled' || r.status === 'checked_out') return false;
+    if (!r || r.status === 'cancelled' || r.status === 'no_show' || r.status === 'checked_out') return false;
     // Oda yalnızca misafir gerçekten giriş yaptıysa (checked_in) doludur — saat 11:00 geçse bile personel çıkış verene kadar boşa düşmez!
     if (r.status === 'checked_in') return true;
     // Blokajlı odalar tarih aralığı boyunca kapalıdır
     if (r.status === 'blocked' && r.check_in <= todayStr && r.check_out > todayStr) return true;
     return false;
+  };
+  const isResOccupyingDate = (r, d) => {
+    if (!r || r.status === 'cancelled' || r.status === 'no_show') return false;
+    if (r.status === 'checked_out' && d >= todayStr) return false;
+    if (r.check_in === d && r.check_out === d) return true;
+    if (r.check_in <= d && r.check_out > d) return true;
+    // Bugün: Misafir hala checked_in ise (çıkış günü bugün/geçmiş olsa bile çıkış verilmediyse) oda DOLU görünmeli
+    if (d === todayStr && r.status === 'checked_in' && r.check_out <= todayStr) return true;
+    return false;
+  };
+  const getDayOccupancyForRoom = (roomId, d) => {
+    const rawHits = reservations.filter((r) => r.room_id === roomId && isResOccupyingDate(r, d));
+    const outgoingStillIn = rawHits.find((r) => r.status === 'checked_in' && r.check_out <= d);
+    const incomingToday = rawHits.find((r) => r.status !== 'checked_in' && r.check_in === d);
+    if (rawHits.length === 2 && outgoingStillIn && incomingToday) {
+      return { stayHits: [outgoingStillIn], stayHit: outgoingStillIn, incomingToday };
+    }
+    return { stayHits: rawHits, stayHit: rawHits[0] || null, incomingToday: null };
   };
   const ganttDays = (() => {
     if (ganttMode === 'month' && /^\d{4}-\d{2}$/.test(ganttMonthStr)) {
@@ -4514,9 +4564,8 @@ export default function YonetimApp() {
                   {(() => {
                     const d = ganttDays.includes(mobileGanttDay) ? mobileGanttDay : ganttDays[0];
                     return rooms.map((rm) => {
-                      const stayHits = reservations.filter((r) => r.room_id === rm.id && r.status !== 'cancelled' && !(r.status === 'checked_out' && d >= todayStr) && ((r.check_in === d && r.check_out === d) || (r.check_in <= d && r.check_out > d)));
-                      const stayHit = stayHits[0];
-                      const checkoutHit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_out === d && r.check_in !== r.check_out);
+                      const { stayHits, stayHit } = getDayOccupancyForRoom(rm.id, d);
+                      const checkoutHit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.status !== 'no_show' && r.check_out === d && r.check_in !== r.check_out);
                       const fmtWho = (r) => {
                         const gArr = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
                         return gArr.map((g) => g.full_name).filter(Boolean).join(' & ') || r.raw_excel_text || r.notes || r.reservation_code;
@@ -4663,9 +4712,8 @@ export default function YonetimApp() {
                         </td>
                         {ganttDays.map((d) => {
                           const isSingleDay = ganttDays.length === 1;
-                          const stayHits = reservations.filter((r) => r.room_id === rm.id && r.status !== 'cancelled' && !(r.status === 'checked_out' && d >= todayStr) && ((r.check_in === d && r.check_out === d) || (r.check_in <= d && r.check_out > d)));
-                          const stayHit = stayHits[0];
-                          const checkoutHit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_out === d && r.check_in !== r.check_out);
+                          const { stayHits, stayHit, incomingToday } = getDayOccupancyForRoom(rm.id, d);
+                          const checkoutHit = reservations.find((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.status !== 'no_show' && r.check_out === d && r.check_in !== r.check_out);
                           const nextUpcoming = isSingleDay
                             ? reservations
                                 .filter((r) => r.room_id === rm.id && r.status !== 'cancelled' && r.check_in >= (stayHit ? stayHit.check_out : d) && r.id !== stayHit?.id)
@@ -4704,9 +4752,12 @@ export default function YonetimApp() {
                               tooltip = `AYNI GÜN GİRİŞ-ÇIKIŞ: ${m.who} (${inT} → ${outT}) • ${m.ch}`;
                               pillClass = 'bg-cyan-500/25 border border-cyan-400/50 text-cyan-100 font-bold';
                             } else if (stayHit.status === 'checked_in') {
-                              label = checkoutHit ? '🔄 Dolu' : hasFlag ? '⚠️ Dolu' : '🔴 Dolu';
+                              const isOutTodayOrPast = stayHit.check_out <= d;
+                              label = incomingToday ? '🔄 Dolu • Çıkış/Giriş' : isOutTodayOrPast ? `🔴 Dolu (${outT} Çıkış)` : checkoutHit ? '🔄 Dolu' : hasFlag ? '⚠️ Dolu' : '🔴 Dolu';
                               subLine = isSingleDay
-                                ? `${m.who} • ${totalN}g (Kalan ${remN}g) • 📥 ${stayHit.check_in} (${inT}) → 📤 ${stayHit.check_out} (${outT}) • ${m.ch}${nextInfo}`
+                                ? `${m.who} • ${totalN}g (Kalan ${remN}g) • 📥 ${stayHit.check_in} (${inT}) → 📤 ${stayHit.check_out} (${outT}) • ${m.ch}${incomingToday ? ` | ⏭️ Giriş: ${getResMini(incomingToday).who}` : nextInfo}`
+                                : incomingToday
+                                ? `${shortWho} → ${getResMini(incomingToday).compactWho}`
                                 : `${shortWho} • ${m.ch}`;
                               pillClass = hasFlag
                                 ? 'bg-rose-600/30 border border-amber-400 text-rose-100 font-bold'
@@ -4791,7 +4842,7 @@ export default function YonetimApp() {
                   <tr>
                     <td className="py-2.5 pr-4 font-bold text-amber-300 sticky left-0 z-10 bg-[#182a50]">📊 Günlük Doluluk % &amp; Gelir</td>
                     {ganttDays.map((d) => {
-                      const dayStays = reservations.filter((r) => r.status !== 'cancelled' && !(r.status === 'checked_out' && d >= todayStr) && r.check_in <= d && r.check_out > d);
+                      const dayStays = reservations.filter((r) => isResOccupyingDate(r, d));
                       const occCnt = new Set(dayStays.filter((r) => r.status !== 'blocked').map((r) => r.room_id)).size;
                       const blkCnt = new Set(dayStays.filter((r) => r.status === 'blocked').map((r) => r.room_id)).size;
                       const sellable = Math.max(1, (rooms.length || 10) - blkCnt);
