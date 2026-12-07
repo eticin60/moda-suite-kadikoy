@@ -659,7 +659,7 @@ const SpatialGlassCard = ({ children, className = '', accent = 'rgba(251,191,36,
       <canvas
         data-snow-cap
         aria-hidden="true"
-        className="pointer-events-none absolute -top-[14px] left-0 right-0 w-full h-[38px] z-30"
+        className="pointer-events-none absolute -top-[15px] left-0 right-0 w-full h-[38px] z-30"
       />
       <motion.div
         ref={cardRef}
@@ -909,7 +909,7 @@ const WinterSnowCanvas = () => {
         capCtx.clearRect(0, 0, box.capCanvas.width, box.capCanvas.height);
 
         const R = box.radius || 20;
-        const BASE = 14;
+        const BASE = 16;
         const inset = Math.max(12, R * 0.85);
         const usableW = Math.max(20, box.width - inset * 2);
         const edgeTaper = (x) => {
@@ -2221,6 +2221,19 @@ export default function App() {
   const [bookingConfirmed, setBookingConfirmed] = useState(false);
   const [confirmedRoomNum, setConfirmedRoomNum] = useState('');
   const [legalModal, setLegalModal] = useState(null); // 'privacy' | 'terms' | 'refund' | null
+
+  useEffect(() => {
+    const anyModalOpen = Boolean(inspectSuite || photoManagerOpen || bookingModalOpen || legalModal);
+    if (!anyModalOpen) return undefined;
+    const prevBody = document.body.style.overflow;
+    const prevHtml = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevBody;
+      document.documentElement.style.overflow = prevHtml;
+    };
+  }, [inspectSuite, photoManagerOpen, bookingModalOpen, legalModal]);
   const [roomFilter, setRoomFilter] = useState('all');
   const [arkaBahceIndex, setArkaBahceIndex] = useState(0);
   const [syncedBookings, setSyncedBookings] = useState(() => loadSyncedBookings());
@@ -4473,7 +4486,7 @@ export default function App() {
                 ))}
               </div>
 
-              <div className="text-xs sm:text-sm text-stone-200 leading-relaxed space-y-3 max-h-[52vh] overflow-y-auto pr-2 rounded-2xl bg-white/[0.03] border border-white/10 p-4 sm:p-5">
+              <div tabIndex={-1} ref={(el) => { if (el) el.focus({ preventScroll: true }); }} className="text-xs sm:text-sm text-stone-200 leading-relaxed space-y-3 max-h-[52vh] overflow-y-auto overscroll-contain pr-2 rounded-2xl bg-white/[0.03] border border-white/10 p-4 sm:p-5 outline-none">
                 {legalModal === 'privacy' && (
                   <ol className="list-decimal pl-4 space-y-2.5">
                     <li>
@@ -4691,7 +4704,7 @@ export default function App() {
                 aria-hidden="true"
                 className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.22] saturate-115"
               />
-              <div className="relative z-10 max-h-[90vh] overflow-y-auto p-4 sm:p-6 space-y-3">
+              <div tabIndex={-1} ref={(el) => { if (el) el.focus({ preventScroll: true }); }} className="relative z-10 max-h-[90vh] overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-3 outline-none">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <span className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
@@ -4807,7 +4820,7 @@ export default function App() {
                 aria-hidden="true"
                 className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.22] saturate-115"
               />
-              <div className="relative z-10 max-h-[90vh] overflow-y-auto p-5 sm:p-7 space-y-5">
+              <div tabIndex={-1} ref={(el) => { if (el) el.focus({ preventScroll: true }); }} className="relative z-10 max-h-[90vh] overflow-y-auto overscroll-contain p-5 sm:p-7 space-y-5 outline-none">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <img
@@ -5132,7 +5145,7 @@ export default function App() {
                 aria-hidden="true"
                 className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.24] saturate-115"
               />
-              <div className="relative z-10 max-h-[90vh] overflow-y-auto overflow-x-hidden p-4 sm:p-7">
+              <div tabIndex={-1} ref={(el) => { if (el) el.focus({ preventScroll: true }); }} className="relative z-10 max-h-[90vh] overflow-y-auto overscroll-contain overflow-x-hidden p-4 sm:p-7 outline-none">
               <button
                 onClick={() => setBookingModalOpen(false)}
                 className="absolute top-5 right-5 w-9 h-9 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-stone-200 hover:text-white"
