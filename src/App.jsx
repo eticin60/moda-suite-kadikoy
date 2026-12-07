@@ -3538,6 +3538,9 @@ export default function App() {
                               </strong>
                             </span>
                           </div>
+                          <p className="text-[10px] text-stone-400 mt-1">
+                            KDV (%10) ve %2 Konaklama Vergisi dahildir.
+                          </p>
                         </div>
                         <button
                           onClick={() => setInspectSuite(suite)}
@@ -4556,6 +4559,9 @@ export default function App() {
               </button>
             </div>
             <div className="space-y-1 text-center">
+              <p className="text-[11px] text-amber-200/90 leading-relaxed">
+                T.C. Kültür ve Turizm Bakanlığı Turizm İşletmesi Belge No: <strong>27443</strong> (T-1: 028569) • Kadıköy Bld. Ruhsat No: <strong>2026/12</strong> • Gülex Turizm Otelcilik Ltd. Şti. (VKN: 4111098671)
+              </p>
               <p className="text-stone-200 font-medium tracking-wide">
                 © {new Date().getFullYear()} {t.footer.copyright.split('. ')[0]}
               </p>
@@ -4749,9 +4755,9 @@ export default function App() {
                       sunulmaktadır.
                     </li>
                     <li>
-                      <strong className="text-white">Kimlik Bildirme Zorunluluğu:</strong> 1774 sayılı Kimlik Bildirme
+                      <strong className="text-white">Kimlik Bildirme (KBS) ve 18 Yaş Sınırı:</strong> 1774 sayılı Kimlik Bildirme
                       Kanunu gereğince tesise girişte tüm yerli ve yabancı konukların (çocuklar dahil) geçerli resimli
-                      kimlik belgesi veya pasaport ibraz etmesi yasal zorunluluktur.
+                      kimlik belgesi veya pasaport ibraz etmesi ve <strong className="text-amber-300">anlık Emniyet KBS bildiriminin</strong> eksiksiz yapılması yasal zorunluluktur. <strong className="text-white">18 yaş altı konuklarda</strong> veli/vasi refakati veya noter/yazılı muvafakatnamesi zorunludur.
                     </li>
                     <li>
                       <strong className="text-white">Tesis Kuralları ve Sigara Yasağı:</strong> 4207 sayılı Kanun
@@ -4856,6 +4862,16 @@ export default function App() {
                       ve Arka Bahçe kafe-restoran harcamaları için geçerli T.C. vergi mevzuatına uygun{' '}
                       <strong className="text-amber-300">E-Fatura / E-Arşiv Fatura</strong> düzenlenir. Vergi unvanı,
                       vergi dairesi ve vergi numarası bilgilerinin giriş öncesinde iletilmesi yeterlidir.
+                    </li>
+                    <li>
+                      <strong className="text-white">Resmi Ruhsat &amp; Bakanlık Belge Bilgileri:</strong> İşletmemiz{' '}
+                      <strong className="text-amber-300">Gülex Turizm Otelcilik Limited Şirketi</strong> (Kadıköy Vergi
+                      Dairesi • VKN: <strong className="text-amber-300">4111098671</strong>) bünyesinde;{' '}
+                      <strong className="text-white">T.C. Kültür ve Turizm Bakanlığı Turizm İşletmesi Belgesi</strong>{' '}
+                      (Belge No: <strong className="text-amber-300">27443</strong>, Tarih: 13.08.2026, T-1 Serisi No:
+                      028569) ve <strong className="text-white">Kadıköy Belediyesi İşyeri Açma ve Çalışma Ruhsatı</strong>{' '}
+                      (Belge No: <strong className="text-amber-300">2026/12</strong>, Tarih: 18.06.2026 — Moda Pansiyon, 9
+                      Oda / 18 Yatak) ile yasal olarak faaliyet göstermektedir.
                     </li>
                     <li>
                       <strong className="text-white">1774 Sayılı KBS Bildirimi &amp; Sözleşme:</strong> Kurumsal
@@ -5079,6 +5095,9 @@ export default function App() {
                           <div className="text-[11px] text-amber-300 mt-0.5">
                             {suite.gallery.length + 1} Fotoğraf • İncele →
                           </div>
+                          <p className="text-[10px] text-stone-400 mt-1">
+                            KDV (%10) ve %2 Konaklama Vergisi dahildir.
+                          </p>
                         </div>
                       </button>
                     ))}
@@ -5372,6 +5391,9 @@ export default function App() {
                           <div className="text-[10px] text-stone-200/90 truncate">
                             Kadıköy Moda Suite ışıklar ve yılbaşı ruhuyla yeni yıla hazır ✨
                           </div>
+                          <p className="text-[10px] text-stone-400 mt-1">
+                            KDV (%10) ve %2 Konaklama Vergisi dahildir.
+                          </p>
                         </div>
                       </div>
                       <span className="text-lg leading-none shrink-0">🎁</span>
@@ -5473,6 +5495,9 @@ export default function App() {
                               {checkInDate} ({nights} gece) için müsait süitlerimizden birine tek dokunuşla geçebilirsiniz:
                             </p>
                           </div>
+                          <p className="text-[10px] text-stone-400 mt-1">
+                            KDV (%10) ve %2 Konaklama Vergisi dahildir.
+                          </p>
                         </div>
                         {freeAlts.length > 0 ? (
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1">
@@ -5651,6 +5676,9 @@ export default function App() {
                     </div>
                     <p className="text-[11px] text-stone-200 pt-1.5 border-t border-white/15 leading-relaxed">
                       {t.guideSection.checkinText} • {t.guideSection.breakfastText}. {t.booking.noteText}
+                    </p>
+                    <p className="text-[11px] text-amber-200/95 pt-1 border-t border-white/10 leading-relaxed">
+                      <strong>Fiyat &amp; Yasal Bilgi:</strong> Tüm oda fiyatlarına <strong>KDV (%10) ve %2 Konaklama Vergisi dahildir</strong>. 1774 sayılı Kanun gereğince girişte tüm konukların anlık Emniyet KBS bildirimi yapılır; 18 yaş altı konuklarda veli/vasi refakati veya yazılı muvafakatnamesi zorunludur.
                     </p>
                   </div>
 
@@ -5835,6 +5863,14 @@ export default function App() {
               onClick={async () => {
                 setCookieConsent('all');
                 setCookieConsentState('all');
+                if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
+                  window.gtag('consent', 'update', {
+                    ad_storage: 'granted',
+                    ad_user_data: 'granted',
+                    ad_personalization: 'granted',
+                    analytics_storage: 'granted',
+                  });
+                }
                 trackSiteEvent('cookie_accept_all', {}, lang);
                 try {
                   if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
@@ -5851,6 +5887,14 @@ export default function App() {
               onClick={() => {
                 setCookieConsent('essential_only');
                 setCookieConsentState('essential_only');
+                if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
+                  window.gtag('consent', 'update', {
+                    ad_storage: 'denied',
+                    ad_user_data: 'denied',
+                    ad_personalization: 'denied',
+                    analytics_storage: 'denied',
+                  });
+                }
               }}
               className="py-2 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-stone-200 font-semibold"
             >
