@@ -222,6 +222,7 @@ export default function KameralarApp() {
   }, [focusedCam, cameras]);
 
   const kSuffix = camKey ? `&k=${encodeURIComponent(camKey)}` : '';
+  const needsKey = cleanBase.includes('cam.modasuitehotel.com') && !camKey;
   const getStreamUrl = (ch) => `${cleanBase}/stream.html?src=cam${ch}&mode=webrtc,mse,hls${kSuffix}`;
   const getSnapshotUrl = (ch) => `${cleanBase}/api/frame.jpeg?src=cam${ch}&t=${snapTick}_${nonce}${kSuffix}`;
 
@@ -440,7 +441,9 @@ export default function KameralarApp() {
                   </div>
                 </div>
                 <div className="relative aspect-video bg-black flex items-center justify-center">
-                  {streamMode === 'live' ? (
+                  {needsKey ? (
+                    <span className="text-xs text-amber-300">🔐 Güvenlik anahtarı alınıyor...</span>
+                  ) : streamMode === 'live' ? (
                     <iframe key={`${cam.channel_num}-${nonce}-${cleanBase}-${kSuffix}`} title={cam.name} src={getStreamUrl(cam.channel_num)} className="w-full h-full border-0" allow="autoplay; fullscreen" />
                   ) : (
                     <img src={getSnapshotUrl(cam.channel_num)} alt={cam.name} onClick={() => setFocusedCam(cam)} className="w-full h-full object-cover cursor-pointer" />
