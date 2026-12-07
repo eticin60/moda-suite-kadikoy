@@ -655,7 +655,12 @@ const SpatialGlassCard = ({ children, className = '', accent = 'rgba(251,191,36,
   const sheen = useMotionTemplate`radial-gradient(circle at ${sheenX}% ${sheenY}%, ${accent}, transparent 65%)`;
 
   return (
-    <div style={{ perspective: 1300 }} className="w-full h-full">
+    <div style={{ perspective: 1300 }} className="relative w-full h-full">
+      <canvas
+        data-snow-cap
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-[14px] left-0 right-0 w-full h-[38px] z-30"
+      />
       <motion.div
         ref={cardRef}
         onMouseMove={handleMouseMove}
@@ -708,22 +713,32 @@ const WinterSnowCanvas = () => {
     let boxes = [];
 
     const refreshBoxes = () => {
-      const els = document.querySelectorAll('.liquid-glass-card, .liquid-glass');
+      const els = document.querySelectorAll('.liquid-glass-card');
       const next = [];
       els.forEach((el) => {
         if (el.closest('header') || el.closest('nav')) return;
         const rect = el.getBoundingClientRect();
         if (rect.width < 150 || rect.height < 60) return;
-        if (rect.bottom < -20 || rect.top > h + 20) return;
+        if (rect.bottom < -40 || rect.top > h + 40) return;
+        const capCanvas = el.parentElement?.querySelector('canvas[data-snow-cap]') || null;
+        const radius = Math.min(28, Math.max(8, parseFloat(getComputedStyle(el).borderTopLeftRadius) || 20));
         const n = Math.ceil(rect.width / STEP) + 1;
         let pile = piles.get(el);
         if (!pile || pile.cols.length !== n) {
           const cols = new Float32Array(n);
           if (pile) cols.set(pile.cols.subarray(0, Math.min(n, pile.cols.length)));
-          pile = { cols };
+          pile = { cols, hadSnow: false };
           piles.set(el, pile);
         }
-        next.push({ el, pile, left: rect.left, right: rect.right, top: rect.top, width: rect.width });
+        if (capCanvas) {
+          const cw = Math.round(rect.width);
+          const ch = 38;
+          if (capCanvas.width !== cw || capCanvas.height !== ch) {
+            capCanvas.width = cw;
+            capCanvas.height = ch;
+          }
+        }
+        next.push({ el, capCanvas, radius, pile, left: rect.left, right: rect.right, top: rect.top, width: rect.width });
       });
       boxes = next;
     };
@@ -880,51 +895,79 @@ const WinterSnowCanvas = () => {
           }
         }
 
-        if (maxH < 0.25) continue;
+        const capCtx = box.capCanvas?.getContext('2d');
+        if (!capCtx) continue;
 
-        const edge = (x) => {
+        if (maxH < 0.25) {
+          if (box.pile.hadSnow) {
+            capCtx.clearRect(0, 0, box.capCanvas.width, box.capCanvas.height);
+            box.pile.hadSnow = false;
+          }
+          continue;
+        }
+        box.pile.hadSnow = true;
+        capCtx.clearRect(0, 0, box.capCanvas.width, box.capCanvas.height);
+
+        const R = box.radius || 20;
+        const BASE = 14;
+        const cornerY = (x) => {
+          if (x < R) {
+            const dx = R - x;
+            return BASE + (R - Math.sqrt(Math.max(0, R * R - dx * dx)));
+          }
+          if (x > box.width - R) {
+            const dx = x - (box.width - R);
+            return BASE + (R - Math.sqrt(Math.max(0, R * R - dx * dx)));
+          }
+          return BASE;
+        };
+        const edgeTaper = (x) => {
           const d = Math.min(x, box.width - x);
-          const s = Math.min(1, d / 30);
+          const s = Math.min(1, d / (R * 1.15));
           return s * s * (3 - 2 * s);
         };
 
-        ctx.beginPath();
-        ctx.moveTo(box.left, box.top + 1.5);
+        capCtx.beginPath();
         for (let i = 0; i < n; i++) {
-          const x = i * STEP;
-          const ht = cols[i] * edge(x);
-          ctx.lineTo(box.left + x, box.top - ht);
+          const x = Math.min(box.width, i * STEP);
+          const yTop = cornerY(x) - cols[i] * edgeTaper(x);
+          if (i === 0) capCtx.moveTo(x, yTop);
+          else capCtx.lineTo(x, yTop);
         }
-        ctx.lineTo(box.right, box.top + 1.5);
-        ctx.closePath();
-        const grad = ctx.createLinearGradient(0, box.top - maxH, 0, box.top + 2);
-        grad.addColorStop(0, 'rgba(255,255,255,0.98)');
-        grad.addColorStop(0.55, 'rgba(236,247,255,0.94)');
-        grad.addColorStop(1, 'rgba(186,222,245,0.78)');
-        ctx.fillStyle = grad;
-        ctx.fill();
+        for (let i = n - 1; i >= 0; i--) {
+          const x = Math.min(box.width, i * STEP);
+          capCtx.lineTo(x, cornerY(x) + 1.5);
+        }
+        capCtx.closePath();
 
-        // üst kenarda parlak kristal çizgi
-        ctx.beginPath();
+        const grad = capCtx.createLinearGradient(0, BASE - maxH, 0, BASE + 4);
+        grad.addColorStop(0, 'rgba(255,255,255,0.98)');
+        grad.addColorStop(0.6, 'rgba(232,246,255,0.93)');
+        grad.addColorStop(1, 'rgba(186,222,245,0.75)');
+        capCtx.fillStyle = grad;
+        capCtx.fill();
+
+        capCtx.beginPath();
         for (let i = 0; i < n; i++) {
-          const x = i * STEP;
-          const ht = cols[i] * edge(x);
-          if (i === 0) ctx.moveTo(box.left + x, box.top - ht);
-          else ctx.lineTo(box.left + x, box.top - ht);
+          const x = Math.min(box.width, i * STEP);
+          const yTop = cornerY(x) - cols[i] * edgeTaper(x);
+          if (i === 0) capCtx.moveTo(x, yTop);
+          else capCtx.lineTo(x, yTop);
         }
-        // ucuz parıltı: shadowBlur yerine geniş yarı saydam çizgi (kare bütçesi için)
-        ctx.strokeStyle = 'rgba(186, 230, 253, 0.22)';
-        ctx.lineWidth = 4;
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-        ctx.lineWidth = 1.1;
-        ctx.stroke();
+        capCtx.strokeStyle = 'rgba(186, 230, 253, 0.25)';
+        capCtx.lineWidth = 3.5;
+        capCtx.stroke();
+        capCtx.strokeStyle = 'rgba(255,255,255,0.95)';
+        capCtx.lineWidth = 1.1;
+        capCtx.stroke();
 
         // kar kristali pırıltıları
         if (frame % 6 === 0) {
           const si = Math.floor(Math.random() * n);
           if (cols[si] > 2.2) {
-            puffs.push({ x: box.left + si * STEP, y: box.top - cols[si] * edge(si * STEP) - 1, vx: 0, vy: 0, r: 1.1, life: 0.9, twinkle: true });
+            const sx = Math.min(box.width, si * STEP);
+            const sy = cornerY(sx) - cols[si] * edgeTaper(sx) - 1;
+            puffs.push({ x: box.left + sx, y: box.top + (sy - BASE), vx: 0, vy: 0, r: 1.1, life: 0.9, twinkle: true });
           }
         }
       }
