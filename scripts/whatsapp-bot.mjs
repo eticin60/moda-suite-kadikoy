@@ -478,6 +478,102 @@ async function processSatisfactionAndCheckoutRewards(client) {
   }
 }
 
+const OUTBOX_MIME_BY_EXT = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  bmp: 'image/bmp',
+  svg: 'image/svg+xml',
+  pdf: 'application/pdf',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  xls: 'application/vnd.ms-excel',
+  csv: 'text/csv',
+  txt: 'text/plain',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  json: 'application/json',
+  xml: 'application/xml',
+  zip: 'application/zip',
+  rar: 'application/vnd.rar',
+  mp4: 'video/mp4',
+  mov: 'video/quicktime',
+  avi: 'video/x-msvideo',
+  mkv: 'video/x-matroska',
+  webm: 'video/webm',
+  '3gp': 'video/3gpp',
+  mp3: 'audio/mpeg',
+  ogg: 'audio/ogg',
+  wav: 'audio/wav',
+  m4a: 'audio/mp4',
+  aac: 'audio/aac',
+};
+
+function inferExtFromMime(mime = '') {
+  const clean = String(mime || '').split(';')[0].trim().toLowerCase();
+  const found = Object.entries(OUTBOX_MIME_BY_EXT).find(([, m]) => m === clean);
+  return found ? found[0] : 'bin';
+}
+
+async function buildOutboxMedia(details = {}) {
+  let base64Data = '';
+  let mime = String(details.media_mime || '').split(';')[0].trim().toLowerCase();
+  let filename = String(details.media_name || '').trim();
+
+  if (details.media_base64) {
+    const raw = String(details.media_base64).trim();
+    const dataUriMatch = raw.match(/^data:([^;]+);base64,(.+)$/i);
+    if (dataUriMatch) {
+      if (!mime || mime === 'application/octet-stream') mime = dataUriMatch[1].trim().toLowerCase();
+      base64Data = dataUriMatch[2].replace(/\s+/g, '');
+    } else {
+      base64Data = raw.replace(/\s+/g, '');
+    }
+  } else if (details.media_url) {
+    const urlStr = String(details.media_url).trim();
+    if (!filename) {
+      try {
+        const u = new URL(urlStr);
+        const base = path.basename(u.pathname);
+        if (base && base.includes('.')) filename = decodeURIComponent(base);
+      } catch {}
+    }
+    const res = await fetch(urlStr);
+    if (!res.ok) throw new Error(`Medya indirilemedi (HTTP ${res.status})`);
+    if (!mime || mime === 'application/octet-stream') {
+      const hdrMime = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      if (hdrMime && hdrMime !== 'application/octet-stream') mime = hdrMime;
+    }
+    const buf = Buffer.from(await res.arrayBuffer());
+    base64Data = buf.toString('base64');
+  }
+
+  if (!base64Data) return null;
+
+  const extFromName = filename.includes('.') ? filename.split('.').pop().toLowerCase() : '';
+  if ((!mime || mime === 'application/octet-stream') && extFromName && OUTBOX_MIME_BY_EXT[extFromName]) {
+    mime = OUTBOX_MIME_BY_EXT[extFromName];
+  }
+  if (!mime) mime = 'application/octet-stream';
+  if (!filename) filename = `modasuite-belge.${inferExtFromMime(mime)}`;
+
+  const isInlineVisualOrAudio =
+    (mime.startsWith('image/') && mime !== 'image/svg+xml') ||
+    mime.startsWith('video/') ||
+    mime.startsWith('audio/');
+  const sendAsDocument = details.as_document === true ? true : !isInlineVisualOrAudio;
+
+  return {
+    media: new MessageMedia(mime, base64Data, filename),
+    mime,
+    filename,
+    sendAsDocument,
+  };
+}
+
 async function processOutboxQueue(client) {
   const pending = await sbGet(`automation_logs?job_name=eq.wa_outbox&status=eq.pending&order=created_at.asc&limit=20&select=id,details`);
   if (!Array.isArray(pending) || pending.length === 0) return;
@@ -485,7 +581,12 @@ async function processOutboxQueue(client) {
   for (const row of pending) {
     const digits = normalizePhoneDigits(row.details?.phone || '');
     const text = String(row.details?.message || '').trim();
-    if (!digits || !text) {
+    const hasMedia = Boolean(
+      row.details?.media_base64 ||
+      row.details?.media_url ||
+      (row.details?.source === 'coupon_qr' && row.details?.qr_code)
+    );
+    if (!digits || (!text && !hasMedia)) {
       await fetch(`${SUPABASE_URL}/rest/v1/automation_logs?id=eq.${row.id}`, {
         method: 'PATCH', headers: sbHeaders, body: JSON.stringify({ status: 'failed' }),
       }).catch(() => {});
@@ -509,14 +610,29 @@ async function processOutboxQueue(client) {
           lang,
         });
         const qrMedia = new MessageMedia('image/jpeg', qrBuf.toString('base64'), `${row.details.qr_code}.jpg`);
-        await safeSendMessage(client, wid._serialized, qrMedia, { caption: text, linkPreview: true });
-      } else if (row.details?.media_base64) {
-        const customMedia = new MessageMedia(
-          row.details.media_mime || 'image/jpeg',
-          row.details.media_base64,
-          row.details.media_name || 'modasuite-belge.jpg'
-        );
-        await safeSendMessage(client, wid._serialized, customMedia, { caption: text, linkPreview: true });
+        await safeSendMessage(client, wid._serialized, qrMedia, { caption: text || undefined, linkPreview: true });
+      } else if (row.details?.media_base64 || row.details?.media_url) {
+        const built = await buildOutboxMedia(row.details);
+        if (!built) throw new Error('Medya içeriği boş');
+        const sendOpts = {
+          caption: text || undefined,
+          linkPreview: true,
+          ...(built.sendAsDocument ? { sendMediaAsDocument: true } : {}),
+        };
+        try {
+          await safeSendMessage(client, wid._serialized, built.media, sendOpts);
+        } catch (mediaErr) {
+          // Video/özel format inline gönderilemezse belge (dosya) olarak tekrar dene
+          if (!built.sendAsDocument) {
+            await safeSendMessage(client, wid._serialized, built.media, {
+              caption: text || undefined,
+              linkPreview: true,
+              sendMediaAsDocument: true,
+            });
+          } else {
+            throw mediaErr;
+          }
+        }
       } else {
         await safeSendMessage(client, wid._serialized, text, { linkPreview: true });
       }
