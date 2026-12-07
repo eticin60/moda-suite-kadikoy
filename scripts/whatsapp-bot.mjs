@@ -510,6 +510,13 @@ async function processOutboxQueue(client) {
         });
         const qrMedia = new MessageMedia('image/jpeg', qrBuf.toString('base64'), `${row.details.qr_code}.jpg`);
         await safeSendMessage(client, wid._serialized, qrMedia, { caption: text, linkPreview: true });
+      } else if (row.details?.media_base64) {
+        const customMedia = new MessageMedia(
+          row.details.media_mime || 'image/jpeg',
+          row.details.media_base64,
+          row.details.media_name || 'modasuite-belge.jpg'
+        );
+        await safeSendMessage(client, wid._serialized, customMedia, { caption: text, linkPreview: true });
       } else {
         await safeSendMessage(client, wid._serialized, text, { linkPreview: true });
       }
