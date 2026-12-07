@@ -3360,6 +3360,7 @@ export default function App() {
           BÖLÜM 3: MODA SUITE 3D SÜİT KOLEKSİYONU & GERÇEK ODA GALERİSİ
       ===================================================================== */}
       <section id="suitler" className="relative pt-8 pb-16 sm:pt-10 sm:pb-24 px-4 sm:px-8 z-20">
+        <div id="rezervasyon" className="absolute -top-24" />
         <div className="max-w-7xl mx-auto">
           <div className="rounded-3xl bg-white/[0.08] backdrop-blur-xl border border-white/25 p-6 sm:p-8 mb-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div>
@@ -3756,7 +3757,7 @@ export default function App() {
       {/* =====================================================================
           BÖLÜM 6: KONUM, İLETİŞİM & DOĞRUDAN REZERVASYON
       ===================================================================== */}
-      <section id="rezervasyon" className="relative py-16 sm:py-24 px-4 sm:px-8 z-20 pb-20 lg:pb-24">
+      <section id="iletisim" className="relative py-16 sm:py-24 px-4 sm:px-8 z-20 pb-20 lg:pb-24">
         <div className="max-w-7xl mx-auto">
           <div className="grid lg:grid-cols-12 gap-8 items-stretch">
             <div className="lg:col-span-5 rounded-3xl bg-white/[0.09] backdrop-blur-xl border border-white/25 p-7 sm:p-9 flex flex-col justify-between">
