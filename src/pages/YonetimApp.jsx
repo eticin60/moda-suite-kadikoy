@@ -925,8 +925,14 @@ export default function YonetimApp() {
           setHistoryReservations(nextHistList);
         }
         if (Array.isArray(portalData.guests)) setGuests(portalData.guests);
-        if (Array.isArray(portalData.orders)) setOrders(portalData.orders);
-        if (Array.isArray(portalData.ledger)) setLedger(portalData.ledger);
+        const resolvedOrders = Array.isArray(portalData.orders) && portalData.orders.length > 0
+          ? portalData.orders
+          : (Array.isArray(notifRes?.orders) ? notifRes.orders : []);
+        setOrders(resolvedOrders);
+        const resolvedLedger = Array.isArray(portalData.ledger) && portalData.ledger.length > 0
+          ? portalData.ledger
+          : (Array.isArray(notifRes?.ledger) ? notifRes.ledger : []);
+        setLedger(resolvedLedger);
         if (Array.isArray(portalData.hk_logs)) processHkLogs(portalData.hk_logs, nextRooms);
         if (Array.isArray(portalData.menu_items)) setMenuItems(portalData.menu_items);
         setOfflineCacheMeta({ active: false, at: new Date().toISOString(), reason: '' });
@@ -936,7 +942,7 @@ export default function YonetimApp() {
             reservations: nextResList.slice(0, 250),
             historyReservations: nextHistList.slice(0, 250),
             guests: (portalData.guests || []).slice(0, 300),
-            ledger: (portalData.ledger || []).slice(0, 120),
+            ledger: resolvedLedger.slice(0, 200),
             savedAt: new Date().toISOString(),
           }));
         } catch {}

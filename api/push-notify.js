@@ -26,17 +26,24 @@ export default async function handler(req, res) {
     const authData = await authRes.json().catch(() => null);
     if (!authRes.ok || !authData?.id) return res.status(401).json({ error: 'Unauthorized' });
 
-    const [staffRes, autoRes, tableRes] = await Promise.all([
+    const canSeeFinance = ['patron', 'developer'].includes(String(authData.role || '').toLowerCase());
+    const [staffRes, autoRes, tableRes, ledgerRes, ordersRes] = await Promise.all([
       fetch(`${baseUrl}/rest/v1/staff_action_logs?select=*&order=created_at.desc&limit=60`, { headers }),
       fetch(`${baseUrl}/rest/v1/automation_logs?select=*&order=created_at.desc&limit=80`, { headers }),
       fetch(`${baseUrl}/rest/v1/table_reservations?select=*&order=created_at.desc&limit=25`, { headers }),
+      canSeeFinance
+        ? fetch(`${baseUrl}/rest/v1/finance_ledger?select=*&order=entry_date.desc&limit=200`, { headers })
+        : Promise.resolve(null),
+      fetch(`${baseUrl}/rest/v1/folio_orders?select=*,folio_order_items(*)&order=created_at.desc&limit=60`, { headers }),
     ]);
-    const [staffLogs, autoLogs, tableResLogs] = await Promise.all([
+    const [staffLogs, autoLogs, tableResLogs, ledger, orders] = await Promise.all([
       staffRes.ok ? staffRes.json().catch(() => []) : [],
       autoRes.ok ? autoRes.json().catch(() => []) : [],
       tableRes.ok ? tableRes.json().catch(() => []) : [],
+      ledgerRes && ledgerRes.ok ? ledgerRes.json().catch(() => []) : [],
+      ordersRes.ok ? ordersRes.json().catch(() => []) : [],
     ]);
-    return res.status(200).json({ ok: true, staffLogs, autoLogs, tableResLogs });
+    return res.status(200).json({ ok: true, staffLogs, autoLogs, tableResLogs, ledger, orders });
   }
 
   // 1. Abonelik Kaydet (Yönetici / Yazılımcı cihazı)
