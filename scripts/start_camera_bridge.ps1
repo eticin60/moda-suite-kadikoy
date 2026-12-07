@@ -1,17 +1,35 @@
-param(
-    [switch]$WithTunnel
+﻿param(
+    [switch]$WithTunnel,
+    [string]$NvrUser = "",
+    [string]$NvrPass = ""
 )
 
 $ErrorActionPreference = "Stop"
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$configPath = Join-Path $scriptDir "go2rtc.yaml"
+$rootDir = Split-Path -Parent $scriptDir
+$templatePath = Join-Path $scriptDir "go2rtc.yaml"
+$localConfigPath = Join-Path $scriptDir "go2rtc.local.yaml"
 $exePath = Join-Path $scriptDir "go2rtc.exe"
 
-if (-not (Test-Path $configPath)) {
-    Write-Error "Config bulunamadi: $configPath"
+# .env.local dosyasından NVR_USER ve NVR_PASS oku
+$envPath = Join-Path $rootDir ".env.local"
+if (Test-Path $envPath) {
+    foreach ($line in Get-Content $envPath) {
+        if ($line -match '^\s*NVR_USER\s*=\s*(.+)$' -and -not $NvrUser) { $NvrUser = $Matches[1].Trim().Trim('"').Trim("'") }
+        if ($line -match '^\s*NVR_PASS\s*=\s*(.+)$' -and -not $NvrPass) { $NvrPass = $Matches[1].Trim().Trim('"').Trim("'") }
+    }
+}
+
+if (-not $NvrUser -or -not $NvrPass) {
+    Write-Error "NVR_USER veya NVR_PASS eksik! .env.local icine ekleyin veya -NvrUser / -NvrPass parametresi verin."
     exit 1
 }
+
+$encodedUser = [System.Uri]::EscapeDataString($NvrUser)
+$encodedPass = [System.Uri]::EscapeDataString($NvrPass)
+$yamlContent = (Get-Content $templatePath -Raw) -replace 'NVR_USER', $encodedUser -replace 'NVR_PASS', $encodedPass
+Set-Content -Path $localConfigPath -Value $yamlContent -Encoding UTF8
 
 if (-not (Test-Path $exePath)) {
     $cmd = Get-Command go2rtc -ErrorAction SilentlyContinue
@@ -27,9 +45,9 @@ if (-not (Test-Path $exePath)) {
     }
 }
 
-Write-Host "go2rtc kamera koprusu baslatiliyor (http://127.0.0.1:1984)..."
+Write-Host "go2rtc 8-kanal kamera koprusu baslatiliyor (http://127.0.0.1:1984)..." -ForegroundColor Green
 if ($WithTunnel) {
-    Start-Process -FilePath $exePath -ArgumentList "-config", "`"$configPath`"" -WindowStyle Hidden
+    Start-Process -FilePath $exePath -ArgumentList "-config", "`"$localConfigPath`"" -WindowStyle Hidden
     $cfPath = Join-Path $scriptDir "cloudflared.exe"
     if (-not (Test-Path $cfPath)) {
         $cfCmd = Get-Command cloudflared -ErrorAction SilentlyContinue
@@ -40,8 +58,8 @@ if ($WithTunnel) {
             Invoke-WebRequest -Uri "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe" -OutFile $cfPath -UseBasicParsing
         }
     }
-    Write-Host "Mobil veri / dis ag tuneli aciliyor..."
+    Write-Host "Mobil veri / dis ag tuneli aciliyor (asagida cikan https://...trycloudflare.com linkini Yonetim Paneli > Kameralar kutusuna yapisitirin):" -ForegroundColor Cyan
     & $cfPath tunnel --url http://127.0.0.1:1984
 } else {
-    & $exePath -config $configPath
+    & $exePath -config $localConfigPath
 }

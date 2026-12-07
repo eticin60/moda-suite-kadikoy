@@ -1,19 +1,31 @@
-# Moda Suite Hotel — go2rtc Kamera Köprüsü (Xiongmai / XMEye NVR: 192.168.1.31)
-# Kullanım: scripts\start_camera_bridge.ps1 (veya -WithTunnel ile mobil veri/dış ağ)
+# Moda Suite Hotel — go2rtc 8-Kanal Kamera Köprüsü (Xiongmai / XMEye NVR: 192.168.1.31:34567)
+# Kullanım: scripts\start_camera_bridge.ps1 -WithTunnel
 api:
   listen: ":1984"
   origin: "*"
 
 streams:
   cam1:
-    - dvrip://admin:SIFRENIZ@192.168.1.31:34567?channel=0&subtype=1
-    - rtsp://192.168.1.31:554/user=admin&password=SIFRENIZ&channel=1&stream=1.sdp?
+    - dvrip://NVR_USER:NVR_PASS@192.168.1.31:34567?channel=0&subtype=1
+    - rtsp://NVR_USER:NVR_PASS@192.168.1.31:554/user=NVR_USER&password=NVR_PASS&channel=1&stream=1.sdp?
   cam2:
-    - dvrip://admin:SIFRENIZ@192.168.1.31:34567?channel=1&subtype=1
-    - rtsp://192.168.1.31:554/user=admin&password=SIFRENIZ&channel=2&stream=1.sdp?
+    - dvrip://NVR_USER:NVR_PASS@192.168.1.31:34567?channel=1&subtype=1
+    - rtsp://NVR_USER:NVR_PASS@192.168.1.31:554/user=NVR_USER&password=NVR_PASS&channel=2&stream=1.sdp?
   cam3:
-    - dvrip://admin:SIFRENIZ@192.168.1.31:34567?channel=2&subtype=1
-    - rtsp://192.168.1.31:554/user=admin&password=SIFRENIZ&channel=3&stream=1.sdp?
+    - dvrip://NVR_USER:NVR_PASS@192.168.1.31:34567?channel=2&subtype=1
+    - rtsp://NVR_USER:NVR_PASS@192.168.1.31:554/user=NVR_USER&password=NVR_PASS&channel=3&stream=1.sdp?
   cam4:
-    - dvrip://admin:SIFRENIZ@192.168.1.31:34567?channel=3&subtype=1
-    - rtsp://192.168.1.31:554/user=admin&password=SIFRENIZ&channel=4&stream=1.sdp?
+    - dvrip://NVR_USER:NVR_PASS@192.168.1.31:34567?channel=3&subtype=1
+    - rtsp://NVR_USER:NVR_PASS@192.168.1.31:554/user=NVR_USER&password=NVR_PASS&channel=4&stream=1.sdp?
+  cam5:
+    - dvrip://NVR_USER:NVR_PASS@192.168.1.31:34567?channel=4&subtype=1
+    - rtsp://NVR_USER:NVR_PASS@192.168.1.31:554/user=NVR_USER&password=NVR_PASS&channel=5&stream=1.sdp?
+  cam6:
+    - dvrip://NVR_USER:NVR_PASS@192.168.1.31:34567?channel=5&subtype=1
+    - rtsp://NVR_USER:NVR_PASS@192.168.1.31:554/user=NVR_USER&password=NVR_PASS&channel=6&stream=1.sdp?
+  cam7:
+    - dvrip://NVR_USER:NVR_PASS@192.168.1.31:34567?channel=6&subtype=1
+    - rtsp://NVR_USER:NVR_PASS@192.168.1.31:554/user=NVR_USER&password=NVR_PASS&channel=7&stream=1.sdp?
+  cam8:
+    - dvrip://NVR_USER:NVR_PASS@192.168.1.31:34567?channel=7&subtype=1
+    - rtsp://NVR_USER:NVR_PASS@192.168.1.31:554/user=NVR_USER&password=NVR_PASS&channel=8&stream=1.sdp?
