@@ -111,62 +111,81 @@ async function logAutomation(jobName, status, details) {
 async function renderZReportJpegBuffer(client, report) {
   const fmtTry = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`;
   const roomRows = Array.isArray(report.roomDetails) ? report.roomDetails : [];
-  const totalH = 1760 + roomRows.length * 46;
-  const html = `<!doctype html><html><body style="margin:0;background:#0b1426;font-family:'Segoe UI',Arial,sans-serif;color:#fff;width:1080px;height:${totalH}px;box-sizing:border-box;padding:48px 64px;border-top:12px solid #f59e0b;">
-    <div style="color:#fbbf24;font-size:32px;font-weight:800;">KADIKÖY MODA SUITE</div>
-    <div style="font-size:44px;font-weight:800;margin-top:6px;">GÜN SONU Z-RAPORU</div>
-    <div style="color:#94a3b8;font-size:24px;margin-top:6px;">Tarih: ${report.dateStr} • Saat: ${report.generatedAt}</div>
+  let logoSrc = 'https://www.modasuitehotel.com/assets/main-logo.png';
+  try {
+    const localLogoPath = path.join(ROOT, 'public', 'assets', 'main-logo.png');
+    if (fs.existsSync(localLogoPath)) {
+      logoSrc = `data:image/png;base64,${fs.readFileSync(localLogoPath).toString('base64')}`;
+    }
+  } catch {}
+  const occPct = report.occupancy.totalRooms ? Math.round((report.occupancy.occupied / report.occupancy.totalRooms) * 100) : 0;
+  const totalH = 1920 + roomRows.length * 44;
+  const html = `<!doctype html><html><body style="margin:0;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#111827;width:1080px;height:${totalH}px;box-sizing:border-box;padding:34px 44px;border:2px solid #e5e7eb;">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #065f46;padding-bottom:18px;margin-bottom:20px;">
+      <div style="display:flex;align-items:center;gap:18px;">
+        <img src="${logoSrc}" style="width:86px;height:86px;border-radius:16px;object-fit:cover;border:3px solid #059669;" />
+        <div>
+          <div style="font-size:28px;font-weight:800;color:#065f46;">MODA SUITES KADIKÖY &amp; ARKA BAHÇE</div>
+          <div style="font-size:16px;color:#6b7280;margin-top:3px;">Caferağa Mah. Kadıköy / İstanbul • www.modasuitehotel.com</div>
+          <div style="font-size:21px;font-weight:700;color:#111827;margin-top:6px;">Günlük Z-Raporu (${report.dateStr}) — Doluluk: ${report.occupancy.occupied}/${report.occupancy.totalRooms} (%${occPct})</div>
+        </div>
+      </div>
+      <div style="text-align:right;font-size:16px;color:#4b5563;">
+        <div><strong>Saat:</strong> ${report.generatedAt}</div>
+        <div>Resmî İşletme Çıktısı</div>
+      </div>
+    </div>
 
-    <div style="margin-top:32px;background:rgba(255,255,255,0.06);border:2px solid rgba(255,255,255,0.14);border-radius:24px;padding:28px 32px;">
-      <div style="color:#fbbf24;font-size:24px;font-weight:800;margin-bottom:18px;">💰 KASA & TAHSİLAT DAĞILIMI (BUGÜN)</div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px;">
       ${[
-        ['Nakit Tahsilat', fmtTry(report.finance.cashIn), '#34d399'],
-        ['POS / Kredi Kartı', fmtTry(report.finance.posIn), '#38bdf8'],
-        ['Şirket IBAN', fmtTry(report.finance.companyIbanIn), '#a78bfa'],
-        ['Şahıs IBAN / Havale', fmtTry(report.finance.personalIbanIn), '#c084fc'],
-        ['Diğer Gelirler', fmtTry(report.finance.otherIn), '#e2e8f0'],
-        ['Toplam Gider / Masraf', `-${fmtTry(report.finance.totalExpense)}`, '#fb7185'],
-        ['NET KASA (GELİR - GİDER)', fmtTry(report.finance.netCashflow), '#fbbf24'],
-      ].map(([k, v, c]) => `<div style="display:flex;justify-content:space-between;font-size:24px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06);"><span style="color:#cbd5e1;">${k}</span><strong style="color:${c};">${v}</strong></div>`).join('')}
+        ['💵 Nakit Giriş', fmtTry(report.finance.cashIn)],
+        ['💳 POS / Kart', fmtTry(report.finance.posIn)],
+        ['🏦 Şirket/Şahıs IBAN', fmtTry(report.finance.companyIbanIn + report.finance.personalIbanIn)],
+        ['➖ Gider / Net Kasa', `-${fmtTry(report.finance.totalExpense)} / ${fmtTry(report.finance.netCashflow)}`],
+      ].map(([k, v]) => `<div style="border:1.5px solid #d1d5db;border-radius:12px;padding:14px 16px;background:#f9fafb;"><div style="font-size:15px;color:#6b7280;font-weight:600;">${k}</div><div style="font-size:22px;font-weight:800;color:#111827;margin-top:6px;">${v}</div></div>`).join('')}
     </div>
 
-    <div style="margin-top:26px;background:rgba(255,255,255,0.06);border:2px solid rgba(255,255,255,0.14);border-radius:24px;padding:28px 32px;">
-      <div style="color:#34d399;font-size:24px;font-weight:800;margin-bottom:18px;">🍽️ ODA SERVİSİ & ARKA BAHÇE DETAYI</div>
-      ${[
-        [`Oda Servisi Siparişleri (${report.fb.roomServiceCount} Adet)`, fmtTry(report.fb.roomServiceTotal), '#34d399'],
-        [`Arka Bahçe Masa Siparişleri (${report.fb.gardenOrderCount} Adet)`, fmtTry(report.fb.gardenOrderTotal), '#34d399'],
-        ['Arka Bahçe Kasa Geliri (Toplam)', fmtTry(report.fb.gardenIncome), '#6ee7b7'],
-        ['Arka Bahçe Gideri', `-${fmtTry(report.fb.gardenExpense)}`, '#fb7185'],
-        ['Bekleyen Açık Bakiye', `${report.finance.pendingCount} Rez • ${fmtTry(report.finance.pendingTotalTry)}`, '#fbbf24'],
-      ].map(([k, v, c]) => `<div style="display:flex;justify-content:space-between;font-size:24px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06);"><span style="color:#cbd5e1;">${k}</span><strong style="color:${c};">${v}</strong></div>`).join('')}
-    </div>
+    ${[
+      ['💰 Kasa & Tahsilat Dağılımı (Bugün)', [
+        ['Nakit Tahsilat', fmtTry(report.finance.cashIn), '#047857'],
+        ['POS / Kredi Kartı', fmtTry(report.finance.posIn), '#0369a1'],
+        ['Şirket IBAN (Gulex)', fmtTry(report.finance.companyIbanIn), '#6d28d9'],
+        ['Şahıs IBAN / Havale', fmtTry(report.finance.personalIbanIn), '#7c3aed'],
+        ['Diğer Gelirler', fmtTry(report.finance.otherIn), '#374151'],
+        ['Toplam Gider / Masraf', `-${fmtTry(report.finance.totalExpense)}`, '#be123c'],
+        ['NET KASA (GELİR - GİDER)', fmtTry(report.finance.netCashflow), '#065f46'],
+      ]],
+      ['🍽️ Oda Servisi & Arka Bahçe Detayı', [
+        [`Oda Servisi Siparişleri (${report.fb.roomServiceCount} Adet)`, fmtTry(report.fb.roomServiceTotal), '#047857'],
+        [`Arka Bahçe Masa Siparişleri (${report.fb.gardenOrderCount} Adet)`, fmtTry(report.fb.gardenOrderTotal), '#047857'],
+        ['Arka Bahçe Kasa Geliri (Toplam)', fmtTry(report.fb.gardenIncome), '#047857'],
+        ['Arka Bahçe Gideri', `-${fmtTry(report.fb.gardenExpense)}`, '#be123c'],
+        ['Açık Bakiyeler (Bugün & Geçmiş)', `${report.finance.pendingCount} Rez • ${fmtTry(report.finance.pendingTotalTry)}`, '#b45309'],
+      ]],
+      ['🏨 Operasyon, Temizlik, KBS & Platform Hakedişleri', [
+        ['Aktif Doluluk & Giriş/Çıkış', `${report.occupancy.occupied}/${report.occupancy.totalRooms} Oda (${report.occupancy.checkInsToday} Giriş • ${report.occupancy.checkOutsToday} Çıkış)`, '#111827'],
+        ['Temizlik Durumu', `${report.occupancy.cleanRooms} Temiz • ${report.occupancy.dirtyRooms} Temizlik Bekliyor`, '#047857'],
+        ['Emniyet KBS / Kimlik Eksik (Aktif)', report.occupancy.kbsMissingGuests > 0 ? `${report.occupancy.kbsMissingGuests} Kişi Eksik` : 'Tamam (0 Eksik)', report.occupancy.kbsMissingGuests > 0 ? '#be123c' : '#047857'],
+        [`Airbnb (${report.ota?.airbnbCount || 0} Rez — Kasadan Ayrı)`, report.ota?.airbnbLabel || '₺0', '#be185d'],
+        [`Expedia / Hotels.com (${report.ota?.expediaCount || 0} Rez — Kasadan Ayrı)`, report.ota?.expediaLabel || '₺0', '#1d4ed8'],
+      ]],
+      [`🛏️ Oda Oda Durum (${report.occupancy.occupied} Dolu / ${report.occupancy.totalRooms - report.occupancy.occupied} Boş)`, roomRows.map((rm) => [
+        `Oda ${rm.roomNumber} ${rm.occupied ? '🔴' : '🟢'} ${rm.occupied ? rm.guestName.slice(0, 24) + ' (' + rm.span + ')' : ''}`,
+        rm.occupied ? rm.payNote : rm.summary,
+        rm.occupied ? '#b45309' : '#047857',
+      ])],
+    ].map(([secTitle, rows]) => `
+      <div style="margin-bottom:22px;">
+        <div style="color:#065f46;font-size:21px;font-weight:800;margin-bottom:8px;">${secTitle}</div>
+        <table style="width:100%;border-collapse:collapse;">
+          ${rows.map(([k, v, vc], i) => `<tr style="background:${i % 2 === 0 ? '#ecfdf5' : '#ffffff'};"><td style="border:1px solid #d1d5db;padding:9px 14px;font-size:18px;color:#1f2937;">${k}</td><td style="border:1px solid #d1d5db;padding:9px 14px;font-size:19px;font-weight:800;text-align:right;color:${vc};">${v}</td></tr>`).join('')}
+        </table>
+      </div>
+    `).join('')}
 
-    <div style="margin-top:26px;background:rgba(255,255,255,0.06);border:2px solid rgba(255,255,255,0.14);border-radius:24px;padding:28px 32px;">
-      <div style="color:#38bdf8;font-size:24px;font-weight:800;margin-bottom:18px;">🏨 OPERASYON, TEMİZLİK & KBS ÖZETİ</div>
-      ${[
-        ['Aktif Doluluk', `${report.occupancy.occupied} / ${report.occupancy.totalRooms} Oda`, '#ffffff'],
-        ['Bugünkü Giriş / Çıkış', `${report.occupancy.checkInsToday} Giriş • ${report.occupancy.checkOutsToday} Çıkış`, '#38bdf8'],
-        ['Temizlik Durumu', `${report.occupancy.cleanRooms} Temiz • ${report.occupancy.dirtyRooms} Temizlik Bekliyor`, '#a7f3d0'],
-        ['Emniyet KBS / Kimlik Eksik', report.occupancy.kbsMissingGuests > 0 ? `${report.occupancy.kbsMissingGuests} Kişi Eksik` : 'Tamam (0 Eksik)', report.occupancy.kbsMissingGuests > 0 ? '#fb7185' : '#34d399'],
-        ['Toplam Günlük Ciro', fmtTry(report.finance.totalIncome), '#fbbf24'],
-      ].map(([k, v, c]) => `<div style="display:flex;justify-content:space-between;font-size:24px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06);"><span style="color:#cbd5e1;">${k}</span><strong style="color:${c};">${v}</strong></div>`).join('')}
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:34px;padding-top:18px;border-top:2px dashed #9ca3af;">
+      ${['Ön Büro / Resepsiyon İmza', 'Misafir / İlgili İmza', 'Yönetim Onay & Kaşe'].map((s) => `<div style="text-align:center;font-size:16px;color:#374151;"><div style="margin-top:42px;border-top:1.5px solid #6b7280;padding-top:6px;font-weight:700;">${s}</div></div>`).join('')}
     </div>
-
-    <div style="margin-top:26px;background:rgba(255,255,255,0.06);border:2px solid rgba(255,255,255,0.14);border-radius:24px;padding:28px 32px;">
-      <div style="color:#f472b6;font-size:24px;font-weight:800;margin-bottom:18px;">🌐 PLATFORM HAKEDİŞLERİ (KASADAN AYRI)</div>
-      ${[
-        [`Airbnb (${report.ota?.airbnbCount || 0} Rez)`, report.ota?.airbnbLabel || '₺0', '#f9a8d4'],
-        [`Expedia / Hotels.com (${report.ota?.expediaCount || 0} Rez)`, report.ota?.expediaLabel || '₺0', '#93c5fd'],
-        ['Nakit/POS/IBAN Kasasına Karışmaz', 'Ayrı Takip ✓', '#94a3b8'],
-      ].map(([k, v, c]) => `<div style="display:flex;justify-content:space-between;font-size:24px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06);"><span style="color:#cbd5e1;">${k}</span><strong style="color:${c};">${v}</strong></div>`).join('')}
-    </div>
-
-    <div style="margin-top:26px;background:rgba(255,255,255,0.06);border:2px solid rgba(255,255,255,0.14);border-radius:24px;padding:28px 32px;">
-      <div style="color:#fbbf24;font-size:24px;font-weight:800;margin-bottom:14px;">🛏️ ODA ODA DURUM (${report.occupancy.occupied} DOLU / ${report.occupancy.totalRooms - report.occupancy.occupied} BOŞ)</div>
-      ${roomRows.map((rm) => `<div style="display:flex;justify-content:space-between;font-size:21px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.06);"><span style="color:#e2e8f0;">Oda ${rm.roomNumber} ${rm.occupied ? '🔴 ' + rm.guestName.slice(0, 22) + ' (' + rm.span + ')' : '🟢'}</span><strong style="color:${rm.occupied ? '#fde68a' : '#6ee7b7'};">${rm.occupied ? rm.payNote : rm.summary}</strong></div>`).join('')}
-    </div>
-
-    <div style="margin-top:28px;color:#64748b;font-size:20px;">Moda Suite PMS Otomatik Z-Raporu • www.modasuitehotel.com</div>
   </body></html>`;
 
   const browser = client.pupBrowser;

@@ -1047,6 +1047,9 @@ export default function YonetimApp() {
     const channel = supabase
       .channel('pms-live-sync')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, (payload) => {
+        if (payload?.new?.id) {
+          setRooms((prev) => prev.map((rm) => (Number(rm.id) === Number(payload.new.id) ? { ...rm, ...payload.new } : rm)));
+        }
         const nextSt = payload?.new?.housekeeping_status;
         const prevSt = payload?.old?.housekeeping_status;
         const rmNo = payload?.new?.room_number || payload?.new?.id;
@@ -1076,6 +1079,11 @@ export default function YonetimApp() {
         const ev = payload?.eventType;
         const nRow = payload?.new;
         const oRow = payload?.old;
+        if (ev === 'UPDATE' && nRow?.id) {
+          setReservations((prev) => prev.map((r) => (r.id === nRow.id ? { ...r, ...nRow } : r)));
+        } else if (ev === 'DELETE' && oRow?.id) {
+          setReservations((prev) => prev.filter((r) => r.id !== oRow.id));
+        }
         if (nRow && nRow.status !== 'blocked') {
           const rmObj = rooms.find((x) => Number(x.id) === Number(nRow.room_id));
           const rmNo = rmObj?.room_number || nRow.room_id || '?';
@@ -7251,8 +7259,30 @@ export default function YonetimApp() {
                   <button
                     type="button"
                     onClick={() => {
-                      const trs = ledger.map((l) => `<tr><td>${l.entry_date}</td><td>${l.entry_type.toUpperCase()}</td><td>${l.payment_method}</td><td>${l.description || ''}</td><td><strong>${l.entry_type === 'gelir' ? '+' : '-'}${currencySymbol(parseLedgerCurrency(l))}${l.amount}</strong></td></tr>`).join('');
-                      printHtmlReport('Kasa Gelir / Gider / Kâr Raporu', `${ledger.length} Hareket`, `<table><thead><tr><th>Tarih</th><th>Tip</th><th>Yöntem</th><th>Açıklama</th><th>Tutar</th></tr></thead><tbody>${trs}</tbody></table>`);
+                      const sumByCur = (cur, type) => ledger.filter((l) => parseLedgerCurrency(l) === cur && (type ? l.entry_type === type : l.entry_type !== 'gelir')).reduce((s, l) => s + Number(l.amount || 0), 0);
+                      const tryIn = sumByCur('TRY', 'gelir');
+                      const tryOut = sumByCur('TRY', null);
+                      const tryNet = tryIn - tryOut;
+                      const eurIn = sumByCur('EUR', 'gelir');
+                      const eurOut = sumByCur('EUR', null);
+                      const usdIn = sumByCur('USD', 'gelir');
+                      const usdOut = sumByCur('USD', null);
+                      const extraFx = [
+                        (eurIn || eurOut) ? `EUR Net: €${Math.round(eurIn - eurOut).toLocaleString('tr-TR')}` : '',
+                        (usdIn || usdOut) ? `USD Net: $${Math.round(usdIn - usdOut).toLocaleString('tr-TR')}` : '',
+                      ].filter(Boolean).join(' • ');
+                      const trs = ledger.map((l) => `<tr><td>${l.entry_date}</td><td>${l.entry_type.toUpperCase()}</td><td>${l.payment_method}</td><td>${l.description || ''}</td><td><strong>${l.entry_type === 'gelir' ? '+' : '-'}${currencySymbol(parseLedgerCurrency(l))}${Number(l.amount || 0).toLocaleString('tr-TR')}</strong></td></tr>`).join('');
+                      printHtmlReport(
+                        'Kasa Gelir / Gider / Kâr Raporu',
+                        `${ledger.length} Hareket • Net TL: ₺${Math.round(tryNet).toLocaleString('tr-TR')}${extraFx ? ` • ${extraFx}` : ''}`,
+                        `<div class="grid">
+                          <div class="stat"><span>💰 Toplam Gelir (TL)</span><strong>+₺${Math.round(tryIn).toLocaleString('tr-TR')}</strong></div>
+                          <div class="stat"><span>➖ Toplam Gider (TL)</span><strong>-₺${Math.round(tryOut).toLocaleString('tr-TR')}</strong></div>
+                          <div class="stat"><span>🏦 Net Kasa Kârı (TL)</span><strong>₺${Math.round(tryNet).toLocaleString('tr-TR')}</strong></div>
+                          <div class="stat"><span>📋 Toplam Kayıt</span><strong>${ledger.length} Hareket</strong></div>
+                        </div>
+                        <table><thead><tr><th>Tarih</th><th>Tip</th><th>Yöntem</th><th>Açıklama</th><th>Tutar</th></tr></thead><tbody>${trs}</tbody></table>`
+                      );
                     }}
                     className="px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-400/35 text-amber-200 font-bold"
                   >
@@ -7283,7 +7313,9 @@ export default function YonetimApp() {
                       const occCnt = rooms.filter((rm) => reservations.some((r) => r.room_id === rm.id && r.status === 'checked_in')).length;
                       const occPct = rooms.length ? Math.round((occCnt / rooms.length) * 100) : 0;
                       const todayTrs = todayLed.map((l) => `<tr><td>${l.entry_type.toUpperCase()}</td><td>${l.payment_method}</td><td>${l.description || ''}</td><td><strong>${l.entry_type === 'gelir' ? '+' : '-'}${currencySymbol(parseLedgerCurrency(l))}${Number(l.amount || 0).toLocaleString('tr-TR')}</strong></td></tr>`).join('') || '<tr><td colspan="4">Bugün kasa hareketi yok</td></tr>';
-                      const openBals = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && Number(r.remaining_balance || 0) > 0).map((r) => `<tr><td>Oda ${r.rooms?.room_number || r.room_id}</td><td>${r.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || r.reservation_code}</td><td>${r.check_in} → ${r.check_out}</td><td><strong>${currencySymbol(r.currency)}${Number(r.remaining_balance).toLocaleString('tr-TR')}</strong></td></tr>`).join('') || '<tr><td colspan="4">Açık bakiye yok</td></tr>';
+                      const openList = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && Number(r.remaining_balance || 0) > 0 && String(r.check_in || '') <= todayStr);
+                      const openTotalTry = openList.filter((r) => (r.currency || 'TRY') === 'TRY').reduce((s, r) => s + Number(r.remaining_balance || 0), 0);
+                      const openBals = openList.map((r) => `<tr><td>Oda ${r.rooms?.room_number || r.room_id}</td><td>${r.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || r.reservation_code}</td><td>${r.check_in} → ${r.check_out}</td><td><strong>${currencySymbol(r.currency)}${Number(r.remaining_balance).toLocaleString('tr-TR')}</strong></td></tr>`).join('') || '<tr><td colspan="4">Bugün ve öncesine ait açık bakiye yok</td></tr>';
                       printHtmlReport(
                         `Günlük Z-Raporu (${todayStr})`,
                         `Doluluk: ${occCnt}/${rooms.length} Oda (%${occPct}) • Net Gün Sonu TL: ₺${netToday.toLocaleString('tr-TR')}`,
@@ -7295,7 +7327,7 @@ export default function YonetimApp() {
                         </div>
                         <h3>Bugünkü Kasa Hareketleri (${todayLed.length})</h3>
                         <table><thead><tr><th>Tip</th><th>Yöntem</th><th>Açıklama</th><th>Tutar</th></tr></thead><tbody>${todayTrs}</tbody></table>
-                        <h3>Tahsil Edilecek Açık Bakiyeler</h3>
+                        <h3>Tahsil Edilecek Açık Bakiyeler — Bugün &amp; Geçmiş (${openList.length} Kayıt • Toplam: ₺${Math.round(openTotalTry).toLocaleString('tr-TR')})</h3>
                         <table><thead><tr><th>Oda</th><th>Misafir</th><th>Tarih</th><th>Kalan</th></tr></thead><tbody>${openBals}</tbody></table>`
                       );
                     }}

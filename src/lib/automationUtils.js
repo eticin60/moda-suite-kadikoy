@@ -687,118 +687,176 @@ const fmtTry = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`
 export async function renderZReportJpeg(report) {
   const roomRows = Array.isArray(report.roomDetails) ? report.roomDetails : [];
   const W = 1080;
-  const H = 1760 + Math.max(0, roomRows.length) * 46;
+  const H = 1920 + Math.max(0, roomRows.length) * 44;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
 
-  // Arka plan
-  const grad = ctx.createLinearGradient(0, 0, 0, H);
-  grad.addColorStop(0, '#0b1426');
-  grad.addColorStop(1, '#132242');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, W, H);
-
-  // Üst altın şerit
-  ctx.fillStyle = '#f59e0b';
-  ctx.fillRect(0, 0, W, 12);
-
-  // Başlık
-  ctx.fillStyle = '#fbbf24';
-  ctx.font = 'bold 40px Segoe UI, Arial, sans-serif';
-  ctx.fillText('KADIKÖY MODA SUITE', 64, 92);
-
+  // Resmî Beyaz A4 Belge Zemini (Günlük Z-Raporu ile birebir tek tip)
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 52px Segoe UI, Arial, sans-serif';
-  ctx.fillText('GÜN SONU Z-RAPORU', 64, 158);
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#e5e7eb';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(20, 20, W - 40, H - 40);
 
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '600 28px Segoe UI, Arial, sans-serif';
-  ctx.fillText(`Tarih: ${report.dateStr}   •   Saat: ${report.generatedAt}`, 64, 206);
+  // Üst Logo (main-logo.png)
+  try {
+    const logoImg = await new Promise((resolve) => {
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = () => resolve(im);
+      im.onerror = () => resolve(null);
+      im.src = `${window.location.origin}/assets/main-logo.png`;
+    });
+    if (logoImg) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(56, 48, 96, 96, 16);
+      ctx.clip();
+      ctx.drawImage(logoImg, 56, 48, 96, 96);
+      ctx.restore();
+      ctx.strokeStyle = '#059669';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(56, 48, 96, 96, 16);
+      ctx.stroke();
+    }
+  } catch {}
 
-  const drawCard = (x, y, w, h, title, accent = '#38bdf8') => {
-    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  // Resmî Başlık
+  ctx.fillStyle = '#065f46';
+  ctx.font = 'bold 30px -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif';
+  ctx.fillText('MODA SUITES KADIKÖY & ARKA BAHÇE', 172, 82);
+
+  ctx.fillStyle = '#6b7280';
+  ctx.font = '500 19px -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif';
+  ctx.fillText('Caferağa Mah. Kadıköy / İstanbul • www.modasuitehotel.com', 172, 110);
+
+  ctx.fillStyle = '#111827';
+  ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif';
+  const occPct = report.occupancy.totalRooms ? Math.round((report.occupancy.occupied / report.occupancy.totalRooms) * 100) : 0;
+  ctx.fillText(`Günlük Z-Raporu (${report.dateStr}) — Doluluk: ${report.occupancy.occupied}/${report.occupancy.totalRooms} (%${occPct})`, 172, 142);
+
+  ctx.fillStyle = '#4b5563';
+  ctx.font = '600 18px -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif';
+  const metaRight = `Saat: ${report.generatedAt} • Resmî İşletme Çıktısı`;
+  ctx.fillText(metaRight, W - 56 - ctx.measureText(metaRight).width, 82);
+
+  ctx.strokeStyle = '#065f46';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(56, 168);
+  ctx.lineTo(W - 56, 168);
+  ctx.stroke();
+
+  // 4'lü Özet Kutu (printHtmlReport .grid)
+  const stats = [
+    ['💵 Nakit Giriş', fmtTry(report.finance.cashIn)],
+    ['💳 POS / Kart', fmtTry(report.finance.posIn)],
+    ['🏦 Şirket/Şahıs IBAN', fmtTry(report.finance.companyIbanIn + report.finance.personalIbanIn)],
+    ['➖ Gider / Net Kasa', `-${fmtTry(report.finance.totalExpense)} / ${fmtTry(report.finance.netCashflow)}`],
+  ];
+  const boxW = (W - 112 - 36) / 4;
+  stats.forEach(([lbl, val], i) => {
+    const bx = 56 + i * (boxW + 12);
+    ctx.fillStyle = '#f9fafb';
     ctx.beginPath();
-    ctx.roundRect(x, y, w, h, 24);
+    ctx.roundRect(bx, 188, boxW, 96, 12);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.strokeStyle = '#d1d5db';
     ctx.lineWidth = 2;
     ctx.stroke();
-
-    ctx.fillStyle = accent;
-    ctx.font = 'bold 26px Segoe UI, Arial, sans-serif';
-    ctx.fillText(title, x + 32, y + 48);
-  };
-
-  const drawRow = (x, y, w, label, value, valueColor = '#ffffff') => {
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = '500 26px Segoe UI, Arial, sans-serif';
-    ctx.fillText(label, x + 32, y);
-    ctx.fillStyle = valueColor;
-    ctx.font = 'bold 28px Segoe UI, Arial, sans-serif';
-    const m = ctx.measureText(value);
-    ctx.fillText(value, x + w - 32 - m.width, y);
-  };
-
-  // Kart 1: Kasa & Tahsilat Dağılımı
-  drawCard(64, 250, 952, 410, '💰 KASA & TAHSİLAT DAĞILIMI (BUGÜN)', '#fbbf24');
-  drawRow(64, 325, 952, 'Nakit Tahsilat', fmtTry(report.finance.cashIn), '#34d399');
-  drawRow(64, 378, 952, 'POS / Kredi Kartı', fmtTry(report.finance.posIn), '#38bdf8');
-  drawRow(64, 431, 952, 'Şirket IBAN', fmtTry(report.finance.companyIbanIn), '#a78bfa');
-  drawRow(64, 484, 952, 'Şahıs IBAN / Havale', fmtTry(report.finance.personalIbanIn), '#c084fc');
-  drawRow(64, 537, 952, 'Diğer Gelirler', fmtTry(report.finance.otherIn), '#e2e8f0');
-  drawRow(64, 590, 952, 'Toplam Gider / Masraf', `-${fmtTry(report.finance.totalExpense)}`, '#fb7185');
-  drawRow(64, 640, 952, 'NET KASA (GELİR - GİDER)', fmtTry(report.finance.netCashflow), '#fbbf24');
-
-  // Kart 2: Oda Servisi & Arka Bahçe
-  drawCard(64, 690, 952, 320, '🍽️ ODA SERVİSİ & ARKA BAHÇE DETAYI', '#34d399');
-  drawRow(64, 765, 952, `Oda Servisi Siparişleri (${report.fb.roomServiceCount} Adet)`, fmtTry(report.fb.roomServiceTotal), '#34d399');
-  drawRow(64, 820, 952, `Arka Bahçe Masa Siparişleri (${report.fb.gardenOrderCount} Adet)`, fmtTry(report.fb.gardenOrderTotal), '#34d399');
-  drawRow(64, 875, 952, 'Arka Bahçe Kasa Geliri (Toplam)', fmtTry(report.fb.gardenIncome), '#6ee7b7');
-  drawRow(64, 930, 952, 'Arka Bahçe Gideri', `-${fmtTry(report.fb.gardenExpense)}`, '#fb7185');
-  drawRow(64, 985, 952, 'Bekleyen Açık Bakiye (Tüm Odalar)', `${report.finance.pendingCount} Rez • ${fmtTry(report.finance.pendingTotalTry)}`, '#fbbf24');
-
-  // Kart 3: Operasyon & Güvenlik
-  drawCard(64, 1040, 952, 340, '🏨 OPERASYON, TEMİZLİK & KBS ÖZETİ', '#38bdf8');
-  drawRow(64, 1115, 952, 'Aktif Doluluk', `${report.occupancy.occupied} / ${report.occupancy.totalRooms} Oda`, '#ffffff');
-  drawRow(64, 1170, 952, 'Bugünkü Giriş / Çıkış', `${report.occupancy.checkInsToday} Giriş  •  ${report.occupancy.checkOutsToday} Çıkış`, '#38bdf8');
-  drawRow(64, 1225, 952, 'Temizlik Durumu', `${report.occupancy.cleanRooms} Temiz  •  ${report.occupancy.dirtyRooms} Temizlik Bekliyor`, '#a7f3d0');
-  drawRow(
-    64,
-    1280,
-    952,
-    'Emniyet KBS / Kimlik Eksik (Aktif)',
-    report.occupancy.kbsMissingGuests > 0 ? `${report.occupancy.kbsMissingGuests} Kişi Eksik` : 'Tamam (0 Eksik)',
-    report.occupancy.kbsMissingGuests > 0 ? '#fb7185' : '#34d399'
-  );
-  drawRow(64, 1340, 952, 'Toplam Otel Kasası Cirosu (Nakit/POS/IBAN)', fmtTry(report.finance.totalIncome), '#fbbf24');
-
-  // Kart 4: Platform (Airbnb & Expedia) Bakiyeleri — Otel kasasına karışmaz
-  drawCard(64, 1405, 952, 210, '🌐 PLATFORM HAKEDİŞLERİ (KASADAN AYRI)', '#f472b6');
-  drawRow(64, 1480, 952, `Airbnb (${report.ota?.airbnbCount || 0} Aktif/Bugün Rez)`, report.ota?.airbnbLabel || '₺0', '#f9a8d4');
-  drawRow(64, 1535, 952, `Expedia / Hotels.com (${report.ota?.expediaCount || 0} Aktif/Bugün Rez)`, report.ota?.expediaLabel || '₺0', '#93c5fd');
-  drawRow(64, 1590, 952, 'Not: Platform ödemeleri Nakit/POS/IBAN kasasına eklenmez', 'Ayrı Takip ✓', '#94a3b8');
-
-  // Kart 5: Oda Oda Dolu / Boş & Önceki Gün Ödenenler Detayı
-  const card5H = 95 + roomRows.length * 46;
-  drawCard(64, 1645, 952, card5H, `🛏️ ODA ODA DURUM (${report.occupancy.occupied} DOLU / ${report.occupancy.totalRooms - report.occupancy.occupied} BOŞ)`, '#fbbf24');
-  roomRows.forEach((rm, idx) => {
-    const y = 1720 + idx * 46;
-    drawRow(
-      64,
-      y,
-      952,
-      `Oda ${rm.roomNumber} ${rm.occupied ? '🔴' : '🟢'} ${rm.occupied ? rm.guestName.slice(0, 22) + ' (' + rm.span + ')' : ''}`,
-      rm.occupied ? rm.payNote : rm.summary,
-      rm.occupied ? '#fde68a' : '#6ee7b7'
-    );
+    ctx.fillStyle = '#6b7280';
+    ctx.font = '600 17px Segoe UI, Arial, sans-serif';
+    ctx.fillText(lbl, bx + 14, 220);
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 23px Segoe UI, Arial, sans-serif';
+    ctx.fillText(val, bx + 14, 260);
   });
 
-  // Alt bilgi
-  ctx.fillStyle = '#64748b';
-  ctx.font = '500 22px Segoe UI, Arial, sans-serif';
-  ctx.fillText('Moda Suite PMS Otomatik Z-Raporu • www.modasuitehotel.com', 64, H - 40);
+  const drawSection = (y, title, rows) => {
+    ctx.fillStyle = '#065f46';
+    ctx.font = 'bold 24px Segoe UI, Arial, sans-serif';
+    ctx.fillText(title, 56, y);
+    let curY = y + 18;
+    rows.forEach(([k, v, vc = '#111827'], idx) => {
+      ctx.fillStyle = idx % 2 === 0 ? '#ecfdf5' : '#ffffff';
+      ctx.fillRect(56, curY, W - 112, 42);
+      ctx.strokeStyle = '#d1d5db';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(56, curY, W - 112, 42);
+      ctx.fillStyle = '#1f2937';
+      ctx.font = '500 20px Segoe UI, Arial, sans-serif';
+      ctx.fillText(k, 72, curY + 28);
+      ctx.fillStyle = vc;
+      ctx.font = 'bold 21px Segoe UI, Arial, sans-serif';
+      const mw = ctx.measureText(v).width;
+      ctx.fillText(v, W - 72 - mw, curY + 28);
+      curY += 42;
+    });
+    return curY + 28;
+  };
+
+  let curY = 324;
+  curY = drawSection(curY, '💰 Kasa & Tahsilat Dağılımı (Bugün)', [
+    ['Nakit Tahsilat', fmtTry(report.finance.cashIn), '#047857'],
+    ['POS / Kredi Kartı', fmtTry(report.finance.posIn), '#0369a1'],
+    ['Şirket IBAN (Gulex)', fmtTry(report.finance.companyIbanIn), '#6d28d9'],
+    ['Şahıs IBAN / Havale', fmtTry(report.finance.personalIbanIn), '#7c3aed'],
+    ['Diğer Gelirler', fmtTry(report.finance.otherIn), '#374151'],
+    ['Toplam Gider / Masraf', `-${fmtTry(report.finance.totalExpense)}`, '#be123c'],
+    ['NET KASA (GELİR - GİDER)', fmtTry(report.finance.netCashflow), '#065f46'],
+  ]);
+
+  curY = drawSection(curY, '🍽️ Oda Servisi & Arka Bahçe Detayı', [
+    [`Oda Servisi Siparişleri (${report.fb.roomServiceCount} Adet)`, fmtTry(report.fb.roomServiceTotal), '#047857'],
+    [`Arka Bahçe Masa Siparişleri (${report.fb.gardenOrderCount} Adet)`, fmtTry(report.fb.gardenOrderTotal), '#047857'],
+    ['Arka Bahçe Kasa Geliri (Toplam)', fmtTry(report.fb.gardenIncome), '#047857'],
+    ['Arka Bahçe Gideri', `-${fmtTry(report.fb.gardenExpense)}`, '#be123c'],
+    ['Açık Bakiyeler (Bugün & Geçmiş)', `${report.finance.pendingCount} Rez • ${fmtTry(report.finance.pendingTotalTry)}`, '#b45309'],
+  ]);
+
+  curY = drawSection(curY, '🏨 Operasyon, Temizlik, KBS & Platform Hakedişleri', [
+    ['Aktif Doluluk & Giriş/Çıkış', `${report.occupancy.occupied}/${report.occupancy.totalRooms} Oda (${report.occupancy.checkInsToday} Giriş • ${report.occupancy.checkOutsToday} Çıkış)`, '#111827'],
+    ['Temizlik Durumu', `${report.occupancy.cleanRooms} Temiz • ${report.occupancy.dirtyRooms} Temizlik Bekliyor`, '#047857'],
+    ['Emniyet KBS / Kimlik Eksik (Aktif)', report.occupancy.kbsMissingGuests > 0 ? `${report.occupancy.kbsMissingGuests} Kişi Eksik` : 'Tamam (0 Eksik)', report.occupancy.kbsMissingGuests > 0 ? '#be123c' : '#047857'],
+    [`Airbnb (${report.ota?.airbnbCount || 0} Rez — Kasadan Ayrı)`, report.ota?.airbnbLabel || '₺0', '#be185d'],
+    [`Expedia / Hotels.com (${report.ota?.expediaCount || 0} Rez — Kasadan Ayrı)`, report.ota?.expediaLabel || '₺0', '#1d4ed8'],
+  ]);
+
+  drawSection(
+    curY,
+    `🛏️ Oda Oda Durum (${report.occupancy.occupied} Dolu / ${report.occupancy.totalRooms - report.occupancy.occupied} Boş)`,
+    roomRows.map((rm) => [
+      `Oda ${rm.roomNumber} ${rm.occupied ? '🔴' : '🟢'} ${rm.occupied ? rm.guestName.slice(0, 24) + ' (' + rm.span + ')' : ''}`,
+      rm.occupied ? rm.payNote : rm.summary,
+      rm.occupied ? '#b45309' : '#047857',
+    ])
+  );
+
+  // İmza Alanları (printHtmlReport .sigs)
+  const sigY = H - 105;
+  ctx.strokeStyle = '#9ca3af';
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(56, sigY - 30);
+  ctx.lineTo(W - 56, sigY - 30);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ['Ön Büro / Resepsiyon İmza', 'Misafir / İlgili İmza', 'Yönetim Onay & Kaşe'].forEach((sLbl, idx) => {
+    const sx = 56 + idx * 336;
+    ctx.strokeStyle = '#6b7280';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(sx, sigY + 26);
+    ctx.lineTo(sx + 296, sigY + 26);
+    ctx.stroke();
+    ctx.fillStyle = '#374151';
+    ctx.font = '600 17px Segoe UI, Arial, sans-serif';
+    const mw = ctx.measureText(sLbl).width;
+    ctx.fillText(sLbl, sx + (296 - mw) / 2, sigY + 50);
+  });
 
   const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.94));

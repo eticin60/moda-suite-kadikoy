@@ -10,7 +10,7 @@ export function downloadCsv(filename, headers, rows) {
 
 export function printHtmlReport(title, subtitle, bodyHtml) {
   const nowStr = new Date().toLocaleString('tr-TR');
-  const logoUrl = `${window.location.origin}/assets/main-logo.jpg`;
+  const logoUrl = `${window.location.origin}/assets/main-logo.png`;
   const safeFile = title.toLowerCase().replace(/[^a-z0-9çğıöşü]+/gi, '-').replace(/^-|-$/g, '');
   const isMobileOrPwa =
     window.matchMedia?.('(display-mode: standalone)')?.matches ||
