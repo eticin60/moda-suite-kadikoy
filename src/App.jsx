@@ -910,63 +910,60 @@ const WinterSnowCanvas = () => {
 
         const R = box.radius || 20;
         const BASE = 14;
-        const cornerY = (x) => {
-          if (x < R) {
-            const dx = R - x;
-            return BASE + (R - Math.sqrt(Math.max(0, R * R - dx * dx)));
-          }
-          if (x > box.width - R) {
-            const dx = x - (box.width - R);
-            return BASE + (R - Math.sqrt(Math.max(0, R * R - dx * dx)));
-          }
-          return BASE;
-        };
+        const inset = Math.max(12, R * 0.85);
+        const usableW = Math.max(20, box.width - inset * 2);
         const edgeTaper = (x) => {
-          const d = Math.min(x, box.width - x);
-          const s = Math.min(1, d / (R * 1.15));
+          if (x <= inset || x >= box.width - inset) return 0;
+          const d = Math.min(x - inset, box.width - inset - x);
+          const s = Math.min(1, d / 26);
           return s * s * (3 - 2 * s);
         };
 
         capCtx.beginPath();
+        capCtx.moveTo(inset, BASE + 1);
         for (let i = 0; i < n; i++) {
           const x = Math.min(box.width, i * STEP);
-          const yTop = cornerY(x) - cols[i] * edgeTaper(x);
-          if (i === 0) capCtx.moveTo(x, yTop);
-          else capCtx.lineTo(x, yTop);
+          if (x < inset || x > box.width - inset) continue;
+          const yTop = BASE - cols[i] * edgeTaper(x);
+          capCtx.lineTo(x, yTop);
         }
-        for (let i = n - 1; i >= 0; i--) {
-          const x = Math.min(box.width, i * STEP);
-          capCtx.lineTo(x, cornerY(x) + 1.5);
-        }
+        capCtx.lineTo(box.width - inset, BASE + 1);
         capCtx.closePath();
 
-        const grad = capCtx.createLinearGradient(0, BASE - maxH, 0, BASE + 4);
+        const grad = capCtx.createLinearGradient(0, BASE - maxH, 0, BASE + 2);
         grad.addColorStop(0, 'rgba(255,255,255,0.98)');
-        grad.addColorStop(0.6, 'rgba(232,246,255,0.93)');
-        grad.addColorStop(1, 'rgba(186,222,245,0.75)');
+        grad.addColorStop(0.65, 'rgba(232,246,255,0.92)');
+        grad.addColorStop(1, 'rgba(186,222,245,0.72)');
         capCtx.fillStyle = grad;
         capCtx.fill();
 
         capCtx.beginPath();
+        let started = false;
         for (let i = 0; i < n; i++) {
           const x = Math.min(box.width, i * STEP);
-          const yTop = cornerY(x) - cols[i] * edgeTaper(x);
-          if (i === 0) capCtx.moveTo(x, yTop);
-          else capCtx.lineTo(x, yTop);
+          if (x < inset || x > box.width - inset) continue;
+          const hVal = cols[i] * edgeTaper(x);
+          if (hVal < 0.2 && !started) continue;
+          const yTop = BASE - hVal;
+          if (!started) {
+            capCtx.moveTo(x, yTop);
+            started = true;
+          } else {
+            capCtx.lineTo(x, yTop);
+          }
         }
-        capCtx.strokeStyle = 'rgba(186, 230, 253, 0.25)';
-        capCtx.lineWidth = 3.5;
-        capCtx.stroke();
-        capCtx.strokeStyle = 'rgba(255,255,255,0.95)';
-        capCtx.lineWidth = 1.1;
-        capCtx.stroke();
+        if (started) {
+          capCtx.strokeStyle = 'rgba(255,255,255,0.95)';
+          capCtx.lineWidth = 1;
+          capCtx.stroke();
+        }
 
         // kar kristali pırıltıları
-        if (frame % 6 === 0) {
+        if (frame % 6 === 0 && usableW > 20) {
           const si = Math.floor(Math.random() * n);
-          if (cols[si] > 2.2) {
-            const sx = Math.min(box.width, si * STEP);
-            const sy = cornerY(sx) - cols[si] * edgeTaper(sx) - 1;
+          const sx = Math.min(box.width, si * STEP);
+          if (sx > inset && sx < box.width - inset && cols[si] > 2.2) {
+            const sy = BASE - cols[si] * edgeTaper(sx) - 1;
             puffs.push({ x: box.left + sx, y: box.top + (sy - BASE), vx: 0, vy: 0, r: 1.1, life: 0.9, twinkle: true });
           }
         }
