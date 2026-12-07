@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Star, Gift, CheckCircle2, Sparkles, ExternalLink, Copy, Camera } from 'lucide-react';
 import Tesseract from 'tesseract.js';
 
-const COUPON_API = '/api/coupon';
+const COUPON_API = 'https://moda-suite-kadikoy.vercel.app/api/coupon';
 const GOOGLE_REVIEW_URL = 'https://search.google.com/local/writereview?placeid=ChIJF86CM164yhQRgbvcN5BD8tY';
 const INSTAGRAM_URL = 'https://www.instagram.com/moda.suit34/';
 const TIKTOK_URL = 'https://www.tiktok.com/@moda.suite';

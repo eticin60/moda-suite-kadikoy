@@ -2012,7 +2012,7 @@ export default function App() {
     if (!code) { setCouponInfo(null); return; }
     setCouponBusy(true);
     try {
-      const r = await fetch(`/api/coupon?code=${encodeURIComponent(code)}`);
+      const r = await fetch(`https://moda-suite-kadikoy.vercel.app/api/coupon?code=${encodeURIComponent(code)}`);
       const d = await r.json();
       if (!r.ok || !d.ok) {
         setCouponInfo({ valid: false, msg: d?.error || 'Kupon bulunamadı.' });
@@ -2073,7 +2073,7 @@ export default function App() {
       includeArkaBahce,
     });
     if (couponInfo?.valid && couponInfo.code) {
-      fetch('/api/coupon', {
+      fetch('https://moda-suite-kadikoy.vercel.app/api/coupon', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'redeem', code: couponInfo.code, staff_name: 'Web Rezervasyon Oto' }),
