@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg version="1.2" baseProfile="tiny-ps" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Kadıköy Moda Suite Hotel</title>
+  <rect width="512" height="512" fill="#0b1426"/>
+  <circle cx="256" cy="256" r="224" fill="none" stroke="#fbbf24" stroke-width="18"/>
+  <path fill="#f5e6c8" d="M116 368 V184 L268 118 L286 126 V368 Z"/>
+  <rect x="148" y="206" width="32" height="44" rx="4" fill="#0b1426"/>
+  <rect x="196" y="184" width="32" height="44" rx="4" fill="#0b1426"/>
+  <rect x="240" y="166" width="28" height="40" rx="4" fill="#0b1426"/>
+  <rect x="148" y="268" width="32" height="44" rx="4" fill="#0b1426"/>
+  <rect x="196" y="252" width="32" height="44" rx="4" fill="#0b1426"/>
+  <rect x="240" y="236" width="28" height="40" rx="4" fill="#0b1426"/>
+  <rect x="186" y="314" width="52" height="54" rx="4" fill="#0b1426"/>
+  <rect x="304" y="216" width="104" height="140" rx="22" fill="#10b981"/>
+  <rect x="322" y="240" width="68" height="42" rx="6" fill="#0b1426"/>
+  <circle cx="356" cy="316" r="11" fill="#fbbf24"/>
+  <path d="M336 216 L356 184 L376 216" fill="none" stroke="#fbbf24" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="332" y1="184" x2="380" y2="184" stroke="#fbbf24" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="356" cy="142" r="22" fill="#fbbf24"/>
+  <line x1="100" y1="382" x2="412" y2="382" stroke="#fbbf24" stroke-width="10" stroke-linecap="round"/>
+</svg>
