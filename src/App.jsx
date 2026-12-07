@@ -843,9 +843,15 @@ const WinterSnowCanvas = () => {
         }
       }
 
-      // 2) Kutuların üstünde biriken, yayılan ve eriyen kar
+      // 2) Kutuların üstünde biriken, yayılan ve eriyen kar (her karede anlık koordinat — kaydırmada sıfır gecikme)
       for (let b = 0; b < boxes.length; b++) {
         const box = boxes[b];
+        const liveRect = box.el.getBoundingClientRect();
+        if (liveRect.bottom < -20 || liveRect.top > h + 20) continue;
+        box.left = liveRect.left;
+        box.right = liveRect.right;
+        box.top = liveRect.top;
+        box.width = liveRect.width;
         const cols = box.pile.cols;
         const n = cols.length;
         let maxH = 0;
@@ -3322,7 +3328,7 @@ export default function App() {
                           {roomAvail.isAvailable ? t.suitesSection.available : t.suitesSection.full}
                         </span>
 
-                        <div className="absolute bottom-4 right-4 flex items-center gap-1.5">
+                        <div className="absolute bottom-3 right-3 left-3 flex flex-wrap items-center justify-end gap-1.5">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -3330,9 +3336,9 @@ export default function App() {
                               void handleShareSuite(suite, 'copy');
                             }}
                             title="Oda Linkini Paylaş"
-                            className="px-3 py-2 rounded-xl bg-black/65 hover:bg-emerald-400 hover:text-stone-950 backdrop-blur-md border border-white/20 text-xs font-semibold text-white transition-all flex items-center gap-1"
+                            className="px-2.5 py-1.5 rounded-xl bg-black/70 hover:bg-emerald-400 hover:text-stone-950 backdrop-blur-md border border-white/20 text-[11px] font-semibold text-white transition-all flex items-center gap-1"
                           >
-                            <Share2 className="w-3.5 h-3.5" />
+                            <Share2 className="w-3 h-3" />
                             <span>{shareCopiedId === suite.id ? '✓ Kopyalandı' : 'Paylaş'}</span>
                           </button>
                           <button
@@ -3341,7 +3347,7 @@ export default function App() {
                               e.stopPropagation();
                               setInspectSuite(suite);
                             }}
-                            className="px-3.5 py-2 rounded-xl bg-black/65 hover:bg-amber-400 hover:text-stone-950 backdrop-blur-md border border-white/20 text-xs font-semibold text-white transition-all flex items-center gap-1.5"
+                            className="px-3 py-1.5 rounded-xl bg-black/70 hover:bg-amber-400 hover:text-stone-950 backdrop-blur-md border border-white/20 text-[11px] font-semibold text-white transition-all flex items-center gap-1"
                           >
                             <Move3d className="w-3.5 h-3.5" />
                             <span>{t.suitesSection.galleryPill} ({suite.gallery.length + 1})</span>
@@ -4647,38 +4653,38 @@ export default function App() {
               />
               <div className="relative z-10 max-h-[90vh] overflow-y-auto p-4 sm:p-6 space-y-3">
               <div className="flex items-start justify-between gap-3">
-                <div>
+                <div className="min-w-0">
                   <span className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
                     {t.suites[inspectSuite.id]?.badge || inspectSuite.badge}
                   </span>
-                  <h3 className="font-serif text-2xl sm:text-3xl font-bold text-white mt-0.5">
+                  <h3 className="font-serif text-xl sm:text-3xl font-bold text-white mt-0.5 leading-snug">
                     {t.suites[inspectSuite.id]?.name || inspectSuite.name}
                   </h3>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => void handleShareSuite(inspectSuite, 'copy')}
-                    className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold text-white flex items-center gap-1.5"
-                  >
-                    <Share2 className="w-3.5 h-3.5" />
-                    <span>{shareCopiedId === inspectSuite.id ? '✓ Link Kopyalandı' : 'Linki Paylaş'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleShareSuite(inspectSuite, 'whatsapp')}
-                    className="px-3 py-2 rounded-xl bg-emerald-500/85 hover:bg-emerald-400 text-xs font-bold text-stone-950 flex items-center gap-1.5"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    <span>WhatsApp</span>
-                  </button>
-                  <button
-                    onClick={() => setInspectSuite(null)}
-                    className="w-10 h-10 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-white hover:bg-white/20 shrink-0"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
+                <button
+                  onClick={() => setInspectSuite(null)}
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-white hover:bg-white/20 shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleShareSuite(inspectSuite, 'copy')}
+                  className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold text-white flex items-center gap-1.5"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>{shareCopiedId === inspectSuite.id ? '✓ Link Kopyalandı' : 'Linki Paylaş'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleShareSuite(inspectSuite, 'whatsapp')}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-500/85 hover:bg-emerald-400 text-xs font-bold text-stone-950 flex items-center gap-1.5"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>WhatsApp ile Gönder</span>
+                </button>
               </div>
 
               <Panoramic3DRoomViewer
