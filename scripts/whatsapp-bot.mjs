@@ -174,7 +174,7 @@ async function renderZReportJpegBuffer(client, report) {
   try {
     await page.setViewport({ width: 1080, height: totalH, deviceScaleFactor: 1 });
     await page.setContent(html, { waitUntil: 'load' });
-    return await page.screenshot({ type: 'jpeg', quality: 92 });
+    return Buffer.from(await page.screenshot({ type: 'jpeg', quality: 92 }));
   } finally {
     await page.close().catch(() => {});
     await client.pupPage?.bringToFront().catch(() => {});
@@ -228,7 +228,7 @@ async function renderCouponQrJpegBuffer(client, { guestName = '', rewardUrl = ''
   try {
     await page.setViewport({ width: 900, height: 1120, deviceScaleFactor: 1 });
     await page.setContent(html, { waitUntil: 'load' });
-    return await page.screenshot({ type: 'jpeg', quality: 92 });
+    return Buffer.from(await page.screenshot({ type: 'jpeg', quality: 92 }));
   } finally {
     await page.close().catch(() => {});
     await client.pupPage?.bringToFront().catch(() => {});
@@ -787,7 +787,7 @@ async function renderWeeklyReportJpegBuffer(client, s) {
   try {
     await page.setViewport({ width: 1080, height: 1260, deviceScaleFactor: 1 });
     await page.setContent(html, { waitUntil: 'load' });
-    return await page.screenshot({ type: 'jpeg', quality: 92 });
+    return Buffer.from(await page.screenshot({ type: 'jpeg', quality: 92 }));
   } finally {
     await page.close().catch(() => {});
     await client.pupPage?.bringToFront().catch(() => {});
