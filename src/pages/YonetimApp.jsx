@@ -4663,12 +4663,19 @@ export default function YonetimApp() {
                         badgeCls = 'bg-rose-600/35 border-rose-400 text-rose-100';
                         detailLine = stayHits.map((s) => `${fmtWho(s)} (${getChannelLabel(s.channel)})`).join(' ⚡ ');
                       } else if (stayHit) {
-                        const isBlk = stayHit.status === 'blocked';
+                        const isOtaSync = String(stayHit.reservation_code || '').startsWith('OTA-') || /not available|unavailable on expedia|takvim blokaj/i.test(stayHit.notes || '');
+                        const isAirbnbSync = /airbnb/i.test(stayHit.notes || '') || stayHit.channel === 'airbnb';
+                        const isExpediaSync = /expedia/i.test(stayHit.notes || '') || stayHit.channel === 'expedia';
+                        const isBlk = stayHit.status === 'blocked' || (isOtaSync && /not available|unavailable/i.test(stayHit.notes || ''));
                         const isIn = stayHit.status === 'checked_in';
                         const isHkToday = d === todayStr && !isBlk && !isIn && rm.housekeeping_status && rm.housekeeping_status !== 'clean';
-                        badgeText = isBlk ? '🔒 Blokaj' : isIn ? '🔴 Dolu' : isHkToday ? (rm.housekeeping_status === 'dirty' ? '🧹 Temizlik • Rezerve' : '🔧 Bakım • Rezerve') : '🟡 Rezerve';
+                        badgeText = isBlk
+                          ? (isAirbnbSync ? '🔒 Airbnb Kapalı' : isExpediaSync ? '🔒 Expedia Kapalı' : '🔒 Satışa Kapalı')
+                          : isIn ? '🔴 Dolu' : isHkToday ? (rm.housekeeping_status === 'dirty' ? '🧹 Temizlik • Rezerve' : '🔧 Bakım • Rezerve') : '🟡 Rezerve';
                         badgeCls = isBlk ? 'bg-stone-800 border-rose-500/40 text-rose-300' : isIn ? 'bg-rose-500/20 border-rose-400/40 text-rose-200' : isHkToday ? 'bg-purple-500/25 border-purple-400/50 text-purple-200' : 'bg-amber-500/20 border-amber-400/40 text-amber-200';
-                        detailLine = isBlk ? 'Satışa Kapalı' : `${fmtWho(stayHit)} • ${getChannelLabel(stayHit.channel)} (${fmtShortDateTR(stayHit.check_in)} → ${fmtShortDateTR(stayHit.check_out)})`;
+                        detailLine = isBlk
+                          ? (isAirbnbSync ? "Airbnb'de Satışa Kapalı (Elden Satılabilir)" : isExpediaSync ? "Expedia'da Satışa Kapalı (Elden Satılabilir)" : 'Satışa Kapalı (Blokaj)')
+                          : `${fmtWho(stayHit)} • ${getChannelLabel(stayHit.channel)} (${fmtShortDateTR(stayHit.check_in)} → ${fmtShortDateTR(stayHit.check_out)})`;
                       } else if (checkoutHit) {
                         const isDirty = d === todayStr && rm.housekeeping_status !== 'clean';
                         const alreadyOut = checkoutHit.status === 'checked_out';
@@ -4827,9 +4834,12 @@ export default function YonetimApp() {
                             const nextInfo = nextUpcoming ? ` | ⏭️ Sonraki: ${getResMini(nextUpcoming).who.split(' ')[0]} (${nextUpcoming.check_in})` : '';
                             const outInfo = checkoutHit ? ` (← ${getResMini(checkoutHit).who.split(' ')[0]} ${checkoutHit.check_out_time || '11:00'} Çıkış)` : '';
                             tooltip = `${m.who} (${stayHit.guest_count || 1} kişi) | 📥 ${stayHit.check_in} ${inT} → 📤 ${stayHit.check_out} ${outT} | ${m.ch}${outInfo}${m.raw ? ` | ${m.raw}` : ''}`;
-                            if (stayHit.status === 'blocked') {
-                              label = '🔒 Blokaj';
-                              subLine = 'Satışa Kapalı';
+                            const isOtaClosed = stayHit.status === 'blocked' || (String(stayHit.reservation_code || '').startsWith('OTA-') && /not available|unavailable/i.test(stayHit.notes || ''));
+                            const isAirbnbClosed = /airbnb/i.test(stayHit.notes || '') || stayHit.channel === 'airbnb';
+                            const isExpediaClosed = /expedia/i.test(stayHit.notes || '') || stayHit.channel === 'expedia';
+                            if (isOtaClosed) {
+                              label = isAirbnbClosed ? '🔒 Airbnb Kapalı' : isExpediaClosed ? '🔒 Expedia Kapalı' : '🔒 Blokaj';
+                              subLine = isAirbnbClosed ? "Airbnb'de Kapalı (Elden Satılabilir)" : isExpediaClosed ? "Expedia'da Kapalı (Elden Satılabilir)" : 'Satışa Kapalı';
                               pillClass = 'bg-stone-800/80 border border-rose-500/50 text-rose-300 font-bold';
                             } else if (stayHit.check_in === stayHit.check_out) {
                               label = `⏱️ ${inT}–${outT} (${stayHit.status === 'checked_in' ? 'Odada' : 'Aynı Gün'})`;

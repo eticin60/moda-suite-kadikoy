@@ -3610,26 +3610,26 @@ export default function App() {
                   {t.bahceSection.desc}
                 </p>
 
-                <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3 gap-2.5 w-full">
+                <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5 w-full">
                   <a
                     href="musteri.html"
-                    className="w-full px-3.5 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold text-xs shadow-lg shadow-emerald-500/25 transition-all flex items-center justify-center text-center gap-1.5 whitespace-nowrap"
+                    className="w-full min-w-0 px-3.5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold text-xs shadow-lg shadow-emerald-500/25 transition-all flex items-center justify-center text-center gap-2 leading-tight"
                   >
                     <Coffee className="w-4 h-4 shrink-0" />
                     <span>{t.bahceSection.qrBtn}</span>
                   </a>
                   <a
                     href="musteri.html?tip=otel"
-                    className="w-full px-3.5 py-3.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/45 text-amber-200 font-bold text-xs transition-all flex items-center justify-center text-center gap-1.5 whitespace-nowrap"
+                    className="w-full min-w-0 px-3.5 py-3 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/45 text-amber-200 font-bold text-xs transition-all flex items-center justify-center text-center gap-2 leading-tight"
                   >
-                    <span>🏨</span>
+                    <span className="shrink-0">🏨</span>
                     <span>Otel Misafiri Girişi</span>
                   </a>
                   <a
                     href={`https://wa.me/${HOTEL_INFO.whatsappNumber}?text=${encodeURIComponent('Merhaba, Arka Bahçe Kafe / Kahvaltı için masa ayırtmak istiyorum.')}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="w-full px-3.5 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-emerald-400/30 text-emerald-200 font-semibold text-xs transition-all flex items-center justify-center text-center gap-1.5 whitespace-nowrap"
+                    className="w-full min-w-0 sm:col-span-2 xl:col-span-1 px-3.5 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-emerald-400/30 text-emerald-200 font-semibold text-xs transition-all flex items-center justify-center text-center gap-2 leading-tight"
                   >
                     <MessageCircle className="w-4 h-4 shrink-0" />
                     <span>{t.bahceSection.waBtn}</span>
@@ -3642,12 +3642,12 @@ export default function App() {
                       key={i}
                       className="rounded-2xl bg-white/[0.03] border border-emerald-400/15 p-4 hover:border-emerald-400/40 transition-colors"
                     >
-                      <div className="flex items-center justify-between mb-1">
-                        <h3 className="text-sm sm:text-base font-semibold text-emerald-300 flex items-center gap-2">
-                          <Utensils className="w-4 h-4" />
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 mb-1.5">
+                        <h3 className="text-sm sm:text-base font-semibold text-emerald-300 flex items-center gap-2 min-w-0">
+                          <Utensils className="w-4 h-4 shrink-0" />
                           <span>{item.title}</span>
                         </h3>
-                        <span className="text-xs font-mono text-stone-400">{item.time}</span>
+                        <span className="text-[11px] font-mono text-emerald-200/90 bg-emerald-500/15 border border-emerald-400/25 px-2.5 py-0.5 rounded-full shrink-0 whitespace-nowrap">{item.time}</span>
                       </div>
                       <p className="text-xs sm:text-sm text-stone-300 leading-relaxed">
                         {item.desc}
@@ -4244,6 +4244,22 @@ export default function App() {
                     q: '🚗 Otopark ve direkt rezervasyon avantajı nedir?',
                     a: 'Otelimizin hemen bitişiğinde güvenli ücretli özel otopark bulunur. Direkt modasuitehotel.com veya WhatsApp üzerinden yapılan rezervasyonlarda aracı komisyonu olmadan en iyi fiyat garantisi sunulur.',
                   },
+                  {
+                    q: '📶 Wi-Fi hızı uzaktan çalışma için uygun mu?',
+                    a: 'Evet, tüm süitlerimizde ve Arka Bahçe’de kesintisiz 1 Gbps Fiber Wi-Fi ve Smart TV mevcuttur; uzaktan çalışanlar için sessiz ve konforludur.',
+                  },
+                  {
+                    q: '🍽️ Oda servisi ve Arka Bahçe kafe saatleri nedir?',
+                    a: 'Arka Bahçe Kafe & Restoran her gün 09:30 – 00:30 arası açıktır; QR menü üzerinden doğrudan süitinize oda servisi siparişi verebilirsiniz.',
+                  },
+                  {
+                    q: '💳 Hangi ödeme yöntemleri ve fatura seçenekleri geçerli?',
+                    a: 'Nakit (TL, EUR, USD), Kredi Kartı / POS ve Şirket IBAN ile ödeme kabul ediyoruz. Konaklamanız sonrası resmî folio / fatura dökümü düzenlenir.',
+                  },
+                  {
+                    q: '🔐 Girişte kimlik / pasaport ve 7/24 destek nasıl işler?',
+                    a: 'Yasal Emniyet KBS bildirimi için tüm misafirlerin geçerli kimlik/pasaportu gereklidir; dilerseniz gelmeden dijital Self Check-in ile hızlı giriş yapabilirsiniz. 7/24 WhatsApp (+90 535 020 90 63) hattımız aktiftir.',
+                  },
                 ]
               : [
                   {
@@ -4269,6 +4285,22 @@ export default function App() {
                   {
                     q: '🚗 Is parking available and why book direct?',
                     a: 'Secure paid private parking is right next door. Booking directly on modasuitehotel.com or WhatsApp guarantees the best rate with zero OTA platform fees.',
+                  },
+                  {
+                    q: '📶 Is the Wi-Fi fast enough for remote work?',
+                    a: 'Yes, all suites and Arka Bahçe feature 1 Gbps Fiber Wi-Fi and Smart TVs, ideal for remote work and video calls.',
+                  },
+                  {
+                    q: '🍽️ What are the room service and Arka Bahçe cafe hours?',
+                    a: 'Arka Bahçe Cafe & Restaurant is open daily 09:30 – 00:30, with direct QR room service to your suite.',
+                  },
+                  {
+                    q: '💳 Which payment methods are accepted?',
+                    a: 'We accept Cash (TRY, EUR, USD), Credit Card / POS, and Company Bank Transfer (IBAN), with official folio/invoice available.',
+                  },
+                  {
+                    q: '🔐 How do check-in ID requirements and 24/7 support work?',
+                    a: 'Valid ID or passport is required for Turkish police (KBS) registration. You can complete fast Self Check-in online and reach us 24/7 on WhatsApp (+90 535 020 90 63).',
                   },
                 ]
             ).map((item) => (
