@@ -2237,6 +2237,26 @@ export default function App() {
   const [roomFilter, setRoomFilter] = useState('all');
   const [arkaBahceIndex, setArkaBahceIndex] = useState(0);
   const [syncedBookings, setSyncedBookings] = useState(() => loadSyncedBookings());
+  const [roomHkStatus, setRoomHkStatus] = useState({});
+
+  useEffect(() => {
+    const sbUrl = import.meta.env.VITE_SUPABASE_URL;
+    const sbKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    if (!sbUrl || !sbKey) return;
+    fetch(`${sbUrl}/rest/v1/rooms?select=room_number,housekeeping_status`, {
+      headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
+    })
+      .then((r) => r.json())
+      .then((rows) => {
+        if (!Array.isArray(rows)) return;
+        const map = {};
+        rows.forEach((rm) => {
+          if (rm?.room_number) map[String(rm.room_number)] = rm.housekeeping_status || 'clean';
+        });
+        setRoomHkStatus(map);
+      })
+      .catch(() => {});
+  }, []);
   const [audioActive, setAudioActive] = useState(false);
   const [installPromptEvent, setInstallPromptEvent] = useState(null);
   const [installModalOpen, setInstallModalOpen] = useState(false);
@@ -3240,6 +3260,34 @@ export default function App() {
       ===================================================================== */}
       <section className="relative z-20 py-6 sm:py-8 px-4 sm:px-8">
         <div className="max-w-7xl mx-auto" style={{ perspective: 1400 }}>
+          <div className="mb-4 grid sm:grid-cols-2 gap-3">
+            <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 px-4 py-3 flex items-center gap-3 backdrop-blur-md">
+              <span className="text-2xl shrink-0">🐾</span>
+              <div className="text-xs">
+                <div className="font-bold text-emerald-300">
+                  {lang === 'tr' ? 'Evcil Hayvan Dostu Butik Süitler' : 'Pet-Friendly Boutique Suites'}
+                </div>
+                <div className="text-stone-300 text-[11px] leading-relaxed">
+                  {lang === 'tr'
+                    ? 'Patili dostlarınızla dilediğiniz gibi konaklayın; talep halinde evcil hayvan dostu taksi yönlendirmesi de sağlıyoruz.'
+                    : 'Stay comfortably with your pets; pet-friendly taxi & transfer assistance available upon request.'}
+                </div>
+              </div>
+            </div>
+            <div className="rounded-2xl bg-amber-500/10 border border-amber-400/30 px-4 py-3 flex items-center gap-3 backdrop-blur-md">
+              <span className="text-2xl shrink-0">🚕</span>
+              <div className="text-xs">
+                <div className="font-bold text-amber-300">
+                  {lang === 'tr' ? '7/24 Taksi Çağırma & Havalimanı Transfer Desteği' : '24/7 Taxi Dispatch & Airport Transfer Support'}
+                </div>
+                <div className="text-stone-300 text-[11px] leading-relaxed">
+                  {lang === 'tr'
+                    ? 'Şehir dışından veya yurt dışından gelen misafirlerimize havalimanı ulaşımı ve kapıdan güvenilir taksi çağırma desteği sunuyoruz.'
+                    : 'Reliable taxi dispatch from our doorstep and airport transfer guidance for domestic & international travelers.'}
+                </div>
+              </div>
+            </div>
+          </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
             {[
               {
@@ -3390,15 +3438,31 @@ export default function App() {
                           {suiteT.badge}
                         </span>
 
-                        <span
-                          className={`absolute top-4 right-4 px-2.5 py-1 rounded-full text-[10px] font-bold backdrop-blur-md border ${
-                            roomAvail.isAvailable
-                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
-                              : 'bg-rose-500/25 text-rose-200 border-rose-400/40'
-                          }`}
-                        >
-                          {roomAvail.isAvailable ? t.suitesSection.available : t.suitesSection.full}
-                        </span>
+                        {(() => {
+                          const todayIso = new Date().toISOString().slice(0, 10);
+                          const hk = roomHkStatus[String(suite.roomNum)] || 'clean';
+                          const isPreparingToday = roomAvail.isAvailable && checkInDate <= todayIso && (hk === 'dirty' || hk === 'inspecting');
+                          const isMaintToday = roomAvail.isAvailable && checkInDate <= todayIso && hk === 'maintenance';
+                          const badgeCls = !roomAvail.isAvailable
+                            ? 'bg-rose-500/25 text-rose-200 border-rose-400/40'
+                            : isMaintToday
+                            ? 'bg-orange-500/25 text-orange-200 border-orange-400/40'
+                            : isPreparingToday
+                            ? 'bg-amber-400/20 text-amber-200 border-amber-400/45'
+                            : 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40';
+                          const badgeTxt = !roomAvail.isAvailable
+                            ? t.suitesSection.full
+                            : isMaintToday
+                            ? (lang === 'tr' ? '🔧 Bakımda' : '🔧 Maintenance')
+                            : isPreparingToday
+                            ? (lang === 'tr' ? '✨ Hazırlanıyor (Kısa Sürede Hazır)' : '✨ Preparing (Ready Soon)')
+                            : t.suitesSection.available;
+                          return (
+                            <span className={`absolute top-4 right-4 px-2.5 py-1 rounded-full text-[10px] font-bold backdrop-blur-md border ${badgeCls}`}>
+                              {badgeTxt}
+                            </span>
+                          );
+                        })()}
 
                         <div className="absolute bottom-3 right-3 left-3 flex flex-wrap items-center justify-end gap-1.5">
                           <button

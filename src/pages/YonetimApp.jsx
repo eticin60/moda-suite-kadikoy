@@ -1609,6 +1609,37 @@ export default function YonetimApp() {
     void loadAll();
   };
 
+  // Temizlik ekibi odayı temizleyip 'Temiz' işaretlemeyi unutursa 90 dk sonra nazik bildirim hatırlatıcısı (09:00 - 20:00)
+  useEffect(() => {
+    if (!rooms || rooms.length === 0) return;
+    const checkDirtyReminders = () => {
+      const now = new Date();
+      const hr = now.getHours();
+      if (hr < 9 || hr >= 20) return;
+      const nowMs = now.getTime();
+      rooms.forEach((rm) => {
+        if (rm.housekeeping_status !== 'dirty') return;
+        const refTs = new Date(rm.updated_at || rm.created_at || 0).getTime();
+        if (!refTs || nowMs - refTs < 90 * 60000) return;
+        const lsKey = `ms_hk_rem_${rm.id}`;
+        let lastSent = 0;
+        try { lastSent = Number(localStorage.getItem(lsKey) || 0); } catch {}
+        if (nowMs - lastSent < 120 * 60000) return;
+        try { localStorage.setItem(lsKey, String(nowMs)); } catch {}
+        const mins = Math.round((nowMs - refTs) / 60000);
+        sendBgWebPush(
+          `🧹 Hatırlatma: Oda ${rm.room_number} Temiz İşaretlendi mi?`,
+          `Oda ${rm.room_number} yaklaşık ${mins} dk'dır "Temizlik Bekliyor" görünüyor. Temizlediyseniz panelden "Temiz ✓" butonuna basmayı unutmayın.`,
+          `hk-rem-${rm.id}`,
+          ['housekeeping', 'reception']
+        );
+      });
+    };
+    const t = setInterval(checkDirtyReminders, 15 * 60000);
+    const t0 = setTimeout(checkDirtyReminders, 12000);
+    return () => { clearInterval(t); clearTimeout(t0); };
+  }, [rooms]);
+
   const advanceOrder = async (orderId, nextStatus) => {
     setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o)));
     sendBgWebPush(`🍽️ Mutfak / Oda Servisi`, `Sipariş #${String(orderId).slice(0, 6)} → ${nextStatus}`, `ord-${orderId}`, ['patron', 'developer', 'reception', 'kitchen']);
