@@ -52,7 +52,7 @@ export default async function handler(req, res) {
   const today = new Date().toISOString().slice(0, 10);
   const [feedsResp, existingResp] = await Promise.all([
     fetch(`${baseUrl}/rest/v1/ical_feeds?active=eq.true&select=*`, { headers }),
-    fetch(`${baseUrl}/rest/v1/reservations?status=neq.cancelled&check_out=gte.${today}&select=id,room_id,check_in,check_out,external_uid`, { headers }),
+    fetch(`${baseUrl}/rest/v1/reservations?status=neq.cancelled&check_out=gte.${today}&select=id,room_id,check_in,check_out,external_uid,status,reservation_code,notes`, { headers }),
   ]);
   const feeds = await feedsResp.json().catch(() => []);
   const existingRows = existingResp.ok ? await existingResp.json().catch(() => []) : [];
@@ -61,8 +61,27 @@ export default async function handler(req, res) {
   for (const feed of Array.isArray(feeds) ? feeds : []) {
     try {
       const ics = await fetch(feed.feed_url).then((r) => r.text());
+      if (!ics.includes('BEGIN:VCALENDAR')) throw new Error('Invalid ICS feed');
       const events = parseIcs(ics, feed.room_id, feed.channel).filter((ev) => ev.check_out >= today);
       let feedNew = 0;
+      let feedRemoved = 0;
+      const chPrefix = `${String(feed.channel || '').toUpperCase()} Takvim Blokajı (iCal):`;
+      const staleBlocks = existingRows.filter(
+        (r) =>
+          Number(r.room_id) === Number(feed.room_id) &&
+          r.status === 'blocked' &&
+          String(r.reservation_code || '').startsWith(`OTA-${feed.room_id}-`) &&
+          String(r.notes || '').startsWith(chPrefix) &&
+          !events.some((ev) => ev.external_uid === r.external_uid || (ev.check_in === r.check_in && ev.check_out === r.check_out))
+      );
+      for (const sb of staleBlocks) {
+        const del = await fetch(`${baseUrl}/rest/v1/reservations?id=eq.${sb.id}`, { method: 'DELETE', headers });
+        if (del.ok) {
+          feedRemoved++;
+          const idx = existingRows.findIndex((x) => x.id === sb.id);
+          if (idx >= 0) existingRows.splice(idx, 1);
+        }
+      }
       for (const ev of events) {
         const dup = existingRows.some(
           (r) =>
@@ -85,7 +104,7 @@ export default async function handler(req, res) {
       await fetch(`${baseUrl}/rest/v1/ical_feeds?id=eq.${feed.id}`, {
         method: 'PATCH',
         headers,
-        body: JSON.stringify({ last_synced_at: new Date().toISOString(), last_status: `ok (${events.length} etkinlik, +${feedNew} yeni)` }),
+        body: JSON.stringify({ last_synced_at: new Date().toISOString(), last_status: `ok (${events.length} etkinlik, +${feedNew} yeni, -${feedRemoved} açıldı)` }),
       });
     } catch (e) {
       await fetch(`${baseUrl}/rest/v1/ical_feeds?id=eq.${feed.id}`, {
