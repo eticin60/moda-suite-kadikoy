@@ -978,6 +978,30 @@ const WinterSnowCanvas = () => {
 
 // --- YILBAŞI: IŞIK GİRLANDI & GERERİ SAYIM ---
 const NewYearGarland = () => {
+  const garlandRef = useRef(null);
+
+  // Kaydırdıkça girlant yumuşakça kaybolur, en üste dönünce geri gelir (ref ile yazılır, re-render yok)
+  useEffect(() => {
+    const el = garlandRef.current;
+    if (!el) return undefined;
+    let ticking = false;
+    const apply = () => {
+      ticking = false;
+      const p = Math.min(1, (window.scrollY || 0) / 140);
+      el.style.opacity = String(1 - p);
+      el.style.transform = `translateY(${-14 * p}px)`;
+      el.style.visibility = p >= 1 ? 'hidden' : 'visible';
+    };
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(apply);
+    };
+    apply();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   const SEGMENTS = 11;
   const colors = ['#ef4444', '#fbbf24', '#22c55e', '#38bdf8', '#f472b6'];
   const bulbs = [];
@@ -998,7 +1022,7 @@ const NewYearGarland = () => {
     });
   }
   return (
-    <div className="fixed top-0 left-0 right-0 h-[26px] z-[45] pointer-events-none" aria-hidden="true">
+    <div ref={garlandRef} className="fixed top-0 left-0 right-0 h-[26px] z-[45] pointer-events-none" aria-hidden="true">
       <svg viewBox="0 0 1100 26" preserveAspectRatio="none" className="absolute inset-0 w-full h-full">
         <path d={d} fill="none" stroke="rgba(30,41,59,0.85)" strokeWidth="1.6" />
       </svg>
