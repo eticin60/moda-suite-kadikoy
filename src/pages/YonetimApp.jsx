@@ -867,8 +867,11 @@ export default function YonetimApp() {
     const sortRoomsList = (list) => [...(list || [])].sort((a, b) => Number(a.room_number || a.id) - Number(b.room_number || b.id));
 
     if (!hasSession && staffSession && activePin) {
-      // Personel portallarında gereksiz 16 RLS sorgusu yerine tek seferde hafif RPC çağrısı (Disk I/O tasarrufu)
-      const [portalRes, dirRes, camRes, invRes] = await Promise.all([
+      // Personel portallarında gereksiz 16 RLS sorgusu yerine tek seferde hafif RPC çağrısı + Bildirim Merkezi senkronu
+      const notifsUrl = window.location.hostname.includes('vercel.app')
+        ? '/api/portal-notifs'
+        : 'https://moda-suite-kadikoy.vercel.app/api/portal-notifs';
+      const [portalRes, dirRes, camRes, invRes, notifRes] = await Promise.all([
         supabase.rpc('portal_get_workspace_data', {
           p_staff_code: staffSession.staff_code,
           p_pin_code: activePin,
@@ -879,7 +882,17 @@ export default function YonetimApp() {
         }),
         supabase.from('cameras').select('*').eq('active', true).order('channel_num'),
         supabase.from('cafe_inventory').select('*').order('name'),
+        fetch(notifsUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ staff_code: staffSession.staff_code, pin_code: activePin }),
+        }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
+      if (notifRes?.ok) {
+        if (Array.isArray(notifRes.staffLogs)) setStaffLogs(notifRes.staffLogs);
+        if (Array.isArray(notifRes.autoLogs)) setAutoLogs(notifRes.autoLogs);
+        if (Array.isArray(notifRes.tableResLogs)) setTableResLogs(notifRes.tableResLogs);
+      }
       if (camRes?.data?.length) setCameras(camRes.data);
       if (invRes?.data?.length) setInventory(invRes.data);
       if (dirRes?.data) setStaffList(dirRes.data);
@@ -1543,6 +1556,19 @@ export default function YonetimApp() {
     });
     if (error) return { error };
     if (data && data.ok === false) return { error: { message: data.error || 'Yetkisiz işlem' } };
+    const pTitleMap = {
+      add_extra: '➕ Odaya Ekstra Eklendi',
+      update_res_details: '✏️ Rezervasyon / Oda Güncellendi',
+      res_status: '🏨 Giriş / Çıkış / Durum',
+      collect_payment: '💳 Tahsilat Alındı',
+      ledger_add: '📒 Kasa Hareketi',
+      hk_status: '🧹 Oda Temizlik Durumu',
+      order_status: '🍽️ Mutfak / Sipariş',
+    };
+    const actor = staffSession?.full_name || staffSession?.staff_code || 'Personel';
+    const pTitle = pTitleMap[action] || `⚡ ${action}`;
+    const pBody = [payload?.label, payload?.description, payload?.status, payload?.room_id ? `Oda ${payload.room_id}` : '', payload?.amount ? `₺${payload.amount}` : '', `(${actor})`].filter(Boolean).join(' • ');
+    sendBgWebPush(pTitle, pBody || `${action} (${actor})`, `portal-${action}`, ['patron', 'developer']);
     return { data };
   };
 
@@ -13732,18 +13758,13 @@ export default function YonetimApp() {
 
         return (
           <div
-            className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-sm flex items-end sm:items-start justify-center sm:justify-end p-0 sm:pt-16 sm:pr-6"
+            className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-sm flex items-start justify-center sm:justify-end pt-12 sm:pt-16 px-2.5 sm:px-0 sm:pr-6"
             onClick={() => setShowNotifCenter(false)}
           >
             <div
-              className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-gradient-to-br from-[#132244] via-[#0e1933] to-[#0a1224] border border-white/15 shadow-2xl overflow-hidden flex flex-col max-h-[85vh] sm:max-h-[80vh]"
+              className="w-full max-w-md rounded-3xl bg-gradient-to-br from-[#132244] via-[#0e1933] to-[#0a1224] border border-white/15 shadow-2xl overflow-hidden flex flex-col max-h-[82vh] sm:max-h-[80vh]"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Mobil sürükleme çubuğu */}
-              <div className="sm:hidden flex justify-center pt-2 pb-0.5">
-                <div className="w-10 h-1 rounded-full bg-white/25" />
-              </div>
-
               {/* Üst Başlık */}
               <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between gap-2 bg-white/[0.02]">
                 <div className="flex items-center gap-2 min-w-0">
