@@ -662,6 +662,8 @@ const SpatialGlassCard = ({ children, className = '', accent = 'rgba(251,191,36,
         style={{ rotateX, rotateY, transformStyle: 'preserve-3d' }}
         className={`relative liquid-glass-card transition-shadow duration-300 ${className}`}
       >
+        <div className="winter-snow-cap" style={{ transform: 'translateZ(20px)' }} aria-hidden="true" />
+        <div className="winter-frost-corners" aria-hidden="true" />
         <motion.div
           className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 hover:opacity-100 transition-opacity duration-300 z-20"
           style={{ background: sheen }}
@@ -671,6 +673,86 @@ const SpatialGlassCard = ({ children, className = '', accent = 'rgba(251,191,36,
         </div>
       </motion.div>
     </div>
+  );
+};
+
+// --- 60FPS CANVAS KIŞ KAR YAĞIŞI & PARALLAX DERİNLİK SİSTEMİ ---
+const WinterSnowCanvas = () => {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return undefined;
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return undefined;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return undefined;
+
+    let rafId = 0;
+    let w = (canvas.width = window.innerWidth);
+    let h = (canvas.height = window.innerHeight);
+
+    const onResize = () => {
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
+    };
+    window.addEventListener('resize', onResize);
+
+    const count = Math.min(165, Math.max(95, Math.floor((w * h) / 11000)));
+    const flakes = Array.from({ length: count }, (_, idx) => {
+      const layer = idx % 3; // 0: uzak ince, 1: orta, 2: yakın iri
+      return {
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: layer === 2 ? 2.4 + Math.random() * 2.2 : layer === 1 ? 1.4 + Math.random() * 1.4 : 0.8 + Math.random() * 0.9,
+        vy: layer === 2 ? 1.15 + Math.random() * 1.0 : layer === 1 ? 0.65 + Math.random() * 0.65 : 0.35 + Math.random() * 0.4,
+        vx: (Math.random() - 0.5) * 0.45,
+        phase: Math.random() * Math.PI * 2,
+        amp: layer === 2 ? 0.85 : 0.45,
+        alpha: layer === 2 ? 0.78 + Math.random() * 0.2 : layer === 1 ? 0.52 + Math.random() * 0.25 : 0.32 + Math.random() * 0.25,
+      };
+    });
+
+    let t = 0;
+    const tick = () => {
+      t += 0.016;
+      ctx.clearRect(0, 0, w, h);
+      for (let i = 0; i < flakes.length; i++) {
+        const f = flakes[i];
+        f.y += f.vy;
+        f.x += f.vx + Math.sin(t + f.phase) * f.amp;
+        if (f.y > h + 8) {
+          f.y = -8;
+          f.x = Math.random() * w;
+        }
+        if (f.x > w + 8) f.x = -8;
+        if (f.x < -8) f.x = w + 8;
+
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(232, 246, 255, ${f.alpha})`;
+        ctx.shadowColor = 'rgba(186, 230, 253, 0.75)';
+        ctx.shadowBlur = f.r > 2.4 ? 6 : 2;
+        ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', onResize);
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="fixed inset-0 w-full h-full pointer-events-none z-30"
+    />
   );
 };
 
@@ -2131,33 +2213,8 @@ export default function App() {
         className="fixed inset-0 pointer-events-none z-0 bg-[radial-gradient(circle_at_75%_30%,rgba(16,185,129,0.18),transparent_55%),radial-gradient(circle_at_20%_80%,rgba(245,158,11,0.14),transparent_50%)]"
       />
 
-      {/* Kış Kar Yağışı Efekti (2 Katmanlı Derinlik, GPU Hızlandırmalı) */}
-      <div className="fixed inset-0 pointer-events-none z-30 overflow-hidden" aria-hidden="true">
-        {Array.from({ length: 40 }, (_, i) => {
-          const left = ((i * 31 + 7) % 98) + 1;
-          const isBokeh = i % 5 === 0;
-          const size = isBokeh ? 5 : i % 2 === 0 ? 3 : 2;
-          const dur = 9 + (i % 8) * 2.1;
-          const delay = -((i * 1.4) % 14);
-          const drift = ((i % 2 === 0 ? 1 : -1) * (10 + (i % 5) * 6));
-          const op = (isBokeh ? 0.35 : 0.45 + (i % 4) * 0.13).toFixed(2);
-          return (
-            <span
-              key={`snow-${i}`}
-              className={`winter-snowflake rounded-full bg-sky-50 ${isBokeh ? 'blur-[1px]' : ''}`}
-              style={{
-                left: `${left}%`,
-                width: `${size}px`,
-                height: `${size}px`,
-                '--snow-dur': `${dur}s`,
-                '--snow-delay': `${delay}s`,
-                '--snow-drift': `${drift}px`,
-                '--snow-opacity': op,
-              }}
-            />
-          );
-        })}
-      </div>
+      {/* Kış Kar Yağışı Efekti (60FPS 3 Katmanlı Canvas) */}
+      <WinterSnowCanvas />
 
       {/* --- APPLE DYNAMIC ISLAND TARZI ÇİFT KATMANLI ŞEFFAF LIQUID GLASS ÜST BAR --- */}
       <header
