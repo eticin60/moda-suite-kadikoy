@@ -742,6 +742,23 @@ export default function YonetimApp() {
   const [cameras, setCameras] = useState([]);
   const [camNonce, setCamNonce] = useState(0);
   const [camBridgeBase, setCamBridgeBase] = useState(() => localStorage.getItem('ms_cam_bridge') || 'https://cam.modasuitehotel.com');
+  const [camAccessKey, setCamAccessKey] = useState('');
+  useEffect(() => {
+    if (!isPatron) return;
+    const headers = { 'Content-Type': 'application/json' };
+    if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+    fetch('https://moda-suite-kadikoy.vercel.app/api/cam-token', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        staffCode: staffSession?.staff_code || '',
+        staffPin: staffPinRef.current || sessionStorage.getItem('ms_staff_pin') || '',
+      }),
+    })
+      .then((r) => r.json())
+      .then((d) => { if (d?.ok && d?.key) setCamAccessKey(d.key); })
+      .catch(() => {});
+  }, [isPatron, session, staffSession]);
   const [qrType, setQrType] = useState('table');
   const [qrUnit, setQrUnit] = useState('04');
   const [filterYear, setFilterYear] = useState(2026);
@@ -9074,7 +9091,7 @@ export default function YonetimApp() {
             <div className="grid md:grid-cols-2 gap-4">
               {cameras.map((cam) => {
                 const base = camBridgeBase.trim().replace(/\/$/, '');
-                const srcUrl = base ? `${base}/stream.html?src=cam${cam.channel_num}` : cam.stream_url;
+                const srcUrl = base ? `${base}/stream.html?src=cam${cam.channel_num}${camAccessKey ? `&k=${encodeURIComponent(camAccessKey)}` : ''}` : cam.stream_url;
                 return (
                   <div key={cam.id} className="rounded-3xl overflow-hidden bg-[#182a50]/85 border border-white/10">
                     <div className="px-4 py-2.5 border-b border-white/10 flex items-center justify-between text-xs">

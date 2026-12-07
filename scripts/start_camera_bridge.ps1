@@ -56,6 +56,10 @@ if (-not (Test-Path $exePath)) {
 Write-Host "go2rtc 8-kanal kamera koprusu baslatiliyor (http://127.0.0.1:1984)..." -ForegroundColor Green
 if ($WithTunnel) {
     Start-Process -FilePath $exePath -ArgumentList "-config", "`"$localConfigPath`"" -WindowStyle Hidden
+    $proxyScript = Join-Path $scriptDir "cam-auth-proxy.mjs"
+    if (Test-Path $proxyScript) {
+        Start-Process -FilePath "node" -ArgumentList "`"$proxyScript`"" -WindowStyle Hidden
+    }
     $cfPath = Join-Path $scriptDir "cloudflared.exe"
     if (-not (Test-Path $cfPath)) {
         $cfCmd = Get-Command cloudflared -ErrorAction SilentlyContinue
@@ -66,8 +70,8 @@ if ($WithTunnel) {
             Invoke-WebRequest -Uri "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe" -OutFile $cfPath -UseBasicParsing
         }
     }
-    Write-Host "Mobil veri / dis ag tuneli aciliyor (asagida cikan https://...trycloudflare.com linkini Yonetim Paneli > Kameralar kutusuna yapisitirin):" -ForegroundColor Cyan
-    & $cfPath tunnel --url http://127.0.0.1:1984
+    Write-Host "Mobil veri / dis ag tuneli aciliyor (guvenlik kapisi 1985 -> go2rtc 1984):" -ForegroundColor Cyan
+    & $cfPath tunnel --url http://127.0.0.1:1985
 } else {
     & $exePath -config $localConfigPath
 }
