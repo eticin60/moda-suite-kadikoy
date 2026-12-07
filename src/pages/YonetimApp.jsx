@@ -487,7 +487,7 @@ export default function YonetimApp() {
       try {
         const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
         if (reg && reg.showNotification) {
-          await reg.showNotification(title, { body, icon: '/app-icon-192.png', badge: '/favicon-48.png', tag: `ms-${Date.now()}` });
+          await reg.showNotification(title, { body, icon: '/app-icon-192.png', badge: '/badge-96.png', tag: `ms-${Date.now()}` });
           return;
         }
       } catch {}
