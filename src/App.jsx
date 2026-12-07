@@ -2491,12 +2491,17 @@ export default function App() {
   const verifyBookingCoupon = async (rawCode = couponCodeInput) => {
     const code = String(rawCode || '').trim().toUpperCase();
     if (!code) { setCouponInfo(null); return; }
+    const phoneDigits = String(guestPhone || '').replace(/\D/g, '');
+    if (phoneDigits.length < 10) {
+      setCouponInfo({ valid: false, msg: '🔒 Kupon doğrulamak için önce Telefon Numaranızı girin (kuponlar kişiye/numaraya özeldir).' });
+      return;
+    }
     setCouponBusy(true);
     try {
-      const r = await fetch(`https://moda-suite-kadikoy.vercel.app/api/coupon?code=${encodeURIComponent(code)}`);
+      const r = await fetch(`https://moda-suite-kadikoy.vercel.app/api/coupon?code=${encodeURIComponent(code)}&phone=${encodeURIComponent(phoneDigits)}`);
       const d = await r.json();
       if (!r.ok || !d.ok) {
-        setCouponInfo({ valid: false, msg: d?.error || 'Kupon bulunamadı.' });
+        setCouponInfo({ valid: false, msg: d?.error || 'Kupon bulunamadı veya bu telefon numarasına ait değil.' });
         return;
       }
       if (d.status !== 'active') {
@@ -2557,7 +2562,7 @@ export default function App() {
       fetch('https://moda-suite-kadikoy.vercel.app/api/coupon', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'redeem', code: couponInfo.code, staff_name: 'Web Rezervasyon Oto' }),
+        body: JSON.stringify({ action: 'redeem', code: couponInfo.code, phone: guestPhone, staff_name: 'Web Rezervasyon Oto' }),
       }).catch(() => {});
     }
     setSyncedBookings(updatedBookings);

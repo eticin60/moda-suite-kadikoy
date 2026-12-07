@@ -10,6 +10,16 @@ export default async function handler(req, res) {
   if (!baseUrl || !secret) return res.status(500).json({ error: 'Missing Supabase env' });
   const headers = { apikey: secret, Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' };
 
+  const normalizePhone10 = (raw = '') => {
+    const d = String(raw || '').replace(/\D/g, '');
+    return d.length >= 10 ? d.slice(-10) : d;
+  };
+  const maskPhone = (raw = '') => {
+    const p = normalizePhone10(raw);
+    if (p.length < 10) return '';
+    return `0${p.slice(0, 3)} *** ** ${p.slice(-2)}`;
+  };
+
   // GET ?code=... -> Kupon doğrula veya rezervasyon kodundan misafiri tanı
   if (req.method === 'GET') {
     const code = String(req.query?.code || '').trim().toUpperCase();
@@ -20,12 +30,32 @@ export default async function handler(req, res) {
     ).then((r) => r.json()).catch(() => []);
     const row = Array.isArray(rows) ? rows[0] : null;
     if (row) {
+      const ownerPhone10 = normalizePhone10(row.details?.phone || '');
+      const checkPhoneRaw = String(req.query?.phone || '').trim();
+      const isLocked = Boolean(ownerPhone10) && row.details?.transferable !== true;
+      if (isLocked && checkPhoneRaw) {
+        const reqPhone10 = normalizePhone10(checkPhoneRaw);
+        if (!reqPhone10 || reqPhone10 !== ownerPhone10) {
+          return res.status(403).json({
+            ok: false,
+            error: `🔒 Bu VIP kupon sadece tanımlı telefon numarasına (${maskPhone(ownerPhone10)}) özeldir.`,
+          });
+        }
+      }
       const expired = row.details?.expires_at && new Date(row.details.expires_at).getTime() < Date.now();
+      const safeCoupon = {
+        ...row.details,
+        phone: undefined,
+        email: undefined,
+        id_number: undefined,
+        phone_masked: ownerPhone10 ? maskPhone(ownerPhone10) : '',
+        locked_to_guest: isLocked,
+      };
       return res.status(200).json({
         ok: true,
         id: row.id,
         status: expired && row.status === 'active' ? 'expired' : row.status,
-        coupon: row.details,
+        coupon: safeCoupon,
       });
     }
     if (req.query?.lookupGuest === '1' && code !== 'YENI') {
@@ -60,7 +90,7 @@ export default async function handler(req, res) {
   const body = req.body || {};
   const action = body.action || 'claim';
 
-  // Kupon Kullan (Resepsiyon / Mutfak)
+  // Kupon Kullan (Resepsiyon / Mutfak / Web Rezervasyon)
   if (action === 'redeem') {
     const code = String(body.code || '').trim().toUpperCase();
     const staffName = String(body.staff_name || 'Personel').slice(0, 60);
@@ -72,7 +102,18 @@ export default async function handler(req, res) {
     if (!row) return res.status(404).json({ ok: false, error: 'Kupon bulunamadı' });
     if (row.status === 'redeemed') return res.status(400).json({ ok: false, error: 'Bu kupon daha önce kullanılmış!' });
     if (row.details?.expires_at && new Date(row.details.expires_at).getTime() < Date.now()) {
-      return res.status(400).json({ ok: false, error: 'Kuponun 7 günlük geçerlilik süresi dolmuş!' });
+      return res.status(400).json({ ok: false, error: 'Kuponun geçerlilik süresi dolmuş!' });
+    }
+    const ownerPhone10 = normalizePhone10(row.details?.phone || '');
+    const isLocked = Boolean(ownerPhone10) && row.details?.transferable !== true;
+    if (isLocked && body.staff_override !== true) {
+      const reqPhone10 = normalizePhone10(body.phone || '');
+      if (!reqPhone10 || reqPhone10 !== ownerPhone10) {
+        return res.status(403).json({
+          ok: false,
+          error: `🔒 Bu kupon sadece tanımlı telefon numarasına (${maskPhone(ownerPhone10)}) özeldir.`,
+        });
+      }
     }
     const redeemedAtIso = new Date().toISOString();
     await fetch(`${baseUrl}/rest/v1/automation_logs?id=eq.${row.id}`, {

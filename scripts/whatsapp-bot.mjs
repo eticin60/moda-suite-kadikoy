@@ -201,32 +201,52 @@ async function safeSendMessage(client, chatId, content, options = {}) {
 
 async function renderCouponQrJpegBuffer(client, { guestName = '', rewardUrl = '', code = '', rewardTitle = '', lang = 'tr' }) {
   const qrDataUrl = await QRCode.toDataURL(rewardUrl || `https://www.modasuitehotel.com/musteri.html?odul=${encodeURIComponent(code)}`, {
-    width: 420,
+    width: 390,
     margin: 2,
     color: { dark: '#0b1426', light: '#ffffff' },
   });
+  let logoSrc = 'https://www.modasuitehotel.com/assets/logo-badge.png';
+  try {
+    const localLogoPath = path.join(ROOT, 'public', 'assets', 'logo-badge.png');
+    if (fs.existsSync(localLogoPath)) {
+      logoSrc = `data:image/png;base64,${fs.readFileSync(localLogoPath).toString('base64')}`;
+    }
+  } catch {}
   const isTr = lang === 'tr';
-  const html = `<!doctype html><html><body style="margin:0;width:900px;height:1120px;background:linear-gradient(145deg,#0b1426,#172a4f);font-family:'Segoe UI',Arial,sans-serif;color:#fff;box-sizing:border-box;padding:56px;border-top:14px solid #f59e0b;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;">
-    <div>
-      <div style="color:#fbbf24;font-size:26px;font-weight:800;letter-spacing:3px;">KADIKÖY MODA SUITE HOTEL</div>
-      <div style="font-size:44px;font-weight:800;margin-top:10px;">${isTr ? 'VIP HEDİYE KARTI' : 'VIP GIFT CARD'}</div>
-      <div style="color:#cbd5e1;font-size:24px;margin-top:12px;">${isTr ? 'Sayın' : 'Dear'} <strong style="color:#fff;">${guestName || (isTr ? 'Değerli Misafirimiz' : 'Valued Guest')}</strong></div>
+  const html = `<!doctype html><html><body style="margin:0;width:960px;height:1320px;background:linear-gradient(155deg,#070e1d 0%,#0f1f40 55%,#091326 100%);font-family:'Segoe UI',Arial,sans-serif;color:#fff;box-sizing:border-box;padding:44px 48px;border-top:14px solid #f59e0b;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;">
+    <div style="width:100%;display:flex;flex-direction:column;align-items:center;">
+      <div style="display:inline-flex;align-items:center;gap:18px;background:rgba(255,255,255,0.06);border:1.5px solid rgba(251,191,36,0.45);border-radius:24px;padding:14px 28px;">
+        <img src="${logoSrc}" style="width:82px;height:82px;object-fit:contain;border-radius:16px;background:#0b1426;padding:4px;" />
+        <div style="text-align:left;">
+          <div style="color:#fbbf24;font-size:24px;font-weight:800;letter-spacing:1.5px;">KADIKÖY MODA SUITE HOTEL</div>
+          <div style="color:#a7f3d0;font-size:17px;font-weight:700;margin-top:2px;">&amp; ARKA BAHÇE KAFE • RESTORAN</div>
+          <div style="color:#cbd5e1;font-size:14px;margin-top:4px;">${isTr ? '1+1 &amp; Jakuzili Süitler • Evcil Hayvan Dostu • Tramvay Kapıda' : '1+1 &amp; Jacuzzi Suites • Pet-Friendly • Tram at Doorstep'}</div>
+        </div>
+      </div>
+      <div style="font-size:42px;font-weight:800;margin-top:24px;letter-spacing:1px;">${isTr ? 'VIP HEDİYE KARTI' : 'VIP GIFT CARD'}</div>
+      <div style="color:#cbd5e1;font-size:24px;margin-top:8px;">${isTr ? 'Sayın' : 'Dear'} <strong style="color:#fff;">${guestName || (isTr ? 'Değerli Misafirimiz' : 'Valued Guest')}</strong></div>
     </div>
-    <div style="background:#ffffff;padding:24px;border-radius:32px;box-shadow:0 20px 50px rgba(0,0,0,0.45);">
-      <img src="${qrDataUrl}" style="width:390px;height:390px;display:block;" />
+
+    <div style="background:#ffffff;padding:22px;border-radius:30px;border:4px solid #fbbf24;box-shadow:0 20px 55px rgba(0,0,0,0.5);">
+      <img src="${qrDataUrl}" style="width:350px;height:350px;display:block;" />
     </div>
-    <div style="width:100%;background:rgba(255,255,255,0.08);border:2px solid rgba(251,191,36,0.45);border-radius:24px;padding:26px 32px;box-sizing:border-box;">
-      <div style="font-size:30px;font-weight:800;color:#fbbf24;letter-spacing:2px;">${code}</div>
-      <div style="font-size:22px;color:#6ee7b7;font-weight:700;margin-top:10px;">${rewardTitle || (isTr ? '%5 Direkt Konaklama İndirimi & İkram' : '5% Direct Stay Discount & Treat')}</div>
-      <div style="font-size:18px;color:#cbd5e1;margin-top:10px;">${isTr ? 'Resepsiyonumuzda bu QR kodu okutarak hemen kullanabilirsiniz.' : 'Simply scan this QR code at reception on your next visit.'}</div>
+
+    <div style="width:100%;background:rgba(255,255,255,0.07);border:2px solid rgba(251,191,36,0.45);border-radius:24px;padding:22px 28px;box-sizing:border-box;">
+      <div style="font-size:32px;font-weight:800;color:#fbbf24;letter-spacing:2.5px;font-family:monospace;">${code}</div>
+      <div style="font-size:23px;color:#6ee7b7;font-weight:700;margin-top:8px;">${rewardTitle || (isTr ? '%5 Direkt Konaklama İndirimi &amp; İkram' : '5% Direct Stay Discount &amp; Treat')}</div>
+      <div style="font-size:17px;color:#e2e8f0;margin-top:10px;">${isTr ? '🔒 Kişiye &amp; tanımlı telefon numarasına özeldir. Direkt rezervasyonda veya resepsiyonda geçerlidir.' : '🔒 Personal &amp; phone-locked VIP card. Valid for direct bookings or at reception.'}</div>
     </div>
-    <div style="color:#94a3b8;font-size:18px;">www.modasuitehotel.com • Kadıköy / İstanbul</div>
+
+    <div style="width:100%;background:rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.14);border-radius:18px;padding:14px 20px;box-sizing:border-box;color:#cbd5e1;font-size:16px;line-height:1.6;">
+      <div style="color:#fbbf24;font-weight:700;">🌐 www.modasuitehotel.com &nbsp;•&nbsp; 📞 +90 544 715 82 00 &nbsp;•&nbsp; 💬 WhatsApp: +90 535 020 90 63</div>
+      <div style="color:#94a3b8;font-size:15px;">📍 Caferağa Mah., Rıza Paşa Sok. No:33, Kadıköy / İstanbul</div>
+    </div>
   </body></html>`;
 
   const browser = client.pupBrowser;
   const page = await browser.newPage();
   try {
-    await page.setViewport({ width: 900, height: 1120, deviceScaleFactor: 1 });
+    await page.setViewport({ width: 960, height: 1320, deviceScaleFactor: 1 });
     await page.setContent(html, { waitUntil: 'load' });
     return Buffer.from(await page.screenshot({ type: 'jpeg', quality: 92 }));
   } finally {

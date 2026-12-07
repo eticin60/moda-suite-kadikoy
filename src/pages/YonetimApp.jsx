@@ -371,7 +371,7 @@ export default function YonetimApp() {
       const r = await fetch('https://moda-suite-kadikoy.vercel.app/api/coupon', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'redeem', code, staff_name: staffSession?.full_name || session?.user?.email || 'Personel' }),
+        body: JSON.stringify({ action: 'redeem', code, staff_override: true, staff_name: staffSession?.full_name || session?.user?.email || 'Personel' }),
       });
       const d = await r.json();
       if (r.ok && d.ok) {
