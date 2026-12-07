@@ -17,6 +17,7 @@ import {
   Ship,
   Car,
   Sparkles,
+  TreePine,
   Calendar,
   Users,
   CheckCircle2,
@@ -778,6 +779,10 @@ const WinterSnowCanvas = () => {
     };
 
     const tick = () => {
+      if (document.hidden) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
       t += 0.016;
       frame += 1;
       if (frame % 20 === 0) refreshBoxes();
@@ -891,10 +896,7 @@ const WinterSnowCanvas = () => {
         grad.addColorStop(0.55, 'rgba(236,247,255,0.94)');
         grad.addColorStop(1, 'rgba(186,222,245,0.78)');
         ctx.fillStyle = grad;
-        ctx.shadowColor = 'rgba(186, 230, 253, 0.55)';
-        ctx.shadowBlur = 7;
         ctx.fill();
-        ctx.shadowBlur = 0;
 
         // üst kenarda parlak kristal çizgi
         ctx.beginPath();
@@ -904,6 +906,10 @@ const WinterSnowCanvas = () => {
           if (i === 0) ctx.moveTo(box.left + x, box.top - ht);
           else ctx.lineTo(box.left + x, box.top - ht);
         }
+        // ucuz parıltı: shadowBlur yerine geniş yarı saydam çizgi (kare bütçesi için)
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.22)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
         ctx.strokeStyle = 'rgba(255,255,255,0.95)';
         ctx.lineWidth = 1.1;
         ctx.stroke();
@@ -1021,9 +1027,9 @@ const NewYearCountdown = ({ lang }) => {
   return (
     <div className="fixed left-3 bottom-3 sm:left-5 sm:bottom-5 z-40 pointer-events-none">
       <div className="winter-countdown flex items-center gap-2 px-3.5 py-2 rounded-full text-[11px] sm:text-xs font-semibold text-sky-50 liquid-glass-pill">
-        <span className="text-base leading-none">🎄</span>
+        <TreePine className="w-4 h-4 text-emerald-300 shrink-0" aria-hidden="true" />
         <span>{text}</span>
-        <span className="text-amber-300">✦</span>
+        <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
       </div>
     </div>
   );
