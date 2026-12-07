@@ -4520,7 +4520,7 @@ export default function App() {
                 onClick={() => setLegalModal('privacy')}
                 className="hover:text-amber-300 underline-offset-4 hover:underline"
               >
-                {t.footer.legalPrivacy}
+                {lang === 'tr' ? 'KVKK Aydınlatma Metni' : t.footer.legalPrivacy}
               </button>
               <span>•</span>
               <button
@@ -4686,42 +4686,53 @@ export default function App() {
                   <ol className="list-decimal pl-4 space-y-2.5">
                     <li>
                       <strong className="text-white">Veri Sorumlusu:</strong> 6698 sayılı Kişisel Verilerin Korunması
-                      Kanunu (&ldquo;KVKK&rdquo;) uyarınca kişisel verileriniz, veri sorumlusu sıfatıyla{' '}
-                      <strong className="text-amber-300">Moda Suite Hotel &amp; Arka Bahçe</strong> (Caferağa Mah.,
-                      Rıza Paşa Sok. No:33, Moda / Kadıköy, İstanbul) tarafından işlenmektedir.
+                      Kanunu (&ldquo;KVKK&rdquo;) Madde 10 uyarınca kişisel verileriniz, veri sorumlusu sıfatıyla{' '}
+                      <strong className="text-amber-300">Gülex Turizm Otelcilik Limited Şirketi</strong> (VKN:
+                      4111098671 • İşletme: <em>Moda Suite Hotel &amp; Arka Bahçe</em> • Adres: Caferağa Mah., Rıza Paşa
+                      Sok. No:33, Moda / Kadıköy, İstanbul) tarafından işlenmektedir.
                     </li>
                     <li>
                       <strong className="text-white">İşlenen Kişisel Veri Kategorileri:</strong> Kimlik bilgileri (ad,
-                      soyad, T.C. kimlik/pasaport bilgileri), iletişim bilgileri (telefon, e-posta, adres), konaklama
-                      ve rezervasyon kayıtları, fatura/ödeme verileri ile web sitesi işlem güvenliği kayıtları.
+                      soyad, T.C. kimlik/pasaport seri ve numarası, doğum tarihi, uyruk), iletişim bilgileri (telefon,
+                      WhatsApp, e-posta, adres), konaklama/rezervasyon kayıtları, fatura ve ödeme bilgileri, ortak
+                      alan güvenlik kamerası (CCTV) görüntüleri ile web sitesi işlem güvenliği kayıtları.
                     </li>
                     <li>
                       <strong className="text-white">İşleme Amaçları ve Hukuki Sebepler:</strong> Verileriniz; konaklama
                       ve kafe-restoran hizmet sözleşmesinin kurulması ve ifası (KVKK m.5/2-c), 1774 sayılı Kimlik
                       Bildirme Kanunu uyarınca Emniyet/Jandarma KBS sistemine zorunlu bildirim yapılması (KVKK m.5/2-a
-                      ve ç), vergi/fatura yükümlülüklerinin yerine getirilmesi ve tesis güvenliğinin sağlanması (KVKK
-                      m.5/2-f) amaçlarıyla işlenir.
+                      ve ç), vergi/e-fatura yükümlülüklerinin yerine getirilmesi ve ortak alan kamera kayıtları dahil
+                      tesis güvenliğinin sağlanması (KVKK m.5/2-f) amaçlarıyla işlenir.
                     </li>
                     <li>
                       <strong className="text-white">Üçüncü Kişilere Aktarım:</strong> Kişisel verileriniz pazarlama
                       amacıyla üçüncü şahıslara kesinlikle satılmaz; yalnızca yasal zorunluluk halinde yetkili kamu
-                      kurumlarına (Emniyet, Vergi Dairesi, yargı mercileri) ve rezervasyon/ödeme altyapılarına
-                      aktarılır.
+                      kurumlarına (Emniyet Genel Müdürlüğü KBS, Vergi Dairesi, yargı mercileri) ve rezervasyon/ödeme
+                      altyapılarına KVKK m.8 çerçevesinde aktarılır.
                     </li>
                     <li>
-                      <strong className="text-white">Saklama Süresi ve Güvenlik:</strong> Yasal mevzuatta öngörülen
-                      süreler (vergi/ticaret mevzuatı uyarınca 5–10 yıl) boyunca korunur; süre bitiminde silinir, yok
-                      edilir veya anonim hale getirilir.
+                      <strong className="text-white">Saklama Süresi ve İmha:</strong> Yasal mevzuatta öngörülen süreler
+                      (vergi/ticaret mevzuatı uyarınca 5–10 yıl, KBS ve CCTV kayıtları için yasal azami süreler) boyunca
+                      korunur; süre bitiminde silinir, yok edilir veya anonim hale getirilir.
                     </li>
                     <li>
-                      <strong className="text-white">Çerez (Cookie) ve Yerel Depolama:</strong> Web sitemizde rezervasyon
-                      müsaitliği ve kullanıcı deneyimi için yalnızca teknik/zorunlu tarayıcı depolaması kullanılır.
+                      <strong className="text-white">Çerezler (Cookie) ve Dijital Analitik:</strong> Web sitemizde
+                      rezervasyon deneyimi için zorunlu yerel depolama kullanılır; reklam ve dönüşüm ölçümü çerezleri
+                      yalnızca onay banner&apos;ı üzerinden açık rıza vermeniz halinde çalıştırılır.
                     </li>
                     <li>
                       <strong className="text-white">KVKK Madde 11 Haklarınız ve Başvuru:</strong> Verilerinizin
-                      işlenip işlenmediğini öğrenme, düzeltme, silme ve itiraz haklarınız için{' '}
+                      işlenip işlenmediğini öğrenme, bilgi talep etme, düzeltme, silme ve itiraz haklarınız için{' '}
                       <strong className="text-amber-300">{HOTEL_INFO.contactEmail}</strong> adresine veya{' '}
-                      <strong className="text-amber-300">{HOTEL_INFO.phoneDisplay}</strong> hattına başvurabilirsiniz.
+                      <strong className="text-amber-300">{HOTEL_INFO.phoneDisplay}</strong> hattına başvurabilirsiniz.{' '}
+                      <a
+                        href="/kvkk-aydinlatma-metni.html"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-amber-300 underline hover:text-amber-200 font-semibold"
+                      >
+                        Tam Aydınlatma Metnini Ayrı Sayfada Aç ↗
+                      </a>
                     </li>
                   </ol>
                 )}
