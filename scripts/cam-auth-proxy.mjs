@@ -37,7 +37,14 @@ function isAuthorized(req) {
   return { ok: hasCookie, setCookie: false };
 }
 
+process.on('uncaughtException', (err) => {
+  console.error('Proxy hata (devam ediyor):', err?.message || err);
+});
+
 const server = http.createServer((req, res) => {
+  req.on('error', () => {});
+  res.on('error', () => {});
+
   const auth = isAuthorized(req);
   if (!auth.ok) {
     res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -66,21 +73,33 @@ const server = http.createServer((req, res) => {
     }
   );
   proxyReq.on('error', () => {
-    res.writeHead(502);
-    res.end('go2rtc baglantisi bekleniyor...');
+    if (!res.headersSent) res.writeHead(502);
+    if (!res.writableEnded) res.end('go2rtc baglantisi bekleniyor...');
   });
   req.pipe(proxyReq, { end: true });
 });
 
+server.on('clientError', (_err, socket) => {
+  if (socket && !socket.destroyed) socket.destroy();
+});
+
 // WebSocket (MSE / WebRTC) upgrade koruması
 server.on('upgrade', (req, socket, head) => {
+  let upstream = null;
+  socket.on('error', () => {
+    if (upstream && !upstream.destroyed) upstream.destroy();
+  });
+  socket.on('close', () => {
+    if (upstream && !upstream.destroyed) upstream.destroy();
+  });
+
   const auth = isAuthorized(req);
   if (!auth.ok) {
     socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
     socket.destroy();
     return;
   }
-  const upstream = net.connect(1984, '127.0.0.1', () => {
+  upstream = net.connect(1984, '127.0.0.1', () => {
     const reqHeaders = Object.entries(req.headers)
       .map(([k, v]) => `${k}: ${v}`)
       .join('\r\n');
@@ -89,7 +108,12 @@ server.on('upgrade', (req, socket, head) => {
     upstream.pipe(socket);
     socket.pipe(upstream);
   });
-  upstream.on('error', () => socket.destroy());
+  upstream.on('error', () => {
+    if (!socket.destroyed) socket.destroy();
+  });
+  upstream.on('close', () => {
+    if (!socket.destroyed) socket.destroy();
+  });
 });
 
 server.listen(1985, '127.0.0.1', () => {
