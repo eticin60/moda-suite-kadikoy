@@ -2661,12 +2661,11 @@ export default function App() {
               className="w-full h-full object-cover group-hover:scale-105 transition-transform"
             />
           </div>
-          <div className="flex items-center gap-2 whitespace-nowrap">
+          <div className="flex flex-col items-start text-left leading-tight whitespace-nowrap">
             <span className="font-serif tracking-[0.16em] text-sm sm:text-base font-bold text-white">
               {HOTEL_INFO.name}
             </span>
-            <span className="hidden sm:inline text-amber-300/60">•</span>
-            <span className="hidden sm:inline text-xs text-amber-200/95 font-medium tracking-wide">
+            <span className="text-[10px] sm:text-[11px] text-amber-200/95 font-medium tracking-wider mt-0.5">
               {HOTEL_INFO.subtitle}
             </span>
           </div>
