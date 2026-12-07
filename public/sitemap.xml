@@ -3,24 +3,322 @@
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://www.modasuitehotel.com/</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <image:image>
-      <image:loc>https://www.modasuitehotel.com/icon-512.png</image:loc>
-      <image:title>Moda Suite Hotel &amp; Arka Bahçe Kadıköy Logo</image:title>
+      <image:loc>https://www.modasuitehotel.com/assets/main-logo.png</image:loc>
+      <image:title>Moda Suite Hotel &amp; Arka Bahçe Kadıköy Resmi Logosu</image:title>
     </image:image>
     <image:image>
       <image:loc>https://www.modasuitehotel.com/assets/main-logo.jpg</image:loc>
-      <image:title>Moda Suite Kadıköy İstanbul</image:title>
+      <image:title>Moda Suite Kadıköy İstanbul Logosu</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/logo-badge.png</image:loc>
+      <image:title>Moda Suite Kadıköy Tramvay &amp; Bina Amblemi</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/og-preview.jpg</image:loc>
+      <image:title>Moda Suite Hotel Kadıköy Ön İzleme Görseli</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/icon-512.png</image:loc>
+      <image:title>Moda Suite Hotel Mobil Uygulama İkonu</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/manzara1.webp</image:loc>
+      <image:title>Kadıköy Moda Gün Batımı &amp; Sahil Manzarası</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/manzara2.webp</image:loc>
+      <image:title>Kadıköy Moda &amp; Marmara Denizi Manzarası</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/10-numara/1.yatak-odasi-ek.jpg</image:loc>
+      <image:title>Oda 10 Jakuzili &amp; Teraslı Süit — Moda Suite Kadıköy</image:title>
     </image:image>
     <image:image>
       <image:loc>https://www.modasuitehotel.com/assets/hotel/10-numara/1.yatak-odasi.jpg</image:loc>
-      <image:title>Oda 10 Jakuzili Çatı Teras Süit — Moda Suite Kadıköy</image:title>
+      <image:title>Oda 10 Jakuzili &amp; Teraslı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/10-numara/1.yatak-odasi2.jpg</image:loc>
+      <image:title>Oda 10 Jakuzili &amp; Teraslı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/10-numara/2.yatak-odasi.jpg</image:loc>
+      <image:title>Oda 10 Jakuzili &amp; Teraslı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/10-numara/jakuzi-banyo.jpg</image:loc>
+      <image:title>Oda 10 Jakuzili &amp; Teraslı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/10-numara/manzara.jpg</image:loc>
+      <image:title>Oda 10 Jakuzili &amp; Teraslı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/10-numara/oturma-odasi.jpg</image:loc>
+      <image:title>Oda 10 Jakuzili &amp; Teraslı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/10-numara/teras-ek.jpg</image:loc>
+      <image:title>Oda 10 Jakuzili &amp; Teraslı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/10-numara/teras.jpg</image:loc>
+      <image:title>Oda 10 Jakuzili &amp; Teraslı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/2-numara/banyo.avif</image:loc>
+      <image:title>Oda 2 Bahçeli &amp; Dış Oturmalı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/2-numara/banyo2.avif</image:loc>
+      <image:title>Oda 2 Bahçeli &amp; Dış Oturmalı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/2-numara/dis-kahvalti.avif</image:loc>
+      <image:title>Oda 2 Bahçeli &amp; Dış Oturmalı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/2-numara/dis-kahvalti2.avif</image:loc>
+      <image:title>Oda 2 Bahçeli &amp; Dış Oturmalı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/2-numara/dis-oturma-yeri.jpeg</image:loc>
+      <image:title>Oda 2 Bahçeli &amp; Dış Oturmalı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/2-numara/genel-bakis.jpg</image:loc>
+      <image:title>Oda 2 Bahçeli &amp; Dış Oturmalı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/2-numara/oturma-odasi.avif</image:loc>
+      <image:title>Oda 2 Bahçeli &amp; Dış Oturmalı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/2-numara/oturma-odasi2.avif</image:loc>
+      <image:title>Oda 2 Bahçeli &amp; Dış Oturmalı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/2-numara/oturma-odasi3.avif</image:loc>
+      <image:title>Oda 2 Bahçeli &amp; Dış Oturmalı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/2-numara/yatak-odasi.avif</image:loc>
+      <image:title>Oda 2 Bahçeli &amp; Dış Oturmalı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/3-numara/banyo.avif</image:loc>
+      <image:title>Oda 3 Moda Butik Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/3-numara/oda1.avif</image:loc>
+      <image:title>Oda 3 Moda Butik Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/3-numara/oda2.avif</image:loc>
+      <image:title>Oda 3 Moda Butik Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/3-numara/oda3.avif</image:loc>
+      <image:title>Oda 3 Moda Butik Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/3-numara/oda4.avif</image:loc>
+      <image:title>Oda 3 Moda Butik Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/4-numara/banyo.jpg</image:loc>
+      <image:title>Oda 4 Manzaralı Butik Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/4-numara/manzara.jpg</image:loc>
+      <image:title>Oda 4 Manzaralı Butik Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/4-numara/oda.jpg</image:loc>
+      <image:title>Oda 4 Manzaralı Butik Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/4-numara/oda2.jpg</image:loc>
+      <image:title>Oda 4 Manzaralı Butik Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/5-numara/banyo.avif</image:loc>
+      <image:title>Oda 5 Ferah 1+1 Mutfaklı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/5-numara/mutfak.avif</image:loc>
+      <image:title>Oda 5 Ferah 1+1 Mutfaklı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/5-numara/oturma-odasi.avif</image:loc>
+      <image:title>Oda 5 Ferah 1+1 Mutfaklı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/5-numara/oturma-odasi2.avif</image:loc>
+      <image:title>Oda 5 Ferah 1+1 Mutfaklı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/5-numara/yatak%2Boturma%20odasi.avif</image:loc>
+      <image:title>Oda 5 Ferah 1+1 Mutfaklı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/5-numara/yatak-odasi.avif</image:loc>
+      <image:title>Oda 5 Ferah 1+1 Mutfaklı Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/6-numara/banyo.avif</image:loc>
+      <image:title>Oda 6 Aile &amp; Grup 2+1 Geniş Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/6-numara/mutfak.avif</image:loc>
+      <image:title>Oda 6 Aile &amp; Grup 2+1 Geniş Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/6-numara/mutfak2.avif</image:loc>
+      <image:title>Oda 6 Aile &amp; Grup 2+1 Geniş Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/6-numara/oturma-odasi.avif</image:loc>
+      <image:title>Oda 6 Aile &amp; Grup 2+1 Geniş Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/6-numara/oturma-odasi2.avif</image:loc>
+      <image:title>Oda 6 Aile &amp; Grup 2+1 Geniş Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/6-numara/oturma-odasi3.jpg</image:loc>
+      <image:title>Oda 6 Aile &amp; Grup 2+1 Geniş Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/6-numara/yatak-odasi1.avif</image:loc>
+      <image:title>Oda 6 Aile &amp; Grup 2+1 Geniş Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/6-numara/yatak-odasi2.avif</image:loc>
+      <image:title>Oda 6 Aile &amp; Grup 2+1 Geniş Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/7-numara/banyo.avif</image:loc>
+      <image:title>Oda 7 Manzaralı 1+1 Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/7-numara/manzara1.avif</image:loc>
+      <image:title>Oda 7 Manzaralı 1+1 Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/7-numara/manzara2.avif</image:loc>
+      <image:title>Oda 7 Manzaralı 1+1 Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/7-numara/mutfak.avif</image:loc>
+      <image:title>Oda 7 Manzaralı 1+1 Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/7-numara/oturmas%C4%B1-odasi.avif</image:loc>
+      <image:title>Oda 7 Manzaralı 1+1 Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/7-numara/yatak-odasi1.avif</image:loc>
+      <image:title>Oda 7 Manzaralı 1+1 Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/7-numara/yatak-odasi2.avif</image:loc>
+      <image:title>Oda 7 Manzaralı 1+1 Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/8-numara/banyo.avif</image:loc>
+      <image:title>Oda 8 1+1 Corner Deluxe Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/8-numara/oturma-odasi.avif</image:loc>
+      <image:title>Oda 8 1+1 Corner Deluxe Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/8-numara/oturma-odasi2.avif</image:loc>
+      <image:title>Oda 8 1+1 Corner Deluxe Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/8-numara/oturma-odasi3.avif</image:loc>
+      <image:title>Oda 8 1+1 Corner Deluxe Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/8-numara/yatak-odasi1.avif</image:loc>
+      <image:title>Oda 8 1+1 Corner Deluxe Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/8-numara/yatak-odasi2.avif</image:loc>
+      <image:title>Oda 8 1+1 Corner Deluxe Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/8-numara/yatak-odasi3.jpg</image:loc>
+      <image:title>Oda 8 1+1 Corner Deluxe Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/9-numara/banyo.avif</image:loc>
+      <image:title>Oda 9 Üst Kat Deluxe Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/9-numara/yatak-odasi.avif</image:loc>
+      <image:title>Oda 9 Üst Kat Deluxe Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/9-numara/yatak-odasi2.avif</image:loc>
+      <image:title>Oda 9 Üst Kat Deluxe Süit — Moda Suite Kadıköy</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/9-numara/yatak-odasi3.avif</image:loc>
+      <image:title>Oda 9 Üst Kat Deluxe Süit — Moda Suite Kadıköy</image:title>
     </image:image>
     <image:image>
       <image:loc>https://www.modasuitehotel.com/assets/hotel/arka-bahce/arka-bahce1%20(1).webp</image:loc>
-      <image:title>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda</image:title>
+      <image:title>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite</image:title>
     </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/arka-bahce/arka-bahce1%20(2).webp</image:loc>
+      <image:title>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/arka-bahce/arka-bahce1%20(3).webp</image:loc>
+      <image:title>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/arka-bahce/arka-bahce1%20(4).webp</image:loc>
+      <image:title>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/arka-bahce/arka-bahce1%20(5).webp</image:loc>
+      <image:title>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/arka-bahce/arka-bahce1%20(6).webp</image:loc>
+      <image:title>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/arka-bahce/arka-bahce1%20(7).webp</image:loc>
+      <image:title>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/arka-bahce/arka-bahce1%20(8).webp</image:loc>
+      <image:title>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/arka-bahce/arka-bahce1%20(9).webp</image:loc>
+      <image:title>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.modasuitehotel.com/assets/hotel/photo_02.jpg</image:loc>
+      <image:title>Moda Suite Hotel &amp; Arka Bahçe Kadıköy</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.modasuitehotel.com/musteri.html</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
   </url>
 </urlset>
