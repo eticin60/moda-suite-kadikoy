@@ -635,6 +635,15 @@ export function buildZReportData({
 
   const totalIncome = cashIn + posIn + companyIbanIn + personalIbanIn + otherIn;
   const netCashflow = totalIncome - totalExpense;
+  const ledgerItems = todayLedger.map((l) => {
+    const rawAmt = Number(l.amount_try ?? l.amount ?? 0) || 0;
+    const method = String(l.payment_method || '');
+    const amt = l.amount_try ? rawAmt : method.toLowerCase().includes('[eur]') ? rawAmt * 38.5 : method.toLowerCase().includes('[usd]') ? rawAmt * 35.5 : rawAmt;
+    const isExp = l.entry_type === 'expense' || l.entry_type === 'gider';
+    const desc = String(l.description || l.category || (isExp ? 'Gider' : 'Tahsilat')).trim();
+    const isKapora = /kapora|ön ödeme/i.test(desc);
+    return { isExp, isKapora, method, description: desc, amount: amt };
+  });
 
   return {
     dateStr: targetDate,
@@ -666,6 +675,7 @@ export function buildZReportData({
       expediaCount: expediaRows.length,
       expediaLabel: sumOta(expediaRows),
     },
+    ledgerItems,
     roomDetails,
     pendingTodayList,
     fb: {
@@ -686,8 +696,9 @@ const fmtTry = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`
  */
 export async function renderZReportJpeg(report) {
   const roomRows = Array.isArray(report.roomDetails) ? report.roomDetails : [];
+  const ledgerRows = Array.isArray(report.ledgerItems) ? report.ledgerItems : [];
   const W = 1080;
-  const H = 1920 + Math.max(0, roomRows.length) * 44;
+  const H = 2000 + Math.max(0, roomRows.length) * 44 + Math.max(1, ledgerRows.length) * 44;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -808,6 +819,18 @@ export async function renderZReportJpeg(report) {
     ['Toplam Gider / Masraf', `-${fmtTry(report.finance.totalExpense)}`, '#be123c'],
     ['NET KASA (GELİR - GİDER)', fmtTry(report.finance.netCashflow), '#065f46'],
   ]);
+
+  curY = drawSection(
+    curY,
+    `🧾 Bugünkü Kasa, Tahsilat & Kapora Hareketleri (${ledgerRows.length} İşlem)`,
+    ledgerRows.length
+      ? ledgerRows.map((it) => [
+          `${it.isKapora ? '📌 KAPORA • ' : ''}${it.description.slice(0, 54)} (${it.method || 'Kasa'})`,
+          `${it.isExp ? '-' : '+'}${fmtTry(it.amount)}`,
+          it.isExp ? '#be123c' : it.isKapora ? '#6d28d9' : '#047857',
+        ])
+      : [['Bugün kasa / kapora hareketi yok', '₺0', '#6b7280']]
+  );
 
   curY = drawSection(curY, '🍽️ Oda Servisi & Arka Bahçe Detayı', [
     [`Oda Servisi Siparişleri (${report.fb.roomServiceCount} Adet)`, fmtTry(report.fb.roomServiceTotal), '#047857'],

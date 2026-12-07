@@ -111,6 +111,7 @@ async function logAutomation(jobName, status, details) {
 async function renderZReportJpegBuffer(client, report) {
   const fmtTry = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`;
   const roomRows = Array.isArray(report.roomDetails) ? report.roomDetails : [];
+  const ledgerRows = Array.isArray(report.ledgerItems) ? report.ledgerItems : [];
   let logoSrc = 'https://www.modasuitehotel.com/assets/main-logo.png';
   try {
     const localLogoPath = path.join(ROOT, 'public', 'assets', 'main-logo.png');
@@ -119,7 +120,7 @@ async function renderZReportJpegBuffer(client, report) {
     }
   } catch {}
   const occPct = report.occupancy.totalRooms ? Math.round((report.occupancy.occupied / report.occupancy.totalRooms) * 100) : 0;
-  const totalH = 1920 + roomRows.length * 44;
+  const totalH = 2000 + roomRows.length * 44 + Math.max(1, ledgerRows.length) * 44;
   const html = `<!doctype html><html><body style="margin:0;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#111827;width:1080px;height:${totalH}px;box-sizing:border-box;padding:34px 44px;border:2px solid #e5e7eb;">
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #065f46;padding-bottom:18px;margin-bottom:20px;">
       <div style="display:flex;align-items:center;gap:18px;">
@@ -155,6 +156,13 @@ async function renderZReportJpegBuffer(client, report) {
         ['Toplam Gider / Masraf', `-${fmtTry(report.finance.totalExpense)}`, '#be123c'],
         ['NET KASA (GELİR - GİDER)', fmtTry(report.finance.netCashflow), '#065f46'],
       ]],
+      [`🧾 Bugünkü Kasa, Tahsilat & Kapora Hareketleri (${ledgerRows.length} İşlem)`, ledgerRows.length
+        ? ledgerRows.map((it) => [
+            `${it.isKapora ? '📌 KAPORA • ' : ''}${it.description.slice(0, 56)} (${it.method || 'Kasa'})`,
+            `${it.isExp ? '-' : '+'}${fmtTry(it.amount)}`,
+            it.isExp ? '#be123c' : it.isKapora ? '#6d28d9' : '#047857',
+          ])
+        : [['Bugün kasa / kapora hareketi yok', '₺0', '#6b7280']]],
       ['🍽️ Oda Servisi & Arka Bahçe Detayı', [
         [`Oda Servisi Siparişleri (${report.fb.roomServiceCount} Adet)`, fmtTry(report.fb.roomServiceTotal), '#047857'],
         [`Arka Bahçe Masa Siparişleri (${report.fb.gardenOrderCount} Adet)`, fmtTry(report.fb.gardenOrderTotal), '#047857'],
