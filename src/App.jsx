@@ -2073,6 +2073,29 @@ export default function App() {
     trackSiteEvent('page_view', { path: window.location.pathname }, lang);
   }, []);
 
+  useEffect(() => {
+    const onDocClick = (e) => {
+      const el = e.target?.closest?.('a, button');
+      if (!el) return;
+      const href = el.getAttribute('href') || '';
+      const rawText = (el.getAttribute('title') || el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+      if (!href && !rawText) return;
+      if (href.includes('wa.me')) {
+        trackSiteEvent('site_click', { type: 'whatsapp', label: rawText || 'WhatsApp', href: href.slice(0, 80) }, lang);
+      } else if (href.startsWith('tel:')) {
+        trackSiteEvent('site_click', { type: 'phone', label: rawText || 'Telefon', href }, lang);
+      } else if (href.includes('musteri.html')) {
+        trackSiteEvent('site_click', { type: href.includes('tip=otel') ? 'otel_giris' : 'arka_bahce', label: rawText || 'Misafir Portalı', href }, lang);
+      } else if (href.includes('google.com/maps') || href.includes('instagram.com') || href.includes('tiktok.com')) {
+        trackSiteEvent('site_click', { type: 'external', label: rawText || 'Dış Link', href: href.slice(0, 80) }, lang);
+      } else if (el.tagName === 'BUTTON' && rawText && /rezervasyon|incele|galeri|oda|bahçe|wifi|harita|rota|ara|whatsapp/i.test(rawText)) {
+        trackSiteEvent('site_click', { type: 'button', label: rawText }, lang);
+      }
+    };
+    document.addEventListener('click', onDocClick, { passive: true });
+    return () => document.removeEventListener('click', onDocClick);
+  }, [lang]);
+
   const openBookingFor = (suite) => {
     setBookingError('');
     const chosen = suite || SUITES_DATA.find(

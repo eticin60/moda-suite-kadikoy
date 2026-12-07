@@ -163,6 +163,7 @@ export default function YonetimApp() {
   );
   const [staffList, setStaffList] = useState([]);
   const [staffLogs, setStaffLogs] = useState([]);
+  const [tableResLogs, setTableResLogs] = useState([]);
   const [staffLogFilterCode, setStaffLogFilterCode] = useState('all');
   const [staffLogFilterType, setStaffLogFilterType] = useState('all');
   const [staffLogSearch, setStaffLogSearch] = useState('');
@@ -930,7 +931,7 @@ export default function YonetimApp() {
       return;
     }
 
-    const [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15, r16] = await Promise.all([
+    const [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15, r16, r17] = await Promise.all([
       supabase.from('rooms').select('*').order('id'),
       resQuery,
       supabase.from('reservation_guests').select('*, reservations(reservation_code, status, check_in, check_out, room_id, rooms(room_number))').order('created_at', { ascending: false }).limit(500),
@@ -940,13 +941,14 @@ export default function YonetimApp() {
       supabase.from('social_posts_queue').select('*').order('created_at', { ascending: false }).limit(20),
       supabase.from('cameras').select('*').eq('active', true).order('channel_num'),
       supabase.from('ical_feeds').select('*, rooms(room_number, name)').order('room_id'),
-      supabase.from('automation_logs').select('*').order('created_at', { ascending: false }).limit(20),
+      supabase.from('automation_logs').select('*').order('created_at', { ascending: false }).limit(80),
       supabase.from('hotel_digital_accounts').select('*').order('service_name'),
       supabase.from('staff_members').select('*').order('staff_code'),
       supabase.from('staff_action_logs').select('*').order('created_at', { ascending: false }).limit(60),
       supabase.from('cafe_menu_items').select('*').order('category'),
       supabase.from('housekeeping_logs').select('*').order('created_at', { ascending: false }).limit(25),
       supabase.from('reservations').select('*, rooms(room_number, name), reservation_guests(*)').neq('status', 'blocked').order('check_in', { ascending: false }).limit(600),
+      supabase.from('table_reservations').select('*').order('created_at', { ascending: false }).limit(25),
     ]);
     if (r1.error || r2.error) {
       try {
@@ -1006,6 +1008,7 @@ export default function YonetimApp() {
     if (r11?.data) setDigitalAccounts(r11.data);
     if (r12?.data && r12.data.length > 0) setStaffList(r12.data);
     if (r13?.data) setStaffLogs(r13.data);
+    if (r17?.data) setTableResLogs(r17.data);
     } finally {
       isFetchingRef.current = false;
       if (pendingReloadRef.current) {
@@ -1125,6 +1128,23 @@ export default function YonetimApp() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'cafe_inventory' }, () => scheduleLoadAll())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'ical_feeds' }, () => scheduleLoadAll())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'digital_accounts' }, () => scheduleLoadAll())
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'automation_logs' }, (payload) => {
+        const row = payload?.new;
+        if (!row) return;
+        setAutoLogs((prev) => (prev.some((x) => x.id === row.id) ? prev : [row, ...prev].slice(0, 80)));
+        if (row.job_name === 'site_analytics' && /booking_submit|table_reservation|self_checkin|cafe_order/i.test(row.status || '')) {
+          pushLiveNotification(`🌐 Web Sitesi Hareketi: ${row.status}`, JSON.stringify(row.details?.meta || {}).slice(0, 120), 'info');
+        } else if (row.job_name === 'guest_feedback') {
+          pushLiveNotification(`⭐ Misafir Geri Bildirimi (${row.status || ''})`, row.details?.note || '', 'alert');
+        }
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'table_reservations' }, (payload) => {
+        const tb = payload?.new;
+        if (tb) {
+          setTableResLogs((prev) => [tb, ...prev].slice(0, 25));
+          pushLiveNotification(`🌿 Arka Bahçe Masa Rezervasyonu`, `${tb.guest_name || 'Misafir'} (${tb.guest_count || 2} kişi • ${tb.reserved_date} ${tb.reserved_time})`, 'info');
+        }
+      })
       .subscribe();
     fetchChatMessages(false);
     const chatPoll = setInterval(() => {
@@ -13671,7 +13691,44 @@ export default function YonetimApp() {
                 resMeta: rmObj ? { room_id: rmObj.id, rooms: rmObj } : null,
               };
             }),
-        ].sort((a, b) => new Date(b.at || 0).getTime() - new Date(a.at || 0).getTime()).slice(0, 35);
+          ...(autoLogs || [])
+            .filter((a) => a.job_name === 'site_analytics' || a.job_name === 'guest_feedback')
+            .slice(0, 35)
+            .map((a) => {
+              const d = a.details || {};
+              const ev = a.status || d.event || 'site_click';
+              const meta = d.meta || {};
+              const devTxt = d.device === 'mobile' ? '📱 Mobil' : d.device === 'desktop' ? '💻 Masaüstü' : '🌐 Web';
+              const langTxt = d.lang ? ` [${String(d.lang).toUpperCase()}]` : '';
+              const badgeMap = {
+                page_view: { text: '👁️ Site Ziyareti', cls: 'bg-sky-500/20 text-sky-200 border-sky-400/40' },
+                site_click: { text: `🖱️ Sitede Tıklandı: ${meta.label || meta.type || 'Buton'}`, cls: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40' },
+                booking_modal_open: { text: `🛎️ Rezervasyon Formu Açıldı (Oda ${meta.roomNum || '?'})`, cls: 'bg-amber-400/20 text-amber-200 border-amber-400/40' },
+                booking_submit: { text: `🌐 Siteden Rezervasyon (Oda ${meta.roomNum || '?'})`, cls: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' },
+                table_reservation: { text: '🌿 Bahçe Masa Rezervasyonu', cls: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' },
+                self_checkin: { text: '🪪 Online Self Check-in', cls: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40' },
+                cafe_order: { text: `🍽️ Online Sipariş (${meta.unit || ''})`, cls: 'bg-orange-500/20 text-orange-200 border-orange-400/40' },
+                guest_feedback: { text: `⭐ Misafir Geri Bildirimi (${ev})`, cls: 'bg-rose-500/20 text-rose-200 border-rose-400/40' },
+              };
+              const badge = badgeMap[ev] || { text: `🌐 Site: ${ev}`, cls: 'bg-white/10 text-gray-200 border-white/20' };
+              const infoParts = [
+                devTxt + langTxt,
+                meta.guest ? `Misafir: ${meta.guest}` : '',
+                meta.checkInDate ? `${meta.checkInDate} (${meta.nights || 1} gece)` : '',
+                meta.zone ? meta.zone : '',
+                d.note ? d.note : '',
+                d.referrer && d.referrer !== 'direct' ? `Kaynak: ${d.referrer}` : '',
+              ].filter(Boolean).join(' • ');
+              return {
+                id: `auto-${a.id}`,
+                badge,
+                body: infoParts || 'Web sitesi etkileşimi kaydedildi',
+                at: a.created_at,
+                isLive: false,
+                resMeta: meta.roomNum ? enrichResMeta('', `Oda ${meta.roomNum}`) : null,
+              };
+            }),
+        ].sort((a, b) => new Date(b.at || 0).getTime() - new Date(a.at || 0).getTime()).slice(0, 50);
 
         return (
           <div
@@ -13794,6 +13851,22 @@ export default function YonetimApp() {
                       >
                         ✓ Tümünü Görüldü İşaretle ({unreadInWindow.length})
                       </button>
+                    )}
+
+                    {tableResLogs.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">🌿 Arka Bahçe Masa Rezervasyonları</div>
+                        {tableResLogs.slice(0, 5).map((tb) => (
+                          <div key={`tb-${tb.id}`} className="rounded-xl bg-emerald-500/10 border border-emerald-400/30 p-2.5 text-xs flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="font-bold text-white truncate">{tb.guest_name || 'Misafir'} • {tb.guest_count || 2} Kişi</div>
+                              <div className="text-[11px] text-emerald-200 truncate">{tb.reserved_date} {tb.reserved_time} • {tb.zone_preference || 'Avlu'}</div>
+                              {tb.phone && <a href={`tel:${tb.phone}`} className="text-[10px] text-amber-300 hover:underline">📞 {tb.phone}</a>}
+                            </div>
+                            <span className="text-[10px] text-gray-300 shrink-0">{formatAgo(tb.created_at)}</span>
+                          </div>
+                        ))}
+                      </div>
                     )}
 
                     {visibleBookings.length === 0 ? (

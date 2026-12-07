@@ -27,6 +27,7 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
+import { trackSiteEvent } from '../utils/siteAnalytics';
 import RewardGiftCardModal from '../components/RewardGiftCardModal';
 import Moda3DTouristGuide from '../components/Moda3DTouristGuide';
 
@@ -500,6 +501,7 @@ export default function MusteriApp() {
       );
       setCart([]);
       setOrderNotice(`Siparişiniz (#${orderCode}) mutfağa & oda folyonuza iletildi!`);
+      trackSiteEvent('cafe_order', { unit: selectedUnit, total: grandTotal, orderCode }, uiLang);
     } else {
       setOrderNotice('Sipariş alınırken bir hata oluştu, lütfen personele bildirin.');
     }
@@ -521,6 +523,7 @@ export default function MusteriApp() {
       .single();
     if (!error && data) {
       setTableBookedCode(`#AB-${String(data.id).slice(0, 4).toUpperCase()}`);
+      trackSiteEvent('table_reservation', { guest: tableForm.guest_name, count: tableForm.guest_count, date: tableForm.reserved_date, zone: tableForm.zone_preference }, uiLang);
     }
   };
 
