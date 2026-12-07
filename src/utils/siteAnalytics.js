@@ -145,6 +145,19 @@ export function trackSiteEvent(event, meta = {}, lang = 'tr') {
     meta,
   };
   try {
+    if (
+      typeof window.gtag === 'function' &&
+      (event === 'booking_submit' ||
+        (event === 'site_click' && (meta?.type === 'phone' || meta?.type === 'whatsapp')))
+    ) {
+      window.gtag('event', 'conversion', {
+        send_to: 'AW-18606224749/a9FFCK_Ej8cdEO3qkahF',
+        value: 1.0,
+        currency: 'TRY',
+      });
+    }
+  } catch {}
+  try {
     fetch(TRACK_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
