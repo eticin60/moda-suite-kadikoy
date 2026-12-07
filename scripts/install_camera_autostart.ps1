@@ -1,16 +1,18 @@
-﻿$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Continue"
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $tunnelScript = Join-Path $scriptDir "setup_permanent_cam_tunnel.ps1"
 $taskName = "ModaSuiteCameraBridge"
 
-# Eski gorevi ve takili kalmis surecleri temizle
+# Eski gorevi ve takili kalmis surecleri temizle (hata verirse devam et)
 Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-taskkill /F /IM cloudflared.exe 2>$null | Out-Null
-taskkill /F /IM go2rtc.exe 2>$null | Out-Null
+Stop-Process -Name "cloudflared" -Force -ErrorAction SilentlyContinue
+Stop-Process -Name "go2rtc" -Force -ErrorAction SilentlyContinue
 Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.CommandLine -like "*cam-auth-proxy.mjs*" } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+
+$ErrorActionPreference = "Stop"
 
 $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$tunnelScript`"" -WorkingDirectory $scriptDir
 $trigger = New-ScheduledTaskTrigger -AtLogOn

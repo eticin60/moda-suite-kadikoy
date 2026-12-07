@@ -34,7 +34,7 @@ $proxyErrLog = Join-Path $scriptDir "cam-auth-proxy.err.log"
 $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
 $nodeExe = if ($nodeCmd) { $nodeCmd.Source } elseif (Test-Path "C:\Program Files\nodejs\node.exe") { "C:\Program Files\nodejs\node.exe" } else { "node" }
 
-taskkill /F /IM go2rtc.exe 2>$null | Out-Null
+Stop-Process -Name "go2rtc" -Force -ErrorAction SilentlyContinue
 Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.CommandLine -like "*cam-auth-proxy.mjs*" } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
