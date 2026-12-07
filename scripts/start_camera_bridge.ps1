@@ -31,6 +31,11 @@ $encodedPass = [System.Uri]::EscapeDataString($NvrPass)
 $yamlContent = (Get-Content $templatePath -Raw) -replace 'NVR_USER', $encodedUser -replace 'NVR_PASS', $encodedPass
 Set-Content -Path $localConfigPath -Value $yamlContent -Encoding UTF8
 
+$altExePath = Join-Path $scriptDir "go2rtc_windows_amd64.exe"
+if (-not (Test-Path $exePath) -and (Test-Path $altExePath)) {
+    Move-Item -Path $altExePath -Destination $exePath -Force
+}
+
 if (-not (Test-Path $exePath)) {
     $cmd = Get-Command go2rtc -ErrorAction SilentlyContinue
     if ($cmd) {
@@ -42,6 +47,9 @@ if (-not (Test-Path $exePath)) {
         Invoke-WebRequest -Uri $url -OutFile $zipPath -UseBasicParsing
         Expand-Archive -Path $zipPath -DestinationPath $scriptDir -Force
         Remove-Item $zipPath -Force
+        if (-not (Test-Path $exePath) -and (Test-Path $altExePath)) {
+            Move-Item -Path $altExePath -Destination $exePath -Force
+        }
     }
 }
 
