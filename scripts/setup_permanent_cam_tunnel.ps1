@@ -29,7 +29,17 @@ if (-not $hasTunnelJson) {
 Write-Host "`n[3/3] 8 kamera + guvenlik kapisi (1985) + kalici tunel baslatiliyor (https://cam.modasuitehotel.com)..." -ForegroundColor Green
 $startScript = Join-Path $scriptDir "start_camera_bridge.ps1"
 $proxyScript = Join-Path $scriptDir "cam-auth-proxy.mjs"
-Start-Process -FilePath "powershell" -ArgumentList "-ExecutionPolicy", "Bypass", "-File", "`"$startScript`"" -WindowStyle Hidden
-Start-Process -FilePath "node" -ArgumentList "`"$proxyScript`"" -WindowStyle Hidden
+$proxyErrLog = Join-Path $scriptDir "cam-auth-proxy.err.log"
+
+$nodeCmd = Get-Command node -ErrorAction SilentlyContinue
+$nodeExe = if ($nodeCmd) { $nodeCmd.Source } elseif (Test-Path "C:\Program Files\nodejs\node.exe") { "C:\Program Files\nodejs\node.exe" } else { "node" }
+
+taskkill /F /IM go2rtc.exe 2>$null | Out-Null
+Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -like "*cam-auth-proxy.mjs*" } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+
+Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$startScript`"" -WindowStyle Hidden
+Start-Process -FilePath $nodeExe -ArgumentList "`"$proxyScript`"" -RedirectStandardError $proxyErrLog -WindowStyle Hidden
 Start-Sleep -Seconds 2
 & $cfPath tunnel run --url http://127.0.0.1:1985 modasuite-cam
