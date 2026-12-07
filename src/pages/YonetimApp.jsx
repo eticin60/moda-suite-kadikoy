@@ -869,8 +869,8 @@ export default function YonetimApp() {
     if (!hasSession && staffSession && activePin) {
       // Personel portallarında gereksiz 16 RLS sorgusu yerine tek seferde hafif RPC çağrısı + Bildirim Merkezi senkronu
       const notifsUrl = window.location.hostname.includes('vercel.app')
-        ? '/api/portal-notifs'
-        : 'https://moda-suite-kadikoy.vercel.app/api/portal-notifs';
+        ? '/api/push-notify'
+        : 'https://moda-suite-kadikoy.vercel.app/api/push-notify';
       const [portalRes, dirRes, camRes, invRes, notifRes] = await Promise.all([
         supabase.rpc('portal_get_workspace_data', {
           p_staff_code: staffSession.staff_code,
@@ -885,7 +885,7 @@ export default function YonetimApp() {
         fetch(notifsUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ staff_code: staffSession.staff_code, pin_code: activePin }),
+          body: JSON.stringify({ action: 'portal_notifs', staff_code: staffSession.staff_code, pin_code: activePin }),
         }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
       if (notifRes?.ok) {
