@@ -48,6 +48,8 @@ function loadEnv() {
 const env = loadEnv();
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_SECRET_KEY || env.SUPABASE_SECRET_KEY;
+const RESEND_API_KEY = process.env.RESEND_API_KEY || env.RESEND_API_KEY || '';
+const Z_REPORT_EMAIL = 'lighit79@gmail.com';
 
 if (!SUPABASE_URL || !SUPABASE_KEY) {
   console.error('❌ .env.local içinde VITE_SUPABASE_URL veya SUPABASE_SECRET_KEY eksik!');
@@ -727,11 +729,12 @@ async function processNightlyZReport(client, force = false) {
     `• Doluluk: ${report.occupancy.occupied}/${report.occupancy.totalRooms} Oda`,
   ].join('\n');
 
+  let zJpegBuf = null;
   try {
-    const jpegBuf = await renderZReportJpegBuffer(client, report);
-    const media = new MessageMedia('image/jpeg', jpegBuf.toString('base64'), `modasuite-z-raporu-${reportDate}.jpg`);
+    zJpegBuf = await renderZReportJpegBuffer(client, report);
+    const media = new MessageMedia('image/jpeg', zJpegBuf.toString('base64'), `modasuite-z-raporu-${reportDate}.jpg`);
     await safeSendMessage(client, wid._serialized, media, { caption: captionText });
-    await logAutomation('wa_zreport_sent', reportDate, { to: Z_REPORT_WHATSAPP_NUMBER, totalIncome: report.finance.totalIncome });
+    await logAutomation('wa_zreport_sent', reportDate, { to: Z_REPORT_WHATSAPP_NUMBER, email: Z_REPORT_EMAIL, totalIncome: report.finance.totalIncome });
     console.log(`✅ Z-Raporu JPEG gönderildi (${reportDate}) -> +${Z_REPORT_WHATSAPP_NUMBER}`);
   } catch (err) {
     console.error('⚠️ Z-Raporu JPEG üretilemedi/gönderilemedi, metin olarak gönderiliyor:', err?.message);
@@ -741,6 +744,42 @@ async function processNightlyZReport(client, force = false) {
       console.log(`✅ Z-Raporu metin olarak gönderildi (${reportDate}) -> +${Z_REPORT_WHATSAPP_NUMBER}`);
     } catch (err2) {
       console.error('❌ Z-Raporu metin gönderimi de başarısız:', err2?.message);
+    }
+  }
+
+  // Her gece aynı Z-Raporu'nu Resend API ile lighit79@gmail.com adresine de gönder
+  if (RESEND_API_KEY && Z_REPORT_EMAIL) {
+    try {
+      const ledgerHtml = (report.ledgerItems || []).length
+        ? report.ledgerItems.map((it) => `<li>${it.isKapora ? '<strong>[KAPORA]</strong> ' : ''}${it.description} (${it.method}) — <strong>${it.isExp ? '-' : '+'}${fmtTry(it.amount)}</strong></li>`).join('')
+        : '<li>Bugün kasa / kapora hareketi yok</li>';
+      const mailPayload = {
+        from: 'Moda Suite Hotel <rezervasyon@modasuitehotel.com>',
+        reply_to: 'iletisim@modasuitehotel.com',
+        to: [Z_REPORT_EMAIL],
+        subject: `📊 Kadıköy Moda Suite | Gün Sonu Z-Raporu (${reportDate})`,
+        html: `<div style="font-family:sans-serif;line-height:1.6;color:#111827;">
+          <h2 style="color:#065f46;">Sayın Nurcan Fırıldak Çağlayan Hanımefendi,</h2>
+          <p>Kadıköy Moda Suite Hotel <strong>${reportDate}</strong> tarihli Gün Sonu Z-Raporunuz ektedir:</p>
+          <ul>
+            <li>Nakit: <strong>${fmtTry(report.finance.cashIn)}</strong> • POS: <strong>${fmtTry(report.finance.posIn)}</strong> • Şirket IBAN: <strong>${fmtTry(report.finance.companyIbanIn)}</strong> • Şahıs IBAN: <strong>${fmtTry(report.finance.personalIbanIn)}</strong></li>
+            <li>Gider: <strong>-${fmtTry(report.finance.totalExpense)}</strong> • <strong>NET KASA: ${fmtTry(report.finance.netCashflow)}</strong></li>
+            <li>Platformlar (Ayrı): Airbnb <strong>${report.ota?.airbnbLabel || '₺0'}</strong> • Expedia <strong>${report.ota?.expediaLabel || '€0'}</strong></li>
+            <li>Doluluk: <strong>${report.occupancy.occupied}/${report.occupancy.totalRooms} Oda</strong></li>
+          </ul>
+          <h3 style="color:#065f46;">Bugünkü Kasa, Tahsilat &amp; Kapora Hareketleri</h3>
+          <ul>${ledgerHtml}</ul>
+        </div>`,
+        ...(zJpegBuf ? { attachments: [{ filename: `modasuite-z-raporu-${reportDate}.jpg`, content: zJpegBuf.toString('base64') }] } : {}),
+      };
+      const mailRes = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(mailPayload),
+      });
+      if (mailRes.ok) console.log(`✅ Z-Raporu e-postası gönderildi (${reportDate}) -> ${Z_REPORT_EMAIL}`);
+    } catch (mailErr) {
+      console.error('❌ Z-Raporu e-posta hatası:', mailErr?.message);
     }
   }
 }
