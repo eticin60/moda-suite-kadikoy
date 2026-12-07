@@ -721,12 +721,16 @@ async function processNightlyZReport(client, force = false) {
 
   const fmtTry = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`;
   const captionText = [
-    `Sayın Nurcan Fırıldak Çağlayan,`,
-    `Kadıköy Moda Suit Hotel *${reportDate}* tarihli gün sonu Z-Raporu bilgilerinize saygıyla sunulur:`,
+    `🏨 *Kadıköy Moda Suite Hotel & Arka Bahçe*`,
+    `Sayın *Nurcan Fırıldak Çağlayan*,`,
+    `*${reportDate}* tarihli Gün Sonu Z-Raporunuz ektedir:`,
     `• Nakit: ${fmtTry(report.finance.cashIn)} | POS: ${fmtTry(report.finance.posIn)} | Şirket IBAN: ${fmtTry(report.finance.companyIbanIn)} | Şahıs IBAN: ${fmtTry(report.finance.personalIbanIn)}`,
     `• Gider: -${fmtTry(report.finance.totalExpense)} | *NET KASA: ${fmtTry(report.finance.netCashflow)}*`,
     `• Platform (Ayrı): Airbnb ${report.ota?.airbnbLabel || '₺0'} | Expedia ${report.ota?.expediaLabel || '€0'}`,
     `• Doluluk: ${report.occupancy.occupied}/${report.occupancy.totalRooms} Oda`,
+    ``,
+    `🌐 www.modasuitehotel.com • 📞 +90 544 715 82 00 • 💬 +90 535 020 90 63`,
+    `📍 Caferağa Mah., Rıza Paşa Sok. No:33, Kadıköy / İstanbul`,
   ].join('\n');
 
   let zJpegBuf = null;
@@ -758,18 +762,38 @@ async function processNightlyZReport(client, force = false) {
         reply_to: 'iletisim@modasuitehotel.com',
         to: [Z_REPORT_EMAIL],
         subject: `📊 Kadıköy Moda Suite | Gün Sonu Z-Raporu (${reportDate})`,
-        html: `<div style="font-family:sans-serif;line-height:1.6;color:#111827;">
-          <h2 style="color:#065f46;">Sayın Nurcan Fırıldak Çağlayan,</h2>
-          <p>Kadıköy Moda Suite Hotel <strong>${reportDate}</strong> tarihli Gün Sonu Z-Raporunuz ektedir:</p>
-          <ul>
-            <li>Nakit: <strong>${fmtTry(report.finance.cashIn)}</strong> • POS: <strong>${fmtTry(report.finance.posIn)}</strong> • Şirket IBAN: <strong>${fmtTry(report.finance.companyIbanIn)}</strong> • Şahıs IBAN: <strong>${fmtTry(report.finance.personalIbanIn)}</strong></li>
-            <li>Gider: <strong>-${fmtTry(report.finance.totalExpense)}</strong> • <strong>NET KASA: ${fmtTry(report.finance.netCashflow)}</strong></li>
-            <li>Platformlar (Ayrı): Airbnb <strong>${report.ota?.airbnbLabel || '₺0'}</strong> • Expedia <strong>${report.ota?.expediaLabel || '€0'}</strong></li>
-            <li>Doluluk: <strong>${report.occupancy.occupied}/${report.occupancy.totalRooms} Oda</strong></li>
-          </ul>
-          <h3 style="color:#065f46;">Bugünkü Kasa, Tahsilat &amp; Kapora Hareketleri</h3>
-          <ul>${ledgerHtml}</ul>
-        </div>`,
+        html: `<!doctype html><html lang="tr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
+        <body style="margin:0;padding:24px 12px;background:#070d1a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#f5f5f4;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;margin:0 auto;background:#0e1930;border:1px solid rgba(251,191,36,0.35);border-radius:24px;overflow:hidden;">
+            <tr><td style="padding:0;background:#132140;"><img src="https://www.modasuitehotel.com/assets/69258.jpg" width="620" style="width:100%;max-width:620px;height:120px;object-fit:cover;display:block;opacity:0.88;" /></td></tr>
+            <tr><td style="padding:22px 24px 16px;text-align:center;border-bottom:1px solid rgba(255,255,255,0.12);">
+              <img src="https://www.modasuitehotel.com/assets/main-logo.png" width="84" height="84" style="border-radius:18px;border:2px solid #fbbf24;background:#0b1426;object-fit:contain;" />
+              <h1 style="margin:12px 0 6px;font-size:21px;color:#fff;font-family:Georgia,serif;">Sayın Nurcan Fırıldak Çağlayan,<br/>Gün Sonu Z-Raporu (${reportDate})</h1>
+              <p style="margin:0;font-size:13px;color:#cbd5e1;">Kadıköy Moda Suite Hotel &amp; Arka Bahçe günlük finans, kapora ve operasyon özetiniz ektedir.</p>
+            </td></tr>
+            <tr><td style="padding:20px 24px;font-size:13.5px;line-height:1.7;color:#e2e8f0;">
+              <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.14);border-radius:16px;padding:16px;margin-bottom:14px;">
+                <div>• Nakit: <strong>${fmtTry(report.finance.cashIn)}</strong> • POS: <strong>${fmtTry(report.finance.posIn)}</strong></div>
+                <div>• Şirket IBAN: <strong>${fmtTry(report.finance.companyIbanIn)}</strong> • Şahıs IBAN: <strong>${fmtTry(report.finance.personalIbanIn)}</strong></div>
+                <div>• Gider: <strong style="color:#fb7185;">-${fmtTry(report.finance.totalExpense)}</strong> • <strong style="color:#fbbf24;">NET KASA: ${fmtTry(report.finance.netCashflow)}</strong></div>
+                <div>• Platformlar (Ayrı): Airbnb <strong>${report.ota?.airbnbLabel || '₺0'}</strong> • Expedia <strong>${report.ota?.expediaLabel || '€0'}</strong></div>
+                <div>• Doluluk: <strong>${report.occupancy.occupied}/${report.occupancy.totalRooms} Oda</strong></div>
+              </div>
+              <div style="background:rgba(251,191,36,0.07);border:1px solid rgba(251,191,36,0.3);border-radius:16px;padding:16px;">
+                <div style="color:#fbbf24;font-weight:800;margin-bottom:6px;">🧾 Bugünkü Kasa, Tahsilat &amp; Kapora Hareketleri</div>
+                <ul style="margin:0;padding-left:18px;">${ledgerHtml}</ul>
+              </div>
+              <div style="margin-top:18px;text-align:center;">
+                <a href="https://www.modasuitehotel.com/yonetim.html" style="display:inline-block;background:#fbbf24;color:#091020;font-weight:800;font-size:13px;text-decoration:none;padding:12px 22px;border-radius:12px;">🏨 Yönetim Panelini Aç</a>
+              </div>
+            </td></tr>
+            <tr><td style="background:#081020;padding:18px;text-align:center;font-size:11.5px;color:#94a3b8;border-top:1px solid rgba(255,255,255,0.12);line-height:1.6;">
+              <div style="color:#fcd34d;font-family:Georgia,serif;font-weight:700;font-size:13px;">Kadıköy Moda Suite Hotel &amp; Arka Bahçe</div>
+              <div>🌐 www.modasuitehotel.com • 📞 +90 544 715 82 00 • 💬 +90 535 020 90 63</div>
+              <div>📍 Caferağa Mah., Rıza Paşa Sok. No:33, Kadıköy / İstanbul</div>
+            </td></tr>
+          </table>
+        </body></html>`,
         ...(zJpegBuf ? { attachments: [{ filename: `modasuite-z-raporu-${reportDate}.jpg`, content: zJpegBuf.toString('base64') }] } : {}),
       };
       const mailRes = await fetch('https://api.resend.com/emails', {
