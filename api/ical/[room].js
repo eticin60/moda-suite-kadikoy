@@ -17,7 +17,10 @@ export default async function handler(req, res) {
     `${baseUrl}/rest/v1/reservations?room_id=eq.${room.id}&check_out=gte.${today}&status=not.in.(cancelled,no_show)&select=reservation_code,check_in,check_out,channel,external_uid`,
     { headers }
   );
-  const rows = await resResp.json();
+  const rows = await resResp.json().catch(() => null);
+  // Veritabanı geçici hata verirse BOŞ takvim göndermeyelim (Airbnb/Expedia tüm günleri boş sanıp satışa açardı) → 503, OTA eski takvimi korur
+  if (!resResp.ok || !Array.isArray(rows)) return res.status(503).send('Calendar temporarily unavailable');
+  const dtStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 
   const lines = [
     'BEGIN:VCALENDAR',
@@ -27,12 +30,13 @@ export default async function handler(req, res) {
     `X-WR-CALNAME:Moda Suite Oda ${roomParam}`,
   ];
 
-  for (const r of rows || []) {
+  for (const r of rows) {
     const dtStart = r.check_in.replace(/-/g, '');
     const dtEnd = r.check_out.replace(/-/g, '');
     lines.push(
       'BEGIN:VEVENT',
       `UID:${r.external_uid || r.reservation_code}@modasuitehotel.com`,
+      `DTSTAMP:${dtStamp}`,
       `DTSTART;VALUE=DATE:${dtStart}`,
       `DTEND;VALUE=DATE:${dtEnd}`,
       `SUMMARY:Moda Suite Oda ${roomParam} Dolu (${r.channel})`,
@@ -42,6 +46,7 @@ export default async function handler(req, res) {
   lines.push('END:VCALENDAR');
 
   res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Disposition', `inline; filename="oda-${roomParam}.ics"`);
   return res.status(200).send(lines.join('\r\n'));
 }

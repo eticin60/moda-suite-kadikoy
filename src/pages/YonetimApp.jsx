@@ -1724,6 +1724,31 @@ export default function YonetimApp() {
     void loadAll();
   };
 
+  // Aynı misafirin (oda değişikliği / bölünmüş kayıt) DİĞER konaklamalarındaki ödenmemiş bakiyeler.
+  // Örn. Oda 10'dan Oda 7'ye geçen misafir Oda 7'den çıkarken Oda 10 borcu da hatırlatılır.
+  const getLinkedOpenStays = (resRow) => {
+    if (!resRow) return [];
+    const gl = resRow.reservation_guests?.length ? resRow.reservation_guests : guests.filter((g) => g.reservation_id === resRow.id);
+    const ids = new Set(gl.map((g) => String(g.id_number || '').trim().toUpperCase()).filter((x) => x.length >= 5));
+    const phones = new Set(gl.map((g) => String(g.phone || '').replace(/\D/g, '').slice(-10)).filter((x) => x.length === 10));
+    const names = new Set(gl.map((g) => String(g.full_name || '').trim().toUpperCase()).filter((n) => n.length >= 6 && !/MİSAFİR|MISAFIR|GUEST|AIRBNB|EXPEDIA|BOOKING/.test(n)));
+    const baseMs = new Date(`${resRow.check_in}T12:00:00`).getTime();
+    const pool = new Map();
+    [...(historyReservations || []), ...(reservations || [])].forEach((x) => { if (x?.id) pool.set(x.id, x); });
+    return Array.from(pool.values()).filter((x) => {
+      if (x.id === resRow.id || ['cancelled', 'blocked', 'no_show'].includes(x.status)) return false;
+      if (Number(x.remaining_balance || 0) <= 0.5) return false;
+      if (Math.abs(new Date(`${x.check_in}T12:00:00`).getTime() - baseMs) > 30 * 86400000) return false;
+      const crossNote = (resRow.notes || '').includes(x.reservation_code) || (x.notes || '').includes(resRow.reservation_code);
+      if (crossNote) return true;
+      const xg = x.reservation_guests?.length ? x.reservation_guests : guests.filter((g) => g.reservation_id === x.id);
+      return xg.some((g) =>
+        (g.id_number && ids.has(String(g.id_number).trim().toUpperCase()))
+        || (g.phone && phones.has(String(g.phone).replace(/\D/g, '').slice(-10)))
+        || (g.full_name && names.has(String(g.full_name).trim().toUpperCase())));
+    }).sort((a, b) => String(a.check_in).localeCompare(String(b.check_in)));
+  };
+
   const updateReservationStatus = async (resRow, nextStatus, forceUnpaidCheckout = false, markClean = false) => {
     const nowLocal = new Date();
     const todayLocal = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
@@ -1743,18 +1768,32 @@ export default function YonetimApp() {
       return;
     }
 
-    // Çıkış esnasında ödenmemiş bakiye kontrolü
-    if (nextStatus === 'checked_out' && !forceUnpaidCheckout && Number(resRow.remaining_balance || 0) > 0) {
+    // Çıkış esnasında ödenmemiş bakiye kontrolü (bu kayıt + aynı misafirin bağlantılı diğer odalardaki borçları)
+    const linkedOpen = nextStatus === 'checked_out' ? getLinkedOpenStays(resRow) : [];
+    const ownDue = Number(resRow.remaining_balance || 0);
+    if (nextStatus === 'checked_out' && !forceUnpaidCheckout && (ownDue > 0 || linkedOpen.length > 0)) {
       const sym = currencySymbol(resRow.currency);
+      const sameCur = linkedOpen.every((x) => (x.currency || 'TRY') === (resRow.currency || 'TRY'));
+      const linkedSum = linkedOpen.reduce((a, x) => a + Number(x.remaining_balance || 0), 0);
+      const grand = ownDue + (sameCur ? linkedSum : 0);
+      const linkedTxt = linkedOpen.map((x) => `• Oda ${x.rooms?.room_number || x.room_id} (${x.reservation_code}, ${fmtDateTR(x.check_in)}→${fmtDateTR(x.check_out)}): ${currencySymbol(x.currency)}${Number(x.remaining_balance).toLocaleString('tr-TR')} ÖDENMEDİ`).join('\n');
       setConfirmAction({
         title: `💳 Kalan Bakiye Uyarısı (Oda ${roomNum})`,
-        message: `Oda ${roomNum} çıkış yapıyor ancak ${sym}${Number(resRow.remaining_balance).toLocaleString('tr-TR')} bakiye henüz tahsil edilmedi!`,
-        details: `Tahsil edip kasaya işleyerek güvenli çıkış vermek ister misiniz?`,
-        confirmLabel: `💳 ${sym}${resRow.remaining_balance} Tahsil Et & Çıkış Ver`,
-        tone: 'amber',
+        message: linkedOpen.length
+          ? `⚠️ Bu misafirin ${linkedOpen.length > 1 ? 'diğer odalarında' : 'önceki/diğer odasında'} da ödenmemiş borç var! TOPLAM tahsil edilecek: ${sym}${grand.toLocaleString('tr-TR')}`
+          : `Oda ${roomNum} çıkış yapıyor ancak ${sym}${ownDue.toLocaleString('tr-TR')} bakiye henüz tahsil edilmedi!`,
+        details: `${ownDue > 0 ? `• Oda ${roomNum} (bu kayıt): ${sym}${ownDue.toLocaleString('tr-TR')}\n` : ''}${linkedTxt}${linkedOpen.length ? '\n\nHepsini tahsil edip kasaya işleyerek güvenli çıkış verin.' : '\nTahsil edip kasaya işleyerek güvenli çıkış vermek ister misiniz?'}`,
+        confirmLabel: `💳 ${sym}${grand.toLocaleString('tr-TR')} ${linkedOpen.length ? 'TÜMÜNÜ ' : ''}Tahsil Et & Çıkış Ver`,
+        tone: linkedOpen.length ? 'rose' : 'amber',
         onConfirm: async () => {
-          const ok = await collectReservationBalance(resRow);
-          if (!ok) return; // tahsilat başarısızsa çıkış verilmez (borç sessizce kaybolmasın)
+          if (ownDue > 0) {
+            const ok = await collectReservationBalance(resRow);
+            if (!ok) return; // tahsilat başarısızsa çıkış verilmez (borç sessizce kaybolmasın)
+          }
+          for (const x of linkedOpen) {
+            const okL = await collectReservationBalance(x);
+            if (!okL) { setStatusMsg(`⚠️ Oda ${x.rooms?.room_number || x.room_id} (${x.reservation_code}) borcu tahsil edilemedi — çıkış verilmedi.`); return; }
+          }
           await updateReservationStatus({ ...resRow, remaining_balance: 0 }, 'checked_out', true);
         },
       });
@@ -11241,6 +11280,20 @@ export default function YonetimApp() {
                     );
                   })()}
 
+                  {(() => {
+                    const lo = activeRes.status !== 'checked_out' ? getLinkedOpenStays(activeRes) : [];
+                    if (!lo.length) return null;
+                    return (
+                      <div className="rounded-2xl border-2 border-rose-400/70 bg-rose-500/15 p-3 text-xs text-rose-100 space-y-1">
+                        <div className="font-extrabold text-rose-200">⚠️ Bu misafirin başka odada ödenmemiş borcu var — çıkışta birlikte tahsil edin!</div>
+                        {lo.map((x) => (
+                          <div key={x.id}>
+                            • Oda {x.rooms?.room_number || x.room_id} ({x.reservation_code}, {fmtDateTR(x.check_in)} → {fmtDateTR(x.check_out)}): <strong>{currencySymbol(x.currency)}{Number(x.remaining_balance).toLocaleString('tr-TR')}</strong>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
                   {/* Alınan / Kısmi Ödeme & Odaya Ekstra Ekleme */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0">
                     <form

@@ -2244,7 +2244,8 @@ export default function App() {
     const sbUrl = import.meta.env.VITE_SUPABASE_URL;
     const sbKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
     if (!sbUrl || !sbKey) return;
-    fetch(`${sbUrl}/rest/v1/rooms?select=room_number,housekeeping_status`, {
+    // Temizlik durumu dakikada bir yenilenir: oda temizlenince sitede "Hazırlanıyor" kendiliğinden "Müsait"e döner
+    const loadHk = () => fetch(`${sbUrl}/rest/v1/rooms?select=room_number,housekeeping_status`, {
       headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
     })
       .then((r) => r.json())
@@ -2257,6 +2258,11 @@ export default function App() {
         setRoomHkStatus(map);
       })
       .catch(() => {});
+    loadHk();
+    const iv = setInterval(loadHk, 60000);
+    const onFocus = () => loadHk();
+    window.addEventListener('focus', onFocus);
+    return () => { clearInterval(iv); window.removeEventListener('focus', onFocus); };
   }, []);
   const [audioActive, setAudioActive] = useState(false);
   const [installPromptEvent, setInstallPromptEvent] = useState(null);
@@ -3457,7 +3463,8 @@ export default function App() {
                         </span>
 
                         {(() => {
-                          const todayIso = new Date().toISOString().slice(0, 10);
+                          const nowD = new Date();
+                          const todayIso = `${nowD.getFullYear()}-${String(nowD.getMonth() + 1).padStart(2, '0')}-${String(nowD.getDate()).padStart(2, '0')}`;
                           const hk = roomHkStatus[String(suite.roomNum)] || 'clean';
                           const isPreparingToday = roomAvail.isAvailable && checkInDate <= todayIso && (hk === 'dirty' || hk === 'inspecting');
                           const isMaintToday = roomAvail.isAvailable && checkInDate <= todayIso && hk === 'maintenance';
