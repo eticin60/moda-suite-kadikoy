@@ -1,9 +1,10 @@
-import excelBookingsSeed from '../data/bookings-seed.json';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../lib/supabaseClient';
 
 export const SYNC_STORAGE_KEY = 'modasuite_sync_v1';
 export const SEED_VER_KEY = 'modasuite_seed_ver';
-export const CURRENT_SEED_VER = 'v2026_12_supabase';
+// KVKK: eski Excel tohum verisi (misafir ad/telefon) artık site paketine GİRMEZ; sürüm değişince ziyaretçinin
+// tarayıcısında kalan eski kopya da silinir. Takvim yalnızca canlı, kişisel veri içermeyen dolu-tarih servisinden gelir.
+export const CURRENT_SEED_VER = 'v2026_12_live_only';
 export const ICAL_STORAGE_KEY = 'modasuite_ical_urls_v1';
 
 // Sayfa açıldığında, pencere odaklandığında ve 60 sn'de bir Supabase'deki canlı dolu tarihleri çekip vitrin takvimini günceller (Pİİ olmadan)
@@ -96,17 +97,14 @@ export function loadSyncedBookings() {
     const ver = localStorage.getItem(SEED_VER_KEY);
     if (raw && ver === CURRENT_SEED_VER) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed)) return parsed;
     }
+    // Eski sürüm (Excel tohumlu, kişisel veri içerebilir) → tamamen sil
+    localStorage.removeItem(SYNC_STORAGE_KEY);
   } catch (e) {
     console.warn('Sync okuma hatası:', e);
   }
-  const seeded = Array.isArray(excelBookingsSeed) ? excelBookingsSeed : [];
-  try {
-    localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify(seeded));
-    localStorage.setItem(SEED_VER_KEY, CURRENT_SEED_VER);
-  } catch (_) {}
-  return seeded;
+  return [];
 }
 
 export function saveSyncedBookings(bookings) {

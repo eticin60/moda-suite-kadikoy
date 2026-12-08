@@ -95,6 +95,9 @@ const collectorToLedgerMethod = (collector) => {
   return 'Nakit';
 };
 
+// Yerel (İstanbul) tarih YYYY-MM-DD — toISOString() gece 00–03 arası bir önceki günü verir
+const localYmd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 export default function YonetimApp() {
   const portalParam = new URLSearchParams(window.location.search).get('portal');
   const expectedStaffRole =
@@ -224,8 +227,8 @@ export default function YonetimApp() {
 
   const [newRes, setNewRes] = useState({
     room_id: 6,
-    check_in: new Date().toISOString().slice(0, 10),
-    check_out: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+    check_in: localYmd(new Date()),
+    check_out: localYmd(new Date(Date.now() + 86400000)),
     channel: 'direct',
     guest_name: '',
     phone: '',
@@ -240,7 +243,7 @@ export default function YonetimApp() {
     currency: 'TRY',
     platform_commission: 0,
     paid_amount: 0,
-    payment_date: new Date().toISOString().slice(0, 10),
+    payment_date: localYmd(new Date()),
     payment_collector: 'hotel_cash',
     initial_status: 'confirmed',
     notes: '',
@@ -626,6 +629,7 @@ export default function YonetimApp() {
         r.room_id === Number(roomId) &&
         r.status !== 'cancelled' &&
         r.status !== 'checked_out' &&
+        r.status !== 'no_show' &&
         ((r.check_in === checkIn && r.check_out === checkIn) ||
           (checkIn === checkOut && r.check_in <= checkIn && r.check_out > checkIn) ||
           (r.check_in < checkOut && r.check_out > checkIn))
@@ -769,8 +773,8 @@ export default function YonetimApp() {
   }, [isPatron, session, staffSession]);
   const [qrType, setQrType] = useState('table');
   const [qrUnit, setQrUnit] = useState('04');
-  const [filterYear, setFilterYear] = useState(2026);
-  const [filterMonth, setFilterMonth] = useState(12);
+  const [filterYear, setFilterYear] = useState(() => new Date().getFullYear());
+  const [filterMonth, setFilterMonth] = useState(() => new Date().getMonth() + 1);
   const [viewScope, setViewScope] = useState('from_dec1');
   const [roomFilter, setRoomFilter] = useState('all');
   const [showNewBookingForm, setShowNewBookingForm] = useState(false);
@@ -920,8 +924,8 @@ export default function YonetimApp() {
         if (Array.isArray(portalData.reservations)) {
           const normPortalRes = normalizeResBalances(portalData.reservations);
           nextResList = viewScope === 'from_dec1'
-            ? normPortalRes.filter((x) => x.check_in >= '2026-12-01')
-            : normPortalRes.filter((x) => x.check_out >= monthStart && x.check_in < nextM);
+            ? normPortalRes.filter((x) => x.check_in >= '2026-12-01' || x.check_out >= '2026-12-01' || x.status === 'checked_in')
+            : normPortalRes.filter((x) => (x.check_out >= monthStart && x.check_in < nextM) || x.status === 'checked_in');
           nextHistList = normPortalRes.filter((x) => x.status !== 'blocked');
           setReservations(nextResList);
           setHistoryReservations(nextHistList);
@@ -1417,8 +1421,11 @@ export default function YonetimApp() {
     }
   };
 
-  const handleCreateReservation = async (e) => {
+  const newResState = newRes;
+  const handleCreateReservation = async (e, roomIdOverride = null) => {
     e.preventDefault();
+    // Oda penceresinden açılan formda kayıt MUTLAKA o odaya yazılır (önceden formdaki eski oda / varsayılan Oda 6'ya gidebiliyordu)
+    const newRes = roomIdOverride ? { ...newResState, room_id: Number(roomIdOverride) } : newResState;
     setStatusMsg('');
     const total = Number(newRes.guest_paid_total || 0);
     const comm = Number(newRes.platform_commission || 0);
@@ -1500,6 +1507,7 @@ export default function YonetimApp() {
       }
       setStatusMsg(`Rezervasyon kaydedildi: ${pRes.data?.reservation_code || code}`);
       setShowNewBookingForm(false);
+      setNewRes((prev) => ({ ...prev, guest_name: '', phone: '', other_guests: '', notes: '', paid_amount: 0, platform_commission: 0, initial_status: 'confirmed' }));
       setNewResGuests([{ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', nationality: 'TÜRKİYE', birth_date: '', phone: '', gender: 'belirtilmedi', id_document_path: '' }]);
       loadAll();
       return;
@@ -1556,9 +1564,39 @@ export default function YonetimApp() {
     }
     setStatusMsg(`Rezervasyon kaydedildi: ${code}`);
     setShowNewBookingForm(false);
+      setNewRes((prev) => ({ ...prev, guest_name: '', phone: '', other_guests: '', notes: '', paid_amount: 0, platform_commission: 0, initial_status: 'confirmed' }));
     setNewResGuests([{ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', nationality: 'TÜRKİYE', birth_date: '', phone: '', gender: 'belirtilmedi', id_document_path: '' }]);
     await recordStaffAction('REZERVASYON_OLUSTUR', code, `Oda ${newRes.room_id} • ${newRes.guest_name}`);
     loadAll();
+  };
+
+  // Rezervasyon alanlarını güncelle: PIN personelde RPC, yöneticide doğrudan; hata varsa mesaj + false döner
+  const saveResPatch = async (resId, patch, logType, logMsg, refCode) => {
+    const pRes = await portalExec('update_res_details', { reservation_id: resId, ...patch });
+    if (pRes?.error) { setStatusMsg(`Kaydedilemedi: ${pRes.error.message}`); return false; }
+    if (!pRes) {
+      const { error } = await supabase.from('reservations').update(patch).eq('id', resId);
+      if (error) { setStatusMsg(`Kaydedilemedi: ${error.message}`); return false; }
+      if (logType) await recordStaffAction(logType, refCode || '', logMsg || '');
+    }
+    return true;
+  };
+
+  // Kasa (finance_ledger) gelir kaydı: PIN'de RPC, yöneticide doğrudan. Başarısızsa personel mutlaka görsün.
+  const addLedger = async (payload) => {
+    const lRes = await portalExec('ledger_add', payload);
+    let errMsg = lRes?.error?.message || null;
+    if (!lRes) {
+      const { error } = await supabase.from('finance_ledger').insert(payload);
+      errMsg = error?.message || null;
+    }
+    if (errMsg) {
+      const msg = `⚠️ Kasa kaydı YAZILAMADI (${payload.amount} • ${payload.description || ''}): ${errMsg}. Lütfen Kasa sekmesinden elle ekleyin.`;
+      setStatusMsg(msg);
+      if (typeof window !== 'undefined') window.alert(msg);
+      return false;
+    }
+    return true;
   };
 
   const portalExec = async (action, payload) => {
@@ -2013,8 +2051,7 @@ export default function YonetimApp() {
           const cur = p.currency || activeR.currency || 'TRY';
           const pMethod = `${p.payment_method || 'Nakit'} [${cur}]`;
           const desc = `Oda ${rmObj.room_number} Konaklama Tahsilat (${activeR.reservation_code}) - ModaAI`;
-          const lRes = await portalExec('ledger_add', { entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', payment_method: pMethod, amount: Number(p.amount), description: desc });
-          if (!lRes) await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', payment_method: pMethod, amount: Number(p.amount), description: desc });
+          await addLedger({ entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', payment_method: pMethod, amount: Number(p.amount), description: desc });
           const newPaid = Number(activeR.paid_amount || 0) + Number(p.amount);
           await quickFixReservation(activeR, { status: 'checked_out' }, `ModaAI: Oda ${rmObj.room_number} çıkış + ${currencySymbol(cur)}${p.amount} tahsilat`);
           const uRes = await portalExec('update_res_details', { reservation_id: activeR.id, paid_amount: newPaid });
@@ -2080,8 +2117,7 @@ export default function YonetimApp() {
         if (p.paid && addAmt > 0) {
           const pMethod = `${p.payment_method || 'Nakit'} [${cur}]`;
           const desc = `Oda ${rmObj.room_number} Süre Uzatma Tahsilat (+${extDays} Gün • ${targetR.reservation_code}) - ModaAI`;
-          const lRes = await portalExec('ledger_add', { entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', payment_method: pMethod, amount: addAmt, description: desc });
-          if (!lRes) await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', payment_method: pMethod, amount: addAmt, description: desc });
+          await addLedger({ entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', payment_method: pMethod, amount: addAmt, description: desc });
         }
         await recordStaffAction('REZERVASYON_UZAT', targetR.reservation_code, `ModaAI: Oda ${rmObj.room_number} (+${extDays} gün → ${nextCo}, +${currencySymbol(cur)}${addAmt.toLocaleString('tr-TR')}${p.paid ? ' Ödendi' : ' Borç Eklendi'})`);
         await loadAll();
@@ -2121,8 +2157,7 @@ export default function YonetimApp() {
             const payCur = p.currency || existingActive.currency || 'TRY';
             const pMethod = `${p.payment_method || 'Nakit'} [${payCur}]`;
             const desc = `Oda ${targetRm.room_number} Konaklama Tahsilat (${existingActive.reservation_code}) - ModaAI`;
-            const lRes = await portalExec('ledger_add', { entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', payment_method: pMethod, amount: amt, description: desc });
-            if (!lRes) await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', payment_method: pMethod, amount: amt, description: desc });
+            await addLedger({ entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', payment_method: pMethod, amount: amt, description: desc });
             const newPaid = Number(existingActive.paid_amount || 0) + amt;
             const updPaid = { paid_amount: newPaid };
             if (Number(existingActive.guest_paid_total || 0) <= 0) updPaid.guest_paid_total = amt;
@@ -2581,28 +2616,47 @@ export default function YonetimApp() {
     if (lines.length < 2) return;
     const sep = lines[0].includes(';') ? ';' : ',';
     const headers = lines[0].split(sep).map((h) => h.trim().toLowerCase());
-    const parsed = lines.slice(1, 51).map((line, idx) => {
+    // Türkçe dosyalar: 15.12.2026 / 15/12/2026 tarih, "4.500,00" tutar
+    const toIsoDate = (v) => {
+      const t = String(v || '').trim();
+      let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+      m = t.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})/);
+      if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+      return '';
+    };
+    const toAmount = (v) => {
+      let t = String(v || '').replace(/[^\d.,]/g, '');
+      if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+      else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+      return Number(t) || 0;
+    };
+    let skipped = 0;
+    const parsed = lines.slice(1).map((line, idx) => {
       const cols = line.split(sep).map((c) => c.trim().replace(/^"|"$/g, ''));
       const row = Object.fromEntries(headers.map((h, i) => [h, cols[i] || '']));
-      const roomNum = Number(String(row.oda || row.room || row.room_number || '6').replace(/\D/g, '')) || 6;
-      const room = rooms.find((r) => r.room_number === roomNum) || rooms[0];
-      const checkIn = (row.giris || row.check_in || row.checkin || new Date().toISOString().slice(0, 10)).slice(0, 10);
-      const checkOut = (row.cikis || row.check_out || row.checkout || checkIn).slice(0, 10);
-      const amount = Number(String(row.tutar || row.fiyat || row.total || row.amount || '4000').replace(/[^\d.]/g, '')) || 4000;
+      const roomNum = Number(String(row.oda || row.room || row.room_number || '').replace(/\D/g, ''));
+      const room = rooms.find((r) => String(r.room_number) === String(roomNum));
+      const checkIn = toIsoDate(row.giris || row.check_in || row.checkin);
+      const checkOut = toIsoDate(row.cikis || row.check_out || row.checkout) || checkIn;
+      const amount = toAmount(row.tutar || row.fiyat || row.total || row.amount);
+      // Oda veya giriş tarihi anlaşılamayan satır sessizce başka odaya/bugüne yazılmaz → atlanır
+      if (!room || !checkIn) { skipped += 1; return null; }
       const channel = (row.kanal || row.channel || 'excel_import').toLowerCase();
       return {
-        room_id: room?.id || 6,
+        room_id: room.id,
         roomNum,
         check_in: checkIn,
-        check_out: checkOut > checkIn ? checkOut : new Date(new Date(checkIn).getTime() + 86400000).toISOString().slice(0, 10),
+        check_out: checkOut > checkIn ? checkOut : localYmd(new Date(new Date(`${checkIn}T12:00:00`).getTime() + 86400000)),
         guest_name: row.misafir || row.ad || row.guest || row.name || `İçe Aktarılan #${idx + 1}`,
         guest_paid_total: amount,
         channel: ['direct', 'airbnb', 'expedia', 'booking', 'whatsapp'].includes(channel) ? channel : 'excel_import',
         external_uid: `import-${file.name}-${roomNum}-${checkIn}-${idx}`,
       };
     });
-    setCsvPreview(parsed);
-    setStatusMsg(`${parsed.length} satır önizlemeye alındı.`);
+    const validRows = parsed.filter(Boolean);
+    setCsvPreview(validRows);
+    setStatusMsg(`${validRows.length} satır önizlemeye alındı.${skipped ? ` ⚠️ ${skipped} satır atlandı (oda numarası veya giriş tarihi anlaşılamadı).` : ''}`);
   };
 
   const commitCsvImport = async () => {
@@ -3133,8 +3187,8 @@ export default function YonetimApp() {
   const occupancyPct = Math.round((occupiedToday / sellableRoomCount) * 100);
   const vacantCleanCount = rooms.filter((rm) => rm.housekeeping_status === 'clean' && !reservations.some((r) => r.room_id === rm.id && isResActiveNow(r))).length;
   const dirtyCount = rooms.filter((rm) => rm.housekeeping_status && rm.housekeeping_status !== 'clean').length;
-  const todayInCount = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.check_in === todayStr).length;
-  const todayOutCount = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && (r.check_out === todayStr || r.payment_breakdown?.actual_check_out_date === todayStr)).length;
+  const todayInCount = reservations.filter((r) => !['cancelled', 'blocked', 'no_show'].includes(r.status) && r.check_in === todayStr).length;
+  const todayOutCount = reservations.filter((r) => !['cancelled', 'blocked', 'no_show'].includes(r.status) && (r.check_out === todayStr || r.payment_breakdown?.actual_check_out_date === todayStr)).length;
   // A7: Kasa defterindeki gerçek bugünkü TL gelirleri; Arka Bahçe tahsilatları Otel Gelirinden ayrı tutulur
   const isBahceLedgerRow = (l) => l?.category === 'bahce' || /arka bahçe|bahçe|bahce|kafe|masa/i.test(l?.description || '');
   const ledgerTodayHotelTry = ledger.filter((l) => l.entry_date === todayStr && l.entry_type === 'gelir' && !isBahceLedgerRow(l) && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
@@ -3803,13 +3857,10 @@ export default function YonetimApp() {
                             </button>
                             <button
                               type="button"
-                              onClick={async () => {
-                                const nextCo = toLocalDateStr(new Date(new Date(`${r.check_out}T12:00:00`).getTime() + 86400000));
-                                const { error } = await supabase.from('reservations').update({ check_out: nextCo }).eq('id', r.id);
-                                if (error) { setStatusMsg(`Uzatma hatası (ertesi gün dolu olabilir): ${error.message}`); return; }
-                                await recordStaffAction('REZERVASYON_UZAT', r.reservation_code, `Yeni çıkış: ${nextCo}`);
-                                setStatusMsg(`Oda ${r.rooms?.room_number || r.room_id} 1 gece uzatıldı (${nextCo}).`);
-                                await loadAll();
+                              onClick={() => {
+                                // Ücretsiz gece eklenmesin: oda penceresindeki fiyatlı uzatma (çakışma + fiyat + tahsilat) açılır
+                                setSelectedRoomModal(Number(r.room_id));
+                                setStatusMsg(`Oda ${r.rooms?.room_number || r.room_id}: "⏱️ Hızlı Süre / Gece Uzatma" bölümünden gece sayısını seçip ücreti onaylayın.`);
                               }}
                               className="py-1 px-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/35 text-emerald-200 font-bold text-[11px]"
                             >
@@ -7807,33 +7858,49 @@ export default function YonetimApp() {
                   e.preventDefault();
                   const amt = Number(quickRoomPay.amount || 0);
                   if (amt <= 0) return;
-                  const rmObj = rooms.find((x) => Number(x.id) === Number(quickRoomPay.room_id));
-                  const rmNo = rmObj?.room_number || quickRoomPay.room_id;
-                  const mLabel = collectorToLedgerMethod(quickRoomPay.collector);
-                  const desc = `Oda ${rmNo} • ${quickRoomPay.type}${quickRoomPay.guest_note ? ` (${quickRoomPay.guest_note})` : ''}`;
-                  const ledPayload = {
-                    entry_date: todayStr,
-                    entry_type: 'gelir',
-                    category: 'konaklama',
-                    payment_method: `${mLabel} [${quickRoomPay.currency}]`,
-                    amount: amt,
-                    description: desc,
-                  };
-                  const lRes = await portalExec('ledger_add', ledPayload);
-                  if (!lRes) await supabase.from('finance_ledger').insert(ledPayload);
-
-                  const activeOnRoom = reservations.find(
-                    (r) => Number(r.room_id) === Number(quickRoomPay.room_id) && r.status !== 'cancelled' && r.status !== 'blocked' && r.check_in <= todayStr && r.check_out >= todayStr
-                  );
-                  if (activeOnRoom && quickRoomPay.type !== 'Rezervasyonsuz (Walk-in)') {
-                    const nextPaid = Number(activeOnRoom.paid_amount || 0) + amt;
-                    const uRes = await portalExec('update_res_details', { reservation_id: activeOnRoom.id, paid_amount: nextPaid });
-                    if (!uRes) await supabase.from('reservations').update({ paid_amount: nextPaid }).eq('id', activeOnRoom.id);
+                  if (payBusyRef.current) return;
+                  payBusyRef.current = true;
+                  try {
+                    const rmObj = rooms.find((x) => Number(x.id) === Number(quickRoomPay.room_id));
+                    const rmNo = rmObj?.room_number || quickRoomPay.room_id;
+                    const isExtra = quickRoomPay.type === 'Ekstra / Minibar';
+                    const isWalkin = quickRoomPay.type === 'Rezervasyonsuz (Walk-in)';
+                    // Odadaki GÜNCEL konaklama: önce girişli misafir, yoksa bugünü kapsayan onaylı kayıt (çıkmış/askıdaki değil)
+                    const onRoom = reservations.filter((r) => Number(r.room_id) === Number(quickRoomPay.room_id));
+                    const activeOnRoom = onRoom.find((r) => r.status === 'checked_in')
+                      || onRoom.find((r) => r.status === 'confirmed' && r.check_in <= todayStr && r.check_out > todayStr);
+                    const creditRes = !isExtra && !isWalkin && activeOnRoom && (activeOnRoom.currency || 'TRY') === quickRoomPay.currency ? activeOnRoom : null;
+                    if (creditRes) {
+                      const remNow = Number(creditRes.remaining_balance || 0);
+                      if (amt > remNow + 0.5) {
+                        setStatusMsg(`⚠️ Oda ${rmNo}: tutar kalan borçtan fazla (kalan ${currencySymbol(quickRoomPay.currency)}${remNow.toLocaleString('tr-TR')}). Kapora daha önce düşülmüş olabilir.`);
+                        return;
+                      }
+                    }
+                    const mLabel = collectorToLedgerMethod(quickRoomPay.collector);
+                    const desc = `Oda ${rmNo} • ${quickRoomPay.type}${quickRoomPay.guest_note ? ` (${quickRoomPay.guest_note})` : ''}${creditRes ? ` (${creditRes.reservation_code})` : ''}`;
+                    const ledPayload = {
+                      entry_date: todayStr,
+                      entry_type: 'gelir',
+                      category: isExtra ? 'oda_ekstra' : 'konaklama',
+                      payment_method: `${mLabel} [${quickRoomPay.currency}]`,
+                      amount: amt,
+                      description: desc,
+                    };
+                    if (!(await addLedger(ledPayload))) return; // kasa yazılamadıysa oda hesabına da yazma
+                    if (creditRes) {
+                      const nextPaid = Number(creditRes.paid_amount || 0) + amt;
+                      if (!(await saveResPatch(creditRes.id, { paid_amount: nextPaid }))) return;
+                    }
+                    await recordStaffAction('TAHSILAT', `Oda ${rmNo}`, `${currencySymbol(quickRoomPay.currency)}${amt} • ${desc}`);
+                    setQuickRoomPay((prev) => ({ ...prev, amount: '', guest_note: '' }));
+                    setStatusMsg(creditRes
+                      ? `✅ Oda ${rmNo} için ${currencySymbol(quickRoomPay.currency)}${amt.toLocaleString('tr-TR')} kasaya ve ${creditRes.reservation_code} hesabına işlendi!`
+                      : `✅ Oda ${rmNo} için ${currencySymbol(quickRoomPay.currency)}${amt.toLocaleString('tr-TR')} kasaya işlendi${!isExtra && !isWalkin && activeOnRoom ? ' (döviz farklı olduğu için oda borcundan düşülmedi — oda penceresinden tahsil edin)' : ''}.`);
+                    loadAll();
+                  } finally {
+                    payBusyRef.current = false;
                   }
-                  await recordStaffAction('TAHSILAT', `Oda ${rmNo}`, `${currencySymbol(quickRoomPay.currency)}${amt} • ${desc}`);
-                  setQuickRoomPay((prev) => ({ ...prev, amount: '', guest_note: '' }));
-                  setStatusMsg(`✅ Oda ${rmNo} için ${currencySymbol(quickRoomPay.currency)}${amt.toLocaleString('tr-TR')} kasaya ve oda hesabına işlendi!`);
-                  loadAll();
                 };
 
                 return (
@@ -8942,7 +9009,7 @@ export default function YonetimApp() {
               {waPreview && (
                 <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-3 text-xs space-y-2">
                   <div>Oda #{waPreview.roomNum} • {waPreview.name} • {waPreview.checkIn} → {waPreview.checkOut} • ₺{waPreview.amount}</div>
-                  <button type="button" onClick={() => { setNewRes({ ...newRes, room_id: waPreview.roomId, check_in: waPreview.checkIn, check_out: waPreview.checkOut, guest_name: waPreview.name, guest_count: waPreview.guests, guest_paid_total: waPreview.amount, channel: waPreview.channel, payment_collector: waPreview.collector }); setActiveTab('pms'); }} className="px-4 py-2 rounded-lg bg-emerald-500 text-black font-bold">PMS Formuna Aktar</button>
+                  <button type="button" onClick={() => { setNewRes({ ...newRes, room_id: waPreview.roomId, check_in: waPreview.checkIn, check_out: waPreview.checkOut, guest_name: waPreview.name, guest_count: waPreview.guests, guest_paid_total: waPreview.amount, channel: waPreview.channel, payment_collector: waPreview.collector, adults: waPreview.guests || 2, children: 0, infants: 0 }); setActiveTab('pms'); setShowNewBookingForm(true); }} className="px-4 py-2 rounded-lg bg-emerald-500 text-black font-bold">PMS Formuna Aktar</button>
                 </div>
               )}
               <div className="pt-3 border-t border-white/10 space-y-2 text-xs">
@@ -10246,8 +10313,13 @@ export default function YonetimApp() {
                         <button
                           type="button"
                           onClick={async () => {
-                            await supabase.from('reservations').update({ status: 'cancelled' }).eq('id', activeRes.id);
-                            await recordStaffAction('BLOKAJ_KALDIR', activeRes.reservation_code, `Oda ${rm?.room_number} satışa açıldı`);
+                            const bRes = await portalExec('res_status', { reservation_id: activeRes.id, status: 'cancelled' });
+                            if (bRes?.error) { setStatusMsg(`Blokaj kaldırılamadı: ${bRes.error.message}`); return; }
+                            if (!bRes) {
+                              const { error: bErr } = await supabase.from('reservations').update({ status: 'cancelled' }).eq('id', activeRes.id);
+                              if (bErr) { setStatusMsg(`Blokaj kaldırılamadı: ${bErr.message}`); return; }
+                              await recordStaffAction('BLOKAJ_KALDIR', activeRes.reservation_code, `Oda ${rm?.room_number} satışa açıldı`);
+                            }
                             setStatusMsg(`Oda ${rm?.room_number} blokajı kaldırıldı ve tekrar satışa açıldı!`);
                             loadAll();
                           }}
@@ -10578,8 +10650,7 @@ export default function YonetimApp() {
                               amount: deltaPaid,
                               description: `Oda ${rm?.room_number || activeRes.room_id} Konaklama Tahsilatı (${activeRes.reservation_code})`,
                             };
-                            const lRes = await portalExec('ledger_add', ledPayload);
-                            if (!lRes) await supabase.from('finance_ledger').insert(ledPayload);
+                            await addLedger(ledPayload);
                           }
                           setRoomPriceEdit({ open: false, total: '', extras: '', paid: '', currency: 'TRY', notes: '', booking_date: '' });
                           setStatusMsg(deltaPaid > 0 ? `Rezervasyon güncellendi ve ${currencySymbol(roomPriceEdit.currency)}${deltaPaid.toLocaleString('tr-TR')} kasaya işlendi.` : 'Rezervasyon kanal, ödeme yöntemi, tarih, tutar ve not bilgileri güncellendi.');
@@ -10764,8 +10835,7 @@ export default function YonetimApp() {
                             amount: addAmt,
                             description: `Oda ${rm?.room_number} Süre Uzatma (${stayExtDraft.label} • ${activeRes.reservation_code})`,
                           };
-                          const lRes = await portalExec('ledger_add', ledPayload);
-                          if (!lRes) await supabase.from('finance_ledger').insert(ledPayload);
+                          await addLedger(ledPayload);
                         }
                         await recordStaffAction(
                           'REZERVASYON_UZAT',
@@ -10914,8 +10984,7 @@ export default function YonetimApp() {
                             amount: amt,
                             description: `Oda ${rm?.room_number} • ${itemName} (${activeRes.reservation_code})`,
                           };
-                          const lRes = await portalExec('ledger_add', ledPayload);
-                          if (!lRes) await supabase.from('finance_ledger').insert(ledPayload);
+                          await addLedger(ledPayload);
                         }
                         await recordStaffAction('ODA_EKSTRA', activeRes.reservation_code, `Oda ${rm?.room_number} • ${itemName}${amt > 0 ? ` (₺${amt})` : ' (Ücretsiz İkram)'}`);
                         setRoomExtraQuick({ item: '', amount: '', paidNow: false });
@@ -11000,8 +11069,7 @@ export default function YonetimApp() {
                                 type="button"
                                 onClick={async () => {
                                   const pb = { ...(activeRes.payment_breakdown || {}), deposit_status: 'returned' };
-                                  await supabase.from('reservations').update({ payment_breakdown: pb }).eq('id', activeRes.id);
-                                  await recordStaffAction('DEPOZITO_IADE', activeRes.reservation_code, `${sym}${pb.deposit_amount} iade edildi`);
+                                  if (!(await saveResPatch(activeRes.id, { payment_breakdown: pb }, 'DEPOZITO_IADE', `${sym}${pb.deposit_amount} iade edildi`, activeRes.reservation_code))) return;
                                   setStatusMsg(`Depozito (${sym}${pb.deposit_amount}) iade edildi olarak işaretlendi.`);
                                   await loadAll();
                                 }}
@@ -11015,11 +11083,12 @@ export default function YonetimApp() {
                           <button
                             type="button"
                             onClick={async () => {
-                              const val = Number(window.prompt('Alınan Depozito Tutarı:', '2000') || 0);
-                              if (!val || val <= 0) return;
+                              const raw = String(window.prompt('Alınan Depozito Tutarı:', '2000') || '').trim();
+                              // "2.500" / "2.500,50" gibi Türkçe yazımı da kabul et
+                              const val = Number(raw.replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+                              if (!val || val <= 0) { if (raw) setStatusMsg('Depozito tutarı anlaşılamadı.'); return; }
                               const pb = { ...(activeRes.payment_breakdown || {}), deposit_amount: val, deposit_status: 'held' };
-                              await supabase.from('reservations').update({ payment_breakdown: pb }).eq('id', activeRes.id);
-                              await recordStaffAction('DEPOZITO_AL', activeRes.reservation_code, `${sym}${val} depozito alındı`);
+                              if (!(await saveResPatch(activeRes.id, { payment_breakdown: pb }, 'DEPOZITO_AL', `${sym}${val} depozito alındı`, activeRes.reservation_code))) return;
                               setStatusMsg(`${sym}${val} depozito kaydedildi.`);
                               await loadAll();
                             }}
@@ -12137,7 +12206,7 @@ export default function YonetimApp() {
                           key={blk.label}
                           type="button"
                           onClick={async () => {
-                            const ci = newRes.check_in || todayStr;
+                            const ci = todayStr; // kart "bugün müsait" diyor: blokaj bugünden başlar (eski form tarihinden değil)
                             const co = toLocalDateStr(new Date(new Date(`${ci}T12:00:00`).getTime() + blk.days * 86400000));
                             const blkCode = `BLK-${ci.replace(/-/g, '')}-R${rm.room_number}-${Math.floor(100 + Math.random() * 899)}`;
                             const blkNote = `Yönetim Blokajı (${blk.label})`;
@@ -12228,7 +12297,7 @@ export default function YonetimApp() {
 
                   <form
                     onSubmit={async (e) => {
-                      await handleCreateReservation(e);
+                      await handleCreateReservation(e, rm?.id);
                       setSelectedRoomModal(null);
                     }}
                     className="rounded-2xl bg-white/[0.06] border border-white/10 p-4 space-y-2.5"

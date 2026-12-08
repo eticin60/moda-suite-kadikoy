@@ -58,6 +58,7 @@ import {
   getSuiteAvailability,
   isRoomAvailable,
   createWebReservation,
+  refreshPublicOccupiedDates,
 } from './utils/bookingSync';
 import { LANGUAGES, TRANSLATIONS } from './i18n/translations';
 
@@ -2543,8 +2544,10 @@ export default function App() {
     }
   };
 
-  const saveBookingRecord = () => {
+  const bookingBusyRef = useRef(false);
+  const saveBookingRecord = async () => {
     setBookingError('');
+    if (bookingBusyRef.current) return null;
     if (!isRoomAvailable(bookingSuite.roomNum, checkInDate, nights, syncedBookings).isAvailable) {
       setBookingError('Seçili oda bu tarihlerde dolu. Lütfen yukarıdan müsait bir oda seçin.');
       trackSiteEvent('booking_error', { reason: 'room_unavailable', roomNum: bookingSuite.roomNum }, lang);
@@ -2578,6 +2581,26 @@ export default function App() {
       rate: discountedAvgRate,
       includeArkaBahce,
     });
+    // Misafire "alındı" demeden ÖNCE sunucunun kaydı gerçekten aldığını bekle (önceden sunucu reddetse de onay gösteriliyordu)
+    bookingBusyRef.current = true;
+    let res;
+    try {
+      res = await Promise.race([
+        syncPromise || Promise.resolve({ ok: true }),
+        new Promise((r) => setTimeout(() => r({ ok: false, error: 'timeout' }), 15000)),
+      ]);
+    } finally {
+      bookingBusyRef.current = false;
+    }
+    if (!res || !res.ok) {
+      refreshPublicOccupiedDates();
+      setBookingError(/overlap|no_overlap|exclusion|dolu/i.test(String(res?.error || ''))
+        ? 'Bu tarihlerde oda az önce doldu. Lütfen başka bir tarih/oda seçin veya WhatsApp ile bize yazın.'
+        : 'Rezervasyon şu an kaydedilemedi. Lütfen tekrar deneyin veya aşağıdaki WhatsApp butonuyla bize yazın.');
+      trackSiteEvent('booking_error', { reason: 'server_reject' }, lang);
+      return null;
+    }
+    // Kupon yalnızca rezervasyon gerçekten kaydedildikten sonra kullanılmış sayılır
     if (couponInfo?.valid && couponInfo.code) {
       fetch('https://moda-suite-kadikoy.vercel.app/api/coupon', {
         method: 'POST',
@@ -2589,11 +2612,6 @@ export default function App() {
     setConfirmedRoomNum(booking.room);
     setBookingConfirmed(true);
     trackSiteEvent('booking_submit', { roomNum: booking.room, checkInDate, nights, guests, rate: booking.rate }, lang);
-    syncPromise?.then((res) => {
-      if (res && !res.ok) {
-        setBookingError('Sunucu senkronizasyon uyarısı: Talebiniz kaydedildi, kesin onay için WhatsApp ile teyit edebilirsiniz.');
-      }
-    });
     return booking;
   };
 
