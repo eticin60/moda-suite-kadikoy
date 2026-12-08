@@ -144,8 +144,6 @@ export default async function handler(req, res) {
     phone = '',
     idNumber = '',
     partySize = 2,
-    didGoogleReview = false,
-    googleReviewerName = '',
     didInstagram = false,
     instagramHandle = '',
     didInstaStory = false,
@@ -156,8 +154,10 @@ export default async function handler(req, res) {
     validityDays = 7,
   } = body;
 
-  if (!guestName.trim() || (!didGoogleReview && !didInstagram && !didInstaStory && !didTiktok && !customGiftNote.trim())) {
-    return res.status(400).json({ ok: false, error: 'Ad Soyad ve en az bir doğrulama adımı veya hediye tanımı gerekli.' });
+  // Google kuralı: yorum karşılığında ödül verilemez. Hediye kartı konaklayan herkese koşulsuzdur;
+  // Google yorumu hiçbir ödüle bağlanmaz (eski sayfadan gelen didGoogleReview yok sayılır).
+  if (!guestName.trim()) {
+    return res.status(400).json({ ok: false, error: 'Lütfen Ad Soyad girin.' });
   }
 
   // Eski konaklama & kimlik kayıtlarından gerçek kişiyi otomatik eşleştir
@@ -187,9 +187,8 @@ export default async function handler(req, res) {
   // Ödül hesaplama matrisi (mevcut konaklama ödemesini bozmadan: anında içecek ikramı + sonraki direkt konaklamada %5 indirim)
   const isCouple = Number(partySize || 1) >= 2;
   const drinkText = isCouple ? 'Çift Kişilik Çay veya Kahve İkramı' : 'Tek Kişilik Çay veya Kahve İkramı';
-  const parts = [];
-  if (didGoogleReview) parts.push('Anında Türk Kahvesi / Çay İkramı + Sonraki Direkt Konaklamada %5 İndirim');
-  if (didInstagram || didTiktok) parts.push(`Anında veya Sonraki Gelişte ${drinkText}`);
+  const parts = [`Sonraki Direkt Konaklamada %5 İndirim + ${drinkText}`];
+  if (didInstagram || didTiktok) parts.push('Takip Hediyesi: Anında Türk Kahvesi / Çay İkramı');
   if (didInstaStory) parts.push('Story (@moda.suit34) Hediyesi: Anında Soğuk/Sıcak İçecek İkramı');
   if (customGiftNote.trim()) parts.push(customGiftNote.trim());
   const rewardTitle = parts.join(' + ');
@@ -200,30 +199,6 @@ export default async function handler(req, res) {
   const days = Math.max(1, Math.min(365, Number(validityDays || 7)));
   const expires = new Date(now.getTime() + days * 86400000);
 
-  let googleApiVerified = false;
-  if (didGoogleReview && process.env.GOOGLE_PLACES_API_KEY && googleReviewerName.trim()) {
-    const targetRev = googleReviewerName.trim().toLowerCase();
-    try {
-      // Places API (New) — Yerler API'si (Yeni)
-      const v1Res = await fetch(
-        `https://places.googleapis.com/v1/places/ChIJF86CM164yhQRgbvcN5BD8tY?fields=reviews&key=${encodeURIComponent(process.env.GOOGLE_PLACES_API_KEY)}`
-      ).then((r) => r.json()).catch(() => null);
-      const v1Reviews = v1Res?.reviews || [];
-      googleApiVerified = v1Reviews.some(
-        (rv) => Number(rv.rating || 0) >= 5 && String(rv.authorAttribution?.displayName || '').toLowerCase().includes(targetRev)
-      );
-      if (!googleApiVerified) {
-        // Legacy Places API fallback
-        const pRes = await fetch(
-          `https://maps.googleapis.com/maps/api/place/details/json?place_id=ChIJF86CM164yhQRgbvcN5BD8tY&fields=reviews&key=${encodeURIComponent(process.env.GOOGLE_PLACES_API_KEY)}`
-        ).then((r) => r.json()).catch(() => null);
-        const revList = pRes?.result?.reviews || [];
-        googleApiVerified = revList.some(
-          (rv) => Number(rv.rating || 0) >= 5 && String(rv.author_name || '').toLowerCase().includes(targetRev)
-        );
-      }
-    } catch {}
-  }
 
   const details = {
     code,
@@ -240,9 +215,7 @@ export default async function handler(req, res) {
     last_room_number: matchedGuest?.reservations?.rooms?.room_number || '',
     last_stay_dates: matchedGuest?.reservations?.check_in ? `${matchedGuest.reservations.check_in} → ${matchedGuest.reservations.check_out || ''}` : '',
     party_size: Number(partySize || 1),
-    did_google_review: Boolean(didGoogleReview),
-    google_reviewer_name: googleReviewerName.trim(),
-    google_api_verified: googleApiVerified,
+    did_google_review: false, // yorum ödüle bağlanmaz (Google kuralı)
     did_instagram: Boolean(didInstagram),
     instagram_handle: instagramHandle.trim(),
     did_insta_story: Boolean(didInstaStory),
@@ -251,8 +224,8 @@ export default async function handler(req, res) {
     ocr_verified_steps: ocrVerifiedSteps && typeof ocrVerifiedSteps === 'object' ? ocrVerifiedSteps : {},
     custom_gift_note: customGiftNote.trim(),
     reward_title: rewardTitle,
-    discount_pct: didGoogleReview ? 5 : 0,
-    free_drink: didInstagram || didTiktok ? drinkText : '',
+    discount_pct: 5, // konaklayan herkese koşulsuz
+    free_drink: drinkText,
     issued_at: now.toISOString(),
     expires_at: expires.toISOString(),
   };

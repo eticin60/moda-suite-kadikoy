@@ -3,7 +3,8 @@ import { Star, Gift, CheckCircle2, Sparkles, ExternalLink, Copy, Camera } from '
 import Tesseract from 'tesseract.js';
 
 const COUPON_API = 'https://moda-suite-kadikoy.vercel.app/api/coupon';
-const GOOGLE_REVIEW_URL = 'https://search.google.com/local/writereview?placeid=ChIJF86CM164yhQRgbvcN5BD8tY';
+// Google kuralı: yorum karşılığında ödül verilmez. Yorum linki yalnızca kart oluştuktan sonra, ödülsüz bir rica olarak gösterilir.
+const GOOGLE_REVIEW_URL = 'https://g.page/r/CYG73DeQQ_LWEBM/review';
 const INSTAGRAM_URL = 'https://www.instagram.com/moda.suit34/';
 const TIKTOK_URL = 'https://www.tiktok.com/@moda.suite';
 
@@ -12,10 +13,6 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [partySize, setPartySize] = useState(2);
-
-  const [googleOpenedAt, setGoogleOpenedAt] = useState(0);
-  const [didGoogleReview, setDidGoogleReview] = useState(false);
-  const [googleReviewerName, setGoogleReviewerName] = useState('');
 
   const [instaOpenedAt, setInstaOpenedAt] = useState(0);
   const [didInstagram, setDidInstagram] = useState(false);
@@ -50,13 +47,8 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
       const txt = String(res?.data?.text || '').toLowerCase().replace(/\s+/g, ' ');
       const hasBrand = /moda\.?suit|arka\s*bah[cç]e|kad[ıi]k[öo]y|modasuite/i.test(txt);
       const hasFollow = FOLLOWING_KEYWORDS.some((kw) => txt.includes(kw));
-      const hasReview = /yorum|review|local guide|отзыв|تقييم|rezension|5[\s/]*5|★/i.test(txt);
 
-      if (step === 'google' && (hasBrand || hasReview)) {
-        setGoogleOpenedAt(Date.now() - 6000);
-        setDidGoogleReview(true);
-        setOcrVerifiedSteps((p) => ({ ...p, google: true }));
-      } else if (step === 'instagram' && (hasFollow || hasBrand)) {
+      if (step === 'instagram' && (hasFollow || hasBrand)) {
         setInstaOpenedAt(Date.now() - 4000);
         setDidInstagram(true);
         if (txt.includes('hikaye') || txt.includes('story')) setDidInstaStory(true);
@@ -66,7 +58,7 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
         setDidTiktok(true);
         setOcrVerifiedSteps((p) => ({ ...p, tiktok: true }));
       } else {
-        setError('Ekran görüntüsünde takip/yorum bilgisi net okunamadı; kutucuğu manuel işaretleyebilirsiniz.');
+        setError('Ekran görüntüsünde takip bilgisi net okunamadı; kutucuğu manuel işaretleyebilirsiniz.');
       }
     } catch {
       setError('Ekran görüntüsü okunamadı, kutucuğu manuel işaretleyebilirsiniz.');
@@ -102,14 +94,6 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
     e.preventDefault();
     setError('');
     if (!guestName.trim()) { setError('Lütfen Ad Soyad girin.'); return; }
-    if (!didGoogleReview && !didInstagram && !didInstaStory && !didTiktok) {
-      setError('Hediye kartı oluşturmak için en az 1 adımı (Google Yorum, Instagram/Story veya TikTok) tamamlayıp doğrulayın.');
-      return;
-    }
-    if (didGoogleReview && (!googleReviewerName.trim() || Date.now() - googleOpenedAt < 5000)) {
-      setError('Google Yorum doğrulaması için lütfen yorum linkini açıp 5 yıldız yorumunuzu yazın ve Google görünen adınızı girin.');
-      return;
-    }
     if (didInstagram && (!instagramHandle.trim() || Date.now() - instaOpenedAt < 3000)) {
       setError('Instagram doğrulaması için @moda.suit34 hesabını takip edip kendi Instagram kullanıcı adınızı yazın.');
       return;
@@ -131,8 +115,6 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
           phone,
           idNumber,
           partySize,
-          didGoogleReview,
-          googleReviewerName,
           didInstagram,
           instagramHandle,
           didInstaStory,
@@ -187,9 +169,9 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
               </div>
             )}
             <div className="rounded-2xl bg-amber-400/10 border border-amber-400/30 p-3 space-y-1 text-[11px] text-amber-100">
-              <div className="font-bold text-amber-300 flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> Anında İkram &amp; VIP Ödül Tablosu (7 Gün Geçerli)</div>
-              <div>• ⭐ <strong>Google 5 Yıldız Yorum:</strong> <strong>Anında</strong> Türk Kahvesi / Çay İkramı + <strong>Sonraki Direkt Konaklamada</strong> %5 İndirim</div>
-              <div>• 📸 <strong>Instagram (@moda.suit34)</strong> veya 🎵 <strong>TikTok (@moda.suite) Takip:</strong> <strong>Anında</strong> veya Sonraki Gelişte {drinkTxt}</div>
+              <div className="font-bold text-amber-300 flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> VIP Hediye Kartınız (7 Gün Geçerli)</div>
+              <div>• 🎁 <strong>Bizi tercih ettiğiniz için:</strong> <strong>Sonraki Direkt Konaklamada</strong> %5 İndirim + {drinkTxt}</div>
+              <div>• 📸 <strong>Instagram (@moda.suit34)</strong> veya 🎵 <strong>TikTok (@moda.suite) Takip <span className="text-amber-300/80">(isteğe bağlı)</span>:</strong> <strong>Anında</strong> Türk Kahvesi / Çay İkramı</div>
               <div>• 📲 <strong>Instagram Story (@moda.suit34) Etiketleme:</strong> <strong>Anında</strong> Soğuk / Sıcak İçecek İkramı (Arka Bahçe veya Odada)</div>
             </div>
 
@@ -203,45 +185,10 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
               </select>
             </div>
 
-            {/* 1. Google Yorum */}
-            <div className={`rounded-2xl border p-3.5 space-y-2 ${didGoogleReview ? 'bg-emerald-500/15 border-emerald-400/50' : 'bg-white/[0.04] border-white/15'}`}>
-              <div className="flex items-center justify-between gap-2">
-                <div className="font-bold text-white flex items-center gap-1.5">
-                  <Star className="w-4 h-4 text-amber-400 fill-amber-400" /> 1. Google 5 Yıldız &amp; Yorum (%5 İndirim)
-                </div>
-                <a
-                  href={GOOGLE_REVIEW_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => setGoogleOpenedAt(Date.now())}
-                  className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold flex items-center gap-1"
-                >
-                  Yorum Yap <ExternalLink className="w-3 h-3" />
-                </a>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  placeholder="Google profil adınız (doğrulama için)"
-                  value={googleReviewerName}
-                  onChange={(e) => setGoogleReviewerName(e.target.value)}
-                  className="flex-1 rounded-xl bg-black/50 border border-white/15 px-3 py-1.5 text-white"
-                />
-                <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/40 border border-white/15 cursor-pointer text-emerald-200 font-semibold">
-                  <input type="checkbox" checked={didGoogleReview} onChange={(e) => { if (!googleOpenedAt) setGoogleOpenedAt(Date.now() - 6000); setDidGoogleReview(e.target.checked); }} />
-                  <span>5 Yıldız &amp; Yorum Yaptım ✓</span>
-                </label>
-                <label className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-400/15 border border-amber-400/35 cursor-pointer text-amber-200 font-semibold text-[11px]">
-                  <Camera className="w-3.5 h-3.5" />
-                  <span>{ocrBusy === 'google' ? 'Okunuyor...' : ocrVerifiedSteps.google ? '🤖 SS Doğrulandı' : 'SS Yükle'}</span>
-                  <input type="file" accept="image/*" className="hidden" onChange={(e) => { void verifyScreenshotOcr('google', e.target.files?.[0]); e.target.value = ''; }} />
-                </label>
-              </div>
-            </div>
-
             {/* 2. Instagram Takip */}
             <div className={`rounded-2xl border p-3.5 space-y-2 ${didInstagram ? 'bg-emerald-500/15 border-emerald-400/50' : 'bg-white/[0.04] border-white/15'}`}>
               <div className="flex items-center justify-between gap-2">
-                <div className="font-bold text-white">📸 2. Instagram Takip (@moda.suit34)</div>
+                <div className="font-bold text-white">📸 Instagram Takip (@moda.suit34) <span className="text-[10px] font-semibold text-gray-400">• isteğe bağlı</span></div>
                 <a
                   href={INSTAGRAM_URL}
                   target="_blank"
@@ -278,7 +225,7 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
             {/* 3. TikTok Takip */}
             <div className={`rounded-2xl border p-3.5 space-y-2 ${didTiktok ? 'bg-emerald-500/15 border-emerald-400/50' : 'bg-white/[0.04] border-white/15'}`}>
               <div className="flex items-center justify-between gap-2">
-                <div className="font-bold text-white">🎵 3. TikTok Takip (@moda.suite)</div>
+                <div className="font-bold text-white">🎵 TikTok Takip (@moda.suite) <span className="text-[10px] font-semibold text-gray-400">• isteğe bağlı</span></div>
                 <a
                   href={TIKTOK_URL}
                   target="_blank"
@@ -315,13 +262,13 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
               disabled={busy}
               className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-110 disabled:opacity-50 text-slate-950 font-extrabold text-sm shadow-lg"
             >
-              {busy ? '⏳ Doğrulanıyor & Kart Oluşturuluyor...' : '🎁 Doğrula ve QR Hediye Kartımı Oluştur'}
+              {busy ? '⏳ Kartınız Oluşturuluyor...' : '🎁 QR Hediye Kartımı Oluştur'}
             </button>
           </form>
         ) : (
           <div className="rounded-3xl bg-gradient-to-br from-[#1b2c54] to-[#0a1326] border-2 border-amber-400 p-5 space-y-4 text-center shadow-2xl">
             <div className="flex items-center justify-center gap-2 text-emerald-300 font-bold">
-              <CheckCircle2 className="w-5 h-5" /> Doğrulama Başarılı! Hediye Kartınız Hazır
+              <CheckCircle2 className="w-5 h-5" /> Hediye Kartınız Hazır!
             </div>
             <div className="flex items-center justify-center gap-3">
               <img src="/og-preview.jpg" alt="Moda Suit Hotel" className="w-12 h-12 rounded-xl border border-amber-400/60" />
@@ -357,6 +304,22 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
               </button>
             </div>
             <p className="text-[11px] text-gray-400">Resepsiyonda veya Arka Bahçe’de bu QR kodu okutarak indiriminizi/ikramınızı kullanabilirsiniz.</p>
+            <div className="rounded-2xl bg-white/[0.05] border border-white/15 p-3.5 space-y-2 text-left">
+              <div className="font-bold text-white flex items-center gap-1.5">
+                <Star className="w-4 h-4 text-amber-400 fill-amber-400" /> Küçük bir ricamız var
+              </div>
+              <p className="text-[11px] text-gray-300 leading-relaxed">
+                Konaklamanızdan memnun kaldıysanız, deneyiminizi Google’da birkaç cümleyle paylaşmanız küçük ekibimiz için çok değerli. Tamamen isteğe bağlıdır; hediye kartınız bundan bağımsızdır.
+              </p>
+              <a
+                href={GOOGLE_REVIEW_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold"
+              >
+                Google’da Yorum Yaz <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
           </div>
         )}
       </div>

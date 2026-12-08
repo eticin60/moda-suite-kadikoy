@@ -557,7 +557,7 @@ async function processSatisfactionAndCheckoutRewards(client) {
   const logoPath = path.join(ROOT, 'public', 'og-preview.jpg');
   const rewardMedia = fs.existsSync(logoPath) ? MessageMedia.fromFilePath(logoPath) : null;
 
-  // Girişten 1 saat sonra (55 - 240 dk arası) Oda Memnuniyeti & Google 5 Yıldız (yalnızca 09:00-21:59)
+  // Girişten 1 saat sonra (55 - 240 dk arası) "Rahatça yerleştiniz mi?" ilgi mesajı (yalnızca 09:00-21:59)
   for (const r of (Array.isArray(checkedInRes) ? checkedInRes : [])) {
     const arrIso = r.reservation_guests?.[0]?.arrival_at || r.updated_at || r.created_at;
     const elapsedMin = (nowMs - new Date(arrIso).getTime()) / 60000;

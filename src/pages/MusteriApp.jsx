@@ -95,7 +95,7 @@ const UI_I18N = {
     tabOdam: '5. Odam & Wi-Fi',
     tabCheckin: '6. Self Check-in',
     tabGaleri: '7. Avlu Galeri & SSS',
-    tabYorum: '8. Yorum & Ödül',
+    tabYorum: '8. Yorum & Görüş',
     tabRehber: '9. 3D Rehber',
     hotelModalHint: 'Resepsiyona bildirdiğiniz T.C. Kimlik, Ehliyet veya Pasaport numaranız kullanıcı adınız; standart şifreniz modasuite’dir.',
     hotelModalBtn: 'Otel Misafiri Olarak Gir',
@@ -111,7 +111,7 @@ const UI_I18N = {
     tabOdam: '5. My Room & Wi-Fi',
     tabCheckin: '6. Self Check-in',
     tabGaleri: '7. Gallery & FAQ',
-    tabYorum: '8. Review & Gift',
+    tabYorum: '8. Review & Feedback',
     tabRehber: '9. 3D Guide',
     hotelModalHint: 'Enter your Passport / National ID number registered at reception as username; standard password is modasuite.',
     hotelModalBtn: 'Sign In as Hotel Guest',
@@ -127,7 +127,7 @@ const UI_I18N = {
     tabOdam: '5. Мой номер и Wi-Fi',
     tabCheckin: '6. Онлайн Check-in',
     tabGaleri: '7. Галерея и FAQ',
-    tabYorum: '8. Отзыв и Подарок',
+    tabYorum: '8. Отзывы',
     tabRehber: '9. 3D Гид',
     hotelModalHint: 'Введите номер паспорта или ID, указанный при заезде; стандартный пароль — modasuite.',
     hotelModalBtn: 'Войти как гость отеля',
@@ -165,21 +165,6 @@ function parseMrzText(raw) {
   const fullName = `${(givenPart || '').replace(/<+/g, ' ').trim()} ${(surnamePart || '').replace(/<+/g, ' ').trim()}`.trim();
   return { fullName, idNumber: docNo };
 }
-
-const REVIEW_TEMPLATES = {
-  tr: [
-    'Kadıköy Moda’da saklı bir cennet! Arka Bahçe’de kahvaltı ve Moda Suite odaları tertemiz, personel çok ilgili.',
-    'Merkezi konum, sessiz avlu, hızlı Wi-Fi ve harika kahve. Kadıköy’de konaklayacaklara kesinlikle tavsiye ederim.',
-  ],
-  en: [
-    'Hidden gem in Kadıköy Moda! Spotless boutique suites, peaceful courtyard breakfast at Arka Bahçe, and super helpful staff.',
-    'Best boutique stay in Moda, Istanbul. Fast fiber Wi-Fi, cozy garden lounge, and effortless check-in.',
-  ],
-  ru: [
-    'Прекрасный бутик-отель в Кадыкёй Мода! Уютный сад Arka Bahçe, чистые номера и отличный кофе.',
-    'Тихий дворик в центре Моды, быстрый Wi-Fi и гостеприимный персонал. Очень рекомендую!',
-  ],
-};
 
 function WifiConnectPanel({ onNotice, compact = false }) {
   const [qrMap, setQrMap] = useState({});
@@ -351,10 +336,7 @@ export default function MusteriApp() {
   const [roomTemp, setRoomTemp] = useState(22);
 
   // Google Yorum
-  const [stars, setStars] = useState(5);
-  const [reviewLang, setReviewLang] = useState('tr');
   const [privateNote, setPrivateNote] = useState('');
-  const [copiedMsg, setCopiedMsg] = useState('');
 
   useEffect(() => {
     supabase
@@ -446,16 +428,15 @@ export default function MusteriApp() {
     try {
       await supabase.from('automation_logs').insert({
         job_name: 'guest_feedback',
-        status: `${stars}_yildiz`,
+        status: 'mesaj',
         details: {
-          stars,
           unit: selectedUnit,
           guest: hotelSession?.full_name || cafeSession?.full_name || 'Misafir',
           note,
           created_at: new Date().toISOString(),
         },
       });
-      sendGuestPush(`⭐ Misafir Geri Bildirimi (${stars}★ • ${selectedUnit})`, note.slice(0, 120), 'guest-feedback', ['patron', 'developer']);
+      sendGuestPush(`📩 Misafir Geri Bildirimi (${selectedUnit})`, note.slice(0, 120), 'guest-feedback', ['patron', 'developer']);
     } catch {}
     setPrivateNote('');
     setOrderNotice('📩 Geri bildiriminiz doğrudan İşletme Müdürüne iletildi. Teşekkür ederiz.');
@@ -1436,76 +1417,35 @@ export default function MusteriApp() {
           </section>
         )}
 
-        {/* TAB 8: GOOGLE YORUM & ÖDÜL HUNİSİ (1-5 YILDIZ) */}
+        {/* TAB 8: GOOGLE YORUM & GÖRÜŞ (puana göre yönlendirme yok) */}
         {activeTab === 'yorum' && (
           <section className="rounded-3xl bg-gradient-to-br from-[#16201b]/90 to-[#0e1512]/95 border border-amber-400/30 p-6 sm:p-8 text-center max-w-3xl mx-auto space-y-5">
             <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 text-xs font-bold">
               ⭐ Arka Bahçe &amp; Moda Suite Misafir Memnuniyeti
             </span>
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-white">Deneyiminizi Puanlayın, Anında İkram Kazanın!</h2>
-            <div className="flex justify-center gap-2">
-              {[1, 2, 3, 4, 5].map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setStars(s)}
-                  className={`w-12 h-12 rounded-2xl text-lg font-bold border ${stars === s ? 'bg-amber-400 text-black border-amber-300' : 'bg-white/5 text-gray-300 border-white/15'}`}
-                >
-                  {s}★
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-white">Deneyiminizi Bizimle Paylaşın</h2>
+            {/* Google kuralı: herkes aynı şekilde yoruma davet edilir (puana göre yönlendirme yok), hazır metin ve yorum karşılığı ikram yok. */}
+            <div className="grid sm:grid-cols-2 gap-4 text-left pt-4 border-t border-white/10">
+              <div className="rounded-2xl bg-black/40 border border-amber-400/35 p-4 space-y-3">
+                <div className="text-amber-300 font-bold text-sm">⭐ Google’da Yorum Yazın</div>
+                <p className="text-xs text-gray-300 leading-relaxed">
+                  Konaklamanızı veya Arka Bahçe deneyiminizi kendi cümlelerinizle Google’da paylaşmanız, Moda’yı ziyaret edecek diğer misafirlere çok yardımcı olur.
+                </p>
+                <a href="https://g.page/r/CYG73DeQQ_LWEBM/review" target="_blank" rel="noopener noreferrer" className="block py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs text-center">
+                  Google’da Yorum Yaz →
+                </a>
+              </div>
+              <div className="rounded-2xl bg-black/40 border border-white/15 p-4 space-y-3">
+                <div className="text-white font-bold text-sm">📩 İşletme Müdürüne Yazın</div>
+                <p className="text-xs text-gray-300 leading-relaxed">
+                  Bir eksik, öneri veya teşekkür mü var? Doğrudan bize iletin, hemen ilgilenelim.
+                </p>
+                <textarea rows={3} placeholder="Oda/Masa numaranız ve mesajınız..." value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} className="w-full p-3 rounded-xl bg-black/60 border border-white/15 text-xs text-white" />
+                <button type="button" onClick={submitPrivateFeedback} className="w-full px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs">
+                  Gönder
                 </button>
-              ))}
+              </div>
             </div>
-
-            {stars >= 4 ? (
-              <div className="text-left space-y-4 pt-4 border-t border-white/10">
-                <div className="flex justify-between items-center">
-                  <span className="text-xs font-bold text-emerald-400">1. Hazır Yorum Seçin &amp; Kopyalayın:</span>
-                  <div className="flex gap-1.5">
-                    {['tr', 'en', 'ru'].map((l) => (
-                      <button key={l} type="button" onClick={() => setReviewLang(l)} className={`px-2.5 py-1 rounded-lg text-xs font-bold uppercase ${reviewLang === l ? 'bg-emerald-500 text-black' : 'bg-white/10 text-gray-300'}`}>{l}</button>
-                    ))}
-                  </div>
-                </div>
-                {REVIEW_TEMPLATES[reviewLang].map((txt, idx) => (
-                  <div key={idx} className="rounded-xl bg-black/45 border border-white/10 p-3 flex items-center justify-between gap-3 text-xs">
-                    <span className="text-gray-200">{txt}</span>
-                    <button
-                      type="button"
-                      onClick={() => { navigator.clipboard?.writeText(txt); setCopiedMsg('Yorum kopyalandı!'); setTimeout(() => setCopiedMsg(''), 2000); }}
-                      className="px-3 py-1.5 rounded-lg bg-amber-400 text-black font-bold shrink-0"
-                    >
-                      Kopyala
-                    </button>
-                  </div>
-                ))}
-                {copiedMsg && <p className="text-xs text-emerald-300">{copiedMsg}</p>}
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <a href="https://www.google.com/maps/place//data=!4m2!3m1!19sChIJF86CM164yhQRgbvcN5BD8tY" target="_blank" rel="noopener noreferrer" className="py-3 rounded-xl bg-emerald-500 text-black font-bold text-xs text-center">
-                    🌿 Google’da Arka Bahçe’yi Puanla →
-                  </a>
-                  <a href="https://www.google.com/maps/place//data=!4m2!3m1!19sChIJF86CM164yhQRgbvcN5BD8tY" target="_blank" rel="noopener noreferrer" className="py-3 rounded-xl bg-amber-400 text-black font-bold text-xs text-center">
-                    🏨 Google’da Moda Suite’i Puanla →
-                  </a>
-                </div>
-                <div className="p-4 rounded-2xl bg-black/50 border border-amber-400/40 flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <div>
-                    <div className="text-amber-300 font-bold">🎁 İkram Kupon Kodunuz Aktif!</div>
-                    <div className="font-bold text-white">1 Adet Közde Türk Kahvesi veya Günlük Tatlı</div>
-                  </div>
-                  <span className="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400 text-amber-300 font-mono font-bold">KOD: ARKABAHCE5</span>
-                </div>
-              </div>
-            ) : (
-              <div className="text-left space-y-3 pt-4 border-t border-white/10">
-                <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-200">
-                  Üzgünüz! Yaşadığınız aksaklığı doğrudan İşletme Müdürüne iletin, hemen telafi edelim.
-                </div>
-                <textarea rows={3} placeholder="Oda/Masa numaranız ve geri bildiriminiz..." value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} className="w-full p-3 rounded-xl bg-black/60 border border-white/15 text-xs text-white" />
-                <button type="button" onClick={submitPrivateFeedback} className="px-4 py-2.5 rounded-xl bg-rose-500 text-white font-bold text-xs">
-                  📩 Doğrudan İşletme Müdürüne İlet
-                </button>
-              </div>
-            )}
           </section>
         )}
         {activeTab === 'rehber' && <Moda3DTouristGuide />}
