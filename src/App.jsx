@@ -4560,7 +4560,7 @@ export default function App() {
             </div>
             <div className="space-y-1 text-center">
               <p className="text-[11px] text-amber-200/90 leading-relaxed">
-                T.C. Kültür ve Turizm Bakanlığı Turizm İşletmesi Belge No: <strong>27443</strong> (T-1: 028569) • Kadıköy Bld. Ruhsat No: <strong>2026/12</strong> • Gülex Turizm Otelcilik Ltd. Şti. (VKN: 4111098671)
+                T.C. Kültür ve Turizm Bakanlığı Turizm İşletmesi Belge No: <strong>27443</strong> (T-1: 028569) • Kadıköy Bld. Ruhsat No: <strong>2026/12</strong> • Gulex Turizm Otelcilik Ltd. Şti. (VKN: 4111098671)
               </p>
               <p className="text-stone-200 font-medium tracking-wide">
                 © {new Date().getFullYear()} {t.footer.copyright.split('. ')[0]}
@@ -4693,7 +4693,7 @@ export default function App() {
                     <li>
                       <strong className="text-white">Veri Sorumlusu:</strong> 6698 sayılı Kişisel Verilerin Korunması
                       Kanunu (&ldquo;KVKK&rdquo;) Madde 10 uyarınca kişisel verileriniz, veri sorumlusu sıfatıyla{' '}
-                      <strong className="text-amber-300">Gülex Turizm Otelcilik Limited Şirketi</strong> (VKN:
+                      <strong className="text-amber-300">Gulex Turizm Otelcilik Limited Şirketi</strong> (VKN:
                       4111098671 • İşletme: <em>Moda Suite Hotel &amp; Arka Bahçe</em> • Adres: Caferağa Mah., Rıza Paşa
                       Sok. No:33, Moda / Kadıköy, İstanbul) tarafından işlenmektedir.
                     </li>
@@ -4865,7 +4865,7 @@ export default function App() {
                     </li>
                     <li>
                       <strong className="text-white">Resmi Ruhsat &amp; Bakanlık Belge Bilgileri:</strong> İşletmemiz{' '}
-                      <strong className="text-amber-300">Gülex Turizm Otelcilik Limited Şirketi</strong> (Kadıköy Vergi
+                      <strong className="text-amber-300">Gulex Turizm Otelcilik Limited Şirketi</strong> (Kadıköy Vergi
                       Dairesi • VKN: <strong className="text-amber-300">4111098671</strong>) bünyesinde;{' '}
                       <strong className="text-white">T.C. Kültür ve Turizm Bakanlığı Turizm İşletmesi Belgesi</strong>{' '}
                       (Belge No: <strong className="text-amber-300">27443</strong>, Tarih: 13.08.2026, T-1 Serisi No:
