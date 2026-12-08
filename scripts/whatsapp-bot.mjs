@@ -459,12 +459,28 @@ async function processSatisfactionAndCheckoutRewards(client) {
 
   const nowMs = now.getTime();
   const today = toLocalDateStr(now);
-  const [checkedInRes, checkedOutRes, sent1h, sent2h] = await Promise.all([
+  const tomorrow = toLocalDateStr(new Date(nowMs + 86400000));
+  const [checkedInRes, checkedOutRes, sent1h, sent2h, upcomingRes] = await Promise.all([
     sbGet(`reservations?status=eq.checked_in&check_out=gte.${today}&select=id,room_id,reservation_code,created_at,updated_at,rooms(room_number),reservation_guests(full_name,phone,nationality,arrival_at)`),
     sbGet(`reservations?status=eq.checked_out&check_out=gte.${today}&select=id,room_id,reservation_code,updated_at,rooms(room_number),reservation_guests(full_name,phone,nationality)`),
     sbGet(`automation_logs?job_name=eq.wa_1h_review_sent&order=created_at.desc&limit=200&select=status`),
     sbGet(`automation_logs?job_name=eq.wa_checkout_reward_sent&order=created_at.desc&limit=200&select=status`),
+    sbGet(`reservations?status=eq.confirmed&check_in=lte.${tomorrow}&check_out=gte.${today}&select=id,notes,raw_excel_text,reservation_guests(full_name,phone)`),
   ]);
+
+  // Oda değiştiren / konaklaması devam eden misafir: otelde aktif (veya bugün-yarın başlayan)
+  // başka bir rezervasyonu varsa çıkış hediye kartı GÖNDERME — gerçekten otelden ayrılmadı.
+  const normName = (s) => String(s || '').toLocaleUpperCase('tr-TR').replace(/\s+/g, ' ').trim();
+  const stayingPhones = new Set();
+  const stayingNames = new Set();
+  for (const r of [...(Array.isArray(checkedInRes) ? checkedInRes : []), ...(Array.isArray(upcomingRes) ? upcomingRes : [])]) {
+    for (const p of extractPhonesFromReservation(r)) stayingPhones.add(p.digits);
+    for (const g of (r.reservation_guests || [])) if (normName(g.full_name).length > 3) stayingNames.add(normName(g.full_name));
+  }
+  const isStillStaying = (r) => r.id && (
+    extractPhonesFromReservation(r).some((p) => stayingPhones.has(p.digits)) ||
+    (r.reservation_guests || []).some((g) => stayingNames.has(normName(g.full_name)))
+  );
 
   const set1h = new Set((Array.isArray(sent1h) ? sent1h : []).map((l) => l.status));
   const set2h = new Set((Array.isArray(sent2h) ? sent2h : []).map((l) => l.status));
@@ -495,6 +511,7 @@ async function processSatisfactionAndCheckoutRewards(client) {
   for (const r of (Array.isArray(checkedOutRes) ? checkedOutRes : [])) {
     const elapsedMin = (nowMs - new Date(r.updated_at).getTime()) / 60000;
     if (elapsedMin < 110 || elapsedMin > 360) continue;
+    if (isStillStaying(r)) continue; // oda değişikliği: misafir hâlâ otelde
     for (const found of extractPhonesFromReservation(r)) {
       const key = `${r.id}:${found.digits}`;
       if (set2h.has(key)) continue;
