@@ -7,6 +7,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
 import QRCode from 'qrcode';
+import { runHealthCheck, formatHealthMessage } from './lib/healthCheck.mjs';
 import {
   buildWelcomeUpsellMessage,
   buildArrivalDayPrepMessage,
@@ -584,8 +585,7 @@ async function processSatisfactionAndCheckoutRewards(client) {
     // otomatik güncellenmediği için ona güvenilmez (çoğu çıkışta hediye mesajı hiç gitmiyordu).
     const coTime = /^\d{1,2}:\d{2}$/.test(String(r.check_out_time || '')) ? String(r.check_out_time).padStart(5, '0') : '11:00';
     const coMs = new Date(`${r.check_out}T${coTime}:00`).getTime();
-    const updMs = new Date(r.updated_at || 0).getTime() || 0;
-    const refMs = Number.isFinite(coMs) ? (updMs > coMs && updMs - coMs < 6 * 3600000 ? updMs : coMs) : updMs;
+    const refMs = Number.isFinite(coMs) ? coMs : new Date(r.updated_at || 0).getTime();
     const elapsedMin = (nowMs - refMs) / 60000;
     if (elapsedMin < 110 || elapsedMin > 360) continue;
     if (isStillStaying(r) || hasNextStay(stayIdx, r)) continue; // oda değişikliği: misafir hâlâ otelde
@@ -1067,6 +1067,25 @@ async function processWeeklyMondaySummary(client) {
   console.log(`✅ Haftalık Pazartesi özeti gönderildi (${today}) -> +${Z_REPORT_WHATSAPP_NUMBER}`);
 }
 
+// Haftalık sistem sağlık kontrolü — Pazartesi 10:50-11:30, +90 544 715 82 00 (yalnızca okur, kayıt değiştirmez)
+async function processWeeklyHealthCheck(client, force = false) {
+  const now = new Date();
+  const inWindow = now.getDay() === 1 && ((now.getHours() === 10 && now.getMinutes() >= 50) || (now.getHours() === 11 && now.getMinutes() <= 30));
+  if (!force && !inWindow) return;
+  const today = toLocalDateStr(now);
+  if (!force) {
+    const existing = await sbGet(`automation_logs?job_name=eq.wa_health_sent&status=eq.${today}&limit=1&select=id`);
+    if (Array.isArray(existing) && existing.length > 0) return;
+  }
+  const result = await runHealthCheck({ sbGet });
+  const msg = formatHealthMessage(result, { recipientName: 'Nurcan Fırıldak Çağlayan' });
+  const wid = await client.getNumberId(Z_REPORT_WHATSAPP_NUMBER);
+  if (!wid) return;
+  await safeSendMessage(client, wid._serialized, msg, { linkPreview: false });
+  await logAutomation('wa_health_sent', today, { fail: result.fail.length, warn: result.warn.length, ok: result.ok.length });
+  console.log(`✅ Haftalık sağlık kontrolü gönderildi (${today}) -> +${Z_REPORT_WHATSAPP_NUMBER} [🔴${result.fail.length} 🟡${result.warn.length}]`);
+}
+
 const chromeCandidates = [
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
   'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
@@ -1103,6 +1122,9 @@ client.on('ready', async () => {
   if (process.argv.includes('--test-zreport')) {
     await processNightlyZReport(client, true);
   }
+  if (process.argv.includes('--health-now')) {
+    await processWeeklyHealthCheck(client, true).catch((e) => console.error('⚠️ Sağlık kontrolü hatası:', e?.message || e));
+  }
   const tick = async () => {
     for (const [name, fn] of [
       ['outbox', () => processOutboxQueue(client)],
@@ -1113,6 +1135,7 @@ client.on('ready', async () => {
       ['reviews', () => processSatisfactionAndCheckoutRewards(client)],
       ['coupon_expiry', () => processCouponExpiryReminders(client)],
       ['weekly_summary', () => processWeeklyMondaySummary(client)],
+      ['health_check', () => processWeeklyHealthCheck(client, false)],
       ['zreport', () => processNightlyZReport(client, false)],
     ]) {
       try {
