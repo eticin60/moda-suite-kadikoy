@@ -1606,7 +1606,7 @@ export default function YonetimApp() {
         return;
       }
     } else {
-      const { error } = await supabase.from('rooms').update({ housekeeping_status: status, last_cleaned_at: status === 'clean' ? new Date().toISOString() : undefined }).eq('id', Number(roomId));
+      const { error } = await supabase.from('rooms').update({ housekeeping_status: status, updated_at: new Date().toISOString(), last_cleaned_at: status === 'clean' ? new Date().toISOString() : undefined }).eq('id', Number(roomId));
       if (error) {
         if (prevHk) setRooms((prev) => prev.map((rm) => (Number(rm.id) === Number(roomId) ? { ...rm, housekeeping_status: prevHk } : rm)));
         setStatusMsg(`Temizlik güncelleme hatası: ${error.message}`);
@@ -1632,8 +1632,24 @@ export default function YonetimApp() {
       if (hr < 9 || hr >= 20) return;
       const nowMs = now.getTime();
       rooms.forEach((rm) => {
-        if (rm.housekeeping_status !== 'dirty') return;
-        const refTs = new Date(rm.updated_at || rm.created_at || 0).getTime();
+        // rooms.updated_at DB'de güncellenmiyor (hep oda oluşturma tarihi) → "7000 dk" gibi yanlış süreler çıkıyordu.
+        // Kirli başlangıcı: bu cihazın odayı ilk kirli gördüğü an (en geç), son temizlik ve son güncelleme ile birlikte en yenisi.
+        const seenKey = `ms_hk_dirty_seen_${rm.id}`;
+        if (rm.housekeeping_status !== 'dirty') {
+          try { localStorage.removeItem(seenKey); } catch {}
+          return;
+        }
+        let firstSeen = 0;
+        try { firstSeen = Number(localStorage.getItem(seenKey) || 0); } catch {}
+        if (!firstSeen) {
+          firstSeen = nowMs;
+          try { localStorage.setItem(seenKey, String(nowMs)); } catch {}
+        }
+        const refTs = Math.max(
+          firstSeen,
+          new Date(rm.updated_at || 0).getTime() || 0,
+          new Date(rm.last_cleaned_at || 0).getTime() || 0,
+        );
         if (!refTs || nowMs - refTs < 90 * 60000) return;
         const lsKey = `ms_hk_rem_${rm.id}`;
         let lastSent = 0;
@@ -1753,6 +1769,7 @@ export default function YonetimApp() {
       if (nextStatus === 'checked_out' && resRow.room_id) {
         await supabase.from('rooms').update({
           housekeeping_status: markClean ? 'clean' : 'dirty',
+          updated_at: nowLocal.toISOString(),
           ...(markClean ? { last_cleaned_at: nowLocal.toISOString() } : {}),
         }).eq('id', resRow.room_id);
       }
