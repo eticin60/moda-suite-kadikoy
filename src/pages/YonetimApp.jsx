@@ -1731,7 +1731,10 @@ export default function YonetimApp() {
           original_check_out: resRow.payment_breakdown?.original_check_out || resRow.check_out,
           actual_check_out_date: todayLocal,
         };
-        if (todayLocal >= resRow.check_in) {
+        // Aynı gün giriş-çıkışta (saatlik/kısa konaklama) check_out = check_in olur ve DB'nin
+        // chk_valid_dates kuralı (check_out > check_in) reddeder. O durumda tarih korunur; çıkmış kayıt
+        // zaten çakışma kuralına takılmadığı için oda yine satılabilir.
+        if (todayLocal > resRow.check_in) {
           patch.check_out = todayLocal;
         }
       }
@@ -2279,7 +2282,7 @@ export default function YonetimApp() {
       const patch = {
         status: 'checked_out',
         check_out_time: outTimeStr,
-        ...(r.check_out > todayLocal && todayLocal >= r.check_in ? { check_out: todayLocal } : {}),
+        ...(r.check_out > todayLocal && todayLocal > r.check_in ? { check_out: todayLocal } : {}), // aynı gün çıkışta tarih korunur (chk_valid_dates)
       };
       const pRes = await portalExec('res_status', {
         reservation_id: r.id,
