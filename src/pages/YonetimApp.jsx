@@ -268,7 +268,7 @@ export default function YonetimApp() {
     reader.readAsDataURL(file);
   };
   const [selectedRoomModal, setSelectedRoomModal] = useState(null);
-  const [extraGuest, setExtraGuest] = useState({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', vehicle_plate: '', gender: 'kadin', age: '', birth_date: '', nationality: 'TÜRKİYE', phone: '', id_document_path: '' });
+  const [extraGuest, setExtraGuest] = useState({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', vehicle_plate: '', gender: 'belirtilmedi', age: '', birth_date: '', nationality: 'TÜRKİYE', phone: '', id_document_path: '' });
   const [scanProgress, setScanProgress] = useState('');
   const [zoomedIdPhoto, setZoomedIdPhoto] = useState(null);
   const [moveTargetRoom, setMoveTargetRoom] = useState(7);
@@ -336,7 +336,7 @@ export default function YonetimApp() {
     return base ? `${tagText} • ${base}` : tagText;
   };
   const [editingGuestId, setEditingGuestId] = useState(null);
-  const [editGuestDraft, setEditGuestDraft] = useState({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', nationality: 'TÜRKİYE', vehicle_plate: '', phone: '', gender: 'kadin', age: '' });
+  const [editGuestDraft, setEditGuestDraft] = useState({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', nationality: 'TÜRKİYE', vehicle_plate: '', phone: '', gender: 'belirtilmedi', age: '' });
   const [activeCoupons, setActiveCoupons] = useState([]);
   const loadActiveCoupons = async () => {
     const { data } = await supabase
@@ -510,6 +510,7 @@ export default function YonetimApp() {
   };
   const lastChatMsgIdRef = useRef(null);
   const [lastCollectedUndo, setLastCollectedUndo] = useState(null);
+  const payBusyRef = useRef(false); // tahsilat butonlarında çift tıklama = çift kasa kaydını engeller
   const [confirmAction, setConfirmAction] = useState(null);
   const [focusedResId, setFocusedResId] = useState(null);
   const roomModalBodyRef = useRef(null);
@@ -659,7 +660,7 @@ export default function YonetimApp() {
     setConfirmAction({
       title: `🔀 Oda Taşıma Onayı (Oda ${oldRmNo} → Oda ${targetRoom.room_number})`,
       message: `${gNames} (${getChannelLabel(resObj.channel)} • ${resObj.check_in} → ${resObj.check_out}) kaydını Oda ${targetRoom.room_number}'a taşımak istiyor musunuz?`,
-      details: `Hedef Oda: ${targetRoom.name || `Oda ${targetRoom.room_number}`} (₺${getNightlyPriceForDate(targetRoom, resObj.check_in).toLocaleString('tr-TR')}/gece)\n${capWarn}${partnerRes ? `\nKarşılaştırma: Diğer kayıt mevcut odasında kalır.` : ''}${resObj.status === 'checked_in' ? `\nNot: Misafir girişli olduğu için eski Oda ${oldRmNo}'nun temizlik durumunu kontrol etmeyi unutmayın.` : ''}`,
+      details: `Hedef Oda: ${targetRoom.name || `Oda ${targetRoom.room_number}`} (₺${getNightlyPriceForDate(targetRoom, resObj.check_in).toLocaleString('tr-TR')}/gece)\n${capWarn}${partnerRes ? `\nKarşılaştırma: Diğer kayıt mevcut odasında kalır.` : ''}${resObj.status === 'checked_in' ? `\nNot: Misafir girişli olduğu için eski Oda ${oldRmNo} otomatik "Temizlik Bekliyor" yapılacak.` : ''}`,
       confirmLabel: `🔀 Evet, Oda ${targetRoom.room_number}'a Taşı`,
       tone: targetCap < needCap ? 'rose' : 'amber',
       onConfirm: async () => {
@@ -676,6 +677,7 @@ export default function YonetimApp() {
           if (error) { setStatusMsg(`Oda taşıma hatası: ${error.message}`); return; }
         }
         await recordStaffAction('ODA_DEGISTIR', resObj.reservation_code, `${gNames}: Oda ${oldRmNo} → Oda ${targetRoom.room_number}`);
+        if (resObj.status === 'checked_in' && resObj.room_id) await updateHkStatus(resObj.room_id, 'dirty');
         setStatusMsg(`✅ ${gNames} (${resObj.reservation_code}) → Oda ${targetRoom.room_number}'a taşındı! Tüm takvim ve hesaplar güncellendi.`);
         await loadAll();
       },
@@ -836,8 +838,8 @@ export default function YonetimApp() {
 
     const ledgerQuery =
       viewScope === 'from_dec1'
-        ? supabase.from('finance_ledger').select('*').gte('entry_date', '2026-12-01').order('entry_date', { ascending: false }).limit(120)
-        : supabase.from('finance_ledger').select('*').order('entry_date', { ascending: false }).limit(80);
+        ? supabase.from('finance_ledger').select('*').gte('entry_date', '2026-12-01').order('entry_date', { ascending: false }).order('created_at', { ascending: false }).limit(3000)
+        : supabase.from('finance_ledger').select('*').order('entry_date', { ascending: false }).order('created_at', { ascending: false }).limit(1500);
 
     const ordersQuery =
       viewScope === 'from_dec1'
@@ -1713,7 +1715,8 @@ export default function YonetimApp() {
         confirmLabel: `💳 ${sym}${resRow.remaining_balance} Tahsil Et & Çıkış Ver`,
         tone: 'amber',
         onConfirm: async () => {
-          await collectReservationBalance(resRow);
+          const ok = await collectReservationBalance(resRow);
+          if (!ok) return; // tahsilat başarısızsa çıkış verilmez (borç sessizce kaybolmasın)
           await updateReservationStatus({ ...resRow, remaining_balance: 0 }, 'checked_out', true);
         },
       });
@@ -2089,7 +2092,8 @@ export default function YonetimApp() {
         setModaAiExecBusy(false);
         return;
       } else {
-        const targetRm = rmObj || rooms[0];
+        if (!rmObj) throw new Error('Oda numarası anlaşılamadı — lütfen metinde oda numarasını yazın (örn. "Oda 5").');
+        const targetRm = rmObj;
         const ci = p.check_in || todayStr;
         let co = p.check_out || toLocalDateStr(new Date(new Date(`${ci}T12:00:00`).getTime() + 86400000));
         if (co <= ci) co = toLocalDateStr(new Date(new Date(`${ci}T12:00:00`).getTime() + 86400000));
@@ -2104,7 +2108,7 @@ export default function YonetimApp() {
         // Eğer o odada bugün için zaten 'confirmed', 'no_show' veya 'checked_in' aktif kayıt varsa
         // mevcut fiyat/kanal/ödeme/tarih bilgilerini HİÇ BOZMADAN sadece istenen giriş & kimlik (ve varsa yeni ödeme) eklenir!
         const existingActive = reservations.find(
-          (r) => Number(r.room_id) === Number(targetRm.id) && (r.status === 'confirmed' || r.status === 'no_show' || r.status === 'checked_in') && r.check_in <= ci && r.check_out >= ci
+          (r) => Number(r.room_id) === Number(targetRm.id) && (r.status === 'confirmed' || r.status === 'no_show' || r.status === 'checked_in') && r.check_in <= ci && r.check_out > ci
         );
         if (existingActive && (p.status || 'checked_in') === 'checked_in') {
           const patchOpts = {};
@@ -2149,6 +2153,7 @@ export default function YonetimApp() {
           guest_count: gList.length,
           guest_paid_total: amt,
           paid_amount: isPaid ? amt : 0,
+          payment_method: `${p.payment_method || 'Nakit'} [${cur}]`,
           payment_collector: collector,
           currency: cur,
           notes: noteFull,
@@ -2185,10 +2190,10 @@ export default function YonetimApp() {
             nationality: g.nationality || 'TR', gender: g.gender || 'belirtilmedi', phone: g.phone || null,
           })));
         }
-        if (isPaid && amt > 0) {
+        // PIN yolunda create_reservation RPC peşinatı kasaya ZATEN yazıyor → yalnızca doğrudan yolda yaz (çift kasa kaydı olmasın)
+        if (isPaid && amt > 0 && !pRes) {
           const ledPayload = { entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', payment_method: `${p.payment_method || 'Nakit'} [${cur}]`, amount: amt, description: `Oda ${targetRm.room_number} Tahsilat (${code}) - ${gList.map((x) => x.full_name).join(', ')}` };
-          const pLed = await portalExec('ledger_add', ledPayload);
-          if (!pLed) await supabase.from('finance_ledger').insert(ledPayload);
+          await supabase.from('finance_ledger').insert(ledPayload);
         }
         setStatusMsg(`✨ ModaAI: Oda ${targetRm.room_number} (${gList.map((x) => x.full_name).join(', ')}) sisteme işlendi!`);
         sendBgWebPush(`🆕 Yeni Rezervasyon — Oda ${targetRm.room_number}`, `${gList.map((x) => x.full_name).join(', ')} (${ci} → ${co})`, `new-${code}`, ['patron', 'developer', 'reception']);
@@ -2247,14 +2252,28 @@ export default function YonetimApp() {
             return;
           }
           await recordStaffAction('REZERVASYON_DURUM', resObj.reservation_code, label);
+          if (status === 'checked_out' && resObj.room_id) {
+            await supabase.from('rooms').update({ housekeeping_status: 'dirty' }).eq('id', resObj.room_id);
+          }
         }
         if ((status === 'checked_in' || status === 'confirmed') && resObj.payment_breakdown?.early_checkout) {
           const cleanPb = { ...(resObj.payment_breakdown || {}) };
+          const origCo = cleanPb.original_check_out;
           delete cleanPb.early_checkout;
           delete cleanPb.actual_check_out_date;
           delete cleanPb.original_check_out;
-          const pbRes = await portalExec('update_res_details', { reservation_id: resObj.id, payment_breakdown: cleanPb });
-          if (!pbRes) await supabase.from('reservations').update({ payment_breakdown: cleanPb }).eq('id', resObj.id);
+          // Erken çıkışta kısaltılan çıkış tarihini geri yükle (yoksa konaklama kalıcı olarak kısa kalıyordu)
+          const restoreCo = origCo && origCo > resObj.check_out ? { check_out: origCo } : {};
+          const pbRes = await portalExec('update_res_details', { reservation_id: resObj.id, payment_breakdown: cleanPb, ...restoreCo });
+          if (pbRes?.error) {
+            setStatusMsg(String(pbRes.error.message || '').includes('reservations_no_overlap')
+              ? '⚠️ Durum geri alındı ama eski çıkış tarihine uzatılamadı: oda o tarihlerde başka misafire satılmış.'
+              : `Tarih geri yükleme hatası: ${pbRes.error.message}`);
+          }
+          if (!pbRes) {
+            const { error: pbErr } = await supabase.from('reservations').update({ payment_breakdown: cleanPb, ...restoreCo }).eq('id', resObj.id);
+            if (pbErr) setStatusMsg(`Tarih geri yükleme hatası: ${pbErr.message}`);
+          }
         }
       }
       setStatusMsg(`✅ ${label} (${resObj.reservation_code})`);
@@ -2330,8 +2349,18 @@ export default function YonetimApp() {
   };
 
   const collectReservationBalance = async (resRow) => {
+    if (payBusyRef.current) return false;
+    payBusyRef.current = true;
+    try {
+      return await collectReservationBalanceInner(resRow);
+    } finally {
+      payBusyRef.current = false;
+    }
+  };
+
+  const collectReservationBalanceInner = async (resRow) => {
     const due = Number(resRow.remaining_balance || 0);
-    if (due <= 0) return;
+    if (due <= 0) return true;
     const cur = resRow.currency || 'TRY';
     const sym = currencySymbol(cur);
     const methodBase = collectorToLedgerMethod(resRow.payment_collector);
@@ -2355,21 +2384,23 @@ export default function YonetimApp() {
       description: `Oda ${resRow.rooms?.room_number || resRow.room_id}${gNameForDesc ? ` • ${gNameForDesc}` : ''} Kalan Tahsilat (${resRow.reservation_code})`,
     });
     if (pRes) {
-      if (pRes.error) { setStatusMsg(`Tahsilat hatası: ${pRes.error.message}`); void loadAll(); return; }
+      if (pRes.error) { setStatusMsg(`Tahsilat hatası: ${pRes.error.message}`); setLastCollectedUndo(null); void loadAll(); return false; }
     } else {
       const { error } = await supabase.from('reservations').update({ paid_amount: newPaid, payment_status: 'paid' }).eq('id', resRow.id);
-      if (error) { setStatusMsg(`Tahsilat hatası: ${error.message}`); void loadAll(); return; }
-      await supabase.from('finance_ledger').insert({
-        entry_date: new Date().toISOString().slice(0, 10),
+      if (error) { setStatusMsg(`Tahsilat hatası: ${error.message}`); setLastCollectedUndo(null); void loadAll(); return false; }
+      const { error: ledErr } = await supabase.from('finance_ledger').insert({
+        entry_date: todayStr,
         entry_type: 'gelir',
         category: 'konaklama',
         payment_method: `${methodBase} [${cur}]`,
         amount: due,
         description: `Oda ${resRow.rooms?.room_number || resRow.room_id} Kalan Tahsilat (${resRow.reservation_code})`,
       });
+      if (ledErr) setStatusMsg(`⚠️ Tahsilat rezervasyona işlendi ama kasa kaydı yazılamadı: ${ledErr.message}`);
       await recordStaffAction('TAHSILAT', resRow.reservation_code, `${sym}${due} tahsil edildi`);
     }
     void loadAll();
+    return true;
   };
 
   const openSmartClearDebtModal = (r) => {
@@ -2390,7 +2421,7 @@ export default function YonetimApp() {
               onSelect: () => collectReservationBalance(r),
             }]
           : []),
-        {
+        ...(isPatron ? [{
           label: '🧾 Borç Almadan Sıfırla (İndirim / İkram • Kasaya Yazılmaz)',
           cls: 'bg-amber-400 hover:bg-amber-300 text-black',
           onSelect: async () => {
@@ -2417,7 +2448,7 @@ export default function YonetimApp() {
             }
             void loadAll();
           },
-        },
+        }] : []),
         ...(isPatron
           ? [{
               label: '🗑️ İlgili Kaydı / Borcu Tamamen İptal Et (Takvimden Kaldır)',
@@ -2432,24 +2463,30 @@ export default function YonetimApp() {
   const undoLastCollection = async () => {
     if (!lastCollectedUndo) return;
     const u = lastCollectedUndo;
-    const pRes = await portalExec('update_res_details', {
-      reservation_id: u.resId,
-      paid_amount: u.prevPaid,
-    });
-    if (!pRes) {
-      await supabase.from('reservations').update({
-        paid_amount: u.prevPaid,
-        payment_status: u.prevPaid > 0 ? 'partial' : 'unpaid',
-      }).eq('id', u.resId);
-    }
-    const matchingLedger = ledger.find(
-      (l) => l.entry_type === 'gelir' && Number(l.amount) === Number(u.addedAmt) && String(l.description || '').includes(u.code)
-    );
+    // En yeni eşleşen kasa satırını bul (aynı tutarlı eski bir kapora satırı silinmesin)
+    const matchingLedger = [...ledger]
+      .filter((l) => l.entry_type === 'gelir' && Math.abs(Number(l.amount) - Number(u.ledgerAmt ?? u.addedAmt)) < 0.01 && String(l.description || '').includes(u.code))
+      .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0];
     if (matchingLedger) {
       const lRes = await portalExec('ledger_delete', { id: matchingLedger.id });
+      if (lRes?.error) { setStatusMsg(`Geri alınamadı: ${lRes.error.message} (kasa kaydını yalnızca patron silebilir)`); return; }
       if (!lRes) {
-        await supabase.from('finance_ledger').delete().eq('id', matchingLedger.id);
+        const { error: dErr } = await supabase.from('finance_ledger').delete().eq('id', matchingLedger.id);
+        if (dErr) { setStatusMsg(`Geri alınamadı: ${dErr.message}`); return; }
       }
+    }
+    // Snapshot yerine güncel ödenenden düş: arada alınan başka ödemeler silinmesin
+    const curRow = reservations.find((r) => r.id === u.resId);
+    const basePaid = curRow ? Number(curRow.paid_amount || 0) : Number(u.prevPaid) + Number(u.addedAmt);
+    const restoredPaid = Math.max(0, Number((basePaid - Number(u.addedAmt)).toFixed(2)));
+    const pRes = await portalExec('update_res_details', {
+      reservation_id: u.resId,
+      paid_amount: restoredPaid,
+    });
+    if (pRes?.error) { setStatusMsg(`Geri alma hatası: ${pRes.error.message}`); await loadAll(); return; }
+    if (!pRes) {
+      const { error: uErr } = await supabase.from('reservations').update({ paid_amount: restoredPaid }).eq('id', u.resId);
+      if (uErr) { setStatusMsg(`Geri alma hatası: ${uErr.message}`); await loadAll(); return; }
     }
     setLastCollectedUndo(null);
     setStatusMsg(`↩️ Oda ${u.roomNum} (${currencySymbol(u.cur)}${u.addedAmt}) tahsilatı geri alındı — günlük ciro ve kalan bakiye eski hâline döndü.`);
@@ -2462,15 +2499,17 @@ export default function YonetimApp() {
     const list = Array.isArray(modeOrGuests)
       ? modeOrGuests
       : modeOrGuests === true
-      ? guests.filter((g) => g.reservations?.check_in === todayIso || String(g.arrival_at || '').slice(0, 10) === todayIso)
+      ? guests.filter((g) => g.reservations?.check_in === todayIso && ['confirmed', 'checked_in', 'checked_out'].includes(g.reservations?.status))
       : guests;
     const header = ['TC KimlikNo', 'GecerliBelge', 'Adi', 'Soyadi', 'Dogum Tarihi', 'Cinsiyet', 'Cep Telefonu', 'Arac Plaka', 'VerilenOda', 'Uyruğu'];
     const cleanAlphaSpace = (s) => String(s || '').replace(/[^a-zA-ZçğıöşüÇĞİÖŞÜ0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
     const cleanAlphaNum = (s) => String(s || '').replace(/[^a-zA-ZçğıöşüÇĞİÖŞÜ0-9]/g, '').trim();
     const rows = list.map((g) => {
       const natUpper = String(g.nationality || '').toUpperCase();
-      const isTc = g.id_type === 'TC_KIMLIK' || natUpper.includes('TÜRK') || natUpper === 'TR' || natUpper === 'TC' || natUpper === 'TUR';
       const rawDoc = cleanAlphaNum(g.id_number || '');
+      // TC sütunu yalnızca gerçek 11 haneli TC kimlik no için; pasaportlu Türk vatandaşı belge no ile, uyruk 1 bildirilir
+      const isTcNat = natUpper.includes('TÜRK') || natUpper.includes('TURK') || natUpper === 'TR' || natUpper === 'TC' || natUpper === 'TUR';
+      const isTc = /^\d{11}$/.test(rawDoc) && (g.id_type === 'TC_KIMLIK' || isTcNat);
       const tc = isTc ? rawDoc.replace(/\D/g, '') : '';
       const belge = isTc ? '0' : rawDoc;
       const ad = cleanAlphaSpace(g.first_name || (g.full_name || '').split(' ')[0] || '');
@@ -2487,7 +2526,7 @@ export default function YonetimApp() {
       if (telDigits.startsWith('90') && telDigits.length === 12) telDigits = telDigits.slice(2);
       else if (telDigits.startsWith('0') && telDigits.length === 11) telDigits = telDigits.slice(1);
       const tel = telDigits.length === 10 ? `${telDigits.slice(0, 3)} ${telDigits.slice(3, 6)} ${telDigits.slice(6, 8)} ${telDigits.slice(8, 10)}` : telDigits;
-      const uyrukKod = isTc ? 1 : getKbsCountryCode(g.nationality);
+      const uyrukKod = isTc || isTcNat ? 1 : getKbsCountryCode(g.nationality);
       const plaka = cleanAlphaNum(g.vehicle_plate || '');
       const oda = cleanAlphaNum(g.reservations?.rooms?.room_number || g.reservations?.room_id || '');
       return [tc, belge, ad, soyad, dob, cinsiyet, tel, plaka, oda, uyrukKod];
@@ -2512,9 +2551,12 @@ export default function YonetimApp() {
   };
 
   const markKbsReported = async (guestId, nextVal) => {
-    const pRes = await portalExec('kbs_reported', { guest_id: guestId, kbs_reported: nextVal });
+    const pRes = await portalExec('kbs_mark', { guest_id: guestId, kbs_reported: nextVal });
     if (pRes?.error) { setStatusMsg(`KBS güncelleme hatası: ${pRes.error.message}`); return; }
-    if (!pRes) await supabase.from('reservation_guests').update({ kbs_reported: nextVal }).eq('id', guestId);
+    if (!pRes) {
+      const { error } = await supabase.from('reservation_guests').update({ kbs_reported: nextVal, kbs_reported_at: nextVal ? new Date().toISOString() : null }).eq('id', guestId);
+      if (error) { setStatusMsg(`KBS güncelleme hatası: ${error.message}`); return; }
+    }
     loadAll();
   };
 
@@ -6615,9 +6657,15 @@ export default function YonetimApp() {
                           </button>
                         </>
                       )}
-                      <button type="button" onClick={() => advanceOrder(o.id, o.status === 'preparing' ? 'ready' : 'delivered')} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-semibold">
-                        {o.status === 'preparing' ? 'Hazır İşaretle' : o.status === 'ready' ? 'Teslim Edildi' : 'Tamamlandı'}
-                      </button>
+                      {['pending', 'preparing', 'ready'].includes(o.status) ? (
+                        <button type="button" onClick={() => advanceOrder(o.id, o.status === 'ready' ? 'delivered' : 'ready')} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-semibold">
+                          {o.status === 'ready' ? 'Teslim Edildi' : 'Hazır İşaretle'}
+                        </button>
+                      ) : (
+                        <span className="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-white/60 text-xs font-semibold">
+                          {o.status === 'delivered' ? '✅ Teslim edildi' : o.status === 'paid' ? '💳 Ödendi' : o.status === 'cancelled' ? '❌ İptal' : o.status}
+                        </span>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -8364,6 +8412,8 @@ export default function YonetimApp() {
                   const matchedRes = codeMatch
                     ? (reservations.find((r) => r.reservation_code === codeMatch[1]) || allResPool.find((r) => r.reservation_code === codeMatch[1]))
                     : null;
+                  // Yalnızca konaklama tahsilatı satırları rezervasyonun "ödenen"ini etkiler (bahçe/ekstra satırları değil)
+                  const paidLinkedRes = matchedRes && l.entry_type === 'gelir' && !isBahceBadge && !isExtraBadge ? matchedRes : null;
                   const roomNumMatch = descStr.match(/Oda\s+(\d+)/i);
                   const matchedRoom = rooms.find((rm) => rm.id === matchedRes?.room_id || String(rm.room_number) === roomNumMatch?.[1]);
                   const matchedGuests = matchedRes
@@ -8477,7 +8527,7 @@ export default function YonetimApp() {
                             onClick={() => setConfirmAction({
                               title: 'Kasa Kaydı Silme Onayı',
                               message: `${fmtDateTR(l.entry_date)} tarihli ${sym}${l.amount} (${l.description}) kasa kaydını silmek istediğinize emin misiniz?`,
-                              details: matchedRes ? `Bağlı rezervasyondan (${matchedRes.reservation_code}) ${sym}${l.amount} tahsilat da otomatik düşülür ve Kalan Tahsilat güncellenir.` : undefined,
+                              details: paidLinkedRes ? `Bağlı rezervasyondan (${paidLinkedRes.reservation_code}) ${sym}${l.amount} tahsilat da otomatik düşülür ve Kalan Tahsilat güncellenir.` : undefined,
                               confirmLabel: 'Evet, Kaydı Sil',
                               tone: 'rose',
                               onConfirm: async () => {
@@ -8489,7 +8539,8 @@ export default function YonetimApp() {
                                   if (error) { setStatusMsg(`Kasa silme hatası: ${error.message}`); return; }
                                   await recordStaffAction('KASA_SIL', l.entry_date, `${sym}${l.amount} - ${l.description}`);
                                 }
-                                if (matchedRes) {
+                                if (paidLinkedRes) {
+                                  const matchedRes = paidLinkedRes;
                                   const nextPaid = Math.max(0, Number(matchedRes.paid_amount || 0) - Number(l.amount || 0));
                                   const nextTotal = Number(matchedRes.guest_paid_total || 0);
                                   const rRes = await portalExec('update_res_details', { reservation_id: matchedRes.id, paid_amount: nextPaid });
@@ -8537,7 +8588,8 @@ export default function YonetimApp() {
                               if (error) { setStatusMsg(`Kasa güncelleme hatası: ${error.message}`); return; }
                               await recordStaffAction('KASA_DUZENLE', l.id, `${newMethodFull} ${newAmt} • ${updPayload.description}`);
                             }
-                            if (matchedRes) {
+                            if (paidLinkedRes) {
+                              const matchedRes = paidLinkedRes;
                               const delta = newAmt - Number(l.amount || 0);
                               const nextPaid = Math.max(0, Number(matchedRes.paid_amount || 0) + delta);
                               const nextTotal = Number(matchedRes.guest_paid_total || 0);
@@ -8546,12 +8598,10 @@ export default function YonetimApp() {
                               const rRes = await portalExec('update_res_details', {
                                 reservation_id: matchedRes.id,
                                 paid_amount: nextPaid,
-                                currency: editLedgerDraft.currency,
                               });
                               if (!rRes) {
                                 await supabase.from('reservations').update({
                                   paid_amount: nextPaid,
-                                  currency: editLedgerDraft.currency,
                                   payment_collector: nextCollector,
                                   payment_status: nextPaid >= nextTotal && nextTotal > 0 ? 'paid' : nextPaid > 0 ? 'partial' : 'unpaid',
                                 }).eq('id', matchedRes.id);
@@ -10216,6 +10266,7 @@ export default function YonetimApp() {
                             <>
                               <button type="button" onClick={() => updateReservationStatus(activeRes, 'checked_out')} className="px-3 py-1.5 rounded-lg bg-orange-400 text-black font-bold">🚪 Çıkış Yap (Temizliğe Al)</button>
                               <button type="button" onClick={() => vacateRoomToAvailable(rm, activeRes)} className="px-3 py-1.5 rounded-lg bg-emerald-400 text-slate-950 font-extrabold">🟢 Odayı Müsaite Al (Boş)</button>
+                              {activeRes.status !== 'checked_in' && (
                               <button
                                 type="button"
                                 onClick={() => quickFixReservation(activeRes, { status: 'no_show' }, `Oda ${rm?.room_number} askıya alındı (Gelmedi)`)}
@@ -10223,6 +10274,7 @@ export default function YonetimApp() {
                               >
                                 👻 Askıya Al
                               </button>
+                              )}
                             </>
                           )}
                           {activeRes.status !== 'cancelled' && (
@@ -10406,6 +10458,7 @@ export default function YonetimApp() {
                           >
                             🖨️ Oda Fişi / PDF
                           </button>
+                          {activeRes.status === 'confirmed' && (
                           <button
                             type="button"
                             onClick={() => setConfirmAction({
@@ -10416,8 +10469,16 @@ export default function YonetimApp() {
                               tone: 'amber',
                               onConfirm: async () => {
                                 const pb = { ...(activeRes.payment_breakdown || {}), is_no_show: true, cancel_reason: 'Misafir Gelmedi (Askıya Alındı)' };
-                                await supabase.from('reservations').update({ status: 'no_show', payment_breakdown: pb, notes: `${activeRes.notes || ''} | [ASKIYA ALINDI - GELMEDİ]`.trim() }).eq('id', activeRes.id);
-                                await recordStaffAction('ASKIYA_AL', activeRes.reservation_code, 'Misafir gelmedi (Askıya alındı)');
+                                const nsNotes = `${activeRes.notes || ''} | [ASKIYA ALINDI - GELMEDİ]`.trim();
+                                const sRes = await portalExec('res_status', { reservation_id: activeRes.id, status: 'no_show' });
+                                if (sRes?.error) { setStatusMsg(`Askıya alma hatası: ${sRes.error.message}`); return; }
+                                if (sRes) {
+                                  await portalExec('update_res_details', { reservation_id: activeRes.id, payment_breakdown: pb, notes: nsNotes });
+                                } else {
+                                  const { error: nsErr } = await supabase.from('reservations').update({ status: 'no_show', payment_breakdown: pb, notes: nsNotes }).eq('id', activeRes.id);
+                                  if (nsErr) { setStatusMsg(`Askıya alma hatası: ${nsErr.message}`); return; }
+                                  await recordStaffAction('ASKIYA_AL', activeRes.reservation_code, 'Misafir gelmedi (Askıya alındı)');
+                                }
                                 setStatusMsg(`${activeRes.reservation_code} "Gelmedi / Askıya Alındı" olarak işaretlendi.`);
                                 await loadAll();
                               },
@@ -10426,6 +10487,7 @@ export default function YonetimApp() {
                           >
                             👻 Gelmedi / Askıya Al
                           </button>
+                          )}
                           {isPatron && (
                           <button
                             type="button"
@@ -10509,7 +10571,7 @@ export default function YonetimApp() {
                             const mLabel = collectorToLedgerMethod(nextCollector);
                             const curCode = roomPriceEdit.currency || activeRes.currency || 'TRY';
                             const ledPayload = {
-                              entry_date: roomPriceEdit.booking_date || todayStr,
+                              entry_date: todayStr,
                               entry_type: 'gelir',
                               category: 'konaklama',
                               payment_method: `${mLabel} [${curCode}]`,
@@ -11121,6 +11183,9 @@ export default function YonetimApp() {
                         const defaultAmt = isExtraCat ? Number(activeRes.folio_extras_total || 0) : Number(activeRes.remaining_balance || 0);
                         const payAmt = Number(roomPayForm.amount || defaultAmt || 0);
                         if (!payAmt || payAmt <= 0) return;
+                        if (payBusyRef.current) return;
+                        payBusyRef.current = true;
+                        try {
 
                         const desc = `Oda ${rm?.room_number} ${cat === 'bahce' ? 'Arka Bahçe' : cat === 'oda_ekstra' ? 'Oda Ekstra' : 'Konaklama'} Tahsilat (${activeRes.reservation_code}) ${roomPayForm.note ? `- ${roomPayForm.note}` : ''}`.replace(/\s+/g, ' ').trim();
 
@@ -11160,7 +11225,19 @@ export default function YonetimApp() {
                         // Konaklama tahsilatı: oda dövizi EUR/USD iken ₺ TRY girilirse kurdan çevir
                         const resCur = activeRes.currency || 'TRY';
                         const fxDiv = resCur === 'EUR' ? Number(fxRates?.EUR || 38.5) : resCur === 'USD' ? Number(fxRates?.USD || 35.5) : 1;
-                        const creditedAmt = payCur === resCur ? payAmt : (payCur === 'TRY' && fxDiv > 1 ? Number((payAmt / fxDiv).toFixed(2)) : payAmt);
+                        const fxToTry = payCur === 'EUR' ? Number(fxRates?.EUR || 38.5) : payCur === 'USD' ? Number(fxRates?.USD || 35.5) : 1;
+                        const creditedAmt = payCur === resCur
+                          ? payAmt
+                          : (payCur === 'TRY' && fxDiv > 1)
+                            ? Number((payAmt / fxDiv).toFixed(2))
+                            : (resCur === 'TRY' && fxToTry > 1)
+                              ? Number((payAmt * fxToTry).toFixed(2))
+                              : payAmt;
+                        const remainingNow = Number(activeRes.remaining_balance || 0);
+                        if (creditedAmt > remainingNow + 0.5) {
+                          setStatusMsg(`⚠️ Tutar kalan borçtan fazla: kalan ${currencySymbol(resCur)}${remainingNow.toLocaleString('tr-TR')}. Kapora/ön ödeme zaten düşülmüş olabilir; fiyat eksikse önce "Fiyat/Ödeme Düzenle" ile fiyatı girin.`);
+                          return;
+                        }
 
                         const pRes = await portalExec('collect_payment', {
                           reservation_id: activeRes.id,
@@ -11174,10 +11251,11 @@ export default function YonetimApp() {
                         } else {
                           const newPaid = Number(activeRes.paid_amount || 0) + creditedAmt;
                           const isPaidFull = newPaid >= Number(activeRes.guest_paid_total || 0);
-                          await supabase.from('reservations').update({
+                          const { error: upErr } = await supabase.from('reservations').update({
                             paid_amount: newPaid,
                             payment_status: isPaidFull ? 'paid' : 'partial',
                           }).eq('id', activeRes.id);
+                          if (upErr) { setStatusMsg(`Tahsilat hatası: ${upErr.message}`); return; }
                           await supabase.from('finance_ledger').insert({
                             entry_date: todayStr,
                             entry_type: 'gelir',
@@ -11192,6 +11270,7 @@ export default function YonetimApp() {
                           resId: activeRes.id,
                           prevPaid: Number(activeRes.paid_amount || 0),
                           addedAmt: creditedAmt,
+                          ledgerAmt: pRes ? creditedAmt : payAmt,
                           code: activeRes.reservation_code,
                           cur: resCur,
                           roomNum: rm?.room_number,
@@ -11199,6 +11278,9 @@ export default function YonetimApp() {
                         setRoomPayForm({ amount: '', currency: activeRes.currency || 'TRY', method: 'Nakit', category: 'konaklama', note: '' });
                         setStatusMsg(`Oda ${rm?.room_number} için ${currencySymbol(payCur)}${payAmt} tahsilat işlendi.`);
                         loadAll();
+                        } finally {
+                          payBusyRef.current = false;
+                        }
                       }}
                       className="min-w-0 rounded-2xl bg-white/[0.06] border border-emerald-400/25 p-3 sm:p-3.5 space-y-2"
                     >
@@ -11827,7 +11909,7 @@ export default function YonetimApp() {
                             await supabase.from('reservations').update({ guest_count: nextCnt }).eq('id', activeRes.id);
                           }
                         }
-                        setExtraGuest({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', vehicle_plate: '', gender: 'kadin', age: '', birth_date: '', nationality: 'TÜRKİYE', phone: '', id_document_path: '' });
+                        setExtraGuest({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', vehicle_plate: '', gender: 'belirtilmedi', age: '', birth_date: '', nationality: 'TÜRKİYE', phone: '', id_document_path: '' });
                         setStatusMsg('Misafir KBS bilgileriyle odaya eklendi.');
                         loadAll();
                       }}
@@ -11916,9 +11998,13 @@ export default function YonetimApp() {
                     )}
 
                     {(() => {
-                      const targetRoomObj = rooms.find((r) => r.id === Number(moveTargetRoom));
-                      const targetConflict = Number(moveTargetRoom) !== rm?.id
-                        ? reservations.find((r) => r.room_id === Number(moveTargetRoom) && r.status !== 'cancelled' && r.check_in < activeRes.check_out && r.check_out > activeRes.check_in)
+                      // Seçili hedef oda geçersizse (ör. varsayılan 7 = bu oda) ilk uygun odayı kullan
+                      const mtr = rooms.some((r) => r.id === Number(moveTargetRoom) && r.id !== rm?.id)
+                        ? Number(moveTargetRoom)
+                        : (rooms.find((r) => r.id !== rm?.id)?.id ?? null);
+                      const targetRoomObj = rooms.find((r) => r.id === mtr);
+                      const targetConflict = mtr !== rm?.id
+                        ? reservations.find((r) => r.room_id === mtr && !['cancelled', 'checked_out', 'no_show'].includes(r.status) && r.check_in < activeRes.check_out && r.check_out > activeRes.check_in)
                         : null;
                       const targetGuestLabel = targetConflict
                         ? (targetConflict.reservation_guests?.map((g) => g.full_name).filter(Boolean).join(' & ') || targetConflict.raw_excel_text || targetConflict.notes || targetConflict.reservation_code)
@@ -11928,7 +12014,7 @@ export default function YonetimApp() {
                       return (
                         <div className="space-y-2">
                           <div className="flex flex-wrap items-center gap-2">
-                            <select value={moveTargetRoom} onChange={(e) => setMoveTargetRoom(Number(e.target.value))} className="rounded-lg bg-black/60 border border-white/15 px-3 py-1.5 text-white">
+                            <select value={mtr} onChange={(e) => setMoveTargetRoom(Number(e.target.value))} className="rounded-lg bg-black/60 border border-white/15 px-3 py-1.5 text-white">
                               {rooms.filter((r) => r.id !== rm?.id).map((r) => <option key={r.id} value={r.id}>{r.name || `Oda ${r.room_number}`}</option>)}
                             </select>
                             {!targetConflict ? (
@@ -11936,14 +12022,22 @@ export default function YonetimApp() {
                                 <button
                                   type="button"
                                   onClick={async () => {
-                                    const { error } = await supabase.from('reservations').update({
-                                      room_id: Number(moveTargetRoom),
-                                      notes: `${activeRes.notes || ''} | Oda ${rm?.room_number} → Oda ${targetRoomObj?.room_number} toplu taşındı`.trim(),
-                                    }).eq('id', activeRes.id);
-                                    if (error) { setStatusMsg(`Taşıma hatası: ${error.message}`); return; }
-                                    await recordStaffAction('ODA_TOPLU_TASI', activeRes.reservation_code, `Oda ${rm?.room_number} → Oda ${targetRoomObj?.room_number}`);
+                                    if (!mtr) return;
+                                    const mvNotes = `${activeRes.notes || ''} | Oda ${rm?.room_number} → Oda ${targetRoomObj?.room_number} toplu taşındı`.trim();
+                                    const mvRes = await portalExec('update_res_details', { reservation_id: activeRes.id, room_id: mtr, notes: mvNotes });
+                                    if (mvRes?.error) {
+                                      setStatusMsg(String(mvRes.error.message || '').includes('reservations_no_overlap') ? '⚠️ Çakışma: hedef odada bu tarihlerde aktif kayıt var.' : `Taşıma hatası: ${mvRes.error.message}`);
+                                      return;
+                                    }
+                                    if (!mvRes) {
+                                      const { error } = await supabase.from('reservations').update({ room_id: mtr, notes: mvNotes }).eq('id', activeRes.id);
+                                      if (error) { setStatusMsg(`Taşıma hatası: ${error.message}`); return; }
+                                      await recordStaffAction('ODA_TOPLU_TASI', activeRes.reservation_code, `Oda ${rm?.room_number} → Oda ${targetRoomObj?.room_number}`);
+                                    }
+                                    // Girişli misafir taşındıysa boşalan eski oda temizliğe düşer
+                                    if (activeRes.status === 'checked_in' && rm?.id) await updateHkStatus(rm.id, 'dirty');
                                     setMoveGuestIds([]);
-                                    setSelectedRoomModal(Number(moveTargetRoom));
+                                    setSelectedRoomModal(mtr);
                                     setStatusMsg(`Tüm oda ve içindeki tüm kişiler Oda ${targetRoomObj?.room_number}'e taşındı.`);
                                     await loadAll();
                                   }}
@@ -11958,7 +12052,7 @@ export default function YonetimApp() {
                                       const splitCode = `SPLIT-${todayStr.replace(/-/g, '')}-R${targetRoomObj?.room_number}-${Math.floor(100 + Math.random() * 899)}`;
                                       const { data: newSplit, error: spErr } = await supabase.from('reservations').insert({
                                         reservation_code: splitCode,
-                                        room_id: Number(moveTargetRoom),
+                                        room_id: mtr,
                                         check_in: activeRes.check_in,
                                         check_out: activeRes.check_out,
                                         channel: activeRes.channel,
@@ -11969,10 +12063,12 @@ export default function YonetimApp() {
                                         notes: `Oda ${rm?.room_number}'den ayrılan ${selectedIds.length} kişi`,
                                       }).select().single();
                                       if (spErr || !newSplit) { setStatusMsg(`Kişi taşıma hatası: ${spErr?.message}`); return; }
-                                      await supabase.from('reservation_guests').update({ reservation_id: newSplit.id }).in('id', selectedIds);
+                                      const { error: mvGErr } = await supabase.from('reservation_guests').update({ reservation_id: newSplit.id }).in('id', selectedIds);
+                                      if (mvGErr) { setStatusMsg(`Kişi taşıma hatası: ${mvGErr.message}`); await loadAll(); return; }
+                                      await supabase.from('reservations').update({ guest_count: Math.max(1, Number(activeRes.guest_count || selectedIds.length + 1) - selectedIds.length) }).eq('id', activeRes.id);
                                       await recordStaffAction('KISI_ODA_TASI', splitCode, `${selectedIds.length} kişi Oda ${targetRoomObj?.room_number}'e aktarıldı`);
                                       setMoveGuestIds([]);
-                                      setSelectedRoomModal(Number(moveTargetRoom));
+                                      setSelectedRoomModal(mtr);
                                       setStatusMsg(`${selectedIds.length} seçili kişi Oda ${targetRoomObj?.room_number}'e taşındı.`);
                                       await loadAll();
                                     }}
@@ -11986,7 +12082,7 @@ export default function YonetimApp() {
                               <button
                                 type="button"
                                 onClick={() => {
-                                  if (selectedIds.length === 0) { setStatusMsg('Hedef odada zaten rezervasyon var; taşınacak kişi bulunamadı.'); return; }
+                                  if (moveGuestIds.length === 0) { setStatusMsg('Dolu odaya eklemek için önce taşınacak kişileri işaretleyin.'); return; }
                                   const selectedNames = (activeRes.reservation_guests || []).filter((g) => selectedIds.includes(g.id)).map((g) => g.full_name).join(', ');
                                   setConfirmAction({
                                     title: `⚠️ Dolu Odaya Kişi Ekleme / Birleştirme`,
@@ -11995,11 +12091,13 @@ export default function YonetimApp() {
                                     confirmLabel: `Yine de Ekle / Birleştir (${selectedIds.length} Kişi)`,
                                     tone: 'rose',
                                     onConfirm: async () => {
-                                      await supabase.from('reservation_guests').update({ reservation_id: targetConflict.id, is_primary_guest: false }).in('id', selectedIds);
+                                      const { error: mgErr } = await supabase.from('reservation_guests').update({ reservation_id: targetConflict.id, is_primary_guest: false }).in('id', selectedIds);
+                                      if (mgErr) { setStatusMsg(`Birleştirme hatası: ${mgErr.message}`); return; }
                                       await supabase.from('reservations').update({ guest_count: Number(targetConflict.guest_count || 1) + selectedIds.length }).eq('id', targetConflict.id);
+                                      await supabase.from('reservations').update({ guest_count: Math.max(1, Number(activeRes.guest_count || selectedIds.length + 1) - selectedIds.length) }).eq('id', activeRes.id);
                                       await recordStaffAction('ODA_BIRLESTIR', targetConflict.reservation_code, `${selectedIds.length} kişi Oda ${rm?.room_number} → Oda ${targetRoomObj?.room_number} eklendi`);
                                       setMoveGuestIds([]);
-                                      setSelectedRoomModal(Number(moveTargetRoom));
+                                      setSelectedRoomModal(mtr);
                                       setStatusMsg(`${selectedIds.length} kişi Oda ${targetRoomObj?.room_number}'deki ${targetGuestLabel} kaydına eklendi!`);
                                       await loadAll();
                                     },

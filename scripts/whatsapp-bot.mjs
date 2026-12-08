@@ -560,7 +560,8 @@ async function processSatisfactionAndCheckoutRewards(client) {
 
   // Girişten 1 saat sonra (55 - 240 dk arası) "Rahatça yerleştiniz mi?" ilgi mesajı (yalnızca 09:00-21:59)
   for (const r of (Array.isArray(checkedInRes) ? checkedInRes : [])) {
-    const arrIso = r.reservation_guests?.[0]?.arrival_at || r.updated_at || r.created_at;
+    // updated_at artık her düzenlemede değişir (017 trigger) → giriş anı için kullanılmaz
+    const arrIso = r.reservation_guests?.find((g) => g.arrival_at)?.arrival_at || r.created_at;
     const elapsedMin = (nowMs - new Date(arrIso).getTime()) / 60000;
     if (elapsedMin < 55 || elapsedMin > 240) continue;
     if (hasPreviousStay(stayIdx, r)) continue; // oda değişikliği: bu mesaj ilk odada zaten gitti

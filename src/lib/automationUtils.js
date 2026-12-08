@@ -531,7 +531,7 @@ export function buildZReportData({
     const desc = String(l.description || '').toLowerCase();
     // EUR/USD dövizli nakit girişlerini TL karşılığına çevir (yaklaşık kur veya mevcut TL)
     const amt = l.amount_try ? rawAmt : method.includes('[eur]') ? rawAmt * 38.5 : method.includes('[usd]') ? rawAmt * 35.5 : rawAmt;
-    const isExp = l.entry_type === 'expense' || l.entry_type === 'gider';
+    const isExp = l.entry_type === 'expense' || l.entry_type === 'gider' || l.entry_type === 'avans_maas'; // maaş avansı = kasadan çıkış
     if (isExp) {
       totalExpense += amt;
       if (isGardenEntry(l)) gardenExpense += amt;
@@ -656,7 +656,7 @@ export function buildZReportData({
     const rawAmt = Number(l.amount_try ?? l.amount ?? 0) || 0;
     const method = String(l.payment_method || '');
     const amt = l.amount_try ? rawAmt : method.toLowerCase().includes('[eur]') ? rawAmt * 38.5 : method.toLowerCase().includes('[usd]') ? rawAmt * 35.5 : rawAmt;
-    const isExp = l.entry_type === 'expense' || l.entry_type === 'gider';
+    const isExp = l.entry_type === 'expense' || l.entry_type === 'gider' || l.entry_type === 'avans_maas'; // maaş avansı = kasadan çıkış
     const desc = String(l.description || l.category || (isExp ? 'Gider' : 'Tahsilat')).trim();
     const isKapora = /kapora|ön ödeme/i.test(desc);
     return { isExp, isKapora, method, description: desc, amount: amt };
