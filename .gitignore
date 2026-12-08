@@ -10,3 +10,8 @@ dist
 
 .wwebjs_auth/
 .wwebjs_cache/
+
+# Google Cloud servis hesabı anahtarları — asla commit etme
+*service-account*.json
+project-*-*.json
+client_secret_*.json
