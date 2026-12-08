@@ -2,6 +2,10 @@
 
 export const Z_REPORT_WHATSAPP_NUMBER = '905447158200'; // +90 544 715 82 00
 
+// Google İşletme Profili "Yorum yaz" kısa linki (misafiri doğrudan yorum ekranına götürür).
+// Google kuralı: yorum karşılığında ikram/indirim vaat edilmez, yıldız sayısı istenmez.
+export const GOOGLE_REVIEW_URL = 'https://g.page/r/CYG73DeQQ_LWEBM/review';
+
 /**
  * Telefon ülke kodu + uyruğa göre otomatik misafir dili belirler
  * +90 / 05xx -> 'tr', +7/+375 -> 'ru', Körfez/Arap ülkeleri -> 'ar', +49/+43/+41 -> 'de', diğer -> 'en'
@@ -409,49 +413,62 @@ export function buildNightLastCallMessage({ guestName = '', roomNumber = '', lan
 }
 
 /**
- * Girişten 1 Saat Sonra Oda Memnuniyeti & Google 5 Yıldız Yorum Mesajı
+ * Girişten 1 Saat Sonra "Yerleştiniz mi?" İlgi Mesajı
+ * Google yorumu burada İSTENMEZ (misafir yeni geldi; ayrıca yorum karşılığı ikram Google kurallarına aykırı).
+ * İkram yalnızca Instagram / TikTok takibine bağlıdır.
  */
 export function buildOneHourSatisfactionMessage({ guestName = '', roomNumber = '', rewardUrl = 'https://www.modasuitehotel.com/musteri.html?odul=yeni', lang = 'tr' } = {}) {
   const cleanName = String(guestName || '').trim();
   const rmStr = String(roomNumber || '').trim();
   if (lang === 'en') {
     return [
-      `💛 *How Is Your Suite So Far?*`,
+      `💛 *Have You Settled In Comfortably?*`,
       `${cleanName ? `Dear ${cleanName},` : 'Dear Guest,'}`,
       ...(rmStr ? [`🔑 *Room ${rmStr}*`] : []),
-      `We hope you have settled in comfortably! If anything is needed, just message us 24/7.`,
-      `⭐ *Instant Treat Right Now:* Leave a *5-star Google review* or follow/tag *@moda.suit34* on Instagram Story & *@moda.suite* on TikTok to enjoy an *instant complimentary Turkish Coffee / Tea* in our garden or room (+ *5% Discount* on your next direct stay)!`,
+      `We hope everything in your suite is just right! If anything is missing — extra towels, pillows, room temperature or anything else — simply reply here and we’ll take care of it right away, 24/7.`,
+      `☕ *A Little Treat:* Follow us on Instagram *@moda.suit34* or TikTok *@moda.suite* and enjoy a *complimentary Turkish coffee / tea* in our *Arka Bahçe* garden or in your room:`,
       `🎁 ${rewardUrl}`,
     ].join('\n');
   }
   return [
-    `💛 *Odanızı Beğendiniz mi?*`,
+    `💛 *Rahatça Yerleşebildiniz mi?*`,
     `${cleanName ? `Merhaba ${cleanName},` : 'Merhaba Değerli Misafirimiz,'}`,
     ...(rmStr ? [`🔑 *Odanız: Oda ${rmStr}*`] : []),
-    `Umarız odamıza rahatça yerleştiniz! Herhangi bir eksiğiniz veya isteğiniz varsa bize 7/24 yazabilirsiniz.`,
-    `⭐ *Şu An Anında İkram:* Google’da **5 yıldız + yorum** bırakarak veya Instagram’da **@moda.suit34** takip / Story etiketleme ya da TikTok **@moda.suite** takibi yaparak **hemen şimdi Arka Bahçe’de veya odanızda ücretsiz Türk Kahvesi / Çay İkramı** (+ bir sonraki direkt konaklamanızda **%5 İndirim QR Kartı**) kazanabilirsiniz:`,
+    `Umarız odanızda her şey tam istediğiniz gibidir! Ekstra havlu, yastık, oda sıcaklığı ya da aklınıza gelen herhangi bir eksik olursa buradan yazmanız yeterli — 7/24 hemen ilgileniyoruz.`,
+    `☕ *Küçük Bir İkramımız Var:* Instagram’da *@moda.suit34* veya TikTok’ta *@moda.suite* hesabımızı takip ederek *Arka Bahçe*’mizde ya da odanızda *ücretsiz Türk kahvesi / çay* ikramımızın keyfini çıkarabilirsiniz:`,
     `🎁 ${rewardUrl}`,
   ].join('\n');
 }
 
 /**
- * Check-out'tan 2 Saat Sonra Hediye Kartı & Yorum/Takip Ödül Mesajı (OTA adı geçmez)
+ * Check-out'tan 2 Saat Sonra Teşekkür + QR Hediye Kartı + Google Yorum Ricası (OTA adı geçmez)
+ * Hediye kartı HERKESE koşulsuz gider; yorum ricası ayrı ve isteğe bağlıdır (yıldız istenmez, ödül bağlanmaz).
  */
-export function buildCheckoutRewardMessage({ guestName = '', rewardUrl = 'https://www.modasuitehotel.com/musteri.html?odul=yeni', lang = 'tr' } = {}) {
+export function buildCheckoutRewardMessage({ guestName = '', rewardUrl = 'https://www.modasuitehotel.com/musteri.html?odul=yeni', reviewUrl = GOOGLE_REVIEW_URL, lang = 'tr' } = {}) {
   const cleanName = String(guestName || '').trim();
   if (lang === 'en') {
     return [
       `🎁 *Thank You for Staying at Kadıköy Moda Suit Hotel!*`,
       `${cleanName ? `Dear ${cleanName},` : 'Dear Guest,'}`,
-      `We loved hosting you! As a thank-you, claim your personal **7-Day QR Gift Card** (*5% Direct Stay Discount + Free Tea/Coffee* on your next stay):`,
+      `We truly enjoyed hosting you! As a small thank-you, here is your personal *7-Day QR Gift Card* — *5% off* your next direct stay plus *complimentary tea/coffee*:`,
       `👉 ${rewardUrl}`,
+      ``,
+      `⭐ *One small request:* If you enjoyed your stay, a few words about your experience on Google would mean a lot to our small team:`,
+      `👉 ${reviewUrl}`,
+      ``,
+      `We hope to welcome you back to Moda soon! 💛`,
     ].join('\n');
   }
   return [
     `🎁 *Kadıköy Moda Suit Hotel’i Tercih Ettiğiniz İçin Teşekkürler!*`,
     `${cleanName ? `Merhaba ${cleanName},` : 'Merhaba Değerli Misafirimiz,'}`,
-    `Sizi ağırlamaktan çok mutlu olduk! Bir sonraki konaklamanızda geçerli **%5 İndirim** ve **Çay/Kahve İkramı** içeren **7 Gün Geçerli QR Hediye Kartınızı** aşağıdaki linkten hemen oluşturabilirsiniz:`,
+    `Sizi ağırlamaktan çok mutlu olduk! Küçük bir teşekkür olarak, bir sonraki direkt konaklamanızda geçerli *%5 indirim* ve *çay/kahve ikramı* içeren *7 gün geçerli QR Hediye Kartınız* hazır:`,
     `👉 ${rewardUrl}`,
+    ``,
+    `⭐ *Küçük bir ricamız var:* Konaklamanızdan memnun kaldıysanız, deneyiminizi Google’da birkaç cümleyle paylaşmanız küçük ekibimiz için çok değerli:`,
+    `👉 ${reviewUrl}`,
+    ``,
+    `Sizi yeniden Moda’da ağırlamayı dileriz! 💛`,
   ].join('\n');
 }
 

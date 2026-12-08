@@ -102,6 +102,64 @@ async function sbGet(tableQuery) {
   return r.json();
 }
 
+// ── Oda değişikliği / kesintisiz konaklama tespiti ──────────────────────────
+// Oda değişikliğinde misafir iki (veya daha fazla) ardışık rezervasyona bölünür.
+// Aynı telefon veya aynı isim, bir kaydın bittiği gün başka bir kayıtla devam ediyorsa
+// bu tek bir konaklamadır: "hoş geldin / varış / 1 saat" mesajları yalnızca İLK kayıtta,
+// "çıkış sabahı / geç çıkış / hediye kartı" mesajları yalnızca SON kayıtta gider.
+const GENERIC_NAMES = new Set(['MISAFIR', 'MİSAFİR', 'GUEST', 'DEĞERLI MISAFIR', 'DEĞERLİ MİSAFİR']);
+const normGuestName = (s) => String(s || '').toLocaleUpperCase('tr-TR').replace(/\s+/g, ' ').trim();
+let stayIndexCache = { at: 0, byId: new Map(), byKey: new Map() };
+
+function stayKeysOf(r) {
+  const keys = new Set();
+  for (const p of extractPhonesFromReservation(r)) keys.add(`tel:${p.digits}`);
+  for (const g of (r.reservation_guests || [])) {
+    const n = normGuestName(g.full_name);
+    if (n.length > 3 && !GENERIC_NAMES.has(n)) keys.add(`ad:${n}`);
+  }
+  return keys;
+}
+
+async function getStayIndex() {
+  if (Date.now() - stayIndexCache.at < 60000) return stayIndexCache;
+  const now = new Date();
+  const from = toLocalDateStr(new Date(now.getTime() - 10 * 86400000));
+  const to = toLocalDateStr(new Date(now.getTime() + 3 * 86400000));
+  const rows = await sbGet(`reservations?status=in.(confirmed,checked_in,checked_out)&check_out=gte.${from}&check_in=lte.${to}&select=id,check_in,check_out,notes,raw_excel_text,reservation_guests(full_name,phone)`);
+  if (!Array.isArray(rows)) return stayIndexCache; // hata olursa eski indeksle devam (yoksa boş = eski davranış)
+  const byId = new Map();
+  const byKey = new Map();
+  for (const r of rows) {
+    const keys = stayKeysOf(r);
+    byId.set(r.id, { ...r, keys });
+    for (const k of keys) {
+      if (!byKey.has(k)) byKey.set(k, []);
+      byKey.get(k).push(r.id);
+    }
+  }
+  stayIndexCache = { at: Date.now(), byId, byKey };
+  return stayIndexCache;
+}
+
+function linkedStays(idx, r) {
+  const me = idx.byId.get(r.id);
+  if (!me) return [];
+  const others = new Set();
+  for (const k of me.keys) for (const id of (idx.byKey.get(k) || [])) if (id !== r.id) others.add(idx.byId.get(id));
+  return [...others].map((o) => ({ o, me }));
+}
+
+// Bu kayıttan ÖNCE aynı misafirin bu kayda bağlanan bir kaydı var mı? (oda değişikliğiyle gelmiş)
+function hasPreviousStay(idx, r) {
+  return linkedStays(idx, r).some(({ o, me }) => o.check_in < me.check_in && o.check_out >= me.check_in);
+}
+
+// Bu kayıttan SONRA aynı misafirin devam eden bir kaydı var mı? (başka odaya geçecek / geçti)
+function hasNextStay(idx, r) {
+  return linkedStays(idx, r).some(({ o, me }) => o.check_out > me.check_out && o.check_in <= me.check_out);
+}
+
 async function logAutomation(jobName, status, details) {
   await fetch(`${SUPABASE_URL}/rest/v1/automation_logs`, {
     method: 'POST',
@@ -292,8 +350,10 @@ async function processWelcomeMessages(client) {
   ]);
   if (!Array.isArray(checkedInRes)) return;
   const alreadySent = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => l.status));
+  const stayIdx = await getStayIndex();
 
   for (const r of checkedInRes) {
+    if (hasPreviousStay(stayIdx, r)) continue; // oda değişikliği: misafir zaten karşılandı
     const targets = extractPhonesFromReservation(r);
     for (const found of targets) {
       const dedupeKey = `${r.id}:${found.digits}`;
@@ -331,7 +391,9 @@ async function processArrivalDayPrepMessages(client) {
   if (!Array.isArray(todayArrivals)) return;
   const alreadySent = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => l.status));
 
+  const stayIdx = await getStayIndex();
   for (const r of todayArrivals) {
+    if (hasPreviousStay(stayIdx, r)) continue; // oda değişikliği: misafir zaten otelde
     for (const found of extractPhonesFromReservation(r)) {
       const key = `${today}:${r.id}:${found.digits}`;
       if (alreadySent.has(key)) continue;
@@ -363,7 +425,9 @@ async function processCheckoutMorningReminder(client) {
   if (!Array.isArray(todayOuts)) return;
   const alreadySent = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => l.status));
 
+  const stayIdx = await getStayIndex();
   for (const r of todayOuts) {
+    if (hasNextStay(stayIdx, r)) continue; // başka odaya geçecek: otelden çıkmıyor
     for (const found of extractPhonesFromReservation(r)) {
       const key = `${today}:${r.id}:${found.digits}`;
       if (alreadySent.has(key)) continue;
@@ -414,6 +478,9 @@ async function processScheduledUpsellMessages(client) {
   if (!Array.isArray(checkedInRes)) return;
   const alreadySent = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => l.status));
   const incomingRoomsToday = new Set((Array.isArray(todayArrivals) ? todayArrivals : []).map((x) => x.room_id));
+  // Aynı telefona aynı gün aynı mesaj bir kez (oda değişikliği veya aynı numarayla birden çok oda)
+  const sentTodayPhones = new Set([...alreadySent].filter((k) => String(k).startsWith(`${today}:`)).map((k) => String(k).split(':').pop()));
+  const stayIdx = mode === 'late_co' ? await getStayIndex() : null;
 
   const logoPath = path.join(ROOT, 'public', 'og-preview.jpg');
   const useLogo = mode === 'breakfast' || mode === 'evening' || mode === 'night_call';
@@ -421,10 +488,12 @@ async function processScheduledUpsellMessages(client) {
 
   for (const r of checkedInRes) {
     if (mode === 'late_co' && (r.check_out !== today || incomingRoomsToday.has(r.room_id))) continue;
+    if (mode === 'late_co' && hasNextStay(stayIdx, r)) continue; // başka odaya geçiyor: geç çıkış teklifi anlamsız
     const targets = extractPhonesFromReservation(r);
     for (const found of targets) {
       const dedupeKey = `${today}:${r.id}:${found.digits}`;
-      if (alreadySent.has(dedupeKey)) continue;
+      if (alreadySent.has(dedupeKey) || sentTodayPhones.has(found.digits)) continue;
+      sentTodayPhones.add(found.digits);
       const lang = detectGuestLanguage({ phone: found.digits, nationality: found.guest?.nationality || '' });
       const rmNo = r.rooms?.room_number || r.room_id;
       const gName = found.guest?.full_name || '';
@@ -470,13 +539,14 @@ async function processSatisfactionAndCheckoutRewards(client) {
 
   // Oda değiştiren / konaklaması devam eden misafir: otelde aktif (veya bugün-yarın başlayan)
   // başka bir rezervasyonu varsa çıkış hediye kartı GÖNDERME — gerçekten otelden ayrılmadı.
-  const normName = (s) => String(s || '').toLocaleUpperCase('tr-TR').replace(/\s+/g, ' ').trim();
+  const normName = normGuestName;
   const stayingPhones = new Set();
   const stayingNames = new Set();
   for (const r of [...(Array.isArray(checkedInRes) ? checkedInRes : []), ...(Array.isArray(upcomingRes) ? upcomingRes : [])]) {
     for (const p of extractPhonesFromReservation(r)) stayingPhones.add(p.digits);
-    for (const g of (r.reservation_guests || [])) if (normName(g.full_name).length > 3) stayingNames.add(normName(g.full_name));
+    for (const g of (r.reservation_guests || [])) { const n = normName(g.full_name); if (n.length > 3 && !GENERIC_NAMES.has(n)) stayingNames.add(n); }
   }
+  const stayIdx = await getStayIndex();
   const isStillStaying = (r) => r.id && (
     extractPhonesFromReservation(r).some((p) => stayingPhones.has(p.digits)) ||
     (r.reservation_guests || []).some((g) => stayingNames.has(normName(g.full_name)))
@@ -492,6 +562,7 @@ async function processSatisfactionAndCheckoutRewards(client) {
     const arrIso = r.reservation_guests?.[0]?.arrival_at || r.updated_at || r.created_at;
     const elapsedMin = (nowMs - new Date(arrIso).getTime()) / 60000;
     if (elapsedMin < 55 || elapsedMin > 240) continue;
+    if (hasPreviousStay(stayIdx, r)) continue; // oda değişikliği: bu mesaj ilk odada zaten gitti
     for (const found of extractPhonesFromReservation(r)) {
       const key = `${r.id}:${found.digits}`;
       if (set1h.has(key)) continue;
@@ -511,7 +582,7 @@ async function processSatisfactionAndCheckoutRewards(client) {
   for (const r of (Array.isArray(checkedOutRes) ? checkedOutRes : [])) {
     const elapsedMin = (nowMs - new Date(r.updated_at).getTime()) / 60000;
     if (elapsedMin < 110 || elapsedMin > 360) continue;
-    if (isStillStaying(r)) continue; // oda değişikliği: misafir hâlâ otelde
+    if (isStillStaying(r) || hasNextStay(stayIdx, r)) continue; // oda değişikliği: misafir hâlâ otelde
     for (const found of extractPhonesFromReservation(r)) {
       const key = `${r.id}:${found.digits}`;
       if (set2h.has(key)) continue;
@@ -931,14 +1002,14 @@ async function processWeeklyMondaySummary(client) {
   const startDate = toLocalDateStr(new Date(now.getTime() - 7 * 86400000));
   const endDate = toLocalDateStr(new Date(now.getTime() - 86400000));
   const [ledger, reservations, orders, rooms] = await Promise.all([
-    sbGet(`finance_ledger?entry_date=gte.${startDate}&entry_date=lte.${endDate}&select=type,amount`),
+    sbGet(`finance_ledger?entry_date=gte.${startDate}&entry_date=lte.${endDate}&select=entry_type,amount`),
     sbGet(`reservations?check_in=lte.${endDate}&check_out=gte.${startDate}&status=neq.cancelled&select=id,channel,check_in,check_out`),
     sbGet(`folio_orders?created_at=gte.${startDate}T00:00:00&created_at=lte.${endDate}T23:59:59&select=total_amount`),
     sbGet('rooms?select=id'),
   ]);
 
-  const totalIncome = (Array.isArray(ledger) ? ledger : []).filter((x) => x.type === 'income').reduce((a, b) => a + Number(b.amount || 0), 0);
-  const totalExpense = (Array.isArray(ledger) ? ledger : []).filter((x) => x.type === 'expense').reduce((a, b) => a + Number(b.amount || 0), 0);
+  const totalIncome = (Array.isArray(ledger) ? ledger : []).filter((x) => x.entry_type === 'gelir' || x.entry_type === 'income').reduce((a, b) => a + Number(b.amount || 0), 0);
+  const totalExpense = (Array.isArray(ledger) ? ledger : []).filter((x) => x.entry_type === 'gider' || x.entry_type === 'expense').reduce((a, b) => a + Number(b.amount || 0), 0);
   const netCash = totalIncome - totalExpense;
   const resList = Array.isArray(reservations) ? reservations : [];
   const airbnbCount = resList.filter((r) => /airbnb/i.test(r.channel || '')).length;
