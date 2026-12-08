@@ -531,7 +531,7 @@ async function processSatisfactionAndCheckoutRewards(client) {
   const tomorrow = toLocalDateStr(new Date(nowMs + 86400000));
   const [checkedInRes, checkedOutRes, sent1h, sent2h, upcomingRes] = await Promise.all([
     sbGet(`reservations?status=eq.checked_in&check_out=gte.${today}&select=id,room_id,reservation_code,created_at,updated_at,rooms(room_number),reservation_guests(full_name,phone,nationality,arrival_at)`),
-    sbGet(`reservations?status=eq.checked_out&check_out=gte.${today}&select=id,room_id,reservation_code,updated_at,rooms(room_number),reservation_guests(full_name,phone,nationality)`),
+    sbGet(`reservations?status=eq.checked_out&check_out=gte.${today}&select=id,room_id,reservation_code,check_out,check_out_time,updated_at,rooms(room_number),reservation_guests(full_name,phone,nationality)`),
     sbGet(`automation_logs?job_name=eq.wa_1h_review_sent&order=created_at.desc&limit=200&select=status`),
     sbGet(`automation_logs?job_name=eq.wa_checkout_reward_sent&order=created_at.desc&limit=200&select=status`),
     sbGet(`reservations?status=eq.confirmed&check_in=lte.${tomorrow}&check_out=gte.${today}&select=id,notes,raw_excel_text,reservation_guests(full_name,phone)`),
@@ -580,7 +580,13 @@ async function processSatisfactionAndCheckoutRewards(client) {
 
   // Çıkıştan 2 saat sonra (110 - 360 dk arası) Hediye Kartı Linki + Gerçek QR Görseli (dil otomatik)
   for (const r of (Array.isArray(checkedOutRes) ? checkedOutRes : [])) {
-    const elapsedMin = (nowMs - new Date(r.updated_at).getTime()) / 60000;
+    // Çıkış anı: panel çıkışta check_out + check_out_time (SS:DD) kaydeder. reservations.updated_at DB'de
+    // otomatik güncellenmediği için ona güvenilmez (çoğu çıkışta hediye mesajı hiç gitmiyordu).
+    const coTime = /^\d{1,2}:\d{2}$/.test(String(r.check_out_time || '')) ? String(r.check_out_time).padStart(5, '0') : '11:00';
+    const coMs = new Date(`${r.check_out}T${coTime}:00`).getTime();
+    const updMs = new Date(r.updated_at || 0).getTime() || 0;
+    const refMs = Number.isFinite(coMs) ? (updMs > coMs && updMs - coMs < 6 * 3600000 ? updMs : coMs) : updMs;
+    const elapsedMin = (nowMs - refMs) / 60000;
     if (elapsedMin < 110 || elapsedMin > 360) continue;
     if (isStillStaying(r) || hasNextStay(stayIdx, r)) continue; // oda değişikliği: misafir hâlâ otelde
     for (const found of extractPhonesFromReservation(r)) {
