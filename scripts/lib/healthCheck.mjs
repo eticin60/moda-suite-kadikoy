@@ -133,8 +133,11 @@ export async function runHealthCheck({ sbGet, siteUrl = 'https://www.modasuiteho
     const forgotOut = weekRes.filter((r) => r.status === 'checked_in' && r.check_out < today);
     const forgotIn = weekRes.filter((r) => r.status === 'confirmed' && r.check_in < today && r.check_out >= today);
     const zeroPrice = weekRes.filter((r) => ['confirmed', 'checked_in'].includes(r.status) && Number(r.guest_paid_total || 0) === 0 && !/airbnb|booking|expedia|hotels/i.test(r.channel || ''));
-    const paidButOpen = weekRes.filter((r) => r.payment_status === 'paid' && Number(r.remaining_balance || 0) > 0.5);
-    const outWithDebt = weekRes.filter((r) => r.status === 'checked_out' && Number(r.remaining_balance || 0) > 0.5);
+    // İşletme 1 Aralık 2026'da devralındı: öncesinde başlayan (Excel'den aktarılan) konaklamaların bakiyesi takip edilmez
+    const TAKEOVER = '2026-12-01';
+    const ours = weekRes.filter((r) => r.check_in >= TAKEOVER);
+    const paidButOpen = ours.filter((r) => r.payment_status === 'paid' && Number(r.remaining_balance || 0) > 0.5);
+    const outWithDebt = ours.filter((r) => r.status === 'checked_out' && Number(r.remaining_balance || 0) > 0.5);
     const lines = [];
     if (forgotOut.length) lines.push(`🚪 Çıkışı verilmemiş (tarihi geçmiş): ${forgotOut.map((r) => `Oda ${r.room_id}`).join(', ')}`);
     if (forgotIn.length) lines.push(`🛎️ Girişi verilmemiş (tarihi geçmiş): ${forgotIn.map((r) => `Oda ${r.room_id}`).join(', ')}`);
