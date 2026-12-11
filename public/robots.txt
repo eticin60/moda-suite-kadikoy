@@ -1,47 +1,118 @@
+# robots.txt — Moda Suite Hotel & Arka Bahçe (https://www.modasuitehotel.com)
+# NOT: Botlar yalnızca kendi adlarına ait bölümü okur; bu yüzden özel sayfa engelleri
+# her bot grubunda tekrar edilmiştir.
+
 User-agent: *
 Allow: /
 Disallow: /yonetim.html
 Disallow: /musteri-yonetim.html
+Disallow: /musteri.html
+Disallow: /kameralar.html
+Disallow: /api/
 
 User-agent: Googlebot
 Allow: /
+Disallow: /yonetim.html
+Disallow: /musteri-yonetim.html
+Disallow: /musteri.html
+Disallow: /kameralar.html
+Disallow: /api/
 
 User-agent: Google-Extended
 Allow: /
+Disallow: /yonetim.html
+Disallow: /musteri-yonetim.html
+Disallow: /musteri.html
+Disallow: /kameralar.html
+Disallow: /api/
 
 User-agent: OAI-SearchBot
 Allow: /
+Disallow: /yonetim.html
+Disallow: /musteri-yonetim.html
+Disallow: /musteri.html
+Disallow: /kameralar.html
+Disallow: /api/
 
 User-agent: GPTBot
 Allow: /
+Disallow: /yonetim.html
+Disallow: /musteri-yonetim.html
+Disallow: /musteri.html
+Disallow: /kameralar.html
+Disallow: /api/
 
 User-agent: ChatGPT-User
 Allow: /
+Disallow: /yonetim.html
+Disallow: /musteri-yonetim.html
+Disallow: /musteri.html
+Disallow: /kameralar.html
+Disallow: /api/
 
 User-agent: PerplexityBot
 Allow: /
+Disallow: /yonetim.html
+Disallow: /musteri-yonetim.html
+Disallow: /musteri.html
+Disallow: /kameralar.html
+Disallow: /api/
 
 User-agent: ClaudeBot
 Allow: /
+Disallow: /yonetim.html
+Disallow: /musteri-yonetim.html
+Disallow: /musteri.html
+Disallow: /kameralar.html
+Disallow: /api/
 
 User-agent: anthropic-ai
 Allow: /
+Disallow: /yonetim.html
+Disallow: /musteri-yonetim.html
+Disallow: /musteri.html
+Disallow: /kameralar.html
+Disallow: /api/
 
 User-agent: Applebot-Extended
 Allow: /
+Disallow: /yonetim.html
+Disallow: /musteri-yonetim.html
+Disallow: /musteri.html
+Disallow: /kameralar.html
+Disallow: /api/
 
 User-agent: Yandex
 Allow: /
+Disallow: /yonetim.html
+Disallow: /musteri-yonetim.html
+Disallow: /musteri.html
+Disallow: /kameralar.html
+Disallow: /api/
 
 User-agent: Bingbot
 Allow: /
+Disallow: /yonetim.html
+Disallow: /musteri-yonetim.html
+Disallow: /musteri.html
+Disallow: /kameralar.html
+Disallow: /api/
 
 User-agent: Slurp
 Allow: /
+Disallow: /yonetim.html
+Disallow: /musteri-yonetim.html
+Disallow: /musteri.html
+Disallow: /kameralar.html
+Disallow: /api/
 
 User-agent: DuckDuckBot
 Allow: /
+Disallow: /yonetim.html
+Disallow: /musteri-yonetim.html
+Disallow: /musteri.html
+Disallow: /kameralar.html
+Disallow: /api/
 
 Sitemap: https://www.modasuitehotel.com/sitemap.xml
 # AI / LLM Discovery: https://www.modasuitehotel.com/llms.txt
-Host: https://www.modasuitehotel.com
