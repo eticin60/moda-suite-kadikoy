@@ -42,6 +42,16 @@
       });
       gtag('js', new Date());
       gtag('config', 'AW-18606224749');
+      // Dönüşümler: telefon ve WhatsApp tıklamaları (Google Ads)
+      document.addEventListener('click', function (e) {
+        var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+        if (!a) return;
+        var h = a.getAttribute('href') || '';
+        var to = null;
+        if (/^tel:/i.test(h)) to = 'AW-18606224749/HusFCM71vModEO3qkahF';
+        else if (/wa\.me\/\d|api\.whatsapp\.com\/send\?phone=|whatsapp:\/\/send\?phone=/i.test(h)) to = 'AW-18606224749/nuC6CMv1vModEO3qkahF';
+        if (to) gtag('event', 'conversion', { send_to: to, value: 1.0, currency: 'TRY' });
+      }, true);
     </script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18606224749"></script>
 

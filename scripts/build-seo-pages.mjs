@@ -167,6 +167,17 @@ ${alt}
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#0b1222">
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}var __c=false;try{__c=localStorage.getItem('modasuite_cookie_consent_v1')==='all'}catch(e){}gtag('consent','default',{ad_storage:__c?'granted':'denied',ad_user_data:__c?'granted':'denied',ad_personalization:__c?'granted':'denied',analytics_storage:__c?'granted':'denied',wait_for_update:500});gtag('js',new Date());gtag('config','AW-18606224749');
+document.addEventListener('click', function (e) {
+        var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+        if (!a) return;
+        var h = a.getAttribute('href') || '';
+        var to = null;
+        if (/^tel:/i.test(h)) to = 'AW-18606224749/HusFCM71vModEO3qkahF';
+        else if (/wa\\.me\\/\\d|api\\.whatsapp\\.com\\/send\\?phone=|whatsapp:\\/\\/send\\?phone=/i.test(h)) to = 'AW-18606224749/nuC6CMv1vModEO3qkahF';
+        if (to) gtag('event', 'conversion', { send_to: to, value: 1.0, currency: 'TRY' });
+      }, true);</script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=AW-18606224749"></script>
 <style>${CSS.replace(/\s*\n\s*/g, '')}</style>
 ${lds}
 </head>
