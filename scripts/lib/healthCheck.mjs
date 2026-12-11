@@ -132,7 +132,7 @@ export async function runHealthCheck({ sbGet, siteUrl = 'https://www.modasuiteho
   await safe('Panel kayıtları', async () => {
     const forgotOut = weekRes.filter((r) => r.status === 'checked_in' && r.check_out < today);
     const forgotIn = weekRes.filter((r) => r.status === 'confirmed' && r.check_in < today && r.check_out >= today);
-    const zeroPrice = weekRes.filter((r) => ['confirmed', 'checked_in'].includes(r.status) && Number(r.guest_paid_total || 0) === 0 && !/airbnb|booking|expedia|hotels/i.test(r.channel || ''));
+    const zeroPrice = weekRes.filter((r) => ['confirmed', 'checked_in'].includes(r.status) && Number(r.guest_paid_total || 0) === 0 && !/airbnb|booking|expedia|hotels/i.test(r.channel || '') && !/ÖNCEKİ İŞLETME/i.test(r.notes || ''));
     // İşletme 1 Aralık 2026'da devralındı: öncesinde başlayan (Excel'den aktarılan) konaklamaların bakiyesi takip edilmez
     const TAKEOVER = '2026-12-01';
     const ours = weekRes.filter((r) => r.check_in >= TAKEOVER);
@@ -206,6 +206,18 @@ export async function runHealthCheck({ sbGet, siteUrl = 'https://www.modasuiteho
     const j = await r.json().catch(() => ({}));
     if (r.status === 400 && j && j.ok === false) ok.push('🎟️ Hediye kartı servisi çalışıyor');
     else fail.push(`🎟️ Hediye kartı servisi beklenmedik yanıt (HTTP ${r.status})`);
+  });
+
+  // 10) WhatsApp kütüphanesi: yeni sürüm çıktı mı? (WhatsApp kullanıcı adına mesaj desteği beklendiği için izleniyor)
+  await safe('WhatsApp kütüphanesi', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const pkgUrl = new URL('../../node_modules/whatsapp-web.js/package.json', import.meta.url);
+    const installed = JSON.parse(await readFile(pkgUrl, 'utf8')).version;
+    const r = await fetch('https://registry.npmjs.org/whatsapp-web.js/latest');
+    if (!r.ok) throw new Error(`npm HTTP ${r.status}`);
+    const latest = (await r.json()).version;
+    if (latest === installed) ok.push(`📦 WhatsApp kütüphanesi güncel (${installed}) — kullanıcı adına mesaj desteği henüz yok`);
+    else warn.push(`📦 WhatsApp kütüphanesinin yeni sürümü çıktı: ${installed} → ${latest}. Claude'a "bot güncellemesi + kullanıcı adı desteği var mı bak" yazın`);
   });
 
   return { ok, warn, fail, generatedAt: now.toISOString() };

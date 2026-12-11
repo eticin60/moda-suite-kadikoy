@@ -1824,6 +1824,10 @@ export default function YonetimApp() {
     if (nextStatus === 'checked_out' && resRow.room_id) {
       setRooms((prev) => prev.map((rm) => (Number(rm.id) === Number(resRow.room_id) ? { ...rm, housekeeping_status: markClean ? 'clean' : 'dirty' } : rm)));
     }
+    // Sahibin kuralı: misafir girdiyse oda temizdir (DB tarafında 020 tetikleyicisi de aynı işi yapar)
+    if (nextStatus === 'checked_in' && resRow.room_id) {
+      setRooms((prev) => prev.map((rm) => (Number(rm.id) === Number(resRow.room_id) ? { ...rm, housekeeping_status: 'clean' } : rm)));
+    }
     setStatusMsg(`Oda ${roomNum} (${resRow.reservation_code}) durumu: ${nextStatus}`);
     if (nextStatus === 'checked_in' || nextStatus === 'checked_out') {
       const gLabel = (resRow.reservation_guests || []).map((g) => g.full_name).filter(Boolean).join(', ') || resRow.reservation_code;
@@ -1858,6 +1862,10 @@ export default function YonetimApp() {
       }
       // Çıkış sonrası tüm misafir verileri, portreler ve kimlik kayıtları otel portföyü için eksiksiz korunur.
       await recordStaffAction('REZERVASYON_DURUM', resRow.reservation_code, `Yeni durum: ${nextStatus}${patch.check_out ? ` (Erken çıkış: ${patch.check_out})` : ''}`);
+    }
+    if (nextStatus === 'checked_in' && resRow.room_id) {
+      // 020 tetikleyicisi kurulu değilse de oda "temiz" kalsın (yetki yoksa sessizce geçer; DB tetikleyicisi asıl güvence)
+      await supabase.from('rooms').update({ housekeeping_status: 'clean', last_cleaned_at: nowLocal.toISOString() }).eq('id', resRow.room_id).neq('housekeeping_status', 'clean');
     }
     void loadAll();
 
