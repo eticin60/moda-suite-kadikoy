@@ -1120,6 +1120,8 @@ const pairPhone = pairArg ? pairArg.split('=')[1].replace(/\D/g, '') : '';
 
 const client = new Client({
   authStrategy: new LocalAuth({ dataPath: path.join(ROOT, '.wwebjs_auth') }),
+  // Yavaş PC/internet: WhatsApp Web'in yüklenmesi için 30 sn yetmeyebiliyor (TimeoutError: Waiting failed: 30000ms)
+  authTimeoutMs: 180000,
   ...(pairPhone ? { pairWithPhoneNumber: { phoneNumber: pairPhone, showNotification: true } } : {}),
   puppeteer: {
     headless: true,
@@ -1223,4 +1225,20 @@ client.on('ready', async () => {
 });
 
 client.on('auth_failure', (m) => console.error('❌ WhatsApp oturum hatası:', m));
-client.initialize();
+// Açılış hatasında botu öldürmek yerine birkaç kez yeniden dene
+async function startClient(attempt = 1) {
+  try {
+    await client.initialize();
+  } catch (err) {
+    console.error(`⚠️ WhatsApp açılamadı (deneme ${attempt}/5): ${err?.message || err}`);
+    try { await client.destroy(); } catch {}
+    if (attempt >= 5) {
+      console.error('❌ 5 denemede açılamadı — çıkılıyor (başlatıcı yeniden çalıştıracak).');
+      process.exit(1);
+    }
+    const waitSec = 30 * attempt;
+    console.log(`🔁 ${waitSec} sn sonra yeniden denenecek...`);
+    setTimeout(() => startClient(attempt + 1), waitSec * 1000);
+  }
+}
+startClient();

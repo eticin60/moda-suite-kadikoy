@@ -15,4 +15,4 @@ if ($LASTEXITCODE -ne 0) {
 }
 npm install --no-audit --no-fund
 Write-Host "🚀 WhatsApp Botu yeniden başlatılıyor..." -ForegroundColor Green
-node scripts/whatsapp-bot.mjs
+& "$PSScriptRootstart_whatsapp_bot.ps1"
