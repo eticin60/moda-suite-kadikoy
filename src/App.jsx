@@ -4739,7 +4739,10 @@ export default function App() {
                       <strong className="text-white">Üçüncü Kişilere Aktarım:</strong> Kişisel verileriniz pazarlama
                       amacıyla üçüncü şahıslara kesinlikle satılmaz; yalnızca yasal zorunluluk halinde yetkili kamu
                       kurumlarına (Emniyet Genel Müdürlüğü KBS, Vergi Dairesi, yargı mercileri) ve rezervasyon/ödeme
-                      altyapılarına KVKK m.8 çerçevesinde aktarılır.
+                      altyapılarına KVKK m.8 çerçevesinde aktarılır. Barındırma, e-posta ve mesajlaşma hizmetlerimizin
+                      (Supabase, Vercel, GitHub, Cloudflare, Resend, Google, WhatsApp/Meta) sunucuları yurt dışında olduğundan
+                      verileriniz hizmetin ifası için gerekli ölçüde KVKK m.9 kapsamında yurt dışına aktarılabilir; reklam/analitik
+                      amaçlı aktarım yalnızca açık rızanızla yapılır.
                     </li>
                     <li>
                       <strong className="text-white">Saklama Süresi ve İmha:</strong> Yasal mevzuatta öngörülen süreler
@@ -4755,16 +4758,16 @@ export default function App() {
                       <strong className="text-white">KVKK Madde 11 Haklarınız ve Başvuru:</strong> Verilerinizin
                       işlenip işlenmediğini öğrenme, bilgi talep etme, düzeltme, silme ve itiraz haklarınız için{' '}
                       <strong className="text-amber-300">{HOTEL_INFO.contactEmail}</strong> adresine veya{' '}
-                      <strong className="text-amber-300">{HOTEL_INFO.phoneDisplay}</strong> hattına başvurabilirsiniz.{' '}
+                      <strong className="text-amber-300">{HOTEL_INFO.phoneDisplay}</strong> hattına başvurabilirsiniz.
+                      <div className="flex flex-wrap gap-2 mt-3">
                       <a
                         href="/kvkk-aydinlatma-metni.html"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-amber-300 underline hover:text-amber-200 font-semibold"
+                        className="inline-flex items-center px-3.5 py-1.5 rounded-full text-xs font-semibold no-underline bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 shadow-md shadow-amber-500/20 hover:brightness-110 transition"
                       >
                         Tam Aydınlatma Metnini Ayrı Sayfada Aç ↗
                       </a>
-                      {' • '}
                       <button
                         type="button"
                         onClick={() => {
@@ -4774,10 +4777,11 @@ export default function App() {
                           }
                           setCookieConsentState('');
                         }}
-                        className="text-amber-300 underline hover:text-amber-200 font-semibold"
+                        className="inline-flex items-center px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/[0.06] border border-white/10 text-stone-200 hover:bg-white/[0.12] transition"
                       >
                         Çerez Tercihlerini Değiştir
                       </button>
+                      </div>
                     </li>
                   </ol>
                 )}

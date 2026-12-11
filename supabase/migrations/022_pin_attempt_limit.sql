@@ -699,4 +699,4 @@ $function$;
 
 -- Kontrol: 7 satır dönmeli
 SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
- WHERE n.nspname = 'public' AND pg_get_functiondef(p.oid) LIKE '%pin_guard(p_staff_code, p_pin_code)%';
+ WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.prosrc LIKE '%pin_guard(p_staff_code, p_pin_code)%';
