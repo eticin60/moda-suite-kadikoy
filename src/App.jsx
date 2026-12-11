@@ -4764,6 +4764,20 @@ export default function App() {
                       >
                         Tam Aydınlatma Metnini Ayrı Sayfada Aç ↗
                       </a>
+                      {' • '}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          try { localStorage.removeItem('modasuite_cookie_consent_v1'); document.cookie = 'ms_consent=; max-age=0; path=/'; } catch {}
+                          if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
+                            window.gtag('consent', 'update', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'denied' });
+                          }
+                          setCookieConsentState('');
+                        }}
+                        className="text-amber-300 underline hover:text-amber-200 font-semibold"
+                      >
+                        Çerez Tercihlerini Değiştir
+                      </button>
                     </li>
                   </ol>
                 )}
@@ -5885,7 +5899,7 @@ export default function App() {
             <span>🍪</span> Çerezler &amp; Deneyim İyileştirme
           </div>
           <p className="text-[11px] text-stone-300 leading-relaxed">
-            Size daha uygun süit, tarih ve anlık fiyat fırsatları sunabilmemiz için KVKK kapsamındaki çerezlere ve bildirimlere izin verin.
+            Zorunlu çerezler sitenin çalışması içindir. Analitik ve reklam (Google) çerezleri yalnızca onayınızla kullanılır; onayı dilediğiniz zaman geri alabilirsiniz. <a href="/kvkk-aydinlatma-metni.html" target="_blank" rel="noopener noreferrer" className="underline text-amber-300">Aydınlatma Metni</a>
           </p>
           <div className="flex flex-wrap gap-2">
             <button
@@ -5902,15 +5916,10 @@ export default function App() {
                   });
                 }
                 trackSiteEvent('cookie_accept_all', {}, lang);
-                try {
-                  if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
-                    await Notification.requestPermission();
-                  }
-                } catch {}
               }}
               className="flex-1 py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-bold"
             >
-              Çerez &amp; Bildirimlere İzin Ver
+              Tüm Çerezleri Kabul Et
             </button>
             <button
               type="button"
@@ -5926,9 +5935,9 @@ export default function App() {
                   });
                 }
               }}
-              className="py-2 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-stone-200 font-semibold"
+              className="flex-1 py-2 px-3 rounded-xl bg-stone-100 hover:bg-white text-stone-950 font-bold"
             >
-              Sadece Zorunlu
+              Sadece Zorunlu Çerezler
             </button>
           </div>
         </div>

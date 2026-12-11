@@ -121,7 +121,8 @@ export function setCookieConsent(val) {
 export function trackSiteEvent(event, meta = {}, lang = 'tr') {
   if (typeof window === 'undefined') return;
   const consent = getCookieConsent();
-  if (consent === 'essential_only' && event !== 'booking_submit' && event !== 'booking_error') return;
+  // KVKK: açık rıza ('all') yoksa yalnız rezervasyon sonucu (çerezsiz, işlem kaydı) gönderilir
+  if (consent !== 'all' && event !== 'booking_submit' && event !== 'booking_error') return;
 
   const { visitorId, sessionId, isReturning } = getVisitorContext();
   const envInfo = detectClientEnv();
