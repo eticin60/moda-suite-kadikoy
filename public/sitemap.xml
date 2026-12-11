@@ -3,7 +3,7 @@
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://www.modasuitehotel.com/</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <image:image>
@@ -394,7 +394,7 @@
   </url>
   <url>
     <loc>https://www.modasuitehotel.com/?oda=2</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -450,7 +450,7 @@
   </url>
   <url>
     <loc>https://www.modasuitehotel.com/?oda=3</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -481,7 +481,7 @@
   </url>
   <url>
     <loc>https://www.modasuitehotel.com/?oda=4</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -507,7 +507,7 @@
   </url>
   <url>
     <loc>https://www.modasuitehotel.com/?oda=5</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -543,7 +543,7 @@
   </url>
   <url>
     <loc>https://www.modasuitehotel.com/?oda=6</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -589,7 +589,7 @@
   </url>
   <url>
     <loc>https://www.modasuitehotel.com/?oda=7</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -630,7 +630,7 @@
   </url>
   <url>
     <loc>https://www.modasuitehotel.com/?oda=8</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -671,7 +671,7 @@
   </url>
   <url>
     <loc>https://www.modasuitehotel.com/?oda=9</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -697,7 +697,7 @@
   </url>
   <url>
     <loc>https://www.modasuitehotel.com/?oda=10</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -747,106 +747,9 @@
     </image:image>
   </url>
   <url>
-    <loc>https://www.modasuitehotel.com/musteri.html</loc>
-    <lastmod>2026-12-07</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-    <image:image>
-      <image:loc>https://www.modasuitehotel.com/assets/main-logo.png</image:loc>
-      <image:title>Moda Suite Hotel &amp; Arka Bahçe Kadıköy Resmi Logosu</image:title>
-      <image:caption>Kadıköy Moda Suite Hotel resmi marka logosu</image:caption>
-    </image:image>
-    <image:image>
-      <image:loc>https://www.modasuitehotel.com/assets/main-logo.jpg</image:loc>
-      <image:title>Moda Suite Kadıköy İstanbul Logosu</image:title>
-      <image:caption>Moda Suite Hotel Kadıköy</image:caption>
-    </image:image>
-    <image:image>
-      <image:loc>https://www.modasuitehotel.com/assets/logo-badge.png</image:loc>
-      <image:title>Moda Suite Kadıköy Tramvay &amp; Bina Amblemi</image:title>
-      <image:caption>Nostaljik Moda Tramvayı ve Moda Suite binası illüstrasyonu</image:caption>
-    </image:image>
-    <image:image>
-      <image:loc>https://www.modasuitehotel.com/og-preview.jpg</image:loc>
-      <image:title>Moda Suite Hotel Kadıköy Ön İzleme Görseli</image:title>
-      <image:caption>Kadıköy Moda Suite Hotel dış cephe ön izleme</image:caption>
-    </image:image>
-    <image:image>
-      <image:loc>https://www.modasuitehotel.com/icon-512.png</image:loc>
-      <image:title>Moda Suite Hotel Mobil Uygulama İkonu</image:title>
-      <image:caption>Moda Suite PMS ve Misafir Portalı ikonu</image:caption>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://www.modasuitehotel.com/musteri.html?tip=otel</loc>
-    <lastmod>2026-12-07</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-    <image:image>
-      <image:loc>https://www.modasuitehotel.com/assets/main-logo.png</image:loc>
-      <image:title>Moda Suite Hotel &amp; Arka Bahçe Kadıköy Resmi Logosu</image:title>
-      <image:caption>Kadıköy Moda Suite Hotel resmi marka logosu</image:caption>
-    </image:image>
-    <image:image>
-      <image:loc>https://www.modasuitehotel.com/assets/main-logo.jpg</image:loc>
-      <image:title>Moda Suite Kadıköy İstanbul Logosu</image:title>
-      <image:caption>Moda Suite Hotel Kadıköy</image:caption>
-    </image:image>
-    <image:image>
-      <image:loc>https://www.modasuitehotel.com/assets/logo-badge.png</image:loc>
-      <image:title>Moda Suite Kadıköy Tramvay &amp; Bina Amblemi</image:title>
-      <image:caption>Nostaljik Moda Tramvayı ve Moda Suite binası illüstrasyonu</image:caption>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://www.modasuitehotel.com/musteri.html?tip=bahce</loc>
-    <lastmod>2026-12-07</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-    <image:image>
-      <image:loc>https://www.modasuitehotel.com/assets/hotel/arka-bahce/arka-bahce1%20(1).webp</image:loc>
-      <image:title>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite</image:title>
-      <image:caption>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite • Evcil hayvan dostu, Kadıköy Moda</image:caption>
-    </image:image>
-    <image:image>
-      <image:loc>https://www.modasuitehotel.com/assets/hotel/arka-bahce/arka-bahce1%20(2).webp</image:loc>
-      <image:title>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite</image:title>
-      <image:caption>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite • Evcil hayvan dostu, Kadıköy Moda</image:caption>
-    </image:image>
-    <image:image>
-      <image:loc>https://www.modasuitehotel.com/assets/hotel/arka-bahce/arka-bahce1%20(3).webp</image:loc>
-      <image:title>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite</image:title>
-      <image:caption>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite • Evcil hayvan dostu, Kadıköy Moda</image:caption>
-    </image:image>
-    <image:image>
-      <image:loc>https://www.modasuitehotel.com/assets/hotel/arka-bahce/arka-bahce1%20(4).webp</image:loc>
-      <image:title>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite</image:title>
-      <image:caption>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite • Evcil hayvan dostu, Kadıköy Moda</image:caption>
-    </image:image>
-    <image:image>
-      <image:loc>https://www.modasuitehotel.com/assets/hotel/arka-bahce/arka-bahce1%20(5).webp</image:loc>
-      <image:title>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite</image:title>
-      <image:caption>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite • Evcil hayvan dostu, Kadıköy Moda</image:caption>
-    </image:image>
-    <image:image>
-      <image:loc>https://www.modasuitehotel.com/assets/hotel/arka-bahce/arka-bahce1%20(6).webp</image:loc>
-      <image:title>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite</image:title>
-      <image:caption>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite • Evcil hayvan dostu, Kadıköy Moda</image:caption>
-    </image:image>
-    <image:image>
-      <image:loc>https://www.modasuitehotel.com/assets/hotel/arka-bahce/arka-bahce1%20(7).webp</image:loc>
-      <image:title>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite</image:title>
-      <image:caption>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite • Evcil hayvan dostu, Kadıköy Moda</image:caption>
-    </image:image>
-    <image:image>
-      <image:loc>https://www.modasuitehotel.com/assets/hotel/arka-bahce/arka-bahce1%20(8).webp</image:loc>
-      <image:title>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite</image:title>
-      <image:caption>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite • Evcil hayvan dostu, Kadıköy Moda</image:caption>
-    </image:image>
-    <image:image>
-      <image:loc>https://www.modasuitehotel.com/assets/hotel/arka-bahce/arka-bahce1%20(9).webp</image:loc>
-      <image:title>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite</image:title>
-      <image:caption>Arka Bahçe Kafe &amp; Restoran — Kadıköy Moda Suite • Evcil hayvan dostu, Kadıköy Moda</image:caption>
-    </image:image>
+    <loc>https://www.modasuitehotel.com/kvkk-aydinlatma-metni.html</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
   </url>
 </urlset>
