@@ -4585,7 +4585,7 @@ export default function App() {
             </div>
             <div className="space-y-1 text-center">
               <p className="text-[11px] text-amber-200/90 leading-relaxed">
-                T.C. Kültür ve Turizm Bakanlığı Turizm İşletmesi Belge No: <strong>27443</strong> (T-1: 028569) • Kadıköy Bld. Ruhsat No: <strong>2026/12</strong> • Gulex Turizm Otelcilik Ltd. Şti. (VKN: 4111098671)
+                T.C. Kültür ve Turizm Bakanlığı Turizm İşletmesi Belge No: <strong>27443</strong> (T-1: 028569) • Kadıköy Bld. Ruhsat No: <strong>2026/12</strong> • Tesis: Moda Pansiyon (Pansiyon, 9 Oda / 18 Yatak) • Gulex Turizm Otelcilik Ltd. Şti. (Kadıköy V.D. • VKN: 4111098671) • Caferağa Mah. Rızapaşa Sk. No:33 İç Kapı No:1 Kadıköy/İstanbul
               </p>
               <p className="text-stone-200 font-medium tracking-wide">
                 © {new Date().getFullYear()} {t.footer.copyright.split('. ')[0]}
@@ -5729,7 +5729,7 @@ export default function App() {
                       {' '}• Gönder butonuna basarak metni okuduğunuzu beyan edersiniz.
                     </p>
                     <p className="text-[11px] text-stone-200 pt-1 border-t border-white/10 leading-relaxed">
-                      ⚖️ <strong>Tüketici Bilgilendirmesi:</strong> Hizmet sağlayıcı Gulex Turizm Otelcilik Ltd. Şti. (VKN 4111098671), Caferağa Mah. Rıza Paşa Sok. No:33 Kadıköy/İstanbul, {HOTEL_INFO.contactEmail}. Belirli tarihli konaklama hizmetlerinde Mesafeli Sözleşmeler Yönetmeliği m.15/1-g gereği cayma hakkı bulunmaz; iptal/iade koşulları Resmi Politikalar &gt; İptal &amp; İade bölümündedir. Şikâyetlerinizi bize veya parasal sınırlar dahilinde Tüketici Hakem Heyeti / Tüketici Mahkemesi&apos;ne iletebilirsiniz.
+                      ⚖️ <strong>Tüketici Bilgilendirmesi:</strong> Hizmet sağlayıcı Gulex Turizm Otelcilik Ltd. Şti. (Kadıköy V.D., VKN 4111098671), Caferağa Mah. Rızapaşa Sk. No:33 İç Kapı No:1 Kadıköy/İstanbul — Moda Pansiyon, Turizm İşletmesi Belgesi 27443, {HOTEL_INFO.contactEmail}. Belirli tarihli konaklama hizmetlerinde Mesafeli Sözleşmeler Yönetmeliği m.15/1-g gereği cayma hakkı bulunmaz; iptal/iade koşulları Resmi Politikalar &gt; İptal &amp; İade bölümündedir. Şikâyetlerinizi bize veya parasal sınırlar dahilinde Tüketici Hakem Heyeti / Tüketici Mahkemesi&apos;ne iletebilirsiniz.
                     </p>
                   </div>
 
