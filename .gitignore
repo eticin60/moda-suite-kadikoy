@@ -15,3 +15,9 @@ dist
 *service-account*.json
 project-*-*.json
 client_secret_*.json
+
+# Kişisel veri / iç notlar — sadece bu bilgisayarda kalır, GitHub'a gitmez (KVKK)
+public/data/bookings-seed.json
+src/data/bookings-seed.json
+*.xlsx
+docs/PROJE-HARITASI.md
