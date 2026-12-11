@@ -4270,7 +4270,7 @@ export default function App() {
                   },
                   {
                     q: '🚗 Otopark ve direkt rezervasyon avantajı nedir?',
-                    a: 'Otelimizin hemen bitişiğinde güvenli ücretli özel otopark bulunur. Direkt modasuitehotel.com veya WhatsApp üzerinden yapılan rezervasyonlarda aracı komisyonu olmadan en iyi fiyat garantisi sunulur.',
+                    a: 'Otelimizin hemen bitişiğinde güvenli ücretli özel otopark bulunur. Direkt modasuitehotel.com veya WhatsApp üzerinden yapılan rezervasyonlarda aracı komisyonu ödemeden doğrudan tesis fiyatıyla konaklarsınız.',
                   },
                   {
                     q: '📶 Wi-Fi hızı uzaktan çalışma için uygun mu?',
@@ -5727,6 +5727,9 @@ export default function App() {
                       🔒 <strong>KVKK:</strong> Bu formda paylaştığınız ad, telefon ve (isteğe bağlı) kimlik bilgileriniz 6698 sayılı Kanun kapsamında yalnızca rezervasyonunuzun yapılması ve yasal KBS bildirimi için işlenir.{' '}
                       <a href="/kvkk-aydinlatma-metni.html" target="_blank" rel="noopener noreferrer" className="underline text-amber-300 font-semibold">KVKK Aydınlatma Metni</a>
                       {' '}• Gönder butonuna basarak metni okuduğunuzu beyan edersiniz.
+                    </p>
+                    <p className="text-[11px] text-stone-200 pt-1 border-t border-white/10 leading-relaxed">
+                      ⚖️ <strong>Tüketici Bilgilendirmesi:</strong> Hizmet sağlayıcı Gulex Turizm Otelcilik Ltd. Şti. (VKN 4111098671), Caferağa Mah. Rıza Paşa Sok. No:33 Kadıköy/İstanbul, {HOTEL_INFO.contactEmail}. Belirli tarihli konaklama hizmetlerinde Mesafeli Sözleşmeler Yönetmeliği m.15/1-g gereği cayma hakkı bulunmaz; iptal/iade koşulları Resmi Politikalar &gt; İptal &amp; İade bölümündedir. Şikâyetlerinizi bize veya parasal sınırlar dahilinde Tüketici Hakem Heyeti / Tüketici Mahkemesi&apos;ne iletebilirsiniz.
                     </p>
                   </div>
 

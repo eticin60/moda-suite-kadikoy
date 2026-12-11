@@ -390,7 +390,7 @@ export const TRANSLATIONS = {
       chooseDatesBtn: 'Tarih Seçiniz',
       perks: [
         'İptallerde Hizmet Bedeli & Kesinti Uygulanır',
-        'Direkt Tesis Fiyat Garantisi (Komisyonsuz)',
+        'Direkt Tesis Fiyatı (Aracı Komisyonu Yok)',
         'Check-in 12:00 • Check-out 11:00',
         'Bitişik 7/24 Özel Ücretli Otopark',
       ],
@@ -398,7 +398,7 @@ export const TRANSLATIONS = {
       noteText: 'Girişte 1774 sayılı kanun gereği kimlik/pasaport ibrazı zorunludur. Son dakika iptallerde ve iadelerde oda tipine göre hizmet bedeli kesintisi uygulanır; ücretsiz iptal bulunmamaktadır.',
       modalPerksTitle: 'Direkt Rezervasyon Ayrıcalıklarınız',
       modalPerks: [
-        '✓ Komisyonsuz En İyi Tesis Fiyat Garantisi',
+        '✓ Aracı Komisyonu Olmadan Doğrudan Tesis Fiyatı',
         '✓ 7/24 Hızlı WhatsApp & Resepsiyon Desteği',
         '✓ 1 Gbps Fiber Wi-Fi, 4K Smart TV & Çalışma Alanı',
         '✓ Bitişik 7/24 Özel Ücretli Otopark & Oto Yıkama',
@@ -845,7 +845,7 @@ export const TRANSLATIONS = {
       chooseDatesBtn: 'Select Dates',
       perks: [
         'Service Fee Deduction Applies on Cancellations',
-        'Direct Best Rate Guarantee (Zero Commission)',
+        'Direct Hotel Rate (No Agency Commission)',
         'Check-in 12:00 • Check-out 11:00',
         'Adjacent 24/7 Private Paid Parking',
       ],
@@ -853,7 +853,7 @@ export const TRANSLATIONS = {
       noteText: 'Valid ID/passport presentation is mandatory upon check-in under Law No. 1774. Last-minute cancellations are not accepted and cancellations incur a service fee deduction; there is no free cancellation.',
       modalPerksTitle: 'Your Direct Booking Privileges',
       modalPerks: [
-        '✓ Best Direct Rate Guarantee (No Agency Fees)',
+        '✓ Direct Hotel Rate — No Agency Fees',
         '✓ 24/7 Fast WhatsApp & Reception Support',
         '✓ 1 Gbps Fiber Wi-Fi, 4K Smart TV & Workspace',
         '✓ Adjacent 24/7 Private Paid Parking & Car Wash',
@@ -1300,7 +1300,7 @@ export const TRANSLATIONS = {
       chooseDatesBtn: 'Выберите даты',
       perks: [
         'При отмене удерживается сервисный сбор',
-        'Гарантия лучшей цены без комиссий',
+        'Прямая цена отеля без комиссий посредников',
         'Заезд 12:00 • Выезд 11:00',
         'Частная платная парковка 24/7 рядом',
       ],
@@ -1755,7 +1755,7 @@ export const TRANSLATIONS = {
       chooseDatesBtn: 'Daten wählen',
       perks: [
         'Bei Stornierung fällt eine Servicegebühr an',
-        'Direktpreisgarantie ohne Provision',
+        'Direkter Hotelpreis ohne Vermittlerprovision',
         'Check-in 12:00 • Check-out 11:00',
         'Privater Parkplatz 24/7 direkt nebenan',
       ],
@@ -1763,7 +1763,7 @@ export const TRANSLATIONS = {
       noteText: 'Beim Check-in ist gesetzlich ein gültiger Ausweis/Reisepass vorzulegen (Gesetz Nr. 1774). Kurzfristige Stornierungen werden nicht akzeptiert; es fällt eine Servicegebühr an (keine kostenlose Stornierung).',
       modalPerksTitle: 'Ihre Direktbuchungs-Vorteile',
       modalPerks: [
-        '✓ Bestpreisgarantie direkt vom Hotel',
+        '✓ Direkter Hotelpreis ohne Vermittlergebühren',
         '✓ 24/7 schneller WhatsApp- & Rezeptionsservice',
         '✓ 1 Gbit/s Glasfaser-WLAN, 4K Smart-TV & Arbeitsplatz',
         '✓ Privater Parkplatz 24/7 & Autowäsche nebenan',

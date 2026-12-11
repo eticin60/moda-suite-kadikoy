@@ -446,6 +446,22 @@ async function processCheckoutMorningReminder(client) {
   }
 }
 
+// --- 6563 / Ticari İletişim Yönetmeliği: tanıtım mesajlarında ret hakkı ---
+// Misafir STOP / RET yazarsa (İPTAL rezervasyon iptaliyle karışmasın diye yok) tanıtım (kahvaltı, akşam, geç çıkış, kupon) mesajları durur.
+// Zorunlu bilgilendirmeler (hoş geldin, giriş günü, çıkış hatırlatma) bundan etkilenmez.
+const OPTOUT_WORDS = new Set(['STOP', 'RET', 'DUR', 'СТОП', 'ABMELDEN', 'UNSUBSCRIBE']);
+async function getOptOutPhones() {
+  const rows = await sbGet('automation_logs?job_name=eq.wa_optout&select=status&limit=5000');
+  return new Set((Array.isArray(rows) ? rows : []).map((r) => String(r.status || '')));
+}
+function optOutLine(lang = 'tr') {
+  if (lang === 'en') return '\n\n_To stop promotional messages, reply STOP._';
+  if (lang === 'ru') return '\n\n_Чтобы отказаться от рекламных сообщений, ответьте СТОП._';
+  if (lang === 'de') return '\n\n_Um keine Werbenachrichten mehr zu erhalten, antworten Sie STOP._';
+  if (lang === 'ar') return '\n\n_لإيقاف الرسائل الترويجية، أرسل STOP._';
+  return '\n\n_Tanıtım mesajı almak istemiyorsanız RET yazmanız yeterli._';
+}
+
 async function processScheduledUpsellMessages(client) {
   const now = new Date();
   const hh = now.getHours();
@@ -478,6 +494,7 @@ async function processScheduledUpsellMessages(client) {
   ]);
   if (!Array.isArray(checkedInRes)) return;
   const alreadySent = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => l.status));
+  const optedOut = await getOptOutPhones();
   const incomingRoomsToday = new Set((Array.isArray(todayArrivals) ? todayArrivals : []).map((x) => x.room_id));
   // Aynı telefona aynı gün aynı mesaj bir kez (oda değişikliği veya aynı numarayla birden çok oda)
   const sentTodayPhones = new Set([...alreadySent].filter((k) => String(k).startsWith(`${today}:`)).map((k) => String(k).split(':').pop()));
@@ -493,7 +510,7 @@ async function processScheduledUpsellMessages(client) {
     const targets = extractPhonesFromReservation(r);
     for (const found of targets) {
       const dedupeKey = `${today}:${r.id}:${found.digits}`;
-      if (alreadySent.has(dedupeKey) || sentTodayPhones.has(found.digits)) continue;
+      if (alreadySent.has(dedupeKey) || sentTodayPhones.has(found.digits) || optedOut.has(found.digits)) continue;
       sentTodayPhones.add(found.digits);
       const lang = detectGuestLanguage({ phone: found.digits, nationality: found.guest?.nationality || '' });
       const rmNo = r.rooms?.room_number || r.room_id;
@@ -505,13 +522,14 @@ async function processScheduledUpsellMessages(client) {
         : mode === 'evening'
         ? buildEveningGardenMessage({ guestName: gName, roomNumber: rmNo, lang })
         : buildNightLastCallMessage({ guestName: gName, roomNumber: rmNo, lang });
+      const msgOut = msg + optOutLine(lang);
       try {
         const wid = await client.getNumberId(found.digits);
         if (!wid) continue;
         if (logoMedia) {
-          await client.sendMessage(wid._serialized, logoMedia, { caption: msg });
+          await client.sendMessage(wid._serialized, logoMedia, { caption: msgOut });
         } else {
-          await client.sendMessage(wid._serialized, msg);
+          await client.sendMessage(wid._serialized, msgOut);
         }
         await logAutomation(jobName, dedupeKey, { code: r.reservation_code, phone: found.digits, lang });
         console.log(`✅ ${mode} mesajı gönderildi: ${found.digits}`);
@@ -918,11 +936,12 @@ async function processCouponExpiryReminders(client) {
   const alreadySent = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => l.status));
   const nowMs = now.getTime();
 
+  const optedOut = await getOptOutPhones();
   for (const c of coupons) {
     const d = c.details || {};
     const code = String(d.code || '').trim();
     const digits = normalizePhoneDigits(d.phone || '');
-    if (!code || !digits || alreadySent.has(code) || !d.expires_at) continue;
+    if (!code || !digits || alreadySent.has(code) || !d.expires_at || optedOut.has(digits)) continue;
     const remHours = (new Date(d.expires_at).getTime() - nowMs) / 3600000;
     if (remHours < 12 || remHours > 54) continue;
 
@@ -934,7 +953,7 @@ async function processCouponExpiryReminders(client) {
       rewardTitle: d.reward_title || '',
       rewardUrl,
       lang,
-    });
+    }) + optOutLine(lang);
     try {
       const wid = await client.getNumberId(digits);
       if (!wid) continue;
@@ -1152,6 +1171,22 @@ async function writeHeartbeat() {
   const rows = r && r.ok ? await r.json().catch(() => []) : null;
   if (Array.isArray(rows) && rows.length === 0) await logAutomation('wa_heartbeat', body.status, body.details);
 }
+
+client.on('message', async (m) => {
+  try {
+    if (m.fromMe || String(m.from || '').endsWith('@g.us')) return;
+    const word = String(m.body || '').trim().toLocaleUpperCase('tr-TR').replace(/[.!]+$/, '');
+    if (!OPTOUT_WORDS.has(word) && !OPTOUT_WORDS.has(String(m.body || '').trim().toUpperCase().replace(/[.!]+$/, ''))) return;
+    let digits = '';
+    try { const ct = await m.getContact(); digits = normalizePhoneDigits(ct?.number || ''); } catch {}
+    if (!digits) digits = normalizePhoneDigits(String(m.from || '').split('@')[0]);
+    if (!digits) return;
+    const already = await getOptOutPhones();
+    if (!already.has(digits)) await logAutomation('wa_optout', digits, { word, at: new Date().toISOString() });
+    await m.reply('✅ Tanıtım mesajları durduruldu. Konaklamanızla ilgili zorunlu bilgilendirmeler devam eder. / Promotional messages stopped.');
+    console.log('🚫 Tanıtım mesajı reddi kaydedildi:', digits);
+  } catch (e) { console.error('⚠️ Ret işleme hatası:', e?.message || e); }
+});
 
 client.on('ready', async () => {
   console.log('🚀 Kadıköy Moda Suite WhatsApp Web Köprüsü AKTİF!');
