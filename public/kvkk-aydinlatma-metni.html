@@ -2,107 +2,150 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>KVKK Aydınlatma Metni | Moda Suite Hotel &amp; Arka Bahçe</title>
   <meta name="description" content="6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında Gulex Turizm Otelcilik Ltd. Şti. / Moda Suite Hotel & Arka Bahçe Aydınlatma Metni." />
   <link rel="canonical" href="https://www.modasuitehotel.com/kvkk-aydinlatma-metni.html" />
+  <meta name="theme-color" content="#0c1427" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; }
+    html { background: #0c1427; scroll-behavior: smooth; }
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #0c1427;
-      color: #e7e5e4;
+      min-height: 100dvh;
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #f5f5f4;
       line-height: 1.7;
+      background:
+        linear-gradient(180deg, rgba(12, 20, 39, 0.78) 0%, rgba(12, 20, 39, 0.9) 45%, rgba(9, 17, 34, 0.97) 100%),
+        url("/assets/69443.jpg") center top / cover fixed no-repeat;
+      -webkit-font-smoothing: antialiased;
     }
-    .wrap {
-      max-width: 860px;
-      margin: 0 auto;
-      padding: 40px 20px 72px;
-    }
-    .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 28px;
-      padding-bottom: 18px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-    }
+    a { color: #fcd34d; }
+    .wrap { max-width: 880px; margin: 0 auto; padding: max(18px, env(safe-area-inset-top)) 18px 64px; }
+
+    /* Üst bar — sitedeki cam "pill" logo ve menü gibi */
+    .topbar { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 6px 0 28px; }
     .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      color: #fff;
-      text-decoration: none;
-      font-weight: 700;
-      letter-spacing: 0.08em;
+      display: inline-flex; align-items: center; gap: 12px; text-decoration: none;
+      padding: 8px 20px 8px 8px; border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(251, 191, 36, 0.4);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     }
-    .brand img {
-      width: 44px;
-      height: 44px;
-      border-radius: 9999px;
-      border: 2px solid #fbbf24;
-      object-fit: cover;
+    .brand img { width: 46px; height: 46px; border-radius: 9999px; border: 2px solid #fbbf24; object-fit: cover; }
+    .brand b { display: block; font-family: "Cormorant Garamond", Georgia, serif; font-size: 19px; letter-spacing: 0.22em; color: #fff; line-height: 1.1; }
+    .brand small { display: block; font-size: 11px; color: #fcd34d; letter-spacing: 0.04em; }
+    .nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+    .pill {
+      padding: 7px 16px; border-radius: 9999px; font-size: 12.5px; font-weight: 600; text-decoration: none;
+      background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.18); color: #e7e5e4;
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     }
-    .back {
-      padding: 9px 16px;
-      border-radius: 9999px;
-      background: rgba(251, 191, 36, 0.16);
-      border: 1px solid rgba(251, 191, 36, 0.45);
-      color: #fde68a;
-      text-decoration: none;
-      font-size: 13px;
-      font-weight: 600;
-    }
-    .card {
-      background: rgba(255, 255, 255, 0.035);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 20px;
-      padding: 28px 26px;
+    .pill:hover { background: rgba(255, 255, 255, 0.14); }
+    .pill.gold { background: linear-gradient(90deg, #fbbf24, #f97316); color: #1c1917; border-color: transparent; }
+
+    /* Başlık alanı */
+    .hero { text-align: center; margin-bottom: 26px; }
+    .eyebrow {
+      display: inline-block; padding: 6px 16px; border-radius: 9999px; font-size: 11px; font-weight: 600;
+      letter-spacing: 0.2em; text-transform: uppercase; color: #fcd34d;
+      background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(251, 191, 36, 0.35);
     }
     h1 {
-      margin: 0 0 8px;
-      font-size: 26px;
-      color: #fff;
+      font-family: "Cormorant Garamond", Georgia, serif; font-weight: 600;
+      font-size: clamp(30px, 6vw, 46px); line-height: 1.1; margin: 16px 0 10px; color: #fff;
     }
-    .meta {
-      font-size: 13px;
-      color: #fbbf24;
-      margin-bottom: 24px;
+    h1 em { font-style: normal; background: linear-gradient(90deg, #fde68a, #fbbf24, #f97316); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .meta { font-size: 12.5px; color: #d6d3d1; max-width: 680px; margin: 0 auto; }
+    .meta span { display: inline-block; margin: 3px 4px; padding: 4px 11px; border-radius: 9999px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.12); }
+
+    /* İçindekiler */
+    .toc { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 22px; }
+    .toc a { font-size: 12px; text-decoration: none; color: #fde68a; padding: 6px 12px; border-radius: 9999px; background: rgba(251, 191, 36, 0.1); border: 1px solid rgba(251, 191, 36, 0.3); }
+
+    /* Cam kartlar */
+    .card {
+      position: relative; margin-bottom: 16px; padding: 24px 24px 20px; border-radius: 26px;
+      background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      scroll-margin-top: 20px;
     }
-    h2 {
-      font-size: 17px;
-      color: #fde68a;
-      margin: 24px 0 8px;
+    h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; font-family: "Cormorant Garamond", Georgia, serif; font-weight: 600; font-size: 24px; color: #fff; line-height: 1.2; }
+    h2 .no {
+      flex: none; width: 34px; height: 34px; border-radius: 9999px; display: grid; place-items: center;
+      font-family: "Plus Jakarta Sans", sans-serif; font-size: 14px; font-weight: 700; color: #1c1917;
+      background: linear-gradient(135deg, #fde68a, #fbbf24);
     }
-    p, li { font-size: 15px; color: #d6d3d1; }
-    ul { padding-left: 20px; margin: 8px 0; }
-    strong { color: #fff; }
+    p, li { font-size: 14.5px; color: #d6d3d1; margin: 8px 0; }
+    ul { padding-left: 0; list-style: none; margin: 6px 0; }
+    li { position: relative; padding-left: 22px; }
+    li::before { content: ""; position: absolute; left: 4px; top: 0.75em; width: 7px; height: 7px; border-radius: 9999px; background: #fbbf24; }
+    strong { color: #fff; font-weight: 600; }
+    code { font-size: 13px; color: #fde68a; background: rgba(0, 0, 0, 0.35); padding: 1px 6px; border-radius: 6px; }
+    .note { margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: rgba(251, 191, 36, 0.08); border: 1px solid rgba(251, 191, 36, 0.28); }
+    .note p { margin: 0; }
+
+    .footer { text-align: center; margin-top: 26px; font-size: 12.5px; color: #a8a29e; }
+    .footer .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 12px; }
+    @media (max-width: 560px) {
+      .card { padding: 20px 16px 16px; border-radius: 22px; }
+      h2 { font-size: 21px; }
+      body { background-attachment: scroll; }
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="topbar">
+    <header class="topbar">
       <a class="brand" href="/">
-        <img src="/assets/main-logo.jpg" alt="Moda Suite" />
-        <span>MODA SUITE HOTEL</span>
+        <img src="/app-icon-192.png" alt="Moda Suite" width="46" height="46" />
+        <span><b>MODA SUITE</b><small>Boutique Suites &amp; Arka Bahçe</small></span>
       </a>
-      <a class="back" href="/">← Ana Siteye Dön</a>
-    </div>
+      <nav class="nav">
+        <a class="pill" href="/">← Ana Sayfa</a>
+        <a class="pill" href="/musteri.html">Misafir Girişi</a>
+        <a class="pill gold" href="/#rezervasyon">Rezervasyon ↗</a>
+      </nav>
+    </header>
 
-    <div class="card">
-      <h1>6698 Sayılı KVKK Kapsamında Aydınlatma Metni</h1>
-      <div class="meta">Veri Sorumlusu: Gulex Turizm Otelcilik Limited Şirketi (VKN: 4111098671) • Turizm İşletmesi Belge No: 27443 • Ruhsat No: 2026/12 • Son Güncelleme: 11.12.2026</div>
+    <section class="hero">
+      <span class="eyebrow">Kişisel Verilerin Korunması</span>
+      <h1>6698 Sayılı KVKK Kapsamında <em>Aydınlatma Metni</em></h1>
+      <div class="meta">
+        <span>Veri Sorumlusu: Gulex Turizm Otelcilik Limited Şirketi</span>
+        <span>VKN: 4111098671</span>
+        <span>Turizm İşletmesi Belge No: 27443</span>
+        <span>Ruhsat No: 2026/12</span>
+        <span>Son Güncelleme: 11.12.2026</span>
+      </div>
+    </section>
 
-      <h2>1. Veri Sorumlusunun Kimliği</h2>
+    <nav class="toc" aria-label="İçindekiler">
+      <a href="#s1">1. Veri Sorumlusu</a>
+      <a href="#s2">2. İşlenen Veriler</a>
+      <a href="#s3">3. Amaç &amp; Hukuki Sebep</a>
+      <a href="#s4">4. Aktarım</a>
+      <a href="#s5">5. Saklama</a>
+      <a href="#s6">6. Haklarınız</a>
+    </nav>
+
+    <section class="card" id="s1">
+      <h2><span class="no">1</span>Veri Sorumlusunun Kimliği</h2>
       <p>
         6698 sayılı Kişisel Verilerin Korunması Kanunu (&ldquo;KVKK&rdquo;) uyarınca kişisel verileriniz, veri sorumlusu
         sıfatıyla <strong>Gulex Turizm Otelcilik Limited Şirketi</strong> (İşletme: <strong>Moda Suite Hotel &amp; Arka Bahçe</strong>,
         Adres: Caferağa Mah., Rıza Paşa Sok. No:33, Moda / Kadıköy, İstanbul, VKN: 4111098671) tarafından işlenmektedir.
       </p>
+    </section>
 
-      <h2>2. İşlenen Kişisel Verileriniz</h2>
+    <section class="card" id="s2">
+      <h2><span class="no">2</span>İşlenen Kişisel Verileriniz</h2>
       <ul>
         <li><strong>Kimlik Bilgileri:</strong> Ad, soyad, T.C. kimlik / pasaport numarası, seri numarası, doğum tarihi, uyruk, cinsiyet.</li>
         <li><strong>İletişim Bilgileri:</strong> Telefon numarası, WhatsApp iletişim bilgileri, e-posta adresi, fatura adresi.</li>
@@ -110,41 +153,51 @@
         <li><strong>Fiziksel Mekan Güvenliği:</strong> Tesis ortak alanları ve giriş-çıkış noktalarındaki 7/24 güvenlik kamerası (CCTV) kayıtları.</li>
         <li><strong>Dijital İşlem Güvenliği:</strong> Web sitemizi (<code>modasuitehotel.com</code>) ziyaretinizde oluşan zorunlu oturum/dil tercihleri ve açık rızanız halinde analitik/dönüşüm çerezleri.</li>
       </ul>
+    </section>
 
-      <h2>3. İşleme Amaçları ve Hukuki Sebepler</h2>
+    <section class="card" id="s3">
+      <h2><span class="no">3</span>İşleme Amaçları ve Hukuki Sebepler</h2>
       <ul>
         <li>Konaklama ve Arka Bahçe kafe-restoran hizmet sözleşmesinin kurulması ve ifası (<strong>KVKK m.5/2-c</strong>).</li>
         <li>1774 sayılı Kimlik Bildirme Kanunu gereğince Emniyet/Jandarma KBS sistemine zorunlu bildirim yapılması ve vergi mevzuatı gereği e-fatura düzenlenmesi (<strong>KVKK m.5/2-a ve ç</strong>).</li>
         <li>Misafir ve tesis güvenliğinin sağlanması (<strong>KVKK m.5/2-f</strong>).</li>
         <li>Açık rızanızın bulunması halinde reklam/analitik çerezleri ve kampanya bilgilendirmeleri (<strong>KVKK m.5/1</strong>).</li>
       </ul>
+    </section>
 
-      <h2>4. Kişisel Verilerin Aktarılması</h2>
+    <section class="card" id="s4">
+      <h2><span class="no">4</span>Kişisel Verilerin Aktarılması</h2>
       <p>
         Kişisel verileriniz pazarlama amacıyla üçüncü kişilere kesinlikle satılmaz. Verileriniz yalnızca yasal
         yükümlülüklerin yerine getirilmesi amacıyla yetkili kamu kurumlarına (Emniyet Genel Müdürlüğü KBS, Gelir İdaresi
         Başkanlığı / Vergi Dairesi, yargı mercileri) ve teknik rezervasyon/ödeme altyapılarına KVKK Madde 8 hükümlerine
         uygun olarak aktarılır.
       </p>
-      <p>
-        <strong>Yurt dışına aktarım (KVKK Madde 9):</strong> Rezervasyon, işletme yönetimi ve iletişim hizmetlerinin
-        sunulabilmesi için kullandığımız bazı bilişim altyapı sağlayıcılarının sunucuları yurt dışında bulunmaktadır.
-        Bu kapsamda kişisel verileriniz; veri tabanı ve barındırma (Supabase, Vercel, GitHub Pages), alan adı ve
-        e-posta yönlendirme (Cloudflare), e-posta gönderimi (Resend, Google Gmail), mesajlaşma (WhatsApp / Meta) ve —
-        yalnızca açık rızanız halinde — reklam/analitik (Google) hizmet sağlayıcılarına, hizmetin ifası için gerekli
-        olduğu ölçüde aktarılabilir. Bu aktarımlar KVKK Madde 9'da öngörülen uygun güvencelere (standart sözleşme) veya
-        ilgili istisnalara dayanılarak yapılır. Pazarlama ve analitik amaçlı aktarımlar yalnızca açık rızanıza bağlıdır
-        ve rızanızı sitemizdeki “Çerez Tercihlerini Değiştir” bağlantısından dilediğiniz zaman geri alabilirsiniz.
-      </p>
+      <div class="note">
+        <p>
+          <strong>Yurt dışına aktarım (KVKK Madde 9):</strong> Rezervasyon, işletme yönetimi ve iletişim hizmetlerinin
+          sunulabilmesi için kullandığımız bazı bilişim altyapı sağlayıcılarının sunucuları yurt dışında bulunmaktadır.
+          Bu kapsamda kişisel verileriniz; veri tabanı ve barındırma (Supabase, Vercel, GitHub Pages), alan adı ve
+          e-posta yönlendirme (Cloudflare), e-posta gönderimi (Resend, Google Gmail), mesajlaşma (WhatsApp / Meta) ve —
+          yalnızca açık rızanız halinde — reklam/analitik (Google) hizmet sağlayıcılarına, hizmetin ifası için gerekli
+          olduğu ölçüde aktarılabilir. Bu aktarımlar KVKK Madde 9'da öngörülen uygun güvencelere (standart sözleşme) veya
+          ilgili istisnalara dayanılarak yapılır. Pazarlama ve analitik amaçlı aktarımlar yalnızca açık rızanıza bağlıdır
+          ve rızanızı sitemizdeki “Çerez Tercihlerini Değiştir” bağlantısından dilediğiniz zaman geri alabilirsiniz.
+        </p>
+      </div>
+    </section>
 
-      <h2>5. Saklama Süresi ve İmha</h2>
+    <section class="card" id="s5">
+      <h2><span class="no">5</span>Saklama Süresi ve İmha</h2>
       <p>
         Kişisel verileriniz ilgili mevzuatta öngörülen zamanaşımı ve saklama süreleri boyunca (vergi/ticaret kayıtları
         için 5–10 yıl, kamera kayıtları için yasal azami süre) güvenli ortamlarda saklanır; süre sonunda silinir, yok edilir
         veya anonim hale getirilir.
       </p>
+    </section>
 
-      <h2>6. KVKK Madde 11 Kapsamındaki Haklarınız</h2>
+    <section class="card" id="s6">
+      <h2><span class="no">6</span>KVKK Madde 11 Kapsamındaki Haklarınız</h2>
       <p>
         KVKK Madde 11 uyarınca kişisel verilerinizin işlenip işlenmediğini öğrenme, bilgi talep etme, eksik/yanlış
         işlenmişse düzeltilmesini isteme, silinmesini/yok edilmesini talep etme ve kanuna aykırı işleme nedeniyle zarara
@@ -152,7 +205,16 @@
         No:33, Kadıköy/İstanbul</strong> adresine yazılı olarak veya <strong>iletisim@modasuitehotel.com</strong> /
         <strong>+90 544 715 82 00</strong> üzerinden iletebilirsiniz.
       </p>
-    </div>
+    </section>
+
+    <footer class="footer">
+      <div class="row">
+        <a class="pill" href="mailto:iletisim@modasuitehotel.com">✉ iletisim@modasuitehotel.com</a>
+        <a class="pill" href="tel:+905447158200">☎ +90 544 715 82 00</a>
+        <a class="pill" href="https://wa.me/905350209063">WhatsApp</a>
+      </div>
+      Moda Suite Hotel &amp; Arka Bahçe • Caferağa Mah., Rıza Paşa Sok. No:33, Kadıköy / İstanbul
+    </footer>
   </div>
 </body>
 </html>
