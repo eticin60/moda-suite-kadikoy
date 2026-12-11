@@ -792,12 +792,12 @@ async function processOutboxQueue(client) {
   }
 }
 
-async function processNightlyZReport(client, force = false) {
+async function processNightlyZReport(client, force = false, catchUpDate = null) {
   const now = new Date();
-  // Her gece 00:00 - 00:45 arası (az önce biten günün raporu!)
-  if (!force && (now.getHours() !== 0 || now.getMinutes() > 45)) return;
+  // Her gece 00:00 - 00:45 arası (az önce biten günün raporu!) — catchUpDate verilirse saat beklenmez
+  if (!force && !catchUpDate && (now.getHours() !== 0 || now.getMinutes() > 45)) return;
   const reportDateObj = force ? now : new Date(now.getTime() - 86400000);
-  const reportDate = toLocalDateStr(reportDateObj);
+  const reportDate = catchUpDate || toLocalDateStr(reportDateObj);
 
   const existing = await sbGet(`automation_logs?job_name=eq.wa_zreport_sent&status=eq.${reportDate}&limit=1&select=id`);
   if (!force && Array.isArray(existing) && existing.length > 0) return;
@@ -819,6 +819,7 @@ async function processNightlyZReport(client, force = false) {
     `🏨 *Kadıköy Moda Suite Hotel & Arka Bahçe*`,
     `Sayın *Nurcan Fırıldak Çağlayan*,`,
     `*${reportDate}* tarihli Gün Sonu Z-Raporunuz ektedir:`,
+    ...(catchUpDate ? [`⏰ _Gecikmeli gönderim: o gece WhatsApp botu kapalıydı._`] : []),
     `• Nakit: ${fmtTry(report.finance.cashIn)} | POS: ${fmtTry(report.finance.posIn)} | Şirket IBAN: ${fmtTry(report.finance.companyIbanIn)} | Şahıs IBAN: ${fmtTry(report.finance.personalIbanIn)}`,
     `• Gider: -${fmtTry(report.finance.totalExpense)} | *NET KASA: ${fmtTry(report.finance.netCashflow)}*`,
     `• Platform (Ayrı): Airbnb ${report.ota?.airbnbLabel || '₺0'} | Expedia ${report.ota?.expediaLabel || '€0'}`,
@@ -1118,6 +1119,40 @@ client.on('qr', (qr) => {
   qrcode.generate(qr, { small: true });
 });
 
+
+// Bot kapalı kaldığı gecelerin Z-Raporlarını sonradan gönder (son 3 gün, 1 Aralık 2026 devralma sonrası)
+let lastZCatchUpRun = 0;
+async function processMissedZReports(client) {
+  const now = Date.now();
+  if (now - lastZCatchUpRun < 60 * 60000) return; // saatte bir kontrol
+  lastZCatchUpRun = now;
+  const nowD = new Date();
+  if (nowD.getHours() === 0 && nowD.getMinutes() <= 45) return; // normal gece gönderimi çalışıyor
+  for (let back = 3; back >= 1; back--) {
+    const d = toLocalDateStr(new Date(now - back * 86400000));
+    if (d < '2026-12-01') continue;
+    const done = await sbGet(`automation_logs?job_name=eq.wa_zreport_sent&status=eq.${d}&limit=1&select=id`);
+    if (Array.isArray(done) && done.length === 0) {
+      console.log(`⏰ Kaçırılan Z-Raporu gönderiliyor: ${d}`);
+      await processNightlyZReport(client, false, d);
+    }
+  }
+}
+
+// Kalp atışı: botun açık olduğunu gösterir (tek satır güncellenir, tablo şişmez)
+let lastHeartbeat = 0;
+async function writeHeartbeat() {
+  const now = Date.now();
+  if (now - lastHeartbeat < 5 * 60000) return;
+  lastHeartbeat = now;
+  const body = { status: new Date(now).toISOString(), details: { host: process.env.COMPUTERNAME || '', pid: process.pid } };
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/automation_logs?job_name=eq.wa_heartbeat`, {
+    method: 'PATCH', headers: { ...sbHeaders, Prefer: 'return=representation' }, body: JSON.stringify(body),
+  }).catch(() => null);
+  const rows = r && r.ok ? await r.json().catch(() => []) : null;
+  if (Array.isArray(rows) && rows.length === 0) await logAutomation('wa_heartbeat', body.status, body.details);
+}
+
 client.on('ready', async () => {
   console.log('🚀 Kadıköy Moda Suite WhatsApp Web Köprüsü AKTİF!');
   if (process.argv.includes('--test-zreport')) {
@@ -1138,6 +1173,8 @@ client.on('ready', async () => {
       ['weekly_summary', () => processWeeklyMondaySummary(client)],
       ['health_check', () => processWeeklyHealthCheck(client, false)],
       ['zreport', () => processNightlyZReport(client, false)],
+      ['zreport_catchup', () => processMissedZReports(client)],
+      ['heartbeat', () => writeHeartbeat()],
     ]) {
       try {
         await fn();
