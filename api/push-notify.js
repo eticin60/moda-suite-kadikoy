@@ -1,10 +1,11 @@
+import { verifyStaff } from './_lib/auth.js';
 const VAPID_PUBLIC = process.env.VITE_VAPID_PUBLIC_KEY || 'BCvvdcplMA3UFfZqV9NyQ0w5ow5R_mYkSzjJlhvoQuOF6h8vqxJkDdnE3HusZT4i2ha19FzncQWx4NrwweEhjVM';
 const VAPID_PRIVATE = process.env.VAPID_PRIVATE_KEY || '';
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
@@ -13,7 +14,14 @@ export default async function handler(req, res) {
   if (!baseUrl || !secret) return res.status(500).json({ error: 'Missing Supabase env' });
   const headers = { apikey: secret, Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' };
 
-  const { action = 'send', subscription, role = 'patron', targetRoles = ['patron', 'developer'], title = 'Moda Suite PMS', body = '', url = '/yonetim.html', tag = 'modasuite', staff_code = '', pin_code = '' } = req.body || {};
+  const { action = 'send', subscription, role: reqRole = 'patron', targetRoles = ['patron', 'developer'], title: rawTitle = 'Moda Suite PMS', body: rawBody = '', url: rawUrl = '/yonetim.html', tag: rawTag = 'modasuite', staff_code = '', pin_code = '' } = req.body || {};
+  const STAFF_ROLES = ['patron', 'developer', 'reception', 'kitchen', 'housekeeping', 'technical'];
+  const gate = action === 'portal_notifs' ? { ok: false } : await verifyStaff(req, req.body || {});
+  let role = reqRole;
+  let title = rawTitle;
+  let body = rawBody;
+  let url = rawUrl;
+  let tag = rawTag;
 
   // 0. PIN'li Mobil / Personel Portalları için Bildirim Merkezi Verisi (Hobby 12-fonksiyon limiti için push-notify içinde)
   if (action === 'portal_notifs') {
@@ -48,6 +56,9 @@ export default async function handler(req, res) {
 
   // 1. Abonelik Kaydet (Yönetici / Yazılımcı cihazı)
   if (action === 'subscribe' && subscription?.endpoint) {
+    // Yalnız doğrulanmış personel abone olabilir (aksi halde yabancı biri 'patron' bildirimlerini alırdı)
+    if (!gate.ok) return res.status(401).json({ error: 'Unauthorized' });
+    role = gate.kind === 'pin' && STAFF_ROLES.includes(gate.role) ? gate.role : (STAFF_ROLES.includes(String(reqRole)) ? String(reqRole) : 'patron');
     const existing = await fetch(
       `${baseUrl}/rest/v1/automation_logs?job_name=eq.push_subscription&select=id,details`,
       { headers }
@@ -79,7 +90,21 @@ export default async function handler(req, res) {
   const webpush = wpMod.default || wpMod;
   webpush.setVapidDetails('mailto:rezervasyon@modasuitehotel.com', VAPID_PUBLIC, VAPID_PRIVATE);
 
-  const allowedRoles = Array.isArray(targetRoles) && targetRoles.length > 0 ? targetRoles : ['patron', 'developer'];
+  // Doğrulanmamış (site/misafir) gönderimleri: kısa metin, bağlantı yok, sabit adres, saatlik üst sınır
+  if (!gate.ok) {
+    const since = new Date(Date.now() - 10 * 60000).toISOString();
+    const recent = await fetch(`${baseUrl}/rest/v1/automation_logs?job_name=eq.push_public&created_at=gte.${since}&select=id`, { headers: { ...headers, Prefer: 'count=exact' } }).catch(() => null);
+    const total = Number(String(recent?.headers?.get('content-range') || '').split('/')[1] || 0);
+    if (total >= 20) return res.status(429).json({ ok: false, error: 'Too many notifications' });
+    const clean = (v, n) => String(v || '').replace(/https?:\/\/\S+|www\.\S+/gi, '').replace(/[<>]/g, '').slice(0, n);
+    title = clean(title, 80) || 'Moda Suite PMS';
+    body = clean(body, 240);
+    url = '/yonetim.html';
+    tag = 'pub-' + clean(tag, 40);
+    await fetch(`${baseUrl}/rest/v1/automation_logs`, { method: 'POST', headers, body: JSON.stringify({ job_name: 'push_public', status: 'sent', details: { title } }) }).catch(() => {});
+  }
+  const allowedRoles = (Array.isArray(targetRoles) ? targetRoles : []).map(String).filter((r) => STAFF_ROLES.includes(r));
+  if (allowedRoles.length === 0) allowedRoles.push('patron', 'developer');
   const subs = await fetch(
     `${baseUrl}/rest/v1/automation_logs?job_name=eq.push_subscription&status=in.(${allowedRoles.join(',')})&select=id,details`,
     { headers }

@@ -1,10 +1,13 @@
+import { verifyStaff } from './_lib/auth.js';
 // ModaAI — Vercel AI Gateway (Gemini 2.5 Flash) ile serbest metin, kimlik bilgileri ve resepsiyon komutlarini JSON'a cevirir
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  const gate = await verifyStaff(req, req.body || {});
+  if (!gate.ok) return res.status(401).json({ error: 'Unauthorized' });
 
   const { text, mode = 'booking', today = new Date().toISOString().slice(0, 10) } = req.body || {};
   if (!text) return res.status(400).json({ error: 'Text required' });

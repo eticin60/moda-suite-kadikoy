@@ -97,7 +97,7 @@ const UI_I18N = {
     tabGaleri: '7. Avlu Galeri & SSS',
     tabYorum: '8. Yorum & Görüş',
     tabRehber: '9. 3D Rehber',
-    hotelModalHint: 'Resepsiyona bildirdiğiniz T.C. Kimlik, Ehliyet veya Pasaport numaranız kullanıcı adınız; standart şifreniz modasuite’dir.',
+    hotelModalHint: 'Resepsiyona bildirdiğiniz T.C. Kimlik, Ehliyet veya Pasaport numaranız kullanıcı adınız; şifreniz konakladığınız ODA NUMARASIDIR (örn. 6).',
     hotelModalBtn: 'Otel Misafiri Olarak Gir',
   },
   en: {
@@ -113,7 +113,7 @@ const UI_I18N = {
     tabGaleri: '7. Gallery & FAQ',
     tabYorum: '8. Review & Feedback',
     tabRehber: '9. 3D Guide',
-    hotelModalHint: 'Enter your Passport / National ID number registered at reception as username; standard password is modasuite.',
+    hotelModalHint: 'Enter your Passport / National ID number registered at reception as username; your password is your ROOM NUMBER (e.g. 6).',
     hotelModalBtn: 'Sign In as Hotel Guest',
   },
   ru: {
@@ -129,7 +129,7 @@ const UI_I18N = {
     tabGaleri: '7. Галерея и FAQ',
     tabYorum: '8. Отзывы',
     tabRehber: '9. 3D Гид',
-    hotelModalHint: 'Введите номер паспорта или ID, указанный при заезде; стандартный пароль — modasuite.',
+    hotelModalHint: 'Введите номер паспорта или ID, указанный при заезде; пароль — НОМЕР ВАШЕЙ КОМНАТЫ (например, 6).',
     hotelModalBtn: 'Войти как гость отеля',
   },
 };
@@ -1499,7 +1499,7 @@ export default function MusteriApp() {
                   <button type="button" onClick={() => setHotelAuth({ ...hotelAuth, docKind: 'PASSPORT' })} className={`py-2 rounded-lg font-bold border ${hotelAuth.docKind === 'PASSPORT' ? 'bg-amber-400/20 border-amber-400 text-amber-200' : 'bg-black/40 border-white/10 text-gray-400'}`}>🌍 Pasaport / ID</button>
                 </div>
                 <input required placeholder={hotelAuth.docKind === 'TC' ? 'T.C. Kimlik Numaranız' : hotelAuth.docKind === 'EHLIYET' ? 'Ehliyet / T.C. Kimlik No' : 'Pasaport veya Yabancı ID No'} value={hotelAuth.idNumber} onChange={(e) => setHotelAuth({ ...hotelAuth, idNumber: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
-                <input required type="password" placeholder="Standart Otel Şifresi (modasuite)" value={hotelAuth.password} onChange={(e) => setHotelAuth({ ...hotelAuth, password: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
+                <input required type="password" inputMode="numeric" placeholder="Oda Numaranız / Room No (örn. 6)" value={hotelAuth.password} onChange={(e) => setHotelAuth({ ...hotelAuth, password: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
                 <button type="submit" className="w-full py-2.5 rounded-xl bg-amber-400 text-black font-bold">{L.hotelModalBtn}</button>
               </form>
             ) : (

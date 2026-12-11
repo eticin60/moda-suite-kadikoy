@@ -5705,6 +5705,11 @@ export default function App() {
                     <p className="text-[11px] text-amber-200/95 pt-1 border-t border-white/10 leading-relaxed">
                       <strong>Fiyat &amp; Yasal Bilgi:</strong> Tüm oda fiyatlarına <strong>KDV (%10) ve %2 Konaklama Vergisi dahildir</strong>. 1774 sayılı Kanun gereğince girişte tüm konukların anlık Emniyet KBS bildirimi yapılır; 18 yaş altı konuklarda veli/vasi refakati veya yazılı muvafakatnamesi zorunludur.
                     </p>
+                    <p className="text-[11px] text-stone-200 pt-1 border-t border-white/10 leading-relaxed">
+                      🔒 <strong>KVKK:</strong> Bu formda paylaştığınız ad, telefon ve (isteğe bağlı) kimlik bilgileriniz 6698 sayılı Kanun kapsamında yalnızca rezervasyonunuzun yapılması ve yasal KBS bildirimi için işlenir.{' '}
+                      <a href="/kvkk-aydinlatma-metni.html" target="_blank" rel="noopener noreferrer" className="underline text-amber-300 font-semibold">KVKK Aydınlatma Metni</a>
+                      {' '}• Gönder butonuna basarak metni okuduğunuzu beyan edersiniz.
+                    </p>
                   </div>
 
                   {bookingError && (

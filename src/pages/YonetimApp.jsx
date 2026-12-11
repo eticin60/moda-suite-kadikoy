@@ -423,6 +423,16 @@ export default function YonetimApp() {
     return outputArray;
   };
 
+  // Vercel API'lerine personel kimliği (oturum anahtarı veya kod+PIN) — 11.12.2026 güvenlik
+  const staffApiAuth = async () => {
+    let token = '';
+    try { token = (await supabase.auth.getSession())?.data?.session?.access_token || ''; } catch {}
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const creds = staffSession?.staff_code && staffPinRef.current ? { staff_code: staffSession.staff_code, pin_code: staffPinRef.current } : {};
+    return { headers, creds };
+  };
+
   const subscribeBgWebPush = async (role = 'patron') => {
     try {
       if (typeof navigator === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
@@ -436,23 +446,24 @@ export default function YonetimApp() {
           applicationServerKey: urlBase64ToUint8Array(vapidKey),
         });
       }
+      const { headers: authHeaders, creds } = await staffApiAuth();
       await fetch('https://moda-suite-kadikoy.vercel.app/api/push-notify', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'subscribe', role, subscription: sub.toJSON() }),
+        headers: authHeaders,
+        body: JSON.stringify({ action: 'subscribe', role, subscription: sub.toJSON(), ...creds }),
       }).catch(() => {});
     } catch {}
   };
 
   const sendBgWebPush = (title, body, tag = 'modasuite', targetRoles = ['patron', 'developer']) => {
-    try {
+    staffApiAuth().then(({ headers: authHeaders, creds }) => {
       fetch('https://moda-suite-kadikoy.vercel.app/api/push-notify', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders,
         keepalive: true,
-        body: JSON.stringify({ action: 'send', title, body, url: '/yonetim.html', tag, targetRoles }),
+        body: JSON.stringify({ action: 'send', title, body, url: '/yonetim.html', tag, targetRoles, ...creds }),
       }).catch(() => {});
-    } catch {}
+    }).catch(() => {});
   };
 
   const sendPhonePush = async (title, body, targetRoles = ['patron', 'developer']) => {
@@ -2037,10 +2048,11 @@ export default function YonetimApp() {
     setModaAiError('');
     setModaAiPreview(null);
     try {
+      const { headers: authHeaders, creds } = await staffApiAuth();
       const resp = await fetch('https://moda-suite-kadikoy.vercel.app/api/ai-parse', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: raw, mode: 'smart_checkin', today: todayStr }),
+        headers: authHeaders,
+        body: JSON.stringify({ text: raw, mode: 'smart_checkin', today: todayStr, ...creds }),
       });
       const json = await resp.json().catch(() => null);
       if (resp.ok && json?.parsed && json.parsed.action) {
