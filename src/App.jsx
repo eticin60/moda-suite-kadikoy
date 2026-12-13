@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { getCookieConsent, setCookieConsent, trackSiteEvent } from './utils/siteAnalytics';
 import {
@@ -1248,134 +1249,218 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
         </div>
       )}
 
-      {/* Tam Boyut Büyütülebilir & Kaydırılabilir Galeri Lightbox */}
-      <AnimatePresence>
-        {isFullscreen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.28 }}
-            onWheel={(e) => {
-              const delta = e.deltaY < 0 ? 0.2 : -0.2;
-              setFsZoom((z) => Math.max(1, Math.min(2.5, Number((z + delta).toFixed(2)))));
-            }}
-            className="fixed inset-0 z-[80] bg-[#040710]/92 flex flex-col justify-between p-3 sm:p-6"
-            onClick={() => setIsFullscreen(false)}
-          >
-            <div
-              className="flex items-center justify-between gap-3 text-white z-10"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="min-w-0">
-                <span className="text-[11px] font-mono text-amber-300">
-                  {activePhotoIdx + 1} / {allPhotos.length} • ← → Kaydır • Çift Tık Yakınlaştır • ESC Kapat
-                </span>
-                <h4 className="font-serif text-sm sm:text-lg font-bold truncate">{suiteName}</h4>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <div className="flex items-center gap-1 bg-white/10 border border-white/20 rounded-full px-3 py-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setFsZoom((z) => Math.max(1, Number((z - 0.25).toFixed(2))))}
-                    className="text-sm px-1.5 hover:text-amber-300"
-                  >
-                    -
-                  </button>
-                  <span className="text-xs font-mono text-amber-300">{Math.round(fsZoom * 100)}%</span>
-                  <button
-                    type="button"
-                    onClick={() => setFsZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
-                    className="text-sm px-1.5 hover:text-amber-300"
-                  >
-                    +
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsFullscreen(false)}
-                  className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-
-            <div
-              className="relative flex-1 flex items-center justify-center overflow-hidden my-3"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {allPhotos.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setActivePhotoIdx((p) => (p - 1 + allPhotos.length) % allPhotos.length)
-                  }
-                  className="absolute left-1 sm:left-4 z-20 w-10 h-10 rounded-full bg-black/60 hover:bg-amber-400 hover:text-stone-950 border border-white/20 flex items-center justify-center transition"
-                  aria-label="Önceki"
-                >
-                  <ChevronRight className="w-5 h-5 rotate-180" />
-                </button>
-              )}
-
-              <motion.img
-                key={allPhotos[activePhotoIdx]}
-                src={allPhotos[activePhotoIdx]}
-                alt={`${suiteName} - ${activePhotoIdx + 1}`}
-                onDoubleClick={() => setFsZoom((z) => (z > 1 ? 1 : 2))}
-                drag={fsZoom === 1 ? 'x' : true}
-                dragConstraints={fsZoom === 1 ? { left: 0, right: 0 } : { left: -240, right: 240, top: -180, bottom: 180 }}
-                dragElastic={0.25}
-                onDragEnd={(_, info) => {
-                  if (fsZoom === 1 && allPhotos.length > 1) {
-                    if (info.offset.x < -55) {
-                      setActivePhotoIdx((p) => (p + 1) % allPhotos.length);
-                    } else if (info.offset.x > 55) {
-                      setActivePhotoIdx((p) => (p - 1 + allPhotos.length) % allPhotos.length);
-                    }
-                  }
+      {/* Tam Boyut Büyütülebilir & Kaydırılabilir Galeri Lightbox (Body Portal — arkadaki modaldan tamamen bağımsız) */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {isFullscreen && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.22 }}
+                onWheel={(e) => {
+                  const delta = e.deltaY < 0 ? 0.2 : -0.2;
+                  setFsZoom((z) => Math.max(1, Math.min(2.5, Number((z + delta).toFixed(2)))));
                 }}
-                animate={{ scale: fsZoom }}
-                transition={{ type: 'spring', stiffness: 220, damping: 24 }}
-                className="max-h-[72vh] max-w-[92vw] object-contain rounded-2xl shadow-2xl cursor-grab active:cursor-grabbing select-none"
-              />
-
-              {allPhotos.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => setActivePhotoIdx((p) => (p + 1) % allPhotos.length)}
-                  className="absolute right-1 sm:right-4 z-20 w-10 h-10 rounded-full bg-black/60 hover:bg-amber-400 hover:text-stone-950 border border-white/20 flex items-center justify-center transition"
-                  aria-label="Sonraki"
-                >
-                  <ChevronRight className="w-5 h-5" />
-                </button>
-              )}
-            </div>
-
-            {allPhotos.length > 1 && (
-              <div
-                className="flex items-center justify-center gap-2 overflow-x-auto pb-1 z-10"
-                onClick={(e) => e.stopPropagation()}
+                className="fixed inset-0 z-[120] bg-[#040710]/98 backdrop-blur-2xl flex flex-col justify-between p-3 sm:p-6"
+                onClick={() => setIsFullscreen(false)}
               >
-                {allPhotos.map((src, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setActivePhotoIdx(idx)}
-                    className={`relative w-16 h-12 rounded-xl overflow-hidden shrink-0 border-2 transition-all ${
-                      activePhotoIdx === idx
-                        ? 'border-amber-400 scale-105'
-                        : 'border-white/20 opacity-55 hover:opacity-100'
-                    }`}
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2.5 text-white z-10 pb-2 border-b border-white/10"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-[11px] font-mono text-amber-300 truncate">
+                      {activePhotoIdx + 1} / {allPhotos.length} • Kaydır &amp; Çift Tık Yakınlaştır
+                    </span>
+                    <h4 className="font-serif text-sm sm:text-lg font-bold truncate">{suiteName}</h4>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-1 bg-white/10 border border-white/20 rounded-full px-2.5 py-1">
+                      <button
+                        type="button"
+                        onClick={() => setFsZoom((z) => Math.max(1, Number((z - 0.25).toFixed(2))))}
+                        className="text-sm px-1.5 hover:text-amber-300"
+                      >
+                        -
+                      </button>
+                      <span className="text-xs font-mono text-amber-300">{Math.round(fsZoom * 100)}%</span>
+                      <button
+                        type="button"
+                        onClick={() => setFsZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
+                        className="text-sm px-1.5 hover:text-amber-300"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsFullscreen(false)}
+                      className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 flex items-center justify-center"
+                      aria-label="Kapat"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  className="relative flex-1 flex items-center justify-center overflow-hidden my-2 sm:my-3"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {allPhotos.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActivePhotoIdx((p) => (p - 1 + allPhotos.length) % allPhotos.length)
+                      }
+                      className="absolute left-1 sm:left-4 z-20 w-10 h-10 rounded-full bg-black/75 hover:bg-amber-400 hover:text-stone-950 border border-white/25 flex items-center justify-center transition"
+                      aria-label="Önceki"
+                    >
+                      <ChevronRight className="w-5 h-5 rotate-180" />
+                    </button>
+                  )}
+
+                  <motion.img
+                    key={allPhotos[activePhotoIdx]}
+                    src={allPhotos[activePhotoIdx]}
+                    alt={`${suiteName} - ${activePhotoIdx + 1}`}
+                    onDoubleClick={() => setFsZoom((z) => (z > 1 ? 1 : 2))}
+                    drag={fsZoom === 1 ? 'x' : true}
+                    dragConstraints={fsZoom === 1 ? { left: 0, right: 0 } : { left: -240, right: 240, top: -180, bottom: 180 }}
+                    dragElastic={0.25}
+                    onDragEnd={(_, info) => {
+                      if (fsZoom === 1 && allPhotos.length > 1) {
+                        if (info.offset.x < -55) {
+                          setActivePhotoIdx((p) => (p + 1) % allPhotos.length);
+                        } else if (info.offset.x > 55) {
+                          setActivePhotoIdx((p) => (p - 1 + allPhotos.length) % allPhotos.length);
+                        }
+                      }
+                    }}
+                    animate={{ scale: fsZoom }}
+                    transition={{ type: 'spring', stiffness: 220, damping: 24 }}
+                    className="max-h-[72vh] max-w-[92vw] object-contain rounded-2xl shadow-2xl cursor-grab active:cursor-grabbing select-none"
+                  />
+
+                  {allPhotos.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setActivePhotoIdx((p) => (p + 1) % allPhotos.length)}
+                      className="absolute right-1 sm:right-4 z-20 w-10 h-10 rounded-full bg-black/75 hover:bg-amber-400 hover:text-stone-950 border border-white/25 flex items-center justify-center transition"
+                      aria-label="Sonraki"
+                    >
+                      <ChevronRight className="w-5 h-5" />
+                    </button>
+                  )}
+                </div>
+
+                {allPhotos.length > 1 && (
+                  <div
+                    className="flex items-center justify-center gap-2 overflow-x-auto pb-1 z-10"
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    <img src={src} alt="" className="w-full h-full object-cover" />
-                  </button>
-                ))}
-              </div>
+                    {allPhotos.map((src, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setActivePhotoIdx(idx)}
+                        className={`relative w-16 h-12 rounded-xl overflow-hidden shrink-0 border-2 transition-all ${
+                          activePhotoIdx === idx
+                            ? 'border-amber-400 scale-105'
+                            : 'border-white/20 opacity-55 hover:opacity-100'
+                        }`}
+                      >
+                        <img src={src} alt="" className="w-full h-full object-cover" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </motion.div>
             )}
-          </motion.div>
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
+    </div>
+  );
+};
+
+// --- ANA SAYFA SÜİT KARTI SAĞA/SOLA KAYDIRMALI FOTOĞRAF GALERİSİ ---
+const SuiteCardPhotoSlider = ({ cover, gallery = [], alt }) => {
+  const photos = Array.from(new Set([cover, ...gallery].filter(Boolean)));
+  const [idx, setIdx] = useState(0);
+  const touchStartX = useRef(null);
+
+  const prev = (e) => {
+    e.stopPropagation();
+    setIdx((p) => (p - 1 + photos.length) % photos.length);
+  };
+  const next = (e) => {
+    e.stopPropagation();
+    setIdx((p) => (p + 1) % photos.length);
+  };
+
+  return (
+    <div
+      className="relative w-full h-full"
+      onTouchStart={(e) => {
+        touchStartX.current = e.touches?.[0]?.clientX ?? null;
+      }}
+      onTouchEnd={(e) => {
+        if (touchStartX.current === null || photos.length <= 1) return;
+        const endX = e.changedTouches?.[0]?.clientX ?? touchStartX.current;
+        const dx = endX - touchStartX.current;
+        touchStartX.current = null;
+        if (Math.abs(dx) > 36) {
+          e.stopPropagation();
+          if (dx < 0) setIdx((p) => (p + 1) % photos.length);
+          else setIdx((p) => (p - 1 + photos.length) % photos.length);
+        }
+      }}
+    >
+      <SmartPhoto
+        mediaItem={{ local: photos[idx], fallback: cover }}
+        directSrc={photos[idx]}
+        alt={`${alt} (${idx + 1}/${photos.length})`}
+        className="w-full h-full object-cover object-center transition-all duration-500 group-hover:scale-105"
+      />
+      {photos.length > 1 && (
+        <>
+          <button
+            type="button"
+            onClick={prev}
+            aria-label="Önceki oda fotoğrafı"
+            className="absolute left-2.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-black/55 hover:bg-amber-400 hover:text-stone-950 text-white border border-white/25 backdrop-blur-md flex items-center justify-center transition opacity-90 sm:opacity-0 sm:group-hover:opacity-100"
+          >
+            <ChevronRight className="w-4 h-4 rotate-180" />
+          </button>
+          <button
+            type="button"
+            onClick={next}
+            aria-label="Sonraki oda fotoğrafı"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-black/55 hover:bg-amber-400 hover:text-stone-950 text-white border border-white/25 backdrop-blur-md flex items-center justify-center transition opacity-90 sm:opacity-0 sm:group-hover:opacity-100"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+          <div
+            className="absolute bottom-3 left-3 z-10 flex items-center gap-1 px-2 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {photos.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-label={`Fotoğraf ${i + 1}`}
+                onClick={() => setIdx(i)}
+                className={`h-1.5 rounded-full transition-all ${
+                  i === idx ? 'w-4 bg-amber-400' : 'w-1.5 bg-white/45 hover:bg-white/80'
+                }`}
+              />
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 };
@@ -3157,11 +3242,10 @@ export default function App() {
                         title={t.suitesSection.galleryPill}
                         className="relative aspect-[4/3] sm:aspect-[16/11] w-full overflow-hidden group cursor-pointer bg-white/[0.04]"
                       >
-                        <SmartPhoto
-                          mediaItem={{ local: suite.cover, fallback: suite.cover }}
-                          directSrc={suite.cover}
+                        <SuiteCardPhotoSlider
+                          cover={suite.cover}
+                          gallery={suite.gallery}
                           alt={suiteT.name}
-                          className="w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-[#10192e]/15 via-transparent to-transparent" />
 
