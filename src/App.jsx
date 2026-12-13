@@ -1108,6 +1108,36 @@ const NewYearCountdown = ({ lang }) => {
   );
 };
 
+// --- İKİ PARMAK YAKINLAŞTIRMA (PINCH-TO-ZOOM) + MASAÜSTÜ TEKERLEK YAKINLAŞTIRMA ---
+const usePinchZoom = (zoom, setZoom, min = 1, max = 3) => {
+  const pinchRef = useRef({ dist: null, startZoom: 1 });
+  const getDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+  return {
+    onTouchStart: (e) => {
+      if (e.touches && e.touches.length === 2) {
+        pinchRef.current = { dist: getDist(e.touches[0], e.touches[1]), startZoom: zoom };
+      }
+    },
+    onTouchMove: (e) => {
+      if (e.touches && e.touches.length === 2 && pinchRef.current.dist) {
+        e.preventDefault();
+        const ratio = getDist(e.touches[0], e.touches[1]) / pinchRef.current.dist;
+        const next = Math.max(min, Math.min(max, Number((pinchRef.current.startZoom * ratio).toFixed(2))));
+        setZoom(next);
+      }
+    },
+    onTouchEnd: (e) => {
+      if (!e.touches || e.touches.length < 2) {
+        pinchRef.current.dist = null;
+      }
+    },
+    onWheel: (e) => {
+      const delta = e.deltaY < 0 ? 0.2 : -0.2;
+      setZoom((z) => Math.max(min, Math.min(max, Number((z + delta).toFixed(2)))));
+    },
+  };
+};
+
 // --- 360° TARZI SÜRÜKLE-BAK + ÇOKLU FOTOĞRAF ODA İNCELEYİCİSİ ---
 const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, dragHint = 'Sürükleyerek İnceleyin' }) => {
   const allPhotos = customSrc ? [customSrc, ...gallery] : [mediaItem.local, ...gallery];
@@ -1118,6 +1148,7 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
   const [isDragging, setIsDragging] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fsZoom, setFsZoom] = useState(1);
+  const fsPinchProps = usePinchZoom(fsZoom, setFsZoom, 1, 3);
   const dragStartRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
 
   useEffect(() => {
@@ -1284,10 +1315,10 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
                   className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 text-white pb-2.5 border-b border-white/15"
                 >
                   <div className="min-w-0 flex-1">
-                    <span className="block text-[11px] font-mono text-amber-300 truncate">
+                    <span className="block text-[11px] font-mono text-amber-300 leading-snug">
                       {activePhotoIdx + 1} / {allPhotos.length} • Kaydır &amp; Çift Tık Yakınlaştır
                     </span>
-                    <h4 className="font-serif text-sm sm:text-lg font-bold truncate">{suiteName}</h4>
+                    <h4 className="font-serif text-sm sm:text-lg font-bold leading-snug">{suiteName}</h4>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <div className="flex items-center gap-1 bg-white/10 border border-white/20 rounded-full px-2.5 py-1">
@@ -1322,8 +1353,9 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
                 </div>
 
                 <div
-                  className="relative flex-1 flex items-center justify-center overflow-hidden my-2 sm:my-3"
+                  className="relative flex-1 flex items-center justify-center overflow-hidden my-2 sm:my-3 touch-none"
                   onClick={(e) => e.stopPropagation()}
+                  {...fsPinchProps}
                 >
                   {allPhotos.length > 1 && (
                     <button
@@ -1592,10 +1624,10 @@ const GlassSelect = ({ value, onChange, options, className = '' }) => {
   );
 };
 
-const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '' }) => {
+const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '', placeholder = '', allowYearSelect = false }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
-  const parsed = value ? new Date(`${value}T12:00:00`) : new Date();
+  const parsed = value ? new Date(`${value}T12:00:00`) : new Date(allowYearSelect ? '1995-01-01T12:00:00' : Date.now());
   const [viewYear, setViewYear] = useState(parsed.getFullYear());
   const [viewMonth, setViewMonth] = useState(parsed.getMonth());
 
@@ -1613,11 +1645,17 @@ const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '' }) => {
   const monthTitle = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(
     new Date(viewYear, viewMonth, 1)
   );
-  const displayDate = new Intl.DateTimeFormat(locale, {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(parsed);
+  const displayDate = value
+    ? new Intl.DateTimeFormat(locale, {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      }).format(parsed)
+    : (placeholder || new Intl.DateTimeFormat(locale, {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      }).format(parsed));
 
   const firstDay = new Date(viewYear, viewMonth, 1).getDay();
   const offset = (firstDay + 6) % 7; // Monday first
@@ -1645,7 +1683,7 @@ const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '' }) => {
         onClick={() => setOpen((o) => !o)}
         className="w-full rounded-xl bg-white/[0.08] hover:bg-white/[0.12] backdrop-blur-md border border-white/20 focus:border-amber-400 px-3.5 py-2.5 text-left text-xs sm:text-sm text-white flex items-center justify-between gap-2 transition"
       >
-        <span>{displayDate}</span>
+        <span className={value ? 'text-white' : 'text-stone-400'}>{displayDate}</span>
         <Calendar className="w-4 h-4 text-amber-300 shrink-0" />
       </button>
       <AnimatePresence>
@@ -1675,7 +1713,15 @@ const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '' }) => {
               >
                 <ChevronRight className="w-4 h-4 rotate-180" />
               </button>
-              <span className="text-xs font-semibold text-amber-300 capitalize">{monthTitle}</span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-amber-300 capitalize">{monthTitle}</span>
+                {allowYearSelect && (
+                  <div className="flex items-center gap-0.5 bg-white/10 rounded-md px-1 py-0.5 text-[10px] text-stone-200">
+                    <button type="button" onClick={() => setViewYear((y) => Math.max(1920, y - 1))} className="px-1 hover:text-amber-300">-</button>
+                    <button type="button" onClick={() => setViewYear((y) => Math.min(new Date().getFullYear(), y + 1))} className="px-1 hover:text-amber-300">+</button>
+                  </div>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -1978,6 +2024,7 @@ export default function App() {
   const [photoManagerOpen, setPhotoManagerOpen] = useState(false);
   const [galleryLightboxIdx, setGalleryLightboxIdx] = useState(null);
   const [galleryLightboxZoom, setGalleryLightboxZoom] = useState(1);
+  const galleryPinchProps = usePinchZoom(galleryLightboxZoom, setGalleryLightboxZoom, 1, 3);
 
   const [activeChapter, setActiveChapter] = useState(0);
   const [scrollMeters, setScrollMeters] = useState(0);
@@ -2968,7 +3015,7 @@ export default function App() {
                     <span className="text-[9px] sm:text-[10px] font-bold tracking-widest uppercase text-amber-300 block">
                       {card.tag}
                     </span>
-                    <span className="text-xs sm:text-sm font-serif font-semibold text-white line-clamp-1">
+                    <span className="text-xs sm:text-sm font-serif font-semibold text-white leading-snug">
                       {card.title}
                     </span>
                   </div>
@@ -3231,7 +3278,7 @@ export default function App() {
                   <span className="text-[8.5px] sm:text-[9px] font-bold tracking-wider sm:tracking-widest uppercase text-amber-300 block leading-tight line-clamp-2">
                     {item.badge}
                   </span>
-                  <span className="text-xs sm:text-sm font-serif font-semibold text-white line-clamp-1">
+                  <span className="text-xs sm:text-sm font-serif font-semibold text-white leading-snug">
                     {item.title}
                   </span>
                 </div>
@@ -3833,7 +3880,7 @@ export default function App() {
                             className="w-11 h-11 rounded-lg object-cover border border-white/20 shrink-0"
                           />
                           <div className="min-w-0 flex-1">
-                            <div className="text-xs font-semibold line-clamp-1">{sT.name}</div>
+                            <div className="text-xs font-semibold leading-snug">{sT.name}</div>
                             <div className="text-[11px] text-amber-300 mt-0.5 font-medium leading-snug">
                               {t.suitesSection.weekday} ₺{s.price.toLocaleString('tr-TR')}
                               <span className="block text-amber-200/85">
@@ -4982,7 +5029,7 @@ export default function App() {
                           />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="text-xs font-semibold text-white truncate">{suite.name}</div>
+                          <div className="text-xs font-semibold text-white leading-snug">{suite.name}</div>
                           <div className="text-[11px] text-amber-300 mt-0.5">
                             {suite.gallery.length + 1} Fotoğraf • İncele →
                           </div>
@@ -5029,7 +5076,7 @@ export default function App() {
                                 <Maximize2 className="w-3 h-3" />
                               </span>
                               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-2 py-1.5">
-                                <span className="text-[10px] text-stone-200 line-clamp-1">{photo.label}</span>
+                                <span className="text-[10px] text-stone-200 leading-tight block">{photo.label}</span>
                               </div>
                             </button>
                           ))}
@@ -5062,7 +5109,7 @@ export default function App() {
                                   <span className="text-[11px] font-mono text-amber-300">
                                     {galleryLightboxIdx + 1} / {galleryPhotos.length}
                                   </span>
-                                  <h4 className="font-serif text-sm sm:text-lg font-bold truncate">
+                                  <h4 className="font-serif text-sm sm:text-lg font-bold leading-snug">
                                     {galleryPhotos[galleryLightboxIdx]?.label}
                                   </h4>
                                 </div>
@@ -5109,8 +5156,9 @@ export default function App() {
                               </div>
 
                               <div
-                                className="relative flex-1 flex items-center justify-center overflow-hidden my-2 sm:my-3"
+                                className="relative flex-1 flex items-center justify-center overflow-hidden my-2 sm:my-3 touch-none"
                                 onClick={(e) => e.stopPropagation()}
+                                {...galleryPinchProps}
                               >
                                 <button
                                   type="button"
@@ -5129,6 +5177,7 @@ export default function App() {
                                   key={galleryPhotos[galleryLightboxIdx]?.src}
                                   src={galleryPhotos[galleryLightboxIdx]?.src}
                                   alt={galleryPhotos[galleryLightboxIdx]?.label}
+                                  onDoubleClick={() => setGalleryLightboxZoom((z) => (z > 1 ? 1 : 2))}
                                   drag={galleryLightboxZoom === 1 ? 'x' : true}
                                   dragConstraints={
                                     galleryLightboxZoom === 1
@@ -5282,24 +5331,8 @@ export default function App() {
 
               {!bookingConfirmed ? (
                 <form onSubmit={handleBookingSubmit} className="space-y-4">
-                  {stayPricing.hasNyeNight && (
-                    <div className="rounded-2xl bg-gradient-to-r from-rose-600/25 via-amber-500/20 to-emerald-600/25 border border-amber-300/45 px-3.5 py-2.5 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-xl leading-none shrink-0">🎄</span>
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-amber-200 truncate">
-                            🎅 Mutlu Yıllar • Yılbaşı Gecesi Özel
-                          </div>
-                          <div className="text-[10px] text-stone-200/90 truncate">
-                            Kadıköy Moda Suite ışıklar ve yılbaşı ruhuyla yeni yıla hazır ✨
-                          </div>
-                        </div>
-                      </div>
-                      <span className="text-lg leading-none shrink-0">🎁</span>
-                    </div>
-                  )}
                   <div>
-                    <div className="flex items-center justify-between gap-2 pr-10">
+                    <div className="flex items-center justify-between gap-2 pr-12">
                       <div className="flex items-center gap-2.5">
                         <img
                           src="assets/main-logo.jpg"
@@ -5322,6 +5355,22 @@ export default function App() {
                           : `✕ Oda ${bookingSuite.roomNum} ${String(t.suitesSection.full).replace(/^[✓✕]\s*/, '')}`}
                       </span>
                     </div>
+                  {stayPricing.hasNyeNight && (
+                    <div className="mt-3 rounded-2xl bg-gradient-to-r from-rose-600/25 via-amber-500/20 to-emerald-600/25 border border-amber-300/45 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-xl leading-none shrink-0">🎄</span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-amber-200 leading-snug">
+                            🎅 Mutlu Yıllar • Yılbaşı Gecesi Özel
+                          </div>
+                          <div className="text-[10px] text-stone-200/90 leading-snug">
+                            Kadıköy Moda Suite ışıklar ve yılbaşı ruhuyla yeni yıla hazır ✨
+                          </div>
+                        </div>
+                      </div>
+                      <span className="text-lg leading-none shrink-0">🎁</span>
+                    </div>
+                  )}
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
                       <GlassSelect
                         className="col-span-2 sm:col-span-3"
@@ -5414,7 +5463,7 @@ export default function App() {
                                 >
                                   <img src={alt.cover} alt={altName} className="w-11 h-11 rounded-lg object-cover shrink-0 border border-white/15" />
                                   <div className="min-w-0 flex-1">
-                                    <div className="text-xs font-bold text-white truncate">{altName}</div>
+                                    <div className="text-xs font-bold text-white leading-snug">{altName}</div>
                                     <div className="text-[11px] text-emerald-300 font-semibold">
                                       ₺{altPrice.total.toLocaleString('tr-TR')} • Seç →
                                     </div>
@@ -5459,14 +5508,14 @@ export default function App() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs text-stone-300 mb-1">Kimlik Türü (İsteğe Bağlı)</label>
-                      <select
+                      <GlassSelect
                         value={guestIdType}
-                        onChange={(e) => setGuestIdType(e.target.value)}
-                        className="w-full rounded-xl bg-[#10192d] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
-                      >
-                        <option value="TC_KIMLIK">T.C. Kimlik</option>
-                        <option value="PASAPORT">Pasaport / ID</option>
-                      </select>
+                        onChange={setGuestIdType}
+                        options={[
+                          { value: 'TC_KIMLIK', label: 'T.C. Kimlik' },
+                          { value: 'PASAPORT', label: 'Pasaport / ID' },
+                        ]}
+                      />
                     </div>
                     <div>
                       <label className="block text-xs text-stone-300 mb-1">T.C. / Pasaport No (İsteğe Bağlı)</label>
@@ -5480,24 +5529,25 @@ export default function App() {
                     </div>
                     <div>
                       <label className="block text-xs text-stone-300 mb-1">Doğum Tarihi (İsteğe Bağlı)</label>
-                      <input
-                        type="date"
+                      <GlassDatePicker
                         value={guestBirthDate}
-                        onChange={(e) => setGuestBirthDate(e.target.value)}
-                        className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+                        onChange={setGuestBirthDate}
+                        lang={lang}
+                        placeholder="gg.aa.yyyy"
+                        allowYearSelect
                       />
                     </div>
                     <div>
                       <label className="block text-xs text-stone-300 mb-1">Cinsiyet (İsteğe Bağlı)</label>
-                      <select
+                      <GlassSelect
                         value={guestGender}
-                        onChange={(e) => setGuestGender(e.target.value)}
-                        className="w-full rounded-xl bg-[#10192d] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
-                      >
-                        <option value="belirtilmedi">Belirtmek İstemiyorum</option>
-                        <option value="kadin">Kadın</option>
-                        <option value="erkek">Erkek</option>
-                      </select>
+                        onChange={setGuestGender}
+                        options={[
+                          { value: 'belirtilmedi', label: 'Belirtmek İstemiyorum' },
+                          { value: 'kadin', label: 'Kadın' },
+                          { value: 'erkek', label: 'Erkek' },
+                        ]}
+                      />
                     </div>
                     <div>
                       <label className="block text-xs text-stone-300 mb-1">Uyruk (İsteğe Bağlı)</label>
@@ -5511,17 +5561,14 @@ export default function App() {
                     </div>
                     <div>
                       <label className="block text-xs text-stone-300 mb-1">Giriş Saati (Çıkış: 11:00)</label>
-                      <select
+                      <GlassSelect
                         value={guestCheckInTime}
-                        onChange={(e) => setGuestCheckInTime(e.target.value)}
-                        className="w-full rounded-xl bg-[#10192d] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
-                      >
-                        {['12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00', '00:00', '01:00', '02:00', '03:00', '04:00', '05:00', '06:00', '07:00', '08:00', '09:00', '10:00'].map((hr) => (
-                          <option key={hr} value={hr}>
-                            {hr === '12:00' ? '12:00 (Standart Giriş)' : hr}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={setGuestCheckInTime}
+                        options={['12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00', '00:00', '01:00', '02:00', '03:00', '04:00', '05:00', '06:00', '07:00', '08:00', '09:00', '10:00'].map((hr) => ({
+                          value: hr,
+                          label: hr === '12:00' ? '12:00 (Standart Giriş)' : hr,
+                        }))}
+                      />
                     </div>
                   </div>
                   <div>
