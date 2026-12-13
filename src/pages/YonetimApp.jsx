@@ -3739,7 +3739,7 @@ export default function YonetimApp() {
                           return (
                             <div key={`co1030-${r.id}`} className="flex items-center gap-2 rounded-xl bg-black/35 border border-amber-400/30 px-2.5 py-1.5">
                               <span className="font-bold text-amber-300">Oda {rmNo}</span>
-                              <span className="text-white/90 truncate max-w-[140px]">{gName}</span>
+                              <span className="text-white/90 min-w-0 flex-1 truncate">{gName}</span>
                               <span className="text-[10px] text-gray-400">({r.check_out_time || '11:00'})</span>
                               <button
                                 type="button"
@@ -5496,7 +5496,7 @@ export default function YonetimApp() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
                       <button
                         type="button"
                         onClick={() => copyVal('Kimlik No', g.id_number)}
@@ -5536,7 +5536,7 @@ export default function YonetimApp() {
                       </div>
                     )}
 
-                    <div className="grid grid-cols-4 gap-1.5 pt-1 border-t border-white/10 text-[11px]">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1 border-t border-white/10 text-[11px]">
                       <button type="button" onClick={() => markKbsReported(g.id, !g.kbs_reported)} className={`col-span-2 py-2 rounded-xl font-bold text-center ${g.kbs_reported ? 'bg-emerald-500 text-slate-950' : 'bg-amber-400 text-slate-950'}`}>
                         {g.kbs_reported ? '📥 Giriş Bildirildi ✓' : '📥 KBS Giriş Bildir'}
                       </button>

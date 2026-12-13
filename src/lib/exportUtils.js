@@ -29,10 +29,10 @@ export function printHtmlReport(title, subtitle, bodyHtml) {
     .ms-sheet .brand .doc-title { margin: 4px 0 0; font-size: 13px; font-weight: 700; color: #111; }
     .ms-sheet .meta { text-align: right; font-size: 11px; color: #4b5563; }
     .ms-sheet table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-    .ms-sheet th, .ms-sheet td { border: 1px solid #d1d5db; padding: 6px 8px; text-align: left; vertical-align: top; }
+    .ms-sheet th, .ms-sheet td { border: 1px solid #d1d5db; padding: 6px 8px; text-align: left; vertical-align: top; word-break: break-word; overflow-wrap: anywhere; }
     .ms-sheet th { background: #ecfdf5; color: #065f46; font-weight: 700; }
     .ms-sheet .box { border: 1px solid #d1d5db; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; background: #f9fafb; }
-    .ms-sheet .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+    .ms-sheet .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 12px; }
     .ms-sheet .stat { border: 1px solid #d1d5db; border-radius: 6px; padding: 8px; background: #fafafa; }
     .ms-sheet .stat span { display: block; font-size: 10px; color: #666; }
     .ms-sheet .stat strong { font-size: 14px; color: #111; }

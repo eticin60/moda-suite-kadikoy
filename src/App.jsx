@@ -3073,7 +3073,7 @@ export default function App() {
                   {item.sub}
                 </div>
                 <div className="absolute bottom-2.5 left-3 right-3">
-                  <span className="text-[9px] font-bold tracking-widest uppercase text-amber-300 block truncate">
+                  <span className="text-[8.5px] sm:text-[9px] font-bold tracking-wider sm:tracking-widest uppercase text-amber-300 block leading-tight line-clamp-2">
                     {item.badge}
                   </span>
                   <span className="text-xs sm:text-sm font-serif font-semibold text-white line-clamp-1">
@@ -4115,11 +4115,11 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 w-full max-w-md">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2 gap-1.5 pt-1 w-full max-w-md">
                 {t.footer.badges.map((b, idx) => (
                   <span
                     key={idx}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] text-center truncate ${
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] text-center leading-snug break-words ${
                       idx === 2
                         ? 'bg-emerald-500/10 border border-emerald-400/25 text-emerald-200'
                         : 'bg-white/[0.05] border border-white/10 text-stone-200'
