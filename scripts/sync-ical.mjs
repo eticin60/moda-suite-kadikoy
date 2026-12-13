@@ -106,6 +106,7 @@ async function main() {
 
         const phoneLast4 = (ev.description.match(/Phone Number[^:]*:\s*(\d{4})/i) || [])[1] || '';
         const ch = (feed.channel || 'airbnb').toLowerCase();
+        const isAirbnbPending = ch === 'airbnb' && Boolean(extCode) && !phoneLast4;
         const resCode = extCode
           ? `${ch.toUpperCase()}-${extCode}`
           : `ICAL-R${feed.room_id}-${ev.dtStart.replace(/-/g, '')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
@@ -123,9 +124,11 @@ async function main() {
           guest_paid_total: 0,
           paid_amount: 0,
           currency: 'TRY',
-          payment_status: 'ota_collected',
+          payment_status: isAirbnbPending ? 'unpaid' : 'ota_collected',
           payment_collector: ch === 'airbnb' ? 'airbnb_payout' : ch === 'expedia' ? 'expedia_payout' : 'hotel_cash',
-          notes: `${ch.toUpperCase()} iCal${extCode ? ` • Kod: ${extCode}` : ''}${phoneLast4 ? ` • Tel Son 4: ${phoneLast4}` : ''}`,
+          notes: isAirbnbPending
+            ? `⏳ AIRBNB ONAY / ÖDEME BEKLİYOR (iCal'de telefon son 4 hane yok — kesinleşmiş olmayabilir) • Kod: ${extCode}`
+            : `${ch.toUpperCase()} iCal${extCode ? ` • Kod: ${extCode}` : ''}${phoneLast4 ? ` • Tel Son 4: ${phoneLast4}` : ''}`,
           raw_excel_text: `${ev.summary}${extCode ? ` (${extCode})` : ''}`.trim(),
         };
 

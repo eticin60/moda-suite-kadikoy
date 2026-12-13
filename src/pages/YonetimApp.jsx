@@ -4845,12 +4845,13 @@ export default function YonetimApp() {
                         const isAirbnbSync = /airbnb/i.test(stayHit.notes || '') || stayHit.channel === 'airbnb';
                         const isExpediaSync = /expedia/i.test(stayHit.notes || '') || stayHit.channel === 'expedia';
                         const isBlk = stayHit.status === 'blocked' || (isOtaSync && /not available|unavailable/i.test(stayHit.notes || ''));
+                        const isAirbnbPending = !isBlk && /pending request|onay\s*\/\s*ödeme bekliyor|onay bekliyor|ödeme onayı/i.test(stayHit.notes || '');
                         const isIn = stayHit.status === 'checked_in';
                         const isHkToday = d === todayStr && !isBlk && !isIn && rm.housekeeping_status && rm.housekeeping_status !== 'clean';
                         badgeText = isBlk
                           ? (isAirbnbSync ? '🔒 Airbnb Kapalı' : isExpediaSync ? '🔒 Expedia Kapalı' : '🔒 Satışa Kapalı')
-                          : isIn ? '🔴 Dolu' : isHkToday ? (rm.housekeeping_status === 'dirty' ? '🧹 Temizlik • Rezerve' : '🔧 Bakım • Rezerve') : '🟡 Rezerve';
-                        badgeCls = isBlk ? 'bg-stone-800 border-rose-500/40 text-rose-300' : isIn ? 'bg-rose-500/20 border-rose-400/40 text-rose-200' : isHkToday ? 'bg-purple-500/25 border-purple-400/50 text-purple-200' : 'bg-amber-500/20 border-amber-400/40 text-amber-200';
+                          : isIn ? '🔴 Dolu' : isAirbnbPending ? '⏳ Onay/Ödeme Bekliyor' : isHkToday ? (rm.housekeeping_status === 'dirty' ? '🧹 Temizlik • Rezerve' : '🔧 Bakım • Rezerve') : '🟡 Rezerve';
+                        badgeCls = isBlk ? 'bg-stone-800 border-rose-500/40 text-rose-300' : isIn ? 'bg-rose-500/20 border-rose-400/40 text-rose-200' : isAirbnbPending ? 'bg-orange-500/25 border-orange-400/60 text-orange-200' : isHkToday ? 'bg-purple-500/25 border-purple-400/50 text-purple-200' : 'bg-amber-500/20 border-amber-400/40 text-amber-200';
                         detailLine = isBlk
                           ? (isAirbnbSync ? "Airbnb'de Satışa Kapalı (Elden Satılabilir)" : isExpediaSync ? "Expedia'da Satışa Kapalı (Elden Satılabilir)" : 'Satışa Kapalı (Blokaj)')
                           : `${fmtWho(stayHit)} • ${getChannelLabel(stayHit.channel)} (${fmtShortDateTR(stayHit.check_in)} → ${fmtShortDateTR(stayHit.check_out)})`;
@@ -5036,9 +5037,10 @@ export default function YonetimApp() {
                                 ? 'bg-rose-600/30 border border-amber-400 text-rose-100 font-bold'
                                 : 'bg-rose-500/25 border border-rose-400/45 text-rose-200 font-bold';
                             } else {
+                              const isAirbnbPending = /pending request|onay\s*\/\s*ödeme bekliyor|onay bekliyor|ödeme onayı/i.test(stayHit.notes || '');
                               const isHkToday = d === todayStr && rm.housekeeping_status && rm.housekeeping_status !== 'clean';
                               const hkTag = rm.housekeeping_status === 'dirty' ? '🧹 Temizlik' : rm.housekeeping_status === 'maintenance' ? '🔧 Bakım' : '🔔 Kontrol';
-                              label = checkoutHit ? `🚪 ${getResMini(checkoutHit).who.split(' ')[0]} Çıkış (${checkoutHit.check_out_time || '11:00'})` : isHkToday ? `${hkTag} • Rezerve` : hasFlag ? '⚠️ Rezerve' : '🟡 Rezerve';
+                              label = checkoutHit ? `🚪 ${getResMini(checkoutHit).who.split(' ')[0]} Çıkış (${checkoutHit.check_out_time || '11:00'})` : isAirbnbPending ? '⏳ Onay/Ödeme Bekliyor' : isHkToday ? `${hkTag} • Rezerve` : hasFlag ? '⚠️ Rezerve' : '🟡 Rezerve';
                               subLine = isSingleDay
                                 ? `${m.who} • ${totalN}g (Kalan ${remN}g) • 📥 ${stayHit.check_in} (${inT}) → 📤 ${stayHit.check_out} (${outT}) • ${m.ch}${nextInfo}`
                                 : checkoutHit

@@ -13,6 +13,8 @@ function parseIcs(icsText, roomId, channel) {
     const co = `${dtEnd.slice(0, 4)}-${dtEnd.slice(4, 6)}-${dtEnd.slice(6, 8)}`;
     const isBlocked = /not\s*available|kapalı|blocked/i.test(summary);
     const hmCode = (desc.match(/details\/([A-Z0-9]{8,14})/i) || [])[1] || '';
+    const phoneLast4 = (desc.match(/Phone Number[^:]*:\s*(\d{4})/i) || [])[1] || '';
+    const isAirbnbPending = channel === 'airbnb' && !isBlocked && Boolean(hmCode) && !phoneLast4;
     const resCode = hmCode ? `${channel.toUpperCase()}-${hmCode}` : `OTA-${roomId}-${dtStart}`;
     events.push({
       room_id: roomId,
@@ -22,11 +24,13 @@ function parseIcs(icsText, roomId, channel) {
       external_uid: uid || `ical-${channel}-${roomId}-${dtStart}-${dtEnd}`,
       reservation_code: resCode,
       status: isBlocked ? 'blocked' : 'confirmed',
-      payment_status: isBlocked ? 'unpaid' : 'ota_collected',
+      payment_status: isBlocked || isAirbnbPending ? 'unpaid' : 'ota_collected',
       payment_collector: isBlocked ? 'unpaid' : `${channel}_payout`,
       notes: isBlocked
         ? `${channel.toUpperCase()} Takvim Blokajı (iCal): ${summary}`
-        : `iCal Oto-Senkron (${channel}): ${summary}${hmCode ? ` • Kod: ${hmCode}` : ''}`,
+        : isAirbnbPending
+        ? `⏳ AIRBNB ONAY / ÖDEME BEKLİYOR (iCal'de telefon son 4 hane yok — kesinleşmiş olmayabilir) • Kod: ${hmCode}`
+        : `iCal Oto-Senkron (${channel}): ${summary}${hmCode ? ` • Kod: ${hmCode}` : ''}${phoneLast4 ? ` • Tel Son 4: ${phoneLast4}` : ''}`,
     });
   }
   return events;
