@@ -1255,7 +1255,7 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
         </div>
       )}
 
-      {/* Tam Boyut Büyütülebilir & Kaydırılabilir Galeri Lightbox (Body Portal — arkadaki modaldan tamamen bağımsız) */}
+      {/* Tam Boyut Büyütülebilir & Kaydırılabilir Galeri Lightbox (Liquid Glass + Body Portal) */}
       {typeof document !== 'undefined' &&
         isFullscreen &&
         createPortal(
@@ -1264,15 +1264,24 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
               const delta = e.deltaY < 0 ? 0.2 : -0.2;
               setFsZoom((z) => Math.max(1, Math.min(2.5, Number((z + delta).toFixed(2)))));
             }}
-            className="fixed inset-0 z-[120] bg-[#060b16]/75 backdrop-blur-md flex flex-col justify-between p-3 sm:p-6"
+            className="fixed inset-0 z-[120] bg-black/40 backdrop-blur-md flex items-center justify-center p-2 sm:p-6"
             onClick={(e) => {
               e.stopPropagation();
               setIsFullscreen(false);
             }}
           >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full h-full max-w-6xl rounded-3xl overflow-hidden bg-white/[0.12] backdrop-blur-xl border border-white/30 shadow-2xl flex flex-col justify-between p-3 sm:p-6"
+            >
+              <img
+                src="assets/69258.jpg"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.25] saturate-115"
+              />
                 <div
-                  className="flex flex-wrap items-center justify-between gap-2.5 text-white z-10 pb-2 border-b border-white/10"
-                  onClick={(e) => e.stopPropagation()}
+                  className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 text-white pb-2.5 border-b border-white/15"
                 >
                   <div className="min-w-0 flex-1">
                     <span className="block text-[11px] font-mono text-amber-300 truncate">
@@ -1365,8 +1374,7 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
 
                 {allPhotos.length > 1 && (
                   <div
-                    className="flex items-center justify-center gap-2 overflow-x-auto pb-1 z-10"
-                    onClick={(e) => e.stopPropagation()}
+                    className="relative z-10 flex items-center justify-center gap-2 overflow-x-auto pb-1"
                   >
                     {allPhotos.map((src, idx) => (
                       <button
@@ -1384,6 +1392,7 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
                     ))}
                   </div>
                 )}
+            </div>
           </div>,
           document.body
         )}
@@ -4185,9 +4194,9 @@ export default function App() {
               <div className="space-y-2.5 flex flex-col items-center">
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5">
                   <img
-                    src="assets/main-logo.jpg"
+                    src="assets/glass-emblem-logo.jpg"
                     alt="Moda Suite Kadıköy İstanbul"
-                    className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-amber-400/45 drop-shadow-[0_6px_22px_rgba(251,191,36,0.35)]"
+                    className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border-2 border-amber-400/60 drop-shadow-[0_6px_22px_rgba(251,191,36,0.4)]"
                   />
                   <div>
                     <h3 className="font-serif text-xl sm:text-2xl font-bold text-white tracking-widest">
@@ -4998,15 +5007,24 @@ export default function App() {
                           galleryLightboxIdx !== null &&
                           createPortal(
                             <div
-                              className="fixed inset-0 z-[120] bg-[#060b16]/75 backdrop-blur-md flex flex-col justify-between p-3 sm:p-6"
+                              className="fixed inset-0 z-[120] bg-black/40 backdrop-blur-md flex items-center justify-center p-2 sm:p-6"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setGalleryLightboxIdx(null);
                               }}
                             >
                               <div
-                                className="flex items-center justify-between gap-3 text-white z-10 pb-2 border-b border-white/10"
                                 onClick={(e) => e.stopPropagation()}
+                                className="relative w-full h-full max-w-6xl rounded-3xl overflow-hidden bg-white/[0.12] backdrop-blur-xl border border-white/30 shadow-2xl flex flex-col justify-between p-3 sm:p-6"
+                              >
+                                <img
+                                  src="assets/69258.jpg"
+                                  alt=""
+                                  aria-hidden="true"
+                                  className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.25] saturate-115"
+                                />
+                              <div
+                                className="relative z-10 flex items-center justify-between gap-3 text-white pb-2.5 border-b border-white/15"
                               >
                                 <div className="min-w-0 flex-1">
                                   <span className="text-[11px] font-mono text-amber-300">
@@ -5112,6 +5130,7 @@ export default function App() {
                                 >
                                   <ChevronRight className="w-5 h-5" />
                                 </button>
+                              </div>
                               </div>
                             </div>,
                             document.body
