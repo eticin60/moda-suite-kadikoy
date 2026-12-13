@@ -1395,7 +1395,8 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
 const SuiteCardPhotoSlider = ({ cover, gallery = [], alt }) => {
   const photos = Array.from(new Set([cover, ...gallery].filter(Boolean)));
   const [idx, setIdx] = useState(0);
-  const touchStartX = useRef(null);
+  const dragStartX = useRef(null);
+  const didSwipeRef = useRef(false);
 
   const prev = (e) => {
     e.stopPropagation();
@@ -1408,28 +1409,51 @@ const SuiteCardPhotoSlider = ({ cover, gallery = [], alt }) => {
 
   return (
     <div
-      className="relative w-full h-full"
-      onTouchStart={(e) => {
-        touchStartX.current = e.touches?.[0]?.clientX ?? null;
+      className="relative w-full h-full touch-pan-y select-none cursor-grab active:cursor-grabbing"
+      onPointerDown={(e) => {
+        if (e.target.closest('button')) return;
+        dragStartX.current = e.clientX;
+        didSwipeRef.current = false;
       }}
-      onTouchEnd={(e) => {
-        if (touchStartX.current === null || photos.length <= 1) return;
-        const endX = e.changedTouches?.[0]?.clientX ?? touchStartX.current;
-        const dx = endX - touchStartX.current;
-        touchStartX.current = null;
-        if (Math.abs(dx) > 36) {
+      onPointerMove={(e) => {
+        if (dragStartX.current === null) return;
+        if (Math.abs(e.clientX - dragStartX.current) > 10) {
+          didSwipeRef.current = true;
+        }
+      }}
+      onPointerUp={(e) => {
+        if (dragStartX.current === null || photos.length <= 1) {
+          dragStartX.current = null;
+          return;
+        }
+        const dx = e.clientX - dragStartX.current;
+        dragStartX.current = null;
+        if (Math.abs(dx) > 32) {
+          didSwipeRef.current = true;
           e.stopPropagation();
           if (dx < 0) setIdx((p) => (p + 1) % photos.length);
           else setIdx((p) => (p - 1 + photos.length) % photos.length);
         }
       }}
+      onPointerCancel={() => {
+        dragStartX.current = null;
+      }}
+      onClickCapture={(e) => {
+        if (didSwipeRef.current) {
+          e.stopPropagation();
+          e.preventDefault();
+          didSwipeRef.current = false;
+        }
+      }}
     >
-      <SmartPhoto
-        mediaItem={{ local: photos[idx], fallback: cover }}
-        directSrc={photos[idx]}
-        alt={`${alt} (${idx + 1}/${photos.length})`}
-        className="w-full h-full object-cover object-center transition-all duration-500 group-hover:scale-105"
-      />
+      <div className="w-full h-full pointer-events-none">
+        <SmartPhoto
+          mediaItem={{ local: photos[idx], fallback: cover }}
+          directSrc={photos[idx]}
+          alt={`${alt} (${idx + 1}/${photos.length})`}
+          className="w-full h-full object-cover object-center transition-all duration-500 group-hover:scale-105 select-none"
+        />
+      </div>
       {photos.length > 1 && (
         <>
           <button
