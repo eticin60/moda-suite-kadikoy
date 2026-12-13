@@ -1262,7 +1262,7 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
               const delta = e.deltaY < 0 ? 0.2 : -0.2;
               setFsZoom((z) => Math.max(1, Math.min(2.5, Number((z + delta).toFixed(2)))));
             }}
-            className="fixed inset-0 z-[120] bg-[#040710]/98 backdrop-blur-2xl flex flex-col justify-between p-3 sm:p-6"
+            className="fixed inset-0 z-[120] bg-[#040710]/95 backdrop-blur-2xl flex flex-col justify-between p-3 sm:p-6"
             onClick={(e) => {
               e.stopPropagation();
               setIsFullscreen(false);
@@ -4984,29 +4984,30 @@ export default function App() {
                           ))}
                         </div>
 
-                        <AnimatePresence>
-                          {galleryLightboxIdx !== null && (
-                            <motion.div
-                              initial={{ opacity: 0 }}
-                              animate={{ opacity: 1 }}
-                              exit={{ opacity: 0 }}
-                              className="fixed inset-0 z-[80] bg-black/92 flex flex-col justify-between p-4 sm:p-6"
-                              onClick={() => setGalleryLightboxIdx(null)}
+                        {typeof document !== 'undefined' &&
+                          galleryLightboxIdx !== null &&
+                          createPortal(
+                            <div
+                              className="fixed inset-0 z-[120] bg-[#040710]/95 backdrop-blur-2xl flex flex-col justify-between p-3 sm:p-6"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setGalleryLightboxIdx(null);
+                              }}
                             >
                               <div
-                                className="flex items-center justify-between gap-3 text-white z-10"
+                                className="flex items-center justify-between gap-3 text-white z-10 pb-2 border-b border-white/10"
                                 onClick={(e) => e.stopPropagation()}
                               >
-                                <div>
+                                <div className="min-w-0 flex-1">
                                   <span className="text-[11px] font-mono text-amber-300">
                                     {galleryLightboxIdx + 1} / {galleryPhotos.length}
                                   </span>
-                                  <h4 className="font-serif text-sm sm:text-lg font-bold">
+                                  <h4 className="font-serif text-sm sm:text-lg font-bold truncate">
                                     {galleryPhotos[galleryLightboxIdx]?.label}
                                   </h4>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                  <div className="flex items-center gap-1 bg-white/10 border border-white/20 rounded-full px-3 py-1.5">
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <div className="flex items-center gap-1 bg-white/10 border border-white/20 rounded-full px-2.5 sm:px-3 py-1">
                                     <button
                                       type="button"
                                       onClick={() =>
@@ -5035,8 +5036,12 @@ export default function App() {
                                   </div>
                                   <button
                                     type="button"
-                                    onClick={() => setGalleryLightboxIdx(null)}
-                                    className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setGalleryLightboxIdx(null);
+                                    }}
+                                    className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 flex items-center justify-center"
+                                    aria-label="Kapat"
                                   >
                                     <X className="w-5 h-5" />
                                   </button>
@@ -5044,7 +5049,7 @@ export default function App() {
                               </div>
 
                               <div
-                                className="relative flex-1 flex items-center justify-center overflow-hidden my-3"
+                                className="relative flex-1 flex items-center justify-center overflow-hidden my-2 sm:my-3"
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <button
@@ -5055,7 +5060,7 @@ export default function App() {
                                       (p) => (p - 1 + galleryPhotos.length) % galleryPhotos.length
                                     );
                                   }}
-                                  className="absolute left-1 sm:left-4 z-20 w-10 h-10 rounded-full bg-black/60 hover:bg-amber-400 hover:text-stone-950 border border-white/20 flex items-center justify-center transition"
+                                  className="absolute left-1 sm:left-4 z-20 w-10 h-10 rounded-full bg-black/75 hover:bg-amber-400 hover:text-stone-950 border border-white/25 flex items-center justify-center transition"
                                 >
                                   <ChevronRight className="w-5 h-5 rotate-180" />
                                 </button>
@@ -5084,7 +5089,7 @@ export default function App() {
                                   }}
                                   animate={{ scale: galleryLightboxZoom }}
                                   transition={{ type: 'spring', stiffness: 220, damping: 24 }}
-                                  className="max-h-[76vh] max-w-[92vw] object-contain rounded-2xl shadow-2xl cursor-grab active:cursor-grabbing select-none"
+                                  className="max-h-[72vh] max-w-[92vw] object-contain rounded-2xl shadow-2xl cursor-grab active:cursor-grabbing select-none"
                                 />
 
                                 <button
@@ -5093,14 +5098,14 @@ export default function App() {
                                     setGalleryLightboxZoom(1);
                                     setGalleryLightboxIdx((p) => (p + 1) % galleryPhotos.length);
                                   }}
-                                  className="absolute right-1 sm:right-4 z-20 w-10 h-10 rounded-full bg-black/60 hover:bg-amber-400 hover:text-stone-950 border border-white/20 flex items-center justify-center transition"
+                                  className="absolute right-1 sm:right-4 z-20 w-10 h-10 rounded-full bg-black/75 hover:bg-amber-400 hover:text-stone-950 border border-white/25 flex items-center justify-center transition"
                                 >
                                   <ChevronRight className="w-5 h-5" />
                                 </button>
                               </div>
-                            </motion.div>
+                            </div>,
+                            document.body
                           )}
-                        </AnimatePresence>
                       </>
                     );
                   })()}
