@@ -78,12 +78,20 @@ const KBS_COUNTRIES = [
 ];
 
 export function getKbsCountryCode(rawNat = '') {
-  const norm = String(rawNat || '').trim().toLocaleUpperCase('tr-TR');
-  if (!norm) return 1;
-  if (/^\d+$/.test(norm)) return Number(norm);
+  const raw = String(rawNat || '').trim();
+  const normTr = raw.toLocaleUpperCase('tr-TR');
+  const normEn = raw.toUpperCase();
+  if (!normTr) return 1;
+  if (/^\d+$/.test(normTr)) return Number(normTr);
+  const tokensTr = normTr.split(/[^A-ZÇĞİÖŞÜ0-9]+/).filter(Boolean);
+  const tokensEn = normEn.split(/[^A-Z0-9]+/).filter(Boolean);
   for (const [code, name, aliases] of KBS_COUNTRIES) {
-    if (norm === name || norm.includes(name)) return code;
-    if (aliases.split(',').some((a) => norm === a || norm.includes(a))) return code;
+    if (normTr === name || normEn === name || normTr.includes(name) || normEn.includes(name)) return code;
+    const aliasList = aliases.split(',').map((a) => a.trim()).filter(Boolean);
+    for (const a of aliasList) {
+      if (normTr === a || normEn === a || tokensTr.includes(a) || tokensEn.includes(a)) return code;
+      if (a.length >= 4 && (normTr.includes(a) || normEn.includes(a))) return code;
+    }
   }
   return 1;
 }

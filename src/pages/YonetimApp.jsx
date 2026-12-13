@@ -2604,8 +2604,8 @@ export default function YonetimApp() {
       // TC sütunu yalnızca gerçek 11 haneli TC kimlik no için; pasaportlu Türk vatandaşı belge no ile, uyruk 1 bildirilir
       const isTcNat = natUpper.includes('TÜRK') || natUpper.includes('TURK') || natUpper === 'TR' || natUpper === 'TC' || natUpper === 'TUR';
       const isTc = /^\d{11}$/.test(rawDoc) && (g.id_type === 'TC_KIMLIK' || isTcNat);
-      const tc = isTc ? rawDoc.replace(/\D/g, '') : '';
-      const belge = isTc ? '0' : rawDoc;
+      const tc = isTc ? rawDoc.replace(/\D/g, '') : null;
+      const belge = isTc ? '0' : (rawDoc || null);
       const ad = cleanAlphaSpace(g.first_name || (g.full_name || '').split(' ')[0] || '');
       const soyad = cleanAlphaSpace(g.last_name || (g.full_name || '').split(' ').slice(1).join(' ') || '');
       let dob = '';
@@ -2616,18 +2616,29 @@ export default function YonetimApp() {
         dob = String(g.birth_date).replace(/[^\d.]/g, '');
       }
       const cinsiyet = g.gender === 'erkek' ? 'Erkek' : g.gender === 'kadin' ? 'Kadın' : '';
-      let telDigits = String(g.phone || '').replace(/\D/g, '').replace(/^00/, '');
+      const rawPhone = g.phone
+        || g.reservations?.guest_phone
+        || list.find((other) => other.reservation_id === g.reservation_id && other.phone)?.phone
+        || '';
+      let telDigits = String(rawPhone).replace(/\D/g, '').replace(/^00/, '');
       if (telDigits.startsWith('90') && telDigits.length === 12) telDigits = telDigits.slice(2);
       else if (telDigits.startsWith('0') && telDigits.length === 11) telDigits = telDigits.slice(1);
       const tel = telDigits.length === 10 && telDigits.startsWith('5')
         ? `${telDigits.slice(0, 3)} ${telDigits.slice(3, 6)} ${telDigits.slice(6, 8)} ${telDigits.slice(8, 10)}`
-        : '';
+        : (telDigits || null);
       const uyrukKod = isTc || isTcNat ? 1 : getKbsCountryCode(g.nationality);
-      const plaka = cleanAlphaNum(g.vehicle_plate || '');
-      const oda = cleanAlphaNum(g.reservations?.rooms?.room_number || g.reservations?.room_id || '');
+      const plaka = cleanAlphaNum(g.vehicle_plate || '') || null;
+      const oda = cleanAlphaNum(g.reservations?.rooms?.room_number || g.reservations?.room_id || '') || null;
       return [tc, belge, ad, soyad, dob, cinsiyet, tel, plaka, oda, uyrukKod];
     });
     const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
+    // Resmi KBS Örnek Liste şablonundaki gibi metin sütunlarını '@' formatıyla işaretle
+    for (let rIdx = 1; rIdx <= rows.length; rIdx++) {
+      for (const colIdx of [0, 1, 2, 3, 4, 5, 6, 7, 8]) {
+        const addr = XLSX.utils.encode_cell({ r: rIdx, c: colIdx });
+        if (ws[addr] && ws[addr].t === 's') ws[addr].z = '@';
+      }
+    }
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Sayfa1');
     const suffix = customLabel ? `${customLabel}-` : modeOrGuests === true ? 'bugun-giris-' : '';

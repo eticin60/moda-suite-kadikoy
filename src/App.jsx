@@ -1218,7 +1218,11 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
             </div>
             <button
               type="button"
-              onClick={() => setIsFullscreen(true)}
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsDragging(false);
+                setIsFullscreen(true);
+              }}
               className="px-2.5 py-1 rounded-full bg-amber-400/90 hover:bg-amber-300 text-stone-950 font-bold text-[11px] flex items-center gap-1 shadow-md transition"
               title="Tam Boyut & Kaydırarak Gez"
             >
@@ -1251,21 +1255,19 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
 
       {/* Tam Boyut Büyütülebilir & Kaydırılabilir Galeri Lightbox (Body Portal — arkadaki modaldan tamamen bağımsız) */}
       {typeof document !== 'undefined' &&
+        isFullscreen &&
         createPortal(
-          <AnimatePresence>
-            {isFullscreen && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.22 }}
-                onWheel={(e) => {
-                  const delta = e.deltaY < 0 ? 0.2 : -0.2;
-                  setFsZoom((z) => Math.max(1, Math.min(2.5, Number((z + delta).toFixed(2)))));
-                }}
-                className="fixed inset-0 z-[120] bg-[#040710]/98 backdrop-blur-2xl flex flex-col justify-between p-3 sm:p-6"
-                onClick={() => setIsFullscreen(false)}
-              >
+          <div
+            onWheel={(e) => {
+              const delta = e.deltaY < 0 ? 0.2 : -0.2;
+              setFsZoom((z) => Math.max(1, Math.min(2.5, Number((z + delta).toFixed(2)))));
+            }}
+            className="fixed inset-0 z-[120] bg-[#040710]/98 backdrop-blur-2xl flex flex-col justify-between p-3 sm:p-6"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsFullscreen(false);
+            }}
+          >
                 <div
                   className="flex flex-wrap items-center justify-between gap-2.5 text-white z-10 pb-2 border-b border-white/10"
                   onClick={(e) => e.stopPropagation()}
@@ -1296,7 +1298,10 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
                     </div>
                     <button
                       type="button"
-                      onClick={() => setIsFullscreen(false)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsFullscreen(false);
+                      }}
                       className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 flex items-center justify-center"
                       aria-label="Kapat"
                     >
@@ -1377,9 +1382,7 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
                     ))}
                   </div>
                 )}
-              </motion.div>
-            )}
-          </AnimatePresence>,
+          </div>,
           document.body
         )}
     </div>
