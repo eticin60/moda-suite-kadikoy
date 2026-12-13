@@ -1402,7 +1402,16 @@ const GlassSelect = ({ value, onChange, options, className = '' }) => {
         onClick={() => setOpen((o) => !o)}
         className="w-full rounded-xl bg-white/[0.08] hover:bg-white/[0.12] backdrop-blur-md border border-white/20 focus:border-amber-400 px-3.5 py-2.5 text-left text-xs sm:text-sm text-white flex items-center justify-between gap-2 transition"
       >
-        <span className="truncate">{current?.label}</span>
+        <span className="min-w-0 flex-1">
+          <span className={current?.sublabel ? 'block font-semibold text-white leading-snug' : 'block truncate'}>
+            {current?.label}
+          </span>
+          {current?.sublabel && (
+            <span className="block text-[11px] text-amber-200/90 leading-snug mt-0.5">
+              {current.sublabel}
+            </span>
+          )}
+        </span>
         <ChevronRight
           className={`w-4 h-4 text-amber-300 shrink-0 transition-transform duration-200 ${
             open ? '-rotate-90' : 'rotate-90'
@@ -1439,7 +1448,16 @@ const GlassSelect = ({ value, onChange, options, className = '' }) => {
                       : 'text-stone-200 hover:bg-white/[0.08] hover:text-white'
                   }`}
                 >
-                  <span className="truncate">{opt.label}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className={opt.sublabel ? 'block font-medium leading-snug' : 'block truncate'}>
+                      {opt.label}
+                    </span>
+                    {opt.sublabel && (
+                      <span className="block text-[11px] text-stone-300/90 leading-snug mt-0.5">
+                        {opt.sublabel}
+                      </span>
+                    )}
+                  </span>
                   {active && <CheckCircle2 className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
                 </button>
               );
@@ -2872,6 +2890,9 @@ export default function App() {
                     <p className="text-xs text-stone-200 mt-1 leading-relaxed">
                       {t.rota.stops[selectedStop.id]?.desc || selectedStop.desc}
                     </p>
+                    <p className="text-[10px] text-stone-400 mt-1">
+                      KDV (%10) ve %2 Konaklama Vergisi dahildir.
+                    </p>
                   </div>
                 </div>
               </SpatialGlassCard>
@@ -3249,9 +3270,6 @@ export default function App() {
                               </strong>
                             </span>
                           </div>
-                          <p className="text-[10px] text-stone-400 mt-1">
-                            KDV (%10) ve %2 Konaklama Vergisi dahildir.
-                          </p>
                         </div>
                         <button
                           onClick={() => setInspectSuite(suite)}
@@ -3459,6 +3477,9 @@ export default function App() {
                     </div>
                     <p className="text-xs sm:text-sm text-stone-200">
                       {t.bahceSection.overlayDesc}
+                    </p>
+                    <p className="text-[10px] text-stone-400 mt-1">
+                      KDV (%10) ve %2 Konaklama Vergisi dahildir.
                     </p>
                   </div>
                 </div>
@@ -4064,6 +4085,9 @@ export default function App() {
                     </p>
                     <p className="text-[11px] text-stone-400 mt-0.5">
                       {t.footer.subtext}
+                    </p>
+                    <p className="text-[10px] text-stone-400 mt-1">
+                      KDV (%10) ve %2 Konaklama Vergisi dahildir.
                     </p>
                   </div>
                 </div>
@@ -4824,9 +4848,6 @@ export default function App() {
                           <div className="text-[11px] text-amber-300 mt-0.5">
                             {suite.gallery.length + 1} Fotoğraf • İncele →
                           </div>
-                          <p className="text-[10px] text-stone-400 mt-1">
-                            KDV (%10) ve %2 Konaklama Vergisi dahildir.
-                          </p>
                         </div>
                       </button>
                     ))}
@@ -5120,9 +5141,6 @@ export default function App() {
                           <div className="text-[10px] text-stone-200/90 truncate">
                             Kadıköy Moda Suite ışıklar ve yılbaşı ruhuyla yeni yıla hazır ✨
                           </div>
-                          <p className="text-[10px] text-stone-400 mt-1">
-                            KDV (%10) ve %2 Konaklama Vergisi dahildir.
-                          </p>
                         </div>
                       </div>
                       <span className="text-lg leading-none shrink-0">🎁</span>
@@ -5148,8 +5166,8 @@ export default function App() {
                         }`}
                       >
                         {selectedAvailability.isAvailable
-                          ? `✓ ${bookingSuite.roomNum} ${t.suitesSection.available}`
-                          : `✕ ${bookingSuite.roomNum} ${t.suitesSection.full}`}
+                          ? `✓ Oda ${bookingSuite.roomNum} ${String(t.suitesSection.available).replace(/^[✓✕]\s*/, '')}`
+                          : `✕ Oda ${bookingSuite.roomNum} ${String(t.suitesSection.full).replace(/^[✓✕]\s*/, '')}`}
                       </span>
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
@@ -5163,9 +5181,11 @@ export default function App() {
                         options={SUITES_DATA.map((s) => {
                           const av = isRoomAvailable(s.roomNum, checkInDate, nights, syncedBookings);
                           const sName = t.suites[s.id]?.name || s.name;
+                          const avText = String(av.isAvailable ? t.suitesSection.available : t.suitesSection.full).replace(/^[✓✕]\s*/, '');
                           return {
                             value: s.id,
-                            label: `${sName} — ${t.suitesSection.weekday} ₺${s.price.toLocaleString('tr-TR')} / ${t.suitesSection.weekend} ₺${s.weekendPrice.toLocaleString('tr-TR')} (${av.isAvailable ? t.suitesSection.available : t.suitesSection.full})`,
+                            label: sName,
+                            sublabel: `${t.suitesSection.weekday} ₺${s.price.toLocaleString('tr-TR')} • ${t.suitesSection.weekend} ₺${s.weekendPrice.toLocaleString('tr-TR')} • ${avText}`,
                           };
                         })}
                       />
@@ -5206,6 +5226,9 @@ export default function App() {
                         </span>
                       )}
                     </p>
+                    <p className="text-[10px] text-stone-400 mt-1">
+                      KDV (%10) ve %2 Konaklama Vergisi dahildir.
+                    </p>
                   </div>
 
                   {!selectedAvailability.isAvailable && (() => {
@@ -5224,9 +5247,6 @@ export default function App() {
                               {checkInDate} ({nights} gece) için müsait süitlerimizden birine tek dokunuşla geçebilirsiniz:
                             </p>
                           </div>
-                          <p className="text-[10px] text-stone-400 mt-1">
-                            KDV (%10) ve %2 Konaklama Vergisi dahildir.
-                          </p>
                         </div>
                         {freeAlts.length > 0 ? (
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1">
@@ -5284,7 +5304,7 @@ export default function App() {
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs text-stone-300 mb-1">Kimlik Türü (İsteğe Bağlı)</label>
                       <select
@@ -5416,6 +5436,9 @@ export default function App() {
                     </p>
                     <p className="text-[11px] text-stone-200 pt-1 border-t border-white/10 leading-relaxed">
                       ⚖️ <strong>Tüketici Bilgilendirmesi:</strong> Hizmet sağlayıcı Gulex Turizm Otelcilik Ltd. Şti. (Kadıköy V.D., VKN 4111098671), Caferağa Mah. Rızapaşa Sk. No:33 İç Kapı No:1 Kadıköy/İstanbul — Moda Pansiyon, Turizm İşletmesi Belgesi 27443, {HOTEL_INFO.contactEmail}. Belirli tarihli konaklama hizmetlerinde Mesafeli Sözleşmeler Yönetmeliği m.15/1-g gereği cayma hakkı bulunmaz; iptal/iade koşulları Resmi Politikalar &gt; İptal &amp; İade bölümündedir. Şikâyetlerinizi bize veya parasal sınırlar dahilinde Tüketici Hakem Heyeti / Tüketici Mahkemesi&apos;ne iletebilirsiniz.
+                    </p>
+                    <p className="text-[10px] text-stone-400 mt-1">
+                      KDV (%10) ve %2 Konaklama Vergisi dahildir.
                     </p>
                   </div>
 
