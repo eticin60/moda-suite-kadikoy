@@ -1264,7 +1264,7 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
               const delta = e.deltaY < 0 ? 0.2 : -0.2;
               setFsZoom((z) => Math.max(1, Math.min(2.5, Number((z + delta).toFixed(2)))));
             }}
-            className="fixed inset-0 z-[120] bg-black/40 backdrop-blur-md flex items-center justify-center p-2 sm:p-6"
+            className="fixed inset-0 z-[120] bg-black/45 backdrop-blur-sm flex items-center justify-center p-2 sm:p-6"
             onClick={(e) => {
               e.stopPropagation();
               setIsFullscreen(false);
@@ -1272,13 +1272,13 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full h-full max-w-6xl rounded-3xl overflow-hidden bg-white/[0.12] backdrop-blur-xl border border-white/30 shadow-2xl flex flex-col justify-between p-3 sm:p-6"
+              className="relative w-full h-full max-w-6xl rounded-3xl overflow-hidden bg-[#0c1324]/85 backdrop-blur-md border border-amber-400/35 shadow-2xl flex flex-col justify-between p-3 sm:p-6"
             >
               <img
                 src="assets/69258.jpg"
                 alt=""
                 aria-hidden="true"
-                className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.25] saturate-115"
+                className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.28] saturate-115"
               />
                 <div
                   className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 text-white pb-2.5 border-b border-white/15"
@@ -1949,6 +1949,12 @@ export default function App() {
   const worldBgX = useTransform(smoothProgress, [0, 0.45, 0.8, 1], ['0%', '2.5%', '-2.5%', '1%']);
   const worldBgRotate = useTransform(smoothProgress, [0, 0.5, 1], [0, 1.2, -0.9]);
 
+  const [showSplash, setShowSplash] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setShowSplash(false), 3000);
+    return () => clearTimeout(timer);
+  }, []);
+
   const [lang, setLang] = useState(() => {
     try {
       const saved = localStorage.getItem('modasuite_lang');
@@ -2493,6 +2499,32 @@ export default function App() {
       <WinterSnowCanvas />
       <NewYearGarland />
       <NewYearCountdown lang={lang} />
+
+      {/* 3 Saniyelik Liquid Glass Açılış Animasyonu */}
+      {showSplash && (
+        <div
+          onClick={() => setShowSplash(false)}
+          className="fixed inset-0 z-[200] flex items-center justify-center p-6 cursor-pointer select-none"
+          style={{ background: "#12192b url('assets/69258.jpg') center/cover no-repeat" }}
+        >
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(245,158,11,0.18),transparent_55%)] bg-[#0a1020]/50 backdrop-blur-xl" />
+          <div className="relative z-10 flex flex-col items-center gap-3.5 px-8 py-7 rounded-[28px] bg-white/[0.11] border border-amber-400/45 shadow-[0_24px_60px_rgba(0,0,0,0.48)] backdrop-blur-2xl text-center">
+            <img
+              src="assets/glass-emblem-logo.jpg"
+              alt="Moda Suite Hotel"
+              className="w-24 h-24 rounded-full object-cover border-2 border-amber-400/70 shadow-[0_10px_28px_rgba(245,158,11,0.3)]"
+            />
+            <div className="font-serif text-2xl font-bold tracking-[0.22em] text-white">MODA SUITE</div>
+            <div className="text-[11px] tracking-[0.18em] uppercase text-amber-300">Boutique Suites &amp; Arka Bahçe</div>
+            <div className="w-40 h-1 rounded-full bg-white/15 overflow-hidden mt-1">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-amber-300 via-amber-400 to-orange-400"
+                style={{ animation: 'modaSplashProgress 3s linear forwards' }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* --- APPLE DYNAMIC ISLAND TARZI ÇİFT KATMANLI ŞEFFAF LIQUID GLASS ÜST BAR --- */}
       <header
@@ -5007,7 +5039,7 @@ export default function App() {
                           galleryLightboxIdx !== null &&
                           createPortal(
                             <div
-                              className="fixed inset-0 z-[120] bg-black/40 backdrop-blur-md flex items-center justify-center p-2 sm:p-6"
+                              className="fixed inset-0 z-[120] bg-black/45 backdrop-blur-sm flex items-center justify-center p-2 sm:p-6"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setGalleryLightboxIdx(null);
@@ -5015,13 +5047,13 @@ export default function App() {
                             >
                               <div
                                 onClick={(e) => e.stopPropagation()}
-                                className="relative w-full h-full max-w-6xl rounded-3xl overflow-hidden bg-white/[0.12] backdrop-blur-xl border border-white/30 shadow-2xl flex flex-col justify-between p-3 sm:p-6"
+                                className="relative w-full h-full max-w-6xl rounded-3xl overflow-hidden bg-[#0c1324]/85 backdrop-blur-md border border-amber-400/35 shadow-2xl flex flex-col justify-between p-3 sm:p-6"
                               >
                                 <img
                                   src="assets/69258.jpg"
                                   alt=""
                                   aria-hidden="true"
-                                  className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.25] saturate-115"
+                                  className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.28] saturate-115"
                                 />
                               <div
                                 className="relative z-10 flex items-center justify-between gap-3 text-white pb-2.5 border-b border-white/15"

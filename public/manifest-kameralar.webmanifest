@@ -4,9 +4,10 @@
   "description": "Kadıköy Moda Suite Hotel 8-Kanal Canlı NVR Güvenlik & Kamera İzleme Uygulaması",
   "start_url": "/kameralar.html",
   "scope": "/",
-  "display": "standalone",
-  "background_color": "#090e1a",
-  "theme_color": "#090e1a",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#00000000",
+  "theme_color": "#00000000",
   "icons": [
     {
       "src": "/app-icon-192.png",

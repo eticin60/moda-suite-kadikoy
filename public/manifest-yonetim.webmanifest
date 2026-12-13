@@ -5,11 +5,11 @@
   "description": "Kadıköy Moda Suite & Arka Bahçe Otel Yönetim, Rezervasyon, KBS ve Operasyon Uygulaması",
   "start_url": "/yonetim.html",
   "scope": "/yonetim.html",
-  "display": "standalone",
-  "display_override": ["standalone", "fullscreen"],
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
   "orientation": "any",
-  "background_color": "#0c1427",
-  "theme_color": "#0c1427",
+  "background_color": "#00000000",
+  "theme_color": "#00000000",
   "icons": [
     {
       "src": "/app-icon-192.png",

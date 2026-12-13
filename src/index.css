@@ -55,13 +55,25 @@
   background-clip: padding-box;
 }
 
-/* iOS Notch / Safe Area Şeffaf Status Bar Desteği */
+/* iOS Notch / Safe Area Şeffaf Status Bar & Alt Nav Bar Desteği */
+html,
+body {
+  min-height: 100dvh;
+  min-height: -webkit-fill-available;
+  background-color: transparent;
+}
+
 .safe-top {
   padding-top: max(0.85rem, env(safe-area-inset-top));
 }
 
 .safe-bottom {
   padding-bottom: max(0.85rem, env(safe-area-inset-bottom));
+}
+
+@keyframes modaSplashProgress {
+  0% { width: 0%; }
+  100% { width: 100%; }
 }
 
 /* --- LIQUID GLASS + KIŞ BUZLU CAM EFEKTİ (Frosted Ice Glass) --- */
