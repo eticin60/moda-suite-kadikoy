@@ -4745,8 +4745,7 @@ export default function App() {
       {/* =====================================================================
           MODAL 1: 360° SÜRÜKLE-BAK & ÇOKLU FOTOĞRAF ODA İNCELEME STÜDYOSU
       ===================================================================== */}
-      <AnimatePresence>
-        {inspectSuite && (
+      {inspectSuite && (
           <div
             className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
             onClick={() => setInspectSuite(null)}
@@ -4849,14 +4848,12 @@ export default function App() {
               </div>
             </div>
           </div>
-        )}
-      </AnimatePresence>
+      )}
 
       {/* =====================================================================
           MODAL 2: MODA SUITE & ARKA BAHÇE FOTOĞRAF GALERİSİ
       ===================================================================== */}
-      <AnimatePresence>
-        {photoManagerOpen && (
+      {photoManagerOpen && (
           <div
             className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
             onClick={() => setPhotoManagerOpen(false)}
@@ -5123,8 +5120,7 @@ export default function App() {
               </div>
             </div>
           </div>
-        )}
-      </AnimatePresence>
+      )}
 
       {/* =====================================================================
           MODAL 3: DİREKT REZERVASYON & WHATSAPP ONAY PENCERESİ
