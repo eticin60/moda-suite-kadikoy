@@ -78,7 +78,7 @@ const KBS_COUNTRIES = [
 ];
 
 export function getKbsCountryCode(rawNat = '') {
-  const norm = String(rawNat || '').trim().toUpperCase();
+  const norm = String(rawNat || '').trim().toLocaleUpperCase('tr-TR');
   if (!norm) return 1;
   if (/^\d+$/.test(norm)) return Number(norm);
   for (const [code, name, aliases] of KBS_COUNTRIES) {

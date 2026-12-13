@@ -2619,7 +2619,9 @@ export default function YonetimApp() {
       let telDigits = String(g.phone || '').replace(/\D/g, '').replace(/^00/, '');
       if (telDigits.startsWith('90') && telDigits.length === 12) telDigits = telDigits.slice(2);
       else if (telDigits.startsWith('0') && telDigits.length === 11) telDigits = telDigits.slice(1);
-      const tel = telDigits.length === 10 ? `${telDigits.slice(0, 3)} ${telDigits.slice(3, 6)} ${telDigits.slice(6, 8)} ${telDigits.slice(8, 10)}` : telDigits;
+      const tel = telDigits.length === 10 && telDigits.startsWith('5')
+        ? `${telDigits.slice(0, 3)} ${telDigits.slice(3, 6)} ${telDigits.slice(6, 8)} ${telDigits.slice(8, 10)}`
+        : '';
       const uyrukKod = isTc || isTcNat ? 1 : getKbsCountryCode(g.nationality);
       const plaka = cleanAlphaNum(g.vehicle_plate || '');
       const oda = cleanAlphaNum(g.reservations?.rooms?.room_number || g.reservations?.room_id || '');
