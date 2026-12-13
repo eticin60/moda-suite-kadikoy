@@ -1164,9 +1164,11 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
         onPointerLeave={handlePointerUp}
         onClick={(e) => {
           if (e.target.closest('button') || hasDraggedRef.current) return;
+          setIsDragging(false);
           setIsFullscreen(true);
         }}
         className="relative h-44 sm:h-56 w-full rounded-2xl overflow-hidden border border-amber-400/35 bg-[#121c33] cursor-grab active:cursor-grabbing select-none touch-none"
@@ -1262,7 +1264,7 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
               const delta = e.deltaY < 0 ? 0.2 : -0.2;
               setFsZoom((z) => Math.max(1, Math.min(2.5, Number((z + delta).toFixed(2)))));
             }}
-            className="fixed inset-0 z-[120] bg-[#040710]/95 backdrop-blur-2xl flex flex-col justify-between p-3 sm:p-6"
+            className="fixed inset-0 z-[120] bg-[#060b16]/75 backdrop-blur-md flex flex-col justify-between p-3 sm:p-6"
             onClick={(e) => {
               e.stopPropagation();
               setIsFullscreen(false);
@@ -4509,7 +4511,7 @@ export default function App() {
                 ))}
               </div>
 
-              <div tabIndex={-1} ref={(el) => { if (el) el.focus({ preventScroll: true }); }} className="text-xs sm:text-sm text-stone-200 leading-relaxed space-y-3 max-h-[52vh] overflow-y-auto overscroll-contain pr-2 rounded-2xl bg-white/[0.03] border border-white/10 p-4 sm:p-5 outline-none">
+              <div tabIndex={-1} className="text-xs sm:text-sm text-stone-200 leading-relaxed space-y-3 max-h-[52vh] overflow-y-auto overscroll-contain pr-2 rounded-2xl bg-white/[0.03] border border-white/10 p-4 sm:p-5 outline-none">
                 {legalModal === 'privacy' && (
                   <ol className="list-decimal pl-4 space-y-2.5">
                     <li>
@@ -4745,20 +4747,13 @@ export default function App() {
       ===================================================================== */}
       <AnimatePresence>
         {inspectSuite && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/35 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
+          <div
+            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
             onClick={() => setInspectSuite(null)}
           >
-            <motion.div
-              initial={{ scale: 0.9, y: 24, opacity: 0 }}
-              animate={{ scale: 1, y: 0, opacity: 1 }}
-              exit={{ scale: 0.92, y: 16, opacity: 0 }}
-              transition={{ type: 'spring', damping: 24, stiffness: 260 }}
+            <div
               onClick={(e) => e.stopPropagation()}
-              className="relative max-w-3xl w-full rounded-3xl overflow-hidden bg-white/[0.12] backdrop-blur-2xl border border-white/30 shadow-2xl"
+              className="relative max-w-3xl w-full rounded-3xl overflow-hidden bg-[#0c1324]/85 backdrop-blur-md border border-white/25 shadow-2xl"
             >
               <img
                 src="assets/69258.jpg"
@@ -4766,7 +4761,7 @@ export default function App() {
                 aria-hidden="true"
                 className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.22] saturate-115"
               />
-              <div tabIndex={-1} ref={(el) => { if (el) el.focus({ preventScroll: true }); }} className="relative z-10 max-h-[90vh] overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-3 outline-none">
+              <div tabIndex={-1} className="relative z-10 max-h-[90vh] overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-3 outline-none">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <span className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
@@ -4852,8 +4847,8 @@ export default function App() {
                 </button>
               </div>
               </div>
-            </motion.div>
-          </motion.div>
+            </div>
+          </div>
         )}
       </AnimatePresence>
 
@@ -4862,19 +4857,13 @@ export default function App() {
       ===================================================================== */}
       <AnimatePresence>
         {photoManagerOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/65 backdrop-blur-lg flex items-center justify-center p-3 sm:p-4"
+          <div
+            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
             onClick={() => setPhotoManagerOpen(false)}
           >
-            <motion.div
-              initial={{ scale: 0.92, y: 24, opacity: 0 }}
-              animate={{ scale: 1, y: 0, opacity: 1 }}
-              exit={{ scale: 0.94, y: 16, opacity: 0 }}
+            <div
               onClick={(e) => e.stopPropagation()}
-              className="relative max-w-4xl w-full rounded-3xl overflow-hidden bg-white/[0.12] backdrop-blur-2xl border border-amber-400/40 shadow-2xl"
+              className="relative max-w-4xl w-full rounded-3xl overflow-hidden bg-[#0c1324]/85 backdrop-blur-md border border-amber-400/40 shadow-2xl"
             >
               <img
                 src="assets/69258.jpg"
@@ -4882,7 +4871,7 @@ export default function App() {
                 aria-hidden="true"
                 className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.22] saturate-115"
               />
-              <div tabIndex={-1} ref={(el) => { if (el) el.focus({ preventScroll: true }); }} className="relative z-10 max-h-[90vh] overflow-y-auto overscroll-contain p-5 sm:p-7 space-y-5 outline-none">
+              <div tabIndex={-1} className="relative z-10 max-h-[90vh] overflow-y-auto overscroll-contain p-5 sm:p-7 space-y-5 outline-none">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <img
@@ -4988,7 +4977,7 @@ export default function App() {
                           galleryLightboxIdx !== null &&
                           createPortal(
                             <div
-                              className="fixed inset-0 z-[120] bg-[#040710]/95 backdrop-blur-2xl flex flex-col justify-between p-3 sm:p-6"
+                              className="fixed inset-0 z-[120] bg-[#060b16]/75 backdrop-blur-md flex flex-col justify-between p-3 sm:p-6"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setGalleryLightboxIdx(null);
@@ -5132,8 +5121,8 @@ export default function App() {
                 </button>
               </div>
               </div>
-            </motion.div>
-          </motion.div>
+            </div>
+          </div>
         )}
       </AnimatePresence>
 
@@ -5212,7 +5201,7 @@ export default function App() {
                 aria-hidden="true"
                 className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.24] saturate-115"
               />
-              <div tabIndex={-1} ref={(el) => { if (el) el.focus({ preventScroll: true }); }} className="relative z-10 max-h-[90vh] overflow-y-auto overscroll-contain overflow-x-hidden p-4 sm:p-7 outline-none">
+              <div tabIndex={-1} className="relative z-10 max-h-[90vh] overflow-y-auto overscroll-contain overflow-x-hidden p-4 sm:p-7 outline-none">
               <button
                 onClick={() => setBookingModalOpen(false)}
                 className="absolute top-5 right-5 w-9 h-9 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-stone-200 hover:text-white"
