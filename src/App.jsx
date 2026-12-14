@@ -5261,7 +5261,7 @@ export default function App() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-lg flex items-center justify-center p-3 sm:p-4"
+            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-md flex items-center justify-center p-2 sm:p-4"
             onClick={() => setBookingModalOpen(false)}
           >
             <motion.div
@@ -5269,7 +5269,7 @@ export default function App() {
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.94, y: 16, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className={`relative max-w-lg w-full rounded-3xl overflow-hidden bg-white/[0.12] backdrop-blur-2xl shadow-2xl transition-colors duration-300 ${
+              className={`relative max-w-lg w-full max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] flex flex-col rounded-3xl overflow-hidden bg-white/[0.12] backdrop-blur-xl shadow-2xl transition-colors duration-300 ${
                 stayPricing.hasNyeNight
                   ? 'border-2 border-amber-300/75 ring-1 ring-rose-400/45'
                   : 'border border-amber-400/45'
@@ -5278,9 +5278,9 @@ export default function App() {
               {stayPricing.hasNyeNight && (
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none select-none relative z-20 flex items-center justify-between px-4 py-1.5 bg-gradient-to-r from-rose-950/90 via-emerald-950/90 to-rose-950/90 border-b border-amber-300/40"
+                  className="pointer-events-none select-none relative z-20 shrink-0 flex items-center justify-between px-2.5 sm:px-4 py-1.5 bg-gradient-to-r from-rose-950/90 via-emerald-950/90 to-rose-950/90 border-b border-amber-300/40"
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1 sm:gap-2">
                     {[
                       'bg-amber-300',
                       'bg-rose-400',
@@ -5296,14 +5296,14 @@ export default function App() {
                       />
                     ))}
                   </div>
-                  <span className="text-[11px] font-bold tracking-wide text-amber-200 flex items-center gap-1.5">
+                  <span className="text-[10px] sm:text-[11px] font-bold tracking-wide text-amber-200 flex items-center gap-1 sm:gap-1.5 whitespace-nowrap">
                     <span>🎄</span>
                     <span>🎅</span>
                     <span>Yılbaşı Gecesi</span>
                     <span>✨</span>
                     <span>🎁</span>
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1 sm:gap-2">
                     {[
                       'bg-emerald-400',
                       'bg-amber-300',
@@ -5327,7 +5327,7 @@ export default function App() {
                 aria-hidden="true"
                 className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.24] saturate-115"
               />
-              <div tabIndex={-1} className="relative z-10 max-h-[calc(100dvh-1.25rem)] sm:max-h-[90vh] overflow-y-auto overscroll-contain overflow-x-hidden p-3.5 sm:p-7 outline-none">
+              <div tabIndex={-1} className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain overflow-x-hidden p-3.5 sm:p-7 outline-none">
               {!bookingConfirmed ? (
                 <form onSubmit={handleBookingSubmit} className="space-y-4">
                   <div>
