@@ -2566,6 +2566,8 @@ export default function App() {
       refreshPublicOccupiedDates();
       setBookingError(/overlap|no_overlap|exclusion|dolu/i.test(String(res?.error || ''))
         ? (lang === 'tr' ? 'Bu tarihlerde oda az önce doldu. Lütfen başka bir tarih/oda seçin veya WhatsApp ile bize yazın.' : 'This room was just booked for these dates. Please choose another date/room or message us on WhatsApp.')
+        : /numara|yoğun|telefon/i.test(String(res?.error || ''))
+        ? (lang === 'tr' ? String(res.error) : 'Too many booking attempts. Please message us on WhatsApp.')
         : (lang === 'tr' ? 'Rezervasyon şu an kaydedilemedi. Lütfen tekrar deneyin veya aşağıdaki WhatsApp butonuyla bize yazın.' : 'The booking could not be saved right now. Please try again or message us on WhatsApp.'));
       trackSiteEvent('booking_error', { reason: 'server_reject' }, lang);
       return null;

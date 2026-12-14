@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Camera,
   Maximize2,
@@ -19,10 +19,6 @@ import {
   Eye,
   Lock,
   LogOut,
-  History,
-  Rewind,
-  FastForward,
-  X,
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 
@@ -66,7 +62,6 @@ export default function KameralarApp() {
   const [focusedCam, setFocusedCam] = useState(null);
   const [onlineStatus, setOnlineStatus] = useState('checking');
   const [liveClock, setLiveClock] = useState(() => new Date());
-  const [playbackCh, setPlaybackCh] = useState(null);
 
   const cleanBase = bridgeBase.trim().replace(/\/$/, '') || DEFAULT_BRIDGE;
   const isAuthorized = Boolean(session || (staffSession && (staffSession.role === 'patron' || staffSession.role === 'developer')));
@@ -356,10 +351,6 @@ export default function KameralarApp() {
               <span>{cleanBase === DEFAULT_BRIDGE ? 'Uzak Ağ' : 'Yerel'}</span>
             </button>
 
-            <button type="button" onClick={() => setPlaybackCh(activeCamCh || 1)} className="px-3 py-1.5 rounded-xl bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/40 text-sky-100 font-bold flex items-center gap-1">
-              <History className="w-3.5 h-3.5" /> Kayıtlar
-            </button>
-
             <button type="button" onClick={() => setNonce((n) => n + 1)} className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold flex items-center gap-1 shadow">
               <RefreshCw className="w-3.5 h-3.5" /> Yenile
             </button>
@@ -445,7 +436,6 @@ export default function KameralarApp() {
                     <div className="text-[10px] text-amber-300/80 truncate">{cam.location || `Kanal ${cam.channel_num}`}</div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
-                    <button type="button" onClick={() => setPlaybackCh(cam.channel_num)} title="Geri Sar" aria-label="Geri sar" className="p-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/40 text-sky-200"><History className="w-3.5 h-3.5" /></button>
                     <button type="button" onClick={() => downloadSnapshot(cam)} title="Fotoğraf İndir" className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-gray-200"><Download className="w-3.5 h-3.5" /></button>
                     <button type="button" onClick={() => setFocusedCam(cam)} title="Tam Ekran" className="p-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400 text-amber-300 hover:text-slate-950 transition"><Maximize2 className="w-3.5 h-3.5" /></button>
                   </div>
@@ -482,7 +472,6 @@ export default function KameralarApp() {
             <div className="flex items-center gap-2">
               <button type="button" onClick={() => { const idx = cameras.findIndex((c) => c.channel_num === focusedCam.channel_num); setFocusedCam(cameras[(idx - 1 + cameras.length) % cameras.length]); }} className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white"><ChevronLeft className="w-4 h-4" /></button>
               <button type="button" onClick={() => { const idx = cameras.findIndex((c) => c.channel_num === focusedCam.channel_num); setFocusedCam(cameras[(idx + 1) % cameras.length]); }} className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white"><ChevronRight className="w-4 h-4" /></button>
-              <button type="button" onClick={() => { setPlaybackCh(focusedCam.channel_num); setFocusedCam(null); }} className="px-3 py-2 rounded-xl bg-sky-500 text-slate-950 font-bold text-xs flex items-center gap-1"><History className="w-3.5 h-3.5" /> Geri Sar</button>
               <button type="button" onClick={() => downloadSnapshot(focusedCam)} className="px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs flex items-center gap-1"><Download className="w-3.5 h-3.5" /> Fotoğraf</button>
               <button type="button" onClick={() => setFocusedCam(null)} className="p-2 rounded-xl bg-rose-500/85 hover:bg-rose-500 text-white"><Minimize2 className="w-4 h-4" /></button>
             </div>
@@ -493,172 +482,6 @@ export default function KameralarApp() {
         </div>
       )}
 
-      {playbackCh && (
-        <PlaybackPanel base={cleanBase} camKey={camKey} cameras={cameras} initialCh={playbackCh} onClose={() => setPlaybackCh(null)} />
-      )}
-    </div>
-  );
-}
-
-const pad2 = (n) => String(n).padStart(2, '0');
-const dayKey = (d) => `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
-const segLabel = (name) => `${name.slice(9, 11)}:${name.slice(11, 13)}`;
-
-function PlaybackPanel({ base, camKey, cameras, initialCh, onClose }) {
-  const [ch, setCh] = useState(initialCh || cameras[0]?.channel_num || 1);
-  const [day, setDay] = useState(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-  });
-  const [items, setItems] = useState([]);
-  const [status, setStatus] = useState({ loading: true, error: '', rec: null });
-  const [idx, setIdx] = useState(-1);
-  const [speed, setSpeed] = useState(1);
-  const [jump, setJump] = useState('');
-  const videoRef = useRef(null);
-  const k = camKey ? `k=${encodeURIComponent(camKey)}` : '';
-
-  useEffect(() => {
-    fetch(`${base}/rec/status?${k}`, { credentials: 'include' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setStatus((s) => ({ ...s, rec: d })))
-      .catch(() => {});
-  }, [base, k]);
-
-  useEffect(() => {
-    let alive = true;
-    setStatus((s) => ({ ...s, loading: true, error: '' }));
-    fetch(`${base}/rec/list?cam=${ch}&day=${day.replace(/-/g, '')}&${k}`, { credentials: 'include' })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status === 404 ? 'old' : String(r.status)))))
-      .then((d) => {
-        if (!alive) return;
-        const list = (d?.items || []).filter((x) => !x.recording);
-        setItems(list);
-        setIdx(list.length ? list.length - 1 : -1);
-        setStatus((s) => ({ ...s, loading: false }));
-      })
-      .catch((e) => {
-        if (!alive) return;
-        setItems([]);
-        setIdx(-1);
-        setStatus((s) => ({ ...s, loading: false, error: e.message === 'old' ? 'Kayıt servisi otel bilgisayarında henüz güncellenmedi.' : 'Kayıtlara ulaşılamadı. Otel bilgisayarı ve kamera köprüsü açık mı?' }));
-      });
-    return () => { alive = false; };
-  }, [base, ch, day, k]);
-
-  useEffect(() => {
-    if (videoRef.current) videoRef.current.playbackRate = speed;
-  }, [speed, idx]);
-
-  const cur = idx >= 0 ? items[idx] : null;
-  const src = cur ? `${base}/rec/file/${ch}/${cur.name}?${k}` : '';
-  const seek = (sec) => {
-    const v = videoRef.current;
-    if (!v) return;
-    const t = v.currentTime + sec;
-    if (t < 0 && idx > 0) { setIdx(idx - 1); return; }
-    if (v.duration && t > v.duration && idx < items.length - 1) { setIdx(idx + 1); return; }
-    v.currentTime = Math.max(0, t);
-  };
-  const doJump = () => {
-    const m = jump.match(/^(\d{1,2}):?(\d{2})$/);
-    if (!m || !items.length) return;
-    const target = `${pad2(m[1])}${m[2]}00`;
-    let best = 0;
-    items.forEach((it, i) => { if (it.name.slice(9) <= `${target}.mp4`) best = i; });
-    setIdx(best);
-    const segStart = Number(items[best].name.slice(9, 11)) * 60 + Number(items[best].name.slice(11, 13));
-    const offsetSec = Math.max(0, (Number(m[1]) * 60 + Number(m[2]) - segStart) * 60);
-    setTimeout(() => { if (videoRef.current) videoRef.current.currentTime = offsetSec; }, 400);
-  };
-  const hours = useMemo(() => {
-    const g = {};
-    items.forEach((it, i) => { const h = it.name.slice(9, 11); (g[h] = g[h] || []).push({ ...it, i }); });
-    return Object.entries(g);
-  }, [items]);
-
-  return (
-    <div className="fixed inset-0 z-50 bg-[#070c18]/97 backdrop-blur-md flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
-      <div className="px-3 sm:px-5 py-3 border-b border-white/15 bg-[#0e1934] flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <History className="w-5 h-5 text-amber-300 shrink-0" />
-          <div className="min-w-0">
-            <div className="font-serif font-bold text-white text-sm sm:text-lg">Kayıtlar • Geri Sar</div>
-            <div className="text-[11px] text-amber-300 truncate">{cur ? `${day.split('-').reverse().join('.')} • ${segLabel(cur.name)} parçası` : 'Kamera ve gün seçin'}</div>
-          </div>
-        </div>
-        <button type="button" onClick={onClose} aria-label="Kayıtları kapat" className="p-2 rounded-xl bg-rose-500/85 hover:bg-rose-500 text-white"><X className="w-4 h-4" /></button>
-      </div>
-
-      <div className="flex-1 min-h-0 overflow-y-auto">
-        <div className="max-w-5xl mx-auto p-3 sm:p-5 space-y-3">
-          <div className="flex flex-wrap gap-2 text-xs">
-            <select value={ch} onChange={(e) => setCh(Number(e.target.value))} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white min-w-0 max-w-full">
-              {cameras.map((c) => <option key={c.channel_num} value={c.channel_num}>{c.name}</option>)}
-            </select>
-            <input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
-            <div className="flex items-center gap-1">
-              <input inputMode="numeric" placeholder="Saat (14:30)" value={jump} onChange={(e) => setJump(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') doJump(); }} className="w-28 rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white" />
-              <button type="button" onClick={doJump} className="px-3 py-2 rounded-xl bg-amber-400 text-slate-950 font-bold">Git</button>
-            </div>
-          </div>
-
-          <div className="aspect-video w-full bg-black rounded-2xl overflow-hidden border border-white/10 flex items-center justify-center">
-            {cur ? (
-              <video
-                key={src}
-                ref={videoRef}
-                src={src}
-                controls
-                autoPlay
-                playsInline
-                className="w-full h-full object-contain"
-                onEnded={() => { if (idx < items.length - 1) setIdx(idx + 1); }}
-              />
-            ) : (
-              <div className="text-center text-xs text-gray-300 px-6">
-                {status.loading ? 'Kayıtlar yükleniyor…' : status.error || (status.rec && !status.rec.ffmpeg ? 'Kayıt kapalı: otel bilgisayarına ffmpeg kurulmalı.' : 'Bu gün için kayıt yok.')}
-              </div>
-            )}
-          </div>
-
-          {cur && (
-            <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
-              <button type="button" onClick={() => setIdx(Math.max(0, idx - 1))} disabled={idx <= 0} className="px-3 py-2 rounded-xl bg-white/10 text-white disabled:opacity-40 flex items-center gap-1"><ChevronLeft className="w-4 h-4" /> Önceki 5 dk</button>
-              <button type="button" onClick={() => seek(-30)} className="px-3 py-2 rounded-xl bg-white/10 text-white flex items-center gap-1"><Rewind className="w-4 h-4" /> 30 sn</button>
-              <button type="button" onClick={() => seek(30)} className="px-3 py-2 rounded-xl bg-white/10 text-white flex items-center gap-1">30 sn <FastForward className="w-4 h-4" /></button>
-              <button type="button" onClick={() => setIdx(Math.min(items.length - 1, idx + 1))} disabled={idx >= items.length - 1} className="px-3 py-2 rounded-xl bg-white/10 text-white disabled:opacity-40 flex items-center gap-1">Sonraki 5 dk <ChevronRight className="w-4 h-4" /></button>
-              <div className="flex items-center bg-black/40 border border-white/15 rounded-xl p-0.5">
-                {[1, 2, 4, 8].map((sp) => (
-                  <button key={sp} type="button" onClick={() => setSpeed(sp)} className={`px-2.5 py-1.5 rounded-lg font-bold ${speed === sp ? 'bg-amber-400 text-slate-950' : 'text-gray-300'}`}>{sp}x</button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {hours.length > 0 && (
-            <div className="space-y-2">
-              {hours.map(([h, segs]) => (
-                <div key={h} className="flex items-start gap-2">
-                  <span className="w-10 shrink-0 text-[11px] font-mono text-amber-300 pt-1.5">{h}:00</span>
-                  <div className="flex flex-wrap gap-1">
-                    {segs.map((sg) => (
-                      <button key={sg.name} type="button" onClick={() => setIdx(sg.i)} className={`px-2 py-1 rounded-lg text-[11px] font-mono border ${sg.i === idx ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-white/[0.06] border-white/10 text-gray-200 hover:bg-white/15'}`}>
-                        {segLabel(sg.name)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          {status.rec && (
-            <p className="text-[11px] text-gray-400">
-              Kayıt: {status.rec.ffmpeg ? `${status.rec.recording}/${status.rec.channels?.length || 8} kanal kaydediliyor` : 'kapalı'} • {status.rec.retentionHours} saat saklanır • Son 5 dakika parça tamamlanınca listede görünür.
-            </p>
-          )}
-        </div>
-      </div>
     </div>
   );
 }

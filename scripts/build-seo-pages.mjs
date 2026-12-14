@@ -45,7 +45,7 @@ const minPrice = Math.min(...SUITES_DATA.map((s) => s.price));
 const maxPrice = Math.max(...SUITES_DATA.map((s) => s.weekendPrice));
 const wa = (text) => `https://wa.me/${H.wa}?text=${encodeURIComponent(text)}`;
 const roomUrl = (s) => `/odalar/${s.id}/`;
-const bookUrl = (s) => `/?oda=${s.roomNum}`;
+const bookUrl = (s) => `/?rez=1&oda=${s.roomNum}`;
 
 // Yakın yerler — yaklaşık kuş uçuşu mesafeye göre, yuvarlanmış süreler.
 const NEARBY = [
@@ -66,51 +66,94 @@ const NEARBY = [
 ];
 
 const CSS = `
-:root{--bg:#0b1222;--card:#121c33;--line:#22304f;--gold:#e9b949;--txt:#e8ecf5;--mut:#9fb0cf}
-*{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root{--bg:#0c1427;--glass:rgba(15,26,51,.62);--glass2:rgba(255,255,255,.07);--line:rgba(255,255,255,.15);--gold:#fbbf24;--gold2:#f97316;--txt:#f5f5f4;--mut:#cbd5e1;--serif:'Cormorant Garamond',Georgia,serif;--sans:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth;background:var(--bg)}
+body{margin:0;background:transparent;color:var(--txt);font:15.5px/1.7 var(--sans);overflow-x:hidden;-webkit-tap-highlight-color:transparent}
+.bgimg{position:fixed;inset:0;z-index:-2;background:url(/assets/69258.jpg) center/cover no-repeat;filter:saturate(1.1)}
+.bgfade{position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(11,19,36,.72),rgba(14,23,46,.80) 40%,rgba(8,14,28,.92)),radial-gradient(circle at 78% 20%,rgba(245,158,11,.14),transparent 55%),radial-gradient(circle at 15% 85%,rgba(16,185,129,.12),transparent 50%)}
 a{color:var(--gold)}img{max-width:100%;display:block}
-.wrap{max-width:1080px;margin:0 auto;padding:0 18px}
-header.top{position:sticky;top:0;z-index:5;background:rgba(11,18,34,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-header.top .wrap{display:flex;align-items:center;gap:14px;height:62px}
-header.top .brand{display:flex;align-items:center;gap:10px;color:var(--txt);text-decoration:none;font-weight:700;letter-spacing:.04em}
-header.top .brand img{width:38px;height:38px;border-radius:50%}
-header.top nav{margin-left:auto;display:flex;gap:14px;font-size:14px;flex-wrap:wrap}
-header.top nav a{color:var(--mut);text-decoration:none}header.top nav a:hover{color:var(--txt)}
-.hero{position:relative;min-height:360px;display:flex;align-items:flex-end;overflow:hidden}
-.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.55)}
-.hero .wrap{position:relative;padding-bottom:34px;padding-top:80px}
-.crumb{font-size:13px;color:var(--mut);margin:0 0 8px}.crumb a{color:var(--mut)}
-h1{font-size:clamp(28px,4.6vw,44px);line-height:1.15;margin:0 0 12px}
-h2{font-size:26px;margin:44px 0 14px}h3{font-size:19px;margin:0 0 6px}
-.lead{font-size:18px;color:#d5dcec;max-width:760px}
-.cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
-.btn{display:inline-block;padding:12px 18px;border-radius:999px;font-weight:700;text-decoration:none}
-.btn.gold{background:var(--gold);color:#111}.btn.wa{background:#1fae5b;color:#fff}.btn.line{border:1px solid var(--line);color:var(--txt)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
-.card img{aspect-ratio:4/3;object-fit:cover;width:100%}
-.card .b{padding:14px 16px 18px}.card .m{color:var(--mut);font-size:14px}
-.price{color:var(--gold);font-weight:800}
-.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;padding:0;list-style:none}
-.facts li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:15px}
-ul.feat{columns:2;gap:24px;padding-left:18px}@media(max-width:640px){ul.feat{columns:1}}
-table{width:100%;border-collapse:collapse;font-size:15px}td{padding:9px 6px;border-bottom:1px solid var(--line)}td:last-child{color:var(--mut);text-align:right}
-.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
-.gal img{aspect-ratio:4/3;object-fit:cover;border-radius:12px;width:100%}
-details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:8px 0}
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px}
+.glass{background:var(--glass);border:1px solid var(--line);border-radius:28px;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 24px 60px rgba(0,0,0,.38)}
+header.top{position:sticky;top:0;z-index:20;padding:10px 12px 0;padding-top:max(10px,env(safe-area-inset-top))}
+header.top .bar{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:7px 8px 7px 10px;border-radius:999px;background:rgba(15,26,51,.72);border:1px solid var(--line);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 14px 40px rgba(0,0,0,.45)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff;min-width:0}
+.brand img{width:40px;height:40px;border-radius:50%;border:2px solid rgba(251,191,36,.7);object-fit:cover;flex:none}
+.brand b{display:block;font:700 18px/1 var(--serif);letter-spacing:.22em;white-space:nowrap}
+.brand small{display:block;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#fcd34d;white-space:nowrap;margin-top:3px}
+header.top nav{margin-left:auto;display:flex;align-items:center;gap:4px;font-size:13px}
+header.top nav a{color:#e7e5e4;text-decoration:none;padding:7px 12px;border-radius:999px;white-space:nowrap}
+header.top nav a:hover{background:rgba(255,255,255,.08);color:#fff}
+header.top nav a.go{background:linear-gradient(90deg,var(--gold),var(--gold2));color:#1c1917;font-weight:700;box-shadow:0 8px 22px rgba(245,158,11,.3)}
+@media(max-width:760px){header.top nav a:not(.go){display:none}.brand small{display:none}.brand b{font-size:16px}}
+.hero{margin:18px auto 0;max-width:1180px;padding:0 18px}
+.hero .glass{overflow:hidden;position:relative;min-height:440px;display:flex;align-items:flex-end}
+.hero .glass>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero .glass:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,14,28,.05) 20%,rgba(8,14,28,.55) 55%,rgba(8,14,28,.94))}
+.hero .in{position:relative;z-index:1;padding:28px clamp(18px,4vw,44px) 32px;width:100%}
+.crumb{font-size:12.5px;color:var(--mut);margin:0 0 12px}.crumb a{color:var(--mut);text-decoration:none}.crumb a:hover{color:#fff}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 13px;border-radius:999px;background:rgba(251,191,36,.14);border:1px solid rgba(251,191,36,.45);color:#fde68a;font-size:11.5px;font-weight:700;letter-spacing:.08em}
+h1{font:700 clamp(32px,5.4vw,58px)/1.06 var(--serif);margin:12px 0 10px;color:#fff;text-shadow:0 6px 24px rgba(0,0,0,.9);letter-spacing:-.005em}
+h1 .g,h2 .g{background:linear-gradient(90deg,#fcd34d,#fdba74,#fde68a);-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font:700 clamp(26px,3.4vw,36px)/1.15 var(--serif);margin:0 0 14px;color:#fff}
+h3{font:700 21px/1.2 var(--serif);margin:0 0 4px;color:#fff}h3 a{color:#fff;text-decoration:none}
+.lead{font-size:16.5px;color:#e7e5e4;max-width:720px;margin:0;text-shadow:0 2px 10px rgba(0,0,0,.9)}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:16px;font-weight:700;font-size:14.5px;text-decoration:none;transition:transform .15s,filter .15s}
+.btn:hover{transform:translateY(-1px);filter:brightness(1.08)}
+.btn.gold{background:linear-gradient(90deg,var(--gold),var(--gold2));color:#1c1917;box-shadow:0 14px 35px rgba(245,158,11,.35)}
+.btn.wa{background:rgba(16,185,129,.18);border:1px solid rgba(52,211,153,.5);color:#a7f3d0}
+.btn.line{background:rgba(255,255,255,.08);border:1px solid var(--line);color:#fff}
+main.wrap{padding-top:22px}
+section.box{padding:clamp(20px,3.2vw,34px);margin:18px 0}
+.eyebrow{font-size:11.5px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:16px 0 0;list-style:none}
+.chips li{padding:8px 14px;border-radius:14px;background:var(--glass2);border:1px solid var(--line);font-size:14px;color:#e7e5e4}
+.chips li b{color:#fde68a;font-weight:700}
+.price{font:700 30px/1 var(--serif);color:#fcd34d}
+.pricebox{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 18px;margin-top:16px}
+.pricebox span{color:var(--mut);font-size:13.5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:24px;overflow:hidden;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);transition:border-color .2s,transform .2s}
+.card:hover{border-color:rgba(251,191,36,.6);transform:translateY(-2px)}
+.card img{aspect-ratio:4/3;object-fit:cover;width:100%;height:auto}
+.card .b{padding:14px 16px 18px}.card .m{color:var(--mut);font-size:13.5px;margin:2px 0 8px}
+.card .price{font-size:22px}
+ul.feat{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;padding:0;margin:0;list-style:none}
+ul.feat li{padding:10px 14px 10px 38px;border-radius:14px;background:var(--glass2);border:1px solid var(--line);position:relative;font-size:14.5px}
+ul.feat li:before{content:"✓";position:absolute;left:14px;top:9px;color:var(--gold);font-weight:800}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;padding:0;list-style:none;margin:16px 0 0}
+.facts li{background:var(--glass2);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:14.5px}
+table{width:100%;border-collapse:collapse;font-size:14.5px}td{padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.08)}td:last-child{color:#fde68a;text-align:right;white-space:nowrap;padding-left:12px}
+@media(max-width:520px){td:last-child{white-space:normal}}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.gal img{aspect-ratio:4/3;object-fit:cover;border-radius:18px;width:100%;height:auto;cursor:zoom-in;border:1px solid var(--line)}
+.gal.bento{grid-template-columns:repeat(4,1fr);grid-auto-rows:170px}
+.gal.bento img{aspect-ratio:auto;height:100%}
+.gal.bento img:first-child{grid-column:span 2;grid-row:span 2}.gal.bento img:last-child:not(:first-child){grid-column:span var(--s4,1)}
+@media(max-width:760px){.gal.bento{grid-template-columns:repeat(2,1fr);grid-auto-rows:130px}.gal.bento img:last-child:not(:first-child){grid-column:span var(--s2,1)}}
+.lb{position:fixed;inset:0;z-index:50;background:rgba(5,9,18,.92);display:none;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(8px)}
+.lb.on{display:flex}.lb img{max-height:92vh;border-radius:18px}
+details{background:var(--glass2);border:1px solid var(--line);border-radius:16px;padding:12px 16px;margin:8px 0}
 summary{cursor:pointer;font-weight:700}
-footer{margin-top:60px;border-top:1px solid var(--line);padding:28px 0 90px;color:var(--mut);font-size:14px}
+.two{display:grid;grid-template-columns:1.1fr .9fr;gap:18px}@media(max-width:860px){.two{grid-template-columns:1fr}}
+.two section.box{margin:0}
+footer{margin-top:40px;padding:0 18px 100px}
+footer .glass{max-width:1180px;margin:0 auto;padding:26px;color:var(--mut);font-size:13.5px}
 footer .cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px}
-.float{position:fixed;right:14px;bottom:14px;z-index:9;display:flex;gap:8px}
-.float a{padding:12px 16px;border-radius:999px;font-weight:700;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+footer a{color:#fde68a}
+.float{position:fixed;right:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:30;display:flex;gap:8px}
+.float a{box-shadow:0 10px 26px rgba(0,0,0,.5);background:#128c4a;border:1px solid rgba(52,211,153,.6);color:#fff}
+.mob{display:none}
+@media(max-width:760px){.hero{padding:0 10px}.hero .glass{min-height:420px;border-radius:24px}.hero .glass:after{background:linear-gradient(180deg,rgba(8,14,28,.2),rgba(8,14,28,.7) 40%,rgba(8,14,28,.96))}.crumb{display:none}.hero .cta .line{display:none}.cta .btn{flex:1 1 auto;justify-content:center}main.wrap{padding:12px 10px 0}section.box{border-radius:24px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 `;
 
 const NAV = {
-  tr: [['/odalar/', 'Odalar'], ['/galeri/', 'Galeri'], ['/kadikoy-otel/', 'Kadıköy Otel'], ['/kadikoy-semtleri-ve-ulasim/', 'Konum'], ['/', 'Rezervasyon']],
-  en: [['/en/#rooms', 'Rooms'], ['/galeri/', 'Gallery'], ['/', 'Book']],
-  ru: [['/ru/#rooms', 'Номера'], ['/galeri/', 'Галерея'], ['/', 'Бронирование']],
-  de: [['/de/#rooms', 'Zimmer'], ['/galeri/', 'Galerie'], ['/', 'Buchen']],
+  tr: [['/odalar/', 'Odalar'], ['/galeri/', 'Galeri'], ['/kadikoy-otel/', 'Kadıköy Otel'], ['/kadikoy-semtleri-ve-ulasim/', 'Konum']],
+  en: [['/en/#rooms', 'Rooms'], ['/galeri/', 'Gallery']],
+  ru: [['/ru/#rooms', 'Номера'], ['/galeri/', 'Галерея']],
+  de: [['/de/#rooms', 'Zimmer'], ['/galeri/', 'Galerie']],
 };
 const LANG_SWITCH = [['/', 'TR'], ['/en/', 'EN'], ['/ru/', 'RU'], ['/de/', 'DE']];
 
@@ -137,7 +180,17 @@ const hotelLd = () => ({
   aggregateRating: { '@type': 'AggregateRating', ratingValue: 4.0, reviewCount: H.reviews, bestRating: 5 },
 });
 
-function layout({ path, lang = 'tr', title, desc, h1, crumbs = [], heroImg, lead, body, ld = [], alternates, noindex = false }) {
+// Başlığın " — " sonrası ana sayfadaki gibi altın tonlu ikinci satır olur.
+const h1Html = (t) => { const i = t.indexOf(' — '); return i > 0 ? `${esc(t.slice(0, i))}<br><span class="g">${esc(t.slice(i + 3))}</span>` : esc(t); };
+// Gövde içeriği <h2> başlıklarına göre ana sayfadaki gibi ayrı cam kutulara bölünür. "<!--raw-->" ile başlayan gövde olduğu gibi kalır.
+// Bento galeride son fotoğraf satırın kalanını doldurur (4 sütun masaüstü, 2 sütun telefon; ilk fotoğraf 2x2).
+const bentoSpan = (n) => { const r4 = (n + 3) % 4, r2 = (n + 3) % 2; return ` style="--s4:${r4 ? 5 - r4 : 1};--s2:${r2 ? 2 : 1}"`; };
+const boxify = (html) => {
+  if (html.startsWith('<!--raw-->')) return html;
+  return html.split(/(?=<h2[\s>])/).map((c) => c.trim()).filter(Boolean).map((c) => `<section class="glass box">${c}</section>`).join('\n');
+};
+
+function layout({ path, lang = 'tr', title, desc, h1, crumbs = [], heroImg, lead, body, ld = [], alternates, noindex = false, badge = '', book = '/', heroExtra = '' }) {
   const canon = SITE + path;
   const alt = alternates
     ? alternates.map(([hl, p]) => `<link rel="alternate" hreflang="${hl}" href="${SITE}${p}">`).join('\n')
@@ -166,7 +219,9 @@ ${alt}
 <meta property="og:url" content="${canon}"><meta property="og:image" content="${SITE}${heroImg ? img(heroImg) : '/og-preview.jpg'}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="theme-color" content="#0b1222">
+<meta name="theme-color" content="#0c1427">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}var __c=false;try{__c=localStorage.getItem('modasuite_cookie_consent_v1')==='all'}catch(e){}gtag('consent','default',{ad_storage:__c?'granted':'denied',ad_user_data:__c?'granted':'denied',ad_personalization:__c?'granted':'denied',analytics_storage:__c?'granted':'denied',wait_for_update:500});gtag('js',new Date());gtag('config','AW-18606224749');
 document.addEventListener('click', function (e) {
         var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
@@ -201,27 +256,31 @@ document.addEventListener('click', function (e) {
 ${lds}
 </head>
 <body>
-<header class="top"><div class="wrap"><a class="brand" href="/"><img src="/app-icon-192.png" alt="Moda Suit logo" width="38" height="38">MODA SUIT</a><nav>${nav}</nav></div></header>
-<section class="hero">${heroImg ? `<img src="${img(heroImg)}" alt="${esc(h1)}" fetchpriority="high">` : ''}<div class="wrap">
+<div class="bgimg" aria-hidden="true"></div><div class="bgfade" aria-hidden="true"></div>
+<header class="top"><div class="bar"><a class="brand" href="/"><img src="/assets/main-logo.jpg" alt="Moda Suit logo" width="40" height="40"><span><b>MODA SUIT</b><small>Boutique Suites &amp; Arka Bahçe</small></span></a><nav>${nav}<a class="go" href="${book}">${bookLbl}</a></nav></div></header>
+<section class="hero"><div class="glass">${heroImg ? `<img src="${img(heroImg)}" alt="${esc(h1)}" fetchpriority="high">` : ''}<div class="in">
 ${crumbs.length ? `<p class="crumb"><a href="/">Moda Suit</a> › ${crumbs.map(([p, n]) => `<a href="${p}">${esc(n)}</a> › `).join('')}${esc(h1)}</p>` : ''}
-<h1>${esc(h1)}</h1>${lead ? `<p class="lead">${lead}</p>` : ''}
-<div class="cta"><a class="btn gold" href="/">${bookLbl}</a><a class="btn wa" href="${wa(waText)}" rel="nofollow">${waLbl} ${H.waPretty}</a><a class="btn line" href="${H.phoneHref}">☎ ${H.phone}</a></div>
-</div></section>
-<main class="wrap">${body}</main>
-<footer><div class="wrap"><div class="cols">
-<div><strong>${esc(H.name)}</strong><br>${esc(H.street)}<br>${esc(H.district)}, ${H.postal} ${H.city}<br><a href="${H.maps}" rel="nofollow">Google Haritalar</a></div>
+${badge ? `<span class="pill">${esc(badge)}</span>` : ''}
+<h1>${h1Html(h1)}</h1>${lead ? `<p class="lead">${lead}</p>` : ''}${heroExtra}
+<div class="cta"><a class="btn gold" href="${book}">${bookLbl}</a><a class="btn wa" href="${wa(waText)}" rel="nofollow">${waLbl} ${H.waPretty}</a><a class="btn line" href="${H.phoneHref}">☎ ${H.phone}</a></div>
+</div></div></section>
+<main class="wrap">${boxify(body)}</main>
+<footer><div class="glass"><div class="cols">
+<div><strong style="color:#fff">${esc(H.name)}</strong><br>${esc(H.street)}<br>${esc(H.district)}, ${H.postal} ${H.city}<br><a href="${H.maps}" rel="nofollow">Google Haritalar</a></div>
 <div>☎ <a href="${H.phoneHref}">${H.phone}</a><br>WhatsApp: <a href="https://wa.me/${H.wa}" rel="nofollow">${H.waPretty}</a><br>✉ <a href="mailto:${H.mail}">${H.mail}</a></div>
 <div><a href="/odalar/">Odalar</a> · <a href="/galeri/">Galeri</a> · <a href="/hakkimizda/">Hakkımızda</a><br><a href="/kadikoy-otel/">Kadıköy otel</a> · <a href="/moda-otel/">Moda otel</a> · <a href="/kadikoy-gunluk-kiralik-daire/">Günlük kiralık daire</a><br><a href="/kadikoy-jakuzili-otel/">Jakuzili süit</a> · <a href="/kadikoy-pansiyon/">Pansiyon</a> · <a href="/kadikoy-semtleri-ve-ulasim/">Konum & semtler</a></div>
 <div>${langs}<br><a href="${H.ig}" rel="nofollow">Instagram</a> · <a href="${H.tt}" rel="nofollow">TikTok</a> · <a href="${H.fb}" rel="nofollow">Facebook</a><br><a href="/kvkk-aydinlatma-metni.html">KVKK</a> · ${esc(H.legal)}</div>
 </div></div></footer>
-<div class="float"><a class="btn wa" href="${wa(waText)}" rel="nofollow">💬 ${waLbl}</a></div>
+<div class="float"><a class="btn" href="${wa(waText)}" rel="nofollow">💬 ${waLbl}</a></div>
+<div class="lb" id="lb" role="dialog" aria-label="Fotoğraf"><img alt=""></div>
+<script>(function(){var lb=document.getElementById('lb'),im=lb.querySelector('img');document.addEventListener('click',function(e){var t=e.target;if(t.closest&&t.closest('.gal')&&t.tagName==='IMG'&&!t.closest('a')){im.src=t.currentSrc||t.src;im.alt=t.alt;lb.classList.add('on');}else if(t===lb||t===im){lb.classList.remove('on');}});document.addEventListener('keydown',function(e){if(e.key==='Escape')lb.classList.remove('on');});})();</script>
 </body></html>`;
 }
 
 const roomCard = (s, lang = 'tr', nameOverride) => `<article class="card"><a href="${roomUrl(s)}"><img src="${img(s.cover)}" alt="${esc(s.name)} — Moda Suit Kadıköy" loading="lazy" width="600" height="450"></a><div class="b">
 <h3><a href="${roomUrl(s)}">${esc(nameOverride || s.name)}</a></h3>
 <p class="m">${esc(s.area)} · ${esc(LANG_CAP[lang](s))}</p>
-<p><span class="price">${tl(s.price)}</span> <span class="m">${{ tr: '/ gece’den başlayan', en: '/ night from', ru: '/ ночь, от', de: '/ Nacht ab' }[lang]}</span></p>
+<p style="margin:0"><span class="price">${tl(s.price)}</span> <span class="m">${{ tr: '/ gece’den başlayan', en: '/ night from', ru: '/ ночь, от', de: '/ Nacht ab' }[lang]}</span></p>
 </div></article>`;
 
 const LANG_CAP = {
@@ -267,20 +326,23 @@ const add = (p, html) => pages.push([p, html]);
 for (const s of SUITES_DATA) {
   const others = SUITES_DATA.filter((x) => x.id !== s.id).slice(0, 3);
   const pics = [s.cover, ...s.gallery];
-  const body = `<h2>${esc(s.tagline)}</h2><p>${esc(s.spatialNote)}</p>
-<ul class="facts"><li>📐 ${esc(s.area)}</li><li>👥 ${esc(s.capacity)}</li><li>🛏 ${esc(s.beds)}</li><li>💰 Hafta içi ${tl(s.price)} · hafta sonu ${tl(s.weekendPrice)} / gece</li></ul>
-<div class="cta"><a class="btn gold" href="${bookUrl(s)}">Bu odayı rezerve et</a><a class="btn wa" href="${wa(`Merhaba, ${s.name} için müsaitlik sormak istiyorum.`)}" rel="nofollow">WhatsApp’tan sor</a></div>
-<h2>Fotoğraflar</h2><div class="gal">${pics.map((p, i) => `<img src="${img(p)}" alt="${esc(s.name)} fotoğraf ${i + 1}" loading="${i < 2 ? 'eager' : 'lazy'}" width="460" height="345">`).join('')}</div>
-<h2>Odada neler var?</h2><ul class="feat">${s.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
-<h2>Konum</h2>${nearbyTable()}
-<h2>Diğer süitler</h2><div class="grid">${others.map((o) => roomCard(o)).join('')}</div>`;
+  const body = `<!--raw--><div class="two">
+<section class="glass box"><p class="eyebrow">Oda ${esc(s.roomNum)} hakkında</p><h2>${esc(s.tagline)}</h2><p>${esc(s.spatialNote)}</p>
+<ul class="chips"><li>📐 <b>${esc(s.area)}</b></li><li>👥 ${esc(s.capacity)}</li><li>🛏 ${esc(s.beds)}</li></ul>
+<div class="pricebox"><div><span>Hafta içi</span><div class="price">${tl(s.price)}</div></div><div><span>Hafta sonu</span><div class="price">${tl(s.weekendPrice)}</div></div><span>gecelik, tarihe göre değişir</span></div>
+<div class="cta"><a class="btn gold" href="${bookUrl(s)}">Bu odayı rezerve et</a><a class="btn wa" href="${wa(`Merhaba, ${s.name} için müsaitlik sormak istiyorum.`)}" rel="nofollow">WhatsApp’tan sor</a></div></section>
+<section class="glass box"><p class="eyebrow">Odada neler var</p><h2>Olanaklar</h2><ul class="feat">${s.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul></section>
+</div>
+<section class="glass box"><p class="eyebrow">${pics.length} fotoğraf</p><h2>Odayı yakından görün</h2><div class="gal bento">${pics.map((p, i) => `<img src="${img(p)}" alt="${esc(s.name)} fotoğraf ${i + 1}" loading="${i < 3 ? 'eager' : 'lazy'}" width="460" height="345"${i === pics.length - 1 ? bentoSpan(pics.length) : ''}>`).join('')}</div></section>
+<section class="glass box"><p class="eyebrow">Moda, Kadıköy</p><h2>Konum ve yakın yerler</h2>${nearbyTable()}</section>
+<section class="glass box"><p class="eyebrow">Moda Suit</p><h2>Diğer süitler</h2><div class="grid">${others.map((o) => roomCard(o)).join('')}</div></section>`;
   const ld = {
     '@context': 'https://schema.org', '@type': 'HotelRoom', name: s.name, description: s.spatialNote,
     image: pics.slice(0, 4).map((p) => SITE + img(p)), floorSize: { '@type': 'QuantitativeValue', value: parseInt(s.area), unitCode: 'MTK' },
     occupancy: { '@type': 'QuantitativeValue', maxValue: Number(capNum(s)) }, bed: s.beds, containedInPlace: { '@id': `${SITE}/#hotel` },
     offers: { '@type': 'Offer', price: s.price, priceCurrency: 'TRY', url: SITE + bookUrl(s), availability: 'https://schema.org/InStock' },
   };
-  add(roomUrl(s), layout({ path: roomUrl(s), title: `${s.name} | Kadıköy Moda Suit Hotel`, desc: `${s.name}: ${s.tagline}. ${s.area}, ${s.capacity}. ${tl(s.price)}’den başlayan fiyat. Kadıköy Moda, Caferağa — doğrudan rezervasyon.`, h1: s.name, crumbs: [['/odalar/', 'Odalar']], heroImg: s.cover, lead: esc(s.tagline), body, ld: [ld, hotelLd()] }));
+  add(roomUrl(s), layout({ path: roomUrl(s), title: `${s.name} | Kadıköy Moda Suit Hotel`, desc: `${s.name}: ${s.tagline}. ${s.area}, ${s.capacity}. ${tl(s.price)}’den başlayan fiyat. Kadıköy Moda, Caferağa — doğrudan rezervasyon.`, h1: s.name, crumbs: [['/odalar/', 'Odalar']], heroImg: s.cover, lead: esc(s.tagline), badge: s.badge, book: bookUrl(s), body, ld: [ld, hotelLd()] }));
 }
 
 // ---------- Konu sayfaları (TR) ----------
@@ -461,7 +523,7 @@ const REDIRECTS = {
 for (const s of SUITES_DATA) { REDIRECTS[`/oda-${s.roomNum}`] = roomUrl(s); REDIRECTS[`/${s.roomNum}-numara`] = roomUrl(s); }
 writeFileSync(join(DIST, '404.html'), `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Sayfa taşındı — Moda Suit Hotel</title>
 <script>(function(){var R=${JSON.stringify(REDIRECTS)};var p=decodeURIComponent(location.pathname).replace(/\\/+$/,'').toLowerCase()||'/';var t=R[p];if(!t){for(var k in R){if(p.indexOf(k+'/')===0){t=R[k];break}}}location.replace(t||'/');})();</script>
-</head><body style="background:#0b1222;color:#e8ecf5;font-family:system-ui;text-align:center;padding:80px 20px"><p>Sayfa taşındı. <a style="color:#e9b949" href="/">Ana sayfaya git</a></p></body></html>`);
+</head><body style="background:#0c1427;color:#f5f5f4;font-family:system-ui;text-align:center;padding:80px 20px"><p>Sayfa taşındı. <a style="color:#e9b949" href="/">Ana sayfaya git</a></p></body></html>`);
 
 // Site haritası: ana sayfa + tüm yeni sayfalar + KVKK
 const urls = ['/', ...pages.map(([p]) => p), '/kvkk-aydinlatma-metni.html'];

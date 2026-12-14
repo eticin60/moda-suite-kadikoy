@@ -4,7 +4,7 @@ api:
   listen: ":1984"
   origin: "*"
 
-# Geri sarma kaydı (cam-recorder.mjs) bu yerel RTSP çıkışını okur; dışarıya açık değildir.
+# RTSP çıkışı yalnızca bu bilgisayara açık (yerel ağa kapalı). Kayıt yapılmaz.
 rtsp:
   listen: "127.0.0.1:8554"
 

@@ -5,7 +5,6 @@ import net from 'net';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { createRecorder } from './cam-recorder.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -28,36 +27,6 @@ if (!CAM_KEY) {
 }
 
 const COOKIE_NAME = 'ms_cam_auth';
-const recorder = createRecorder(ROOT);
-const ALLOWED_ORIGINS = new Set(['https://www.modasuitehotel.com', 'https://modasuitehotel.com', 'https://moda-suite-kadikoy.vercel.app', 'http://localhost:5173']);
-
-function corsHeaders(req) {
-  const o = String(req.headers.origin || '');
-  return ALLOWED_ORIGINS.has(o) ? { 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Range', 'Access-Control-Expose-Headers': 'Content-Range, Content-Length', Vary: 'Origin' } : {};
-}
-
-// Geri sarma kayıtları: /rec/status, /rec/list?cam=N&day=YYYYMMDD, /rec/file/N/YYYYMMDD-HHMMSS.mp4
-function handleRec(req, res) {
-  const u = new URL(req.url || '/', 'http://127.0.0.1:1985');
-  const cors = corsHeaders(req);
-  if (req.method === 'OPTIONS') { res.writeHead(204, { ...cors, 'Access-Control-Allow-Methods': 'GET, OPTIONS' }); res.end(); return; }
-  for (const [k, v] of Object.entries(cors)) res.setHeader(k, v);
-  if (u.pathname === '/rec/status') {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify(recorder.status()));
-    return;
-  }
-  if (u.pathname === '/rec/list') {
-    const ch = Number(u.searchParams.get('cam'));
-    const day = String(u.searchParams.get('day') || '').replace(/\D/g, '').slice(0, 8);
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, items: ch ? recorder.list(ch, day) : [] }));
-    return;
-  }
-  const m = u.pathname.match(/^\/rec\/file\/(\d{1,2})\/(\d{8}-\d{6}\.mp4)$/);
-  if (m) { recorder.serveFile(req, res, Number(m[1]), m[2]); return; }
-  res.writeHead(404); res.end();
-}
 
 function isAuthorized(req) {
   const urlObj = new URL(req.url || '/', 'http://127.0.0.1:1985');
@@ -76,17 +45,12 @@ const server = http.createServer((req, res) => {
   req.on('error', () => {});
   res.on('error', () => {});
 
-  const isRec = String(req.url || '').startsWith('/rec/');
-  if (isRec && req.method === 'OPTIONS') { handleRec(req, res); return; }
   const auth = isAuthorized(req);
   if (!auth.ok) {
-    if (isRec) { res.writeHead(403, corsHeaders(req)); res.end(); return; }
     res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end('<!doctype html><body style="margin:0;background:#091020;color:#fca5a5;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;"><div><h2>🔒 Kadıköy Moda Suite — Yetkisiz Erişim</h2><p style="color:#cbd5e1;">Kameraları izlemek için <b>kameralar.html</b> üzerinden Yönetici veya Yazılım ID ile giriş yapın.</p></div></body>');
+    res.end('<!doctype html><body style="margin:0;background:#091020;color:#fca5a5;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;"><div><h2>🔒 Moda Suit — Yetkisiz Erişim</h2><p style="color:#cbd5e1;">Kameraları izlemek için <b>kameralar.html</b> üzerinden Yönetici veya Yazılım ID ile giriş yapın.</p></div></body>');
     return;
   }
-
-  if (isRec) { handleRec(req, res); return; }
 
   const proxyReq = http.request(
     {
@@ -154,5 +118,4 @@ server.on('upgrade', (req, socket, head) => {
 
 server.listen(1985, '127.0.0.1', () => {
   console.log('🔒 Kamera Güvenlik Kapısı aktif: 127.0.0.1:1985 -> go2rtc (1984)');
-  recorder.start();
 });
