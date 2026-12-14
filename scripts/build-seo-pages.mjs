@@ -176,7 +176,26 @@ document.addEventListener('click', function (e) {
         if (/^tel:/i.test(h)) to = 'AW-18606224749/HusFCM71vModEO3qkahF';
         else if (/wa\\.me\\/\\d|api\\.whatsapp\\.com\\/send\\?phone=|whatsapp:\\/\\/send\\?phone=/i.test(h)) to = 'AW-18606224749/nuC6CMv1vModEO3qkahF';
         if (to) gtag('event', 'conversion', { send_to: to, value: 1.0, currency: 'TRY' });
-      }, true);</script>
+        if (to) {
+          // Yönetim paneli sayacı: kimliksiz (ziyaretçi/oturum/cihaz bilgisi yok)
+          var src = 'Direkt';
+          try {
+            var q = new URLSearchParams(location.search), r = document.referrer || '';
+            if (q.has('gclid') || q.has('gbraid') || q.has('wbraid')) src = 'Google Reklam';
+            else if (sessionStorage.getItem('ms_src')) src = sessionStorage.getItem('ms_src');
+            else if (/google\\./i.test(r)) src = 'Google';
+            else if (r && r.indexOf('modasuitehotel.com') < 0) src = new URL(r).hostname.replace(/^www\\./, '');
+            sessionStorage.setItem('ms_src', src);
+          } catch (x) {}
+          var cons = ''; try { cons = localStorage.getItem('modasuite_cookie_consent_v1') || ''; } catch (x) {}
+          try {
+            fetch('https://moda-suite-kadikoy.vercel.app/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+              body: JSON.stringify({ event: 'site_click', lang: document.documentElement.lang || 'tr', consent: cons || 'pending', source: src,
+                meta: { type: /^tel:/i.test(h) ? 'phone' : 'whatsapp', label: (a.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 60), path: location.pathname } }) }).catch(function () {});
+          } catch (x) {}
+        }
+      }, true);
+      (function () { try { var q = new URLSearchParams(location.search); if (q.has('gclid') || q.has('gbraid') || q.has('wbraid')) sessionStorage.setItem('ms_src', 'Google Reklam'); } catch (x) {} })();</script>
 <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18606224749"></script>
 <style>${CSS.replace(/\s*\n\s*/g, '')}</style>
 ${lds}

@@ -76,7 +76,12 @@ function detectSourceChannel() {
   const combined = `${utm_source} ${rawRef}`.toLowerCase();
 
   let source = 'Direkt';
-  if (/google\./i.test(combined) || utm_source.toLowerCase() === 'google') source = 'Google';
+  const isAdClick = params.has('gclid') || params.has('gbraid') || params.has('wbraid') || utm_medium.toLowerCase() === 'cpc';
+  let stored = '';
+  try { stored = sessionStorage.getItem('ms_src') || ''; } catch {}
+  if (isAdClick) source = 'Google Reklam';
+  else if (stored) source = stored;
+  else if (/google\./i.test(combined) || utm_source.toLowerCase() === 'google') source = 'Google';
   else if (/instagram\.com|l\.instagram/i.test(combined) || utm_source.toLowerCase() === 'instagram') source = 'Instagram';
   else if (/tiktok\.com/i.test(combined)) source = 'TikTok';
   else if (/whatsapp|wa\.me/i.test(combined)) source = 'WhatsApp';
@@ -92,6 +97,7 @@ function detectSourceChannel() {
     }
   }
 
+  try { if (!stored || isAdClick) sessionStorage.setItem('ms_src', source); } catch {}
   return {
     source,
     referrer: rawRef || utm_source || 'direct',
@@ -121,7 +127,26 @@ export function setCookieConsent(val) {
 export function trackSiteEvent(event, meta = {}, lang = 'tr') {
   if (typeof window === 'undefined') return;
   const consent = getCookieConsent();
-  // KVKK: açık rıza ('all') yoksa yalnız rezervasyon sonucu (çerezsiz, işlem kaydı) gönderilir
+  const isContactClick = event === 'site_click' && (meta?.type === 'phone' || meta?.type === 'whatsapp');
+  // KVKK: açık rıza ('all') yoksa yalnız rezervasyon sonucu (çerezsiz, işlem kaydı) gönderilir.
+  // Telefon/WhatsApp tıklaması rıza olmadan da sayılır, ama kimliksiz: ziyaretçi/oturum/cihaz bilgisi gönderilmez.
+  if (consent !== 'all' && isContactClick) {
+    try {
+      fetch(TRACK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({
+          event,
+          lang,
+          consent: consent || 'pending',
+          source: detectSourceChannel().source,
+          meta: { type: meta.type, label: String(meta.label || '').slice(0, 60), path: window.location.pathname },
+        }),
+      }).catch(() => {});
+    } catch {}
+    return;
+  }
   if (consent !== 'all' && event !== 'booking_submit' && event !== 'booking_error') return;
 
   const { visitorId, sessionId, isReturning } = getVisitorContext();
@@ -148,9 +173,9 @@ export function trackSiteEvent(event, meta = {}, lang = 'tr') {
   try {
     if (
       typeof window.gtag === 'function' &&
-      (event === 'booking_submit' ||
-        (event === 'site_click' && (meta?.type === 'phone' || meta?.type === 'whatsapp')))
+      event === 'booking_submit'
     ) {
+      // Telefon/WhatsApp dönüşümleri index.html'deki tıklama dinleyicisi tarafından gönderilir.
       window.gtag('event', 'conversion', {
         send_to: 'AW-18606224749/a9FFCK_Ej8cdEO3qkahF',
         value: 1.0,

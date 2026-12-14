@@ -993,6 +993,51 @@ export function SiteAnalyticsPanel({ rooms = [] }) {
         </div>
       </div>
 
+      {/* TELEFON & WHATSAPP TIKLAMALARI (Google Ads dönüşümleriyle aynı tıklamalar) */}
+      {(() => {
+        const contact = events.filter((e) => e.status === 'site_click' && ['phone', 'whatsapp'].includes(e.details?.meta?.type));
+        const cnt = (list, type) => list.filter((e) => e.details?.meta?.type === type).length;
+        const periods = [
+          { lbl: 'Bugün', list: contact.filter(isToday) },
+          { lbl: 'Son 7 Gün', list: contact.filter((e) => withinDays(e, 7)) },
+          { lbl: 'Son 30 Gün', list: contact.filter((e) => withinDays(e, 30)) },
+        ];
+        const inPeriod = contact.filter((e) => filteredEvents.includes(e));
+        const groupBy = (fn) => Object.entries(inPeriod.reduce((m, e) => { const k = fn(e) || '—'; m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 6);
+        const bySource = groupBy((e) => e.details?.source || 'Direkt');
+        const byPage = groupBy((e) => e.details?.meta?.path || '/');
+        return (
+          <div className="rounded-2xl bg-black/40 p-4 border border-emerald-400/30 space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="font-bold text-emerald-200">📞 Telefon &amp; 💬 WhatsApp Tıklamaları</div>
+              <div className="text-[10px] text-gray-400">Sitede numaraya veya WhatsApp butonuna basan kişi sayısı (Google Ads'te "dönüşüm" olarak sayılır)</div>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {periods.map((p) => (
+                <div key={p.lbl} className="rounded-xl bg-black/40 p-3 border border-white/10">
+                  <div className="text-[10px] font-bold uppercase text-gray-400">{p.lbl}</div>
+                  <div className="text-lg font-extrabold text-white mt-0.5">📞 {cnt(p.list, 'phone')} <span className="text-emerald-300">• 💬 {cnt(p.list, 'whatsapp')}</span></div>
+                </div>
+              ))}
+            </div>
+            <div className="grid sm:grid-cols-2 gap-3 text-[11px]">
+              <div>
+                <div className="text-gray-400 font-bold mb-1">Nereden geldiler? (seçili dönem)</div>
+                {bySource.length === 0 ? <div className="text-gray-500">Henüz tıklama yok</div> : bySource.map(([k, v]) => (
+                  <div key={k} className="flex justify-between border-b border-white/5 py-0.5"><span className={k === 'Google Reklam' ? 'text-amber-300 font-bold' : 'text-gray-200'}>{k}</span><span className="text-white font-bold">{v}</span></div>
+                ))}
+              </div>
+              <div>
+                <div className="text-gray-400 font-bold mb-1">Hangi sayfada tıkladılar?</div>
+                {byPage.length === 0 ? <div className="text-gray-500">Henüz tıklama yok</div> : byPage.map(([k, v]) => (
+                  <div key={k} className="flex justify-between border-b border-white/5 py-0.5"><span className="text-gray-200 truncate pr-2">{k}</span><span className="text-white font-bold">{v}</span></div>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* VISUAL FUNNEL & DEVICE SPLIT BARS */}
       <div className="grid sm:grid-cols-2 gap-3">
         <div className="rounded-2xl bg-black/30 p-4 border border-white/10 space-y-2">

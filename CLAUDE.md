@@ -11,15 +11,18 @@ Never push to `main` without the owner's explicit OK — it is a production depl
 ```bash
 npm install
 npm run dev       # Vite dev server (all four HTML entry points)
-npm run build     # outputs to dist/
+npm run build     # outputs to dist/, then postbuild runs scripts/build-seo-pages.mjs
 npm run preview
 ```
+
+`postbuild` (`scripts/build-seo-pages.mjs`) writes static SEO pages into `dist/` (`/odalar/oda-N/`, `/kadikoy-otel/`, `/moda-otel/`, `/en/` `/ru/` `/de/` etc.), the `404.html` old-URL redirects and `sitemap.xml` (there is no `public/sitemap.xml`). Room data for both the React site and these pages comes from `src/data/suites.js`; hotel contact/legal facts are hard-coded in the script's `H` object, so keep them in sync with `index.html`/`App.jsx`. Head tags added to `index.html` (e.g. Ads conversion listener) must also be added to the script's page head.
 
 There is no test suite, linter or formatter configured. `api/` functions only run on Vercel (`vercel dev` locally); they are not served by Vite.
 
 Other scripts (run with Node directly, need env vars from `.env.local`):
-- `node scripts/sync-ical.mjs` — pulls OTA iCal feeds into Supabase (also run every 15 min by `.github/workflows/sync-ical.yml`).
-- `node scripts/whatsapp-bot.mjs` — local whatsapp-web.js bot (welcome messages, nightly 23:55 Z-Report JPEG); runs on the hotel PC via `scripts/start_whatsapp_bot.ps1` / `install_whatsapp_autostart.ps1`.
+- `node scripts/sync-ical.mjs` — pulls OTA iCal feeds into Supabase. Run every 10 min by the WhatsApp bot on the hotel PC (which also WhatsApps new OTA bookings to the owner numbers); `.github/workflows/sync-ical.yml` is only a backup (GitHub cron fires every few hours).
+- `node scripts/whatsapp-bot.mjs` — local whatsapp-web.js bot (welcome messages, nightly 23:55 Z-Report JPEG); runs on the hotel PC via `scripts/start_whatsapp_bot.ps1` / `install_whatsapp_autostart.ps1`. Bot changes reach the hotel PC only after someone runs `scripts/update-bot.ps1` there (git pull + npm install + restart, keeping the `.wwebjs_auth` session). `--health-now` triggers the weekly health report immediately.
+- `node --env-file=.env.local scripts/health-check.mjs` — read-only data health check (logic in `scripts/lib/healthCheck.mjs`, also sent weekly by the bot); exit code 2 means a check failed.
 - `scripts/start_camera_bridge.ps1` + `go2rtc.yaml` + `cam-auth-proxy.mjs` — local NVR camera bridge (optionally tunneled via cloudflared).
 - `python scripts/migrate_excel_to_supabase.py` — one-off import from `modasuitkadiköy-data.xlsx`.
 
