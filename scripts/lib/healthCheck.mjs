@@ -217,7 +217,7 @@ export async function runHealthCheck({ sbGet, siteUrl = 'https://www.modasuiteho
     if (!r.ok) throw new Error(`npm HTTP ${r.status}`);
     const latest = (await r.json()).version;
     if (latest === installed) ok.push(`📦 WhatsApp kütüphanesi güncel (${installed}) — kullanıcı adına mesaj desteği henüz yok`);
-    else warn.push(`📦 WhatsApp kütüphanesinin yeni sürümü çıktı: ${installed} → ${latest}. Claude'a "bot güncellemesi + kullanıcı adı desteği var mı bak" yazın`);
+    else warn.push(`📦 WhatsApp kütüphanesinin yeni sürümü çıktı: ${installed} → ${latest}. sistem sorumlusuna (Onurcan) bot güncellemesi için haber verin`);
   });
 
   return { ok, warn, fail, generatedAt: now.toISOString() };
@@ -233,6 +233,6 @@ export function formatHealthMessage({ ok, warn, fail }, { recipientName = '' } =
     ...(warn.length ? ['', '*🟡 Kontrol edilmeli:*', ...warn.map((l) => `• ${l}`)] : []),
     ...(ok.length ? ['', '*🟢 Sorunsuz:*', ...ok.map((l) => `• ${l}`)] : []),
     '',
-    `_Bu rapor her Pazartesi otomatik gelir. Bir maddeyi düzeltmek için Claude’a yazmanız yeterli._ 💛`,
+    `_Bu rapor her Pazartesi otomatik gelir. Bir maddeyi düzeltmek için sistem sorumlusuna haber vermeniz yeterli._ 💛`,
   ].filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n');
 }

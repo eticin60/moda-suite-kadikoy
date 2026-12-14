@@ -63,6 +63,11 @@ const sbHeaders = {
   'Content-Type': 'application/json',
 };
 
+// Otel içi alıcılar (rapor / yeni OTA rezervasyonu bildirimi). Ret listesi bunları etkilemez.
+const NURCAN_PHONE = '905447158200';
+const ONURCAN_PHONE = '905072419850';
+const INTERNAL_PHONES = new Set([NURCAN_PHONE, ONURCAN_PHONE]);
+
 const toLocalDateStr = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -270,6 +275,15 @@ async function renderZReportJpegBuffer(client, report) {
 }
 
 async function safeSendMessage(client, chatId, content, options = {}) {
+  const { allowOptedOut = false, ...sendOpts } = options;
+  if (!allowOptedOut) {
+    const digits = String(chatId || '').split('@')[0].replace(/\D/g, '');
+    if (digits && !INTERNAL_PHONES.has(digits) && (await getOptOutPhonesCached()).has(digits)) {
+      console.log('🚫 Mesaj atlanmadı/atlandı — misafir mesajları durdurmuş:', digits);
+      return null;
+    }
+  }
+  options = sendOpts;
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       await client.pupPage
@@ -449,7 +463,23 @@ async function processCheckoutMorningReminder(client) {
 // --- 6563 / Ticari İletişim Yönetmeliği: tanıtım mesajlarında ret hakkı ---
 // Misafir STOP / RET yazarsa (İPTAL rezervasyon iptaliyle karışmasın diye yok) tanıtım (kahvaltı, akşam, geç çıkış, kupon) mesajları durur.
 // Zorunlu bilgilendirmeler (hoş geldin, giriş günü, çıkış hatırlatma) bundan etkilenmez.
-const OPTOUT_WORDS = new Set(['STOP', 'RET', 'DUR', 'СТОП', 'ABMELDEN', 'UNSUBSCRIBE']);
+const OPTOUT_WORDS = new Set(['STOP', 'RET', 'DUR', 'DURDUR', 'DURDURUN', 'СТОП', 'ABMELDEN', 'UNSUBSCRIBE']);
+// Kısa mesajda (≤ 60 karakter) bu kalıplardan biri geçerse de ret sayılır: "durdur", "mesaj atmayın", "istemiyorum" vb.
+// "iptal" tek başına YOK — rezervasyon iptaliyle karışmasın.
+const OPTOUT_RE = /^(stop|unsubscribe|abmelden)\b|\b(durdur\w*|dursun)\b|mesaj\w*\s+(at|gönder)ma(y[ıi]n|s[ıi]n)|mesaj\w*\s+(istemiyorum|gelmesin|durdur\w*)|rahats[ıi]z\s+etme|reklam\s+(istemiyorum|atma\w*)|bildirim\w*\s+(istemiyorum|kapat\w*)|listeden\s+ç[ıi]kar|engelle/i;
+function isOptOutText(body = '') {
+  const raw = String(body || '').trim();
+  if (!raw) return false;
+  const w = raw.toLocaleUpperCase('tr-TR').replace(/[.!?]+$/, '');
+  if (OPTOUT_WORDS.has(w) || OPTOUT_WORDS.has(raw.toUpperCase().replace(/[.!?]+$/, ''))) return true;
+  return raw.length <= 60 && OPTOUT_RE.test(raw.toLocaleLowerCase('tr-TR'));
+}
+let optOutCache = { at: 0, set: new Set() };
+async function getOptOutPhonesCached() {
+  if (Date.now() - optOutCache.at < 60000) return optOutCache.set;
+  optOutCache = { at: Date.now(), set: await getOptOutPhones() };
+  return optOutCache.set;
+}
 async function getOptOutPhones() {
   const rows = await sbGet('automation_logs?job_name=eq.wa_optout&select=status&limit=5000');
   return new Set((Array.isArray(rows) ? rows : []).map((r) => String(r.status || '')));
@@ -459,7 +489,7 @@ function optOutLine(lang = 'tr') {
   if (lang === 'ru') return '\n\n_Чтобы отказаться от рекламных сообщений, ответьте СТОП._';
   if (lang === 'de') return '\n\n_Um keine Werbenachrichten mehr zu erhalten, antworten Sie STOP._';
   if (lang === 'ar') return '\n\n_لإيقاف الرسائل الترويجية، أرسل STOP._';
-  return '\n\n_Tanıtım mesajı almak istemiyorsanız RET yazmanız yeterli._';
+  return '\n\n_Otomatik mesaj almak istemiyorsanız DURDUR yazmanız yeterli._';
 }
 
 async function processScheduledUpsellMessages(client) {
@@ -470,12 +500,13 @@ async function processScheduledUpsellMessages(client) {
   if (hh < 9 || hh >= 22) return;
   const today = toLocalDateStr(now);
 
-  // 09:30 Kahvaltı | 10:00 Geç Check-out | 18:00 Arka Bahçe | 21:30 Gece Son Çağrı
+  // Tanıtımlar KONAKLAMA BAŞINA BİR KEZ (misafiri her gün rahatsız etmemek için):
+  // 09:30 Kahvaltı (ilk sabah) | 10:00 Geç Check-out (yalnız çıkış günü) | 18:00 Arka Bahçe (ilk akşam)
+  // 21:30 "Gece Son Çağrı" kapatıldı — fazla mesaj şikâyeti (sahip kararı 14.12.2026).
   let mode = null;
   if (hh === 9 && mm >= 30) mode = 'breakfast';
   else if (hh === 10 && mm <= 45) mode = 'late_co';
   else if (hh === 18 && mm <= 45) mode = 'evening';
-  else if (hh === 21 && mm >= 30) mode = 'night_call';
   if (!mode) return;
 
   const jobMap = {
@@ -490,15 +521,17 @@ async function processScheduledUpsellMessages(client) {
     mode === 'late_co'
       ? sbGet(`reservations?status=eq.confirmed&check_in=eq.${today}&select=room_id`)
       : Promise.resolve([]),
-    sbGet(`automation_logs?job_name=eq.${jobName}&order=created_at.desc&limit=200&select=status`),
+    sbGet(`automation_logs?job_name=eq.${jobName}&order=created_at.desc&limit=1000&select=status`),
   ]);
   if (!Array.isArray(checkedInRes)) return;
   const alreadySent = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => l.status));
+  // Anahtar biçimi "GÜN:rezervasyonId:telefon" — gün kısmı atılınca bu konaklamada daha önce gönderilip gönderilmediği çıkar.
+  const sentThisStay = new Set([...alreadySent].map((k) => String(k).split(':').slice(1).join(':')));
   const optedOut = await getOptOutPhones();
   const incomingRoomsToday = new Set((Array.isArray(todayArrivals) ? todayArrivals : []).map((x) => x.room_id));
   // Aynı telefona aynı gün aynı mesaj bir kez (oda değişikliği veya aynı numarayla birden çok oda)
   const sentTodayPhones = new Set([...alreadySent].filter((k) => String(k).startsWith(`${today}:`)).map((k) => String(k).split(':').pop()));
-  const stayIdx = mode === 'late_co' ? await getStayIndex() : null;
+  const stayIdx = await getStayIndex();
 
   const logoPath = path.join(ROOT, 'public', 'og-preview.jpg');
   const useLogo = mode === 'breakfast' || mode === 'evening' || mode === 'night_call';
@@ -511,6 +544,9 @@ async function processScheduledUpsellMessages(client) {
     for (const found of targets) {
       const dedupeKey = `${today}:${r.id}:${found.digits}`;
       if (alreadySent.has(dedupeKey) || sentTodayPhones.has(found.digits) || optedOut.has(found.digits)) continue;
+      // Kahvaltı / bahçe tanıtımı bu konaklamada zaten yapıldıysa tekrar atma; oda değişikliğiyle gelen
+      // (önceki kaydın devamı olan) rezervasyonda da atma — tanıtım ilk kayıtta yapılmıştı.
+      if (mode !== 'late_co' && (sentThisStay.has(`${r.id}:${found.digits}`) || hasPreviousStay(stayIdx, r))) continue;
       sentTodayPhones.add(found.digits);
       const lang = detectGuestLanguage({ phone: found.digits, nationality: found.guest?.nationality || '' });
       const rmNo = r.rooms?.room_number || r.room_id;
@@ -772,13 +808,14 @@ async function processOutboxQueue(client) {
           lang,
         });
         const qrMedia = new MessageMedia('image/jpeg', qrBuf.toString('base64'), `${row.details.qr_code}.jpg`);
-        await safeSendMessage(client, wid._serialized, qrMedia, { caption: text || undefined, linkPreview: true });
+        await safeSendMessage(client, wid._serialized, qrMedia, { caption: text || undefined, linkPreview: true, allowOptedOut: true });
       } else if (row.details?.media_base64 || row.details?.media_url) {
         const built = await buildOutboxMedia(row.details);
         if (!built) throw new Error('Medya içeriği boş');
         const sendOpts = {
           caption: text || undefined,
           linkPreview: true,
+          allowOptedOut: true,
           ...(built.sendAsDocument ? { sendMediaAsDocument: true } : {}),
         };
         try {
@@ -790,13 +827,14 @@ async function processOutboxQueue(client) {
               caption: text || undefined,
               linkPreview: true,
               sendMediaAsDocument: true,
+              allowOptedOut: true,
             });
           } else {
             throw mediaErr;
           }
         }
       } else {
-        await safeSendMessage(client, wid._serialized, text, { linkPreview: true });
+        await safeSendMessage(client, wid._serialized, text, { linkPreview: true, allowOptedOut: true });
       }
       await fetch(`${SUPABASE_URL}/rest/v1/automation_logs?id=eq.${row.id}`, {
         method: 'PATCH', headers: sbHeaders,
@@ -1161,6 +1199,76 @@ async function processMissedZReports(client) {
 }
 
 // Kalp atışı: botun açık olduğunu gösterir (tek satır güncellenir, tablo şişmez)
+// ── Airbnb / Expedia / Booking iCal senkronu (otel bilgisayarından, 10 dakikada bir) ──
+// GitHub Actions zamanlayıcısı saatlerce gecikebiliyor; asıl senkron burada çalışır, GitHub yedek kalır.
+let lastIcalSyncAt = 0;
+let icalSyncRunning = false;
+async function processIcalSync() {
+  if (icalSyncRunning || Date.now() - lastIcalSyncAt < 10 * 60000) return;
+  icalSyncRunning = true;
+  lastIcalSyncAt = Date.now();
+  try {
+    const { execFile } = await import('node:child_process');
+    await new Promise((resolve) => {
+      execFile(process.execPath, [path.join(ROOT, 'scripts', 'sync-ical.mjs')], {
+        cwd: ROOT,
+        timeout: 120000,
+        env: { ...process.env, SUPABASE_URL, SUPABASE_SERVICE_KEY: SUPABASE_KEY },
+      }, (err, stdout) => {
+        if (err) console.error('⚠️ iCal senkron hatası:', err.message);
+        else console.log('🔄', String(stdout || '').trim().split('\n').pop());
+        resolve();
+      });
+    });
+  } finally {
+    icalSyncRunning = false;
+  }
+}
+
+// ── Yeni OTA rezervasyonu bildirimi → Nurcan + Onurcan (WhatsApp) ──
+// Senkron yeni bir Airbnb / Expedia / Booking kaydı eklediğinde bir kez haber verir (automation_logs ile tekil).
+const OTA_CHANNELS = ['expedia', 'airbnb', 'booking'];
+let otaAlertBootAt = Date.now();
+async function processOtaNewBookingAlerts(client) {
+  const since = new Date(Math.max(Date.now() - 6 * 3600000, otaAlertBootAt - 30 * 60000)).toISOString();
+  const [rows, sentLogs] = await Promise.all([
+    sbGet(`reservations?channel=in.(${OTA_CHANNELS.join(',')})&status=in.(confirmed,checked_in)&created_at=gte.${since}&select=id,reservation_code,channel,room_id,check_in,check_out,nights,guest_paid_total,notes,created_at,rooms(room_number),reservation_guests(full_name)&order=created_at.asc&limit=20`),
+    sbGet(`automation_logs?job_name=eq.wa_ota_alert&created_at=gte.${since}&select=status&limit=200`),
+  ]);
+  if (!Array.isArray(rows) || !rows.length) return;
+  const done = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => l.status));
+  const fmtD = (d) => { const [y, m, dd] = String(d || '').split('-'); return dd ? `${dd}.${m}.${y}` : d; };
+  for (const r of rows) {
+    if (done.has(r.id)) continue;
+    const ch = String(r.channel || '').toUpperCase();
+    const rm = r.rooms?.room_number || r.room_id;
+    const guest = (r.reservation_guests || []).map((g) => g.full_name).filter(Boolean).join(' & ');
+    const msg = [
+      `🔔 *Yeni ${ch} rezervasyonu*`,
+      `🏨 Oda ${rm}`,
+      `📅 ${fmtD(r.check_in)} → ${fmtD(r.check_out)} (${r.nights || 1} gece)`,
+      guest ? `👤 ${guest}` : `👤 İsim ${ch} e-postasıyla gelecek`,
+      Number(r.guest_paid_total) > 0 ? `💰 ₺${Number(r.guest_paid_total).toLocaleString('tr-TR')}` : null,
+      `🔖 ${r.reservation_code}`,
+      `✅ Panele düştü: www.modasuitehotel.com/yonetim.html`,
+    ].filter(Boolean).join('\n');
+    let okAny = false;
+    for (const ph of [NURCAN_PHONE, ONURCAN_PHONE]) {
+      try {
+        const wid = await client.getNumberId(ph);
+        if (!wid) continue;
+        await safeSendMessage(client, wid._serialized, msg, { linkPreview: false });
+        okAny = true;
+        await new Promise((res) => setTimeout(res, 1500));
+      } catch (e) { console.error('⚠️ OTA bildirimi gönderilemedi:', ph, e?.message || e); }
+    }
+    if (okAny) {
+      await logAutomation('wa_ota_alert', r.id, { code: r.reservation_code, channel: r.channel });
+      console.log(`🔔 Yeni ${ch} rezervasyonu bildirildi: ${r.reservation_code}`);
+    }
+  }
+}
+
 let lastHeartbeat = 0;
 async function writeHeartbeat() {
   const now = Date.now();
@@ -1177,15 +1285,17 @@ async function writeHeartbeat() {
 client.on('message', async (m) => {
   try {
     if (m.fromMe || String(m.from || '').endsWith('@g.us')) return;
-    const word = String(m.body || '').trim().toLocaleUpperCase('tr-TR').replace(/[.!]+$/, '');
-    if (!OPTOUT_WORDS.has(word) && !OPTOUT_WORDS.has(String(m.body || '').trim().toUpperCase().replace(/[.!]+$/, ''))) return;
+    const word = String(m.body || '').trim().slice(0, 60);
+    if (!isOptOutText(m.body)) return;
     let digits = '';
     try { const ct = await m.getContact(); digits = normalizePhoneDigits(ct?.number || ''); } catch {}
     if (!digits) digits = normalizePhoneDigits(String(m.from || '').split('@')[0]);
     if (!digits) return;
     const already = await getOptOutPhones();
-    if (!already.has(digits)) await logAutomation('wa_optout', digits, { word, at: new Date().toISOString() });
-    await m.reply('✅ Tanıtım mesajları durduruldu. Konaklamanızla ilgili zorunlu bilgilendirmeler devam eder. / Promotional messages stopped.');
+    if (already.has(digits)) return; // zaten durdurulmuş: tekrar yanıt verip rahatsız etme
+    await logAutomation('wa_optout', digits, { word, at: new Date().toISOString() });
+    optOutCache = { at: 0, set: new Set() };
+    await m.reply('✅ Otomatik mesajlarımız durduruldu, size bir daha otomatik mesaj gönderilmeyecek. Bir isteğiniz olursa buradan yazabilirsiniz. / Automatic messages stopped.', undefined, { sendSeen: false });
     console.log('🚫 Tanıtım mesajı reddi kaydedildi:', digits);
   } catch (e) { console.error('⚠️ Ret işleme hatası:', e?.message || e); }
 });
@@ -1198,9 +1308,21 @@ client.on('ready', async () => {
   if (process.argv.includes('--health-now')) {
     await processWeeklyHealthCheck(client, true).catch((e) => console.error('⚠️ Sağlık kontrolü hatası:', e?.message || e));
   }
+  // Kota dostu çalışma: personel mesaj kuyruğu 15 sn'de bir, diğer işler dakikada bir kontrol edilir.
+  let slowTickAt = 0;
+  let tickBusy = false;
   const tick = async () => {
+    if (tickBusy) return; // önceki tur bitmeden yenisi başlamasın (çift mesaj riskine karşı)
+    tickBusy = true;
+    try { await runTick(); } finally { tickBusy = false; }
+  };
+  const runTick = async () => {
+    try { await processOutboxQueue(client); } catch (err) { console.error('⚠️ outbox döngü hatası:', err?.message || err); }
+    if (Date.now() - slowTickAt < 60000) return;
+    slowTickAt = Date.now();
     for (const [name, fn] of [
-      ['outbox', () => processOutboxQueue(client)],
+      ['ical_sync', () => { processIcalSync().catch(() => {}); }], // arka planda; diğer işleri bekletmez
+      ['ota_alert', () => processOtaNewBookingAlerts(client)],
       ['welcome', () => processWelcomeMessages(client)],
       ['arrival_prep', () => processArrivalDayPrepMessages(client)],
       ['checkout_morning', () => processCheckoutMorningReminder(client)],
