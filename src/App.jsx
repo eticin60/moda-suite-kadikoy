@@ -1387,8 +1387,9 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
                         }
                       }
                     }}
-                    animate={{ scale: fsZoom }}
+                    animate={{ scale: fsZoom, ...(fsZoom <= 1 ? { x: 0, y: 0 } : {}) }}
                     transition={{ type: 'spring', stiffness: 220, damping: 24 }}
+                    style={{ transformOrigin: 'center center' }}
                     className="max-h-[72vh] max-w-[92vw] object-contain rounded-2xl shadow-2xl cursor-grab active:cursor-grabbing select-none"
                   />
 
@@ -1693,7 +1694,7 @@ const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '', placeho
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.15 }}
-            className="absolute left-0 right-0 sm:right-auto mt-1.5 z-50 sm:w-72 rounded-2xl overflow-hidden bg-[#0f1a33]/85 backdrop-blur-2xl border border-amber-400/40 shadow-[0_24px_60px_rgba(0,0,0,0.75)] p-3.5"
+            className="absolute left-0 right-0 sm:right-auto mt-1.5 z-50 sm:w-72 max-w-[calc(100vw-2rem)] rounded-2xl overflow-hidden bg-[#0f1a33]/85 backdrop-blur-2xl border border-amber-400/40 shadow-[0_24px_60px_rgba(0,0,0,0.75)] p-3 sm:p-3.5"
             style={{
               backgroundImage: 'linear-gradient(rgba(12, 20, 39, 0.84), rgba(12, 20, 39, 0.9)), url(assets/69258.jpg)',
               backgroundSize: 'cover',
@@ -2381,13 +2382,17 @@ export default function App() {
 
   const openBookingFor = (suite) => {
     setBookingError('');
+    const d = new Date();
+    const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const targetDate = checkInDate === '2026-12-31' ? todayStr : checkInDate;
+    if (checkInDate === '2026-12-31') setCheckInDate(todayStr);
     const chosen = suite || SUITES_DATA.find(
-      (s) => isRoomAvailable(s.roomNum, checkInDate, nights, syncedBookings).isAvailable
+      (s) => isRoomAvailable(s.roomNum, targetDate, nights, syncedBookings).isAvailable
     ) || SUITES_DATA[0];
     setBookingSuite(chosen);
     setBookingConfirmed(false);
     setBookingModalOpen(true);
-    trackSiteEvent('booking_modal_open', { suiteId: chosen.id, roomNum: chosen.roomNum, checkInDate, nights, guests }, lang);
+    trackSiteEvent('booking_modal_open', { suiteId: chosen.id, roomNum: chosen.roomNum, checkInDate: targetDate, nights, guests }, lang);
   };
 
   const stayPricing = calculateStayPricing(bookingSuite, checkInDate, nights);
@@ -4859,7 +4864,7 @@ export default function App() {
       ===================================================================== */}
       {inspectSuite && (
           <div
-            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4"
             onClick={() => setInspectSuite(null)}
           >
             <div
@@ -4872,7 +4877,7 @@ export default function App() {
                 aria-hidden="true"
                 className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.22] saturate-115"
               />
-              <div tabIndex={-1} className="relative z-10 max-h-[90vh] overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-3 outline-none">
+              <div tabIndex={-1} className="relative z-10 max-h-[calc(100dvh-1.25rem)] sm:max-h-[90vh] overflow-y-auto overscroll-contain p-3.5 sm:p-6 space-y-3 outline-none">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <span className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
@@ -4967,7 +4972,7 @@ export default function App() {
       ===================================================================== */}
       {photoManagerOpen && (
           <div
-            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4"
             onClick={() => setPhotoManagerOpen(false)}
           >
             <div
@@ -4980,7 +4985,7 @@ export default function App() {
                 aria-hidden="true"
                 className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.22] saturate-115"
               />
-              <div tabIndex={-1} className="relative z-10 max-h-[90vh] overflow-y-auto overscroll-contain p-5 sm:p-7 space-y-5 outline-none">
+              <div tabIndex={-1} className="relative z-10 max-h-[calc(100dvh-1.25rem)] sm:max-h-[90vh] overflow-y-auto overscroll-contain p-3.5 sm:p-7 space-y-4 sm:space-y-5 outline-none">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <img
@@ -5196,8 +5201,9 @@ export default function App() {
                                       }
                                     }
                                   }}
-                                  animate={{ scale: galleryLightboxZoom }}
+                                  animate={{ scale: galleryLightboxZoom, ...(galleryLightboxZoom <= 1 ? { x: 0, y: 0 } : {}) }}
                                   transition={{ type: 'spring', stiffness: 220, damping: 24 }}
+                                  style={{ transformOrigin: 'center center' }}
                                   className="max-h-[72vh] max-w-[92vw] object-contain rounded-2xl shadow-2xl cursor-grab active:cursor-grabbing select-none"
                                 />
 
@@ -5321,7 +5327,7 @@ export default function App() {
                 aria-hidden="true"
                 className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.24] saturate-115"
               />
-              <div tabIndex={-1} className="relative z-10 max-h-[90vh] overflow-y-auto overscroll-contain overflow-x-hidden p-4 sm:p-7 outline-none">
+              <div tabIndex={-1} className="relative z-10 max-h-[calc(100dvh-1.25rem)] sm:max-h-[90vh] overflow-y-auto overscroll-contain overflow-x-hidden p-3.5 sm:p-7 outline-none">
               <button
                 onClick={() => setBookingModalOpen(false)}
                 className="absolute top-5 right-5 w-9 h-9 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-stone-200 hover:text-white"
