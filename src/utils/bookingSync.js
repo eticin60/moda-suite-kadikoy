@@ -206,6 +206,13 @@ export function createWebReservation({ suiteId, roomNum, suiteName, checkIn, nig
           const errTxt = await r.text().catch(() => '');
           return { ok: false, error: errTxt || `HTTP ${r.status}` };
         }
+        // RPC hatada da HTTP 200 + {ok:false} döner (ör. "oda dolu"): gövdeyi okumadan başarı sayma
+        const data = await r.json().catch(() => null);
+        if (data && data.ok === false) {
+          return { ok: false, error: String(data.error || 'rejected') };
+        }
+        if (data?.reservation_code) newBooking.reservationCode = data.reservation_code;
+        if (Number(data?.total) > 0) newBooking.rate = Number(data.total);
         fetch('https://moda-suite-kadikoy.vercel.app/api/push-notify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -218,7 +225,7 @@ export function createWebReservation({ suiteId, roomNum, suiteName, checkIn, nig
             tag: `web-${newBooking.id}`,
           }),
         }).catch(() => {});
-        return { ok: true };
+        return { ok: true, reservationCode: newBooking.reservationCode || '', total: newBooking.rate };
       })
       .catch((e) => ({ ok: false, error: String(e?.message || e) }));
   }

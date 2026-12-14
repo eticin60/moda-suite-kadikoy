@@ -27,6 +27,9 @@ import { CouponsPanel, SiteAnalyticsPanel } from '../components/CouponsAndAnalyt
 import { getKbsCountryCode } from '../lib/kbsCountryMap';
 import { parseIdText } from '../lib/idTextParser';
 import * as XLSX from 'xlsx';
+import { HOLIDAY_RATE, nightlyPrice } from '../utils/pricing';
+import PaymentNoticesPanel from '../components/PaymentNoticesPanel';
+import PaymentLinkTool from '../components/PaymentLinkTool';
 
 function parseWhatsAppQuickNote(text, rooms) {
   const roomMatch = text.match(/(?:oda\s*#?|room\s*)(\d{1,2})/i) || text.match(/\b([2-9]|10)\s*(?:nolu|numara|numaralı)/i);
@@ -2962,10 +2965,7 @@ export default function YonetimApp() {
     const end = new Date(`${checkOutStr}T12:00:00`);
     let guard = 0;
     while (cur < end && guard < 120) {
-      const dow = cur.getDay();
-      const baseNight = (dow === 5 || dow === 6 || dow === 0) ? wkend : wkday;
-      const isNye = cur.getMonth() === 11 && cur.getDate() === 31;
-      total += isNye ? Math.round(baseNight * 1.2) : baseNight;
+      total += nightlyPrice(wkday, wkend, cur); // hafta sonu + yılbaşı dönemi (src/utils/pricing.js)
       cur.setDate(cur.getDate() + 1);
       guard += 1;
     }
@@ -2976,11 +2976,7 @@ export default function YonetimApp() {
   const getNightlyPriceForDate = (rm, dateStr = todayStr) => {
     if (!rm) return 0;
     const d = dateStr ? new Date(`${dateStr}T12:00:00`) : nowObj;
-    const dow = d.getDay();
-    const wkday = Number(rm.weekday_price || 0);
-    const wkend = Number(rm.weekend_price || wkday);
-    const base = (dow === 5 || dow === 6 || dow === 0) ? wkend : wkday;
-    return (d.getMonth() === 11 && d.getDate() === 31) ? Math.round(base * 1.2) : base;
+    return nightlyPrice(rm.weekday_price, rm.weekend_price, d);
   };
   const nowHHMM = `${String(nowObj.getHours()).padStart(2, '0')}:${String(nowObj.getMinutes()).padStart(2, '0')}`;
   const isCheckoutPastCutoff = nowObj.getHours() >= 11;
@@ -3617,6 +3613,8 @@ export default function YonetimApp() {
                 </div>
               </div>
             )}
+            {activeTab === 'rezervasyon' && <PaymentLinkTool rooms={rooms} />}
+            {activeTab === 'rezervasyon' && isPatron && <PaymentNoticesPanel />}
 
             {activeTab === 'pms' && (
               <>
@@ -9916,7 +9914,7 @@ export default function YonetimApp() {
                   const d = getDraft(rm);
                   const isSel = selectedRoomIdsForBulk.includes(rm.id);
                   const logo = getRoomLogo(rm.room_number);
-                  const nyePreview = Math.round(Number(d.weekday_price || 0) * 1.2);
+                  const nyePreview = Math.round(Number(d.weekday_price || 0) * HOLIDAY_RATE);
                   return (
                     <div
                       key={`rm-mgmt-${rm.id}`}
@@ -10035,7 +10033,7 @@ export default function YonetimApp() {
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/10 text-[11px]">
-                        <span className="text-rose-200 font-semibold">🎄 Yılbaşı (31 Ara): ₺{nyePreview.toLocaleString('tr-TR')}</span>
+                        <span className="text-rose-200 font-semibold">🎄 Yılbaşı dönemi (28 Ara–3 Oca, +%35) hafta içi: ₺{nyePreview.toLocaleString('tr-TR')}</span>
                         <div className="flex items-center gap-3">
                           <label className="flex items-center gap-1 text-gray-300 cursor-pointer">
                             <input type="checkbox" checked={d.is_public} onChange={(e) => setDraftField(rm, 'is_public', e.target.checked)} className="accent-emerald-400" />

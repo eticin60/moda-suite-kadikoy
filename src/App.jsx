@@ -63,6 +63,8 @@ import {
 } from './utils/bookingSync';
 import { LANGUAGES, TRANSLATIONS } from './i18n/translations';
 import { SUITES_DATA } from './data/suites.js';
+import { HOLIDAY_RATE, holidayLabel, isHolidayNight, isWeekendNight } from './utils/pricing';
+import PaymentPanel from './components/PaymentPanel';
 
 /**
  * MODA SUITE & ARKA BAHÇE — KADIKÖY, İSTANBUL
@@ -1881,37 +1883,24 @@ const KADIKOY_STOPS = [
   },
 ];
 
-const isWeekendNight = (dateStr, offsetDays = 0) => {
-  const base = dateStr ? new Date(`${dateStr}T12:00:00`) : new Date();
-  const d = new Date(base);
-  d.setDate(d.getDate() + offsetDays);
-  const day = d.getDay();
-  return day === 5 || day === 6 || day === 0; // Cuma, Cumartesi & Pazar hafta sonu (Pzt-Per hafta içi)
-};
 
-const isNewYearsEveNight = (dateStr, offsetDays = 0) => {
-  const base = dateStr ? new Date(`${dateStr}T12:00:00`) : new Date();
-  const d = new Date(base);
-  d.setDate(d.getDate() + offsetDays);
-  return d.getMonth() === 11 && d.getDate() === 31; // 31 Aralık Yılbaşı gecesi (+%20)
-};
-
+// Yılbaşı dönemi kuralı tek yerde: src/utils/pricing.js (28 Ara – 3 Oca her gece +%25)
 const calculateStayPricing = (suite, checkInStr, nightsCount) => {
   let total = 0;
   let weekendNights = 0;
   let weekdayNights = 0;
-  let hasNyeNight = false;
+  let holidayNights = 0;
   for (let i = 0; i < nightsCount; i++) {
     const isWknd = isWeekendNight(checkInStr, i);
     const baseNight = isWknd ? (suite.weekendPrice || suite.price) : suite.price;
-    const isNye = isNewYearsEveNight(checkInStr, i);
-    if (isNye) hasNyeNight = true;
-    total += isNye ? Math.round(baseNight * 1.2) : baseNight;
+    const isHoliday = isHolidayNight(checkInStr, i);
+    if (isHoliday) holidayNights += 1;
+    total += isHoliday ? Math.round(baseNight * HOLIDAY_RATE) : baseNight;
     if (isWknd) weekendNights += 1;
     else weekdayNights += 1;
   }
   const avgRate = Math.round(total / Math.max(1, nightsCount));
-  return { total, avgRate, weekendNights, weekdayNights, hasNyeNight };
+  return { total, avgRate, weekendNights, weekdayNights, holidayNights, hasNyeNight: holidayNights > 0 };
 };
 
 const GUEST_REVIEWS = [
@@ -2106,6 +2095,32 @@ export default function App() {
     } catch {}
   }, []);
 
+  // ?odeme veya ?odeme=WEB-20261231-R4-123 → Havale/EFT ödeme & dekont penceresi (WhatsApp'tan gönderilen link)
+  useEffect(() => {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      // ?rez=1&oda=4&giris=2026-12-31&gece=2&kisi=2 → panelden üretilen link: rezervasyon penceresi seçimler dolu açılır
+      if (p.has('rez')) {
+        const suite = SUITES_DATA.find((s) => String(s.roomNum) === String(p.get('oda') || ''));
+        const giris = String(p.get('giris') || '');
+        const gece = Math.max(1, Math.min(30, parseInt(p.get('gece') || '1', 10) || 1));
+        const kisi = Math.max(1, Math.min(8, parseInt(p.get('kisi') || '2', 10) || 2));
+        if (/^\d{4}-\d{2}-\d{2}$/.test(giris)) setCheckInDate(giris);
+        setNights(gece);
+        setGuests(kisi);
+        if (suite) setBookingSuite(suite);
+        setBookingConfirmed(false);
+        setBookingModalOpen(true);
+        return;
+      }
+      if (!p.has('odeme')) return;
+      setPaymentPrefillCode(String(p.get('odeme') || '').trim().toUpperCase().slice(0, 40));
+      const tutar = Number(String(p.get('tutar') || '').replace(/[^\d]/g, ''));
+      if (tutar > 0) setPaymentPrefillTotal(tutar);
+      setPaymentModalOpen(true);
+    } catch {}
+  }, []);
+
   const getSuiteShareUrl = (suite) => `https://www.modasuitehotel.com/?oda=${encodeURIComponent(suite.roomNum)}`;
   const handleShareSuite = async (suite, mode = 'copy') => {
     const shareUrl = getSuiteShareUrl(suite);
@@ -2160,6 +2175,10 @@ export default function App() {
   const [couponBusy, setCouponBusy] = useState(false);
   const [bookingConfirmed, setBookingConfirmed] = useState(false);
   const [confirmedRoomNum, setConfirmedRoomNum] = useState('');
+  const [confirmedBookingInfo, setConfirmedBookingInfo] = useState({ code: '', total: 0 });
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [paymentPrefillCode, setPaymentPrefillCode] = useState('');
+  const [paymentPrefillTotal, setPaymentPrefillTotal] = useState(0);
   const [legalModal, setLegalModal] = useState(null); // 'privacy' | 'terms' | 'refund' | null
 
   useEffect(() => {
@@ -2442,8 +2461,9 @@ export default function App() {
     setBookingError('');
     const d = new Date();
     const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const targetDate = checkInDate === '2026-12-31' ? todayStr : checkInDate;
-    if (checkInDate === '2026-12-31') setCheckInDate(todayStr);
+    // Seçili tarih geçmişte kaldıysa bugüne al; yılbaşı tarihleri artık sıfırlanmaz (fiyat tüm girişlerde aynı kuralla hesaplanır)
+    const targetDate = !checkInDate || checkInDate < todayStr ? todayStr : checkInDate;
+    if (targetDate !== checkInDate) setCheckInDate(targetDate);
     const chosen = suite || SUITES_DATA.find(
       (s) => isRoomAvailable(s.roomNum, targetDate, nights, syncedBookings).isAvailable
     ) || SUITES_DATA[0];
@@ -2498,17 +2518,17 @@ export default function App() {
     setBookingError('');
     if (bookingBusyRef.current) return null;
     if (!isRoomAvailable(bookingSuite.roomNum, checkInDate, nights, syncedBookings).isAvailable) {
-      setBookingError('Seçili oda bu tarihlerde dolu. Lütfen yukarıdan müsait bir oda seçin.');
+      setBookingError(lang === 'tr' ? 'Seçili oda bu tarihlerde dolu. Lütfen yukarıdan müsait bir oda seçin.' : 'This room is booked for these dates. Please choose an available room above.');
       trackSiteEvent('booking_error', { reason: 'room_unavailable', roomNum: bookingSuite.roomNum }, lang);
       return null;
     }
     if (String(guestName || '').trim().length < 2) {
-      setBookingError('Lütfen Ad Soyad alanını eksiksiz girin.');
+      setBookingError(lang === 'tr' ? 'Lütfen Ad Soyad alanını eksiksiz girin.' : 'Please enter your full name.');
       trackSiteEvent('booking_error', { reason: 'missing_name' }, lang);
       return null;
     }
     if (String(guestPhone || '').replace(/\D/g, '').length < 10) {
-      setBookingError('Lütfen geçerli bir telefon numarası girin (en az 10 hane).');
+      setBookingError(lang === 'tr' ? 'Lütfen geçerli bir telefon numarası girin (en az 10 hane).' : 'Please enter a valid phone number (at least 10 digits).');
       trackSiteEvent('booking_error', { reason: 'invalid_phone' }, lang);
       return null;
     }
@@ -2544,8 +2564,8 @@ export default function App() {
     if (!res || !res.ok) {
       refreshPublicOccupiedDates();
       setBookingError(/overlap|no_overlap|exclusion|dolu/i.test(String(res?.error || ''))
-        ? 'Bu tarihlerde oda az önce doldu. Lütfen başka bir tarih/oda seçin veya WhatsApp ile bize yazın.'
-        : 'Rezervasyon şu an kaydedilemedi. Lütfen tekrar deneyin veya aşağıdaki WhatsApp butonuyla bize yazın.');
+        ? (lang === 'tr' ? 'Bu tarihlerde oda az önce doldu. Lütfen başka bir tarih/oda seçin veya WhatsApp ile bize yazın.' : 'This room was just booked for these dates. Please choose another date/room or message us on WhatsApp.')
+        : (lang === 'tr' ? 'Rezervasyon şu an kaydedilemedi. Lütfen tekrar deneyin veya aşağıdaki WhatsApp butonuyla bize yazın.' : 'The booking could not be saved right now. Please try again or message us on WhatsApp.'));
       trackSiteEvent('booking_error', { reason: 'server_reject' }, lang);
       return null;
     }
@@ -2559,6 +2579,7 @@ export default function App() {
     }
     setSyncedBookings(updatedBookings);
     setConfirmedRoomNum(booking.room);
+    setConfirmedBookingInfo({ code: res.reservationCode || '', total: Number(res.total || booking.rate || 0) });
     setBookingConfirmed(true);
     trackSiteEvent('booking_submit', { roomNum: booking.room, checkInDate, nights, guests, rate: booking.rate }, lang);
     return booking;
@@ -3976,7 +3997,7 @@ export default function App() {
                       <GlassSelect
                         value={nights}
                         onChange={(v) => setNights(Number(v))}
-                        options={[1, 2, 3, 4, 5, 7, 10, 14].map((n) => ({
+                        options={[...new Set([1, 2, 3, 4, 5, 7, 10, 14, nights])].sort((a, b) => a - b).map((n) => ({
                           value: n,
                           label: `${n} ${t.booking.nightUnit}`,
                         }))}
@@ -4014,6 +4035,22 @@ export default function App() {
                       {t.booking.vipTag}
                     </span>
                   </label>
+
+                  {stayPricing.hasNyeNight && (
+                    <div className="mt-4 rounded-2xl bg-gradient-to-r from-rose-600/25 via-amber-500/20 to-emerald-600/25 border border-amber-300/55 px-4 py-3 flex items-center gap-3">
+                      <span className="text-2xl leading-none shrink-0" aria-hidden="true">🎄</span>
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-amber-100">
+                          {lang === 'tr' ? 'Yılbaşı dönemi rezervasyonu' : 'New Year period booking'}
+                        </div>
+                        <div className="text-[11px] text-stone-200/90 leading-snug">
+                          {lang === 'tr'
+                            ? `${stayPricing.holidayNights} geceniz yılbaşı dönemine denk geliyor. Fiyata ${holidayLabel(lang)} uygulandı.`
+                            : `${stayPricing.holidayNights} of your nights fall in the New Year period. ${holidayLabel(lang)} applied.`}
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="mt-4 rounded-2xl bg-white/[0.06] border border-white/15 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
@@ -5357,7 +5394,7 @@ export default function App() {
                   <span className="text-[10px] sm:text-[11px] font-bold tracking-wide text-amber-200 flex items-center gap-1 sm:gap-1.5 whitespace-nowrap">
                     <span>🎄</span>
                     <span>🎅</span>
-                    <span>Yılbaşı Gecesi</span>
+                    <span>{lang === 'tr' ? 'Yılbaşı Dönemi' : 'New Year'}</span>
                     <span>✨</span>
                     <span>🎁</span>
                   </span>
@@ -5427,10 +5464,10 @@ export default function App() {
                         <span className="text-xl leading-none shrink-0">🎄</span>
                         <div className="min-w-0">
                           <div className="text-xs font-bold text-amber-200 leading-snug">
-                            🎅 Mutlu Yıllar • Yılbaşı Gecesi Özel
+                            {lang === 'tr' ? '🎅 Mutlu Yıllar • Yılbaşı Dönemi Özel' : '🎅 Happy New Year • New Year Special'}
                           </div>
                           <div className="text-[10px] text-stone-200/90 leading-snug">
-                            Kadıköy Moda Suite ışıklar ve yılbaşı ruhuyla yeni yıla hazır ✨
+                            {lang === 'tr' ? 'Kadıköy Moda Suite ışıklar ve yılbaşı ruhuyla yeni yıla hazır ✨' : 'Moda Suite is ready to welcome the new year ✨'}
                           </div>
                         </div>
                       </div>
@@ -5452,7 +5489,9 @@ export default function App() {
                           return {
                             value: s.id,
                             label: sName,
-                            sublabel: `${t.suitesSection.weekday} ₺${s.price.toLocaleString('tr-TR')} • ${t.suitesSection.weekend} ₺${s.weekendPrice.toLocaleString('tr-TR')} • ${avText}`,
+                            sublabel: stayPricing.hasNyeNight
+                          ? `${nights} ${t.booking.nightUnit} ₺${calculateStayPricing(s, checkInDate, nights).total.toLocaleString('tr-TR')} (${lang === 'tr' ? 'yılbaşı dahil' : 'New Year incl.'}) • ${avText}`
+                          : `${t.suitesSection.weekday} ₺${s.price.toLocaleString('tr-TR')} • ${t.suitesSection.weekend} ₺${s.weekendPrice.toLocaleString('tr-TR')} • ${avText}`,
                           };
                         })}
                       />
@@ -5465,7 +5504,7 @@ export default function App() {
                       <GlassSelect
                         value={nights}
                         onChange={(v) => setNights(Number(v))}
-                        options={[1, 2, 3, 4, 5, 7, 10, 14].map((n) => ({
+                        options={[...new Set([1, 2, 3, 4, 5, 7, 10, 14, nights])].sort((a, b) => a - b).map((n) => ({
                           value: n,
                           label: `${n} ${t.booking.nightUnit}`,
                         }))}
@@ -5489,10 +5528,15 @@ export default function App() {
                       </span>
                       {stayPricing.hasNyeNight && (
                         <span className="ml-1.5 inline-block px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[10px] font-bold">
-                          🎄 Yılbaşı Gecesi
+                          🎄 {lang === 'tr' ? `${stayPricing.holidayNights} gece yılbaşı dönemi` : `${stayPricing.holidayNights} New Year night(s)`}
                         </span>
                       )}
                     </p>
+                    {stayPricing.hasNyeNight && (
+                      <p className="text-[11px] text-rose-200/90 mt-1">
+                        {lang === 'tr' ? `${holidayLabel(lang)} fiyatı uygulandı. Toplam tutara dahildir.` : `${holidayLabel(lang)} applied. Included in the total.`}
+                      </p>
+                    )}
                     <p className="text-[10px] text-stone-400 mt-1">
                       KDV (%10) ve %2 Konaklama Vergisi dahildir.
                     </p>
@@ -5750,20 +5794,38 @@ export default function App() {
                       </a>
                     )}
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => { setPaymentPrefillCode(''); setPaymentModalOpen(true); }}
+                    className="w-full text-center text-xs text-amber-200 hover:text-amber-100 underline underline-offset-4 py-1"
+                  >
+                    {lang === 'tr' ? 'Daha önce rezervasyon yaptınız mı? Ödeme bilgileri ve dekont yükleme' : 'Already booked? Payment details and receipt upload'}
+                  </button>
                 </form>
               ) : (
-                <div className="text-center py-6 space-y-4">
-                  <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center mx-auto text-emerald-400">
-                    <CheckCircle2 className="w-9 h-9" />
+                <div className="py-4 space-y-4">
+                  <div className="text-center space-y-3">
+                    <div className="w-14 h-14 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center mx-auto text-emerald-400">
+                      <CheckCircle2 className="w-8 h-8" />
+                    </div>
+                    <h3 className="font-serif text-2xl font-bold text-white">
+                      {lang === 'tr' ? `Odanız ayrıldı, ${guestName || 'değerli misafirimiz'}` : `Your room is reserved, ${guestName || 'dear guest'}`}
+                    </h3>
+                    <p className="text-sm text-stone-300 leading-relaxed">
+                      <strong>{t.suites[bookingSuite.id]?.name || bookingSuite.name}</strong> {confirmedRoomNum ? `(${lang === 'tr' ? 'Oda' : 'Room'} ${confirmedRoomNum})` : ''} • {checkInDate} • {nights} {t.booking.nightUnit}.{' '}
+                      {lang === 'tr'
+                        ? 'Ödemenizi havale/EFT ile yapıp dekontu aşağıdan yüklediğinizde rezervasyonunuz kesinleşir.'
+                        : 'Your booking is confirmed once you pay by bank transfer and upload the receipt below.'}
+                    </p>
                   </div>
-                  <h3 className="font-serif text-2xl font-bold text-white">
-                    Talebiniz Alındı, {guestName || 'Değerli Misafirimiz'}!
-                  </h3>
-                  <p className="text-sm text-stone-300 leading-relaxed">
-                    <strong>{bookingSuite.name}</strong> {confirmedRoomNum ? `(Oda #${confirmedRoomNum})` : ''} için ({checkInDate} • {nights} Gece) ön
-                    rezervasyon kaydınız oluşturuldu ve takvime otomatik işlendi. Dilerseniz hemen WhatsApp üzerinden de
-                    mesajınızı iletebilirsiniz.
-                  </p>
+                  <PaymentPanel
+                    reservationCode={confirmedBookingInfo.code}
+                    total={confirmedBookingInfo.total || discountedTotal}
+                    defaultName={guestName}
+                    defaultPhone={guestPhone}
+                    defaultIdNumber={guestIdNumber}
+                    lang={lang}
+                  />
                   <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                     <a
                       href={whatsappBookingHref}
@@ -5771,13 +5833,13 @@ export default function App() {
                       rel="noreferrer"
                       className="px-5 py-2.5 rounded-xl bg-emerald-500 text-stone-950 font-bold text-sm flex items-center gap-2"
                     >
-                      <MessageCircle className="w-4 h-4" /> WhatsApp ile İlet
+                      <MessageCircle className="w-4 h-4" /> {lang === 'tr' ? 'WhatsApp ile yazın' : 'Message us on WhatsApp'}
                     </a>
                     <button
                       onClick={() => setBookingModalOpen(false)}
                       className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-sm font-medium"
                     >
-                      Kadıköy Turuna Dön
+                      {lang === 'tr' ? 'Kadıköy Turuna Dön' : 'Back to the site'}
                     </button>
                   </div>
                 </div>
@@ -5787,6 +5849,53 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
+      {/* =====================================================================
+          MODAL 3b: ÖDEME BİLGİLERİ & DEKONT YÜKLEME (?odeme linki / "Ödeme Bilgileri" butonu)
+      ===================================================================== */}
+      <AnimatePresence>
+        {paymentModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-md flex items-center justify-center p-2 sm:p-4"
+            onClick={() => setPaymentModalOpen(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.94, y: 20, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.95, y: 14, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="payment-modal-title"
+              className="relative max-w-lg w-full max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] flex flex-col rounded-3xl overflow-hidden bg-[#101a30]/95 backdrop-blur-xl border border-amber-400/45 shadow-2xl"
+            >
+              <div className="flex items-center justify-between gap-3 px-4 sm:px-6 pt-4 pb-3 border-b border-white/10">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img src="assets/main-logo.jpg" alt="" className="w-10 h-10 rounded-xl object-cover border border-amber-400/55 shrink-0" />
+                  <div className="min-w-0">
+                    <h2 id="payment-modal-title" className="font-serif text-lg font-bold text-white leading-tight">{lang === 'tr' ? 'Ödeme bilgileri' : 'Payment details'}</h2>
+                    <p className="text-[11px] text-stone-400">{lang === 'tr' ? 'Havale / EFT ve dekont yükleme' : 'Bank transfer and receipt upload'}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPaymentModalOpen(false)}
+                  aria-label={lang === 'tr' ? 'Kapat' : 'Close'}
+                  className="w-10 h-10 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-stone-200 hover:text-white shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6">
+                <PaymentPanel reservationCode={paymentPrefillCode} total={paymentPrefillTotal} lang={lang} />
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* =====================================================================
           MODAL 4: UYGULAMAYI YÜKLE (ANDROID / iOS / MASAÜSTÜ PWA REHBERİ)
       ===================================================================== */}
