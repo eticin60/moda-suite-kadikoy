@@ -8,6 +8,7 @@ import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
 import QRCode from 'qrcode';
 import { runHealthCheck, formatHealthMessage } from './lib/healthCheck.mjs';
+import { createWaAssistant } from './lib/waAssistant.mjs';
 import {
   buildWelcomeUpsellMessage,
   buildArrivalDayPrepMessage,
@@ -67,6 +68,22 @@ const sbHeaders = {
 const NURCAN_PHONE = '905447158200';
 const ONURCAN_PHONE = '905072419850';
 const INTERNAL_PHONES = new Set([NURCAN_PHONE, ONURCAN_PHONE]);
+const AI_GATEWAY_KEY = process.env.VERCEL_AI_GATEWAY_API_KEY || env.VERCEL_AI_GATEWAY_API_KEY || '';
+
+// Botun kendi gönderdiği mesajların kimlikleri: asistan, sohbetteki "insan (personel) yazdı mı?" kontrolünde
+// bunları personel mesajı saymaz. Yeniden başlatmada kaybolmasın diye dosyada tutulur.
+const BOT_SENT_FILE = path.join(ROOT, '.wa-bot-sent.json');
+const BOT_SENT = new Set((() => { try { return JSON.parse(fs.readFileSync(BOT_SENT_FILE, 'utf8')); } catch { return []; } })());
+let botSentSaveTimer = null;
+function markBotSent(id) {
+  if (!id) return;
+  BOT_SENT.add(id);
+  clearTimeout(botSentSaveTimer);
+  botSentSaveTimer = setTimeout(() => {
+    try { fs.writeFileSync(BOT_SENT_FILE, JSON.stringify([...BOT_SENT].slice(-3000))); } catch {}
+  }, 2000);
+}
+const isBotSent = (id) => Boolean(id && BOT_SENT.has(id));
 
 const toLocalDateStr = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -289,7 +306,9 @@ async function safeSendMessage(client, chatId, content, options = {}) {
       await client.pupPage
         ?.waitForFunction(() => Boolean(window.WWebJS && window.WWebJS.getChat), { timeout: 15000 })
         .catch(() => {});
-      return await client.sendMessage(chatId, content, { sendSeen: false, ...options });
+      const sent = await client.sendMessage(chatId, content, { sendSeen: false, ...options });
+      markBotSent(sent?.id?._serialized);
+      return sent;
     } catch (err) {
       const msg = err?.message || '';
       if (attempt === 1 && (msg.includes('getChat') || msg.includes('WWebJS'))) {
@@ -1355,7 +1374,24 @@ client.on('message', async (m) => {
   } catch (e) { console.error('⚠️ Ret işleme hatası:', e?.message || e); }
 });
 
+// ── Yapay zeka WhatsApp asistanı (scripts/lib/waAssistant.mjs). Varsayılan kapalı; patron "asistan aç" yazar. ──
+const waAssistant = createWaAssistant({
+  client, safeSendMessage, sbGet, logAutomation, supabaseUrl: SUPABASE_URL, sbHeaders, apiKey: AI_GATEWAY_KEY,
+  ownerPhone: NURCAN_PHONE, internalPhones: INTERNAL_PHONES, isOptOutText, markBotSent, isBotSent,
+});
+client.on('message', async (m) => {
+  try {
+    if (m.fromMe || String(m.from || '').endsWith('@g.us') || m.isStatus) return;
+    let digits = '';
+    try { const ct = await m.getContact(); digits = normalizePhoneDigits(ct?.number || ''); } catch {}
+    if (!digits) digits = normalizePhoneDigits(String(m.from || '').split('@')[0]);
+    if (!digits) return;
+    await waAssistant.onMessage(m, digits);
+  } catch (e) { console.error('⚠️ Asistan olay hatası:', e?.message || e); }
+});
+
 client.on('ready', async () => {
+  await waAssistant.loadState().catch((e) => console.error('⚠️ Asistan durumu okunamadı:', e?.message || e));
   console.log('🚀 Kadıköy Moda Suite WhatsApp Web Köprüsü AKTİF!');
   if (process.argv.includes('--test-zreport')) {
     await processNightlyZReport(client, true);
