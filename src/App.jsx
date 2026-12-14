@@ -4117,7 +4117,7 @@ export default function App() {
       ===================================================================== */}
       <section id="yorumlar" className="relative py-24 sm:py-32 px-4 sm:px-8 z-20">
         <div className="max-w-7xl mx-auto">
-          <div className="overflow-hidden rounded-3xl bg-white/[0.08] backdrop-blur-xl border border-white/25 p-6 sm:p-8 mb-10 flex flex-col xl:flex-row xl:items-center justify-between gap-6">
+          <div className="overflow-hidden rounded-3xl bg-white/[0.08] backdrop-blur-xl border border-white/25 p-4 sm:p-8 mb-10 flex flex-col xl:flex-row xl:items-center justify-between gap-5 sm:gap-6">
             <div className="flex items-center gap-4 sm:gap-5 min-w-0">
               <img
                 src="assets/logo-crest.png"
@@ -4134,7 +4134,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full xl:w-auto xl:max-w-[680px] xl:justify-end">
+            <div className="flex flex-wrap gap-2 w-full xl:w-auto xl:max-w-[680px] xl:justify-end">
               {[
                 { name: 'Google (350+)', score: '4.0 ★', url: HOTEL_INFO.googleProfileUrl },
                 { name: 'TripAdvisor', score: '4.0 ★' },
@@ -4151,7 +4151,7 @@ export default function App() {
                     href={p.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="px-3 py-2 rounded-xl bg-[#0d162c]/70 hover:bg-[#132040]/85 border border-white/25 text-[11px] sm:text-xs flex items-center justify-center sm:justify-start gap-1.5 whitespace-nowrap shadow-sm transition-colors"
+                    className="min-w-0 max-w-full px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#0d162c]/70 hover:bg-[#132040]/85 border border-white/25 text-[11px] sm:text-xs flex items-center gap-1.5 shadow-sm transition-colors"
                   >
                     <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                     <span className="text-stone-100 font-medium">{p.name}</span>
@@ -4161,7 +4161,7 @@ export default function App() {
                 ) : (
                   <div
                     key={p.name}
-                    className="px-3 py-2 rounded-xl bg-[#0d162c]/65 border border-white/20 text-[11px] sm:text-xs flex items-center justify-center sm:justify-start gap-1.5 whitespace-nowrap shadow-sm"
+                    className="min-w-0 max-w-full px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#0d162c]/65 border border-white/20 text-[11px] sm:text-xs flex items-center gap-1.5 shadow-sm"
                   >
                     <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                     <span className="text-stone-100 font-medium">{p.name}</span>
