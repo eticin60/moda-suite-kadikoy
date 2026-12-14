@@ -3369,9 +3369,9 @@ export default function App() {
                           gallery={suite.gallery}
                           alt={suiteT.name}
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#10192e]/15 via-transparent to-transparent" />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#10192e]/15 via-transparent to-transparent" />
 
-                        <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-amber-400/35 text-[10px] font-semibold tracking-wider text-amber-300">
+                        <span className="pointer-events-none absolute top-4 left-4 px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-amber-400/35 text-[10px] font-semibold tracking-wider text-amber-300">
                           {suiteT.badge}
                         </span>
 
@@ -3396,13 +3396,13 @@ export default function App() {
                             ? (lang === 'tr' ? '✨ Hazırlanıyor (Kısa Sürede Hazır)' : '✨ Preparing (Ready Soon)')
                             : t.suitesSection.available;
                           return (
-                            <span className={`absolute top-4 right-4 px-2.5 py-1 rounded-full text-[10px] font-bold backdrop-blur-md border ${badgeCls}`}>
+                            <span className={`pointer-events-none absolute top-4 right-4 px-2.5 py-1 rounded-full text-[10px] font-bold backdrop-blur-md border ${badgeCls}`}>
                               {badgeTxt}
                             </span>
                           );
                         })()}
 
-                        <div className="absolute bottom-3 right-3 left-3 flex flex-wrap items-center justify-end gap-1.5">
+                        <div className="pointer-events-none absolute bottom-3 right-3 left-3 flex flex-wrap items-center justify-end gap-1.5">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -3410,7 +3410,7 @@ export default function App() {
                               void handleShareSuite(suite, 'copy');
                             }}
                             title="Oda Linkini Paylaş"
-                            className="px-2.5 py-1.5 rounded-xl bg-black/70 hover:bg-emerald-400 hover:text-stone-950 backdrop-blur-md border border-white/20 text-[11px] font-semibold text-white transition-all flex items-center gap-1"
+                            className="pointer-events-auto px-2.5 py-1.5 rounded-xl bg-black/70 hover:bg-emerald-400 hover:text-stone-950 backdrop-blur-md border border-white/20 text-[11px] font-semibold text-white transition-all flex items-center gap-1"
                           >
                             <Share2 className="w-3 h-3" />
                             <span>{shareCopiedId === suite.id ? '✓ Kopyalandı' : 'Paylaş'}</span>
@@ -3421,7 +3421,7 @@ export default function App() {
                               e.stopPropagation();
                               setInspectSuite(suite);
                             }}
-                            className="px-3 py-1.5 rounded-xl bg-black/70 hover:bg-amber-400 hover:text-stone-950 backdrop-blur-md border border-white/20 text-[11px] font-semibold text-white transition-all flex items-center gap-1"
+                            className="pointer-events-auto px-3 py-1.5 rounded-xl bg-black/70 hover:bg-amber-400 hover:text-stone-950 backdrop-blur-md border border-white/20 text-[11px] font-semibold text-white transition-all flex items-center gap-1"
                           >
                             <Move3d className="w-3.5 h-3.5" />
                             <span>{t.suitesSection.galleryPill} ({suite.gallery.length + 1})</span>
