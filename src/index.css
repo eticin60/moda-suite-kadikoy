@@ -331,3 +331,35 @@ body {
     transform: none !important;
   }
 }
+
+/* ── Panel mobil taşma koruması (pms-shell) ─────────────────────────────────
+   Grid/flex çocukları varsayılan olarak içeriği kadar genişler (min-width:auto);
+   uzun isim, URL veya "truncate" metni kartı ekranın dışına iter. Bu kurallar her
+   kutunun bulunduğu sütuna sığmasını, uzun metnin kırpılmasını/kırılmasını sağlar. */
+.pms-shell .grid > *,
+.pms-shell .flex > .truncate,
+.pms-shell .flex > .flex-1,
+.pms-shell .flex > .min-w-0,
+.pms-shell [class*="col-span-"] {
+  min-width: 0;
+}
+.pms-shell .flex-wrap > *,
+.pms-shell .space-y-1 > *,
+.pms-shell .space-y-2 > *,
+.pms-shell .space-y-3 > *,
+.pms-shell .space-y-4 > *,
+.pms-shell .space-y-5 > *,
+.pms-shell .space-y-6 > * {
+  max-width: 100%;
+}
+.pms-shell {
+  overflow-wrap: break-word;
+}
+.pms-shell code,
+.pms-shell a,
+.pms-shell input,
+.pms-shell textarea,
+.pms-shell select {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

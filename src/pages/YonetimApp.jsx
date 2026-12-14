@@ -25,6 +25,7 @@ import { downloadCsv, printHtmlReport } from '../lib/exportUtils';
 import { buildWelcomeUpsellMessage, buildMorningBreakfastMessage, buildEveningGardenMessage, detectGuestLanguage, buildZReportData, renderZReportJpeg, Z_REPORT_WHATSAPP_NUMBER } from '../lib/automationUtils';
 import { CouponsPanel, SiteAnalyticsPanel } from '../components/CouponsAndAnalyticsPanel';
 import { getKbsCountryCode } from '../lib/kbsCountryMap';
+import { parseIdText } from '../lib/idTextParser';
 import * as XLSX from 'xlsx';
 
 function parseWhatsAppQuickNote(text, rooms) {
@@ -1190,16 +1191,30 @@ export default function YonetimApp() {
         }
       })
       .subscribe();
+    // Tüm cihazlar (PIN'li personel dahil) için hafif canlı sinyal: veritabanı yalnızca "şu tablo değişti"
+    // der (veri taşımaz), panel tek bir yenileme yapar. Sinyal kanalı koparsa yedek yoklama sıklaşır.
+    let signalLive = false;
+    const signalChannel = supabase
+      .channel('pms-signal')
+      .on('broadcast', { event: 'changed' }, () => scheduleLoadAll())
+      .subscribe((st) => {
+        const wasLive = signalLive;
+        signalLive = st === 'SUBSCRIBED';
+        if (signalLive && !wasLive && Date.now() - lastResumeSyncAt > 15000) scheduleLoadAll(); // bağlantı geri geldi: kaçanları al
+      });
     fetchChatMessages(false);
     const chatPoll = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       fetchChatMessages(true);
     }, 30000);
+    // Yedek yoklama: canlı sinyal açıkken 15 dk'da bir (kota dostu), kapalıyken 1 dk'da bir.
     const slowSync = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
+      const gap = signalLive ? 900000 : 60000;
+      if (Date.now() - lastResumeSyncAt < gap) return;
       lastResumeSyncAt = Date.now();
       loadAll();
-    }, 300000);
+    }, 60000);
     const onResumeSync = () => {
       if (typeof document !== 'undefined' && document.hidden) return;
       if (Date.now() - lastResumeSyncAt < 15000) return;
@@ -1222,6 +1237,7 @@ export default function YonetimApp() {
         window.removeEventListener('online', onResumeSync);
       }
       supabase.removeChannel(channel);
+      supabase.removeChannel(signalChannel);
     };
   }, [session, staffSession, filterYear, filterMonth, viewScope]);
 
@@ -3750,16 +3766,16 @@ export default function YonetimApp() {
                           const gName = rG.map((g) => g.full_name).filter(Boolean).join(' & ') || r.reservation_code;
                           const rmNo = r.rooms?.room_number || r.room_id;
                           return (
-                            <div key={`co1030-${r.id}`} className="flex items-center gap-2 rounded-xl bg-black/35 border border-amber-400/30 px-2.5 py-1.5">
-                              <span className="font-bold text-amber-300">Oda {rmNo}</span>
+                            <div key={`co1030-${r.id}`} className="w-full sm:w-auto min-w-0 flex items-center gap-2 rounded-xl bg-black/35 border border-amber-400/30 px-2.5 py-1.5">
+                              <span className="font-bold text-amber-300 shrink-0 whitespace-nowrap">Oda {rmNo}</span>
                               <span className="text-white/90 min-w-0 flex-1 truncate">{gName}</span>
-                              <span className="text-[10px] text-gray-400">({r.check_out_time || '11:00'})</span>
+                              <span className="text-[10px] text-gray-400 shrink-0 hidden min-[400px]:inline">({r.check_out_time || '11:00'})</span>
                               <button
                                 type="button"
                                 onClick={() => updateReservationStatus(r, 'checked_out')}
-                                className="px-2 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[10px]"
+                                className="shrink-0 whitespace-nowrap px-2 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[10px]"
                               >
-                                🚪 Çıkış → Temizliğe At
+                                🚪 Çıkış<span className="hidden min-[420px]:inline"> → Temizliğe At</span>
                               </button>
                             </div>
                           );
@@ -11784,6 +11800,22 @@ export default function YonetimApp() {
                                   />
                                 </label>
                               </div>
+                              <textarea
+                                rows={2}
+                                placeholder="📋 Kimlik metnini buraya yapıştırın (Adı:, Soyadı:, T.C. Kimlik No:, Seri No:, Doğum Tarihi: …) — alanlar otomatik dolar"
+                                onPaste={(e) => {
+                                  const parsed = parseIdText(e.clipboardData.getData('text'));
+                                  if (!parsed) return;
+                                  e.preventDefault();
+                                  setEditGuestDraft((prev) => {
+                                    const next = { ...prev };
+                                    Object.entries(parsed).forEach(([k, v]) => { if (v && v !== 'belirtilmedi') next[k] = v; });
+                                    return next;
+                                  });
+                                  setStatusMsg('Kimlik metninden alanlar dolduruldu — kontrol edip Kaydet’e basın.');
+                                }}
+                                className="w-full rounded-lg bg-emerald-500/10 border border-emerald-400/40 px-2 py-1.5 text-white text-xs placeholder:text-emerald-200/70"
+                              />
                               <div className="grid grid-cols-2 gap-1.5">
                                 <input placeholder="Adı (İsteğe Bağlı)" value={editGuestDraft.first_name} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, first_name: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
                                 <input placeholder="Soyadı" value={editGuestDraft.last_name} onChange={(e) => setEditGuestDraft({ ...editGuestDraft, last_name: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1 text-white" />
