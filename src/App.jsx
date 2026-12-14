@@ -1437,7 +1437,8 @@ const Panoramic3DRoomViewer = ({ mediaItem, customSrc, gallery = [], suiteName, 
 const SuiteCardPhotoSlider = ({ cover, gallery = [], alt }) => {
   const photos = Array.from(new Set([cover, ...gallery].filter(Boolean)));
   const [idx, setIdx] = useState(0);
-  const dragStartX = useRef(null);
+  const [dragX, setDragX] = useState(0);
+  const dragStartRef = useRef(null);
   const didSwipeRef = useRef(false);
 
   const prev = (e) => {
@@ -1449,36 +1450,66 @@ const SuiteCardPhotoSlider = ({ cover, gallery = [], alt }) => {
     setIdx((p) => (p + 1) % photos.length);
   };
 
+  const finishSwipe = (dx, e) => {
+    dragStartRef.current = null;
+    setDragX(0);
+    if (photos.length > 1 && Math.abs(dx) > 24) {
+      didSwipeRef.current = true;
+      e?.stopPropagation?.();
+      if (dx < 0) setIdx((p) => (p + 1) % photos.length);
+      else setIdx((p) => (p - 1 + photos.length) % photos.length);
+      setTimeout(() => { didSwipeRef.current = false; }, 180);
+    }
+  };
+
   return (
     <div
       className="relative w-full h-full touch-pan-y select-none cursor-grab active:cursor-grabbing"
       onPointerDown={(e) => {
-        if (e.target.closest('button')) return;
-        dragStartX.current = e.clientX;
+        if (e.target.closest('button') || photos.length <= 1) return;
+        dragStartRef.current = { x: e.clientX, y: e.clientY };
         didSwipeRef.current = false;
+        try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
       }}
       onPointerMove={(e) => {
-        if (dragStartX.current === null) return;
-        if (Math.abs(e.clientX - dragStartX.current) > 10) {
+        if (!dragStartRef.current) return;
+        const dx = e.clientX - dragStartRef.current.x;
+        const dy = e.clientY - dragStartRef.current.y;
+        if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
           didSwipeRef.current = true;
+          setDragX(Math.max(-70, Math.min(70, dx * 0.6)));
         }
       }}
       onPointerUp={(e) => {
-        if (dragStartX.current === null || photos.length <= 1) {
-          dragStartX.current = null;
-          return;
-        }
-        const dx = e.clientX - dragStartX.current;
-        dragStartX.current = null;
-        if (Math.abs(dx) > 32) {
+        if (!dragStartRef.current) return;
+        const dx = e.clientX - dragStartRef.current.x;
+        try { e.currentTarget.releasePointerCapture?.(e.pointerId); } catch {}
+        finishSwipe(dx, e);
+      }}
+      onPointerCancel={(e) => {
+        if (!dragStartRef.current) return;
+        const dx = e.clientX - dragStartRef.current.x;
+        finishSwipe(dx, e);
+      }}
+      onTouchStart={(e) => {
+        if (e.target.closest('button') || photos.length <= 1 || !e.touches?.[0]) return;
+        dragStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        didSwipeRef.current = false;
+      }}
+      onTouchMove={(e) => {
+        if (!dragStartRef.current || !e.touches?.[0]) return;
+        const dx = e.touches[0].clientX - dragStartRef.current.x;
+        const dy = e.touches[0].clientY - dragStartRef.current.y;
+        if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
           didSwipeRef.current = true;
-          e.stopPropagation();
-          if (dx < 0) setIdx((p) => (p + 1) % photos.length);
-          else setIdx((p) => (p - 1 + photos.length) % photos.length);
+          setDragX(Math.max(-70, Math.min(70, dx * 0.6)));
         }
       }}
-      onPointerCancel={() => {
-        dragStartX.current = null;
+      onTouchEnd={(e) => {
+        if (!dragStartRef.current) return;
+        const endX = e.changedTouches?.[0]?.clientX ?? dragStartRef.current.x;
+        const dx = endX - dragStartRef.current.x;
+        finishSwipe(dx, e);
       }}
       onClickCapture={(e) => {
         if (didSwipeRef.current) {
@@ -1488,7 +1519,10 @@ const SuiteCardPhotoSlider = ({ cover, gallery = [], alt }) => {
         }
       }}
     >
-      <div className="w-full h-full pointer-events-none">
+      <div
+        className="w-full h-full pointer-events-none transition-transform duration-150 ease-out"
+        style={dragX ? { transform: `translateX(${dragX}px)` } : undefined}
+      >
         <SmartPhoto
           mediaItem={{ local: photos[idx], fallback: cover }}
           directSrc={photos[idx]}
