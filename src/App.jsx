@@ -3533,7 +3533,7 @@ export default function App() {
             <div className="hidden lg:block absolute inset-0 bg-gradient-to-r from-[#0e1f22]/75 via-[#0e1f22]/45 via-45% to-transparent pointer-events-none" />
 
             <div className="relative z-10 grid lg:grid-cols-12">
-              <div className="lg:col-span-6 p-7 sm:p-12 flex flex-col justify-center">
+              <div className="lg:col-span-6 p-6 pb-3 sm:p-10 sm:pb-5 lg:p-12 flex flex-col justify-center">
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs tracking-widest uppercase w-fit mb-5">
                   <Coffee className="w-3.5 h-3.5" />
                   <span>{t.bahceSection.eyebrow}</span>
@@ -3595,15 +3595,15 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="lg:col-span-6 relative min-h-[420px] sm:min-h-[480px] lg:min-h-full overflow-hidden flex flex-col justify-between">
+              <div className="lg:col-span-6 relative min-h-[420px] sm:min-h-[480px] lg:min-h-full -mt-4 lg:mt-0 overflow-hidden flex flex-col justify-between">
                 {/* Mobil / Tablet İçin İpek Gibi Dikey Transparan Geçişli Görsel */}
                 <div
                   className="lg:hidden absolute inset-0 overflow-hidden will-change-transform"
                   style={{
                     WebkitMaskImage:
-                      'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.65) 22%, rgba(0,0,0,1) 42%, rgba(0,0,0,1) 100%)',
+                      'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.28) 20%, rgba(0,0,0,0.82) 44%, rgba(0,0,0,1) 64%, rgba(0,0,0,1) 100%)',
                     maskImage:
-                      'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.65) 22%, rgba(0,0,0,1) 42%, rgba(0,0,0,1) 100%)',
+                      'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.28) 20%, rgba(0,0,0,0.82) 44%, rgba(0,0,0,1) 64%, rgba(0,0,0,1) 100%)',
                   }}
                 >
                   <AnimatePresence mode="sync">
@@ -3619,7 +3619,7 @@ export default function App() {
                     />
                   </AnimatePresence>
                 </div>
-                <div className="lg:hidden absolute inset-0 bg-gradient-to-b from-[#0e1f22]/65 via-transparent to-[#08111e]/75 pointer-events-none" />
+                <div className="lg:hidden absolute inset-0 bg-gradient-to-t from-[#08111e]/60 via-transparent to-transparent pointer-events-none" />
 
                 {/* Üst Sol Sayaç & Oklar */}
                 <div className="relative z-10 p-5 sm:p-6 flex items-start justify-between">
