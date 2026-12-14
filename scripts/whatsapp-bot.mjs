@@ -1269,6 +1269,61 @@ async function processOtaNewBookingAlerts(client) {
   }
 }
 
+// ── Yeni dekont (havale/EFT ödeme bildirimi) → Nurcan (WhatsApp, dosyasıyla birlikte) ──
+// Misafir siteden dekont yükleyince payment_notices'e kayıt düşer; bot dosyayı gizli depodan
+// (service key ile) indirip +90 544 715 82 00'a iletir. automation_logs ile her bildirim bir kez gider.
+// KVKK: T.C./pasaport numarası mesajda maskelenir; tamamı yalnızca panelde görünür.
+async function processPaymentNoticeForwards(client) {
+  const since = new Date(Date.now() - 3 * 86400000).toISOString();
+  const [rows, sentLogs] = await Promise.all([
+    sbGet(`payment_notices?created_at=gte.${since}&select=id,created_at,reservation_code,reservation_id,full_name,phone,id_number,amount,receipt_path,note&order=created_at.asc&limit=20`),
+    sbGet(`automation_logs?job_name=eq.wa_receipt_fwd&created_at=gte.${since}&select=status&limit=500`),
+  ]);
+  if (!Array.isArray(rows) || !rows.length) return;
+  const done = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => l.status));
+  for (const n of rows) {
+    if (done.has(n.id)) continue;
+    const idNo = String(n.id_number || '').replace(/\s/g, '');
+    const masked = idNo.length > 4 ? `${'•'.repeat(Math.min(7, idNo.length - 4))}${idNo.slice(-4)}` : '—';
+    const caption = [
+      '💳 *Yeni dekont yüklendi*',
+      `👤 ${n.full_name}`,
+      `📞 ${n.phone}`,
+      `🪪 Kimlik: ${masked}`,
+      Number(n.amount) > 0 ? `💰 ₺${Number(n.amount).toLocaleString('tr-TR')}` : null,
+      n.reservation_code ? `🔖 ${n.reservation_code}${n.reservation_id ? ' (rezervasyon eşleşti ✓)' : ' (eşleşen rezervasyon yok)'}` : '🔖 Rezervasyon kodu yazılmamış',
+      n.note ? `📝 ${String(n.note).slice(0, 200)}` : null,
+      '➡️ Bankadan kontrol edip panelde "💳 Dekontlar" listesinden "Ödeme geldi" işaretleyin.',
+    ].filter(Boolean).join('\n');
+    const wid = await client.getNumberId(NURCAN_PHONE);
+    if (!wid) continue;
+    let media = null;
+    try {
+      const res = await fetch(`${SUPABASE_URL}/storage/v1/object/payment_receipts/${n.receipt_path}`, {
+        headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+      });
+      if (res.ok) {
+        const mime = (res.headers.get('content-type') || 'application/pdf').split(';')[0].trim();
+        const buf = Buffer.from(await res.arrayBuffer());
+        const ext = String(n.receipt_path).split('.').pop();
+        media = new MessageMedia(mime, buf.toString('base64'), `dekont-${(n.reservation_code || n.full_name || 'misafir').replace(/[^\w-]+/g, '_')}.${ext}`);
+      } else {
+        console.error('⚠️ Dekont dosyası indirilemedi:', n.receipt_path, res.status);
+      }
+    } catch (e) { console.error('⚠️ Dekont indirme hatası:', e?.message || e); }
+    try {
+      if (media) {
+        const isImage = media.mimetype.startsWith('image/') && !/hei[cf]/.test(media.mimetype);
+        await safeSendMessage(client, wid._serialized, media, { caption, sendMediaAsDocument: !isImage });
+      } else {
+        await safeSendMessage(client, wid._serialized, `${caption}\n⚠️ Dosya mesaja eklenemedi, panelden "Dekontu aç" ile bakın.`, { linkPreview: false });
+      }
+      await logAutomation('wa_receipt_fwd', n.id, { code: n.reservation_code, with_file: Boolean(media) });
+      console.log(`💳 Dekont iletildi: ${n.full_name} ${n.reservation_code || ''}`);
+    } catch (e) { console.error('⚠️ Dekont iletilemedi:', e?.message || e); }
+  }
+}
+
 let lastHeartbeat = 0;
 async function writeHeartbeat() {
   const now = Date.now();
@@ -1318,6 +1373,7 @@ client.on('ready', async () => {
   };
   const runTick = async () => {
     try { await processOutboxQueue(client); } catch (err) { console.error('⚠️ outbox döngü hatası:', err?.message || err); }
+    try { await processPaymentNoticeForwards(client); } catch (err) { console.error('⚠️ dekont iletme hatası:', err?.message || err); }
     if (Date.now() - slowTickAt < 60000) return;
     slowTickAt = Date.now();
     for (const [name, fn] of [

@@ -5858,7 +5858,7 @@ export default function App() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-md flex items-center justify-center p-2 sm:p-4"
+            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-md flex items-center justify-center p-2 sm:p-4"
             onClick={() => setPaymentModalOpen(false)}
           >
             <motion.div
@@ -5869,7 +5869,7 @@ export default function App() {
               role="dialog"
               aria-modal="true"
               aria-labelledby="payment-modal-title"
-              className="relative max-w-lg w-full max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] flex flex-col rounded-3xl overflow-hidden bg-[#101a30]/95 backdrop-blur-xl border border-amber-400/45 shadow-2xl"
+              className="relative max-w-lg w-full max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] flex flex-col rounded-3xl overflow-hidden bg-white/[0.12] backdrop-blur-xl border border-amber-400/45 shadow-[0_24px_70px_rgba(0,0,0,0.45)]"
             >
               <div className="flex items-center justify-between gap-3 px-4 sm:px-6 pt-4 pb-3 border-b border-white/10">
                 <div className="flex items-center gap-2.5 min-w-0">
