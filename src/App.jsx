@@ -1625,7 +1625,7 @@ const GlassSelect = ({ value, onChange, options, className = '' }) => {
   );
 };
 
-const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '', placeholder = '', allowYearSelect = false }) => {
+const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '', placeholder = '', allowYearSelect = false, dropUp = false }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const parsed = value ? new Date(`${value}T12:00:00`) : new Date(allowYearSelect ? '1995-01-01T12:00:00' : Date.now());
@@ -1694,7 +1694,7 @@ const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '', placeho
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.15 }}
-            className="absolute left-0 right-0 sm:right-auto mt-1.5 z-50 sm:w-72 max-w-[calc(100vw-2rem)] rounded-2xl overflow-hidden bg-[#0f1a33]/85 backdrop-blur-2xl border border-amber-400/40 shadow-[0_24px_60px_rgba(0,0,0,0.75)] p-3 sm:p-3.5"
+            className={`absolute left-0 right-0 sm:right-auto ${dropUp ? 'bottom-full mb-1.5' : 'mt-1.5'} z-50 sm:w-72 max-w-[calc(100vw-2rem)] rounded-2xl overflow-hidden bg-[#0f1a33]/85 backdrop-blur-2xl border border-amber-400/40 shadow-[0_24px_60px_rgba(0,0,0,0.75)] p-3 sm:p-3.5`}
             style={{
               backgroundImage: 'linear-gradient(rgba(12, 20, 39, 0.84), rgba(12, 20, 39, 0.9)), url(assets/69258.jpg)',
               backgroundSize: 'cover',
@@ -4937,7 +4937,7 @@ export default function App() {
                 ))}
               </div>
 
-              <div className="pt-4 border-t border-white/10 flex items-center justify-between gap-4">
+              <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                   <span className="text-xs text-stone-400 block">
                     {t.suitesSection.weekday} / {t.suitesSection.weekend}
@@ -4957,7 +4957,7 @@ export default function App() {
                     setInspectSuite(null);
                     openBookingFor(target);
                   }}
-                  className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold text-sm"
+                  className="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold text-sm text-center"
                 >
                   {t.inspectModal.reserveBtn}
                 </button>
@@ -5328,38 +5328,40 @@ export default function App() {
                 className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.24] saturate-115"
               />
               <div tabIndex={-1} className="relative z-10 max-h-[calc(100dvh-1.25rem)] sm:max-h-[90vh] overflow-y-auto overscroll-contain overflow-x-hidden p-3.5 sm:p-7 outline-none">
-              <button
-                onClick={() => setBookingModalOpen(false)}
-                className="absolute top-5 right-5 w-9 h-9 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-stone-200 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-
               {!bookingConfirmed ? (
                 <form onSubmit={handleBookingSubmit} className="space-y-4">
                   <div>
-                    <div className="flex items-center justify-between gap-2 pr-12">
-                      <div className="flex items-center gap-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
                         <img
                           src="assets/main-logo.jpg"
                           alt="Moda Suite"
-                          className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border-2 border-amber-400/55 shadow-md shrink-0"
+                          className="w-11 h-11 sm:w-14 sm:h-14 rounded-xl object-cover border-2 border-amber-400/55 shadow-md shrink-0"
                         />
-                        <span className="text-xs uppercase tracking-widest text-amber-400 font-semibold">
+                        <span className="text-[11px] sm:text-xs uppercase tracking-widest text-amber-400 font-semibold leading-snug">
                           {t.booking.eyebrow}
                         </span>
                       </div>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
-                          selectedAvailability.isAvailable
-                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
-                            : 'bg-rose-500/15 text-rose-300 border-rose-400/35'
-                        }`}
-                      >
-                        {selectedAvailability.isAvailable
-                          ? `✓ Oda ${bookingSuite.roomNum} ${String(t.suitesSection.available).replace(/^[✓✕]\s*/, '')}`
-                          : `✕ Oda ${bookingSuite.roomNum} ${String(t.suitesSection.full).replace(/^[✓✕]\s*/, '')}`}
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
+                            selectedAvailability.isAvailable
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
+                              : 'bg-rose-500/15 text-rose-300 border-rose-400/35'
+                          }`}
+                        >
+                          {selectedAvailability.isAvailable
+                            ? `✓ Oda ${bookingSuite.roomNum} ${String(t.suitesSection.available).replace(/^[✓✕]\s*/, '')}`
+                            : `✕ Oda ${bookingSuite.roomNum} ${String(t.suitesSection.full).replace(/^[✓✕]\s*/, '')}`}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setBookingModalOpen(false)}
+                          className="w-9 h-9 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-stone-200 hover:text-white shrink-0"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   {stayPricing.hasNyeNight && (
                     <div className="mt-3 rounded-2xl bg-gradient-to-r from-rose-600/25 via-amber-500/20 to-emerald-600/25 border border-amber-300/45 px-3.5 py-2.5 flex items-center justify-between gap-2">
@@ -5541,6 +5543,7 @@ export default function App() {
                         lang={lang}
                         placeholder="gg.aa.yyyy"
                         allowYearSelect
+                        dropUp
                       />
                     </div>
                     <div>
