@@ -1536,10 +1536,30 @@ const SuiteCardPhotoSlider = ({ cover, gallery = [], alt }) => {
   );
 };
 
-// --- ÖZEL ŞEFFAF CAM SELECT & TAKVİM BİLEŞENLERİ ---
+// --- ÖZEL ŞEFFAF CAM SELECT & TAKVİM BİLEŞENLERİ (OTOMATİK YÖN + EKRANA KAYDIRMA) ---
+const useSmartPopover = (open, triggerRef, panelRef, preferredDropUp = false) => {
+  const [openUp, setOpenUp] = useState(preferredDropUp);
+  useEffect(() => {
+    if (!open) return;
+    if (triggerRef.current && typeof window !== 'undefined') {
+      const rect = triggerRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceAbove = rect.top;
+      setOpenUp(preferredDropUp ? spaceAbove > 260 || spaceAbove > spaceBelow : spaceBelow < 280 && spaceAbove > spaceBelow);
+    }
+    const id = setTimeout(() => {
+      panelRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }, 70);
+    return () => clearTimeout(id);
+  }, [open, preferredDropUp, triggerRef, panelRef]);
+  return openUp;
+};
+
 const GlassSelect = ({ value, onChange, options, className = '' }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
+  const panelRef = useRef(null);
+  const openUp = useSmartPopover(open, ref, panelRef, false);
 
   useEffect(() => {
     const close = (e) => {
@@ -1577,11 +1597,12 @@ const GlassSelect = ({ value, onChange, options, className = '' }) => {
       <AnimatePresence>
         {open && (
           <motion.div
-            initial={{ opacity: 0, y: -6, scale: 0.98 }}
+            ref={panelRef}
+            initial={{ opacity: 0, y: openUp ? 6 : -6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            exit={{ opacity: 0, y: openUp ? 4 : -4, scale: 0.98 }}
             transition={{ duration: 0.15 }}
-            className="absolute left-0 right-0 mt-1.5 z-50 rounded-2xl overflow-hidden bg-[#0f1a33]/85 backdrop-blur-2xl border border-amber-400/40 shadow-[0_20px_50px_rgba(0,0,0,0.65)] p-1.5 max-h-56 overflow-y-auto"
+            className={`absolute left-0 right-0 ${openUp ? 'bottom-full mb-1.5' : 'mt-1.5'} z-50 rounded-2xl overflow-hidden bg-[#0f1a33]/85 backdrop-blur-2xl border border-amber-400/40 shadow-[0_20px_50px_rgba(0,0,0,0.65)] p-1.5 max-h-56 overflow-y-auto`}
             style={{
               backgroundImage: 'linear-gradient(rgba(12, 20, 39, 0.82), rgba(12, 20, 39, 0.88)), url(assets/69258.jpg)',
               backgroundSize: 'cover',
@@ -1628,6 +1649,8 @@ const GlassSelect = ({ value, onChange, options, className = '' }) => {
 const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '', placeholder = '', allowYearSelect = false, dropUp = false }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
+  const panelRef = useRef(null);
+  const openUp = useSmartPopover(open, ref, panelRef, dropUp);
   const parsed = value ? new Date(`${value}T12:00:00`) : new Date(allowYearSelect ? '1995-01-01T12:00:00' : Date.now());
   const [viewYear, setViewYear] = useState(parsed.getFullYear());
   const [viewMonth, setViewMonth] = useState(parsed.getMonth());
@@ -1690,11 +1713,12 @@ const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '', placeho
       <AnimatePresence>
         {open && (
           <motion.div
-            initial={{ opacity: 0, y: -6, scale: 0.98 }}
+            ref={panelRef}
+            initial={{ opacity: 0, y: openUp ? 6 : -6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            exit={{ opacity: 0, y: openUp ? 4 : -4, scale: 0.98 }}
             transition={{ duration: 0.15 }}
-            className={`absolute left-0 right-0 sm:right-auto ${dropUp ? 'bottom-full mb-1.5' : 'mt-1.5'} z-50 sm:w-72 max-w-[calc(100vw-2rem)] rounded-2xl overflow-hidden bg-[#0f1a33]/85 backdrop-blur-2xl border border-amber-400/40 shadow-[0_24px_60px_rgba(0,0,0,0.75)] p-3 sm:p-3.5`}
+            className={`absolute left-0 right-0 sm:right-auto ${openUp ? 'bottom-full mb-1.5' : 'mt-1.5'} z-50 sm:w-72 max-w-[calc(100vw-2rem)] rounded-2xl overflow-hidden bg-[#0f1a33]/85 backdrop-blur-2xl border border-amber-400/40 shadow-[0_24px_60px_rgba(0,0,0,0.75)] p-3 sm:p-3.5`}
             style={{
               backgroundImage: 'linear-gradient(rgba(12, 20, 39, 0.84), rgba(12, 20, 39, 0.9)), url(assets/69258.jpg)',
               backgroundSize: 'cover',
