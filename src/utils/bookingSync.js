@@ -157,7 +157,7 @@ export function getSuiteAvailability(suiteId, checkIn, nights, bookings, roomNum
   };
 }
 
-export function createWebReservation({ suiteId, roomNum, suiteName, checkIn, nights, guests, guestName, guestPhone, rate, includeArkaBahce }) {
+export function createWebReservation({ suiteId, roomNum, suiteName, checkIn, nights, guests, guestName, guestPhone, rate, total, includeArkaBahce }) {
   const bookings = loadSyncedBookings();
   const avail = getSuiteAvailability(suiteId, checkIn, nights, bookings, roomNum);
   const assignedRoom = roomNum || avail.availableRooms[0]?.num || HOTEL_ROOMS.find((r) => r.suiteId === suiteId)?.num || '2';
@@ -172,7 +172,8 @@ export function createWebReservation({ suiteId, roomNum, suiteName, checkIn, nig
     checkOut: avail.checkOut,
     nights: Number(nights),
     guests: Number(guests),
-    rate: Number(rate) * Number(nights),
+    // Kuponlu toplamı yuvarlamadan gönder: gece ortalaması × gece, %5 indirimi kuruşla aşıp sunucuda tam fiyata dönüyordu
+    rate: Number(total) > 0 ? Math.round(Number(total)) : Number(rate) * Number(nights),
     note: `${suiteName}${includeArkaBahce ? ' + Arka Bahçe VIP Masa' : ''}`,
     source: 'web',
     createdAt: new Date().toISOString(),

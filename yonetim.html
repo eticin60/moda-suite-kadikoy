@@ -2,6 +2,19 @@
 <html lang="tr" class="dark scroll-smooth">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Yönetim/Kamera uygulamaları ayrı adreste çalışır: ana site uygulaması kuruluyken de ayrıca yüklenebilsin.
+      (function () {
+        try {
+          var h = location.hostname;
+          var app = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+          if (/(^|\.)modasuitehotel\.com$/.test(h) && !app) {
+            location.replace('https://moda-suite-kadikoy.vercel.app' + location.pathname + location.search + location.hash);
+          }
+        } catch (e) {}
+      })();
+    </script>
+
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -10,7 +23,7 @@
     <meta name="theme-color" content="#0b1324" />
     <meta name="apple-mobile-web-app-title" content="Moda PMS" />
     <meta name="application-name" content="Moda PMS" />
-    <link rel="manifest" href="/manifest-yonetim.webmanifest?v=5" />
+    <link rel="manifest" href="/manifest-yonetim.webmanifest?v=6" />
     <link rel="icon" href="/favicon.ico?v=3" sizes="any" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png?v=3" />
     <link rel="icon" type="image/png" sizes="192x192" href="/app-icon-192.png" />
@@ -18,22 +31,22 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />
     <meta name="msapplication-TileImage" content="/app-icon-512.png" />
     <meta name="msapplication-TileColor" content="#0c1427" />
-    <title>Kadıköy Moda Suite | Yönetim PMS, KDS, KBS &amp; Finans</title>
-    <meta name="description" content="Moda Suite Hotel & Arka Bahçe yetkili personel yönetim paneli (PMS, KDS, KBS ve Finans)." />
+    <title>Kadıköy Moda Suit | Yönetim PMS, KDS, KBS &amp; Finans</title>
+    <meta name="description" content="Moda Suit Hotel & Arka Bahçe yetkili personel yönetim paneli (PMS, KDS, KBS ve Finans)." />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Kadıköy Moda Suite Hotel" />
+    <meta property="og:site_name" content="Kadıköy Moda Suit Hotel" />
     <meta property="og:url" content="https://www.modasuitehotel.com/yonetim.html" />
-    <meta property="og:title" content="Kadıköy Moda Suite | Yönetim Paneli (PMS, KDS, KBS & Finans)" />
-    <meta property="og:description" content="Moda Suite Hotel & Arka Bahçe canlı oda takibi, kasa/finans, rezervasyon ve operasyon yönetim sistemi." />
+    <meta property="og:title" content="Kadıköy Moda Suit | Yönetim Paneli (PMS, KDS, KBS & Finans)" />
+    <meta property="og:description" content="Moda Suit Hotel & Arka Bahçe canlı oda takibi, kasa/finans, rezervasyon ve operasyon yönetim sistemi." />
     <meta property="og:image" content="https://www.modasuitehotel.com/og-preview.jpg" />
     <meta property="og:image:secure_url" content="https://www.modasuitehotel.com/og-preview.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="800" />
     <meta property="og:image:height" content="800" />
-    <meta property="og:image:alt" content="Kadıköy Moda Suite Hotel & Arka Bahçe Resmi Logosu" />
+    <meta property="og:image:alt" content="Kadıköy Moda Suit Hotel & Arka Bahçe Resmi Logosu" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Kadıköy Moda Suite | Yönetim Paneli (PMS, KDS, KBS & Finans)" />
-    <meta name="twitter:description" content="Moda Suite Hotel & Arka Bahçe canlı oda takibi, kasa/finans, rezervasyon ve operasyon yönetim sistemi." />
+    <meta name="twitter:title" content="Kadıköy Moda Suit | Yönetim Paneli (PMS, KDS, KBS & Finans)" />
+    <meta name="twitter:description" content="Moda Suit Hotel & Arka Bahçe canlı oda takibi, kasa/finans, rezervasyon ve operasyon yönetim sistemi." />
     <meta name="twitter:image" content="https://www.modasuitehotel.com/og-preview.jpg" />
   </head>
   <body class="bg-[#0c1427] text-stone-100 min-h-screen">

@@ -1,15 +1,19 @@
 {
   "id": "/yonetim-pms-v1",
-  "name": "Kadıköy Moda Suite — Yönetim & PMS",
-  "short_name": "Moda PMS",
-  "description": "Kadıköy Moda Suite & Arka Bahçe Otel Yönetim, Rezervasyon, KBS ve Operasyon Uygulaması",
+  "name": "Moda Suit Yönetim",
+  "short_name": "Moda Yönetim",
+  "description": "Moda Suit Hotel & Arka Bahçe yönetim, rezervasyon, kasa ve operasyon uygulaması",
   "start_url": "/yonetim.html",
   "scope": "/yonetim.html",
   "display": "fullscreen",
-  "display_override": ["fullscreen", "standalone"],
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
   "orientation": "any",
-  "background_color": "#00000000",
-  "theme_color": "#00000000",
+  "background_color": "#0b1324",
+  "theme_color": "#0b1324",
+  "lang": "tr",
   "icons": [
     {
       "src": "/app-icon-192.png",
@@ -21,7 +25,13 @@
       "src": "/app-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/app-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

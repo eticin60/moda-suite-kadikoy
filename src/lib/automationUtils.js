@@ -1,4 +1,4 @@
-// Kadıköy Moda Suite — Otomasyon Yardımcıları (Hoş Geldin & Ek Satış, 23:55 Z-Raporu JPEG)
+// Kadıköy Moda Suit — Otomasyon Yardımcıları (Hoş Geldin & Ek Satış, 23:55 Z-Raporu JPEG)
 
 export const Z_REPORT_WHATSAPP_NUMBER = '905447158200'; // +90 544 715 82 00
 
@@ -755,7 +755,7 @@ export async function renderZReportJpeg(report) {
   // Resmî Başlık
   ctx.fillStyle = '#065f46';
   ctx.font = 'bold 30px -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif';
-  ctx.fillText('MODA SUITES KADIKÖY & ARKA BAHÇE', 172, 82);
+  ctx.fillText('MODA SUIT KADIKÖY & ARKA BAHÇE', 172, 82);
 
   ctx.fillStyle = '#6b7280';
   ctx.font = '500 19px -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif';

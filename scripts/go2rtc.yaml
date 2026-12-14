@@ -4,6 +4,10 @@ api:
   listen: ":1984"
   origin: "*"
 
+# Geri sarma kaydı (cam-recorder.mjs) bu yerel RTSP çıkışını okur; dışarıya açık değildir.
+rtsp:
+  listen: "127.0.0.1:8554"
+
 streams:
   cam1:
     - dvrip://NVR_USER:NVR_PASS@192.168.1.31:34567?channel=0&subtype=1

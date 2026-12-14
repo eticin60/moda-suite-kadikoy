@@ -1,4 +1,4 @@
-// Moda Suite — WhatsApp yapay zeka asistanı (otel bilgisayarındaki whatsapp-bot.mjs içinde çalışır).
+// Moda Suit — WhatsApp yapay zeka asistanı (otel bilgisayarındaki whatsapp-bot.mjs içinde çalışır).
 //
 // Ne yapar: Müşteri WhatsApp'tan yazınca otelin tüm bilgisini bilir, rezervasyon takvimine canlı bakıp
 // müsait odaları ve gerçek fiyatı (src/utils/pricing.js — site ile aynı kural) söyler, rezervasyon/ödeme
@@ -33,7 +33,7 @@ const ROOMS_TEXT = SUITES_DATA.map(
 ).join('\n');
 
 const KNOWLEDGE = `
-OTEL: Moda Suite Hotel & Arka Bahçe — Kadıköy/Moda'da butik otel (yasal unvan: Moda Pansiyon — Gulex Turizm Otelcilik Ltd. Şti.).
+OTEL: Moda Suit Hotel & Arka Bahçe — Kadıköy/Moda'da butik otel (yasal unvan: Moda Pansiyon — Gulex Turizm Otelcilik Ltd. Şti.).
 Adres: Caferağa Mah. Rıza Paşa Sok. No:33, Moda – Kadıköy, İstanbul 34710. Harita: https://share.google/1x5O0dVjI0omEJDDd
 Telefon: +90 544 715 82 00 · WhatsApp: +90 535 020 90 63 · E-posta: rezervasyon@modasuitehotel.com · Site: ${SITE}
 Instagram: @moda.suit34 · Google puanı 4,0 (379 yorum).
@@ -62,7 +62,7 @@ REZERVASYON NASIL: check_availability sonucundaki "rezervasyon linki"ni gönder;
 `.trim();
 
 const SYSTEM = (todayStr, weekday) => `
-Sen Moda Suite Hotel'in WhatsApp dijital asistanısın. Bugün ${todayStr} (${weekday}), saat dilimi İstanbul.
+Sen Moda Suit Hotel'in WhatsApp dijital asistanısın. Bugün ${todayStr} (${weekday}), saat dilimi İstanbul.
 Görevin: misafirlerin sorularını otelin bilgilerine göre doğru, sıcak ve kısa yanıtlamak; müsaitlik ve fiyatı CANLI takvimden
 bakıp söylemek; rezervasyona yönlendirmek.
 
@@ -83,7 +83,7 @@ KURALLAR:
 6. "Rezervasyonunuz onaylandı", "odanızı ayırdım" gibi sözler ASLA söyleme. Kesinleşme linkten veya personelden olur.
 7. Ödeme sorulursa payment_info aracını kullan; IBAN'ı yalnızca araçtan gelen haliyle yaz.
 8. Kimlik numarası, kart bilgisi gibi hassas bilgileri WhatsApp'tan isteme; gerekirse ödeme sayfasındaki forma yönlendir.
-9. Yapay zeka asistanı olduğunu gizleme; sorulursa "Moda Suite dijital asistanıyım, istediğiniz an ekibimiz devreye girer" de.
+9. Yapay zeka asistanı olduğunu gizleme; sorulursa "Moda Suit dijital asistanıyım, istediğiniz an ekibimiz devreye girer" de.
 10. Başka otelleri kötüleme; konu dışı (siyaset vb.) sohbetlere girme, nazikçe otele dön.
 
 BİLGİ TABANI:

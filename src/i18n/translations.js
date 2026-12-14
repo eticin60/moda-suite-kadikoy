@@ -104,12 +104,13 @@ export const TRANSLATIONS = {
     },
     suites: {
       'oda-2': {
-        badge: 'ODA 2 • BAHÇE & DIŞ OTURMALI',
-        name: 'Oda 2 — Bahçe & Dış Oturmalı Süit',
+        badge: 'ODA 2 • TÜRK HAMAMLI & BAHÇE',
+        name: 'Oda 2 — Türk Hamamlı Bahçe Süit',
         capacity: '3 Yetişkine Kadar',
         beds: '1 Çift Kişilik Yatak + Geniş Oturma Grubu',
-        spatialNote: 'Özel dış oturma alanı ve kahvaltı köşesiyle Moda’nın içinde bahçe huzuru sunan 2 numaralı süitimiz.',
+        spatialNote: 'Odaya özel Türk hamamı, dış oturma alanı ve kahvaltı köşesiyle Moda’nın içinde bahçe huzuru sunan 2 numaralı süitimiz.',
         features: [
+          'Odaya Özel Türk Hamamı',
           'Özel Dış Oturma & Kahvaltı Alanı',
           'Ayrı Yatak Odası & Oturma Salonu',
           'Arka Bahçe Avlusuna Doğrudan Erişim',
@@ -244,7 +245,7 @@ export const TRANSLATIONS = {
         name: 'Oda 10 — Jakuzili & Teraslı 2+1 Süit',
         capacity: '5 Yetişkine Kadar',
         beds: '2 Ayrı Çift Kişilik Yatak Odası + Geniş Salon',
-        spatialNote: 'Özel terası, jakuzisi ve 2+1 geniş planıyla Moda Suite’in en prestijli çatı katı kral süiti.',
+        spatialNote: 'Özel terası, jakuzisi ve 2+1 geniş planıyla Moda Suit’in en prestijli çatı katı kral süiti.',
         features: [
           'Özel Açık Teras & Panoramik Kadıköy Manzarası',
           'Özel Jakuzili Lüks Banyo & Yağmur Duş',
@@ -260,7 +261,7 @@ export const TRANSLATIONS = {
     reviewsSection: {
       eyebrow: '04 • DOĞRULANMIŞ MİSAFİR DENEYİMLERİ',
       title1: 'Misafirlerimizin Gözünden',
-      title2: 'Moda Suite',
+      title2: 'Moda Suit',
       items: [
         {
           platform: 'Google (350+ Yorum)',
@@ -373,7 +374,7 @@ export const TRANSLATIONS = {
       directions: 'Yol Tarifi Al →',
     },
     booking: {
-      eyebrow: 'MODA SUITE AKILLI REZERVASYON',
+      eyebrow: 'MODA SUIT AKILLI REZERVASYON',
       title: 'Kadıköy Konaklamanızı Planlayın',
       suiteLabel: 'Süit Tercihiniz',
       checkIn: 'Giriş Tarihi',
@@ -440,10 +441,10 @@ export const TRANSLATIONS = {
       legalPrivacy: 'Gizlilik Politikası & KVKK',
       legalTerms: 'Kullanım & Konaklama Koşulları',
       legalRefund: 'İptal, Değişiklik & İade Politikası',
-      copyright: 'Moda Suite Hotel & Arka Bahçe — Kadıköy, İstanbul. Tüm hakları saklıdır. İzinsiz kopyalanması ve ticari kullanımı yasaktır (5846 s. FSEK).',
+      copyright: 'Moda Suit Hotel & Arka Bahçe — Kadıköy, İstanbul. Tüm hakları saklıdır. İzinsiz kopyalanması ve ticari kullanımı yasaktır (5846 s. FSEK).',
     },
     galleryModal: {
-      eyebrow: 'MODA SUITE & ARKA BAHÇE',
+      eyebrow: 'MODA SUIT & ARKA BAHÇE',
       title: 'Tesis, Süit & Avlu Fotoğraf Galerisi',
       suitesHeading: 'Süit & Odalar (Tıklayarak Oda Galerisini Açın)',
       bahceHeading: 'Arka Bahçe Kafe & Moda Manzara',
@@ -456,7 +457,7 @@ export const TRANSLATIONS = {
       reserveBtn: 'Hemen Rezervasyon Yap',
     },
     legalModal: {
-      eyebrow: 'MODA SUITE HOTEL & ARKA BAHÇE • RESMİ POLİTİKALAR',
+      eyebrow: 'MODA SUIT HOTEL & ARKA BAHÇE • RESMİ POLİTİKALAR',
       closeBtn: 'Anladım, Kapat',
     },
   },
@@ -559,12 +560,13 @@ export const TRANSLATIONS = {
     },
     suites: {
       'oda-2': {
-        badge: 'SUITE 2 • GARDEN & OUTDOOR SEATING',
-        name: 'Room 2 — Garden & Outdoor Seating Suite',
+        badge: 'SUITE 2 • PRIVATE HAMMAM & GARDEN',
+        name: 'Room 2 — Garden Suite with Private Turkish Hammam',
         capacity: 'Up to 3 Adults',
         beds: '1 Double Bed + Spacious Lounge',
-        spatialNote: 'Our Suite 2 offers garden tranquility in Moda with a private outdoor seating and breakfast corner.',
+        spatialNote: 'Our Suite 2 offers garden tranquility in Moda with its own private Turkish hammam, outdoor seating and a breakfast corner.',
         features: [
+          'Private In-Room Turkish Hammam',
           'Private Outdoor Seating & Breakfast Area',
           'Separate Bedroom & Living Room',
           'Direct Access to Arka Bahçe Courtyard',
@@ -714,7 +716,7 @@ export const TRANSLATIONS = {
     },
     reviewsSection: {
       eyebrow: '04 • VERIFIED GUEST EXPERIENCES',
-      title1: 'Moda Suite Through',
+      title1: 'Moda Suit Through',
       title2: 'Our Guests’ Eyes',
       items: [
         {
@@ -828,7 +830,7 @@ export const TRANSLATIONS = {
       directions: 'Get Directions →',
     },
     booking: {
-      eyebrow: 'MODA SUITE SMART BOOKING',
+      eyebrow: 'MODA SUIT SMART BOOKING',
       title: 'Plan Your Kadıköy Stay',
       suiteLabel: 'Select Your Suite',
       checkIn: 'Check-in Date',
@@ -895,10 +897,10 @@ export const TRANSLATIONS = {
       legalPrivacy: 'Privacy Policy & KVKK',
       legalTerms: 'Terms & Stay Conditions',
       legalRefund: 'Cancellation & Refund Policy',
-      copyright: 'Moda Suite Hotel & Arka Bahçe — Kadıköy, Istanbul. All rights reserved.',
+      copyright: 'Moda Suit Hotel & Arka Bahçe — Kadıköy, Istanbul. All rights reserved.',
     },
     galleryModal: {
-      eyebrow: 'MODA SUITE & ARKA BAHÇE',
+      eyebrow: 'MODA SUIT & ARKA BAHÇE',
       title: 'Hotel, Suite & Courtyard Photo Gallery',
       suitesHeading: 'Suites & Rooms (Click to Open Room Gallery)',
       bahceHeading: 'Arka Bahçe Café & Moda Views',
@@ -911,7 +913,7 @@ export const TRANSLATIONS = {
       reserveBtn: 'Book Now',
     },
     legalModal: {
-      eyebrow: 'MODA SUITE HOTEL & ARKA BAHÇE • OFFICIAL POLICIES',
+      eyebrow: 'MODA SUIT HOTEL & ARKA BAHÇE • OFFICIAL POLICIES',
       closeBtn: 'Got It, Close',
     },
   },
@@ -1014,12 +1016,13 @@ export const TRANSLATIONS = {
     },
     suites: {
       'oda-2': {
-        badge: 'НОМЕР 2 • САД И ЗОНА ОТДЫХА',
-        name: 'Номер 2 — Люкс с выходом в сад',
+        badge: 'НОМЕР 2 • ХАМАМ И САД',
+        name: 'Номер 2 — Люкс с садом и турецким хамамом',
         capacity: 'До 3 взрослых',
         beds: '1 двуспальная кровать + гостиная зона',
         spatialNote: 'Люкс №2 дарит тишину сада в центре Моды благодаря собственной зоне отдыха и уголку для завтрака.',
         features: [
+          'Собственный турецкий хамам в номере',
           'Частная зона отдыха на свежем воздухе',
           'Отдельная спальня и гостиная',
           'Прямой выход во дворик Arka Bahçe',
@@ -1169,7 +1172,7 @@ export const TRANSLATIONS = {
     },
     reviewsSection: {
       eyebrow: '04 • ПРОВЕРЕННЫЕ ОТЗЫВЫ ГОСТЕЙ',
-      title1: 'Moda Suite глазами',
+      title1: 'Moda Suit глазами',
       title2: 'наших гостей',
       items: [
         {
@@ -1283,7 +1286,7 @@ export const TRANSLATIONS = {
       directions: 'Построить маршрут →',
     },
     booking: {
-      eyebrow: 'УМНОЕ БРОНИРОВАНИЕ MODA SUITE',
+      eyebrow: 'УМНОЕ БРОНИРОВАНИЕ MODA SUIT',
       title: 'Запланируйте отдых в Кадыкёе',
       suiteLabel: 'Выберите люкс',
       checkIn: 'Дата заезда',
@@ -1350,10 +1353,10 @@ export const TRANSLATIONS = {
       legalPrivacy: 'Конфиденциальность и KVKK',
       legalTerms: 'Условия проживания',
       legalRefund: 'Политика отмены и возврата',
-      copyright: 'Moda Suite Hotel & Arka Bahçe — Кадыкёй, Стамбул. Все права защищены.',
+      copyright: 'Moda Suit Hotel & Arka Bahçe — Кадыкёй, Стамбул. Все права защищены.',
     },
     galleryModal: {
-      eyebrow: 'MODA SUITE & ARKA BAHÇE',
+      eyebrow: 'MODA SUIT & ARKA BAHÇE',
       title: 'Фотогалерея отеля, люксов и дворика',
       suitesHeading: 'Люксы и номера (нажмите для просмотра галереи)',
       bahceHeading: 'Кафе Arka Bahçe и виды Моды',
@@ -1366,7 +1369,7 @@ export const TRANSLATIONS = {
       reserveBtn: 'Забронировать сейчас',
     },
     legalModal: {
-      eyebrow: 'MODA SUITE HOTEL & ARKA BAHÇE • ОФИЦИАЛЬНЫЕ ПРАВИЛА',
+      eyebrow: 'MODA SUIT HOTEL & ARKA BAHÇE • ОФИЦИАЛЬНЫЕ ПРАВИЛА',
       closeBtn: 'Понятно, закрыть',
     },
   },
@@ -1469,12 +1472,13 @@ export const TRANSLATIONS = {
     },
     suites: {
       'oda-2': {
-        badge: 'ZIMMER 2 • GARTEN & AUSSENSITZBEREICH',
-        name: 'Zimmer 2 — Garten- & Terrassensitz-Suite',
+        badge: 'ZIMMER 2 • HAMAM & GARTEN',
+        name: 'Zimmer 2 — Garten-Suite mit privatem Hamam',
         capacity: 'Bis zu 3 Erwachsene',
         beds: '1 Doppelbett + Geräumige Sitzecke',
         spatialNote: 'Unsere Suite Nr. 2 bietet Gartenruhe mitten in Moda mit eigenem Außensitzbereich und Frühstücksecke.',
         features: [
+          'Privates türkisches Hamam im Zimmer',
           'Privater Außensitz- & Frühstücksbereich',
           'Separates Schlafzimmer & Wohnzimmer',
           'Direkter Zugang zum Arka Bahçe Innenhof',
@@ -1624,7 +1628,7 @@ export const TRANSLATIONS = {
     },
     reviewsSection: {
       eyebrow: '04 • VERIFIZIERTE GÄSTEBEWERTUNGEN',
-      title1: 'Moda Suite aus Sicht',
+      title1: 'Moda Suit aus Sicht',
       title2: 'unserer Gäste',
       items: [
         {
@@ -1738,7 +1742,7 @@ export const TRANSLATIONS = {
       directions: 'Route planen →',
     },
     booking: {
-      eyebrow: 'MODA SUITE SMART BOOKING',
+      eyebrow: 'MODA SUIT SMART BOOKING',
       title: 'Planen Sie Ihren Aufenthalt in Kadıköy',
       suiteLabel: 'Suite auswählen',
       checkIn: 'Anreisedatum',
@@ -1805,10 +1809,10 @@ export const TRANSLATIONS = {
       legalPrivacy: 'Datenschutz & KVKK',
       legalTerms: 'Nutzungs- & Aufenthaltsbedingungen',
       legalRefund: 'Stornierungs- & Erstattungsrichtlinie',
-      copyright: 'Moda Suite Hotel & Arka Bahçe — Kadıköy, Istanbul. Alle Rechte vorbehalten.',
+      copyright: 'Moda Suit Hotel & Arka Bahçe — Kadıköy, Istanbul. Alle Rechte vorbehalten.',
     },
     galleryModal: {
-      eyebrow: 'MODA SUITE & ARKA BAHÇE',
+      eyebrow: 'MODA SUIT & ARKA BAHÇE',
       title: 'Hotel-, Suiten- & Innenhof-Fotogalerie',
       suitesHeading: 'Suiten & Zimmer (Klicken für Zimmergalerie)',
       bahceHeading: 'Arka Bahçe Café & Moda Ausblicke',
@@ -1821,7 +1825,7 @@ export const TRANSLATIONS = {
       reserveBtn: 'Jetzt buchen',
     },
     legalModal: {
-      eyebrow: 'MODA SUITE HOTEL & ARKA BAHÇE • OFFIZIELLE RICHTLINIEN',
+      eyebrow: 'MODA SUIT HOTEL & ARKA BAHÇE • OFFIZIELLE RICHTLINIEN',
       closeBtn: 'Verstanden, schließen',
     },
   },

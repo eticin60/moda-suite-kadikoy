@@ -69,7 +69,7 @@ function downloadWifiMobileConfig(ssid, pass) {
     <key>PayloadVersion</key><integer>1</integer>
     <key>SSID_STR</key><string>${esc(ssid)}</string>
   </dict></array>
-  <key>PayloadDisplayName</key><string>Moda Suite Wi-Fi (${esc(ssid)})</string>
+  <key>PayloadDisplayName</key><string>Moda Suit Wi-Fi (${esc(ssid)})</string>
   <key>PayloadIdentifier</key><string>com.modasuitehotel.profile.${esc(uuid2)}</string>
   <key>PayloadType</key><string>Configuration</string>
   <key>PayloadUUID</key><string>${esc(uuid2)}</string>
@@ -281,10 +281,10 @@ export default function MusteriApp() {
     : cafeSession
     ? `🌿 ${cafeSession.full_name} (Arka Bahçe Üyesi)`
     : urlRoom
-    ? `Oda ${urlRoom} (Moda Suite • %10 İndirim)`
+    ? `Oda ${urlRoom} (Moda Suit • %10 İndirim)`
     : urlTable
     ? `Bahçe Masa ${urlTable.padStart(2, '0')}`
-    : 'Arka Bahçe @ Moda Suite';
+    : 'Arka Bahçe @ Moda Suit';
 
   const [activeTab, setActiveTab] = useState(urlCheckin ? 'checkin' : 'vitrin');
   const [deliveryMode, setDeliveryMode] = useState(urlRoom ? 'room' : 'garden');
@@ -601,7 +601,7 @@ export default function MusteriApp() {
           <div className="flex items-center gap-3.5">
             <img
               src="assets/main-logo.jpg"
-              alt="Moda Suites & Arka Bahçe"
+              alt="Moda Suit & Arka Bahçe"
               className="w-11 h-11 rounded-xl object-cover border-2 border-emerald-400/60 shadow-lg shadow-emerald-500/20 shrink-0"
             />
             <div>
@@ -611,7 +611,7 @@ export default function MusteriApp() {
                   @ MODA SUİTES KADIKÖY
                 </span>
               </div>
-              <p className="text-xs text-gray-400">Caferağa • Moda Suites Gizli Avlu Restoranı &amp; Tam Otomatik Otel Ekosistemi</p>
+              <p className="text-xs text-gray-400">Caferağa • Moda Suit Gizli Avlu Restoranı &amp; Tam Otomatik Otel Ekosistemi</p>
             </div>
           </div>
 
@@ -733,13 +733,13 @@ export default function MusteriApp() {
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">
                     <span>🌿 Caferağa • Kadıköy</span>
                     <span>•</span>
-                    <span>Moda Suite İç Avlusu</span>
+                    <span>Moda Suit İç Avlusu</span>
                   </div>
                   <h2 className="font-serif text-3xl sm:text-5xl font-bold text-white leading-tight">
                     Moda’nın Kalbinde Saklı Bir Avlu: <span className="text-amber-300 italic">Arka Bahçe</span>
                   </h2>
                   <p className="text-sm text-gray-300 leading-relaxed">
-                    Moda Suite Hotel’in avlusunda yer alan <strong>Arka Bahçe</strong>; hem dışarıdan gelen misafirlere hem de otel konuklarına el dokuması Anadolu kilim minderleri, botanik pergola masaları, 09:30–11:30 Ege serpme kahvaltısı ve 3. nesil kahveleriyle hizmet veren gizli avlu alanıdır.
+                    Moda Suit Hotel’in avlusunda yer alan <strong>Arka Bahçe</strong>; hem dışarıdan gelen misafirlere hem de otel konuklarına el dokuması Anadolu kilim minderleri, botanik pergola masaları, 09:30–11:30 Ege serpme kahvaltısı ve 3. nesil kahveleriyle hizmet veren gizli avlu alanıdır.
                   </p>
                   <div className="flex flex-wrap gap-3 pt-1">
                     <button
@@ -766,7 +766,7 @@ export default function MusteriApp() {
                     <div className="relative h-52 rounded-xl overflow-hidden border border-white/10">
                       <img
                         src={ARKA_BAHCE_PHOTOS[bahcePhotoIdx]}
-                        alt={`Arka Bahçe Moda Suite Avlusu ${bahcePhotoIdx + 1}`}
+                        alt={`Arka Bahçe Moda Suit Avlusu ${bahcePhotoIdx + 1}`}
                         className="w-full h-full object-cover transition-all duration-500"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
@@ -914,7 +914,7 @@ export default function MusteriApp() {
                   </div>
                 </div>
                 <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs text-gray-400">
-                  <span>📍 Caferağa Mah. Moda Suite Avlusu</span>
+                  <span>📍 Caferağa Mah. Moda Suit Avlusu</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -1147,7 +1147,7 @@ export default function MusteriApp() {
                     { id: 'pos_kart', label: '💳 Kredi / Banka Kartı (POS)' },
                     { id: 'iban', label: '🏦 Hızlı IBAN / FAST Transfer' },
                     { id: 'nakit', label: '💵 Nakit' },
-                    ...(isHotelGuest ? [{ id: 'oda_folyo', label: '🛎️ Moda Suite Oda Hesabına Yansıt' }] : []),
+                    ...(isHotelGuest ? [{ id: 'oda_folyo', label: '🛎️ Moda Suit Oda Hesabına Yansıt' }] : []),
                   ].map((pm) => (
                     <button key={pm.id} type="button" onClick={() => setPayMethod(pm.id)} className={`px-3.5 py-2 rounded-xl text-xs font-semibold border ${payMethod === pm.id ? 'bg-amber-400 text-black border-amber-300 font-bold' : 'bg-white/5 text-gray-300 border-white/10'}`}>{pm.label}</button>
                   ))}
@@ -1167,7 +1167,7 @@ export default function MusteriApp() {
             <div className="rounded-3xl bg-gradient-to-br from-[#16201b]/90 to-[#0e1512]/95 border border-sky-300/30 p-5 sm:p-7 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <span className="text-[11px] uppercase tracking-widest text-sky-300 font-bold">MODA SUİTE OTEL SAKİNLERİ &amp; ARKA BAHÇE FİBER AĞLARI</span>
+                  <span className="text-[11px] uppercase tracking-widest text-sky-300 font-bold">MODA SUİT OTEL SAKİNLERİ &amp; ARKA BAHÇE FİBER AĞLARI</span>
                   <h2 className="font-serif text-2xl font-bold text-white mt-0.5">🏨 Odam, Fiber Wi-Fi &amp; Konsiyerj Merkezi</h2>
                 </div>
                 {!hotelSession && (
@@ -1421,7 +1421,7 @@ export default function MusteriApp() {
         {activeTab === 'yorum' && (
           <section className="rounded-3xl bg-gradient-to-br from-[#16201b]/90 to-[#0e1512]/95 border border-amber-400/30 p-6 sm:p-8 text-center max-w-3xl mx-auto space-y-5">
             <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 text-xs font-bold">
-              ⭐ Arka Bahçe &amp; Moda Suite Misafir Memnuniyeti
+              ⭐ Arka Bahçe &amp; Moda Suit Misafir Memnuniyeti
             </span>
             <h2 className="font-serif text-2xl sm:text-3xl font-bold text-white">Deneyiminizi Bizimle Paylaşın</h2>
             {/* Google kuralı: herkes aynı şekilde yoruma davet edilir (puana göre yönlendirme yok), hazır metin ve yorum karşılığı ikram yok. */}

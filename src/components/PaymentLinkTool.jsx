@@ -63,8 +63,8 @@ export default function PaymentLinkTool({ rooms = [] }) {
 
   const message =
     mode === 'yeni'
-      ? `Merhaba, Moda Suite Hotel'den yazıyoruz 🌿\n\nOda ${room?.room_number} • ${checkIn ? fmtDate(addDays(checkIn, 0)) : ''} giriş – ${checkOut ? fmtDate(checkOut) : ''} çıkış • ${nights} gece • ${guests} kişi\nToplam: ${tl(total)} (KDV ve konaklama vergisi dahil)${calc.holidayNights ? `\n(${calc.holidayNights} gece yılbaşı dönemi fiyatıdır)` : ''}\n\nAşağıdaki linkten bilgilerinizi girip rezervasyonu tamamlayabilir, havale/EFT ile ödeyip dekontu yükleyebilirsiniz:\n${link}`
-      : `Merhaba, Moda Suite Hotel'den yazıyoruz 🌿\n\nRezervasyon kodunuz: ${code.trim().toUpperCase() || '—'}\nÖdenecek tutar: ${tl(total)}\n\nHavale/EFT bilgilerimiz ve dekont yükleme sayfası:\n${link}`;
+      ? `Merhaba, Moda Suit Hotel'den yazıyoruz 🌿\n\nOda ${room?.room_number} • ${checkIn ? fmtDate(addDays(checkIn, 0)) : ''} giriş – ${checkOut ? fmtDate(checkOut) : ''} çıkış • ${nights} gece • ${guests} kişi\nToplam: ${tl(total)} (KDV ve konaklama vergisi dahil)${calc.holidayNights ? `\n(${calc.holidayNights} gece yılbaşı dönemi fiyatıdır)` : ''}\n\nAşağıdaki linkten bilgilerinizi girip rezervasyonu tamamlayabilir, havale/EFT ile ödeyip dekontu yükleyebilirsiniz:\n${link}`
+      : `Merhaba, Moda Suit Hotel'den yazıyoruz 🌿\n\nRezervasyon kodunuz: ${code.trim().toUpperCase() || '—'}\nÖdenecek tutar: ${tl(total)}\n\nHavale/EFT bilgilerimiz ve dekont yükleme sayfası:\n${link}`;
 
   const copy = async (text, key) => {
     try {

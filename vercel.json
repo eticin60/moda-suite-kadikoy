@@ -8,5 +8,18 @@
       "path": "/api/cron/sync-ota",
       "schedule": "0 6 * * *"
     }
+  ],
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    }
   ]
 }

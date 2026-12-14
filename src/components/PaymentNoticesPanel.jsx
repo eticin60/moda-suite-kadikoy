@@ -9,11 +9,13 @@ const STATUS = {
   rejected: { label: 'Reddedildi', cls: 'bg-rose-500/15 text-rose-200 border-rose-400/40' },
 };
 
-export default function PaymentNoticesPanel() {
+export default function PaymentNoticesPanel({ onPosted } = {}) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showAll, setShowAll] = useState(false);
+  const [busyId, setBusyId] = useState(null);
+  const [info, setInfo] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -43,8 +45,59 @@ export default function PaymentNoticesPanel() {
       .from('payment_notices')
       .update({ status, reviewed_at: new Date().toISOString() })
       .eq('id', id);
-    if (err) return setError('Durum güncellenemedi.');
+    if (err) { setError('Durum güncellenemedi.'); return false; }
     setRows((rs) => rs.map((r) => (r.id === id ? { ...r, status } : r)));
+    return true;
+  };
+
+  // "Ödeme geldi": eşleşen rezervasyonun ödenen tutarına ekler + Kasa Defteri'ne Havale/IBAN (Gulex) geliri yazar.
+  // Kod eşleşmediyse yalnızca dekontu onaylar; tutarı rezervasyon kartından girmeniz istenir.
+  const approve = async (r) => {
+    if (busyId) return;
+    setBusyId(r.id);
+    setError('');
+    setInfo('');
+    try {
+      const amt = Number(r.amount || 0);
+      if (!r.reservation_id || amt <= 0) {
+        if (await setStatus(r.id, 'approved')) setInfo('Dekont onaylandı. Rezervasyon kodu eşleşmediği için tutarı ilgili rezervasyon kartından tahsilat olarak girin.');
+        return;
+      }
+      const { data: res, error: rErr } = await supabase
+        .from('reservations')
+        .select('id, reservation_code, paid_amount, remaining_balance, currency, rooms(room_number)')
+        .eq('id', r.reservation_id)
+        .maybeSingle();
+      if (rErr || !res) { setError('Rezervasyon okunamadı; dekont onaylanmadı.'); return; }
+      const rem = Number(res.remaining_balance || 0);
+      if (amt > rem + 0.5) {
+        setError(`Dekont tutarı (₺${amt.toLocaleString('tr-TR')}) kalan borçtan (₺${rem.toLocaleString('tr-TR')}) fazla. Tutarı rezervasyon kartından elle girin.`);
+        return;
+      }
+      const d = new Date();
+      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const roomNo = res.rooms?.room_number || '';
+      const { error: lErr } = await supabase.from('finance_ledger').insert({
+        entry_date: today,
+        entry_type: 'gelir',
+        category: 'konaklama',
+        payment_method: `IBAN (Gulex Şirket) [${res.currency || 'TRY'}]`,
+        amount: amt,
+        description: `Oda ${roomNo} • Havale dekontu • ${r.full_name} (${res.reservation_code})`,
+      });
+      if (lErr) { setError(`Kasa kaydı yazılamadı, hiçbir şey değişmedi: ${lErr.message}`); return; }
+      const nextPaid = Number(res.paid_amount || 0) + amt;
+      const { error: uErr } = await supabase
+        .from('reservations')
+        .update({ paid_amount: nextPaid, payment_status: nextPaid + 0.5 >= Number(res.paid_amount || 0) + rem ? 'paid' : 'partial' })
+        .eq('id', res.id);
+      if (uErr) { setError(`⚠️ Kasaya yazıldı ama rezervasyona işlenemedi: ${uErr.message}. Rezervasyon kartından düzeltin.`); return; }
+      await setStatus(r.id, 'approved');
+      setInfo(`✅ ₺${amt.toLocaleString('tr-TR')} kasaya (IBAN Gulex) ve ${res.reservation_code} rezervasyonuna işlendi.`);
+      if (typeof onPosted === 'function') onPosted();
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const pending = rows.filter((r) => r.status === 'pending');
@@ -70,6 +123,7 @@ export default function PaymentNoticesPanel() {
       </div>
 
       {error && <div className="text-xs text-rose-300">{error}</div>}
+      {info && <div className="text-xs text-emerald-300">{info}</div>}
       {loading ? (
         <div className="text-xs text-gray-400">Yükleniyor…</div>
       ) : visible.length === 0 ? (
@@ -105,8 +159,8 @@ export default function PaymentNoticesPanel() {
                     Dekontu aç
                   </button>
                   {r.status !== 'approved' && (
-                    <button type="button" onClick={() => setStatus(r.id, 'approved')} className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold">
-                      Ödeme geldi
+                    <button type="button" disabled={busyId === r.id} onClick={() => approve(r)} className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold disabled:opacity-50">
+                      {busyId === r.id ? 'İşleniyor…' : r.reservation_id ? 'Ödeme geldi • kasaya işle' : 'Ödeme geldi'}
                     </button>
                   )}
                   {r.status !== 'rejected' && (
@@ -121,7 +175,7 @@ export default function PaymentNoticesPanel() {
         </div>
       )}
       <p className="text-[10px] text-gray-500">
-        &quot;Ödeme geldi&quot; yalnızca dekontu işaretler; rezervasyondaki ödenen tutarı rezervasyon kartından girin.
+        Kodu eşleşen dekontta &quot;Ödeme geldi&quot; tutarı rezervasyona ve Kasa Defteri&apos;ne (IBAN Gulex) işler. Kodu eşleşmeyenlerde tutarı rezervasyon kartından girin.
       </p>
     </div>
   );

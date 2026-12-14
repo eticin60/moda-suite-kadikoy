@@ -17,15 +17,16 @@ export const SUITES_DATA = [
       'assets/hotel/2-numara/banyo.avif',
       'assets/hotel/2-numara/banyo2.avif',
     ],
-    badge: 'ODA 2 • BAHÇE & DIŞ OTURMALI',
-    name: 'Oda 2 — Bahçe & Dış Oturmalı Süit',
-    tagline: 'Özel Dış Oturma Alanı • Kahvaltı Köşesi • 1+1 Yaşam',
+    badge: 'ODA 2 • TÜRK HAMAMLI & BAHÇE',
+    name: 'Oda 2 — Türk Hamamlı Bahçe Süit',
+    tagline: 'Özel Türk Hamamı • Dış Oturma Alanı • 1+1 Yaşam',
     area: '42 m²',
     capacity: '3 Yetişkine Kadar',
     beds: '1 Çift Kişilik Yatak + Geniş Oturma Grubu',
     price: 4750,
     weekendPrice: 6000,
     features: [
+      'Odaya Özel Türk Hamamı',
       'Özel Dış Oturma & Kahvaltı Alanı',
       'Ayrı Yatak Odası & Oturma Salonu',
       'Arka Bahçe Avlusuna Doğrudan Erişim',
@@ -36,7 +37,7 @@ export const SUITES_DATA = [
       'Çay-Kahve İkram Seti & Organik Buklet',
     ],
     spatialNote:
-      'Özel dış oturma alanı ve kahvaltı köşesiyle Moda’nın içinde bahçe huzuru sunan 2 numaralı süitimiz.',
+      'Odaya özel Türk hamamı, dış oturma alanı ve kahvaltı köşesiyle Moda’nın içinde bahçe huzuru sunan 2 numaralı süitimiz.',
   },
   {
     id: 'oda-3',
@@ -310,6 +311,6 @@ export const SUITES_DATA = [
       'Organik Buklet Seti, Bornoz, Ütü & Kasa',
     ],
     spatialNote:
-      'Özel terası, jakuzisi ve 2+1 geniş planıyla Moda Suite’in en prestijli çatı katı kral süiti.',
+      'Özel terası, jakuzisi ve 2+1 geniş planıyla Moda Suit’in en prestijli çatı katı kral süiti.',
   },
 ];
