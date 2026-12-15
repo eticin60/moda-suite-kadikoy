@@ -41,6 +41,14 @@ export default function RoomExtrasPanel({
   const [form, setForm] = useState(emptyForm);
   const [editId, setEditId] = useState(null);
   const [editForm, setEditForm] = useState(emptyForm);
+  // Arka Bahçe menüsü (QR menü ile aynı liste): fiyat menüden gelir, menüde değişince burada da değişir.
+  const [menu, setMenu] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    supabase.from('cafe_menu_items').select('id,name,price,category').eq('active', true).order('category').order('name')
+      .then(({ data }) => { if (alive && Array.isArray(data)) setMenu(data); });
+    return () => { alive = false; };
+  }, []);
   const resId = reservation?.id;
   // portalExec / setStatusMsg her render'da yeniden oluşuyor; listeyi sonsuz döngüde yüklememek için ref'te tut.
   const fnRef = useRef({ portalExec, setStatusMsg });
@@ -294,6 +302,25 @@ export default function RoomExtrasPanel({
           </div>
         )}
       </div>
+
+      {menu.length > 0 && (
+        <select
+          aria-label="Arka Bahçe menüsünden ürün seç"
+          value=""
+          onChange={(e) => {
+            const m = menu.find((x) => x.id === e.target.value);
+            if (m) setForm({ ...form, item_name: m.name, unit_price: String(Number(m.price)), category: 'bahce', quantity: form.quantity || '1' });
+          }}
+          className={`w-full ${inputCls} bg-[#101c36] text-emerald-200`}
+        >
+          <option value="">🌿 Arka Bahçe menüsünden seç (fiyat otomatik gelir)…</option>
+          {Object.entries(menu.reduce((acc, m) => { (acc[m.category || 'Diğer'] ||= []).push(m); return acc; }, {})).map(([cat, list]) => (
+            <optgroup key={cat} label={cat}>
+              {list.map((m) => <option key={m.id} value={m.id}>{m.name} — {money(m.price)}</option>)}
+            </optgroup>
+          ))}
+        </select>
+      )}
 
       {/* Yeni kalem */}
       <form

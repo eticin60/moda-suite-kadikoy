@@ -1910,7 +1910,7 @@ export default function YonetimApp() {
     }).sort((a, b) => String(a.check_in).localeCompare(String(b.check_in)));
   };
 
-  const updateReservationStatus = async (resRow, nextStatus, forceUnpaidCheckout = false, markClean = false) => {
+  const updateReservationStatus = async (resRow, nextStatus, forceUnpaidCheckout = false, markClean = false, skipKbsCheck = false) => {
     const nowLocal = new Date();
     const todayLocal = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
     const roomNum = resRow.rooms?.room_number || resRow.room_id;
@@ -1927,6 +1927,31 @@ export default function YonetimApp() {
         onConfirm: () => updateReservationStatus(resRow, 'checked_in', true),
       });
       return;
+    }
+
+    // Çıkışta KBS / kimlik kontrolü: bildirilmemiş veya kimliği eksik misafir varsa önce uyar.
+    if (nextStatus === 'checked_out' && !skipKbsCheck && !forceUnpaidCheckout) {
+      const rG = resRow.reservation_guests?.length ? resRow.reservation_guests : guests.filter((g) => g.reservation_id === resRow.id);
+      const noKbs = rG.filter((g) => !g.kbs_reported);
+      const noId = rG.filter((g) => !g.id_number);
+      if (rG.length === 0 || noKbs.length || noId.length) {
+        setConfirmAction({
+          title: `🚔 KBS / Kimlik Uyarısı — Oda ${roomNum}`,
+          message: rG.length === 0
+            ? `Oda ${roomNum} için hiç misafir kaydı yok. KBS bildirimi yapılmamış olabilir.`
+            : `Oda ${roomNum}: ${noKbs.length} misafir KBS'ye bildirilmemiş, ${noId.length} misafirin kimlik no eksik.`,
+          details: [
+            ...noId.map((g) => `• 🪪 Kimlik eksik: ${g.full_name || 'Misafir'}`),
+            ...noKbs.map((g) => `• 🚔 KBS yok: ${g.full_name || 'Misafir'}`),
+            '',
+            'KBS bildirimi yapıldıysa önce misafirin KBS kutusunu ✅ yapın. Yine de çıkış verilsin mi?',
+          ].join('\n'),
+          confirmLabel: '🚪 Yine de Çıkış Ver',
+          tone: 'amber',
+          onConfirm: () => updateReservationStatus(resRow, nextStatus, false, markClean, true),
+        });
+        return;
+      }
     }
 
     // Çıkış esnasında ödenmemiş bakiye kontrolü (bu kayıt + aynı misafirin bağlantılı diğer odalardaki borçları)

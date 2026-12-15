@@ -8,6 +8,7 @@ import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
 import QRCode from 'qrcode';
 import { runHealthCheck, formatHealthMessage } from './lib/healthCheck.mjs';
+import { buildMorningBrief } from './lib/morningBrief.mjs';
 import { createWaAssistant } from './lib/waAssistant.mjs';
 import {
   buildWelcomeUpsellMessage,
@@ -67,7 +68,10 @@ const sbHeaders = {
 // Otel içi alıcılar (rapor / yeni OTA rezervasyonu bildirimi). Ret listesi bunları etkilemez.
 const NURCAN_PHONE = '905447158200';
 const ONURCAN_PHONE = '905072419850';
+const RECEPTION_PHONE = '905445986509';
 const INTERNAL_PHONES = new Set([NURCAN_PHONE, ONURCAN_PHONE]);
+// Sabah özeti + çift satış alarmı alıcıları (patron, yönetici, resepsiyon)
+const OPS_ALERT_PHONES = [NURCAN_PHONE, ONURCAN_PHONE, RECEPTION_PHONE];
 const AI_GATEWAY_KEY = process.env.VERCEL_AI_GATEWAY_API_KEY || env.VERCEL_AI_GATEWAY_API_KEY || '';
 
 // Botun kendi gönderdiği mesajların kimlikleri: asistan, sohbetteki "insan (personel) yazdı mı?" kontrolünde
@@ -1146,6 +1150,56 @@ async function processWeeklyMondaySummary(client) {
 }
 
 // Haftalık sistem sağlık kontrolü — Pazartesi 10:50-11:30, +90 544 715 82 00 (yalnızca okur, kayıt değiştirmez)
+async function sendToOpsPhones(client, text) {
+  let sent = 0;
+  for (const phone of OPS_ALERT_PHONES) {
+    try {
+      const wid = await client.getNumberId(phone);
+      if (!wid) continue;
+      await safeSendMessage(client, wid._serialized, text, { linkPreview: false, allowOptedOut: true });
+      sent += 1;
+    } catch (err) {
+      console.error(`⚠️ Operasyon mesajı gönderilemedi (…${phone.slice(-4)}):`, err?.message || err);
+    }
+  }
+  return sent;
+}
+
+// Her sabah 09:00–09:45 arası bir kez: günün özeti (giriş/çıkış, açık bakiye, KBS, temizlik, çift satış, doluluk)
+async function processMorningBrief(client, force = false) {
+  const now = new Date();
+  if (!force && !(now.getHours() === 9 && now.getMinutes() <= 45)) return;
+  const today = toLocalDateStr(now);
+  if (!force) {
+    const existing = await sbGet(`automation_logs?job_name=eq.wa_morning_brief_sent&status=eq.${today}&limit=1&select=id`);
+    if (Array.isArray(existing) && existing.length > 0) return;
+    await logAutomation('wa_morning_brief_sent', today, { phase: 'started' }); // iki kez gitmesin
+  }
+  const text = await buildMorningBrief({ sbGet, now });
+  const sent = await sendToOpsPhones(client, text);
+  console.log(`☀️ Sabah özeti gönderildi (${today}) -> ${sent} kişi`);
+}
+
+// Çift satış (REZ_CAKISMA) olunca patron, yönetici ve resepsiyona anında WhatsApp
+async function processConflictAlerts(client) {
+  const since = new Date(Date.now() - 6 * 3600000).toISOString();
+  const [rows, done] = await Promise.all([
+    sbGet(`staff_action_logs?action_type=eq.REZ_CAKISMA&created_at=gte.${since}&select=id,details,created_at&order=created_at`),
+    sbGet(`automation_logs?job_name=eq.wa_conflict_alert&created_at=gte.${since}&select=status`),
+  ]);
+  if (!Array.isArray(rows) || rows.length === 0) return;
+  const doneIds = new Set((Array.isArray(done) ? done : []).map((d) => d.status));
+  for (const r of rows) {
+    if (doneIds.has(r.id)) continue;
+    await logAutomation('wa_conflict_alert', r.id, {});
+    await sendToOpsPhones(client, `🚨 *ÇİFT SATIŞ / ÇAKIŞMA*
+
+${String(r.details || '').replace(/^⚠️s*/, '')}
+
+Panelde odayı kontrol edin, gerekirse misafiri başka odaya taşıyın ve OTA'da tarihi kapatın.`);
+  }
+}
+
 async function processWeeklyHealthCheck(client, force = false) {
   const now = new Date();
   const inWindow = now.getDay() === 1 && ((now.getHours() === 10 && now.getMinutes() >= 50) || (now.getHours() === 11 && now.getMinutes() <= 30));
@@ -1396,6 +1450,9 @@ client.on('ready', async () => {
   if (process.argv.includes('--test-zreport')) {
     await processNightlyZReport(client, true);
   }
+  if (process.argv.includes('--brief-now')) {
+    await processMorningBrief(client, true).catch((e) => console.error('⚠️ Sabah özeti hatası:', e?.message || e));
+  }
   if (process.argv.includes('--health-now')) {
     await processWeeklyHealthCheck(client, true).catch((e) => console.error('⚠️ Sağlık kontrolü hatası:', e?.message || e));
   }
@@ -1423,6 +1480,8 @@ client.on('ready', async () => {
       ['coupon_expiry', () => processCouponExpiryReminders(client)],
       ['weekly_summary', () => processWeeklyMondaySummary(client)],
       ['health_check', () => processWeeklyHealthCheck(client, false)],
+      ['morning_brief', () => processMorningBrief(client, false)],
+      ['conflict_alert', () => processConflictAlerts(client)],
       ['zreport', () => processNightlyZReport(client, false)],
       ['zreport_catchup', () => processMissedZReports(client)],
       ['heartbeat', () => writeHeartbeat()],
