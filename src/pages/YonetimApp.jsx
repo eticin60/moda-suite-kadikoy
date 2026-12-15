@@ -954,12 +954,17 @@ export default function YonetimApp() {
     return () => { alive = false; };
   }, [session, ledger.length]);
 
+  // Kayıt sırasında başlamış bir yükleme ESKİ veriyi getirip yeni kaydın üstüne yazmasın ("kaydettim, sıfırlandı" hatası)
+  const dataEpochRef = useRef(0);
+  const bumpDataEpoch = () => { dataEpochRef.current += 1; };
   const loadAll = async () => {
     if (isFetchingRef.current) {
       pendingReloadRef.current = true;
       return;
     }
     isFetchingRef.current = true;
+    const loadEpoch = dataEpochRef.current;
+    const staleLoad = () => { if (dataEpochRef.current !== loadEpoch) { pendingReloadRef.current = true; return true; } return false; };
     try {
     const monthStr = `${filterYear}-${String(filterMonth).padStart(2, '0')}`;
     const monthStart = `${monthStr}-01`;
@@ -1024,6 +1029,7 @@ export default function YonetimApp() {
           body: JSON.stringify({ action: 'portal_notifs', staff_code: staffSession.staff_code, pin_code: activePin }),
         }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
+      if (staleLoad()) return;
       if (notifRes?.ok) {
         if (Array.isArray(notifRes.staffLogs)) setStaffLogs(notifRes.staffLogs);
         if (Array.isArray(notifRes.autoLogs)) setAutoLogs(notifRes.autoLogs);
@@ -1039,7 +1045,7 @@ export default function YonetimApp() {
       if (portalRes.error) {
         try {
           const cached = JSON.parse(localStorage.getItem('modasuite_pms_offline_cache_v1') || 'null');
-          if (cached?.rooms?.length) {
+          if (cached?.rooms?.length && !rooms.length) {
             setRooms(sortRoomsList(cached.rooms));
             if (Array.isArray(cached.reservations)) setReservations(normalizeResBalances(cached.reservations));
             if (Array.isArray(cached.historyReservations)) setHistoryReservations(normalizeResBalances(cached.historyReservations));
@@ -1109,10 +1115,11 @@ export default function YonetimApp() {
       supabase.from('reservations').select('*, rooms(room_number, name), reservation_guests(*)').neq('status', 'blocked').order('check_in', { ascending: false }).limit(600),
       supabase.from('table_reservations').select('*').order('created_at', { ascending: false }).limit(25),
     ]);
+    if (staleLoad()) return;
     if (r1.error || r2.error) {
       try {
         const cached = JSON.parse(localStorage.getItem('modasuite_pms_offline_cache_v1') || 'null');
-        if (cached?.rooms?.length) {
+        if (cached?.rooms?.length && !rooms.length) {
           setRooms(sortRoomsList(cached.rooms));
           if (Array.isArray(cached.reservations)) setReservations(normalizeResBalances(cached.reservations));
           if (Array.isArray(cached.historyReservations)) setHistoryReservations(normalizeResBalances(cached.historyReservations));
@@ -1183,6 +1190,7 @@ export default function YonetimApp() {
     let rtTimer = null;
     let lastResumeSyncAt = Date.now();
     const scheduleLoadAll = () => {
+      bumpDataEpoch();
       if (rtTimer) clearTimeout(rtTimer);
       rtTimer = setTimeout(() => {
         rtTimer = null;
@@ -1780,6 +1788,7 @@ export default function YonetimApp() {
   const portalExec = async (action, payload) => {
     const activePin = staffPinRef.current || staffPin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('ms_staff_pin') || '' : '');
     if (session || !staffSession || !activePin) return null;
+    bumpDataEpoch();
     const { data, error } = await supabase.rpc('portal_perform_action', {
       p_staff_code: staffSession.staff_code,
       p_pin_code: activePin,
@@ -12505,7 +12514,8 @@ function syncModaSuiteOtaEmails() {
                                 if (pRes) {
                                   if (pRes.error) { setStatusMsg(`Misafir güncelleme hatası: ${pRes.error.message}`); return; }
                                 } else {
-                                  await supabase.from('reservation_guests').update({
+                                  bumpDataEpoch();
+                                  const { data: updRows, error: updErr } = await supabase.from('reservation_guests').update({
                                     first_name: (editGuestDraft.first_name || '').trim() || g.first_name || 'Misafir',
                                     last_name: (editGuestDraft.last_name || '').trim() || null,
                                     full_name: fullName,
@@ -12518,7 +12528,8 @@ function syncModaSuiteOtaEmails() {
                                     age: editGuestDraft.age ? Number(editGuestDraft.age) : null,
                                     birth_date: editGuestDraft.birth_date || null,
                                     id_document_path: editGuestDraft.id_document_path || g.id_document_path || null,
-                                  }).eq('id', g.id);
+                                  }).eq('id', g.id).select('id');
+                                  if (updErr || !updRows?.length) { setStatusMsg(`❌ Misafir KAYDEDİLMEDİ: ${updErr?.message || 'oturum düşmüş olabilir — sayfayı yenileyip tekrar giriş yapın'}`); return; }
                                   await recordStaffAction('KBS_KISI_GUNCELLE', activeRes.reservation_code, `${fullName} (${editGuestDraft.id_number || '—'})`);
                                 }
                                 if (
@@ -12882,7 +12893,9 @@ function syncModaSuiteOtaEmails() {
                         if (pRes) {
                           if (pRes.error) { setStatusMsg(`Misafir ekleme hatası: ${pRes.error.message}`); return; }
                         } else {
-                          await supabase.from('reservation_guests').insert(guestPayload);
+                          bumpDataEpoch();
+                          const { data: insRows, error: insErr } = await supabase.from('reservation_guests').insert(guestPayload).select('id');
+                          if (insErr || !insRows?.length) { setStatusMsg(`❌ Misafir EKLENMEDİ: ${insErr?.message || 'oturum düşmüş olabilir — sayfayı yenileyip tekrar giriş yapın'}`); return; }
                           await recordStaffAction('KBS_KISI_EKLE', activeRes.reservation_code, `${fullName} (${extraGuest.id_number || 'Kimliksiz'})`);
                         }
                         const nextCnt = Math.max(1, (activeRes.reservation_guests?.length || guests.filter((gx) => gx.reservation_id === activeRes.id).length) + 1);
