@@ -11,8 +11,11 @@ function parseIcs(icsText, roomId, channel) {
     if (!dtStart || !dtEnd) continue;
     const ci = `${dtStart.slice(0, 4)}-${dtStart.slice(4, 6)}-${dtStart.slice(6, 8)}`;
     const co = `${dtEnd.slice(0, 4)}-${dtEnd.slice(4, 6)}-${dtEnd.slice(6, 8)}`;
-    const isBlocked = /not\s*available|kapalı|blocked/i.test(summary);
     const hmCode = (desc.match(/details\/([A-Z0-9]{8,14})/i) || [])[1] || '';
+    // Expedia'da elle kapatılan günler ("Unavailable on Expedia") panele blokaj olarak YAZILMAZ:
+    // yazılırsa panel iCal'i üzerinden Airbnb ve sitede de kapanır. Expedia'yı kapatmak yalnız Expedia'yı kapatır.
+    if (String(channel).toLowerCase() === 'expedia' && !/\breserved\b/i.test(summary) && !hmCode) continue;
+    const isBlocked = /not\s*available|unavailable|kapalı|blocked/i.test(summary);
     const phoneLast4 = (desc.match(/Phone Number[^:]*:\s*(\d{4})/i) || [])[1] || '';
     const isAirbnbPending = channel === 'airbnb' && !isBlocked && Boolean(hmCode) && !phoneLast4;
     const resCode = hmCode ? `${channel.toUpperCase()}-${hmCode}` : `OTA-${roomId}-${dtStart}`;
