@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SUITES_DATA } from '../src/data/suites.js';
+import { TRANSLATIONS } from '../src/i18n/translations.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -74,17 +75,26 @@ body{margin:0;background:transparent;color:var(--txt);font:15.5px/1.7 var(--sans
 a{color:var(--gold)}img{max-width:100%;display:block}
 .wrap{max-width:1180px;margin:0 auto;padding:0 18px}
 .glass{background:var(--glass);border:1px solid var(--line);border-radius:28px;backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);box-shadow:0 24px 60px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.22);text-shadow:0 1px 2px rgba(0,0,0,.35)}
-header.top{position:sticky;top:0;z-index:20;padding:10px 12px 0;padding-top:max(10px,env(safe-area-inset-top))}
-header.top .bar{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:7px 8px 7px 10px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 14px 40px rgba(0,0,0,.45)}
-.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff;min-width:0}
-.brand img{width:40px;height:40px;border-radius:50%;border:2px solid rgba(251,191,36,.7);object-fit:cover;flex:none}
-.brand b{display:block;font:700 18px/1 var(--serif);letter-spacing:.22em;white-space:nowrap}
-.brand small{display:block;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#fcd34d;white-space:nowrap;margin-top:3px}
-header.top nav{margin-left:auto;display:flex;align-items:center;gap:4px;font-size:13px}
-header.top nav a{color:#e7e5e4;text-decoration:none;padding:7px 12px;border-radius:999px;white-space:nowrap}
-header.top nav a:hover{background:rgba(255,255,255,.08);color:#fff}
-header.top nav a.go{background:linear-gradient(90deg,var(--gold),var(--gold2));color:#1c1917;font-weight:700;box-shadow:0 8px 22px rgba(245,158,11,.3)}
-@media(max-width:760px){header.top nav a:not(.go){display:none}.brand small{display:none}.brand b{font-size:16px}}
+header.top{position:sticky;top:0;z-index:40;padding:10px 10px 0;padding-top:max(10px,env(safe-area-inset-top));display:flex;flex-direction:column;align-items:center;gap:6px;transition:transform .3s,opacity .3s}
+header.top.hide{transform:translateY(-130%);opacity:0}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:#fff;padding:7px 20px 7px 8px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(251,191,36,.45);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 12px 35px rgba(0,0,0,.32)}
+.brand:hover{background:rgba(255,255,255,.16)}
+.brand img{width:46px;height:46px;border-radius:50%;border:2px solid rgba(251,191,36,.7);object-fit:cover;flex:none}
+.brand span{display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.brand b{font:700 16px/1 var(--serif);letter-spacing:.18em;white-space:nowrap}
+.brand small{font-size:11px;letter-spacing:.06em;color:#fde68a;white-space:nowrap;margin-top:4px;font-weight:500}
+.isl{display:flex;align-items:center;gap:8px;max-width:100%;padding:6px 10px;border-radius:999px;background:linear-gradient(135deg,rgba(251,191,36,.16) 0%,rgba(13,21,40,.55) 55%,rgba(255,255,255,.04) 100%);border:1px solid rgba(251,191,36,.35);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 12px 36px rgba(0,0,0,.4)}
+.isl nav{display:flex;gap:2px;padding:2px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+.isl nav a{padding:4px 10px;border-radius:999px;font-size:11.5px;color:rgba(231,229,228,.88);text-decoration:none;white-space:nowrap}
+.isl nav a:hover{color:#fff}.isl nav a.on{background:linear-gradient(90deg,#fcd34d,#fb923c);color:#0c0a09;font-weight:700}
+.lng{display:flex;padding:2px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15)}
+.lng a{padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;color:#d6d3d1;text-decoration:none}.lng a.on{background:#fbbf24;color:#0c0a09}
+.ic{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:28px;min-width:28px;padding:0 9px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);font-size:11.5px;font-weight:600;text-decoration:none;white-space:nowrap}
+.ic{flex:none}.ic svg{width:14px;height:14px;flex:none}.ic.ig{color:#f9a8d4;padding:0}.ic.tt{color:#a5f3fc;padding:0}
+.ic.gst{background:rgba(14,165,233,.15);border-color:rgba(125,211,252,.35);color:#bae6fd}.ic.gl{border-color:rgba(251,191,36,.3);color:#fcd34d}
+.ic.go{background:linear-gradient(90deg,#fbbf24,#f97316);border:0;color:#0c0a09;font-weight:700;box-shadow:0 8px 20px rgba(245,158,11,.3)}
+@media(max-width:1023px){.isl nav{display:none}}
+@media(max-width:640px){.ic .t{display:none}.ic.gst,.ic.gl{padding:0;width:28px}.ic.go{padding:0 10px;font-size:11px}header.top .isl{gap:4px;padding:5px 6px}.brand img{width:40px;height:40px}.brand b{font-size:14px}.brand small{font-size:10px}.isl{gap:5px;padding:5px 7px}.lng a{padding:2px 6px}}
 .hero{margin:18px auto 0;max-width:1180px;padding:0 18px}
 .hero .glass{overflow:hidden;position:relative;min-height:440px;display:flex;align-items:flex-end}
 .hero .glass>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -137,24 +147,18 @@ details{background:var(--glass2);border:1px solid var(--line);border-radius:16px
 summary{cursor:pointer;font-weight:700}
 .two{display:grid;grid-template-columns:1.1fr .9fr;gap:18px}@media(max-width:860px){.two{grid-template-columns:1fr}}
 .two section.box{margin:0}
-footer{margin-top:40px;padding:0 18px 100px}
-footer .glass{max-width:1180px;margin:0 auto;padding:26px;color:var(--mut);font-size:13.5px}
+footer{margin-top:40px;padding:0 18px 110px}
+footer .glass{max-width:1180px;margin:0 auto;padding:26px;color:var(--mut);font-size:13px;position:relative;overflow:hidden;text-align:center}footer .glass>.bn{position:absolute;right:0;bottom:0;width:66%;height:100%;object-fit:contain;object-position:right bottom;opacity:.14;mix-blend-mode:screen;pointer-events:none}footer .glass>.sh{position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,8,15,.8),rgba(6,8,15,.45),transparent);pointer-events:none}footer .fg{position:relative;display:grid;grid-template-columns:5fr 3fr 4fr;gap:24px}@media(max-width:860px){footer .fg{grid-template-columns:1fr}}footer .em{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}footer .em img{width:76px;height:76px;border-radius:50%;object-fit:cover;border:2px solid rgba(251,191,36,.6);box-shadow:0 6px 22px rgba(251,191,36,.35)}footer .em h3{margin:0;font:700 24px var(--serif);letter-spacing:.2em;color:#fff}footer .em p{margin:2px 0;font-size:12px}footer h4{margin:0 0 10px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#fbbf24}footer .bdg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}@media(max-width:560px){footer .bdg{grid-template-columns:1fr}}footer .bdg span{padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);font-size:11px;color:#e7e5e4}footer .bdg span:nth-child(3){background:rgba(16,185,129,.1);border-color:rgba(52,211,153,.25);color:#a7f3d0}footer .lk{display:grid;gap:6px}footer .lk a{display:flex;justify-content:space-between;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);color:#e7e5e4;text-decoration:none;font-size:12px}footer .lk a:hover{color:#fcd34d;background:rgba(255,255,255,.09)}footer .lk a.am{background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.3);color:#fde68a}footer .lk a.gr{background:rgba(16,185,129,.1);border-color:rgba(52,211,153,.25);color:#a7f3d0}footer .ct{display:grid;gap:6px;font-size:12.5px}footer .ct a{color:#e7e5e4;text-decoration:none}footer .ct a:hover{color:#fcd34d}footer .bar2{padding:7px 10px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);font-size:11px;margin-top:8px}footer .waw{display:block;margin-top:6px;padding:9px;border-radius:12px;background:rgba(16,185,129,.15);border:1px solid rgba(52,211,153,.35);color:#a7f3d0!important;font-weight:700;text-decoration:none}footer .mp{display:inline-block;margin-top:10px;padding:8px 16px;border-radius:12px;background:rgba(251,191,36,.15);border:1px solid rgba(251,191,36,.4);color:#fcd34d!important;font-weight:600;font-size:12px;text-decoration:none}footer .pg{position:relative;margin-top:18px;font-size:11.5px;line-height:1.9}footer .pg a{color:#d6d3d1;text-decoration:none}footer .pg a:hover{color:#fcd34d}footer .lg{position:relative;margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1);font-size:11px;color:#a8a29e}footer .lg a{color:#a8a29e}footer .lg a:hover{color:#fcd34d}footer .lg .lic{color:rgba(253,230,138,.9);margin:8px 0 4px}footer .lg .cp{color:#e7e5e4;font-weight:500}
 footer .cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px}
 footer a{color:#fde68a}
-.float{position:fixed;right:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:30;display:flex;gap:8px}
-.float a{box-shadow:0 10px 26px rgba(0,0,0,.5);background:#128c4a;border:1px solid rgba(52,211,153,.6);color:#fff}
+.float{position:fixed;right:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:30;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.float a{display:flex;align-items:center;gap:8px;padding:10px 15px;border-radius:999px;font-weight:700;font-size:12px;text-decoration:none;color:#0c0a09;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}.float a svg{width:18px;height:18px;flex:none}.float .ph{background:rgba(251,191,36,.95);border:1px solid rgba(253,230,138,.5);box-shadow:0 10px 30px rgba(251,191,36,.4)}.float .wa{background:rgba(16,185,129,.92);border:1px solid rgba(167,243,208,.5);box-shadow:0 12px 35px rgba(16,185,129,.45);padding:12px 15px}@media(max-width:640px){.float a .t{display:none}}
 .mob{display:none}
 @media(max-width:760px){.hero{padding:0 10px}.hero .glass{min-height:420px;border-radius:24px}.hero .glass:after{background:linear-gradient(180deg,rgba(8,14,28,.05),rgba(8,14,28,.45) 45%,rgba(8,14,28,.88))}.crumb{display:none}.hero .cta .line{display:none}.cta .btn{flex:1 1 auto;justify-content:center}main.wrap{padding:12px 10px 0}section.box{border-radius:24px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 `;
 
-const NAV = {
-  tr: [['/odalar/', 'Odalar'], ['/galeri/', 'Galeri'], ['/kadikoy-otel/', 'Kadıköy Otel'], ['/kadikoy-semtleri-ve-ulasim/', 'Konum']],
-  en: [['/en/#rooms', 'Rooms'], ['/galeri/', 'Gallery']],
-  ru: [['/ru/#rooms', 'Номера'], ['/galeri/', 'Галерея']],
-  de: [['/de/#rooms', 'Zimmer'], ['/galeri/', 'Galerie']],
-};
 const LANG_SWITCH = [['/', 'TR'], ['/en/', 'EN'], ['/ru/', 'RU'], ['/de/', 'DE']];
 
 const hotelLd = () => ({
@@ -199,11 +203,45 @@ function layout({ path, lang = 'tr', title, desc, h1, crumbs = [], heroImg, lead
     ? [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['/', 'Moda Suit Hotel'], ...crumbs, [path, h1]].map(([p, n], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item: SITE + p })) }]
     : [];
   const lds = [...ld, ...crumbLd].map((o) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`).join('\n');
-  const nav = (NAV[lang] || NAV.tr).map(([h, t]) => `<a href="${h}">${t}</a>`).join('');
-  const langs = LANG_SWITCH.map(([h, t]) => `<a href="${h}" hreflang="${t.toLowerCase()}">${t}</a>`).join(' · ');
   const waText = { tr: 'Merhaba, rezervasyon için bilgi almak istiyorum.', en: 'Hello, I would like to book a room.', ru: 'Здравствуйте, хочу забронировать номер.', de: 'Hallo, ich möchte ein Zimmer buchen.' }[lang];
   const waLbl = { tr: 'WhatsApp', en: 'WhatsApp', ru: 'WhatsApp', de: 'WhatsApp' }[lang];
   const bookLbl = { tr: 'Rezervasyon', en: 'Book now', ru: 'Забронировать', de: 'Jetzt buchen' }[lang];
+  const T = TRANSLATIONS[lang] || TRANSLATIONS.en || TRANSLATIONS.tr;
+  const F = T.footer, N = T.nav;
+  const home = lang === 'tr' ? '/' : `/${lang}/`;
+  const igSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>';
+  const ttSvg = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/></svg>';
+  const phSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+  const waSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/></svg>';
+  const bedSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9"/></svg>';
+  const imgSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>';
+  const sec = [['/', 'Moda Suit'], ['/#rota', N.rota], ['/odalar/', N.suitler], ['/#yorumlar', N.yorumlar], ['/#arkabahce', N.arkaBahce]];
+  const onRooms = path.startsWith('/odalar');
+  const header = `<header class="top"><a class="brand" href="${home}"><img src="/assets/main-logo.jpg" alt="Moda Suit Kadıköy İstanbul Logo" width="46" height="46"><span><b>MODA SUIT</b><small>Boutique Suites &amp; Arka Bahçe</small></span></a>
+<div class="isl"><nav aria-label="Menü">${sec.map(([h, t], i) => `<a href="${h}"${i === 2 && onRooms ? ' class="on" aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>
+<div class="lng" role="group" aria-label="Language">${LANG_SWITCH.map(([h, t]) => `<a href="${h}" hreflang="${t.toLowerCase()}"${t.toLowerCase() === lang ? ' class="on"' : ''}>${t}</a>`).join('')}</div>
+<a class="ic ig" href="${H.ig}" rel="nofollow noopener" target="_blank" title="Instagram @moda.suit34" aria-label="Instagram">${igSvg}</a><a class="ic tt" href="${H.tt}" rel="nofollow noopener" target="_blank" title="TikTok @moda.suite" aria-label="TikTok">${ttSvg}</a>
+<a class="ic gst" href="/musteri.html?tip=otel" title="Otel Misafiri Girişi">${bedSvg}<span class="t">${lang === 'tr' ? 'Misafir Girişi' : 'Guest Login'}</span></a>
+<a class="ic gl" href="/galeri/" title="${esc(N.galeri)}">${imgSvg}<span class="t">${esc(N.galeri)}</span></a>
+<a class="ic go" href="${book}">${esc(N.cta)} ↗</a></div></header>`;
+  const pages = lang === 'tr'
+    ? [['/odalar/', 'Odalar'], ['/galeri/', 'Galeri'], ['/hakkimizda/', 'Hakkımızda'], ['/kadikoy-otel/', 'Kadıköy otel'], ['/moda-otel/', 'Moda otel'], ['/kadikoy-gunluk-kiralik-daire/', 'Günlük kiralık daire'], ['/kadikoy-jakuzili-otel/', 'Jakuzili süit'], ['/kadikoy-pansiyon/', 'Pansiyon'], ['/kadikoy-semtleri-ve-ulasim/', 'Konum & semtler']]
+    : [['/en/', 'Moda Suit Hotel'], ['/odalar/', 'Rooms'], ['/galeri/', 'Gallery']];
+  const legal = [['/kvkk-aydinlatma-metni.html', lang === 'tr' ? 'KVKK Aydınlatma Metni' : F.legalPrivacy], ['/?yasal=terms', F.legalTerms], ['/?yasal=refund', F.legalRefund], ['/?yasal=cookies', 'Çerez Politikası'], ['/?yasal=corporate', 'Kurumsal & E-Fatura']];
+  const cp = F.copyright.split('. ');
+  const footer = `<footer><div class="glass"><img class="bn" src="/assets/logo-banner.png?v=2" alt="" aria-hidden="true" loading="lazy"><div class="sh"></div>
+<div class="fg"><div><div class="em"><img src="/assets/glass-emblem-logo.jpg" alt="Moda Suit Kadıköy İstanbul" width="76" height="76" loading="lazy"><div><h3>MODA SUIT</h3><p style="color:#fcd34d">${esc(F.subtitle)}</p><p>${esc(F.subtext)}</p><p style="font-size:10.5px">KDV (%10) ve %2 Konaklama Vergisi dahildir.</p></div></div>
+<p style="margin:12px 0 0;font-size:12px;color:#e7e5e4"><strong style="color:#fcd34d">${esc(F.addressLabel)}</strong> Caferağa Mah., Rıza Paşa Sok. No:33, Moda / Kadıköy, İstanbul</p>
+<a class="mp" href="${H.maps}" rel="nofollow noopener" target="_blank">📍 ${esc(F.mapsBtn)}</a>
+<div class="bdg">${F.badges.map((b) => `<span>${esc(b)}</span>`).join('')}</div></div>
+<div><h4>${esc(F.exploreTitle)}</h4><div class="lk"><a href="/odalar/">${esc(F.exploreLinks.suites)} <span>›</span></a><a class="am" href="${book}">${esc(F.exploreLinks.reserve)} <span>›</span></a><a class="gr" href="/musteri.html">${esc(F.exploreLinks.bahce)} <span>›</span></a><a href="/#rota">${esc(F.exploreLinks.rota)} <span>›</span></a><a href="${H.maps}" rel="nofollow noopener" target="_blank">${esc(F.exploreLinks.maps)} <span>↗</span></a><a href="https://www.airbnb.com.tr/users/show/1779634924903614075" rel="nofollow noopener" target="_blank">${esc(F.exploreLinks.airbnb)} <span>↗</span></a></div></div>
+<div><h4>${esc(F.contactTitle)}</h4><div class="ct"><a href="${H.phoneHref}">☎ ${H.phone} (${esc(T.guideSection.resLine)})</a><a href="https://wa.me/${H.wa}" rel="nofollow">💬 ${H.waPretty} (${esc(T.guideSection.waLine)})</a><a href="mailto:${H.mail}">✉ ${H.mail}</a><a href="mailto:iletisim@modasuitehotel.com">✉ iletisim@modasuitehotel.com</a><span><a href="${H.ig}" rel="nofollow noopener" target="_blank" style="color:#f9a8d4">Instagram @moda.suit34</a> · <a href="${H.tt}" rel="nofollow noopener" target="_blank" style="color:#a5f3fc">TikTok @moda.suite</a></span></div>
+<div class="bar2">${esc(F.hoursBar)}</div><a class="waw" href="${wa(waText)}" rel="nofollow">💬 ${esc(F.waWrite)}</a></div></div>
+<nav class="pg" aria-label="Sayfalar">${pages.map(([h, t]) => `<a href="${h}">${esc(t)}</a>`).join(' • ')}</nav>
+<div class="lg"><div>${legal.map(([h, t]) => `<a href="${h}">${esc(t)}</a>`).join(' • ')}</div>
+<p class="lic">T.C. Kültür ve Turizm Bakanlığı Turizm İşletmesi Belge No: <strong>27443</strong> (T-1: 028569) • Kadıköy Bld. Ruhsat No: <strong>2026/12</strong> • Tesis: Moda Pansiyon (Pansiyon, 9 Oda / 18 Yatak) • Gulex Turizm Otelcilik Ltd. Şti. (Kadıköy V.D. • VKN: 4111098671) • Caferağa Mah. Rızapaşa Sk. No:33 İç Kapı No:1 Kadıköy/İstanbul</p>
+<p class="cp">© ${new Date().getFullYear()} ${esc(cp[0])}</p>${cp.length > 1 ? `<p style="margin:2px 0 0">${esc(cp.slice(1).join('. '))}</p>` : ''}</div></div></footer>`;
+  const floats = `<div class="float"><a class="ph" href="${H.phoneHref}" aria-label="Hemen Ara ${H.phone}">${phSvg}<span class="t">${esc(T.guideSection.resLine)} • ${H.phone}</span></a><a class="wa" href="${wa(waText)}" rel="nofollow" aria-label="${esc(T.guideSection.waLine)}">${waSvg}<span class="t">${esc(T.guideSection.waLine)}</span></a></div>`;
   return `<!doctype html>
 <html lang="${lang}">
 <head>
@@ -257,7 +295,7 @@ ${lds}
 </head>
 <body>
 <div class="bgimg" aria-hidden="true"></div><div class="bgfade" aria-hidden="true"></div>
-<header class="top"><div class="bar"><a class="brand" href="/"><img src="/assets/main-logo.jpg" alt="Moda Suit logo" width="40" height="40"><span><b>MODA SUIT</b><small>Boutique Suites &amp; Arka Bahçe</small></span></a><nav>${nav}<a class="go" href="${book}">${bookLbl}</a></nav></div></header>
+${header}
 <section class="hero"><div class="glass">${heroImg ? `<img src="${img(heroImg)}" alt="${esc(h1)}" fetchpriority="high">` : ''}<div class="in">
 ${crumbs.length ? `<p class="crumb"><a href="/">Moda Suit</a> › ${crumbs.map(([p, n]) => `<a href="${p}">${esc(n)}</a> › `).join('')}${esc(h1)}</p>` : ''}
 ${badge ? `<span class="pill">${esc(badge)}</span>` : ''}
@@ -265,15 +303,10 @@ ${badge ? `<span class="pill">${esc(badge)}</span>` : ''}
 <div class="cta"><a class="btn gold" href="${book}">${bookLbl}</a><a class="btn wa" href="${wa(waText)}" rel="nofollow">${waLbl} ${H.waPretty}</a><a class="btn line" href="${H.phoneHref}">☎ ${H.phone}</a></div>
 </div></div></section>
 <main class="wrap">${boxify(body)}</main>
-<footer><div class="glass"><div class="cols">
-<div><strong style="color:#fff">${esc(H.name)}</strong><br>${esc(H.street)}<br>${esc(H.district)}, ${H.postal} ${H.city}<br><a href="${H.maps}" rel="nofollow">Google Haritalar</a></div>
-<div>☎ <a href="${H.phoneHref}">${H.phone}</a><br>WhatsApp: <a href="https://wa.me/${H.wa}" rel="nofollow">${H.waPretty}</a><br>✉ <a href="mailto:${H.mail}">${H.mail}</a></div>
-<div><a href="/odalar/">Odalar</a> · <a href="/galeri/">Galeri</a> · <a href="/hakkimizda/">Hakkımızda</a><br><a href="/kadikoy-otel/">Kadıköy otel</a> · <a href="/moda-otel/">Moda otel</a> · <a href="/kadikoy-gunluk-kiralik-daire/">Günlük kiralık daire</a><br><a href="/kadikoy-jakuzili-otel/">Jakuzili süit</a> · <a href="/kadikoy-pansiyon/">Pansiyon</a> · <a href="/kadikoy-semtleri-ve-ulasim/">Konum & semtler</a></div>
-<div>${langs}<br><a href="${H.ig}" rel="nofollow">Instagram</a> · <a href="${H.tt}" rel="nofollow">TikTok</a> · <a href="${H.fb}" rel="nofollow">Facebook</a><br><a href="/kvkk-aydinlatma-metni.html">KVKK</a> · ${esc(H.legal)}</div>
-</div></div></footer>
-<div class="float"><a class="btn" href="${wa(waText)}" rel="nofollow">💬 ${waLbl}</a></div>
+${footer}
+${floats}
 <div class="lb" id="lb" role="dialog" aria-label="Fotoğraf"><img alt=""></div>
-<script>(function(){var lb=document.getElementById('lb'),im=lb.querySelector('img');document.addEventListener('click',function(e){var t=e.target;if(t.closest&&t.closest('.gal')&&t.tagName==='IMG'&&!t.closest('a')){im.src=t.currentSrc||t.src;im.alt=t.alt;lb.classList.add('on');}else if(t===lb||t===im){lb.classList.remove('on');}});document.addEventListener('keydown',function(e){if(e.key==='Escape')lb.classList.remove('on');});})();</script>
+<script>(function(){var lb=document.getElementById('lb'),im=lb.querySelector('img');document.addEventListener('click',function(e){var t=e.target;if(t.closest&&t.closest('.gal')&&t.tagName==='IMG'&&!t.closest('a')){im.src=t.currentSrc||t.src;im.alt=t.alt;lb.classList.add('on');}else if(t===lb||t===im){lb.classList.remove('on');}});document.addEventListener('keydown',function(e){if(e.key==='Escape')lb.classList.remove('on');});var hd=document.querySelector('header.top'),ly=0;addEventListener('scroll',function(){var y=scrollY;hd.classList.toggle('hide',y>ly&&y>220);ly=y;},{passive:true});})();</script>
 </body></html>`;
 }
 

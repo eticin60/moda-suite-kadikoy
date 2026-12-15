@@ -2413,6 +2413,25 @@ export default function App() {
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
+  // Oda sayfalarındaki menü/altbilgi bağlantıları: /#suitler → bölüme kaydır, /?yasal=terms → yasal metni aç
+  useEffect(() => {
+    try {
+      const yasal = new URLSearchParams(window.location.search).get('yasal');
+      if (['privacy', 'terms', 'refund', 'cookies', 'corporate'].includes(yasal)) setLegalModal(yasal);
+      const id = decodeURIComponent(window.location.hash.slice(1));
+      if (!/^[a-z0-9-]+$/i.test(id)) return;
+      let tries = 0;
+      const t = setInterval(() => {
+        const el = document.getElementById(id);
+        if (el || ++tries > 20) {
+          clearInterval(t);
+          if (el) el.scrollIntoView({ behavior: 'smooth' });
+        }
+      }, 250);
+      return () => clearInterval(t);
+    } catch {}
+  }, []);
+
   const [bookingError, setBookingError] = useState('');
   const [cookieConsent, setCookieConsentState] = useState(() => getCookieConsent());
 
