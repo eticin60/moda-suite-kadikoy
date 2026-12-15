@@ -31,6 +31,7 @@ import { HOLIDAY_RATE, nightlyPrice } from '../utils/pricing';
 import PaymentNoticesPanel from '../components/PaymentNoticesPanel';
 import PaymentLinkTool from '../components/PaymentLinkTool';
 import RoomExtrasPanel from '../components/RoomExtrasPanel';
+import AirbnbPayoutsPanel from '../components/AirbnbPayoutsPanel';
 
 function parseWhatsAppQuickNote(text, rooms) {
   const roomMatch = text.match(/(?:oda\s*#?|room\s*)(\d{1,2})/i) || text.match(/\b([2-9]|10)\s*(?:nolu|numara|numaralı)/i);
@@ -8638,6 +8639,17 @@ export default function YonetimApp() {
                   </div>
                 );
               })()}
+
+              {(ledgerTypeFilter === 'all' || ledgerTypeFilter === 'airbnb') && (
+                <AirbnbPayoutsPanel
+                  onOpenRoom={(resId, roomId) => { setFocusedResId(resId); setSelectedRoomModal(roomId); }}
+                  setStatusMsg={setStatusMsg}
+                  setConfirmAction={setConfirmAction}
+                  recordStaffAction={recordStaffAction}
+                  onChanged={() => { void loadAll(); }}
+                  staffName={session?.user?.email || staffSession?.full_name || 'Yönetici'}
+                />
+              )}
 
               {(() => {
                 const activeResPool = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked');
