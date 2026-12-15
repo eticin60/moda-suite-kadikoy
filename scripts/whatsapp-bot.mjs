@@ -8,7 +8,7 @@ import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
 import QRCode from 'qrcode';
 import { runHealthCheck, formatHealthMessage } from './lib/healthCheck.mjs';
-import { buildMorningBrief } from './lib/morningBrief.mjs';
+import { collectMorningBrief, formatMorningBriefText, buildMorningBriefHtml } from './lib/morningBrief.mjs';
 import { createWaAssistant } from './lib/waAssistant.mjs';
 import {
   buildWelcomeUpsellMessage,
@@ -1150,12 +1150,13 @@ async function processWeeklyMondaySummary(client) {
 }
 
 // Haftalık sistem sağlık kontrolü — Pazartesi 10:50-11:30, +90 544 715 82 00 (yalnızca okur, kayıt değiştirmez)
-async function sendToOpsPhones(client, text) {
+async function sendToOpsPhones(client, text, media = null) {
   let sent = 0;
   for (const phone of OPS_ALERT_PHONES) {
     try {
       const wid = await client.getNumberId(phone);
       if (!wid) continue;
+      if (media) await safeSendMessage(client, wid._serialized, media, { caption: '☀️ Sabah raporu (görsel). Ayrıntılı liste aşağıda.', allowOptedOut: true });
       await safeSendMessage(client, wid._serialized, text, { linkPreview: false, allowOptedOut: true });
       sent += 1;
     } catch (err) {
@@ -1165,18 +1166,43 @@ async function sendToOpsPhones(client, text) {
   return sent;
 }
 
-// Her sabah 09:00–09:45 arası bir kez: günün özeti (giriş/çıkış, açık bakiye, KBS, temizlik, çift satış, doluluk)
+async function renderMorningBriefJpeg(client, data) {
+  let logoSrc = '';
+  try {
+    const p = path.join(ROOT, 'public', 'assets', 'main-logo.png');
+    if (fs.existsSync(p)) logoSrc = `data:image/png;base64,${fs.readFileSync(p).toString('base64')}`;
+  } catch {}
+  const page = await client.pupBrowser.newPage();
+  try {
+    await page.setViewport({ width: 1080, height: 1200, deviceScaleFactor: 1 });
+    await page.setContent(buildMorningBriefHtml(data, logoSrc), { waitUntil: 'load' });
+    return Buffer.from(await page.screenshot({ type: 'jpeg', quality: 90, fullPage: true }));
+  } finally {
+    await page.close().catch(() => {});
+    await client.pupPage?.bringToFront().catch(() => {});
+  }
+}
+
+// Her sabah 08:00–08:45 arası bir kez: görsel oda panosu + ayrıntılı "bugün yapılacaklar" metni
 async function processMorningBrief(client, force = false) {
   const now = new Date();
-  if (!force && !(now.getHours() === 9 && now.getMinutes() <= 45)) return;
+  if (!force && !(now.getHours() === 8 && now.getMinutes() <= 45)) return;
   const today = toLocalDateStr(now);
   if (!force) {
     const existing = await sbGet(`automation_logs?job_name=eq.wa_morning_brief_sent&status=eq.${today}&limit=1&select=id`);
     if (Array.isArray(existing) && existing.length > 0) return;
     await logAutomation('wa_morning_brief_sent', today, { phase: 'started' }); // iki kez gitmesin
   }
-  const text = await buildMorningBrief({ sbGet, now });
-  const sent = await sendToOpsPhones(client, text);
+  const data = await collectMorningBrief({ sbGet, now });
+  const text = formatMorningBriefText(data);
+  let media = null;
+  try {
+    const buf = await renderMorningBriefJpeg(client, data);
+    media = new MessageMedia('image/jpeg', buf.toString('base64'), `sabah-raporu-${today}.jpg`);
+  } catch (err) {
+    console.error('⚠️ Sabah raporu görseli oluşturulamadı (yalnız metin gidecek):', err?.message || err);
+  }
+  const sent = await sendToOpsPhones(client, text, media);
   console.log(`☀️ Sabah özeti gönderildi (${today}) -> ${sent} kişi`);
 }
 
