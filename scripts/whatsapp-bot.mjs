@@ -1193,6 +1193,8 @@ async function processMorningBrief(client, force = false) {
     if (Array.isArray(existing) && existing.length > 0) return;
     await logAutomation('wa_morning_brief_sent', today, { phase: 'started' }); // iki kez gitmesin
   }
+  // Ödeme günü gelen Airbnb ödemelerini önce kasa defterine yaz (tekrarsız)
+  await fetch(`${SUPABASE_URL}/rest/v1/rpc/sync_ota_payouts_to_ledger`, { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
   const data = await collectMorningBrief({ sbGet, now });
   const text = formatMorningBriefText(data);
   let media = null;
