@@ -1008,6 +1008,10 @@ export default function YonetimApp() {
       if (camRes?.data?.length) setCameras(camRes.data);
       if (invRes?.data?.length) setInventory(invRes.data);
       if (dirRes?.data) setStaffList(dirRes.data);
+      if (portalRes.error && PIN_AUTH_ERR_RX.test(String(portalRes.error.message || ''))) {
+        forceStaffRelogin(portalRes.error.message);
+        return;
+      }
       if (portalRes.error) {
         try {
           const cached = JSON.parse(localStorage.getItem('modasuite_pms_offline_cache_v1') || 'null');
@@ -1435,6 +1439,22 @@ export default function YonetimApp() {
     return msg || 'Giriş yapılamadı. Bilgilerinizi kontrol edin.';
   };
 
+  // PIN artık geçersizse (değişti / personel pasif / kilit) oturumu kapat: eski PIN ile sürekli deneme
+  // hem paneli boş gösterir hem de 15 dk PIN kilidini tetikleyip personelin gerçek girişini engeller.
+  const PIN_AUTH_ERR_RX = /Geçersiz Çalışan Kodu veya PIN|Çok fazla hatalı PIN/i;
+  const forceStaffRelogin = (msg) => {
+    staffPinRef.current = '';
+    try {
+      sessionStorage.removeItem('ms_staff_pin');
+      sessionStorage.removeItem('ms_staff_session');
+    } catch {}
+    setStaffSession(null);
+    setStaffPin('');
+    setStatusMsg(/Çok fazla/i.test(String(msg || ''))
+      ? '🔒 Çok fazla hatalı PIN denemesi. 15 dakika sonra tekrar giriş yapın.'
+      : '🔑 Oturum süresi doldu veya PIN değişti. Lütfen Personel ID ve PIN ile tekrar giriş yapın.');
+  };
+
   const fetchChatMessages = async (allowNotify = false) => {
     try {
       let rows = [];
@@ -1449,7 +1469,10 @@ export default function YonetimApp() {
           p_staff_code: staffSession.staff_code,
           p_pin_code: activePin,
         });
-        if (error) return;
+        if (error) {
+          if (PIN_AUTH_ERR_RX.test(String(error.message || ''))) forceStaffRelogin(error.message);
+          return;
+        }
         rows = data || [];
       }
       const ordered = [...rows].reverse();
@@ -5324,7 +5347,7 @@ export default function YonetimApp() {
               );
             })()}
             {(activeTab === 'pms' || activeTab === 'rezervasyon') && <PaymentLinkTool rooms={rooms} />}
-            {(activeTab === 'pms' || activeTab === 'rezervasyon') && isPatron && <PaymentNoticesPanel onPosted={() => { void loadAll(); }} />}
+            {(activeTab === 'pms' || activeTab === 'rezervasyon') && isPatron && session && <PaymentNoticesPanel onPosted={() => { void loadAll(); }} />}
 
             {/* Rezervasyon Listesi (Hem 1. Rezervasyon Çizelgesi hem 2. PMS & Doluluk sekmesinde görünür) */}
             {(activeTab === 'pms' || activeTab === 'rezervasyon') && (
