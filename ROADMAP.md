@@ -44,3 +44,17 @@ Sıradakiler:
 - [ ] Personel & Log: eski/yeni değer, PIN yönetimi
 - [ ] Müşteri portalı + Arka Bahçe sitesi
 - [ ] Expedia "Unavailable" iCal kayıtları `blocked` yapılmalı (onay bekliyor)
+
+## Sıradaki İşler (sahibi "unutma" dedi — 16 Aralık 2026)
+Sırayla, bitince işaretle:
+1. [ ] Luca: muhasebecinin açtığı kullanıcıyla e-arşiv/e-fatura kesimi (konaklama + ayrı satır konaklama vergisi %1, 2027'den %2); panelde "fatura bekliyor" listesi + fatura no rezervasyona yazılsın.
+2. [ ] Panelde "Günlük Müşteri Listesi" çıktısı (oda, ad soyad, giriş, çıkış, ücret, FTD no) — matbu forma elle geçirmek için.
+3. [ ] Sanal POS: PayTR / iyzico'ya teklif maili (Non-3D izni, EUR/yabancı kart, komisyon, valör) — metin sahibine onaylatılıp gönderilecek; sonra siteye ödeme entegrasyonu.
+4. [ ] Expedia: destekle EFT ödeme yöntemine geçiş; fatura iletişim kişisi/e-postası güncellensin; panel/Z-raporu Expedia metinleri gerçek sürece göre.
+5. [ ] Gmail'e iletisim@modasuitehotel.com "farklı adres olarak gönder" (Resend SMTP, anahtarı sahibi girer).
+6. [ ] Kasa: kira ₺270.000 ve borçların hangi hesaptan/hesaba olduğu "Hesaplara dağıt" ile girilsin; AIRBNB-HMMAY2H9N4 (13–14 Ara) gerçekleşti mi sorulsun.
+7. [ ] Mobil PIN portalında veri çekmeyen sekmeler (portal_get_workspace_data eksik veriler).
+8. [ ] SEO: tüm sayfalar Search Console'a, OG/meta/schema kontrolü, sitemap/robots.
+9. [ ] Panel genel düzen (ortalı, hizalı, sığan yazılar).
+10. [ ] Müşteri portalı (musteri.html): Arka Bahçe kafe müşterisi ve otel misafiri bölümlerindeki tüm sekmeler gerçek içerikle doldurulup aktif edilecek.
+11. [ ] Hatırlatma: otel PC'de update-bot.ps1 çalıştırılsın; Gemini anahtarı yenilensin.
