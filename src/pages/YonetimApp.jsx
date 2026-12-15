@@ -1398,6 +1398,7 @@ export default function YonetimApp() {
     REZ_TARIH_DEGISTI: '📅 Rezervasyon Tarihi Değişti',
     REZ_ODA_DEGISTI: '🔀 Rezervasyon Odası Değişti',
     REZ_OTA_IPTAL: '❌ OTA Rezervasyonu İptal Edildi',
+    REZ_CAKISMA: '⚠️ ÇAKIŞMA: OTA rezervasyonu alınamadı',
     REZERVASYON_GUNCELLE: '✏️ Rezervasyon Güncellendi',
     REZ_GUNCELLENDI: '✏️ Rezervasyon Güncellendi (Fiyat / Kanal / Kişi)',
   };
@@ -14392,6 +14393,7 @@ function syncModaSuiteOtaEmails() {
             REZ_TARIH_DEGISTI: { text: '📅 Rezervasyon Tarihi Değişti', cls: 'bg-violet-500/20 text-violet-200 border-violet-400/40' },
             REZ_ODA_DEGISTI: { text: '🔀 Rezervasyon Odası Değişti', cls: 'bg-sky-500/20 text-sky-200 border-sky-400/40' },
             REZ_OTA_IPTAL: { text: '❌ OTA Rezervasyonu İptal Edildi', cls: 'bg-rose-500/20 text-rose-200 border-rose-400/40' },
+            REZ_CAKISMA: { text: '⚠️ Çakışma (çift satış)', cls: 'bg-amber-500/20 text-amber-200 border-amber-400/40' },
             REZERVASYON_GUNCELLE: { text: '✏️ Rezervasyon Güncellendi', cls: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40' },
             REZ_GUNCELLENDI: { text: '✏️ Rezervasyon Güncellendi', cls: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40' },
             PERSONEL_GIRIS: { text: '🔑 Personel Girişi', cls: 'bg-white/10 text-gray-200 border-white/20' },

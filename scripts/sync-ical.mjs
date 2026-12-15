@@ -132,11 +132,34 @@ async function main() {
           raw_excel_text: `${ev.summary}${extCode ? ` (${extCode})` : ''}`.trim(),
         };
 
-        await sbFetch('reservations', {
-          method: 'POST',
-          headers: { Prefer: 'resolution=ignore-duplicates' },
-          body: JSON.stringify(payload),
-        });
+        try {
+          await sbFetch('reservations', {
+            method: 'POST',
+            headers: { Prefer: 'resolution=ignore-duplicates' },
+            body: JSON.stringify(payload),
+          });
+        } catch (insErr) {
+          // Oda o tarihte başka kanaldan dolu (çift satış). Bu etkinliği atla, feed'in geri kalanı yine alınsın;
+          // panele tek seferlik ÇAKIŞMA uyarısı düş.
+          if (!/no_overlap|23P01|exclusion/i.test(insErr.message)) throw insErr;
+          skippedCount += 1;
+          const ref = extCode ? `${ch.toUpperCase()}-${extCode}` : extUid;
+          const prior = await sbFetch(`staff_action_logs?action_type=eq.REZ_CAKISMA&target_ref=eq.${encodeURIComponent(ref)}&select=id&limit=1`).catch(() => []);
+          if (!prior?.length) {
+            await sbFetch('staff_action_logs', {
+              method: 'POST',
+              body: JSON.stringify({
+                staff_code: 'SYSTEM',
+                staff_name: 'Otomatik (OTA / Sistem)',
+                staff_role: 'system',
+                action_type: 'REZ_CAKISMA',
+                target_ref: ref,
+                details: `⚠️ ÇAKIŞMA: Oda ${feed.room_id} ${ev.dtStart} → ${ev.dtEnd} ${ch.toUpperCase()} rezervasyonu alınamadı, oda o tarihte dolu.${extCode ? ` Kod: ${extCode}` : ''} Misafiri başka odaya taşıyın.`,
+              }),
+            }).catch(() => {});
+          }
+          continue;
+        }
         existing.push({
           room_id: feed.room_id,
           check_in: ev.dtStart,
