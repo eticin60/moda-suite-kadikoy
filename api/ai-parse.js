@@ -148,11 +148,42 @@ Kullanılabilir işlemler (type ve alanlar):
 10) add_payment: {room_number, amount, currency, payment_method, note?}   (konaklayan misafirden tahsilat)
 11) set_hk: {rooms:[...], status:"clean"|"dirty"|"inspecting"|"maintenance"}
 12) mark_kbs: {room_number}   (o odadaki misafirleri KBS'ye bildirildi işaretle)
-13) set_base_price: {rooms:[...] veya "all", weekday_price?, weekend_price?, percent?}  (yalnız rol patron ise; percent ör. 10 = %10 artır, -15 = %15 indir)
+13) set_base_price: {rooms:[...] veya all_rooms:true, weekday_price?, weekend_price?, percent?}  (yalnız rol patron ise; percent ör. 10 = %10 artır, -15 = %15 indir)
 14) cancel_reservation: {reservation_code, reason}
 15) send_whatsapp: {room_number? veya phone?, message}   (misafire mesaj; metni kibar yaz)
-Her işlemde ayrıca "summary_tr" (insanın okuyacağı tek cümle) olsun.
+Her işlemde ayrıca "summary_tr" (insanın okuyacağı tek cümle) olsun ve o işlemin TÜM alanlarını doldur (ör. add_payment: amount, currency, payment_method; block_rooms: rooms, start, end).
+İşlemler kullanıcı onaylayınca yapılır: "reply_tr" içinde işlem yapılmış gibi yazma ("eklendi" değil "Onaylarsanız ekleyeceğim").
 ÇIKTI: yalnız şu JSON: {"reply_tr": "kullanıcıya cevap / açıklama", "actions": [ {"type": "...", "summary_tr": "...", ...alanlar} ]}`;
+
+// Model şemaya uymazsa (kendi alan adlarını uydurursa) cevap boş kalıyordu → yapılandırılmış çıktı zorunlu.
+const STR = { type: 'string' };
+const NUM = { type: 'number' };
+const BOOL = { type: 'boolean' };
+const AGENT_SCHEMA = {
+  type: 'object',
+  properties: {
+    reply_tr: STR,
+    actions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          type: { type: 'string', enum: ['new_booking', 'checkin', 'checkout', 'extend_stay', 'move_room', 'hk_request', 'block_rooms', 'unblock_rooms', 'add_extra', 'add_payment', 'set_hk', 'mark_kbs', 'set_base_price', 'cancel_reservation', 'send_whatsapp'] },
+          summary_tr: STR,
+          room_number: NUM, target_room_number: NUM, rooms: { type: 'array', items: NUM }, all_rooms: BOOL,
+          check_in: STR, check_out: STR, check_in_time: STR, check_out_time: STR, start: STR, end: STR,
+          status: STR, channel: STR, amount: NUM, currency: STR, paid: BOOL, payment_method: STR, note: STR,
+          extend_days: NUM, weekday_price: NUM, weekend_price: NUM, percent: NUM,
+          reservation_code: STR, reason: STR, phone: STR, message: STR,
+          items: { type: 'array', items: { type: 'object', properties: { name: STR, qty: NUM, unit_price: NUM, category: STR }, required: ['name', 'qty', 'unit_price'] } },
+          guests: { type: 'array', items: { type: 'object', properties: { full_name: STR, id_type: STR, id_number: STR, birth_date: STR, nationality: STR, gender: STR, phone: STR }, required: ['full_name'] } },
+        },
+        required: ['type', 'summary_tr'],
+      },
+    },
+  },
+  required: ['reply_tr', 'actions'],
+};
 
 async function handleAgent(req, res, gate = {}) {
   const { text, context, history = [], today = new Date().toISOString().slice(0, 10) } = req.body || {};
@@ -170,12 +201,44 @@ async function handleAgent(req, res, gate = {}) {
     { role: 'user', content: String(text).slice(0, 6000) },
   ];
   try {
-    const aiResp = await llmFetch({ model: 'google/gemini-2.5-flash', temperature: 0.1, messages: msgs, response_format: { type: 'json_object' } });
+    const aiResp = await llmFetch({ model: 'google/gemini-2.5-flash', temperature: 0.1, messages: msgs, response_format: { type: 'json_schema', json_schema: { name: 'moda_ai_plan', schema: AGENT_SCHEMA } } });
     const data = await aiResp.json();
     if (!aiResp.ok) return res.status(aiResp.status || 502).json({ error: data?.error?.message || `AI Gateway HTTP ${aiResp.status}` });
     let parsed = {};
     try { parsed = JSON.parse(data?.choices?.[0]?.message?.content || '{}'); } catch { parsed = { reply_tr: String(data?.choices?.[0]?.message?.content || '') }; }
-    const actions = Array.isArray(parsed.actions) ? parsed.actions.filter((a) => a && typeof a.type === 'string').slice(0, 20) : [];
+    let actions = (Array.isArray(parsed.actions) ? parsed.actions.filter((a) => a && typeof a.type === 'string').slice(0, 20) : [])
+      .map((a) => (a.all_rooms || (a.type === 'set_base_price' && !(Array.isArray(a.rooms) && a.rooms.length)) ? { ...a, rooms: 'all' } : a));
+    // Zorunlu alanı eksik adımı uygulamaya göndermeyiz; kullanıcıya eksik bilgiyi sorarız
+    const NEED = {
+      new_booking: ['room_number', 'check_in', 'check_out'], checkin: ['room_number'], checkout: ['room_number'], extend_stay: ['room_number', 'extend_days'],
+      move_room: ['room_number', 'target_room_number'], hk_request: ['room_number'], block_rooms: ['rooms', 'start', 'end'], unblock_rooms: ['rooms', 'start', 'end'],
+      add_extra: ['room_number', 'items'], add_payment: ['room_number', 'amount', 'payment_method'], set_hk: ['rooms', 'status'], mark_kbs: ['room_number'],
+      set_base_price: ['rooms'], cancel_reservation: ['reservation_code'], send_whatsapp: ['message'],
+    };
+    // Model bazen tahsilatta tutar/yöntemi yalnız açıklamaya yazıyor → açıklamadan tamamla
+    const methodFrom = (t) => (/nakit|cash/i.test(t) ? 'Nakit' : /pos|kart|kredi/i.test(t) ? 'POS' : /nurcan/i.test(t) ? 'IBAN (Nurcan)' : /iban|havale|eft/i.test(t) ? 'IBAN (Gulex Şirket)' : '');
+    const amountFrom = (t) => { const m = String(t).replace(/\./g, '').match(/(\d+(?:,\d+)?)\s*(?:tl|₺|try|eur|€|usd|\$)/i); return m ? Number(m[1].replace(',', '.')) : undefined; };
+    actions = actions.map((a) => {
+      if (!['add_payment', 'checkout', 'extend_stay', 'new_booking'].includes(a.type)) return a;
+      const src = `${a.summary_tr || ''} ${a.note || ''}`;
+      const out = { ...a };
+      if (out.amount == null && (a.type === 'add_payment' || /aldım|ödendi|ödedi|tahsil/i.test(text))) out.amount = amountFrom(src);
+      if (!out.payment_method && out.amount != null) out.payment_method = methodFrom(src) || methodFrom(text) || undefined;
+      if (!out.currency && out.amount != null) out.currency = /eur|€/i.test(src) ? 'EUR' : /usd|\$/i.test(src) ? 'USD' : 'TRY';
+      return out;
+    });
+    const missing = [];
+    actions = actions.filter((a) => {
+      const miss = (NEED[a.type] || []).filter((k) => a[k] === undefined || a[k] === null || a[k] === '' || (Array.isArray(a[k]) && !a[k].length));
+      if (miss.length) missing.push(`${a.summary_tr || a.type}: eksik → ${miss.join(', ')}`);
+      return !miss.length;
+    });
+    if (missing.length) parsed.reply_tr = `${parsed.reply_tr || ''}
+⚠️ Şu adımlar için bilgi eksik, lütfen tamamlayın:
+${missing.join('\n')}`.trim();
+    // İşlemler henüz uygulanmadı: model "eklendi" dese bile kullanıcıya onay gerektiğini net söyle
+    if (actions.length) parsed.reply_tr = `${String(parsed.reply_tr || '').trim()}
+👉 Henüz hiçbir şey kaydedilmedi. Aşağıdaki adımları kontrol edip onaylayınca uygulanacak.`;
     return res.status(200).json({ ok: true, reply_tr: String(parsed.reply_tr || ''), actions });
   } catch (err) {
     return res.status(500).json({ error: String(err) });
@@ -199,7 +262,8 @@ async function llmFetch(body) {
   // Google AI Studio (OpenAI uyumlu uç nokta). gemini-2.5 yeni hesaplara kapalı → güncel modeller; sınır/erişim hatasında hafif modele düş.
   const models = [process.env.GEMINI_MODEL || 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
   let last;
-  for (const model of models) {
+  for (const model of [models[0], models[0], models[1], models[1]]) {
+    if (last && last.status === 503) await new Promise((r) => setTimeout(r, 1500)); // geçici yoğunluk → kısa bekle, tekrar dene
     last = await fetch('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', {
       method: 'POST',
       headers: { Authorization: `Bearer ${gem}`, 'Content-Type': 'application/json' },
