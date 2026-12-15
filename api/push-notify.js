@@ -37,7 +37,7 @@ export default async function handler(req, res) {
     const canSeeFinance = ['patron', 'developer'].includes(String(authData.role || '').toLowerCase());
     const [staffRes, autoRes, tableRes, ledgerRes, ordersRes] = await Promise.all([
       fetch(`${baseUrl}/rest/v1/staff_action_logs?select=*&order=created_at.desc&limit=60`, { headers }),
-      fetch(`${baseUrl}/rest/v1/automation_logs?select=*&order=created_at.desc&limit=80`, { headers }),
+      fetch(`${baseUrl}/rest/v1/automation_logs?select=*&job_name=not.like.push_*&order=created_at.desc&limit=80`, { headers }),
       fetch(`${baseUrl}/rest/v1/table_reservations?select=*&order=created_at.desc&limit=25`, { headers }),
       canSeeFinance
         ? fetch(`${baseUrl}/rest/v1/finance_ledger?select=*&order=entry_date.desc&limit=200`, { headers })
@@ -51,7 +51,17 @@ export default async function handler(req, res) {
       ledgerRes && ledgerRes.ok ? ledgerRes.json().catch(() => []) : [],
       ordersRes.ok ? ordersRes.json().catch(() => []) : [],
     ]);
-    return res.status(200).json({ ok: true, staffLogs, autoLogs, tableResLogs, ledger, orders });
+    // Mutfak / temizlik personeli misafir rezervasyon ve tahsilat kayıtlarını görmesin (KVKK): yalnız işiyle ilgili satırlar.
+    const roleNow = String(authData.role || '').toLowerCase();
+    const roleFilter = roleNow === 'kitchen' ? /MUTFAK|KDS|SIPARIS/i
+      : roleNow === 'housekeeping' ? /HOUSEKEEPING|ODA_BOSA_AL|ODA_MUSAIT/i
+      : null;
+    const visibleLogs = roleFilter && Array.isArray(staffLogs)
+      ? staffLogs.filter((l) => roleFilter.test(String(l.action_type || '')))
+      : staffLogs;
+    // Push abonelik satırları cihaz anahtarı içerir: portala asla gönderme.
+    const safeAutoLogs = Array.isArray(autoLogs) ? autoLogs.filter((a) => !/^push_/.test(String(a.job_name || ''))) : [];
+    return res.status(200).json({ ok: true, staffLogs: visibleLogs, autoLogs: safeAutoLogs, tableResLogs, ledger, orders });
   }
 
   // 1. Abonelik Kaydet (Yönetici / Yazılımcı cihazı)

@@ -1395,6 +1395,7 @@ export default function YonetimApp() {
     REZ_ODA_DEGISTI: '🔀 Rezervasyon Odası Değişti',
     REZ_OTA_IPTAL: '❌ OTA Rezervasyonu İptal Edildi',
     REZERVASYON_GUNCELLE: '✏️ Rezervasyon Güncellendi',
+    REZ_GUNCELLENDI: '✏️ Rezervasyon Güncellendi (Fiyat / Kanal / Kişi)',
   };
 
   const recordStaffAction = async (actionType, targetRef, details) => {
@@ -14351,6 +14352,7 @@ export default function YonetimApp() {
             REZ_ODA_DEGISTI: { text: '🔀 Rezervasyon Odası Değişti', cls: 'bg-sky-500/20 text-sky-200 border-sky-400/40' },
             REZ_OTA_IPTAL: { text: '❌ OTA Rezervasyonu İptal Edildi', cls: 'bg-rose-500/20 text-rose-200 border-rose-400/40' },
             REZERVASYON_GUNCELLE: { text: '✏️ Rezervasyon Güncellendi', cls: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40' },
+            REZ_GUNCELLENDI: { text: '✏️ Rezervasyon Güncellendi', cls: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40' },
             PERSONEL_GIRIS: { text: '🔑 Personel Girişi', cls: 'bg-white/10 text-gray-200 border-white/20' },
             PERSONEL_CIKIS: { text: '🔑 Personel Çıkışı', cls: 'bg-white/10 text-gray-200 border-white/20' },
           };
@@ -14384,7 +14386,16 @@ export default function YonetimApp() {
             isLive: true,
             resMeta: enrichResMeta('', `${e.title} ${e.body}`),
           })),
-          ...(staffLogs || []).slice(0, 30).map((l) => ({
+          ...(staffLogs || [])
+            // Panel uzatma / oda taşıma kendi satırını yazıyor; DB'nin aynı değişiklik için yazdığı otomatik satırı tekrar gösterme.
+            .filter((l, _i, arr) => {
+              if (!/^REZ_(TARIH|ODA)_DEGISTI$/.test(String(l.action_type || '')) || !l.target_ref) return true;
+              const t = new Date(l.created_at || 0).getTime();
+              return !arr.some((o) => o !== l && o.target_ref === l.target_ref
+                && /^(REZERVASYON_UZAT|ODA_DEGISTIR|KISI_ODA_TASI|ODA_TOPLU_TASI|ODA_BIRLESTIR)$/.test(String(o.action_type || ''))
+                && Math.abs(new Date(o.created_at || 0).getTime() - t) < 120000);
+            })
+            .slice(0, 30).map((l) => ({
             id: `log-${l.id}`,
             badge: actionLabelTr(l.action_type, l.target_ref, l.details),
             body: `${trCleanText(l.details) || 'İşlem kaydedildi'} — 👤 ${l.staff_name || l.staff_code || 'Sistem'}`,
