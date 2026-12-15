@@ -1,0 +1,61 @@
+/* Yönetim paneli: taşmayan, net okunan, mobil öncelikli düzen.
+   Yalnızca yonetim.html'de yüklenir (src/yonetim-main.jsx). */
+
+html,
+body {
+  overflow-x: hidden;
+}
+
+#root {
+  max-width: 100vw;
+}
+
+/* Uzun isim, kod ve notlar kutudan taşmak yerine alt satıra geçer */
+#root :where(p, span, div, td, th, li, label, h1, h2, h3, h4, button, a, strong) {
+  overflow-wrap: break-word;
+}
+
+/* Esnek/ızgara kutular içeriği yüzünden genişleyip ekranı taşırmasın */
+#root :where(.flex, .grid) > :where(:not(.shrink-0):not(svg):not(img):not(input):not(select)) {
+  min-width: 0;
+}
+
+#root img,
+#root video,
+#root canvas {
+  max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  /* Küçük yazılar telefonda okunur boyuta çıkar */
+  #root .text-\[9px\] {
+    font-size: 10.5px;
+  }
+  #root .text-\[10px\] {
+    font-size: 11.5px;
+  }
+  #root .text-\[11px\] {
+    font-size: 12.5px;
+  }
+
+  /* iPhone'da kutuya dokununca sayfa yakınlaşmasın */
+  #root input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  #root select,
+  #root textarea {
+    font-size: 16px;
+  }
+
+  /* Geniş tablolar kendi içinde yana kayar, sayfayı taşırmaz */
+  #root table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Başlık ve kart başlıkları ortalı, düzenli */
+  #root h1,
+  #root h2 {
+    text-align: center;
+  }
+}

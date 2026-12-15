@@ -2832,18 +2832,14 @@ export default function YonetimApp() {
                 }).catch(() => {});
               });
             }}
-            className="relative z-10 max-w-md w-full rounded-3xl pms-modal border-emerald-400/35 p-7 space-y-4"
+            className="relative z-10 max-w-md w-full rounded-3xl pms-modal border-emerald-400/35 p-5 sm:p-7 space-y-4"
           >
-            <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-amber-200 bg-white/[0.06] border border-white/10 rounded-xl px-3 py-1.5">
-              <span>📅 {liveClock.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', weekday: 'long' })}</span>
-              <span className="text-emerald-300 font-bold">🕒 {liveClock.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <img src="assets/main-logo.jpg" alt="Kadıköy Moda Suit" className="w-12 h-12 rounded-full border-2 border-emerald-400/70 object-cover" />
+            <div className="flex flex-col items-center text-center gap-2">
+              <img src="assets/main-logo.jpg" alt="Kadıköy Moda Suit" className="w-16 h-16 rounded-full border-2 border-emerald-400/70 object-cover" />
               <div>
-                <span className="text-[10px] uppercase tracking-widest text-emerald-300 font-bold">KADIKÖY MODA SUİT • DEPARTMAN PORTALI</span>
-                <h1 className="font-serif text-xl font-bold text-white">
-                  {expectedStaffRole === 'reception' ? '🏨 Kadıköy Moda Suit Resepsiyon' : expectedStaffRole === 'kitchen' ? '👨‍🍳 Kadıköy Moda Suit Mutfak KDS' : expectedStaffRole === 'technical' ? '🛠️ Kadıköy Moda Suit Teknik Servis' : '🧹 Kadıköy Moda Suit Kat Hizmetleri'}
+                <span className="block text-[10px] uppercase tracking-widest text-emerald-300 font-bold">Moda Suit • Departman Portalı</span>
+                <h1 className="font-serif text-2xl font-bold text-white leading-tight mt-1">
+                  {expectedStaffRole === 'reception' ? '🏨 Kadıköy Moda Suit Resepsiyon' : expectedStaffRole === 'kitchen' ? '👨‍🍳 Kadıköy Moda Suit Mutfak KDS' : expectedStaffRole === 'technical' ? '🛠️ Kadıköy Moda Suit Teknik Servis' : '🧹 Kadıköy Moda Suit Oda Görevlisi'}
                 </h1>
               </div>
             </div>
@@ -2864,12 +2860,12 @@ export default function YonetimApp() {
     return (
       <div className="min-h-screen pms-shell flex items-center justify-center p-4 relative overflow-hidden">
         <img src="assets/69258.jpg" alt="" aria-hidden="true" className="fixed inset-0 w-full h-full object-cover opacity-20 pointer-events-none" />
-        <div className="relative z-10 max-w-md w-full rounded-3xl pms-modal border-amber-400/35 p-7 space-y-5">
-          <div className="flex items-center gap-3">
-            <img src="assets/main-logo.jpg" alt="Kadıköy Moda Suit" className="w-12 h-12 rounded-full border-2 border-amber-400/70 object-cover" />
+        <div className="relative z-10 max-w-md w-full rounded-3xl pms-modal border-amber-400/35 p-5 sm:p-7 space-y-5">
+          <div className="flex flex-col items-center text-center gap-2">
+            <img src="assets/main-logo.jpg" alt="Kadıköy Moda Suit" className="w-16 h-16 rounded-full border-2 border-amber-400/70 object-cover" />
             <div>
-              <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">KADIKÖY MODA SUİT • YÖNETİM &amp; PMS PORTALI</span>
-              <h1 className="font-serif text-xl font-bold text-white">Kadıköy Moda Suit Yetkili Girişi</h1>
+              <span className="block text-[10px] uppercase tracking-widest text-amber-300 font-bold">Moda Suit • Yönetim Paneli</span>
+              <h1 className="font-serif text-2xl font-bold text-white leading-tight mt-1">Yetkili Girişi</h1>
             </div>
           </div>
           <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-amber-200 bg-white/[0.06] border border-white/10 rounded-xl px-3 py-1.5">
