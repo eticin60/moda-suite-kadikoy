@@ -2217,31 +2217,226 @@ export default function YonetimApp() {
     };
   };
 
+  // ── ModaAI Asistan: otelin anlık özeti (kimlik numaraları gönderilmez) ──
+  const buildModaAiContext = () => {
+    const shift = (n) => toLocalDateStr(new Date(new Date(`${todayStr}T12:00:00`).getTime() + n * 86400000));
+    const lo = shift(-3);
+    const hi = shift(45);
+    const roomNoOf = (id) => rooms.find((x) => Number(x.id) === Number(id))?.room_number || id;
+    return {
+      bugun: todayStr,
+      odalar: rooms.map((r) => ({ no: r.room_number, ad: r.name, temizlik: r.housekeeping_status, hafta_ici_fiyat: Number(r.weekday_price || 0), hafta_sonu_fiyat: Number(r.weekend_price || 0), satista: r.is_public !== false })),
+      rezervasyonlar: reservations
+        .filter((r) => r.status !== 'cancelled' && r.check_out >= lo && r.check_in <= hi)
+        .map((r) => {
+          const gs = r.reservation_guests?.length ? r.reservation_guests : guests.filter((g) => g.reservation_id === r.id);
+          return {
+            kod: r.reservation_code, oda: r.rooms?.room_number || roomNoOf(r.room_id), giris: r.check_in, cikis: r.check_out,
+            giris_saati: r.check_in_time || null, cikis_saati: r.check_out_time || null, durum: r.status, kanal: r.channel,
+            misafirler: gs.map((g) => ({ ad: g.full_name, telefon_var: Boolean(String(g.phone || '').replace(/\D/g, '').length >= 10), kimlik_var: Boolean(g.id_number), kbs: Boolean(g.kbs_reported) })),
+            kisi: r.guest_count, para: r.currency || 'TRY', toplam: Number(r.guest_paid_total || 0), odenen: Number(r.paid_amount || 0),
+            kalan: Number(r.remaining_balance || 0), ekstra: Number(r.folio_extras_total || 0), tahsil_eden: r.payment_collector, not: String(r.notes || '').slice(0, 100),
+          };
+        }),
+      menu: menuItems.filter((m) => m.active !== false).map((m) => ({ ad: m.name, fiyat: Number(m.price || 0), kategori: m.category })),
+      son_kasa: ledger
+        .filter((l) => String(l.entry_date || '') >= shift(-10))
+        .slice(0, 80)
+        .map((l) => ({ tarih: l.entry_date, tur: l.entry_type, kategori: l.category, tutar: Number(l.amount || 0), yontem: l.payment_method, aciklama: String(l.description || '').slice(0, 70) })),
+    };
+  };
+
+  const [modaAiChat, setModaAiChat] = useState([]);
+  const [modaAiPlan, setModaAiPlan] = useState(null);
+  const [modaAiPlanLog, setModaAiPlanLog] = useState([]);
+  const LEGACY_AI_TYPES = new Set(['new_booking', 'checkin', 'checkout', 'extend_stay', 'move_room', 'hk_request']);
+
   const analyzeWithModaAi = async () => {
     const raw = modaAiText.trim();
     if (!raw) return;
     setModaAiLoading(true);
     setModaAiError('');
     setModaAiPreview(null);
+    setModaAiPlan(null);
+    setModaAiPlanLog([]);
+    const history = modaAiChat.slice(-8);
+    setModaAiChat((prev) => [...prev, { role: 'user', content: raw }]);
+    setModaAiText('');
     try {
       const { headers: authHeaders, creds } = await staffApiAuth();
       const resp = await fetch('https://panel.modasuitehotel.com/api/ai-parse', {
         method: 'POST',
         headers: authHeaders,
-        body: JSON.stringify({ text: raw, mode: 'smart_checkin', today: todayStr, ...creds }),
+        body: JSON.stringify({ text: raw, mode: 'agent', today: todayStr, context: buildModaAiContext(), history, ...creds }),
       });
       const json = await resp.json().catch(() => null);
-      if (resp.ok && json?.parsed && json.parsed.action) {
-        setModaAiPreview(json.parsed);
+      if (resp.ok && json?.ok) {
+        const acts = Array.isArray(json.actions) ? json.actions : [];
+        setModaAiChat((prev) => [...prev, { role: 'assistant', content: json.reply_tr || (acts.length ? 'Plan hazır, kontrol edip onaylayın.' : 'Anlaşıldı.') }]);
+        // Tek bir kayıt/giriş işlemi → mevcut düzenlenebilir önizleme; diğer her şey → adım adım plan
+        if (acts.length === 1 && (acts[0].type === 'new_booking' || acts[0].type === 'checkin')) setModaAiPreview({ ...acts[0], action: acts[0].type });
+        else if (acts.length) setModaAiPlan(acts);
         return;
       }
-      // 0 sermaye / ücretsiz yerel akıllı ayrıştırıcı (AI Gateway kredi kartı doğrulaması yoksa devreye girer)
-      setModaAiPreview(parseSmartCommandLocally(raw, todayStr));
+      // Asistan yanıt vermezse eski tek komut çözümleyicisi
+      const r2 = await fetch('https://panel.modasuitehotel.com/api/ai-parse', {
+        method: 'POST', headers: authHeaders, body: JSON.stringify({ text: raw, mode: 'smart_checkin', today: todayStr, ...creds }),
+      });
+      const j2 = await r2.json().catch(() => null);
+      const p = r2.ok && j2?.parsed?.action ? j2.parsed : parseSmartCommandLocally(raw, todayStr);
+      setModaAiPreview(p);
+      setModaAiChat((prev) => [...prev, { role: 'assistant', content: p?.summary_tr || 'Komutu çözümledim, aşağıdan kontrol edin.' }]);
     } catch {
-      setModaAiPreview(parseSmartCommandLocally(raw, todayStr));
+      const p = parseSmartCommandLocally(raw, todayStr);
+      setModaAiPreview(p);
+      setModaAiChat((prev) => [...prev, { role: 'assistant', content: `(Çevrimdışı çözümleme) ${p?.summary_tr || ''}` }]);
     } finally {
       setModaAiLoading(false);
     }
+  };
+
+  const findActiveResForRoom = (roomNo) => {
+    const rm = rooms.find((x) => Number(x.room_number) === Number(roomNo));
+    if (!rm) return { rm: null, res: null };
+    const res = reservations.find((r) => Number(r.room_id) === Number(rm.id) && r.status === 'checked_in')
+      || reservations.find((r) => Number(r.room_id) === Number(rm.id) && (r.status === 'confirmed' || r.status === 'no_show') && r.check_in <= todayStr && r.check_out >= todayStr);
+    return { rm, res };
+  };
+
+  const runModaAiStep = async (a) => {
+    const t = a.type;
+    if (LEGACY_AI_TYPES.has(t)) { await executeModaAiAction({ ...a, action: t }, true); return a.summary_tr || t; }
+    const roomList = (v) => (v === 'all' ? rooms.map((x) => x.room_number) : (Array.isArray(v) ? v : [v]).filter((x) => x != null)).map(Number);
+    if (t === 'block_rooms') {
+      if (!a.start || !a.end || a.end <= a.start) throw new Error('Kapatma için başlangıç ve bitiş tarihi gerekli.');
+      const done = []; const skipped = [];
+      for (const no of roomList(a.rooms)) {
+        const rm = rooms.find((x) => Number(x.room_number) === no);
+        if (!rm) { skipped.push(`Oda ${no} yok`); continue; }
+        const c = getDateConflict(rm.id, a.start, a.end);
+        if (c) { skipped.push(`Oda ${no} dolu (${c.reservation_code})`); continue; }
+        const code = `BLK-${a.start.replace(/-/g, '')}-R${no}-${Math.floor(100 + Math.random() * 899)}`;
+        const payload = { reservation_code: code, room_id: rm.id, check_in: a.start, check_out: a.end, channel: 'walk_in', status: 'blocked', guest_count: 1, guest_paid_total: 0, paid_amount: 0, currency: 'TRY', notes: `🔒 ${a.note || 'ModaAI ile satışa kapatıldı'}` };
+        const pRes = await portalExec('create_reservation', payload);
+        if (pRes?.error) { skipped.push(`Oda ${no}: ${pRes.error.message}`); continue; }
+        if (!pRes) {
+          const { error } = await supabase.from('reservations').insert(payload);
+          if (error) { skipped.push(`Oda ${no}: ${error.message}`); continue; }
+          await recordStaffAction('ODA_KAPAT', code, `Oda ${no} ${a.start} → ${a.end} satışa kapatıldı (ModaAI)`);
+        }
+        done.push(no);
+      }
+      return `🔒 Kapatıldı: ${done.length ? done.map((n) => `Oda ${n}`).join(', ') : 'yok'}${skipped.length ? ` • Atlanan: ${skipped.join('; ')}` : ''}. Airbnb/Expedia takvimi birkaç saat içinde kapanır.`;
+    }
+    if (t === 'unblock_rooms') {
+      const nos = new Set(roomList(a.rooms));
+      const list = reservations.filter((r) => r.status === 'blocked' && nos.has(Number(rooms.find((x) => Number(x.id) === Number(r.room_id))?.room_number)) && (!a.start || r.check_out > a.start) && (!a.end || r.check_in < a.end));
+      if (!list.length) return 'Bu odalarda o tarihlerde kapatma bulunamadı.';
+      for (const r of list) await quickFixReservation(r, { status: 'cancelled' }, `ModaAI: ${r.reservation_code} kapatma kaldırıldı`);
+      return `🔓 ${list.length} kapatma kaldırıldı.`;
+    }
+    if (t === 'add_extra') {
+      const { rm, res } = findActiveResForRoom(a.room_number);
+      if (!res) throw new Error(`Oda ${a.room_number || '?'} için aktif konaklama yok.`);
+      const items = Array.isArray(a.items) ? a.items : [];
+      if (!items.length) throw new Error('Eklenecek ürün yok.');
+      const isPortalUser = !session && Boolean(staffSession);
+      for (const it of items) {
+        const payload = { reservation_id: res.id, item_name: String(it.name || 'Ekstra'), quantity: Math.max(1, Number(it.qty || 1)), unit_price: Math.max(0, Number(it.unit_price || 0)), category: it.category || 'oda_ekstra', description: it.description || '' };
+        if (isPortalUser) {
+          const pr = await portalExec('add_extra', payload);
+          if (pr?.error) throw new Error(pr.error.message);
+        } else {
+          const { error } = await supabase.from('reservation_extras').insert({ ...payload, description: payload.description || null });
+          if (error) throw new Error(error.message);
+          await recordStaffAction('ODA_EKSTRA', res.reservation_code, `${payload.quantity} × ${payload.item_name} (₺${payload.unit_price}) • ModaAI`);
+        }
+      }
+      const sum = items.reduce((s, it) => s + Math.max(1, Number(it.qty || 1)) * Number(it.unit_price || 0), 0);
+      return `➕ Oda ${rm.room_number}: ${items.map((it) => `${it.qty || 1}× ${it.name}`).join(', ')} eklendi (₺${sum.toLocaleString('tr-TR')}).`;
+    }
+    if (t === 'add_payment') {
+      const { rm, res } = findActiveResForRoom(a.room_number);
+      if (!res) throw new Error(`Oda ${a.room_number || '?'} için aktif konaklama yok.`);
+      const amt = Number(a.amount || 0);
+      if (!(amt > 0)) throw new Error('Tutar anlaşılamadı.');
+      const cur = a.currency || res.currency || 'TRY';
+      await addLedger({ entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', payment_method: `${a.payment_method || 'Nakit'} [${cur}]`, amount: amt, description: `Oda ${rm.room_number} Tahsilat (${res.reservation_code})${a.note ? ` • ${a.note}` : ''} - ModaAI` });
+      const newPaid = Number(res.paid_amount || 0) + amt;
+      const uRes = await portalExec('update_res_details', { reservation_id: res.id, paid_amount: newPaid });
+      if (!uRes) await supabase.from('reservations').update({ paid_amount: newPaid }).eq('id', res.id);
+      return `💵 Oda ${rm.room_number}: ${currencySymbol(cur)}${amt.toLocaleString('tr-TR')} ${a.payment_method || 'Nakit'} tahsil edildi, kasaya işlendi.`;
+    }
+    if (t === 'set_hk') {
+      const st = ['clean', 'dirty', 'inspecting', 'maintenance'].includes(a.status) ? a.status : 'clean';
+      const nos = roomList(a.rooms);
+      for (const no of nos) {
+        const rm = rooms.find((x) => Number(x.room_number) === no);
+        if (rm) await updateHkStatus(rm.id, st, 'ModaAI');
+      }
+      return `🧹 ${nos.map((n) => `Oda ${n}`).join(', ')} → ${st}.`;
+    }
+    if (t === 'mark_kbs') {
+      const { rm, res } = findActiveResForRoom(a.room_number);
+      if (!res) throw new Error(`Oda ${a.room_number || '?'} için aktif konaklama yok.`);
+      const gs = res.reservation_guests?.length ? res.reservation_guests : guests.filter((g) => g.reservation_id === res.id);
+      for (const g of gs.filter((x) => !x.kbs_reported)) await markKbsReported(g.id, true);
+      return `🚔 Oda ${rm.room_number}: ${gs.length} misafir KBS bildirildi olarak işaretlendi.`;
+    }
+    if (t === 'set_base_price') {
+      if (!isPatron) throw new Error('Fiyat değişikliği yalnız yönetici hesabıyla yapılabilir.');
+      const nos = new Set(roomList(a.rooms));
+      const pct = Number(a.percent || 0);
+      const out = [];
+      for (const rm of rooms.filter((x) => nos.has(Number(x.room_number)))) {
+        const calc = (v, fixed) => (fixed != null && fixed !== '' ? Number(fixed) : pct ? Math.round(Number(v || 0) * (1 + pct / 100) / 50) * 50 : Number(v || 0));
+        const wd = calc(rm.weekday_price, a.weekday_price);
+        const we = calc(rm.weekend_price, a.weekend_price);
+        const { error } = await supabase.from('rooms').update({ weekday_price: wd, weekend_price: we }).eq('id', rm.id);
+        if (error) throw new Error(error.message);
+        await recordStaffAction('ODA_GUNCELLE', `Oda ${rm.room_number}`, `ModaAI fiyat: H.İçi ₺${rm.weekday_price}→₺${wd} / H.Sonu ₺${rm.weekend_price}→₺${we}`);
+        out.push(`Oda ${rm.room_number}: ₺${wd}/₺${we}`);
+      }
+      return `💲 Fiyatlar güncellendi: ${out.join(', ')}. (Airbnb/Expedia fiyatlarını oradan ayrıca değiştirin.)`;
+    }
+    if (t === 'cancel_reservation') {
+      const r = reservations.find((x) => String(x.reservation_code).toUpperCase() === String(a.reservation_code || '').toUpperCase());
+      if (!r) throw new Error(`${a.reservation_code} kodlu rezervasyon bulunamadı.`);
+      await quickFixReservation(r, { status: 'cancelled' }, `ModaAI iptal: ${a.reason || ''}`);
+      return `❌ ${r.reservation_code} iptal edildi.`;
+    }
+    if (t === 'send_whatsapp') {
+      let phone = String(a.phone || '').replace(/\D/g, '');
+      if (!phone && a.room_number) {
+        const { res } = findActiveResForRoom(a.room_number);
+        phone = String((res?.reservation_guests || []).find((g) => String(g.phone || '').replace(/\D/g, '').length >= 10)?.phone || '').replace(/\D/g, '');
+      }
+      if (phone.length < 10) throw new Error('Telefon numarası bulunamadı.');
+      if (phone.startsWith('0')) phone = `9${phone}`;
+      const { error } = await supabase.from('automation_logs').insert({ job_name: 'wa_outbox', status: 'pending', details: { phone, message: String(a.message || ''), source: 'ModaAI' } });
+      if (error) throw new Error(error.message);
+      return `💬 WhatsApp kuyruğa alındı (…${phone.slice(-4)}).`;
+    }
+    throw new Error(`Bilinmeyen işlem: ${t}`);
+  };
+
+  const runModaAiPlan = async () => {
+    if (!modaAiPlan?.length) return;
+    setModaAiExecBusy(true);
+    setModaAiError('');
+    const log = [];
+    for (const a of modaAiPlan) {
+      try {
+        log.push({ ok: true, text: await runModaAiStep(a) });
+      } catch (err) {
+        log.push({ ok: false, text: `${a.summary_tr || a.type}: ${err.message || err}` });
+      }
+      setModaAiPlanLog([...log]);
+    }
+    setModaAiChat((prev) => [...prev, { role: 'assistant', content: log.map((l) => `${l.ok ? '✅' : '❌'} ${l.text}`).join('\n') }]);
+    setModaAiPlan(null);
+    setModaAiExecBusy(false);
+    await loadAll();
   };
 
   const upsertGuestsForRes = async (resObj, gList) => {
@@ -2270,12 +2465,14 @@ export default function YonetimApp() {
     }
   };
 
-  const executeModaAiAction = async () => {
-    if (!modaAiPreview) return;
-    setModaAiExecBusy(true);
-    setModaAiError('');
+  // override: ModaAI planından tek adım (silent=true → arayüzü kapatmaz, hatayı fırlatır)
+  const executeModaAiAction = async (override = null, silent = false) => {
+    const p0 = override && !override.nativeEvent && !override.target ? override : modaAiPreview;
+    if (!p0) return;
+    const closeUi = () => { if (!silent) { setShowModaAi(false); setModaAiText(''); setModaAiPreview(null); } };
+    if (!silent) { setModaAiExecBusy(true); setModaAiError(''); }
     try {
-      const p = modaAiPreview;
+      const p = p0;
       const rmObj = rooms.find((r) => Number(r.room_number) === Number(p.room_number)) || rooms.find((r) => Number(r.id) === Number(p.room_number));
       if (!rmObj && p.action !== 'new_booking') throw new Error(`Oda ${p.room_number || '?'} bulunamadı.`);
 
@@ -2357,10 +2554,8 @@ export default function YonetimApp() {
         await recordStaffAction('REZERVASYON_UZAT', targetR.reservation_code, `ModaAI: Oda ${rmObj.room_number} (+${extDays} gün → ${nextCo}, +${currencySymbol(cur)}${addAmt.toLocaleString('tr-TR')}${p.paid ? ' Ödendi' : ' Borç Eklendi'})`);
         await loadAll();
         setStatusMsg(`✨ ModaAI: Oda ${rmObj.room_number} ${extDays} gün uzatıldı (${fmtDateTR(nextCo)}). +${currencySymbol(cur)}${addAmt.toLocaleString('tr-TR')} ${p.paid ? 'tahsil edildi' : 'borç olarak eklendi'}.`);
-        setShowModaAi(false);
-        setModaAiText('');
-        setModaAiPreview(null);
-        setModaAiExecBusy(false);
+        closeUi();
+        if (!silent) setModaAiExecBusy(false);
         return;
       } else {
         if (!rmObj) throw new Error('Oda numarası anlaşılamadı — lütfen metinde oda numarasını yazın (örn. "Oda 5").');
@@ -2403,10 +2598,8 @@ export default function YonetimApp() {
             await upsertGuestsForRes(existingActive, gList);
           }
           setStatusMsg(`✨ ModaAI: Oda ${targetRm.room_number} mevcut kaydı (${existingActive.reservation_code}) bozulmadan giriş & kimlikler işlendi!`);
-          setShowModaAi(false);
-          setModaAiText('');
-          setModaAiPreview(null);
-          await loadAll();
+          closeUi();
+          if (!silent) await loadAll();
           return;
         }
 
@@ -2468,14 +2661,13 @@ export default function YonetimApp() {
         setStatusMsg(`✨ ModaAI: Oda ${targetRm.room_number} (${gList.map((x) => x.full_name).join(', ')}) sisteme işlendi!`);
         sendBgWebPush(`🆕 Yeni Rezervasyon — Oda ${targetRm.room_number}`, `${gList.map((x) => x.full_name).join(', ')} (${ci} → ${co})`, `new-${code}`, ['patron', 'developer', 'reception']);
       }
-      setShowModaAi(false);
-      setModaAiText('');
-      setModaAiPreview(null);
-      await loadAll();
+      closeUi();
+      if (!silent) await loadAll();
     } catch (err) {
+      if (silent) throw err;
       setModaAiError(String(err.message || err));
     } finally {
-      setModaAiExecBusy(false);
+      if (!silent) setModaAiExecBusy(false);
     }
   };
 
@@ -13708,9 +13900,37 @@ function syncModaSuiteOtaEmails() {
               <button type="button" onClick={() => setShowModaAi(false)} className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-500/30 text-white font-bold">✕</button>
             </div>
 
-            <p className="text-gray-300 leading-relaxed">
-              Bana yazar gibi yazın veya kimlik/pasaport fotoğrafı çekin: örn. <em>&quot;Oda 4&apos;e 16:30 giriş 20:00 çıkış 2000 TL nakit aldım&quot;</em>, <em>&quot;4 numaradaki müşteriler çıktı&quot;</em> ya da <em>&quot;9 numaraya 2 ekstra havlu gönder&quot;</em>.
-            </p>
+            <div className="text-gray-300 leading-relaxed space-y-1">
+              <p>Bana bir insana yazar gibi yazın: soru sorun ya da iş verin. Ben planı çıkarırım, siz <b>Onayla</b> deyince yaparım.</p>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  'Bugün kim giriş, kim çıkış yapıyor?',
+                  "2 numaraya 2 kahve 1 kahvaltı ekle",
+                  '7 numaradan 3000 TL nakit aldım',
+                  '20-22 Aralık 4 ve 6 numarayı satışa kapat',
+                  'Kimlerin borcu var?',
+                  'Dünkü ciro ne kadar?',
+                ].map((ex) => (
+                  <button key={ex} type="button" onClick={() => setModaAiText(ex)} className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-purple-100">{ex}</button>
+                ))}
+              </div>
+            </div>
+
+            {modaAiChat.length > 0 && (
+              <div className="rounded-2xl bg-black/30 border border-white/10 p-3 space-y-2 max-h-72 overflow-y-auto">
+                {modaAiChat.map((m, i) => (
+                  <div key={`ai-msg-${i}`} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                    <div className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-[12px] leading-relaxed ${m.role === 'user' ? 'bg-purple-500/30 text-white' : 'bg-white/10 text-gray-100'}`}>
+                      {m.role === 'assistant' && <span className="font-bold text-purple-300">ModaAI: </span>}{m.content}
+                    </div>
+                  </div>
+                ))}
+                {modaAiLoading && <div className="text-[11px] text-purple-300 animate-pulse">ModaAI düşünüyor…</div>}
+                <div className="flex justify-end">
+                  <button type="button" onClick={() => { setModaAiChat([]); setModaAiPlan(null); setModaAiPlanLog([]); setModaAiPreview(null); }} className="text-[10px] text-gray-400 hover:text-white">🗑️ Sohbeti temizle</button>
+                </div>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-2">
               {(() => {
@@ -13764,7 +13984,8 @@ function syncModaSuiteOtaEmails() {
               rows={5}
               value={modaAiText}
               onChange={(e) => setModaAiText(e.target.value)}
-              placeholder="Kimlik bilgilerini yapıştırın veya komutu yazın (ör. Oda 4'e giriş yapacaklar, 2000₺ nakit alındı, akşam 20:00 çıkış)..."
+              placeholder="Ne yapmamı istersiniz? (ör. 3 numaraya giriş yap, 2 gece, 4000 TL nakit aldım • yarın hangi odalar boş?)"
+              onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && modaAiText.trim() && !modaAiLoading) { e.preventDefault(); analyzeWithModaAi(); } }}
               className="w-full rounded-2xl bg-black/45 border border-white/15 p-3.5 text-xs text-white placeholder:text-gray-500 focus:border-purple-400 focus:outline-none"
             />
 
@@ -13817,9 +14038,32 @@ function syncModaSuiteOtaEmails() {
                 onClick={analyzeWithModaAi}
                 className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-400 hover:to-indigo-400 disabled:opacity-50 text-white font-extrabold shadow"
               >
-                {modaAiLoading ? '⏳ ModaAI Çözümlüyor...' : '🧠 ModaAI ile Çözümle'}
+                {modaAiLoading ? '⏳ ModaAI düşünüyor...' : '🧠 Gönder (Sor / Yap)'}
               </button>
             </div>
+
+            {modaAiPlan?.length > 0 && (
+              <div className="rounded-2xl bg-indigo-500/10 border border-indigo-400/40 p-4 space-y-2">
+                <div className="font-bold text-indigo-200 text-sm">📋 Yapılacaklar ({modaAiPlan.length} adım) — kontrol edip onaylayın</div>
+                <ol className="space-y-1.5">
+                  {modaAiPlan.map((a, i) => (
+                    <li key={`plan-${i}`} className="flex items-start justify-between gap-2 rounded-xl bg-black/25 px-3 py-2 text-[12px] text-gray-100">
+                      <span><b className="text-indigo-300">{i + 1}.</b> {a.summary_tr || a.type}</span>
+                      <button type="button" onClick={() => setModaAiPlan((prev) => { const nx = prev.filter((_, j) => j !== i); return nx.length ? nx : null; })} className="text-rose-300 hover:text-rose-200 text-[11px] font-bold shrink-0" title="Bu adımı çıkar">✕</button>
+                    </li>
+                  ))}
+                </ol>
+                <div className="flex justify-end gap-2 pt-1">
+                  <button type="button" onClick={() => setModaAiPlan(null)} className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold">Vazgeç</button>
+                  <button type="button" disabled={modaAiExecBusy} onClick={runModaAiPlan} className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-extrabold">{modaAiExecBusy ? '⏳ Uygulanıyor…' : '✅ Onayla ve Uygula'}</button>
+                </div>
+              </div>
+            )}
+            {modaAiPlanLog.length > 0 && !modaAiPlan && (
+              <div className="rounded-2xl bg-black/25 border border-white/10 p-3 space-y-1 text-[12px]">
+                {modaAiPlanLog.map((l, i) => <div key={`plog-${i}`} className={l.ok ? 'text-emerald-200' : 'text-rose-200'}>{l.ok ? '✅' : '❌'} {l.text}</div>)}
+              </div>
+            )}
 
             {modaAiPreview && (() => {
               const prevRm = rooms.find((r) => Number(r.room_number) === Number(modaAiPreview.room_number));

@@ -11,6 +11,7 @@ export default async function handler(req, res) {
 
   // Kimlik / pasaport fotoğrafı okuma (Hobby planı 12 fonksiyon sınırı nedeniyle burada)
   if ((req.body || {}).mode === 'id_scan') return handleIdScan(req, res);
+  if ((req.body || {}).mode === 'agent') return handleAgent(req, res, gate);
 
   const { text, mode = 'booking', today = new Date().toISOString().slice(0, 10) } = req.body || {};
   if (!text) return res.status(400).json({ error: 'Text required' });
@@ -128,6 +129,72 @@ Okuyamadığın alanı boş string bırak. Sadece şu JSON'u döndür:
     if (!aiResp.ok) return res.status(aiResp.status || 502).json({ error: data?.error?.message || `AI Gateway HTTP ${aiResp.status}` });
     const content = data?.choices?.[0]?.message?.content || '{}';
     return res.status(200).json({ ok: true, parsed: JSON.parse(content) });
+  } catch (err) {
+    return res.status(500).json({ error: String(err) });
+  }
+}
+
+// ── ModaAI Asistan (sohbet + çok adımlı işlem planı) ─────────────────────────
+// İstemci otelin anlık özetini (odalar, rezervasyonlar, menü, son kasa hareketleri) gönderir.
+// Model yalnızca PLAN üretir; işlemler panelde kullanıcı "Onayla" deyince çalışır. Hiçbir şey burada değişmez.
+const AGENT_SYSTEM = (today, role) => `Sen "ModaAI"sın: Moda Suite Hotel & Arka Bahçe'nin (Kadıköy Moda, İstanbul; 9 oda: 2-10, Oda 1 uzun süreli/özel) operasyon asistanısın.
+Bugün: ${today}. Konuşan kullanıcının rolü: ${role || 'bilinmiyor'}. Türkçe, kısa, net ve kibar konuş.
+Görevin: kullanıcının yazdığını anla; soru ise OTEL VERİSİNE bakarak cevap ver, işlem istiyorsa çalıştırılacak adımları planla.
+Kurallar:
+- SADECE verilen otel verisine dayan. Veride olmayan şeyi uydurma; emin değilsen "actions" boş bırak ve "reply_tr" içinde netleştirici soru sor.
+- Oda numaraları 1-10. "5 numara", "5'teki", "beşteki" = Oda 5. Tarihlerde yıl söylenmezse ${today.slice(0, 4)} (geçmişte kalıyorsa sonraki yıl). "yarın", "hafta sonu", "cuma" gibi ifadeleri bugüne göre YYYY-MM-DD'ye çevir.
+- Para: "bin"=1000, "2,5"=2500 değil 2.5 (bağlama bak), TL varsayılan. Ödeme yöntemi: Nakit | POS | IBAN (Gulex Şirket) | IBAN (Nurcan).
+- "paid": yalnız kullanıcı açıkça "aldım / ödendi / ödedi / tahsil" dediyse true.
+- Ekstra fiyatı söylenmediyse menüdeki fiyatı kullan; menüde yoksa fiyat sor (actions boş).
+- Var olan rezervasyonu bozacak (iptal, taşıma, fiyat düşürme) işlemlerde "summary_tr" içinde etkisini açıkça yaz.
+- Birden fazla işlem istenirse hepsini sırayla "actions" dizisine koy.
+Kullanılabilir işlemler (type ve alanlar):
+1) new_booking: {room_number, check_in, check_out, check_in_time?, check_out_time?, status:"checked_in"|"confirmed", channel:"direct"|"whatsapp"|"airbnb"|"expedia"|"booking"|"walk_in", amount, currency, paid, payment_method, note, guests:[{full_name, id_type:"TC_KIMLIK"|"PASAPORT"|"EHLIYET", id_number, birth_date, nationality, gender:"erkek"|"kadin"|"belirtilmedi", phone}]}
+2) checkin: {room_number, guests?}   (o odadaki bugünkü bekleyen rezervasyonu girişe alır)
+3) checkout: {room_number, amount?, currency?, paid?, payment_method?}
+4) extend_stay: {room_number, extend_days, amount?, currency?, paid?, payment_method?}
+5) move_room: {room_number, target_room_number}
+6) hk_request: {room_number, note}   (temizlik/havlu vb. istek)
+7) block_rooms: {rooms:[...], start, end, note}   (satışa kapat; end = çıkış günü, kapanan son gece end'in bir önceki günü)
+8) unblock_rooms: {rooms:[...], start, end}
+9) add_extra: {room_number, items:[{name, qty, unit_price, category:"oda_ekstra"|"bahce"|"minibar"|"hizmet"|"diger"}]}
+10) add_payment: {room_number, amount, currency, payment_method, note?}   (konaklayan misafirden tahsilat)
+11) set_hk: {rooms:[...], status:"clean"|"dirty"|"inspecting"|"maintenance"}
+12) mark_kbs: {room_number}   (o odadaki misafirleri KBS'ye bildirildi işaretle)
+13) set_base_price: {rooms:[...] veya "all", weekday_price?, weekend_price?, percent?}  (yalnız rol patron ise; percent ör. 10 = %10 artır, -15 = %15 indir)
+14) cancel_reservation: {reservation_code, reason}
+15) send_whatsapp: {room_number? veya phone?, message}   (misafire mesaj; metni kibar yaz)
+Her işlemde ayrıca "summary_tr" (insanın okuyacağı tek cümle) olsun.
+ÇIKTI: yalnız şu JSON: {"reply_tr": "kullanıcıya cevap / açıklama", "actions": [ {"type": "...", "summary_tr": "...", ...alanlar} ]}`;
+
+async function handleAgent(req, res, gate = {}) {
+  const { text, context, history = [], today = new Date().toISOString().slice(0, 10) } = req.body || {};
+  // Rol istemciden değil doğrulamadan gelir (fiyat değişikliği gibi işlemler yalnız patron için planlanır)
+  const role = gate.kind === 'user' || gate.kind === 'internal' ? 'patron' : gate.role || 'reception';
+  if (!text) return res.status(400).json({ error: 'Text required' });
+  const apiKey = process.env.VERCEL_AI_GATEWAY_API_KEY;
+  if (!apiKey) return res.status(500).json({ error: 'AI Gateway key missing' });
+  const ctx = JSON.stringify(context || {}).slice(0, 60000);
+  const msgs = [
+    { role: 'system', content: AGENT_SYSTEM(today, role) },
+    { role: 'system', content: `OTEL VERİSİ (anlık, JSON):\n${ctx}` },
+    ...(Array.isArray(history) ? history.slice(-8) : [])
+      .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+      .map((m) => ({ role: m.role, content: m.content.slice(0, 2000) })),
+    { role: 'user', content: String(text).slice(0, 6000) },
+  ];
+  try {
+    const aiResp = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'google/gemini-2.5-flash', temperature: 0.1, messages: msgs, response_format: { type: 'json_object' } }),
+    });
+    const data = await aiResp.json();
+    if (!aiResp.ok) return res.status(aiResp.status || 502).json({ error: data?.error?.message || `AI Gateway HTTP ${aiResp.status}` });
+    let parsed = {};
+    try { parsed = JSON.parse(data?.choices?.[0]?.message?.content || '{}'); } catch { parsed = { reply_tr: String(data?.choices?.[0]?.message?.content || '') }; }
+    const actions = Array.isArray(parsed.actions) ? parsed.actions.filter((a) => a && typeof a.type === 'string').slice(0, 20) : [];
+    return res.status(200).json({ ok: true, reply_tr: String(parsed.reply_tr || ''), actions });
   } catch (err) {
     return res.status(500).json({ error: String(err) });
   }
