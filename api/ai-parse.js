@@ -196,9 +196,16 @@ async function llmFetch(body) {
     });
     if (r.ok || !gem || ![401, 402, 403, 429].includes(r.status)) return r;
   }
-  return fetch('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${gem}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...body, model: String(body.model || 'gemini-2.5-flash').replace('google/', '') }),
-  });
+  // Google AI Studio (OpenAI uyumlu uç nokta). gemini-2.5 yeni hesaplara kapalı → güncel modeller; sınır/erişim hatasında hafif modele düş.
+  const models = [process.env.GEMINI_MODEL || 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
+  let last;
+  for (const model of models) {
+    last = await fetch('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${gem}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...body, model }),
+    });
+    if (last.ok || ![400, 404, 429, 503].includes(last.status)) return last;
+  }
+  return last;
 }
