@@ -145,50 +145,81 @@ export function formatMorningBriefText(d) {
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const STATE_STYLE = {
-  empty: ['BOŞ', '#e5e7eb', '#374151'], stay: ['KONAKLIYOR', '#dbeafe', '#1e3a8a'], arrival: ['BUGÜN GİRİŞ', '#dcfce7', '#14532d'],
-  departure: ['BUGÜN ÇIKIŞ', '#ffedd5', '#7c2d12'], turnover: ['ÇIKIŞ + GİRİŞ', '#fef3c7', '#78350f'], blocked: ['SATIŞA KAPALI', '#fee2e2', '#7f1d1d'],
+  empty: ['Boş', '#f3f4f6', '#374151'], stay: ['Konaklıyor', '#dbeafe', '#1e3a8a'], arrival: ['Bugün giriş', '#d1fae5', '#065f46'],
+  departure: ['Bugün çıkış', '#ffedd5', '#9a3412'], turnover: ['Çıkış + giriş', '#fef3c7', '#78350f'], blocked: ['Satışa kapalı', '#fee2e2', '#991b1b'],
 };
 
+// Oda detayındaki "Folio / Fatura Dökümü" ile aynı görünüm (src/lib/exportUtils.js printHtmlReport), WhatsApp için büyütülmüş.
 export function buildMorningBriefHtml(d, logoSrc = '') {
-  const cards = d.board.map((b) => {
+  const nowStr = new Date().toLocaleString('tr-TR');
+  const roomRows = d.board.map((b) => {
     const [label, bg, fg] = STATE_STYLE[b.state];
-    const body = b.state === 'turnover'
-      ? `<div class="g">↗ Çıkan: ${esc(b.leavingGuest)}</div><div class="g">↘ Gelen: ${esc(b.guest)}</div><div class="m">${esc(b.channel)} • ${b.nights} gece • ${b.guests || '?'} kişi</div>`
-      : b.guest
-        ? `<div class="g">${esc(b.guest)}</div><div class="m">${esc(b.channel)} • ${fmtDay(b.checkIn, false)} → ${fmtDay(b.checkOut, false)} • ${b.state === 'stay' || b.state === 'departure' ? `${b.night}/${b.nights}. gece` : `${b.nights} gece`}</div>`
-        : `<div class="m">Temizlik: <b>${esc(b.hk)}</b></div>${b.next ? `<div class="m">Sıradaki: ${esc(b.next)}</div>` : '<div class="m">Yakında rezervasyon yok</div>'}`;
-    const issues = b.issues.map((i) => `<div class="iss">⚠ ${esc(i)}</div>`).join('');
-    return `<div class="card" style="border-color:${fg}33"><div class="top"><div class="no">Oda ${esc(b.room)}</div><div class="pill" style="background:${bg};color:${fg}">${label}</div></div>${body}${issues}</div>`;
+    const guest = b.state === 'turnover'
+      ? `<div>Çıkan: <strong>${esc(b.leavingGuest)}</strong></div><div>Gelen: <strong>${esc(b.guest)}</strong></div>`
+      : b.guest ? `<strong>${esc(b.guest)}</strong>` : (b.next ? `<span class="muted">Sıradaki: ${esc(b.next)}</span>` : '<span class="muted">—</span>');
+    const dates = b.guest ? `${fmtDay(b.checkIn, false)} → ${fmtDay(b.checkOut, false)}<br><span class="muted">${b.state === 'stay' || b.state === 'departure' ? `${b.night}/${b.nights}. gece` : `${b.nights} gece`}${b.guests ? ` • ${b.guests} kişi` : ''}</span>` : '—';
+    const warn = b.issues.length ? b.issues.map((i) => `<div class="warn">⚠ ${esc(i)}</div>`).join('') : '<span class="ok">✓</span>';
+    return `<tr><td class="no">${esc(b.room)}</td><td><span class="pill" style="background:${bg};color:${fg}">${label}</span></td><td>${guest}</td><td>${b.guest ? esc(b.channel) : '—'}</td><td>${dates}</td><td>${esc(b.hk)}</td><td>${warn}</td></tr>`;
   }).join('');
-  const todo = d.todo.length ? d.todo.map((t, i) => `<li><span>${i + 1}</span>${esc(t)}</li>`).join('') : '<li><span>✓</span>Bekleyen iş yok.</li>';
-  const tmr = d.tomorrowArrivals.length ? `<h2>Yarın gelecekler</h2><div class="list">${d.tomorrowArrivals.map((a) => `<div>Oda ${esc(a.room)} — ${esc(a.guest)} <em>(${esc(a.channel)}, ${a.nights} gece)</em></div>`).join('')}</div>` : '';
-  const busy = d.busy.length ? `<div class="note">📈 Doluluk yüksek, fiyat artırılabilir: ${esc(d.busy.join(', '))}</div>` : '';
+  const todoRows = d.todo.length
+    ? d.todo.map((t, i) => `<tr><td class="no">${i + 1}</td><td>${esc(t)}</td><td class="chk"></td></tr>`).join('')
+    : '<tr><td colspan="3">Bekleyen iş yok.</td></tr>';
+  const tmrRows = d.tomorrowArrivals.length
+    ? d.tomorrowArrivals.map((a) => `<tr><td class="no">${esc(a.room)}</td><td><strong>${esc(a.guest)}</strong></td><td>${esc(a.channel)}</td><td>${a.nights} gece</td></tr>`).join('')
+    : '<tr><td colspan="4">Yarın giriş yok.</td></tr>';
+  const openRows = d.openOut.map((o) => `<tr><td class="no">${esc(o.room)}</td><td>${esc(o.guest)}<br><span class="muted">${esc(o.code)} • çıkış ${fmtDay(o.out, false)}</span></td><td style="color:#dc2626"><strong>${money(o.amount, o.currency)}</strong></td></tr>`).join('');
   return `<!doctype html><html><head><meta charset="utf-8"><style>
-  *{box-sizing:border-box} body{margin:0;width:1080px;font-family:'Segoe UI',Arial,sans-serif;background:#f6f4ef;color:#1f2937;padding:44px}
-  header{display:flex;align-items:center;gap:22px;margin-bottom:26px} header img{height:74px} h1{font-size:44px;margin:0;color:#0f3b2e} .sub{font-size:24px;color:#4b5563;margin-top:4px}
-  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:28px} .stat{background:#fff;border-radius:18px;padding:18px 20px;border:2px solid #e5e7eb}
-  .stat b{display:block;font-size:44px;color:#0f3b2e} .stat span{font-size:20px;color:#4b5563}
-  h2{font-size:30px;margin:30px 0 14px;color:#0f3b2e}
-  ol{list-style:none;padding:0;margin:0} li{background:#fff;border-radius:14px;padding:16px 18px 16px 70px;position:relative;font-size:23px;line-height:1.4;margin-bottom:10px;border-left:6px solid #b45309}
-  li span{position:absolute;left:18px;top:14px;width:38px;height:38px;border-radius:50%;background:#b45309;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:20px}
-  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px} .card{background:#fff;border-radius:18px;padding:18px 20px;border:3px solid}
-  .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px} .no{font-size:30px;font-weight:800} .pill{font-size:18px;font-weight:800;padding:6px 14px;border-radius:999px}
-  .g{font-size:23px;font-weight:700;margin-top:2px} .m{font-size:19px;color:#4b5563;margin-top:4px} .iss{margin-top:8px;font-size:19px;font-weight:700;color:#9a3412;background:#fff7ed;border-radius:10px;padding:6px 10px}
-  .list div{background:#fff;border-radius:12px;padding:12px 16px;font-size:22px;margin-bottom:8px} em{color:#6b7280;font-style:normal}
-  .note{margin-top:22px;background:#ecfdf5;border-radius:14px;padding:16px 18px;font-size:22px;color:#065f46} footer{margin-top:26px;font-size:17px;color:#9ca3af;text-align:center}
-  </style></head><body>
-  <header>${logoSrc ? `<img src="${logoSrc}">` : ''}<div><h1>Günaydın — Sabah Raporu</h1><div class="sub">${esc(d.dateLabel)}</div></div></header>
-  <div class="stats">
-    <div class="stat"><b>${d.counts.occTonight}/${d.counts.publicRooms}</b><span>bu gece dolu oda</span></div>
-    <div class="stat"><b>${d.counts.arrivals}</b><span>bugün giriş</span></div>
-    <div class="stat"><b>${d.counts.departures}</b><span>bugün çıkış</span></div>
-    <div class="stat"><b>${d.todo.length}</b><span>yapılacak iş</span></div>
+  * { box-sizing: border-box; }
+  body { margin: 0; width: 1080px; background: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111; font-size: 21px; }
+  .sheet { padding: 30px 32px; border: 1px solid #e5e7eb; }
+  .hdr { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #065f46; padding-bottom: 18px; margin-bottom: 22px; gap: 20px; }
+  .brand { display: flex; align-items: center; gap: 18px; }
+  .brand img { width: 86px; height: 86px; border-radius: 16px; object-fit: cover; border: 3px solid #059669; }
+  .brand h1 { margin: 0; font-size: 28px; color: #065f46; letter-spacing: .3px; }
+  .brand .sub { color: #6b7280; font-size: 16px; margin-top: 3px; }
+  .brand .doc { margin-top: 6px; font-size: 22px; font-weight: 700; }
+  .meta { text-align: right; font-size: 16px; color: #4b5563; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 10px; }
+  .stat { border: 1px solid #d1d5db; border-radius: 10px; padding: 12px 14px; background: #fafafa; }
+  .stat span { display: block; font-size: 16px; color: #666; }
+  .stat strong { font-size: 32px; }
+  h3 { margin: 26px 0 0; font-size: 23px; color: #065f46; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { border: 1px solid #d1d5db; padding: 10px 12px; text-align: left; vertical-align: top; }
+  th { background: #ecfdf5; color: #065f46; font-weight: 700; font-size: 18px; }
+  td.no { width: 58px; text-align: center; font-weight: 800; font-size: 24px; }
+  td.chk { width: 60px; }
+  .pill { display: inline-block; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 17px; white-space: nowrap; }
+  .muted { color: #6b7280; font-size: 17px; }
+  .warn { color: #b91c1c; font-weight: 700; font-size: 18px; }
+  .ok { color: #059669; font-weight: 800; }
+  .box { border: 1px solid #d1d5db; border-radius: 10px; padding: 14px 16px; margin-top: 18px; background: #f0fdf4; color: #065f46; }
+  .foot { margin-top: 22px; padding-top: 12px; border-top: 1px dashed #9ca3af; font-size: 15px; color: #6b7280; text-align: center; }
+  </style></head><body><div class="sheet">
+  <div class="hdr">
+    <div class="brand">${logoSrc ? `<img src="${logoSrc}">` : ''}<div>
+      <h1>MODA SUIT KADIKÖY &amp; ARKA BAHÇE</h1>
+      <div class="sub">Caferağa Mah. Kadıköy / İstanbul • www.modasuitehotel.com</div>
+      <div class="doc">Sabah Raporu — ${esc(d.dateLabel)}</div>
+    </div></div>
+    <div class="meta"><div><strong>Oluşturma:</strong> ${esc(nowStr)}</div><div>Günlük Operasyon Belgesi</div></div>
   </div>
-  <h2>Bugün yapılacaklar</h2><ol>${todo}</ol>
-  <h2>Oda oda durum</h2><div class="grid">${cards}</div>
-  ${tmr}${busy}
-  <footer>Moda Suite • otomatik sabah raporu • panel: modasuitehotel.com/yonetim</footer>
-  </body></html>`;
+  <div class="grid">
+    <div class="stat"><span>Bu gece dolu oda</span><strong>${d.counts.occTonight}/${d.counts.publicRooms}</strong></div>
+    <div class="stat"><span>Bugün giriş</span><strong style="color:#065f46">${d.counts.arrivals}</strong></div>
+    <div class="stat"><span>Bugün çıkış</span><strong style="color:#9a3412">${d.counts.departures}</strong></div>
+    <div class="stat"><span>Yapılacak iş</span><strong style="color:${d.todo.length ? '#dc2626' : '#059669'}">${d.todo.length}</strong></div>
+  </div>
+  <h3>Bugün Yapılacaklar</h3>
+  <table><thead><tr><th>#</th><th>Yapılacak İş</th><th>✓</th></tr></thead><tbody>${todoRows}</tbody></table>
+  <h3>Oda Oda Durum</h3>
+  <table><thead><tr><th>Oda</th><th>Durum</th><th>Misafir</th><th>Kanal</th><th>Tarih / Gece</th><th>Temizlik</th><th>Dikkat</th></tr></thead><tbody>${roomRows}</tbody></table>
+  ${openRows ? `<h3>Çıkmış Ama Ödemesi Açık Görünen</h3><table><thead><tr><th>Oda</th><th>Misafir / Kod</th><th>Tutar</th></tr></thead><tbody>${openRows}</tbody></table>` : ''}
+  <h3>Yarın Gelecekler</h3>
+  <table><thead><tr><th>Oda</th><th>Misafir</th><th>Kanal</th><th>Süre</th></tr></thead><tbody>${tmrRows}</tbody></table>
+  ${d.busy.length ? `<div class="box">📈 <strong>Doluluk yüksek, fiyat artırılabilir:</strong> ${esc(d.busy.join(', '))}</div>` : ''}
+  <div class="foot">Moda Suit Kadıköy • otomatik sabah raporu • panel: modasuitehotel.com/yonetim</div>
+  </div></body></html>`;
 }
 
 // Geriye uyumluluk: düz metin
