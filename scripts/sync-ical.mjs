@@ -183,7 +183,8 @@ async function main() {
     }).catch(() => {});
   }
 
-  await sbFetch('automation_logs', {
+  // 3 dk'da bir çalışır: log tablosu şişmesin diye yalnız yeni kayıt/hata olunca ya da saatte bir yaz
+  if (insertedCount > 0 || errorCount > 0 || new Date().getMinutes() < 3) await sbFetch('automation_logs', {
     method: 'POST',
     body: JSON.stringify({
       job_name: 'ical_sync',
