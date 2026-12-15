@@ -17,16 +17,41 @@ const REPLY_RX = /^\s*(?:YNT|RE|FW|İLT|ILT|Fwd?)\s*:/i;
 const names = (r) => (r?.reservation_guests || []).map((g) => g.full_name).filter(Boolean).join(', ') || 'İsim girilmemiş';
 const isBlock = (r) => /block|kapal|bloke/i.test(`${r.channel || ''} ${r.reservation_code || ''}`);
 
+// Folio hesabı (paneldeki formülle aynı): Konaklama + Ekstra + Geç çıkış − Alınan = Kalan.
+// Döviz (EUR/USD) rezervasyonlarda ekstralar TL tutulduğu için kalan yalnız konaklama tutarı üzerinden hesaplanır.
+export function folioOf(r) {
+  if (!r) return null;
+  const foreign = r.currency === 'EUR' || r.currency === 'USD';
+  const stay = Number(r.guest_paid_total || 0);
+  const extras = Number(r.folio_extras_total || 0);
+  const late = Number(r.late_checkout_fee || 0);
+  const paid = Number(r.paid_amount || 0);
+  const total = foreign ? stay : stay + extras + late;
+  const nights = Number(r.nights || 0) || nightsBetween(r.check_in, r.check_out) || 1;
+  return { stay, extras, late, paid, total, due: Math.round((total - paid) * 100) / 100, nights, perNight: stay / nights, currency: r.currency || 'TRY', foreign, ota: OTA_PAYOUT.test(r.payment_collector || '') };
+}
+export const folioLine = (f) => {
+  if (!f) return '';
+  const parts = [`Konaklama ${money(f.stay, f.currency)}${f.nights > 1 ? ` (${f.nights} gece × ${money(f.perNight, f.currency)})` : ''}`];
+  if (!f.foreign && f.extras) parts.push(`Ekstra ${money(f.extras)}`);
+  if (!f.foreign && f.late) parts.push(`Geç çıkış ${money(f.late)}`);
+  const sum = parts.length > 1 ? `${parts.join(' + ')} = ${money(f.total, f.currency)}` : parts[0];
+  if (f.ota) return `${sum} • OTA tahsil eder (otelde alınmaz)`;
+  return `${sum} • Alınan ${money(f.paid, f.currency)} • ${f.due > 0.5 ? `KALAN ${money(f.due, f.currency)}` : f.due < -0.5 ? `Fazla alınmış ${money(-f.due, f.currency)}` : 'Borç yok ✓'}`;
+};
+
 export async function collectMorningBrief({ sbGet, now = new Date() }) {
   const today = ymd(now);
   const tomorrow = addDays(today, 1);
   const since24 = new Date(now.getTime() - 24 * 3600000).toISOString();
-  const [rooms, resRows, conflicts, gmailLogs] = await Promise.all([
+  const [rooms, resRows, conflicts, gmailLogs, ledgerRows] = await Promise.all([
     sbGet('rooms?active=eq.true&select=id,room_number,name,is_public,housekeeping_status&order=room_number'),
-    sbGet(`reservations?status=not.in.(cancelled,no_show)&check_out=gte.${addDays(today, -14)}&check_in=lte.${addDays(today, 14)}&select=id,reservation_code,room_id,check_in,check_out,status,channel,currency,guest_count,guest_paid_total,remaining_balance,payment_collector,rooms(room_number),reservation_guests(full_name,phone,kbs_reported,id_number)`),
+    sbGet(`reservations?status=not.in.(cancelled,no_show)&check_out=gte.${addDays(today, -14)}&check_in=lte.${addDays(today, 14)}&select=id,reservation_code,room_id,check_in,check_out,status,channel,currency,guest_count,nights,guest_paid_total,paid_amount,folio_extras_total,late_checkout_fee,remaining_balance,payment_collector,rooms(room_number),reservation_guests(full_name,phone,kbs_reported,id_number)`),
     sbGet(`staff_action_logs?action_type=eq.REZ_CAKISMA&created_at=gte.${since24}&select=details,created_at&order=created_at`),
     sbGet(`automation_logs?job_name=eq.gmail-import&created_at=gte.${since24}&status=in.(logged_only,create_failed)&select=status,details&order=created_at`),
+    sbGet(`finance_ledger?entry_type=eq.gelir&entry_date=gte.${addDays(today, -60)}&select=amount,description,payment_method,entry_date`),
   ]);
+  const LEDGER = Array.isArray(ledgerRows) ? ledgerRows : [];
   const R = Array.isArray(resRows) ? resRows : [];
   const RM = (Array.isArray(rooms) ? rooms : []).sort((a, b) => Number(a.room_number) - Number(b.room_number));
   const live = (r) => !isBlock(r);
@@ -53,22 +78,31 @@ export async function collectMorningBrief({ sbGet, now = new Date() }) {
       const noId = gs.filter((g) => !g.id_number).length; if (noId) issues.push(`${noId} kişinin kimliği eksik`);
       const noKbs = gs.filter((g) => !g.kbs_reported).length; if (noKbs) issues.push(`${noKbs} kişi KBS'ye bildirilmedi`);
     }
-    const bal = cur && !OTA_PAYOUT.test(cur.payment_collector || '') ? Number(cur.remaining_balance || 0) : 0;
-    if (bal > 0.5) issues.push(`Tahsil edilecek ${money(bal, cur.currency)}`);
+    const folio = folioOf(cur);
+    const bal = folio && !folio.ota ? Math.max(0, folio.due) : 0;
+    if (bal > 0.5) issues.push(`Tahsil edilecek ${money(bal, cur.currency)} (${money(folio.total, cur.currency)} − alınan ${money(folio.paid, cur.currency)})`);
+    // Kasa defteri kontrolü: rezervasyona "alındı" yazılan para kasaya da işlenmiş mi?
+    if (folio && !folio.ota && !folio.foreign && folio.paid > 0.5 && cur.reservation_code) {
+      const inLedger = LEDGER.filter((l) => String(l.description || '').includes(cur.reservation_code)).reduce((s2, l) => s2 + Number(l.amount || 0), 0);
+      if (Math.abs(inLedger - folio.paid) > 1) issues.push(`Kasa uyuşmuyor: rezervasyonda alınan ${money(folio.paid)}, kasa defterinde ${money(inLedger)}`);
+    }
     if (m.housekeeping_status && m.housekeeping_status !== 'clean' && (state === 'arrival' || state === 'turnover' || state === 'empty')) issues.push(`Oda ${HK[m.housekeeping_status] || m.housekeeping_status}: temizlenmeli`);
     return {
       room: m.room_number, roomName: m.name || '', hk: HK[m.housekeeping_status] || m.housekeeping_status || '-', state,
       guest: cur ? names(cur) : '', channel: cur ? chName(cur.channel) : '', guests: cur?.guest_count || gs.length || 0,
       checkIn: cur?.check_in || '', checkOut: cur?.check_out || '', nights: cur ? nightsBetween(cur.check_in, cur.check_out) : 0,
       night: cur ? nightsBetween(cur.check_in, today) + 1 : 0,
-      leavingGuest: leaving ? names(leaving) : '',
+      leavingGuest: leaving ? names(leaving) : '', leavingDue: leaving && !folioOf(leaving).ota ? Math.max(0, folioOf(leaving).due) : 0, leavingCur: leaving?.currency || 'TRY',
       next: next ? `${fmtDay(next.check_in, false)} ${names(next)} (${chName(next.channel)})` : '',
-      balance: bal, currency: cur?.currency || 'TRY', issues,
+      balance: bal, currency: cur?.currency || 'TRY', folio, folioText: folioLine(folio), issues,
     };
   });
 
-  const openOut = R.filter((r) => r.status === 'checked_out' && Number(r.remaining_balance || 0) > 0.5 && !OTA_PAYOUT.test(r.payment_collector || ''))
-    .map((r) => ({ room: r.rooms?.room_number || r.room_id, guest: names(r), amount: Number(r.remaining_balance), currency: r.currency, out: r.check_out, code: r.reservation_code }));
+  const openOut = R.filter((r) => r.status === 'checked_out' && !OTA_PAYOUT.test(r.payment_collector || '') && (folioOf(r)?.due || 0) > 0.5)
+    .map((r) => ({ room: r.rooms?.room_number || r.room_id, guest: names(r), amount: folioOf(r).due, currency: r.currency, out: r.check_out, code: r.reservation_code, folioText: folioLine(folioOf(r)) }));
+  const dueToday = {};
+  board.forEach((b) => { if (b.balance > 0.5) dueToday[b.currency] = (dueToday[b.currency] || 0) + b.balance; });
+  openOut.forEach((o) => { dueToday[o.currency || 'TRY'] = (dueToday[o.currency || 'TRY'] || 0) + o.amount; });
   const tomorrowArrivals = R.filter((r) => live(r) && r.status === 'confirmed' && r.check_in === tomorrow)
     .map((r) => ({ room: r.rooms?.room_number || r.room_id, guest: names(r), channel: chName(r.channel), nights: nightsBetween(r.check_in, r.check_out) }));
   const conflictsList = (Array.isArray(conflicts) ? conflicts : []).map((c) => String(c.details || '').replace(/^⚠️\s*ÇAKIŞMA:\s*/, ''));
@@ -88,7 +122,7 @@ export async function collectMorningBrief({ sbGet, now = new Date() }) {
   // Yapılacaklar: sırayla, fiil ile, kime ait olduğu belli
   const todo = [];
   for (const b of board) {
-    if (b.state === 'departure' || b.state === 'turnover') todo.push(`Oda ${b.room}: ${b.leavingGuest} çıkış yapacak (saat 12:00). Çıkışta oda kontrolü + ödeme kontrolü.`);
+    if (b.state === 'departure' || b.state === 'turnover') todo.push(`Oda ${b.room}: ${b.leavingGuest} çıkış yapacak (saat 12:00). Oda kontrolü${b.leavingDue > 0.5 ? ` + ${money(b.leavingDue, b.leavingCur)} tahsil et` : ' (borç yok)'}.`);
   }
   for (const b of board) {
     if (b.state === 'arrival' || b.state === 'turnover') todo.push(`Oda ${b.room}: ${b.guest} gelecek (${b.channel}, ${b.nights} gece, ${b.guests || '?'} kişi). Gelmeden oda temiz olmalı; gelince kimlik al, KBS'ye bildir.`);
@@ -101,7 +135,7 @@ export async function collectMorningBrief({ sbGet, now = new Date() }) {
   if (unmatched.length) todo.push(`${unmatched.length} OTA onay maili panelde eşleşmedi; rezervasyonun panelde olduğunu kontrol edin.`);
 
   return {
-    today, dateLabel: fmtDay(today), board, todo, openOut, tomorrowArrivals, conflictsList, unmatched, busy,
+    today, dateLabel: fmtDay(today), board, todo, openOut, dueToday, dueText: Object.entries(dueToday).map(([c, v]) => money(v, c)).join(' + ') || '—', tomorrowArrivals, conflictsList, unmatched, busy,
     counts: {
       arrivals: board.filter((b) => b.state === 'arrival' || b.state === 'turnover').length,
       departures: board.filter((b) => b.state === 'departure' || b.state === 'turnover').length,
@@ -119,7 +153,7 @@ const STATE_TEXT = {
 export function formatMorningBriefText(d) {
   const L = [];
   L.push(`☀️ *GÜNAYDIN — ${d.dateLabel}*`);
-  L.push(`Bu gece ${d.counts.occTonight}/${d.counts.publicRooms} oda dolu • Bugün ${d.counts.arrivals} giriş, ${d.counts.departures} çıkış`);
+  L.push(`Bu gece ${d.counts.occTonight}/${d.counts.publicRooms} oda dolu • Bugün ${d.counts.arrivals} giriş, ${d.counts.departures} çıkış • Tahsil edilecek: ${d.dueText}`);
   L.push('');
   L.push(`✅ *BUGÜN YAPILACAKLAR (${d.todo.length})*`);
   if (d.todo.length) d.todo.forEach((t, i) => L.push(`${i + 1}. ${t}`));
@@ -131,6 +165,7 @@ export function formatMorningBriefText(d) {
     if (b.state === 'turnover') line += `\n   Çıkan: ${b.leavingGuest}\n   Gelen: ${b.guest} (${b.channel}, ${b.nights} gece)`;
     else if (b.guest) line += `\n   ${b.guest} • ${b.channel} • ${fmtDay(b.checkIn, false)} → ${fmtDay(b.checkOut, false)} (${b.state === 'stay' || b.state === 'departure' ? `${b.night}/${b.nights}. gece` : `${b.nights} gece`})`;
     if (b.state === 'empty') line += `  • Temizlik: ${b.hk}${b.next ? `\n   Sıradaki: ${b.next}` : ''}`;
+    if (b.folioText) line += `\n   💰 ${b.folioText}`;
     if (b.issues.length) line += `\n   ⚠️ ${b.issues.join(' • ')}`;
     L.push(line);
   }
@@ -159,7 +194,9 @@ export function buildMorningBriefHtml(d, logoSrc = '') {
       : b.guest ? `<strong>${esc(b.guest)}</strong>` : (b.next ? `<span class="muted">Sıradaki: ${esc(b.next)}</span>` : '<span class="muted">—</span>');
     const dates = b.guest ? `${fmtDay(b.checkIn, false)} → ${fmtDay(b.checkOut, false)}<br><span class="muted">${b.state === 'stay' || b.state === 'departure' ? `${b.night}/${b.nights}. gece` : `${b.nights} gece`}${b.guests ? ` • ${b.guests} kişi` : ''}</span>` : '—';
     const warn = b.issues.length ? b.issues.map((i) => `<div class="warn">⚠ ${esc(i)}</div>`).join('') : '<span class="ok">✓</span>';
-    return `<tr><td class="no">${esc(b.room)}</td><td><span class="pill" style="background:${bg};color:${fg}">${label}</span></td><td>${guest}</td><td>${b.guest ? esc(b.channel) : '—'}</td><td>${dates}</td><td>${esc(b.hk)}</td><td>${warn}</td></tr>`;
+    const f = b.folio;
+    const moneyCell = !f ? '—' : f.ota ? `<span class="muted">${money(f.total, f.currency)}<br>OTA tahsil eder</span>` : `<div class="muted">Toplam ${money(f.total, f.currency)}${!f.foreign && f.extras ? `<br>(${money(f.stay)} + ekstra ${money(f.extras)})` : ''}</div><div>Alınan ${money(f.paid, f.currency)}</div><div class="${f.due > 0.5 ? 'warn' : 'ok'}">${f.due > 0.5 ? `Kalan ${money(f.due, f.currency)}` : f.due < -0.5 ? `Fazla ${money(-f.due, f.currency)}` : 'Borç yok ✓'}</div>`;
+    return `<tr><td class="no">${esc(b.room)}</td><td><span class="pill" style="background:${bg};color:${fg}">${label}</span></td><td>${guest}</td><td>${b.guest ? esc(b.channel) : '—'}</td><td>${dates}</td><td>${moneyCell}</td><td>${esc(b.hk)}</td><td>${warn}</td></tr>`;
   }).join('');
   const todoRows = d.todo.length
     ? d.todo.map((t, i) => `<tr><td class="no">${i + 1}</td><td>${esc(t)}</td><td class="chk"></td></tr>`).join('')
@@ -167,7 +204,7 @@ export function buildMorningBriefHtml(d, logoSrc = '') {
   const tmrRows = d.tomorrowArrivals.length
     ? d.tomorrowArrivals.map((a) => `<tr><td class="no">${esc(a.room)}</td><td><strong>${esc(a.guest)}</strong></td><td>${esc(a.channel)}</td><td>${a.nights} gece</td></tr>`).join('')
     : '<tr><td colspan="4">Yarın giriş yok.</td></tr>';
-  const openRows = d.openOut.map((o) => `<tr><td class="no">${esc(o.room)}</td><td>${esc(o.guest)}<br><span class="muted">${esc(o.code)} • çıkış ${fmtDay(o.out, false)}</span></td><td style="color:#dc2626"><strong>${money(o.amount, o.currency)}</strong></td></tr>`).join('');
+  const openRows = d.openOut.map((o) => `<tr><td class="no">${esc(o.room)}</td><td>${esc(o.guest)}<br><span class="muted">${esc(o.code)} • çıkış ${fmtDay(o.out, false)}<br>${esc(o.folioText)}</span></td><td style="color:#dc2626"><strong>${money(o.amount, o.currency)}</strong></td></tr>`).join('');
   return `<!doctype html><html><head><meta charset="utf-8"><style>
   * { box-sizing: border-box; }
   body { margin: 0; width: 1080px; background: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111; font-size: 21px; }
@@ -179,7 +216,7 @@ export function buildMorningBriefHtml(d, logoSrc = '') {
   .brand .sub { color: #6b7280; font-size: 16px; margin-top: 3px; }
   .brand .doc { margin-top: 6px; font-size: 22px; font-weight: 700; }
   .meta { text-align: right; font-size: 16px; color: #4b5563; }
-  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 10px; }
   .stat { border: 1px solid #d1d5db; border-radius: 10px; padding: 12px 14px; background: #fafafa; }
   .stat span { display: block; font-size: 16px; color: #666; }
   .stat strong { font-size: 32px; }
@@ -208,12 +245,13 @@ export function buildMorningBriefHtml(d, logoSrc = '') {
     <div class="stat"><span>Bu gece dolu oda</span><strong>${d.counts.occTonight}/${d.counts.publicRooms}</strong></div>
     <div class="stat"><span>Bugün giriş</span><strong style="color:#065f46">${d.counts.arrivals}</strong></div>
     <div class="stat"><span>Bugün çıkış</span><strong style="color:#9a3412">${d.counts.departures}</strong></div>
+    <div class="stat"><span>Tahsil edilecek</span><strong style="color:#b91c1c;font-size:24px">${esc(d.dueText)}</strong></div>
     <div class="stat"><span>Yapılacak iş</span><strong style="color:${d.todo.length ? '#dc2626' : '#059669'}">${d.todo.length}</strong></div>
   </div>
   <h3>Bugün Yapılacaklar</h3>
   <table><thead><tr><th>#</th><th>Yapılacak İş</th><th>✓</th></tr></thead><tbody>${todoRows}</tbody></table>
   <h3>Oda Oda Durum</h3>
-  <table><thead><tr><th>Oda</th><th>Durum</th><th>Misafir</th><th>Kanal</th><th>Tarih / Gece</th><th>Temizlik</th><th>Dikkat</th></tr></thead><tbody>${roomRows}</tbody></table>
+  <table><thead><tr><th>Oda</th><th>Durum</th><th>Misafir</th><th>Kanal</th><th>Tarih / Gece</th><th>Hesap</th><th>Temizlik</th><th>Dikkat</th></tr></thead><tbody>${roomRows}</tbody></table>
   ${openRows ? `<h3>Çıkmış Ama Ödemesi Açık Görünen</h3><table><thead><tr><th>Oda</th><th>Misafir / Kod</th><th>Tutar</th></tr></thead><tbody>${openRows}</tbody></table>` : ''}
   <h3>Yarın Gelecekler</h3>
   <table><thead><tr><th>Oda</th><th>Misafir</th><th>Kanal</th><th>Süre</th></tr></thead><tbody>${tmrRows}</tbody></table>
