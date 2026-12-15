@@ -30,6 +30,7 @@ import * as XLSX from 'xlsx';
 import { HOLIDAY_RATE, nightlyPrice } from '../utils/pricing';
 import PaymentNoticesPanel from '../components/PaymentNoticesPanel';
 import PaymentLinkTool from '../components/PaymentLinkTool';
+import RoomExtrasPanel from '../components/RoomExtrasPanel';
 
 function parseWhatsAppQuickNote(text, rooms) {
   const roomMatch = text.match(/(?:oda\s*#?|room\s*)(\d{1,2})/i) || text.match(/\b([2-9]|10)\s*(?:nolu|numara|numaralı)/i);
@@ -11855,157 +11856,16 @@ function syncModaSuiteOtaEmails() {
                       </div>
                     </form>
 
-                    <div className="min-w-0 rounded-2xl bg-white/[0.06] border border-amber-400/25 p-3 sm:p-3.5 space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="font-bold text-amber-300">➕ Odaya Ekstra / Harcama Ekle</div>
-                        {Number(activeRes.folio_extras_total || 0) > 0 && (
-                          <div className="flex items-center gap-1.5 text-[11px]">
-                            <span className="px-2 py-0.5 rounded bg-amber-400/15 border border-amber-400/30 text-amber-200 font-bold">
-                              Mevcut: ₺{Number(activeRes.folio_extras_total).toLocaleString('tr-TR')}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => openRoomPriceEdit({ open: true, total: String(activeRes.guest_paid_total || 0), extras: String(activeRes.folio_extras_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '', booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '' })}
-                              className="px-2 py-0.5 rounded bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 font-bold"
-                              title="Ekstra tutarını düzenle"
-                            >
-                              ✏️ Düzenle
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmAction({
-                                title: `Ekstra / Bahçe Sıfırlama — Oda ${rm?.room_number}`,
-                                message: `Bu odadaki ₺${Number(activeRes.folio_extras_total).toLocaleString('tr-TR')} ekstra/bahçe tutarını 0₺ olarak sıfırlamak istiyor musunuz?`,
-                                confirmLabel: 'Evet, 0₺ Yap',
-                                tone: 'rose',
-                                onConfirm: async () => {
-                                  const pRes = await portalExec('update_res_details', { reservation_id: activeRes.id, folio_extras_total: 0 });
-                                  if (!pRes) {
-                                    await supabase.from('reservations').update({ folio_extras_total: 0 }).eq('id', activeRes.id);
-                                    await recordStaffAction('EKSTRA_SIFIRLA', activeRes.reservation_code, 'Ekstra / Bahçe 0₺ yapıldı');
-                                  }
-                                  setStatusMsg(`Oda ${rm?.room_number} ekstra/bahçe hesabı 0₺ olarak sıfırlandı.`);
-                                  await loadAll();
-                                },
-                              })}
-                              className="px-2 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 font-bold"
-                              title="Ekstra tutarını sıfırla"
-                            >
-                              🗑️ 0₺
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {[
-                          { label: 'Kahvaltı', amt: 400 },
-                          { label: 'Çay', amt: 50 },
-                          { label: 'Kahve', amt: 100 },
-                          { label: 'Soda', amt: 45 },
-                        ].map((preset) => (
-                          <button
-                            key={preset.label}
-                            type="button"
-                            onClick={async () => {
-                              const nextExtra = Number(activeRes.folio_extras_total || 0) + preset.amt;
-                              setReservations((prev) => prev.map((row) => (row.id === activeRes.id ? { ...row, folio_extras_total: nextExtra, notes: `${row.notes || ''} | +₺${preset.amt} ${preset.label}`.trim() } : row)));
-                              setStatusMsg(`Oda ${rm?.room_number} hesabına +₺${preset.amt} (${preset.label}) eklendi.`);
-                              const pRes = await portalExec('add_extra', { reservation_id: activeRes.id, amount: preset.amt, label: preset.label });
-                              if (!pRes) {
-                                await supabase.from('reservations').update({
-                                  folio_extras_total: nextExtra,
-                                  notes: `${activeRes.notes || ''} | +₺${preset.amt} ${preset.label}`.trim(),
-                                }).eq('id', activeRes.id);
-                                await recordStaffAction('ODA_EKSTRA', activeRes.reservation_code, `+₺${preset.amt} ${preset.label}`);
-                              }
-                              void loadAll();
-                            }}
-                            className="px-2 py-1 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/30 text-amber-200 font-semibold"
-                          >
-                            +₺{preset.amt} {preset.label}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="pt-1.5 border-t border-white/10 space-y-1">
-                        <div className="text-[10px] font-bold text-emerald-300">🌿 Arka Bahçe → Odaya İşle (Ayrı Sipariş Kaydı):</div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {[
-                            { id: null, label: 'Kahvaltı', amt: 400 },
-                            { id: null, label: 'Çay', amt: 50 },
-                            { id: null, label: 'Kahve', amt: 100 },
-                            { id: null, label: 'Soda', amt: 45 },
-                          ].map((item) => (
-                            <button
-                              key={`b-${item.label}`}
-                              type="button"
-                              onClick={async () => {
-                                const nextExtra = Number(activeRes.folio_extras_total || 0) + item.amt;
-                                const noteAdd = `${activeRes.notes || ''} | +₺${item.amt} ${item.label} (Arka Bahçe)`.trim();
-                                setReservations((prev) => prev.map((row) => (row.id === activeRes.id ? { ...row, folio_extras_total: nextExtra, notes: noteAdd } : row)));
-                                setStatusMsg(`🌿 Oda ${rm?.room_number} hesabına +₺${item.amt} (${item.label}) Arka Bahçe siparişi işlendi.`);
-                                const pRes = await portalExec('add_extra', { reservation_id: activeRes.id, amount: item.amt, label: `${item.label} (Arka Bahçe)` });
-                                if (!pRes) {
-                                  await supabase.from('reservations').update({ folio_extras_total: nextExtra, notes: noteAdd }).eq('id', activeRes.id);
-                                  const { data: ordRow } = await supabase.from('folio_orders').insert({
-                                    room_id: activeRes.room_id,
-                                    reservation_id: activeRes.id,
-                                    source_unit: `Oda ${rm?.room_number} — Arka Bahçe`,
-                                    total_amount: item.amt,
-                                    charge_to_room: true,
-                                    status: 'served',
-                                  }).select().single();
-                                  if (ordRow?.id) {
-                                    await supabase.from('folio_order_items').insert({
-                                      order_id: ordRow.id,
-                                      menu_item_id: item.id || null,
-                                      item_name: item.label,
-                                      quantity: 1,
-                                      unit_price: item.amt,
-                                      line_total: item.amt,
-                                    });
-                                  }
-                                  await recordStaffAction('BAHCE_ODAYA', activeRes.reservation_code, `+₺${item.amt} ${item.label} (Arka Bahçe)`);
-                                }
-                                void loadAll();
-                              }}
-                              className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 font-semibold text-[11px]"
-                            >
-                              +₺{item.amt} {item.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      <form
-                        onSubmit={async (e) => {
-                          e.preventDefault();
-                          const amt = Number(roomExtraForm.amount);
-                          if (!amt || amt <= 0) return;
-                          const pRes = await portalExec('add_extra', {
-                            reservation_id: activeRes.id,
-                            amount: amt,
-                            label: roomExtraForm.label || 'Ekstra',
-                          });
-                          if (pRes) {
-                            if (pRes.error) { setStatusMsg(`Ekstra hatası: ${pRes.error.message}`); return; }
-                          } else {
-                            const nextExtra = Number(activeRes.folio_extras_total || 0) + amt;
-                            await supabase.from('reservations').update({
-                              folio_extras_total: nextExtra,
-                              notes: `${activeRes.notes || ''} | +₺${amt} ${roomExtraForm.label || 'Ekstra'}`.trim(),
-                            }).eq('id', activeRes.id);
-                            await recordStaffAction('ODA_EKSTRA', activeRes.reservation_code, `+₺${amt} ${roomExtraForm.label}`);
-                          }
-                          setRoomExtraForm({ amount: '', label: '' });
-                          setStatusMsg(`Oda ${rm?.room_number} hesabına +₺${amt} ekstra eklendi.`);
-                          loadAll();
-                        }}
-                        className="flex flex-col sm:flex-row gap-1.5 min-w-0"
-                      >
-                        <input type="number" placeholder="₺ Tutar" value={roomExtraForm.amount} onChange={(e) => setRoomExtraForm({ ...roomExtraForm, amount: e.target.value })} className="w-full sm:w-24 min-w-0 rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
-                        <input placeholder="Açıklama (ör. Oda Servisi)" value={roomExtraForm.label} onChange={(e) => setRoomExtraForm({ ...roomExtraForm, label: e.target.value })} className="w-full sm:flex-1 min-w-0 rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
-                        <button type="submit" className="w-full sm:w-auto shrink-0 px-3 py-1.5 rounded-lg bg-amber-400 text-black font-bold">Ekle</button>
-                      </form>
-                    </div>
+                    <RoomExtrasPanel
+                      reservation={activeRes}
+                      roomNumber={rm?.room_number}
+                      isPortal={!session && Boolean(staffSession)}
+                      portalExec={portalExec}
+                      recordStaffAction={recordStaffAction}
+                      setStatusMsg={setStatusMsg}
+                      setConfirmAction={setConfirmAction}
+                      onChanged={() => { void loadAll(); }}
+                    />
                   </div>
 
                   {/* Odadaki Tüm Kişiler (Kişi Boxları + Kimlik Fotoğrafı & Kamera OCR Tarama) */}
