@@ -419,6 +419,12 @@ export default function YonetimApp() {
   const [roomPayForm, setRoomPayForm] = useState({ amount: '', currency: 'TRY', method: 'Nakit', category: 'konaklama', note: '' });
   const [roomExtraForm, setRoomExtraForm] = useState({ amount: '', label: '' });
   const [roomPriceEdit, setRoomPriceEdit] = useState({ open: false, total: '', currency: 'TRY', notes: '' });
+  // Düzenleme formu oda kartının üst kısmında açılıyor; alttaki ✏️ düğmelerinden açılınca ekranda görünmüyordu.
+  // Açıp forma kaydırır.
+  const openRoomPriceEdit = (next) => {
+    setRoomPriceEdit(next);
+    setTimeout(() => document.getElementById('room-price-edit-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+  };
   const [roomNoteEdit, setRoomNoteEdit] = useState({ resId: null, open: false, text: '' });
   const toggleNoteTag = (curText, tagText, matchRx) => {
     const base = String(curText || '').trim();
@@ -2808,11 +2814,16 @@ export default function YonetimApp() {
   };
 
   const markKbsReported = async (guestId, nextVal) => {
+    // Anında görünür olsun (kart/rozetler beklemeden güncellenir); hata olursa loadAll gerçek durumu geri getirir.
+    const stamp = nextVal ? new Date().toISOString() : null;
+    const patchG = (g) => (g.id === guestId ? { ...g, kbs_reported: nextVal, kbs_reported_at: stamp } : g);
+    setGuests((prev) => prev.map(patchG));
+    setReservations((prev) => prev.map((r) => (r.reservation_guests?.some((g) => g.id === guestId) ? { ...r, reservation_guests: r.reservation_guests.map(patchG) } : r)));
     const pRes = await portalExec('kbs_mark', { guest_id: guestId, kbs_reported: nextVal });
-    if (pRes?.error) { setStatusMsg(`KBS güncelleme hatası: ${pRes.error.message}`); return; }
+    if (pRes?.error) { setStatusMsg(`KBS güncelleme hatası: ${pRes.error.message}`); loadAll(); return; }
     if (!pRes) {
-      const { error } = await supabase.from('reservation_guests').update({ kbs_reported: nextVal, kbs_reported_at: nextVal ? new Date().toISOString() : null }).eq('id', guestId);
-      if (error) { setStatusMsg(`KBS güncelleme hatası: ${error.message}`); return; }
+      const { error } = await supabase.from('reservation_guests').update({ kbs_reported: nextVal, kbs_reported_at: stamp }).eq('id', guestId);
+      if (error) { setStatusMsg(`KBS güncelleme hatası: ${error.message}`); loadAll(); return; }
     }
     loadAll();
   };
@@ -3797,6 +3808,7 @@ export default function YonetimApp() {
                   missingKbs,
                   kbsDone,
                   idProgress: `${rG.filter((g) => g.id_number).length}/${exp}`,
+                  guestList: rG,
                   isShort,
                   timeSpan: `${r.check_in_time || '12:00'} → ${r.check_out_time || '11:00'}`,
                   hasSuspended: false,
@@ -3849,11 +3861,13 @@ export default function YonetimApp() {
                   {alertCards.length > 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5">
                       {alertCards.map((c) => (
-                        <button
+                        <div
                           key={`smart-al-${c.rmNo}`}
-                          type="button"
+                          role="button"
+                          tabIndex={0}
                           onClick={() => setSelectedRoomModal(c.room_id)}
-                          className={`text-left rounded-2xl p-3 border transition hover:scale-[1.01] space-y-2 ${
+                          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedRoomModal(c.room_id); } }}
+                          className={`cursor-pointer text-left rounded-2xl p-3 border transition hover:scale-[1.01] space-y-2 ${
                             c.missingId
                               ? 'bg-rose-500/10 hover:bg-rose-500/15 border-rose-400/40'
                               : c.isShort
@@ -3895,7 +3909,22 @@ export default function YonetimApp() {
                               </span>
                             )}
                           </div>
-                        </button>
+                          {(c.guestList || []).length > 0 && (
+                            <div className="flex flex-wrap gap-1 pt-1 border-t border-white/10">
+                              {c.guestList.map((g) => (
+                                <button
+                                  key={`smart-kbs-${g.id}`}
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); markKbsReported(g.id, !g.kbs_reported); }}
+                                  title={g.kbs_reported ? 'KBS bildirildi — geri almak için dokun' : 'KBS’ye bildirildiyse dokun'}
+                                  className={`max-w-full truncate px-2 py-0.5 rounded-lg text-[10px] font-bold border ${g.kbs_reported ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200' : 'bg-rose-500/15 border-rose-400/40 text-rose-200 hover:bg-rose-500/30'}`}
+                                >
+                                  {g.kbs_reported ? '✅' : '⏳'} {g.full_name || 'Misafir'}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       ))}
                     </div>
                   ) : (
@@ -11000,6 +11029,7 @@ function syncModaSuiteOtaEmails() {
 
                     {roomPriceEdit.open && (
                       <form
+                        id="room-price-edit-form"
                         onSubmit={async (e) => {
                           e.preventDefault();
                           const nextTotal = Number(roomPriceEdit.total) || 0;
@@ -11137,7 +11167,7 @@ function syncModaSuiteOtaEmails() {
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-white/10">
                       <button
                         type="button"
-                        onClick={() => setRoomPriceEdit({ open: true, total: String(activeRes.guest_paid_total || 0), extras: String(activeRes.folio_extras_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '', booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '' })}
+                        onClick={() => openRoomPriceEdit({ open: true, total: String(activeRes.guest_paid_total || 0), extras: String(activeRes.folio_extras_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '', booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '' })}
                         className="rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 p-2.5 text-left transition"
                         title="Konaklama tutarını hızlı düzenle"
                       >
@@ -11146,7 +11176,7 @@ function syncModaSuiteOtaEmails() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setRoomPriceEdit({ open: true, total: String(activeRes.guest_paid_total || 0), extras: String(activeRes.folio_extras_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '', booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '' })}
+                        onClick={() => openRoomPriceEdit({ open: true, total: String(activeRes.guest_paid_total || 0), extras: String(activeRes.folio_extras_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '', booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '' })}
                         className="rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-amber-400/20 p-2.5 text-left transition"
                         title="Ekstra / Bahçe tutarını hızlı düzenle veya sıfırla"
                       >
@@ -11155,7 +11185,7 @@ function syncModaSuiteOtaEmails() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setRoomPriceEdit({ open: true, total: String(activeRes.guest_paid_total || 0), extras: String(activeRes.folio_extras_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '', booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '' })}
+                        onClick={() => openRoomPriceEdit({ open: true, total: String(activeRes.guest_paid_total || 0), extras: String(activeRes.folio_extras_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '', booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '' })}
                         className="rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/20 p-2.5 text-left transition"
                         title="Alınan ödemeyi hızlı düzenle"
                       >
@@ -11164,7 +11194,7 @@ function syncModaSuiteOtaEmails() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setRoomPriceEdit({ open: true, total: String(activeRes.guest_paid_total || 0), extras: String(activeRes.folio_extras_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '', booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '' })}
+                        onClick={() => openRoomPriceEdit({ open: true, total: String(activeRes.guest_paid_total || 0), extras: String(activeRes.folio_extras_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '', booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '' })}
                         className="rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/20 p-2.5 text-left transition"
                         title="Tutarları düzenleyip kalan bakiyeyi güncelle"
                       >
@@ -11835,7 +11865,7 @@ function syncModaSuiteOtaEmails() {
                             </span>
                             <button
                               type="button"
-                              onClick={() => setRoomPriceEdit({ open: true, total: String(activeRes.guest_paid_total || 0), extras: String(activeRes.folio_extras_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '', booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '' })}
+                              onClick={() => openRoomPriceEdit({ open: true, total: String(activeRes.guest_paid_total || 0), extras: String(activeRes.folio_extras_total || 0), paid: String(activeRes.paid_amount || 0), currency: activeRes.currency || 'TRY', notes: activeRes.notes || '', booking_date: normalizeBookingDateIso(activeRes.payment_breakdown?.booking_date) || '' })}
                               className="px-2 py-0.5 rounded bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 font-bold"
                               title="Ekstra tutarını düzenle"
                             >
