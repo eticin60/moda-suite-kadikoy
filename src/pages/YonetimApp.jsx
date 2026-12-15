@@ -3614,8 +3614,6 @@ export default function YonetimApp() {
                 </div>
               </div>
             )}
-            {activeTab === 'rezervasyon' && <PaymentLinkTool rooms={rooms} />}
-            {activeTab === 'rezervasyon' && isPatron && <PaymentNoticesPanel onPosted={() => { void loadAll(); }} />}
 
             {activeTab === 'pms' && (
               <>
@@ -5171,6 +5169,10 @@ export default function YonetimApp() {
               );
               return ganttFullscreen && typeof document !== 'undefined' ? createPortal(ganttNode, document.body) : ganttNode;
             })()}
+
+            {/* Ödeme linki & gelen dekontlar: doluluk/blokaj çizelgesinin hemen altında */}
+            {(activeTab === 'pms' || activeTab === 'rezervasyon') && <PaymentLinkTool rooms={rooms} />}
+            {(activeTab === 'pms' || activeTab === 'rezervasyon') && isPatron && <PaymentNoticesPanel onPosted={() => { void loadAll(); }} />}
 
             {/* Rezervasyon Listesi (Hem 1. Rezervasyon Çizelgesi hem 2. PMS & Doluluk sekmesinde görünür) */}
             {(activeTab === 'pms' || activeTab === 'rezervasyon') && (
