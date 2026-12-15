@@ -1237,7 +1237,7 @@ export default function YonetimApp() {
         const lg = payload?.new;
         if (!lg) return;
         const act = String(lg.action_type || 'İŞLEM');
-        const title = `${act}${lg.target_ref ? ` • ${lg.target_ref}` : ''}`;
+        const title = `${ACTION_PUSH_TITLES[act] || act}${lg.target_ref ? ` • ${lg.target_ref}` : ''}`;
         const body = `${lg.details || ''} (${lg.staff_name || lg.staff_code || 'Personel'})`.trim();
         setStaffLogs((prev) => (prev.some((x) => x.id === lg.id) ? prev : [lg, ...prev].slice(0, 60)));
         const roleNow = staffSession?.role || 'patron';
@@ -1246,7 +1246,7 @@ export default function YonetimApp() {
           isMgr ||
           (roleNow === 'housekeeping' && /HOUSEKEEPING|ODA_BOSA_AL|ODA_MUSAIT|DURUM/i.test(act)) ||
           (roleNow === 'kitchen' && /MUTFAK|KDS|SIPARIS/i.test(act)) ||
-          (roleNow === 'reception' && /REZERVASYON|HOUSEKEEPING|ODA_|TAHSILAT|ASKIYA/i.test(act));
+          (roleNow === 'reception' && /REZERVASYON|REZ_|HOUSEKEEPING|ODA_|TAHSILAT|ASKIYA/i.test(act));
         if (allowRole) {
           pushLiveNotification(`⚡ ${title}`, body, /IPTAL|ASKIYA|dirty/i.test(act + body) ? 'alert' : 'info');
         }
@@ -1391,6 +1391,10 @@ export default function YonetimApp() {
     MUTFAK_KDS: '🍽️ Mutfak / Oda Servisi',
     BLOKAJ_KAPAT: '🔒 Oda Blokajı',
     BLOKAJ_KALDIR: '🔓 Blokaj Kaldırıldı',
+    REZ_TARIH_DEGISTI: '📅 Rezervasyon Tarihi Değişti',
+    REZ_ODA_DEGISTI: '🔀 Rezervasyon Odası Değişti',
+    REZ_OTA_IPTAL: '❌ OTA Rezervasyonu İptal Edildi',
+    REZERVASYON_GUNCELLE: '✏️ Rezervasyon Güncellendi',
   };
 
   const recordStaffAction = async (actionType, targetRef, details) => {
@@ -14343,6 +14347,10 @@ export default function YonetimApp() {
             ODA_GUNCELLE: { text: '🛏️ Oda Bilgisi Güncellendi', cls: 'bg-amber-400/20 text-amber-200 border-amber-400/40' },
             MUTFAK_KDS: { text: '🍽️ Mutfak / Sipariş', cls: 'bg-orange-500/20 text-orange-200 border-orange-400/40' },
             HOUSEKEEPING: { text: '🧹 Temizlik / Oda İsteği', cls: 'bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/40' },
+            REZ_TARIH_DEGISTI: { text: '📅 Rezervasyon Tarihi Değişti', cls: 'bg-violet-500/20 text-violet-200 border-violet-400/40' },
+            REZ_ODA_DEGISTI: { text: '🔀 Rezervasyon Odası Değişti', cls: 'bg-sky-500/20 text-sky-200 border-sky-400/40' },
+            REZ_OTA_IPTAL: { text: '❌ OTA Rezervasyonu İptal Edildi', cls: 'bg-rose-500/20 text-rose-200 border-rose-400/40' },
+            REZERVASYON_GUNCELLE: { text: '✏️ Rezervasyon Güncellendi', cls: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40' },
             PERSONEL_GIRIS: { text: '🔑 Personel Girişi', cls: 'bg-white/10 text-gray-200 border-white/20' },
             PERSONEL_CIKIS: { text: '🔑 Personel Çıkışı', cls: 'bg-white/10 text-gray-200 border-white/20' },
           };
