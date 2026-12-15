@@ -3308,7 +3308,7 @@ export default function YonetimApp() {
               {session ? session.user.email : `${staffSession?.full_name} (${staffSession?.staff_code})`}
             </span>
             <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-semibold border border-amber-400/30">
-              {effectiveRole === 'developer' ? '💻 Yazılımcı (Tam Yetki)' : effectiveRole === 'patron' ? '👑 Patron Modu' : effectiveRole === 'technical' ? '🔧 Teknik Ekip' : effectiveRole === 'reception' ? '🏨 Resepsiyon' : effectiveRole === 'kitchen' ? '👨‍🍳 Mutfak KDS' : '🧹 Temizlikçi'}
+              {effectiveRole === 'developer' ? '💻 Yazılımcı (Tam Yetki)' : effectiveRole === 'patron' ? '👑 Patron Modu' : effectiveRole === 'technical' ? '🔧 Teknik Ekip' : effectiveRole === 'reception' ? '🏨 Resepsiyon' : effectiveRole === 'kitchen' ? '👨‍🍳 Mutfak KDS' : '🧹 Oda Görevlisi'}
             </span>
           </div>
           {!expectedStaffRole && (session || staffSession?.role === 'patron' || staffSession?.role === 'developer') && (
@@ -3317,7 +3317,7 @@ export default function YonetimApp() {
                 { id: 'patron', label: '👑 Patron', tab: 'pms' },
                 { id: 'reception', label: '🏨 Resepsiyon', tab: 'pms' },
                 { id: 'kitchen', label: '👨‍🍳 Mutfak & Menü', tab: 'kds' },
-                { id: 'housekeeping', label: '🧹 Temizlikçi', tab: 'hk' },
+                { id: 'housekeeping', label: '🧹 Oda Görevlisi', tab: 'hk' },
               ].map((rv) => (
                 <button
                   key={rv.id}
@@ -3804,7 +3804,7 @@ export default function YonetimApp() {
               );
             })()}
 
-            {/* 🛎️ Oda İstek & Hizmetli / Ekip Görev Gönderme Paneli (Resepsiyon • Mutfak • Patron) */}
+            {/* 🛎️ Oda İstek & Oda Görevlisi / Ekip Görev Gönderme Paneli (Resepsiyon • Mutfak • Patron) */}
             {(() => {
               const quickItems = [
                 { id: 'Yastık / Battaniye', label: '🛏️ Yastık / Battaniye', en: 'Extra Pillow / Blanket' },
@@ -3836,13 +3836,13 @@ export default function YonetimApp() {
                 const nextSt = dispatchForm.markDirty || picked.includes('Acil Oda Temizliği / Çöp') ? 'dirty' : 'inspecting';
                 await updateHkStatus(dispatchForm.room_id, nextSt, noteBody);
                 setDispatchForm((prev) => ({ ...prev, items: [], note: '', markDirty: false }));
-                setStatusMsg(`Oda ${rmObj?.room_number || dispatchForm.room_id} için hizmetliye sesli bildirim gönderildi!`);
+                setStatusMsg(`Oda ${rmObj?.room_number || dispatchForm.room_id} için oda görevlisine sesli bildirim gönderildi!`);
               };
               return (
                 <details className="rounded-3xl bg-[#182a50]/90 border border-amber-400/30 p-3.5 sm:p-4 text-xs shadow-lg">
                   <summary className="cursor-pointer list-none flex flex-wrap items-center justify-between gap-2 font-bold text-amber-300">
                     <span className="flex items-center gap-2 text-sm">
-                      <span>🛎️</span> Oda İstek &amp; Hizmetli Çağrı Merkezi (Battaniye, Havlu, Buklet, İkram, Teknik) ▾
+                      <span>🛎️</span> Oda İstek &amp; Oda Görevlisi Çağrı Merkezi (Battaniye, Havlu, Buklet, İkram, Teknik) ▾
                     </span>
                     <span className="px-2.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-200 text-[10px]">
                       Sesli + Anlık Bildirim
@@ -3893,7 +3893,7 @@ export default function YonetimApp() {
                         type="submit"
                         className="sm:col-span-3 py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold shadow"
                       >
-                        🚀 Hizmetliye Gönder
+                        🚀 Oda Görevlisine Gönder
                       </button>
                     </div>
                   </form>
@@ -6716,7 +6716,7 @@ export default function YonetimApp() {
         {/* TAB 3: MUTFAK KDS & QR MENÜ ÜRÜN YÖNETİMİ */}
         {activeTab === 'kds' && (
           <div className="space-y-6">
-            {/* Mutfaktan Hizmetliye / Odaya Hızlı İstek Gönderimi */}
+            {/* Mutfaktan Oda Görevlisine / Odaya Hızlı İstek Gönderimi */}
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
@@ -6729,7 +6729,7 @@ export default function YonetimApp() {
               }}
               className="rounded-3xl bg-[#182a50]/90 border border-amber-400/30 p-4 flex flex-wrap items-center gap-2 text-xs"
             >
-              <span className="font-bold text-amber-300 mr-1">🛎️ Hizmetliye / Odaya İstek:</span>
+              <span className="font-bold text-amber-300 mr-1">🛎️ Oda Görevlisine / Odaya İstek:</span>
               <select
                 value={dispatchForm.room_id}
                 onChange={(e) => {
@@ -7213,7 +7213,7 @@ export default function YonetimApp() {
                     </div>
                   </div>
 
-                  {/* Canlı PMS Oda Durumu (Hizmetli Farkındalığı — Fiyat İçermez) */}
+                  {/* Canlı PMS Oda Durumu (Oda Görevlisi Farkındalığı — Fiyat İçermez) */}
                   <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
                     <div className={`rounded-2xl p-3 border ${selActiveRes ? 'bg-rose-500/10 border-rose-400/30' : 'bg-emerald-500/10 border-emerald-400/30'}`}>
                       <div className="text-[10px] uppercase tracking-wider text-gray-400 font-bold">{isEn ? 'Live Room Status (PMS)' : 'Anlık Oda Durumu (PMS)'}</div>
@@ -9515,7 +9515,7 @@ export default function YonetimApp() {
                 {[
                   { label: '🏨 Resepsiyon Linki', url: 'https://www.modasuitehotel.com/yonetim.html?portal=resepsiyon' },
                   { label: '👨‍🍳 Mutfak KDS Linki', url: 'https://www.modasuitehotel.com/yonetim.html?portal=mutfak' },
-                  { label: '🧹 Hizmetli Linki', url: 'https://www.modasuitehotel.com/yonetim.html?portal=hizmetli' },
+                  { label: '🧹 Oda Görevlisi Linki', url: 'https://www.modasuitehotel.com/yonetim.html?portal=hizmetli' },
                   { label: '🌿 Müşteri Portalı', url: 'https://www.modasuitehotel.com/musteri.html' },
                 ].map((dl) => (
                   <div key={dl.url} className="rounded-xl bg-white/[0.06] border border-white/10 p-2.5 flex items-center justify-between gap-2">
@@ -9555,7 +9555,7 @@ export default function YonetimApp() {
                 {[
                   { label: '🏨 Resepsiyon Linki', url: 'https://www.modasuitehotel.com/yonetim.html?portal=resepsiyon' },
                   { label: '👨‍🍳 Mutfak KDS Linki', url: 'https://www.modasuitehotel.com/yonetim.html?portal=mutfak' },
-                  { label: '🧹 Hizmetli / Temizlik Linki', url: 'https://www.modasuitehotel.com/yonetim.html?portal=hizmetli' },
+                  { label: '🧹 Oda Görevlisi Linki', url: 'https://www.modasuitehotel.com/yonetim.html?portal=hizmetli' },
                 ].map((dl) => (
                   <div key={dl.url} className="rounded-xl bg-white/[0.06] border border-white/10 p-2.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
@@ -9589,7 +9589,7 @@ export default function YonetimApp() {
                   <input required placeholder="Çalışan ID (Örn: RS-01)" value={newStaff.staff_code} onChange={(e) => setNewStaff({ ...newStaff, staff_code: e.target.value })} className="rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
                   <input required placeholder="Ad Soyad" value={newStaff.full_name} onChange={(e) => setNewStaff({ ...newStaff, full_name: e.target.value })} className="rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
                   <select value={newStaff.role} onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value })} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
-                    <option value="reception">Resepsiyonist</option><option value="kitchen">Mutfak Çalışanı</option><option value="housekeeping">Hizmetli / Kat Görevlisi</option><option value="technical">Teknik Ekip</option><option value="developer">Yazılımcı (Tam Yetki)</option><option value="patron">Yönetici</option>
+                    <option value="reception">Resepsiyonist</option><option value="kitchen">Mutfak Görevlisi</option><option value="housekeeping">Oda Görevlisi</option><option value="technical">Teknik Ekip</option><option value="developer">Yazılımcı (Tam Yetki)</option><option value="patron">Yönetici</option>
                   </select>
                   <input required placeholder="4 Haneli PIN" value={newStaff.pin_code} onChange={(e) => setNewStaff({ ...newStaff, pin_code: e.target.value })} className="rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
                 </div>

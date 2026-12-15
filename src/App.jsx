@@ -2146,20 +2146,6 @@ export default function App() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   });
-  const [guestNotifPerm, setGuestNotifPerm] = useState(() => (typeof Notification !== 'undefined' ? Notification.permission : 'denied'));
-  const requestGuestNotif = async () => {
-    if (typeof Notification === 'undefined') return;
-    try {
-      const p = await Notification.requestPermission();
-      setGuestNotifPerm(p);
-      if (p === 'granted') {
-        new Notification('🎄 Kadıköy Moda Suit', {
-          body: 'Bildirimleriniz açıldı! Yılbaşı ve hafta sonu özel süit fırsatlarından anında haberdar olacaksınız.',
-          icon: '/app-icon-192.png',
-        });
-      }
-    } catch {}
-  };
   const [includeArkaBahce, setIncludeArkaBahce] = useState(true);
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
@@ -4636,17 +4622,7 @@ export default function App() {
 
       {/* --- YÜZEN ARAMA, BİLDİRİM & WHATSAPP WEB BALONCUKLARI --- */}
       <div className={`fixed bottom-4 sm:bottom-6 right-4 sm:right-6 z-40 flex flex-col items-end gap-2 transition-all duration-300 ${headerHidden ? 'opacity-75 scale-95' : 'opacity-100 scale-100'}`}>
-        {guestNotifPerm === 'default' && typeof Notification !== 'undefined' && (
-          <button
-            type="button"
-            onClick={requestGuestNotif}
-            aria-label="Fırsat Bildirimlerini Aç"
-            className="group flex items-center gap-2 px-3.5 py-2 rounded-full bg-indigo-500/90 hover:bg-indigo-400 text-white font-bold text-xs shadow-[0_10px_28px_rgba(99,102,241,0.45)] backdrop-blur-xl border border-indigo-200/40 transition-all hover:scale-105 active:scale-95"
-          >
-            <span className="animate-bounce">🔔</span>
-            <span className="hidden sm:inline">Fırsat Bildirimlerini Aç</span>
-          </button>
-        )}
+        
         <a
           href={HOTEL_INFO.phoneHref}
           aria-label="Hemen Ara +90 544 715 82 00"
@@ -5848,6 +5824,27 @@ export default function App() {
                     defaultIdNumber={guestIdNumber}
                     lang={lang}
                   />
+                  {!isStandalone && (
+                    <div className="rounded-2xl bg-white/[0.06] border border-amber-400/30 p-3.5 flex flex-col sm:flex-row items-center gap-3 text-center sm:text-left">
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-semibold text-amber-200">
+                          {lang === 'tr' ? '📲 Moda Suit uygulamasını ana ekrana ekleyin' : '📲 Add the Moda Suit app to your home screen'}
+                        </div>
+                        <p className="text-[12px] text-stone-300 leading-snug mt-0.5">
+                          {lang === 'tr'
+                            ? 'Rezervasyonunuz, giriş bilgileri, ödeme ve Arka Bahçe menüsü tek dokunuşla elinizin altında olsun.'
+                            : 'Keep your booking, check-in info, payment and the Arka Bahçe menu one tap away.'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleInstallApp}
+                        className="shrink-0 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-bold text-xs"
+                      >
+                        {lang === 'tr' ? 'Uygulamayı Yükle' : 'Install app'}
+                      </button>
+                    </div>
+                  )}
                   <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                     <a
                       href={whatsappBookingHref}

@@ -38,7 +38,7 @@ Kullanıcının yazdığı serbest Türkçe komutu veya yapıştırdığı kimli
   "paid": boolean (SADECE kullanıcı açıkça "ödendi / alındı / peşin / ödedi / çekildi" dediyse true, aksi halde KESİNLİKLE false),
   "payment_method": "Nakit" | "IBAN / Havale" | "POS / Kart" | "Ödenmedi",
   "channel": "direct" | "whatsapp" | "airbnb" | "expedia" | "booking",
-  "note": "kısa özet not veya hizmetli isteği",
+  "note": "kısa özet not veya oda görevlisi isteği",
   "block_days": block_room ise gün sayısı (varsayılan 1),
   "guests": [
     {
