@@ -802,7 +802,7 @@ export function SiteAnalyticsPanel({ rooms = [] }) {
   };
 
   const nowMs = Date.now();
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = new Date().toLocaleDateString('sv-SE');
   const isToday = (ev) => String(ev.created_at || '').slice(0, 10) === todayStr;
   const withinDays = (ev, days) => {
     const t = new Date(ev.created_at).getTime();

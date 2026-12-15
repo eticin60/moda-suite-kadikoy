@@ -25,7 +25,13 @@ function parseOtaEmail(subject = '', body = '') {
 
   // Oda numarası (Oda 6, Suite 7, Room 10 vb.)
   const roomMatch = full.match(/\b(?:oda|suite|suit|room)\s*#?\s*(10|[1-9])\b/i);
-  const room_id = roomMatch ? Number(roomMatch[1]) : null;
+  // OTA ilan adları (eski Apps Script'teki eşleme): numara yazmayan maillerde odayı ilan adından bul
+  const ROOM_NAME_MAP = [
+    [/jakuzi|teras/i, 10], [/üst kat/i, 9], [/corner/i, 8], [/manzaralı 1\+1/i, 7], [/2\+1 çift/i, 6],
+    [/1\+1 deluxe|mutfaklı süit/i, 5], [/manzaralı butik/i, 4], [/moda butik/i, 3], [/bahçe.*oturma/i, 2],
+  ];
+  const nameHit = ROOM_NAME_MAP.find(([rx]) => rx.test(full));
+  const room_id = roomMatch ? Number(roomMatch[1]) : nameHit ? nameHit[1] : null;
 
   // Tutar (₺, TL, EUR, €, USD, $)
   let currency = 'TRY';
@@ -69,7 +75,9 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   const auth = req.headers.authorization || '';
-  if (process.env.CRONJOB_SECRET && auth !== `Bearer ${process.env.CRONJOB_SECRET}`) {
+  // Gmail Apps Script kendi dar yetkili jetonunu (GMAIL_IMPORT_TOKEN) kullanır; veritabanı anahtarı Google'da durmaz.
+  const okTokens = [process.env.CRONJOB_SECRET, process.env.GMAIL_IMPORT_TOKEN].filter(Boolean).map((t) => `Bearer ${t}`);
+  if (!okTokens.length || !okTokens.includes(auth)) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 

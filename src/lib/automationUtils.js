@@ -507,7 +507,7 @@ export function buildZReportData({
   ledger = [],
   orders = [],
 } = {}) {
-  const targetDate = dateStr || new Date().toISOString().slice(0, 10);
+  const targetDate = dateStr || new Date().toLocaleDateString('sv-SE');
   const todayLedger = ledger.filter((l) => String(l.entry_date || l.created_at || '').slice(0, 10) === targetDate);
 
   const isGardenEntry = (l) => {

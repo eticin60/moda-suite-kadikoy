@@ -42,7 +42,7 @@ function parseWhatsAppQuickNote(text, rooms) {
   const nightsMatch = text.match(/(\d+)\s*gece/i);
   const nights = nightsMatch ? Number(nightsMatch[1]) : 1;
   const isoMatch = text.match(/(\d{4}-\d{2}-\d{2})/);
-  const checkIn = isoMatch ? isoMatch[1] : new Date().toISOString().slice(0, 10);
+  const checkIn = isoMatch ? isoMatch[1] : localYmd(new Date());
   const outDt = new Date(`${checkIn}T12:00:00`);
   outDt.setDate(outDt.getDate() + nights);
   const checkOut = outDt.toISOString().slice(0, 10);
@@ -254,7 +254,7 @@ export default function YonetimApp() {
   });
   const effectiveRole = expectedStaffRole || (staffSession?.role ? staffSession.role : (session ? roleView : 'reception'));
   const isPatron = !expectedStaffRole && (effectiveRole === 'patron' || effectiveRole === 'developer');
-  const [mobileGanttDay, setMobileGanttDay] = useState(() => new Date().toISOString().slice(0, 10));
+  const [mobileGanttDay, setMobileGanttDay] = useState(() => localYmd(new Date()));
   const [activeTab, setActiveTab] = useState(
     expectedStaffRole === 'kitchen' ? 'kds' : expectedStaffRole === 'housekeeping' ? 'hk' : 'pms'
   );
@@ -313,7 +313,7 @@ export default function YonetimApp() {
   const [histExpandedId, setHistExpandedId] = useState(null);
   const [selectedPortfolioGuest, setSelectedPortfolioGuest] = useState(null);
   const [kbsDateMode, setKbsDateMode] = useState('today');
-  const [kbsCustomDate, setKbsCustomDate] = useState(new Date().toISOString().slice(0, 10));
+  const [kbsCustomDate, setKbsCustomDate] = useState(localYmd(new Date()));
   const [guests, setGuests] = useState([]);
   const [orders, setOrders] = useState([]);
   const [inventory, setInventory] = useState([]);
@@ -414,7 +414,7 @@ export default function YonetimApp() {
     payment_method: 'Nakit',
     amount: '',
     description: '',
-    entry_date: new Date().toISOString().slice(0, 10),
+    entry_date: localYmd(new Date()),
   });
   const [roomPayForm, setRoomPayForm] = useState({ amount: '', currency: 'TRY', method: 'Nakit', category: 'konaklama', note: '' });
   const [roomExtraForm, setRoomExtraForm] = useState({ amount: '', label: '' });
@@ -846,7 +846,7 @@ export default function YonetimApp() {
 
   const [waRaw, setWaRaw] = useState('');
   const [waPreview, setWaPreview] = useState(null);
-  const [waOffer, setWaOffer] = useState({ phone: '', roomNum: '6', checkIn: new Date().toISOString().slice(0, 10), price: '4000', lang: 'tr', code: '' });
+  const [waOffer, setWaOffer] = useState({ phone: '', roomNum: '6', checkIn: localYmd(new Date()), price: '4000', lang: 'tr', code: '' });
   const [socialPost, setSocialPost] = useState({ platform: 'instagram', title: '', caption_tr: '', hashtags: '#Kadıköy #Moda #ModaSuite #ArkaBahçeModa' });
   const [socialQueue, setSocialQueue] = useState([]);
   const [icalFeeds, setIcalFeeds] = useState([]);
@@ -1703,7 +1703,7 @@ export default function YonetimApp() {
     }
     if (data && paid > 0) {
       await supabase.from('finance_ledger').insert({
-        entry_date: newRes.payment_date || new Date().toISOString().slice(0, 10),
+        entry_date: newRes.payment_date || localYmd(new Date()),
         entry_type: 'gelir',
         category: 'konaklama',
         payment_method: `${mBase} [${newRes.currency || 'TRY'}]`,
@@ -2802,7 +2802,7 @@ export default function YonetimApp() {
     const blob = new Blob([xml], { type: 'application/xml;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `modasuite-emniyet-kbs-${new Date().toISOString().slice(0, 10)}.xml`;
+    a.download = `modasuite-emniyet-kbs-${localYmd(new Date())}.xml`;
     a.click();
   };
 
@@ -8585,6 +8585,7 @@ export default function YonetimApp() {
                 const qLed = ledgerSearch.trim().toLowerCase();
                 const matchesQ = (...parts) => !qLed || parts.filter(Boolean).join(' ').toLowerCase().includes(qLed);
                 const weekStartStr = toLocalDateStr(new Date(nowObj.getTime() - 6 * 86400000));
+                const yesterdayStr = toLocalDateStr(new Date(nowObj.getTime() - 86400000));
                 const matchesDate = (dtStr) => {
                   const d = String(dtStr || '').slice(0, 10);
                   if (!d) return ledgerDatePreset === 'all';
@@ -9471,22 +9472,39 @@ export default function YonetimApp() {
                   <button
                     type="button"
                     onClick={() => {
-                      const gasCode = `function syncModaSuiteOtaEmails() {
-  const threads = GmailApp.search('is:unread (from:airbnb OR from:expedia OR from:hotels.com OR from:booking.com)');
-  threads.slice(0, 15).forEach(function(t) {
-    const msg = t.getMessages().pop();
-    if (!msg) return;
-    UrlFetchApp.fetch('https://panel.modasuitehotel.com/api/gmail-import', {
-      method: 'post',
-      contentType: 'application/json',
-      payload: JSON.stringify({ subject: msg.getSubject(), body: msg.getPlainBody(), messageId: msg.getId() }),
-      muteHttpExceptions: true
+                      const gasCode = `// Moda Suite — Gmail OTA mail aktarımı (Google Apps Script).
+// Veritabanı anahtarı BURADA DURMAZ. Mail metni panel sunucusuna gider; sunucu ayrıştırıp işler.
+// Kurulum: Proje Ayarları → Komut Dosyası Özellikleri → MODA_TOKEN = (patronun verdiği jeton).
+// Tetikleyici: syncModaSuiteOtaEmails, zamana dayalı, 5 dakikada bir.
+function syncModaSuiteOtaEmails() {
+  var token = PropertiesService.getScriptProperties().getProperty('MODA_TOKEN');
+  if (!token) throw new Error('MODA_TOKEN komut dosyası özelliği eksik.');
+  var labelName = 'ModaSuite-Islendi';
+  var label = GmailApp.getUserLabelByName(labelName) || GmailApp.createLabel(labelName);
+  var threads = GmailApp.search(
+    '(from:airbnb.com OR from:expedia.com OR from:expediapartnercentral.com OR from:hotels.com OR from:booking.com) newer_than:7d -label:' + labelName,
+    0, 20
+  );
+  threads.forEach(function (t) {
+    var ok = true;
+    t.getMessages().forEach(function (msg) {
+      var subject = msg.getSubject() || '';
+      if (/değerlendir|review|yorum|hatırlatma|reminder/i.test(subject)) return;
+      var r = UrlFetchApp.fetch('https://panel.modasuitehotel.com/api/gmail-import', {
+        method: 'post',
+        contentType: 'application/json',
+        headers: { Authorization: 'Bearer ' + token },
+        payload: JSON.stringify({ subject: subject, body: msg.getPlainBody(), messageId: msg.getId() }),
+        muteHttpExceptions: true
+      });
+      if (r.getResponseCode() !== 200) ok = false;
     });
-    msg.markRead();
+    // Mail okunmadı olarak kalır; yalnız etiketlenir (tekrar işlenmez). Hata varsa sonraki turda yeniden denenir.
+    if (ok) t.addLabel(label);
   });
 }`;
                       navigator.clipboard?.writeText(gasCode);
-                      setStatusMsg('📋 Gmail Apps Script kopyalandı! script.google.com adresine yapıştırıp 5 dk tetikleyici ekleyin.');
+                      setStatusMsg("📋 Gmail Apps Script kopyalandı! script.google.com → yapıştırın → Proje Ayarları'na MODA_TOKEN ekleyin → 5 dk tetikleyici.");
                     }}
                     className="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/35 text-sky-200 font-bold"
                   >
@@ -9494,7 +9512,7 @@ export default function YonetimApp() {
                   </button>
                 </div>
                 <p className="text-gray-300 leading-relaxed">
-                  Airbnb / Expedia onay e-postalarından misafir adı ve tutarın otomatik dolması için: <strong>script.google.com</strong> → Yeni Proje → Kopyaladığınız kodu yapıştırın → <em>Tetikleyiciler (5 dakikada bir)</em> ekleyin.
+                  Airbnb / Expedia onay e-postalarından misafir adı ve tutarın otomatik dolması için: <strong>script.google.com</strong> → Yeni Proje → Kopyaladığınız kodu yapıştırın → Proje Ayarları → Komut Dosyası Özellikleri: <strong>MODA_TOKEN</strong> → <em>Tetikleyiciler (5 dakikada bir)</em> ekleyin. Veritabanı anahtarı Google'a asla yazılmaz.
                 </p>
               </div>
 

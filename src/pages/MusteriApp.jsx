@@ -303,14 +303,14 @@ export default function MusteriApp() {
   const [orderNotice, setOrderNotice] = useState('');
 
   // Bahçe Masa & Oda Müsaitlik
-  const [checkInDate, setCheckInDate] = useState(new Date().toISOString().slice(0, 10));
-  const [checkOutDate, setCheckOutDate] = useState(new Date(Date.now() + 86400000).toISOString().slice(0, 10));
+  const [checkInDate, setCheckInDate] = useState(new Date().toLocaleDateString('sv-SE'));
+  const [checkOutDate, setCheckOutDate] = useState(new Date(Date.now() + 86400000).toLocaleDateString('sv-SE'));
   const [availableRooms, setAvailableRooms] = useState([]);
   const [tableForm, setTableForm] = useState({
     guest_name: '',
     phone: '',
     guest_count: 2,
-    reserved_date: new Date().toISOString().slice(0, 10),
+    reserved_date: new Date().toLocaleDateString('sv-SE'),
     reserved_time: '19:30',
     zone_preference: 'Kilim Sedir Köşesi',
     guest_type: 'Dışarıdan Misafir',
