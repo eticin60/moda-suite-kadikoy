@@ -8327,6 +8327,7 @@ export default function YonetimApp() {
                   tedarik: '🛒 Tedarik / Mutfak',
                   mutfak: '🛒 Tedarik / Mutfak',
                   fatura: '⚡ Fatura & Aidat',
+                  kira: '🏠 Kira',
                   bakim: '🔧 Bakım & Onarım',
                   temizlik: '🧹 Temizlik & Sarf',
                   genel: '🧾 Genel / Diğer',
@@ -8338,6 +8339,7 @@ export default function YonetimApp() {
                   if (/arka bahçe|bahçe|bahce|kafe|masa/.test(d)) return '🌿 Arka Bahçe / Kafe';
                   if (/ekstra|minibar|kahvaltı|geç çıkış|coworking/.test(d)) return '➕ Oda Ekstra / Minibar';
                   if (/maaş|maas|personel|avans/.test(d)) return '👥 Personel / Maaş';
+                  if (/kira/.test(d)) return '🏠 Kira';
                   if (/fatura|elektrik|su|doğalgaz|internet|aidat/.test(d)) return '⚡ Fatura & Aidat';
                   if (/tamir|bakım|onarım/.test(d)) return '🔧 Bakım & Onarım';
                   return l.entry_type === 'gelir' ? '🏨 Konaklama Geliri' : '🧾 Genel / Diğer';
@@ -8992,6 +8994,14 @@ export default function YonetimApp() {
                   <option value="bahce">🌿 Arka Bahçe</option>
                   <option value="oda_ekstra">➕ Odaya Ekstra</option>
                   <option value="genel">📌 Genel</option>
+                  <optgroup label="Gider kalemleri">
+                    <option value="kira">🏠 Kira</option>
+                    <option value="maas">👥 Personel / Maaş</option>
+                    <option value="fatura">⚡ Fatura & Aidat (elektrik, su, doğalgaz, internet)</option>
+                    <option value="tedarik">🛒 Tedarik / Mutfak</option>
+                    <option value="temizlik">🧹 Temizlik & Sarf</option>
+                    <option value="bakim">🔧 Bakım & Onarım</option>
+                  </optgroup>
                 </select>
                 <select value={ledgerForm.currency} onChange={(e) => setLedgerForm({ ...ledgerForm, currency: e.target.value })} className="rounded-lg bg-black/60 border border-amber-400/35 px-2.5 py-2 text-amber-300 font-bold">
                   <option value="TRY">₺ TRY (TL)</option>
