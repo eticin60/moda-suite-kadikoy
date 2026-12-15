@@ -33,6 +33,7 @@ import PaymentLinkTool from '../components/PaymentLinkTool';
 import RoomExtrasPanel from '../components/RoomExtrasPanel';
 import AirbnbPayoutsPanel from '../components/AirbnbPayoutsPanel';
 import GuestDirectoryPanel from '../components/GuestDirectoryPanel';
+import KasaHesaplarPanel from '../components/KasaHesaplarPanel';
 
 function parseWhatsAppQuickNote(text, rooms) {
   const roomMatch = text.match(/(?:oda\s*#?|room\s*)(\d{1,2})/i) || text.match(/\b([2-9]|10)\s*(?:nolu|numara|numaralı)/i);
@@ -7958,6 +7959,7 @@ export default function YonetimApp() {
         {/* TAB 4B: KASA GELİR / GİDER / KÂR DEFTERİ (PATRON) */}
         {activeTab === 'kasa' && isPatron && (
           <div className="space-y-6">
+            <KasaHesaplarPanel ledger={ledger} fxRates={fxRates} setStatusMsg={setStatusMsg} recordStaffAction={recordStaffAction} onReload={() => loadAll()} staffName={staffSession?.staff_name || session?.user?.email || 'Yönetici'} />
             <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2"><Wallet className="w-5 h-5 text-amber-400" /> Kasa Gelir / Gider / Kâr Defteri (₺ TL • € EUR • $ USD)</h2>
