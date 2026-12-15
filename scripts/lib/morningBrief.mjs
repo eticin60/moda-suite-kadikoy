@@ -171,7 +171,7 @@ export async function collectMorningBrief({ sbGet, now = new Date() }) {
   if (expNoInv.length) todo.push(`Expedia: ${expNoInv.length} rezervasyonun ödemesi alınmadı (${expNoInv.join(', ')}). Expedia sanal kartından çekip Kasa → Beklenen bölümünde işaretleyin.`);
   try {
     const rec = await reconcileOta({ sbGet, today });
-    if (rec.expediaToClose.length) todo.push(`EXPEDIA'DA KAPATIN (panelde dolu, Expedia'da açık — çift satış riski): ${rec.expediaToClose.join(', ')}`);
+    // Expedia panel iCal'ini içe alıyor (oda tipleri iCal bağlı); Expedia export'u bu blokları göstermediği için expediaToClose uyarısı verilmez.
     for (const c of rec.cancelSuspect) todo.push(`OTA'da iptal olmuş olabilir (takvimden kalktı): ${c} — kontrol edip panelde iptal edin.`);
     for (const m of rec.missingInPanel) todo.push(`OTA rezervasyonu panelde yok: ${m}`);
     for (const e of rec.feedErrors) todo.push(`Takvim bağlantısı hatalı: ${e}`);
