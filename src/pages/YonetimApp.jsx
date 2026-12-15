@@ -32,6 +32,7 @@ import PaymentNoticesPanel from '../components/PaymentNoticesPanel';
 import PaymentLinkTool from '../components/PaymentLinkTool';
 import RoomExtrasPanel from '../components/RoomExtrasPanel';
 import AirbnbPayoutsPanel from '../components/AirbnbPayoutsPanel';
+import GuestDirectoryPanel from '../components/GuestDirectoryPanel';
 
 function parseWhatsAppQuickNote(text, rooms) {
   const roomMatch = text.match(/(?:oda\s*#?|room\s*)(\d{1,2})/i) || text.match(/\b([2-9]|10)\s*(?:nolu|numara|numaralı)/i);
@@ -308,6 +309,7 @@ export default function YonetimApp() {
     try { return JSON.parse(localStorage.getItem('modasuite_wifi_creds_v1') || '{"ssid":"ModaSuite_Guest","pass":"ModaSuite2026"}'); } catch { return { ssid: 'ModaSuite_Guest', pass: 'ModaSuite2026' }; }
   });
   const [histSearch, setHistSearch] = useState('');
+  const [histMode, setHistMode] = useState('people'); // 'people' (kişi bazlı rehber) | 'stays' (konaklama kartları)
   const [histPeriod, setHistPeriod] = useState('all');
   const [histPage, setHistPage] = useState(1);
   const [histRoom, setHistRoom] = useState('all');
@@ -6684,7 +6686,27 @@ export default function YonetimApp() {
         })()}
 
         {/* TAB 3B: MİSAFİR GEÇMİŞİ & KONAKLAMA KARTLIĞI */}
-        {activeTab === 'history' && (() => {
+        {activeTab === 'history' && (
+          <div className="flex flex-wrap gap-2 mb-4">
+            {[{ id: 'people', label: '👤 Misafir Rehberi (kişi bazlı)' }, { id: 'stays', label: '🛏️ Konaklama Kartları' }].map((m) => (
+              <button key={m.id} type="button" onClick={() => setHistMode(m.id)}
+                className={`px-4 py-2 rounded-xl text-xs font-bold border ${histMode === m.id ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-white/[0.05] border-white/15 text-gray-200 hover:bg-white/10'}`}>
+                {m.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {activeTab === 'history' && histMode === 'people' && (
+          <GuestDirectoryPanel
+            rooms={rooms}
+            fallbackReservations={historyReservations.length > 0 ? historyReservations : reservations}
+            fxRates={fxRates}
+            canQueryDb={Boolean(session)}
+            onOpenRes={(r) => { setFocusedResId(r.id); setSelectedRoomModal(r.room_id); }}
+            onRevealId={(p) => { void recordStaffAction?.('KIMLIK_GORUNTULE', p.name, 'Misafir rehberinde kimlik no görüntülendi'); }}
+          />
+        )}
+        {activeTab === 'history' && histMode === 'stays' && (() => {
           const sourceList = (historyReservations.length > 0 ? historyReservations : reservations).filter((r) => r.status !== 'blocked');
           const classifyPeriod = (r) => {
             if (r.status === 'cancelled') return 'cancelled';
