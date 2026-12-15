@@ -1,11 +1,83 @@
 // Airbnb / Expedia / Booking.com / Hotels.com onay e-postalarını ayrıştırıp Supabase'e işler
+const MONTHS = {
+  oca: '01', ocak: '01', jan: '01', january: '01',
+  şub: '02', sub: '02', şubat: '02', subat: '02', feb: '02', february: '02',
+  mar: '03', mart: '03', march: '03',
+  nis: '04', nisan: '04', apr: '04', april: '04',
+  may: '05', mayıs: '05', mayis: '05',
+  haz: '06', haziran: '06', jun: '06', june: '06',
+  tem: '07', temmuz: '07', jul: '07', july: '07',
+  ağu: '08', agu: '08', ağustos: '08', agustos: '08', aug: '08', august: '08',
+  eyl: '09', eylül: '09', eylul: '09', sep: '09', sept: '09', september: '09',
+  eki: '10', ekim: '10', oct: '10', october: '10',
+  kas: '11', kasım: '11', kasim: '11', nov: '11', november: '11',
+  ara: '12', aralık: '12', aralik: '12', dec: '12', december: '12',
+};
+
+// Mailde geçen tarihleri sırayla (ilk görülen önce) döndürür; mail gönderim tarihi gibi tek tarihler elenmez,
+// bu yüzden giriş/çıkış çifti en yakın iki geçerli tarihten seçilir.
+function parseDatesFlexible(text) {
+  const hits = [];
+  const add = (idx, y, m, d) => {
+    const mm = String(m).padStart(2, '0');
+    const dd = String(d).padStart(2, '0');
+    if (Number(mm) < 1 || Number(mm) > 12 || Number(dd) < 1 || Number(dd) > 31) return;
+    hits.push({ idx, iso: `${y}-${mm}-${dd}` });
+  };
+  for (const m of text.matchAll(/\b(202\d)-(\d{2})-(\d{2})\b/g)) add(m.index, m[1], m[2], m[3]);
+  for (const m of text.matchAll(/\b(\d{1,2})[./](\d{1,2})[./](202\d)\b/g)) add(m.index, m[3], m[2], m[1]);
+  for (const m of text.matchAll(/\b(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]{3,9})\.?\s+(202\d)\b/g)) {
+    const mm = MONTHS[m[2].toLocaleLowerCase('tr')];
+    if (mm) add(m.index, m[3], mm, m[1]);
+  }
+  for (const m of text.matchAll(/\b([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(202\d)\b/g)) {
+    const mm = MONTHS[m[1].toLowerCase()];
+    if (mm) add(m.index, m[3], mm, m[2]);
+  }
+  // "11–14 Ara 2026" / "11 - 14 Aralık 2026" aralığı (yıl ve ay tek yazılmış)
+  for (const m of text.matchAll(/\b(\d{1,2})\s*[-–]\s*(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]{3,9})\.?\s+(202\d)\b/g)) {
+    const mm = MONTHS[m[3].toLocaleLowerCase('tr')];
+    if (mm) { add(m.index, m[4], mm, m[1]); add(m.index + 1, m[4], mm, m[2]); }
+  }
+  hits.sort((a, b) => a.idx - b.idx);
+  const seen = [];
+  hits.forEach((h) => { if (!seen.includes(h.iso)) seen.push(h.iso); });
+  // İlk sıradaki, kendisinden sonra gelen bir tarihle 1–60 gece aralığı kuran ilk çift = giriş/çıkış
+  for (let i = 0; i < seen.length; i += 1) {
+    for (let j = i + 1; j < seen.length; j += 1) {
+      const n = (new Date(`${seen[j]}T12:00:00Z`) - new Date(`${seen[i]}T12:00:00Z`)) / 86400000;
+      if (n >= 1 && n <= 60) return [seen[i], seen[j]];
+    }
+  }
+  return [];
+}
+
+function extractGuestName(subject, body) {
+  const full = `${subject}\n${body}`;
+  const patterns = [
+    /(?:Misafir|Guest|Konuk|Rezervasyon\s*sahibi|Guest\s*name|Misafir\s*adı)\s*[:\-]\s*([^\r\n,|(]{3,45})/i,
+    /Rezervasyon\s+onayland[ıi]\s*[-–:]\s*([^\r\n,|(]{3,45})/i,
+    /Reservation\s+confirmed\s*[-–:]\s*([^\r\n,|(]{3,45})/i,
+    /([A-ZÇĞİÖŞÜ][a-zçğıöşü]+(?:\s+[A-ZÇĞİÖŞÜ][a-zçğıöşü.]+){0,2})\s+(?:adlı misafir|adına|tarafından|is coming|arrives|booked|reserved)/,
+  ];
+  for (const rx of patterns) {
+    const m = full.match(rx);
+    if (m && m[1]) {
+      const clean = m[1].trim().replace(/\s+/g, ' ')
+        .replace(/\s+(?:\d.*|için.*|for .*|tarihleri.*|arrives.*|geliyor.*)$/i, '').trim();
+      if (clean.length >= 3 && !/airbnb|expedia|hotels|booking|modasuite|moda suit|\boda\b|suite/i.test(clean)) return clean;
+    }
+  }
+  return '';
+}
+
 function parseOtaEmail(subject = '', body = '') {
   const full = `${subject}\n${body}`;
   const lower = full.toLowerCase();
 
   let channel = 'direct';
   let payment_collector = 'hotel_cash';
-  if (lower.includes('airbnb')) {
+  if (lower.includes('airbnb') || /\bHM[A-Z0-9]{7,10}\b/.test(full)) {
     channel = 'airbnb';
     payment_collector = 'airbnb_payout';
   } else if (lower.includes('expedia') || lower.includes('hotels.com')) {
@@ -17,9 +89,8 @@ function parseOtaEmail(subject = '', body = '') {
   }
 
   // Tarihler (YYYY-MM-DD veya DD.MM.YYYY / DD/MM/YYYY)
-  const isoDates = [...full.matchAll(/\b(202\d-\d{2}-\d{2})\b/g)].map((m) => m[1]);
-  const trDates = [...full.matchAll(/\b(\d{2})[./](\d{2})[./](202\d)\b/g)].map((m) => `${m[3]}-${m[2]}-${m[1]}`);
-  const dates = isoDates.length >= 2 ? isoDates : trDates;
+  // Airbnb/Expedia mailleri "11 Ara 2026", "Dec 11, 2026", "11.12.2026" gibi farklı biçimler kullanır.
+  const dates = parseDatesFlexible(full);
   const check_in = dates[0] || null;
   const check_out = dates[1] || null;
 
@@ -50,8 +121,7 @@ function parseOtaEmail(subject = '', body = '') {
   const confirmation_code = confMatch ? confMatch[1] : '';
 
   // Misafir adı
-  const guestMatch = full.match(/(?:misafir|guest|konuk|rezervasyon\s*sahibi)\s*[:\-]\s*([A-ZÇĞİÖŞÜa-zçğıöşü\s]{3,45})/i);
-  const guest_name = guestMatch ? guestMatch[1].trim() : '';
+  const guest_name = extractGuestName(subject, body);
 
   // Olay tipi: İptal, Tarih Değişikliği veya Onay
   let event_type = 'confirmed';
@@ -68,6 +138,31 @@ function parseOtaEmail(subject = '', body = '') {
   return { channel, payment_collector, event_type, check_in, check_out, room_id, currency, amount, guest_name, confirmation_code, is_payout };
 }
 
+// Aynı rezervasyon için her mailde yeni misafir satırı açılmasın: misafir yoksa ekle; yalnız yer tutucu
+// ("Airbnb Misafiri" vb.) varsa onu gerçek adla güncelle; gerçek misafir kaydı (kimlikli) asla ezilmez.
+async function upsertPrimaryGuest(baseUrl, headers, reservationId, name) {
+  const clean = String(name || '').trim().slice(0, 80);
+  if (!clean) return;
+  const rows = await fetch(`${baseUrl}/rest/v1/reservation_guests?reservation_id=eq.${reservationId}&select=id,full_name,id_number`, { headers })
+    .then((r) => r.json()).catch(() => []);
+  const list = Array.isArray(rows) ? rows : [];
+  const parts = clean.split(' ');
+  const payload = { first_name: parts[0], last_name: parts.slice(1).join(' ') || null, full_name: clean };
+  if (list.length === 0) {
+    await fetch(`${baseUrl}/rest/v1/reservation_guests`, {
+      method: 'POST', headers, body: JSON.stringify({ reservation_id: reservationId, is_primary_guest: true, ...payload }),
+    }).catch(() => {});
+    return;
+  }
+  if (list.some((g) => String(g.full_name || '').toLowerCase() === clean.toLowerCase())) return;
+  const placeholder = list.find((g) => !g.id_number && /misafir|guest|airbnb|expedia|booking|^-?$/i.test(String(g.full_name || '').trim()));
+  if (placeholder) {
+    await fetch(`${baseUrl}/rest/v1/reservation_guests?id=eq.${placeholder.id}`, {
+      method: 'PATCH', headers, body: JSON.stringify(payload),
+    }).catch(() => {});
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -81,7 +176,9 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
-  const { subject = '', body = '', messageId = '' } = req.body || {};
+  const { subject = '', body: rawBody = '', messageId = '', from = '' } = req.body || {};
+  // Gönderen adresi kanalı belirler (Airbnb mail gövdesinde "airbnb" geçmeyebilir)
+  const body = from ? `${rawBody}\nFrom: ${String(from).slice(0, 200)}` : rawBody;
   const baseUrl = process.env.VITE_SUPABASE_URL;
   const secret = process.env.SUPABASE_SECRET_KEY;
   const headers = { apikey: secret, Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' };
@@ -134,7 +231,7 @@ export default async function handler(req, res) {
       const logAction = (action_type, details) => fetch(`${baseUrl}/rest/v1/staff_action_logs`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ action_type, target: ex.reservation_code || parsed.confirmation_code, details: String(details).slice(0, 220), staff_name: 'Gmail Oto-Sync' }),
+        body: JSON.stringify({ action_type, target_ref: ex.reservation_code || parsed.confirmation_code, details: String(details).slice(0, 220), staff_code: 'GMAIL', staff_name: 'Gmail Oto-Sync', staff_role: 'system' }),
       }).catch(() => {});
       if (parsed.event_type === 'refund') {
         // İade: tutarlar otomatik değiştirilmez (kasa/ciro bozulmasın); işaretlenir, not düşülür, kontrol listesine girer.
@@ -176,7 +273,9 @@ export default async function handler(req, res) {
           headers,
           body: JSON.stringify({
             action_type: 'OTA_OTO_IPTAL',
-            target: existing[0].reservation_code || parsed.confirmation_code,
+            target_ref: existing[0].reservation_code || parsed.confirmation_code,
+            staff_code: 'GMAIL',
+            staff_role: 'system',
             details: `Gmail oto-algılama ile iptal edildi: ${subject}`.slice(0, 220),
             staff_name: 'Gmail Oto-Sync',
           }),
@@ -198,7 +297,9 @@ export default async function handler(req, res) {
           headers,
           body: JSON.stringify({
             action_type: 'OTA_OTO_DEGISIKLIK',
-            target: existing[0].reservation_code || parsed.confirmation_code,
+            target_ref: existing[0].reservation_code || parsed.confirmation_code,
+            staff_code: 'GMAIL',
+            staff_role: 'system',
             details: `Yeni tarih: ${parsed.check_in} → ${parsed.check_out} • ${subject}`.slice(0, 220),
             staff_name: 'Gmail Oto-Sync',
           }),
@@ -221,17 +322,7 @@ export default async function handler(req, res) {
           }),
         });
         if (parsed.guest_name && !parsed.is_payout) {
-          await fetch(`${baseUrl}/rest/v1/reservation_guests`, {
-            method: 'POST',
-            headers,
-            body: JSON.stringify({
-              reservation_id: existing[0].id,
-              is_primary_guest: true,
-              first_name: parsed.guest_name.split(' ')[0],
-              last_name: parsed.guest_name.split(' ').slice(1).join(' ') || null,
-              full_name: parsed.guest_name,
-            }),
-          });
+          await upsertPrimaryGuest(baseUrl, headers, existing[0].id, parsed.guest_name);
         }
         resAction = 'enriched_existing';
       }
@@ -258,17 +349,7 @@ export default async function handler(req, res) {
       });
       const created = await insResp.json();
       if (Array.isArray(created) && created[0]?.id && parsed.guest_name) {
-        await fetch(`${baseUrl}/rest/v1/reservation_guests`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            reservation_id: created[0].id,
-            is_primary_guest: true,
-            first_name: parsed.guest_name.split(' ')[0],
-            last_name: parsed.guest_name.split(' ').slice(1).join(' ') || null,
-            full_name: parsed.guest_name,
-          }),
-        });
+        await upsertPrimaryGuest(baseUrl, headers, created[0].id, parsed.guest_name);
       }
       resAction = 'created_new';
     }

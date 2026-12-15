@@ -9494,7 +9494,7 @@ function syncModaSuiteOtaEmails() {
         method: 'post',
         contentType: 'application/json',
         headers: { Authorization: 'Bearer ' + token },
-        payload: JSON.stringify({ subject: subject, body: msg.getPlainBody(), messageId: msg.getId() }),
+        payload: JSON.stringify({ subject: subject, body: msg.getPlainBody(), messageId: msg.getId(), from: msg.getFrom() }),
         muteHttpExceptions: true
       });
       if (r.getResponseCode() !== 200) ok = false;
