@@ -556,8 +556,12 @@ const SpatialWebGLWorld = ({ scrollProgress, mediaMap, customImages }) => {
     const clock = new THREE.Clock();
     let animationFrameId;
 
-    const animate = () => {
+    let lastFrame = 0;
+    const animate = (now = 0) => {
       animationFrameId = requestAnimationFrame(animate);
+      // Sekme arka plandayken çizme; telefonda 30 fps yeterli
+      if (document.hidden || (isMobile && now - lastFrame < 32)) return;
+      lastFrame = now;
       const t = clock.getElapsedTime();
       const p = scrollProgress.get();
 
@@ -699,8 +703,11 @@ const WinterSnowCanvas = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return undefined;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Telefonlarda hafif mod: 1x çözünürlük, daha az tane, 30 fps
+    const lite = window.innerWidth < 900 || window.matchMedia?.('(pointer: coarse)').matches;
+    const dpr = lite ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
     let rafId = 0;
+    let lastDraw = 0;
     let w = 0;
     let h = 0;
     const fit = () => {
@@ -716,6 +723,7 @@ const WinterSnowCanvas = () => {
     const MAX_PILE = 11;
     const piles = new Map(); // element -> { cols: Float32Array }
     let boxes = [];
+    const radiusCache = new WeakMap();
 
     const refreshBoxes = () => {
       const els = document.querySelectorAll('.liquid-glass-card');
@@ -726,7 +734,11 @@ const WinterSnowCanvas = () => {
         if (rect.width < 150 || rect.height < 60) return;
         if (rect.bottom < -40 || rect.top > h + 40) return;
         const capCanvas = el.parentElement?.querySelector('canvas[data-snow-cap]') || null;
-        const radius = Math.min(28, Math.max(8, parseFloat(getComputedStyle(el).borderTopLeftRadius) || 20));
+        let radius = radiusCache.get(el);
+        if (radius === undefined) {
+          radius = Math.min(28, Math.max(8, parseFloat(getComputedStyle(el).borderTopLeftRadius) || 20));
+          radiusCache.set(el, radius);
+        }
         const n = Math.ceil(rect.width / STEP) + 1;
         let pile = piles.get(el);
         if (!pile || pile.cols.length !== n) {
@@ -765,7 +777,7 @@ const WinterSnowCanvas = () => {
     window.addEventListener('resize', onResize);
     window.addEventListener('scroll', onScroll, { passive: true });
 
-    const count = Math.min(190, Math.max(110, Math.floor((w * h) / 9000)));
+    const count = lite ? Math.min(70, Math.max(40, Math.floor((w * h) / 9000))) : Math.min(150, Math.max(90, Math.floor((w * h) / 9000)));
     const mkFlake = (randomY) => {
       const layer = Math.random();
       const depth = layer < 0.45 ? 0 : layer < 0.82 ? 1 : 2;
@@ -798,14 +810,15 @@ const WinterSnowCanvas = () => {
       }
     };
 
-    const tick = () => {
-      if (document.hidden) {
+    const tick = (now = 0) => {
+      if (document.hidden || (lite && now - lastDraw < 32)) {
         rafId = requestAnimationFrame(tick);
         return;
       }
-      t += 0.016;
+      lastDraw = now;
+      t += lite ? 0.032 : 0.016;
       frame += 1;
-      if (frame % 20 === 0) refreshBoxes();
+      if (frame % 30 === 0) refreshBoxes();
       if (frame % 240 === 0) windTarget = (Math.random() - 0.5) * 1.4;
       wind += (windTarget - wind) * 0.01;
 
@@ -815,8 +828,9 @@ const WinterSnowCanvas = () => {
       for (let i = 0; i < flakes.length; i++) {
         const f = flakes[i];
         const prevY = f.y;
-        f.y += f.vy;
-        f.x += Math.sin(t * f.sway + f.phase) * 0.55 + wind * (0.5 + f.depth * 0.35);
+        const k = lite ? 2 : 1;
+        f.y += f.vy * k;
+        f.x += (Math.sin(t * f.sway + f.phase) * 0.55 + wind * (0.5 + f.depth * 0.35)) * k;
 
         if (f.depth > 0) {
           for (let b = 0; b < boxes.length; b++) {
