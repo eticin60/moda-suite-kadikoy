@@ -47,7 +47,7 @@ Sıradakiler:
 
 ## Sıradaki İşler (sahibi "unutma" dedi — 16 Aralık 2026)
 Sırayla, bitince işaretle:
-1. [ ] Luca: muhasebecinin açtığı kullanıcıyla e-arşiv/e-fatura kesimi (konaklama + ayrı satır konaklama vergisi %1, 2027'den %2); panelde "fatura bekliyor" listesi + fatura no rezervasyona yazılsın.
+1. [ ] (BEKLEMEDE — sahibi isteyince) Luca: e-arşiv/e-fatura kesimi (konaklama + ayrı satır konaklama vergisi %1, 2027'den %2); panelde "fatura bekliyor" listesi + fatura no rezervasyona yazılsın.
 2. [ ] Panelde "Günlük Müşteri Listesi" çıktısı (oda, ad soyad, giriş, çıkış, ücret, FTD no) — matbu forma elle geçirmek için.
 3. [ ] Sanal POS: PayTR / iyzico'ya teklif maili (Non-3D izni, EUR/yabancı kart, komisyon, valör) — metin sahibine onaylatılıp gönderilecek; sonra siteye ödeme entegrasyonu.
 4. [ ] Expedia: destekle EFT ödeme yöntemine geçiş; fatura iletişim kişisi/e-postası güncellensin; panel/Z-raporu Expedia metinleri gerçek sürece göre.
