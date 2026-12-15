@@ -196,7 +196,7 @@ async function logAutomation(jobName, status, details) {
 }
 
 async function renderZReportJpegBuffer(client, report) {
-  const fmtTry = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`;
+  const fmtTry = (n) => { const v = Math.round(Number(n || 0)); return `${v < 0 ? '−' : ''}₺${Math.abs(v).toLocaleString('tr-TR')}`; };
   const roomRows = Array.isArray(report.roomDetails) ? report.roomDetails : [];
   const ledgerRows = Array.isArray(report.ledgerItems) ? report.ledgerItems : [];
   let logoSrc = 'https://www.modasuitehotel.com/assets/main-logo.png';
@@ -208,7 +208,7 @@ async function renderZReportJpegBuffer(client, report) {
   } catch {}
   const occPct = report.occupancy.totalRooms ? Math.round((report.occupancy.occupied / report.occupancy.totalRooms) * 100) : 0;
   const totalH = 2000 + roomRows.length * 44 + Math.max(1, ledgerRows.length) * 44;
-  const html = `<!doctype html><html><body style="margin:0;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#111827;width:1080px;height:${totalH}px;box-sizing:border-box;padding:34px 44px;border:2px solid #e5e7eb;">
+  const html = `<!doctype html><html><body style="margin:0;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#111827;width:1080px;box-sizing:border-box;padding:34px 44px;border:2px solid #e5e7eb;">
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #065f46;padding-bottom:18px;margin-bottom:20px;">
       <div style="display:flex;align-items:center;gap:18px;">
         <img src="${logoSrc}" style="width:86px;height:86px;border-radius:16px;object-fit:cover;border:3px solid #059669;" />
@@ -228,8 +228,8 @@ async function renderZReportJpegBuffer(client, report) {
       ${[
         ['💵 Nakit Giriş', fmtTry(report.finance.cashIn)],
         ['💳 POS / Kart', fmtTry(report.finance.posIn)],
-        ['🏦 Şirket/Şahıs IBAN', fmtTry(report.finance.companyIbanIn + report.finance.personalIbanIn)],
-        ['➖ Gider / Net Kasa', `-${fmtTry(report.finance.totalExpense)} / ${fmtTry(report.finance.netCashflow)}`],
+        ['🏦 IBAN + Airbnb', fmtTry(report.finance.companyIbanIn + report.finance.personalIbanIn + (report.finance.airbnbIn || 0) + (report.finance.expediaIn || 0))],
+        ['➖ Gider / Net Kasa', `−${fmtTry(report.finance.totalExpense)} / ${fmtTry(report.finance.netCashflow)}`],
       ].map(([k, v]) => `<div style="border:1.5px solid #d1d5db;border-radius:12px;padding:14px 16px;background:#f9fafb;"><div style="font-size:15px;color:#6b7280;font-weight:600;">${k}</div><div style="font-size:22px;font-weight:800;color:#111827;margin-top:6px;">${v}</div></div>`).join('')}
     </div>
 
@@ -239,13 +239,16 @@ async function renderZReportJpegBuffer(client, report) {
         ['POS / Kredi Kartı', fmtTry(report.finance.posIn), '#0369a1'],
         ['Şirket IBAN (Gulex)', fmtTry(report.finance.companyIbanIn), '#6d28d9'],
         ['Şahıs IBAN / Havale', fmtTry(report.finance.personalIbanIn), '#7c3aed'],
-        ['Diğer Gelirler', fmtTry(report.finance.otherIn), '#374151'],
+        ['Airbnb ödemesi (Gulex IBAN hesabına geçti)', fmtTry(report.finance.airbnbIn || 0), '#be185d'],
+        ['Expedia ödemesi (hesaba geçti)', fmtTry(report.finance.expediaIn || 0), '#1d4ed8'],
+        ...(report.finance.otherIn ? [['Diğer Gelirler', fmtTry(report.finance.otherIn), '#374151']] : []),
+        ['TOPLAM GİREN', fmtTry(report.finance.totalIncome), '#047857'],
         ['Toplam Gider / Masraf', `-${fmtTry(report.finance.totalExpense)}`, '#be123c'],
         ['NET KASA (GELİR - GİDER)', fmtTry(report.finance.netCashflow), '#065f46'],
       ]],
       [`🧾 Bugünkü Kasa, Tahsilat & Kapora Hareketleri (${ledgerRows.length} İşlem)`, ledgerRows.length
         ? ledgerRows.map((it) => [
-            `${it.isKapora ? '📌 KAPORA • ' : ''}${it.description.slice(0, 56)} (${it.method || 'Kasa'})`,
+            `${it.isExp ? '🔻 GİDER • ' : it.isKapora ? '📌 KAPORA • ' : ''}${it.description} <span style="color:#6b7280">(${String(it.method || 'Kasa').split(' [')[0]})</span>`,
             `${it.isExp ? '-' : '+'}${fmtTry(it.amount)}`,
             it.isExp ? '#be123c' : it.isKapora ? '#6d28d9' : '#047857',
           ])
@@ -261,18 +264,18 @@ async function renderZReportJpegBuffer(client, report) {
         ['Aktif Doluluk & Giriş/Çıkış', `${report.occupancy.occupied}/${report.occupancy.totalRooms} Oda (${report.occupancy.checkInsToday} Giriş • ${report.occupancy.checkOutsToday} Çıkış)`, '#111827'],
         ['Temizlik Durumu', `${report.occupancy.cleanRooms} Temiz • ${report.occupancy.dirtyRooms} Temizlik Bekliyor`, '#047857'],
         ['Emniyet KBS / Kimlik Eksik (Aktif)', report.occupancy.kbsMissingGuests > 0 ? `${report.occupancy.kbsMissingGuests} Kişi Eksik` : 'Tamam (0 Eksik)', report.occupancy.kbsMissingGuests > 0 ? '#be123c' : '#047857'],
-        [`Airbnb (${report.ota?.airbnbCount || 0} Rez — Kasadan Ayrı)`, report.ota?.airbnbLabel || '₺0', '#be185d'],
-        [`Expedia / Hotels.com (${report.ota?.expediaCount || 0} Rez — Kasadan Ayrı)`, report.ota?.expediaLabel || '₺0', '#1d4ed8'],
+        [`Bu gece Airbnb misafiri: ${report.ota?.airbnbCount || 0} oda (gecelik pay — Airbnb öder, ödeme günü kasaya girer)`, report.ota?.airbnbLabel || '₺0', '#be185d'],
+        [`Bu gece Expedia misafiri: ${report.ota?.expediaCount || 0} oda (Expedia fatura + 38 gün sonra öder)`, report.ota?.expediaLabel || '₺0', '#1d4ed8'],
       ]],
       [`🛏️ Oda Oda Durum (${report.occupancy.occupied} Dolu / ${report.occupancy.totalRooms - report.occupancy.occupied} Boş)`, roomRows.map((rm) => [
-        `Oda ${rm.roomNumber} ${rm.occupied ? '🔴' : '🟢'} ${rm.occupied ? rm.guestName.slice(0, 24) + ' (' + rm.span + ')' : ''}`,
+        `<b>Oda ${rm.roomNumber}</b> ${rm.occupied ? '🔴' : '🟢'} ${rm.occupied ? rm.guestName + ' <span style="color:#6b7280">(' + rm.span + ')</span>' : ''}`,
         rm.occupied ? rm.payNote : rm.summary,
         rm.occupied ? '#b45309' : '#047857',
       ])],
     ].map(([secTitle, rows]) => `
       <div style="margin-bottom:22px;">
         <div style="color:#065f46;font-size:21px;font-weight:800;margin-bottom:8px;">${secTitle}</div>
-        <table style="width:100%;border-collapse:collapse;">
+        <table style="width:100%;border-collapse:collapse;table-layout:fixed;"><colgroup><col style="width:68%"/><col style="width:32%"/></colgroup>
           ${rows.map(([k, v, vc], i) => `<tr style="background:${i % 2 === 0 ? '#ecfdf5' : '#ffffff'};"><td style="border:1px solid #d1d5db;padding:9px 14px;font-size:18px;color:#1f2937;">${k}</td><td style="border:1px solid #d1d5db;padding:9px 14px;font-size:19px;font-weight:800;text-align:right;color:${vc};">${v}</td></tr>`).join('')}
         </table>
       </div>
@@ -286,9 +289,10 @@ async function renderZReportJpegBuffer(client, report) {
   const browser = client.pupBrowser;
   const page = await browser.newPage();
   try {
-    await page.setViewport({ width: 1080, height: totalH, deviceScaleFactor: 1 });
+    await page.setViewport({ width: 1080, height: Math.min(totalH, 1600), deviceScaleFactor: 1 });
     await page.setContent(html, { waitUntil: 'load' });
-    return Buffer.from(await page.screenshot({ type: 'jpeg', quality: 92 }));
+    // yükseklik içeriğe göre: kesik/boşluk olmasın
+    return Buffer.from(await page.screenshot({ type: 'jpeg', quality: 92, fullPage: true }));
   } finally {
     await page.close().catch(() => {});
     await client.pupPage?.bringToFront().catch(() => {});
@@ -899,9 +903,11 @@ async function processNightlyZReport(client, force = false, catchUpDate = null) 
     `Sayın *Nurcan Fırıldak Çağlayan*,`,
     `*${reportDate}* tarihli Gün Sonu Z-Raporunuz ektedir:`,
     ...(catchUpDate ? [`⏰ _Gecikmeli gönderim: o gece WhatsApp botu kapalıydı._`] : []),
-    `• Nakit: ${fmtTry(report.finance.cashIn)} | POS: ${fmtTry(report.finance.posIn)} | Şirket IBAN: ${fmtTry(report.finance.companyIbanIn)} | Şahıs IBAN: ${fmtTry(report.finance.personalIbanIn)}`,
-    `• Gider: -${fmtTry(report.finance.totalExpense)} | *NET KASA: ${fmtTry(report.finance.netCashflow)}*`,
-    `• Platform (Ayrı): Airbnb ${report.ota?.airbnbLabel || '₺0'} | Expedia ${report.ota?.expediaLabel || '€0'}`,
+    `💰 *Giren:* ${fmtTry(report.finance.totalIncome)}`,
+    `   Nakit ${fmtTry(report.finance.cashIn)} • POS ${fmtTry(report.finance.posIn)} • Gulex IBAN ${fmtTry(report.finance.companyIbanIn)} • Nurcan IBAN ${fmtTry(report.finance.personalIbanIn)}${report.finance.airbnbIn ? ` • Airbnb ödemesi ${fmtTry(report.finance.airbnbIn)}` : ''}${report.finance.expediaIn ? ` • Expedia ödemesi ${fmtTry(report.finance.expediaIn)}` : ''}`,
+    `🔻 *Çıkan (gider):* ${fmtTry(report.finance.totalExpense)}${(report.ledgerItems || []).filter((x) => x.isExp).length ? ` — ${(report.ledgerItems || []).filter((x) => x.isExp).map((x) => `${String(x.description).split(/[—(.]/)[0].trim().slice(0, 40)} ${fmtTry(x.amount)}`).join('; ')}` : ''}`,
+    `📊 *Günün neti:* ${fmtTry(report.finance.netCashflow)}`,
+    `🧾 Misafirlerden alınacak: ${report.finance.pendingCount} rez • ${fmtTry(report.finance.pendingTotalTry)}`,
     `• Doluluk: ${report.occupancy.occupied}/${report.occupancy.totalRooms} Oda`,
     ``,
     `🌐 www.modasuitehotel.com • 📞 +90 544 715 82 00 • 💬 +90 535 020 90 63`,

@@ -521,6 +521,8 @@ export function buildZReportData({
   let companyIbanIn = 0;
   let personalIbanIn = 0;
   let otherIn = 0;
+  let airbnbIn = 0; // Airbnb'nin Gulex IBAN'a yatırdığı ödeme (o gün hesaba geçen)
+  let expediaIn = 0;
   let gardenIncome = 0;
   let gardenExpense = 0;
   let totalExpense = 0;
@@ -538,7 +540,9 @@ export function buildZReportData({
       return;
     }
     if (isGardenEntry(l)) gardenIncome += amt;
-    if (method.includes('nakit') || method.includes('cash')) cashIn += amt;
+    if (method.includes('airbnb')) airbnbIn += amt;
+    else if (method.includes('expedia')) expediaIn += amt;
+    else if (method.includes('nakit') || method.includes('cash')) cashIn += amt;
     else if (method.includes('pos') || method.includes('kart') || method.includes('card')) posIn += amt;
     else if (method.includes('gulex') || method.includes('şirket') || method.includes('sirket') || desc.includes('şirket iban') || desc.includes('sirket iban')) companyIbanIn += amt;
     else if (method.includes('nurcan') || method.includes('şahıs') || method.includes('sahis') || method.includes('iban') || method.includes('havale') || desc.includes('şahıs iban')) personalIbanIn += amt;
@@ -615,9 +619,11 @@ export function buildZReportData({
       const paidToday = todayLedger.some((l) => l.entry_type === 'gelir' && String(l.description || '').includes(act.reservation_code));
       let payNote = '';
       if (isOta) {
-        payNote = `Platform (${act.channel?.toUpperCase() || 'OTA'})`;
+        payNote = `${String(act.channel || 'OTA').toUpperCase() === 'AIRBNB' ? 'Airbnb' : String(act.channel || 'OTA').toUpperCase() === 'EXPEDIA' ? 'Expedia' : 'Platform'} öder (misafirden alınmaz)${Number(act.folio_extras_total || 0) > 0 && rem > 0 ? ` • Ekstra borç: ${sym}${rem.toLocaleString('tr-TR')}` : ''}`;
       } else if (rem > 0 && paid > 0) {
-        payNote = `Önceki/Kısmi: ${sym}${paid.toLocaleString('tr-TR')} • Kalan: ${sym}${rem.toLocaleString('tr-TR')}`;
+        payNote = paidToday
+          ? `Bugün dahil ödenen: ${sym}${paid.toLocaleString('tr-TR')} • Kalan borç: ${sym}${rem.toLocaleString('tr-TR')}`
+          : `Ödenen: ${sym}${paid.toLocaleString('tr-TR')} • Kalan borç: ${sym}${rem.toLocaleString('tr-TR')}`;
       } else if (rem > 0) {
         payNote = `Kalan Borç: ${sym}${rem.toLocaleString('tr-TR')}`;
       } else if (paid > 0) {
@@ -650,7 +656,7 @@ export function buildZReportData({
       };
     });
 
-  const totalIncome = cashIn + posIn + companyIbanIn + personalIbanIn + otherIn;
+  const totalIncome = cashIn + posIn + companyIbanIn + personalIbanIn + airbnbIn + expediaIn + otherIn;
   const netCashflow = totalIncome - totalExpense;
   const ledgerItems = todayLedger.map((l) => {
     const rawAmt = Number(l.amount_try ?? l.amount ?? 0) || 0;
@@ -680,6 +686,8 @@ export function buildZReportData({
       companyIbanIn,
       personalIbanIn,
       otherIn,
+      airbnbIn,
+      expediaIn,
       totalIncome,
       totalExpense,
       netCashflow,
