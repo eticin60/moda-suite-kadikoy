@@ -1307,12 +1307,12 @@ async function processMissedZReports(client) {
 }
 
 // Kalp atışı: botun açık olduğunu gösterir (tek satır güncellenir, tablo şişmez)
-// ── Airbnb / Expedia / Booking iCal senkronu (otel bilgisayarından, 10 dakikada bir) ──
+// ── Airbnb / Expedia / Booking iCal senkronu (otel bilgisayarından, 3 dakikada bir — ücretsiz, otel PC) ──
 // GitHub Actions zamanlayıcısı saatlerce gecikebiliyor; asıl senkron burada çalışır, GitHub yedek kalır.
 let lastIcalSyncAt = 0;
 let icalSyncRunning = false;
 async function processIcalSync() {
-  if (icalSyncRunning || Date.now() - lastIcalSyncAt < 10 * 60000) return;
+  if (icalSyncRunning || Date.now() - lastIcalSyncAt < 3 * 60000) return;
   icalSyncRunning = true;
   lastIcalSyncAt = Date.now();
   try {
