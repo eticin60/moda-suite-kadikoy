@@ -2,6 +2,7 @@
 // collectMorningBrief → yapılandırılmış veri; formatMorningBriefText → açıklayıcı metin;
 // buildMorningBriefHtml → bot'un JPEG'e çevirdiği görsel pano. Yalnız okur, hiçbir kaydı değiştirmez.
 
+import { reconcileOta } from './otaReconcile.mjs';
 const pad = (n) => String(n).padStart(2, '0');
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const addDays = (s, n) => { const d = new Date(`${s}T12:00:00`); d.setDate(d.getDate() + n); return ymd(d); };
@@ -167,7 +168,14 @@ export async function collectMorningBrief({ sbGet, now = new Date() }) {
   }
   for (const o of openOut) todo.push(`Oda ${o.room} (çıkmış, ${fmtDay(o.out, false)}): ${o.guest} — ${money(o.amount, o.currency)} ödeme alınmamış görünüyor. Alındıysa panele işleyin.`);
   for (const c of conflictsList) todo.push(`ÇİFT SATIŞ: ${c}`);
-  if (expNoInv.length) todo.push(`Expedia: ${expNoInv.length} rezervasyonun faturası kesilmedi (${expNoInv.join(', ')}). Fatura kesilmeden Expedia'nın 38 günlük ödeme süresi başlamaz; faturayı kestirip Kasa → Beklenen bölümünde işaretleyin.`);
+  if (expNoInv.length) todo.push(`Expedia: ${expNoInv.length} rezervasyonun ödemesi alınmadı (${expNoInv.join(', ')}). Expedia sanal kartından çekip Kasa → Beklenen bölümünde işaretleyin.`);
+  try {
+    const rec = await reconcileOta({ sbGet, today });
+    if (rec.expediaToClose.length) todo.push(`EXPEDIA'DA KAPATIN (panelde dolu, Expedia'da açık — çift satış riski): ${rec.expediaToClose.join(', ')}`);
+    for (const c of rec.cancelSuspect) todo.push(`OTA'da iptal olmuş olabilir (takvimden kalktı): ${c} — kontrol edip panelde iptal edin.`);
+    for (const m of rec.missingInPanel) todo.push(`OTA rezervasyonu panelde yok: ${m}`);
+    for (const e of rec.feedErrors) todo.push(`Takvim bağlantısı hatalı: ${e}`);
+  } catch (e) { todo.push(`Takvim mutabakatı çalışmadı: ${e.message}`); }
   if (unmatched.length) todo.push(`${unmatched.length} OTA onay maili panelde eşleşmedi; rezervasyonun panelde olduğunu kontrol edin.`);
 
   return {
@@ -202,7 +210,7 @@ export function formatMorningBriefText(d) {
   L.push(`Misafirlerden alınacak: ${owe.length ? `${owe.join(', ')} → toplam ${d.dueText}` : 'yok ✓'}`);
   L.push(`Airbnb'nin ödemesi beklenen: ${d.airbnbPending.sum ? `${money(d.airbnbPending.sum)} (${d.airbnbPending.rooms.join(', ')}; giriş yapıldı, Airbnb ~1 gün içinde öder)` : 'yok'}`);
   L.push(`Expedia'nın otele borcu: ${d.expediaPending.count ? `${d.expediaPending.count} rezervasyon, ${[d.expediaPending.eur ? money(d.expediaPending.eur, 'EUR') : '', d.expediaPending.tl ? money(d.expediaPending.tl) : ''].filter(Boolean).join(' + ')}` : 'yok'}`);
-  if (d.expediaPending.noInvoice.length) L.push(`   🧾 Fatura kesilmedi (38 gün başlamadı): ${d.expediaPending.noInvoice.join(', ')} → faturayı kestirin, panelde işaretleyin.`);
+  if (d.expediaPending.noInvoice.length) L.push(`   🧾 Sanal kart çekilmedi: ${d.expediaPending.noInvoice.join(', ')} → Expedia sanal kartından tahsil edip panelde işaretleyin.`);
   if (d.expediaPending.waiting.length) L.push(`   ⏳ Ödeme tarihi: ${d.expediaPending.waiting.join(', ')}`);
   L.push('_Not: Yolda/alacak olan para kâra yazılmaz; hesaba geçince kasaya girer._');
   L.push('');
