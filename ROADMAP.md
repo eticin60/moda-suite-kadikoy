@@ -25,3 +25,22 @@
 - [ ] **Sabah 10:30 Çıkış & Kat Hizmetleri Otomatik İş Emri:** O gün çıkacak odalar ve bugün girişi olan kirli odalar sabah otomatik öncelik sırasıyla temizlik ekibine bildirim olarak düşecek.
 - [ ] **Otomatik Kimlik / KBS Eksik Alarmı:** İçeride (`checked_in`) olup henüz kimliği veya ödemesi girilmemiş odalar için resepsiyona canlı tek tık tamamlama kartı çıkacak.
 - [ ] **Airbnb / Expedia İptal & Tarih Değişikliği Oto-Algılama (Gmail):** Mevcut Gmail scriptine iptal/tarih değişikliği maili geldiğinde takvimdeki kaydı otomatik güncelleme/iptal etme desteği eklenecek.
+
+## Güncel Durum — 16 Aralık 2026
+Yapıldı:
+- [x] **Kasa nakit esası:** Gelir = yalnız hesaba/kasaya giren para. Airbnb ödemeleri ödeme günü (CSV "Tarih") `sync_ota_payouts_to_ledger()` ile deftere otomatik yazılır (migration `037`). Expedia: fatura kesilince +38 gün ödeme beklenir (`payment_breakdown.expedia_invoice_date`), "Para geldi" ile deftere yazılır. Kasa: ① Gelir ② Gider ③ Net ④ Beklenen ⑤ İleri tarihli; kanal bazlı konaklama tablosu; gider kategorileri.
+- [x] **Airbnb ödeme CSV içe aktarma + mutabakat** (`ota_payouts`, migration `036`).
+- [x] **Sabah raporu 08:00:** oda oda hesap dökümü, defter çapraz kontrolü, dünün kasası, para durumu, Expedia fatura/ödeme tarihi, 7 gecelik doluluk. Otel PC'de `update-bot.ps1` gerekir.
+- [x] **Misafir Rehberi (kişi bazlı)** — Misafir Geçmişi sekmesi.
+- [x] **ModaAI ajan modu** (`api/ai-parse.js` mode=agent). Model: `GEMINI_API_KEY` (gemini-4-hydrogen → flash-lite yedek).
+
+Sıradakiler:
+- [ ] Hesaplar & Borçlar (hesap bakiyeleri, virman, borç takibi, gün sonu sayım farkı) — borç detayları yalnız DB'de tutulur
+- [ ] Odalar & Fiyatlar: takvimden aralık, toplu kapat/aç, toplu fiyat, kampanya
+- [ ] Oda detayı + yeni rezervasyon ekranı sadeleştirme
+- [ ] Misafir hareket zaman çizelgesi, otomatik KBS eksik listesi, Çizelge
+- [ ] Entegrasyonlar merkezi (iCal, Gmail, bot durumu, aktarımlar)
+- [ ] QR & Sosyal, Coworking, Wi-Fi & Cihazlar
+- [ ] Personel & Log: eski/yeni değer, PIN yönetimi
+- [ ] Müşteri portalı + Arka Bahçe sitesi
+- [ ] Expedia "Unavailable" iCal kayıtları `blocked` yapılmalı (onay bekliyor)
