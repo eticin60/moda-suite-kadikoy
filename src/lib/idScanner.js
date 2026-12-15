@@ -377,14 +377,14 @@ function parseIdText(rawText) {
 }
 
 // Gemini (sunucu: /api/id-scan) ile okuma. Başarısız olursa null döner, yerel OCR sonucu kullanılır.
-const AI_SCAN_URL = 'https://moda-suite-kadikoy.vercel.app/api/id-scan';
+const AI_SCAN_URL = 'https://moda-suite-kadikoy.vercel.app/api/ai-parse';
 async function aiReadId(dataUrl, aiAuth) {
   if (!aiAuth) return null;
   try {
     const { headers, creds } = await aiAuth();
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), 25000) : null;
-    const resp = await fetch(AI_SCAN_URL, { method: 'POST', headers, body: JSON.stringify({ image: dataUrl, ...(creds || {}) }), signal: ctrl?.signal });
+    const resp = await fetch(AI_SCAN_URL, { method: 'POST', headers, body: JSON.stringify({ mode: 'id_scan', image: dataUrl, ...(creds || {}) }), signal: ctrl?.signal });
     if (timer) clearTimeout(timer);
     if (!resp.ok) return null;
     const j = await resp.json();
