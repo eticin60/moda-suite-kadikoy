@@ -65,7 +65,7 @@ function extractGuestName(subject, body) {
     if (m && m[1]) {
       const clean = m[1].trim().replace(/\s+/g, ' ')
         .replace(/\s+(?:\d.*|için.*|for .*|tarihleri.*|arrives.*|geliyor.*)$/i, '').trim();
-      if (clean.length >= 3 && !/airbnb|expedia|hotels|booking|modasuite|moda suit|\boda\b|suite/i.test(clean)) return clean;
+      if (clean.length >= 3 && !/airbnb|expedia|hotels|booking|modasuite|moda suit|\boda\b|suite|banka|\bbank\b|ödeme|payout/i.test(clean)) return clean;
     }
   }
   return '';
@@ -96,13 +96,9 @@ function parseOtaEmail(subject = '', body = '') {
 
   // Oda numarası (Oda 6, Suite 7, Room 10 vb.)
   const roomMatch = full.match(/\b(?:oda|suite|suit|room)\s*#?\s*(10|[1-9])\b/i);
-  // OTA ilan adları (eski Apps Script'teki eşleme): numara yazmayan maillerde odayı ilan adından bul
-  const ROOM_NAME_MAP = [
-    [/jakuzi|teras/i, 10], [/üst kat/i, 9], [/corner/i, 8], [/manzaralı 1\+1/i, 7], [/2\+1 çift/i, 6],
-    [/1\+1 deluxe|mutfaklı süit/i, 5], [/manzaralı butik/i, 4], [/moda butik/i, 3], [/bahçe.*oturma/i, 2],
-  ];
-  const nameHit = ROOM_NAME_MAP.find(([rx]) => rx.test(full));
-  const room_id = roomMatch ? Number(roomMatch[1]) : nameHit ? nameHit[1] : null;
+  // İlan adından oda TAHMİN EDİLMEZ: Airbnb ilan adları oda adlarıyla örtüşmüyor (ör. "Jakuzili Teras" ilanı
+  // Oda 6'ya bağlı). Oda numarası yoksa eşleme tarih + kanal ile yapılır (aşağıda).
+  const room_id = roomMatch ? Number(roomMatch[1]) : null;
 
   // Tutar (₺, TL, EUR, €, USD, $)
   let currency = 'TRY';
@@ -186,7 +182,11 @@ export default async function handler(req, res) {
   const parsed = parseOtaEmail(subject, body);
   let resAction = 'logged_only';
 
-  if (baseUrl && secret && (parsed.confirmation_code || (parsed.room_id && parsed.check_in && parsed.check_out && parsed.check_out > parsed.check_in))) {
+  const hasStay = Boolean(parsed.check_in && parsed.check_out && parsed.check_out > parsed.check_in);
+  // Misafir mesajlaşma zincirleri ("YNT: …", "RE: …"): içindeki "iptal" vb. kelimeler misafirin yazısıdır,
+  // rezervasyon olayı değildir. Bu maillerde hiçbir kayıt değiştirilmez, yalnız günlüğe yazılır.
+  const isReplyThread = /^\s*(?:YNT|RE|FW|İLT|ILT|Fwd?)\s*:/i.test(subject);
+  if (baseUrl && secret && !isReplyThread && (parsed.confirmation_code || hasStay)) {
     // Mevcut iCal rezervasyonu varsa (onay kodu veya oda+tarih ile) güncelle, yoksa yeni oluştur
     let existing = [];
     if (parsed.confirmation_code) {
@@ -202,6 +202,15 @@ export default async function handler(req, res) {
         { headers }
       );
       existing = await existingResp.json().catch(() => []);
+    }
+    if ((!Array.isArray(existing) || existing.length === 0) && hasStay && parsed.channel !== 'direct') {
+      // Oda bilinmiyor: aynı kanal + aynı giriş/çıkış tarihli TEK rezervasyon varsa odur; birden fazlaysa dokunma.
+      const byStayResp = await fetch(
+        `${baseUrl}/rest/v1/reservations?channel=eq.${parsed.channel}&check_in=eq.${parsed.check_in}&check_out=eq.${parsed.check_out}&status=neq.cancelled&select=id,reservation_code,notes,status,payment_collector,payment_breakdown,guest_paid_total,paid_amount,net_payout_to_hotel`,
+        { headers }
+      );
+      const byStay = await byStayResp.json().catch(() => []);
+      existing = Array.isArray(byStay) && byStay.length === 1 ? byStay : [];
     }
     if (Array.isArray(existing) && existing.length > 0) {
       const ex = existing[0];
@@ -326,7 +335,14 @@ export default async function handler(req, res) {
         }
         resAction = 'enriched_existing';
       }
-    } else if (!['cancelled', 'refund'].includes(parsed.event_type) && !parsed.is_payout && parsed.room_id && parsed.check_in && parsed.check_out) {
+    } else if (
+      // Yeni kayıt yalnız açık ONAY mailinden açılır; misafir mesajları ("YNT:", "RE:"), istekler ve
+      // reddedilen talepler rezervasyon değildir. Oda numarası mailde açıkça yazmalı.
+      !['cancelled', 'refund'].includes(parsed.event_type) && !parsed.is_payout && parsed.room_id && hasStay
+      && !/^\s*(?:YNT|RE|FW|İLT|ILT|Fwd?)\s*:/i.test(subject)
+      && /onayland|confirmed|yeni rezervasyon|new (?:booking|reservation)|rezervasyon(?:unuz)? alındı/i.test(subject)
+      && !/istek|request|reddedildi|declined|teklif|inquiry/i.test(subject)
+    ) {
       const code = `MAIL-${parsed.room_id}-${parsed.check_in.replace(/-/g, '')}`;
       const insResp = await fetch(`${baseUrl}/rest/v1/reservations`, {
         method: 'POST',
@@ -347,11 +363,14 @@ export default async function handler(req, res) {
           notes: `Gmail Oto-Aktarım: ${parsed.guest_name || subject}`.slice(0, 220),
         }),
       });
-      const created = await insResp.json();
-      if (Array.isArray(created) && created[0]?.id && parsed.guest_name) {
-        await upsertPrimaryGuest(baseUrl, headers, created[0].id, parsed.guest_name);
+      const created = await insResp.json().catch(() => null);
+      if (insResp.ok && Array.isArray(created) && created[0]?.id) {
+        if (parsed.guest_name) await upsertPrimaryGuest(baseUrl, headers, created[0].id, parsed.guest_name);
+        resAction = 'created_new';
+      } else {
+        // Çoğunlukla oda o tarihte dolu (çakışma): kayıt açılmadı, panelde kontrol için not düşülür.
+        resAction = 'create_failed';
       }
-      resAction = 'created_new';
     }
   }
 
