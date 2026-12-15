@@ -466,7 +466,7 @@ export default function YonetimApp() {
   };
   const redeemCouponInline = async (code) => {
     try {
-      const r = await fetch('https://moda-suite-kadikoy.vercel.app/api/coupon', {
+      const r = await fetch('https://panel.modasuitehotel.com/api/coupon', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'redeem', code, staff_override: true, staff_name: staffSession?.full_name || session?.user?.email || 'Personel' }),
@@ -542,7 +542,7 @@ export default function YonetimApp() {
         });
       }
       const { headers: authHeaders, creds } = await staffApiAuth();
-      await fetch('https://moda-suite-kadikoy.vercel.app/api/push-notify', {
+      await fetch('https://panel.modasuitehotel.com/api/push-notify', {
         method: 'POST',
         headers: authHeaders,
         body: JSON.stringify({ action: 'subscribe', role, subscription: sub.toJSON(), ...creds }),
@@ -552,7 +552,7 @@ export default function YonetimApp() {
 
   const sendBgWebPush = (title, body, tag = 'modasuite', targetRoles = ['patron', 'developer']) => {
     staffApiAuth().then(({ headers: authHeaders, creds }) => {
-      fetch('https://moda-suite-kadikoy.vercel.app/api/push-notify', {
+      fetch('https://panel.modasuitehotel.com/api/push-notify', {
         method: 'POST',
         headers: authHeaders,
         keepalive: true,
@@ -865,7 +865,7 @@ export default function YonetimApp() {
     if (!isPatron) return;
     const headers = { 'Content-Type': 'application/json' };
     if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
-    fetch('https://moda-suite-kadikoy.vercel.app/api/cam-token', {
+    fetch('https://panel.modasuitehotel.com/api/cam-token', {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -982,7 +982,7 @@ export default function YonetimApp() {
       // Personel portallarında gereksiz 16 RLS sorgusu yerine tek seferde hafif RPC çağrısı + Bildirim Merkezi senkronu
       const notifsUrl = window.location.hostname.includes('vercel.app')
         ? '/api/push-notify'
-        : 'https://moda-suite-kadikoy.vercel.app/api/push-notify';
+        : 'https://panel.modasuitehotel.com/api/push-notify';
       const [portalRes, dirRes, camRes, invRes, notifRes] = await Promise.all([
         supabase.rpc('portal_get_workspace_data', {
           p_staff_code: staffSession.staff_code,
@@ -1126,7 +1126,7 @@ export default function YonetimApp() {
         window.__msLastOtaSync = nowMs;
         const syncEndpoint = window.location.hostname.includes('vercel.app')
           ? '/api/cron/sync-ota?manual=1'
-          : 'https://moda-suite-kadikoy.vercel.app/api/cron/sync-ota?manual=1';
+          : 'https://panel.modasuitehotel.com/api/cron/sync-ota?manual=1';
         fetch(syncEndpoint, { method: 'POST' })
           .then((res) => res.json())
           .then((d) => {
@@ -2159,7 +2159,7 @@ export default function YonetimApp() {
     setModaAiPreview(null);
     try {
       const { headers: authHeaders, creds } = await staffApiAuth();
-      const resp = await fetch('https://moda-suite-kadikoy.vercel.app/api/ai-parse', {
+      const resp = await fetch('https://panel.modasuitehotel.com/api/ai-parse', {
         method: 'POST',
         headers: authHeaders,
         body: JSON.stringify({ text: raw, mode: 'smart_checkin', today: todayStr, ...creds }),
@@ -9394,7 +9394,7 @@ export default function YonetimApp() {
                     try {
                       const syncEndpoint = window.location.hostname.includes('vercel.app')
                         ? '/api/cron/sync-ota?manual=1'
-                        : 'https://moda-suite-kadikoy.vercel.app/api/cron/sync-ota?manual=1';
+                        : 'https://panel.modasuitehotel.com/api/cron/sync-ota?manual=1';
                       const r = await fetch(syncEndpoint, { method: 'POST' });
                       const d = await r.json();
                       if (!r.ok || !d?.ok) throw new Error(d?.error || 'Senkronizasyon hatası');
@@ -9427,7 +9427,7 @@ export default function YonetimApp() {
               ))}
               <div className="pt-2 border-t border-white/10 space-y-1 max-h-40 overflow-y-auto">
                 {rooms.map((r) => {
-                  const exportPath = `https://moda-suite-kadikoy.vercel.app/api/ical/${r.room_number}.ics`;
+                  const exportPath = `https://panel.modasuitehotel.com/api/ical/${r.room_number}.ics`;
                   return (
                     <div key={r.id} className="rounded-lg bg-white/[0.06] p-1.5 flex items-center justify-between gap-2">
                       <span className="font-semibold text-white">Oda {r.room_number}</span>
@@ -9448,7 +9448,7 @@ export default function YonetimApp() {
   threads.slice(0, 15).forEach(function(t) {
     const msg = t.getMessages().pop();
     if (!msg) return;
-    UrlFetchApp.fetch('https://moda-suite-kadikoy.vercel.app/api/gmail-import', {
+    UrlFetchApp.fetch('https://panel.modasuitehotel.com/api/gmail-import', {
       method: 'post',
       contentType: 'application/json',
       payload: JSON.stringify({ subject: msg.getSubject(), body: msg.getPlainBody(), messageId: msg.getId() }),

@@ -23,7 +23,7 @@ import {
 import { supabase } from '../lib/supabaseClient';
 
 const DEFAULT_BRIDGE = 'https://cam.modasuitehotel.com';
-const CAM_TOKEN_API = 'https://moda-suite-kadikoy.vercel.app/api/cam-token';
+const CAM_TOKEN_API = 'https://panel.modasuitehotel.com/api/cam-token';
 
 const FALLBACK_CAMERAS = [
   { id: 1, channel_num: 1, name: 'Kamera 1 — Ana Giriş & Sokak', location: 'Dış Cephe / Rıza Paşa Sok.', zone: 'dis' },

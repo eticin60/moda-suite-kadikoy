@@ -214,7 +214,7 @@ export function createWebReservation({ suiteId, roomNum, suiteName, checkIn, nig
         }
         if (data?.reservation_code) newBooking.reservationCode = data.reservation_code;
         if (Number(data?.total) > 0) newBooking.rate = Number(data.total);
-        fetch('https://moda-suite-kadikoy.vercel.app/api/push-notify', {
+        fetch('https://panel.modasuitehotel.com/api/push-notify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           keepalive: true,

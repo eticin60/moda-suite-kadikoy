@@ -2493,7 +2493,7 @@ export default function App() {
     }
     setCouponBusy(true);
     try {
-      const r = await fetch(`https://moda-suite-kadikoy.vercel.app/api/coupon?code=${encodeURIComponent(code)}&phone=${encodeURIComponent(phoneDigits)}`);
+      const r = await fetch(`https://panel.modasuitehotel.com/api/coupon?code=${encodeURIComponent(code)}&phone=${encodeURIComponent(phoneDigits)}`);
       const d = await r.json();
       if (!r.ok || !d.ok) {
         setCouponInfo({ valid: false, msg: d?.error || 'Kupon bulunamadı veya bu telefon numarasına ait değil.' });
@@ -2579,7 +2579,7 @@ export default function App() {
     }
     // Kupon yalnızca rezervasyon gerçekten kaydedildikten sonra kullanılmış sayılır
     if (couponInfo?.valid && couponInfo.code) {
-      fetch('https://moda-suite-kadikoy.vercel.app/api/coupon', {
+      fetch('https://panel.modasuitehotel.com/api/coupon', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'redeem', code: couponInfo.code, phone: guestPhone, staff_name: 'Web Rezervasyon Oto' }),

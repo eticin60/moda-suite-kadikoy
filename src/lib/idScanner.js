@@ -377,7 +377,7 @@ function parseIdText(rawText) {
 }
 
 // Gemini (sunucu: /api/id-scan) ile okuma. Başarısız olursa null döner, yerel OCR sonucu kullanılır.
-const AI_SCAN_URL = 'https://moda-suite-kadikoy.vercel.app/api/ai-parse';
+const AI_SCAN_URL = 'https://panel.modasuitehotel.com/api/ai-parse';
 async function aiReadId(dataUrl, aiAuth) {
   if (!aiAuth) return null;
   try {

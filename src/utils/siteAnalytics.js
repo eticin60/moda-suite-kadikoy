@@ -2,7 +2,7 @@
 const CONSENT_KEY = 'modasuite_cookie_consent_v1';
 const VISITOR_KEY = 'modasuite_visitor_id_v1';
 const SESSION_KEY = 'modasuite_session_id_v1';
-const TRACK_URL = 'https://moda-suite-kadikoy.vercel.app/api/track';
+const TRACK_URL = 'https://panel.modasuitehotel.com/api/track';
 
 function randomId(prefix) {
   return `${prefix}_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;

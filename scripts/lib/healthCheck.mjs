@@ -37,7 +37,7 @@ const fmt = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`;
  * @param {{ sbGet: (q: string) => Promise<any>, siteUrl?: string, apiUrl?: string }} deps
  * @returns {Promise<{ ok: string[], warn: string[], fail: string[], generatedAt: string }>}
  */
-export async function runHealthCheck({ sbGet, siteUrl = 'https://www.modasuitehotel.com', apiUrl = 'https://moda-suite-kadikoy.vercel.app/api/coupon' }) {
+export async function runHealthCheck({ sbGet, siteUrl = 'https://www.modasuitehotel.com', apiUrl = 'https://panel.modasuitehotel.com/api/coupon' }) {
   const ok = [];
   const warn = [];
   const fail = [];

@@ -188,7 +188,7 @@ export default function PaymentPanel({ reservationCode = '', total = 0, defaultN
         return;
       }
 
-      fetch('https://moda-suite-kadikoy.vercel.app/api/push-notify', {
+      fetch('https://panel.modasuitehotel.com/api/push-notify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         keepalive: true,

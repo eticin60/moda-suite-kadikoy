@@ -22,7 +22,7 @@ import jsQR from 'jsqr';
 import QRCode from 'qrcode';
 import { supabase } from '../lib/supabaseClient';
 
-const COUPON_API = 'https://moda-suite-kadikoy.vercel.app/api/coupon';
+const COUPON_API = 'https://panel.modasuitehotel.com/api/coupon';
 
 const SUITE_MEDIA_MAP = {
   '1': { name: 'Oda 1 — Uzun Dönem / Standart Süit', cover: '/og-preview.jpg' },

@@ -388,7 +388,7 @@ export default function MusteriApp() {
     try {
       const url = window.location.hostname.includes('vercel.app')
         ? '/api/push-notify'
-        : 'https://moda-suite-kadikoy.vercel.app/api/push-notify';
+        : 'https://panel.modasuitehotel.com/api/push-notify';
       fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

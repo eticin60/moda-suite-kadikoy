@@ -8,8 +8,8 @@
         try {
           var h = location.hostname;
           var app = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
-          if (/(^|\.)modasuitehotel\.com$/.test(h) && !app) {
-            location.replace('https://moda-suite-kadikoy.vercel.app' + location.pathname + location.search + location.hash);
+          if (h !== 'panel.modasuitehotel.com' && (/(^|\.)modasuitehotel\.com$/.test(h) || /\.vercel\.app$/.test(h)) && !app) {
+            location.replace('https://panel.modasuitehotel.com' + location.pathname + location.search + location.hash);
           }
         } catch (e) {}
       })();

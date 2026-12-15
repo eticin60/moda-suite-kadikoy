@@ -301,7 +301,7 @@ document.addEventListener('click', function (e) {
           } catch (x) {}
           var cons = ''; try { cons = localStorage.getItem('modasuite_cookie_consent_v1') || ''; } catch (x) {}
           try {
-            fetch('https://moda-suite-kadikoy.vercel.app/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+            fetch('https://panel.modasuitehotel.com/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
               body: JSON.stringify({ event: 'site_click', lang: document.documentElement.lang || 'tr', consent: cons || 'pending', source: src,
                 meta: { type: /^tel:/i.test(h) ? 'phone' : 'whatsapp', label: (a.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 60), path: location.pathname } }) }).catch(function () {});
           } catch (x) {}

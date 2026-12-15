@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Star, Gift, CheckCircle2, Sparkles, ExternalLink, Copy, Camera } from 'lucide-react';
 import Tesseract from 'tesseract.js';
 
-const COUPON_API = 'https://moda-suite-kadikoy.vercel.app/api/coupon';
+const COUPON_API = 'https://panel.modasuitehotel.com/api/coupon';
 // Google kuralı: yorum karşılığında ödül verilmez. Yorum linki yalnızca kart oluştuktan sonra, ödülsüz bir rica olarak gösterilir.
 const GOOGLE_REVIEW_URL = 'https://g.page/r/CYG73DeQQ_LWEBM/review';
 const INSTAGRAM_URL = 'https://www.instagram.com/moda.suit34/';
