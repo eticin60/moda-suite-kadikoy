@@ -621,7 +621,7 @@ export function buildZReportData({
       } else if (rem > 0) {
         payNote = `Kalan Borç: ${sym}${rem.toLocaleString('tr-TR')}`;
       } else if (paid > 0) {
-        payNote = paidToday ? `Bugün Ödendi: ${sym}${paid.toLocaleString('tr-TR')}` : `Önceki Gün Ödendi: ${sym}${paid.toLocaleString('tr-TR')}`;
+        payNote = paidToday ? `Bugün Ödendi: ${sym}${paid.toLocaleString('tr-TR')}` : `Daha Önce Ödendi (Borç Yok): ${sym}${paid.toLocaleString('tr-TR')}`;
       } else {
         payNote = 'Ücretsiz / Cari (₺0)';
       }
@@ -922,7 +922,7 @@ export async function renderZReportJpeg(report) {
     `⏳ *BUGÜN TAHSİL EDİLMEMİŞ AÇIK BORÇLAR (${pendingTodayLines.length} Oda)*`,
     ...(pendingTodayLines.length > 0 ? pendingTodayLines : ['• Bugün içeride tahsil edilmemiş borç yok ✓']),
     ``,
-    `🛏️ *ODA ODA DURUM & ÖNCEKİ GÜN ÖDEME DETAYI*`,
+    `🛏️ *ODA ODA DURUM & ÖDEME DETAYI*`,
     ...roomTextLines,
   ].join('\n');
 
