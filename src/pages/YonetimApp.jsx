@@ -1435,6 +1435,10 @@ export default function YonetimApp() {
       p_action_type: actionType,
       p_target_ref: targetRef || null,
       p_details: details || null,
+      // PIN portalı: kayıt sunucuda PIN doğrulanarak yazılır (035); yönetim paneli (e-posta girişi) PIN'siz.
+      ...(!session && staffSession
+        ? { p_pin_code: staffPinRef.current || staffPin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('ms_staff_pin') || '' : '') }
+        : {}),
     });
   };
 
@@ -3000,6 +3004,7 @@ export default function YonetimApp() {
                   p_action_type: 'PERSONEL_GIRIS',
                   p_target_ref: `PORTAL:${expectedStaffRole}`,
                   p_details: `PIN ile portal girişi (${new Date().toLocaleString('tr-TR')}) • ${dev}`,
+                  p_pin_code: staffLoginForm.pin,
                 }).catch(() => {});
               });
             }}
@@ -3090,6 +3095,7 @@ export default function YonetimApp() {
                     p_action_type: 'PERSONEL_GIRIS',
                     p_target_ref: 'YÖNETİM PANELİ',
                     p_details: `PIN ile giriş (${data?.role || 'personel'} • ${new Date().toLocaleString('tr-TR')}) • ${dev}`,
+                    p_pin_code: staffLoginForm.pin,
                   }).catch(() => {});
                 });
               }}
