@@ -94,6 +94,15 @@ header.top.hide{transform:translateY(-130%);opacity:0}
 .ic.gst{background:rgba(14,165,233,.15);border-color:rgba(125,211,252,.35);color:#bae6fd}.ic.gl{border-color:rgba(251,191,36,.3);color:#fcd34d}
 .ic.go{background:linear-gradient(90deg,#fbbf24,#f97316);border:0;color:#0c0a09;font-weight:700;box-shadow:0 8px 20px rgba(245,158,11,.3)}
 @media(max-width:1023px){.isl nav{display:none}}
+.isl{position:relative;overflow:hidden}.isl .pr{position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,#fbbf24,#f97316,#34d399);transform-origin:0 50%;transform:scaleX(0);opacity:.85;pointer-events:none}
+.dock{position:fixed;left:50%;bottom:16px;z-index:30;display:none;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;transform:translateX(-50%);background:linear-gradient(90deg,rgba(251,191,36,.14),rgba(16,25,46,.72) 50%,rgba(251,191,36,.14));border:1px solid rgba(251,191,36,.35);backdrop-filter:blur(16px) saturate(1.65);-webkit-backdrop-filter:blur(16px) saturate(1.65);box-shadow:0 14px 40px rgba(0,0,0,.45),inset 0 1px 0 rgba(240,249,255,.3);transition:opacity .5s,transform .5s}
+@media(min-width:1024px){.dock{display:flex}}.dock.off{opacity:0;transform:translate(-50%,24px);pointer-events:none}
+.dock .st{display:flex;align-items:center;gap:6px;padding-right:10px;border-right:1px solid rgba(255,255,255,.15);font:600 10px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;text-transform:uppercase;color:#fcd34d;white-space:nowrap}.dock .st svg{width:14px;height:14px}
+.dock .ch{display:flex;gap:4px}.dock .ch a{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:11px;color:#a8a29e;text-decoration:none;white-space:nowrap;border:1px solid transparent}
+.dock .ch a:hover{color:#fff;background:rgba(255,255,255,.06)}.dock .ch a i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.25)}
+.dock .ch a.ps{color:#e7e5e4}.dock .ch a.ps i{background:#34d399}.dock .ch a.on{color:#fff;font-weight:600;background:rgba(251,191,36,.2);border-color:rgba(251,191,36,.4)}.dock .ch a.on i{background:#fbbf24}
+.ny{position:fixed;left:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;font-size:12px;font-weight:600;color:#f0f9ff;pointer-events:none;background:linear-gradient(180deg,rgba(224,242,254,.09),rgba(186,230,253,.03));border:1px solid rgba(186,230,253,.35);backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6);box-shadow:0 8px 24px -6px rgba(0,0,0,.45),0 0 18px -4px rgba(251,191,36,.35)}
+.ny[hidden]{display:none}@media(max-width:640px){.ny{font-size:11px;padding:7px 11px;left:10px}}
 @media(max-width:640px){.ic .t{display:none}.ic.gst,.ic.gl{padding:0;width:28px}.ic.go{padding:0 10px;font-size:11px}header.top .isl{gap:4px;padding:5px 6px}.brand img{width:40px;height:40px}.brand b{font-size:14px}.brand small{font-size:10px}.isl{gap:5px;padding:5px 7px}.lng a{padding:2px 6px}}
 .hero{margin:18px auto 0;max-width:1180px;padding:0 18px}
 .hero .glass{overflow:hidden;position:relative;min-height:440px;display:flex;align-items:flex-end}
@@ -120,7 +129,7 @@ section.box{padding:clamp(20px,3.2vw,34px);margin:18px 0}
 .chips li{padding:8px 14px;border-radius:14px;background:var(--glass2);border:1px solid var(--line);font-size:14px;color:#e7e5e4}
 .chips li b{color:#fde68a;font-weight:700}
 .price{font:700 30px/1 var(--serif);color:#fcd34d}
-.pricebox{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 18px;margin-top:16px}
+.pricebox{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;text-align:center}.pricebox>div{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px 8px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14)}.pricebox>div:nth-child(2){background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.35)}.pricebox>.nt{grid-column:1/-1;text-align:center}
 .pricebox span{color:var(--mut);font-size:13.5px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
 .card{background:var(--glass);border:1px solid var(--line);border-radius:24px;overflow:hidden;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);transition:border-color .2s,transform .2s}
@@ -223,7 +232,7 @@ function layout({ path, lang = 'tr', title, desc, h1, crumbs = [], heroImg, lead
 <a class="ic ig" href="${H.ig}" rel="nofollow noopener" target="_blank" title="Instagram @moda.suit34" aria-label="Instagram">${igSvg}</a><a class="ic tt" href="${H.tt}" rel="nofollow noopener" target="_blank" title="TikTok @moda.suite" aria-label="TikTok">${ttSvg}</a>
 <a class="ic gst" href="/musteri.html?tip=otel" title="Otel Misafiri Girişi">${bedSvg}<span class="t">${lang === 'tr' ? 'Misafir Girişi' : 'Guest Login'}</span></a>
 <a class="ic gl" href="/galeri/" title="${esc(N.galeri)}">${imgSvg}<span class="t">${esc(N.galeri)}</span></a>
-<a class="ic go" href="${book}">${esc(N.cta)} ↗</a></div></header>`;
+<a class="ic go" href="${book}">${esc(N.cta)} ↗</a><i class="pr" id="pr"></i></div></header>`;
   const pages = lang === 'tr'
     ? [['/odalar/', 'Odalar'], ['/galeri/', 'Galeri'], ['/hakkimizda/', 'Hakkımızda'], ['/kadikoy-otel/', 'Kadıköy otel'], ['/moda-otel/', 'Moda otel'], ['/kadikoy-gunluk-kiralik-daire/', 'Günlük kiralık daire'], ['/kadikoy-jakuzili-otel/', 'Jakuzili süit'], ['/kadikoy-pansiyon/', 'Pansiyon'], ['/kadikoy-semtleri-ve-ulasim/', 'Konum & semtler']]
     : [['/en/', 'Moda Suit Hotel'], ['/odalar/', 'Rooms'], ['/galeri/', 'Gallery']];
@@ -241,6 +250,7 @@ function layout({ path, lang = 'tr', title, desc, h1, crumbs = [], heroImg, lead
 <div class="lg"><div>${legal.map(([h, t]) => `<a href="${h}">${esc(t)}</a>`).join(' • ')}</div>
 <p class="lic">T.C. Kültür ve Turizm Bakanlığı Turizm İşletmesi Belge No: <strong>27443</strong> (T-1: 028569) • Kadıköy Bld. Ruhsat No: <strong>2026/12</strong> • Tesis: Moda Pansiyon (Pansiyon, 9 Oda / 18 Yatak) • Gulex Turizm Otelcilik Ltd. Şti. (Kadıköy V.D. • VKN: 4111098671) • Caferağa Mah. Rızapaşa Sk. No:33 İç Kapı No:1 Kadıköy/İstanbul</p>
 <p class="cp">© ${new Date().getFullYear()} ${esc(cp[0])}</p>${cp.length > 1 ? `<p style="margin:2px 0 0">${esc(cp.slice(1).join('. '))}</p>` : ''}</div></div></footer>`;
+  const dock = `<aside class="dock" id="dock" aria-label="Bölümler"><div class="st"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36z"/></svg><span id="dm">0m</span>/ 850m <span style="color:#a8a29e">•</span> <span id="dt"></span></div><div class="ch" id="dch"></div></aside><div class="ny" id="ny" hidden>🎄 <span></span> ✨</div>`;
   const floats = `<div class="float"><a class="ph" href="${H.phoneHref}" aria-label="Hemen Ara ${H.phone}">${phSvg}<span class="t">${esc(T.guideSection.resLine)} • ${H.phone}</span></a><a class="wa" href="${wa(waText)}" rel="nofollow" aria-label="${esc(T.guideSection.waLine)}">${waSvg}<span class="t">${esc(T.guideSection.waLine)}</span></a></div>`;
   return `<!doctype html>
 <html lang="${lang}">
@@ -305,8 +315,17 @@ ${badge ? `<span class="pill">${esc(badge)}</span>` : ''}
 <main class="wrap">${boxify(body)}</main>
 ${footer}
 ${floats}
+${dock}
 <div class="lb" id="lb" role="dialog" aria-label="Fotoğraf"><img alt=""></div>
-<script>(function(){var lb=document.getElementById('lb'),im=lb.querySelector('img');document.addEventListener('click',function(e){var t=e.target;if(t.closest&&t.closest('.gal')&&t.tagName==='IMG'&&!t.closest('a')){im.src=t.currentSrc||t.src;im.alt=t.alt;lb.classList.add('on');}else if(t===lb||t===im){lb.classList.remove('on');}});document.addEventListener('keydown',function(e){if(e.key==='Escape')lb.classList.remove('on');});var hd=document.querySelector('header.top'),ly=0;addEventListener('scroll',function(){var y=scrollY;hd.classList.toggle('hide',y>ly&&y>220);ly=y;},{passive:true});})();</script>
+<script>(function(){var lb=document.getElementById('lb'),im=lb.querySelector('img');document.addEventListener('click',function(e){var t=e.target;if(t.closest&&t.closest('.gal')&&t.tagName==='IMG'&&!t.closest('a')){im.src=t.currentSrc||t.src;im.alt=t.alt;lb.classList.add('on');}else if(t===lb||t===im){lb.classList.remove('on');}});document.addEventListener('keydown',function(e){if(e.key==='Escape')lb.classList.remove('on');});var hd=document.querySelector('header.top'),ly=0,pr=document.getElementById('pr'),dk=document.getElementById('dock'),dm=document.getElementById('dm'),dch=document.getElementById('dch'),ft=document.querySelector('footer');
+var L=document.documentElement.lang,secs=[].slice.call(document.querySelectorAll('main section.box')).slice(0,6),links=[];
+secs.forEach(function(sc,i){var e=sc.querySelector('.eyebrow'),h=sc.querySelector('h2'),t=((e&&e.textContent)||(h&&h.textContent)||'').trim();if(t.length>24)t=t.slice(0,23)+'…';if(!sc.id)sc.id='b'+(i+1);var a=document.createElement('a');a.href='#'+sc.id;a.innerHTML='<i></i>';a.appendChild(document.createTextNode('0'+(i+1)+' • '+t));dch.appendChild(a);links.push(a);});
+if(!links.length)dk.remove();
+function tick(){var d=new Date(),o={timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit'};var h=+d.toLocaleString('en-GB',{timeZone:'Europe/Istanbul',hour:'2-digit',hour12:false});document.getElementById('dt').textContent=(h>=7&&h<19?'☀ ':'☾ ')+d.toLocaleTimeString('tr-TR',o);}
+if(links.length){tick();setInterval(tick,30000);}
+function onS(){var y=scrollY,H=document.documentElement.scrollHeight-innerHeight,p=H>0?Math.min(1,y/H):0;hd.classList.toggle('hide',y>ly&&y>220);ly=y;pr.style.transform='scaleX('+p+')';if(!links.length)return;dm.textContent=Math.round(p*850)+'m';var act=0;secs.forEach(function(sc,i){if(sc.getBoundingClientRect().top<innerHeight*.45)act=i;});links.forEach(function(a,i){a.className=i===act?'on':i<act?'ps':'';});dk.classList.toggle('off',ft.getBoundingClientRect().top<innerHeight-40);}
+addEventListener('scroll',onS,{passive:true});onS();
+var n=new Date(),dd=Math.ceil((new Date(n.getFullYear()+1,0,1)-n)/864e5);if(n.getMonth()===11&&dd>0){var ny=document.getElementById('ny');ny.querySelector('span').textContent=L==='tr'?'Yılbaşına '+dd+' gün kaldı':L==='ru'?'До Нового года '+dd+' дн.':L==='de'?'Noch '+dd+' Tage bis Neujahr':dd+' days until New Year';ny.hidden=false;}})();</script>
 </body></html>`;
 }
 
@@ -362,7 +381,7 @@ for (const s of SUITES_DATA) {
   const body = `<!--raw--><div class="two">
 <section class="glass box"><p class="eyebrow">Oda ${esc(s.roomNum)} hakkında</p><h2>${esc(s.tagline)}</h2><p>${esc(s.spatialNote)}</p>
 <ul class="chips"><li>📐 <b>${esc(s.area)}</b></li><li>👥 ${esc(s.capacity)}</li><li>🛏 ${esc(s.beds)}</li></ul>
-<div class="pricebox"><div><span>Hafta içi</span><div class="price">${tl(s.price)}</div></div><div><span>Hafta sonu</span><div class="price">${tl(s.weekendPrice)}</div></div><span>gecelik, tarihe göre değişir</span></div>
+<div class="pricebox"><div><span>Hafta içi</span><div class="price">${tl(s.price)}</div></div><div><span>Hafta sonu</span><div class="price">${tl(s.weekendPrice)}</div></div><span class="nt">gecelik, tarihe göre değişir</span></div>
 <div class="cta"><a class="btn gold" href="${bookUrl(s)}">Bu odayı rezerve et</a><a class="btn wa" href="${wa(`Merhaba, ${s.name} için müsaitlik sormak istiyorum.`)}" rel="nofollow">WhatsApp’tan sor</a></div></section>
 <section class="glass box"><p class="eyebrow">Odada neler var</p><h2>Olanaklar</h2><ul class="feat">${s.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul></section>
 </div>
