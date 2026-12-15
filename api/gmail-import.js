@@ -49,9 +49,13 @@ function parseOtaEmail(subject = '', body = '') {
 
   // Olay tipi: İptal, Tarih Değişikliği veya Onay
   let event_type = 'confirmed';
-  if (/\b(iptal|cancelled|canceled|cancellation|rezervasyonunuz iptal|was canceled|has been cancelled)\b/i.test(full)) {
+  // "İptal politikası / Cancellation policy" gibi her onay mailinde geçen ifadeler iptal sayılmaz.
+  const sig = full.replace(/(iptal|iade|cancel+ation|refund)\s*(politikası|policy|koşulları|kuralları|terms)/gi, ' ');
+  if (/rezervasyon(?:unuz)?\s*(?:iptal\s*edildi|iptal\s*oldu|iptali)|iptal\s*edilen\s*rezervasyon|misafir(?:iniz)?\s*.{0,40}iptal\s*etti|has\s*been\s*cancel+ed|was\s*cancel+ed|reservation\s*cancel+ed|booking\s*cancel+ed|cancel+ation\s*(?:confirmed|of\s*(?:your\s*)?reservation)/i.test(sig)) {
     event_type = 'cancelled';
-  } else if (/\b(değişiklik|güncellendi|tarih değişikliği|modified|alteration|date change|amended|updated reservation|reservation change)\b/i.test(full)) {
+  } else if (/iade\s*(?:edildi|edilecek|tutarı|yapıldı)|geri\s*ödeme\s*(?:yapıldı|yapılacak)|refund(?:ed)?\s*(?:of|issued|has|was|to\s*(?:the\s*)?guest)|issued\s*a\s*refund/i.test(sig)) {
+    event_type = 'refund';
+  } else if (/\b(değişiklik|güncellendi|tarih değişikliği|modified|alteration|date change|amended|updated reservation|reservation change)\b/i.test(sig)) {
     event_type = 'modified';
   }
 
@@ -82,14 +86,14 @@ export default async function handler(req, res) {
     let existing = [];
     if (parsed.confirmation_code) {
       const byCodeResp = await fetch(
-        `${baseUrl}/rest/v1/reservations?or=(reservation_code.ilike.*${parsed.confirmation_code}*,notes.ilike.*${parsed.confirmation_code}*)&status=neq.cancelled&select=id,reservation_code,notes,guest_paid_total,paid_amount,net_payout_to_hotel`,
+        `${baseUrl}/rest/v1/reservations?or=(reservation_code.ilike.*${parsed.confirmation_code}*,notes.ilike.*${parsed.confirmation_code}*)&status=neq.cancelled&select=id,reservation_code,notes,status,payment_collector,payment_breakdown,guest_paid_total,paid_amount,net_payout_to_hotel`,
         { headers }
       );
       existing = await byCodeResp.json().catch(() => []);
     }
     if ((!Array.isArray(existing) || existing.length === 0) && parsed.room_id && parsed.check_in && parsed.check_out) {
       const existingResp = await fetch(
-        `${baseUrl}/rest/v1/reservations?room_id=eq.${parsed.room_id}&check_in=eq.${parsed.check_in}&check_out=eq.${parsed.check_out}&status=neq.cancelled&select=id,reservation_code,notes,guest_paid_total,paid_amount,net_payout_to_hotel`,
+        `${baseUrl}/rest/v1/reservations?room_id=eq.${parsed.room_id}&check_in=eq.${parsed.check_in}&check_out=eq.${parsed.check_out}&status=neq.cancelled&select=id,reservation_code,notes,status,payment_collector,payment_breakdown,guest_paid_total,paid_amount,net_payout_to_hotel`,
         { headers }
       );
       existing = await existingResp.json().catch(() => []);
@@ -106,7 +110,9 @@ export default async function handler(req, res) {
       const gross = Number(ex.guest_paid_total || 0);
       const amountPatch = {};
       if (parsed.amount > 0) {
-        if (parsed.is_payout) {
+        if (parsed.is_payout && gross > 0 && parsed.amount > gross * 1.001) {
+          // Toplu ödeme (birden fazla rezervasyon): bu odanın net payı bilinemez, tutar yazılmaz.
+        } else if (parsed.is_payout) {
           amountPatch.net_payout_to_hotel = parsed.amount;
           if (gross > 0) amountPatch.platform_commission = Math.max(0, Math.round((gross - parsed.amount) * 100) / 100);
           else { amountPatch.guest_paid_total = parsed.amount; amountPatch.paid_amount = parsed.amount; }
@@ -115,7 +121,40 @@ export default async function handler(req, res) {
           amountPatch.paid_amount = parsed.amount;
         }
       }
-      if (parsed.event_type === 'cancelled') {
+      const exStarted = ex.status === 'checked_in' || ex.status === 'checked_out';
+      const exHotelPaid = Number(ex.paid_amount || 0) > 0 && !/_payout$/.test(String(ex.payment_collector || ''));
+      const logAction = (action_type, details) => fetch(`${baseUrl}/rest/v1/staff_action_logs`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ action_type, target: ex.reservation_code || parsed.confirmation_code, details: String(details).slice(0, 220), staff_name: 'Gmail Oto-Sync' }),
+      }).catch(() => {});
+      if (parsed.event_type === 'refund') {
+        // İade: tutarlar otomatik değiştirilmez (kasa/ciro bozulmasın); işaretlenir, not düşülür, kontrol listesine girer.
+        const pb = ex.payment_breakdown || {};
+        await fetch(`${baseUrl}/rest/v1/reservations?id=eq.${ex.id}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({
+            payment_breakdown: { ...pb, ota_refund_at: new Date().toISOString(), ota_refund_amount: parsed.amount || pb.ota_refund_amount || null, ota_review: 'refund' },
+            notes: appendNote(`↩️ ${parsed.channel === 'airbnb' ? 'Airbnb' : 'OTA'} İADE bildirimi${parsed.amount ? `: ${parsed.amount} ${parsed.currency}` : ''} — kontrol edin`),
+          }),
+        });
+        await logAction('OTA_IADE', `İade bildirimi: ${subject}`);
+        resAction = 'refund_flagged';
+      } else if (parsed.event_type === 'cancelled' && (exStarted || exHotelPaid)) {
+        // Giriş yapılmış veya otelde ödeme alınmış rezervasyon otomatik iptal EDİLMEZ: incelemeye alınır.
+        const pb = ex.payment_breakdown || {};
+        await fetch(`${baseUrl}/rest/v1/reservations?id=eq.${ex.id}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({
+            payment_breakdown: { ...pb, ota_cancel_flag_at: new Date().toISOString(), ota_review: 'cancel_after_checkin' },
+            notes: appendNote(`⚠️ ${parsed.channel === 'airbnb' ? 'Airbnb' : 'OTA'} İPTAL bildirimi geldi ama misafir giriş yapmış / ödeme alınmış — otomatik iptal edilmedi, kontrol edin`),
+          }),
+        });
+        await logAction('OTA_IPTAL_INCELE', `Giriş sonrası iptal bildirimi: ${subject}`);
+        resAction = 'cancel_flagged';
+      } else if (parsed.event_type === 'cancelled') {
         await fetch(`${baseUrl}/rest/v1/reservations?id=eq.${existing[0].id}`, {
           method: 'PATCH',
           headers,
@@ -188,7 +227,7 @@ export default async function handler(req, res) {
         }
         resAction = 'enriched_existing';
       }
-    } else if (parsed.event_type !== 'cancelled') {
+    } else if (!['cancelled', 'refund'].includes(parsed.event_type) && !parsed.is_payout && parsed.room_id && parsed.check_in && parsed.check_out) {
       const code = `MAIL-${parsed.room_id}-${parsed.check_in.replace(/-/g, '')}`;
       const insResp = await fetch(`${baseUrl}/rest/v1/reservations`, {
         method: 'POST',

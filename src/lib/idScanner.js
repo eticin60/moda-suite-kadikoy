@@ -376,8 +376,72 @@ function parseIdText(rawText) {
   return { first_name, last_name, id_type, id_number, birth_date, age, gender, nationality, isMrzBack, doc_serial, doc_expiry, doc_issue_date, birth_place, doc_authority };
 }
 
-export async function scanIdDocument(file, onProgress) {
+// Gemini (sunucu: /api/id-scan) ile okuma. Başarısız olursa null döner, yerel OCR sonucu kullanılır.
+const AI_SCAN_URL = 'https://moda-suite-kadikoy.vercel.app/api/id-scan';
+async function aiReadId(dataUrl, aiAuth) {
+  if (!aiAuth) return null;
+  try {
+    const { headers, creds } = await aiAuth();
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 25000) : null;
+    const resp = await fetch(AI_SCAN_URL, { method: 'POST', headers, body: JSON.stringify({ image: dataUrl, ...(creds || {}) }), signal: ctrl?.signal });
+    if (timer) clearTimeout(timer);
+    if (!resp.ok) return null;
+    const j = await resp.json();
+    return j?.parsed || null;
+  } catch {
+    return null;
+  }
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+function mergeAiResult(local, ai) {
+  if (!ai) return { ...local, read_by: 'ocr' };
+  const kind = String(ai.doc_kind || '').toUpperCase();
+  const id_type = kind === 'TC_KIMLIK' ? 'TC_KIMLIK' : kind === 'EHLIYET' ? 'EHLIYET' : kind ? 'PASAPORT' : local.id_type;
+  const iso3 = String(ai.nationality_iso3 || '').toUpperCase();
+  const nationality = iso3 === 'TUR' ? 'TÜRKİYE' : (COUNTRY_MAP[iso3] || String(ai.nationality_name || '').toLocaleUpperCase('tr-TR') || local.nationality);
+  const pick = (a, b) => (String(a || '').trim() ? String(a).trim() : b || '');
+  const date = (a, b) => (ISO_DATE.test(String(a || '')) ? a : b || '');
+  const idNum = String(ai.id_number || '').replace(/\s+/g, '').toUpperCase();
+  const out = {
+    ...local,
+    first_name: pick(String(ai.first_name || '').toLocaleUpperCase('tr-TR'), local.first_name),
+    last_name: pick(String(ai.last_name || '').toLocaleUpperCase('tr-TR'), local.last_name),
+    id_type,
+    id_number: idNum || local.id_number,
+    doc_serial: pick(String(ai.doc_serial || '').toUpperCase(), local.doc_serial),
+    nationality,
+    country_code: iso3 || (id_type === 'TC_KIMLIK' ? 'TUR' : ''),
+    birth_date: date(ai.birth_date, local.birth_date),
+    birth_place: pick(ai.birth_place, local.birth_place),
+    gender: ai.gender === 'erkek' || ai.gender === 'kadin' ? ai.gender : local.gender,
+    doc_issue_date: date(ai.doc_issue_date, local.doc_issue_date),
+    doc_expiry: date(ai.doc_expiry, local.doc_expiry),
+    doc_authority: pick(ai.doc_authority, local.doc_authority),
+    isMrzBack: ai.side === 'back' ? true : local.isMrzBack,
+    read_by: 'ai',
+  };
+  // T.C. kimlik no algoritması tutmuyorsa veya iki okuma çelişiyorsa personel kontrol etsin
+  const tcBad = id_type === 'TC_KIMLIK' && out.id_number && !isValidTcKimlik(out.id_number);
+  const disagree = local.id_number && out.id_number && local.id_number !== out.id_number;
+  out.needs_check = Boolean(tcBad || ai.confidence === 'low' || (disagree && id_type !== 'TC_KIMLIK'));
+  out.age = calcAgeFromIso(out.birth_date);
+  return out;
+}
+
+export async function scanIdDocument(file, onProgress, opts = {}) {
   const { ocrDataUrl, thumbDataUrl, faceDataUrl } = await compressIdImage(file);
+  if (opts.aiAuth) {
+    if (onProgress) onProgress('Gemini kimliği okuyor...');
+    const ai = await aiReadId(ocrDataUrl, opts.aiAuth);
+    if (ai && (ai.id_number || ai.first_name)) {
+      const merged = mergeAiResult({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', birth_date: '', gender: 'belirtilmedi', nationality: 'TÜRKİYE', isMrzBack: false, doc_serial: '', doc_expiry: '', doc_issue_date: '', birth_place: '', doc_authority: '' }, ai);
+      const finalFace = merged.isMrzBack ? '' : faceDataUrl;
+      return { ...merged, face_url: finalFace, doc_url: thumbDataUrl, id_document_path: serializeGuestImages(finalFace || thumbDataUrl, thumbDataUrl), raw_text: '', ocr_ok: true };
+    }
+    if (onProgress) onProgress('Gemini okuyamadı, cihazda okunuyor...');
+  }
   if (onProgress) onProgress('OCR hazırlanıyor...');
   try {
     currentProgressCb = onProgress || null;
@@ -416,7 +480,7 @@ export async function scanIdDocument(file, onProgress) {
   }
 }
 
-export async function scanIdDocuments(fileList, onProgress) {
+export async function scanIdDocuments(fileList, onProgress, opts = {}) {
   const files = Array.from(fileList || []).filter(Boolean);
   if (files.length === 0) return null;
   let merged = {
@@ -434,7 +498,7 @@ export async function scanIdDocuments(fileList, onProgress) {
   };
   for (let i = 0; i < files.length; i += 1) {
     const prefix = files.length > 1 ? `(${i + 1}/${files.length}) ` : '';
-    const res = await scanIdDocument(files[i], (msg) => onProgress && onProgress(`${prefix}${msg}`));
+    const res = await scanIdDocument(files[i], (msg) => onProgress && onProgress(`${prefix}${msg}`), opts);
     merged = {
       first_name: res.first_name || merged.first_name,
       last_name: res.last_name || merged.last_name,
@@ -449,6 +513,9 @@ export async function scanIdDocuments(fileList, onProgress) {
       doc_issue_date: res.doc_issue_date || merged.doc_issue_date || '',
       birth_place: res.birth_place || merged.birth_place || '',
       doc_authority: res.doc_authority || merged.doc_authority || '',
+      country_code: res.country_code || merged.country_code || '',
+      read_by: res.read_by || merged.read_by || 'ocr',
+      needs_check: Boolean(res.needs_check || merged.needs_check),
       // İlk ön yüzün kırpılmış portresini koru (arka yüz portreyi ezmesin!)
       face_url: merged.face_url || res.face_url,
       doc_url: merged.doc_url || res.doc_url,

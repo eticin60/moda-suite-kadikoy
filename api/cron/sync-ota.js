@@ -56,7 +56,7 @@ export default async function handler(req, res) {
   const today = new Date().toISOString().slice(0, 10);
   const [feedsResp, existingResp] = await Promise.all([
     fetch(`${baseUrl}/rest/v1/ical_feeds?active=eq.true&select=*`, { headers }),
-    fetch(`${baseUrl}/rest/v1/reservations?status=neq.cancelled&check_out=gte.${today}&select=id,room_id,check_in,check_out,external_uid,status,reservation_code,notes`, { headers }),
+    fetch(`${baseUrl}/rest/v1/reservations?status=neq.cancelled&check_out=gte.${today}&select=id,room_id,check_in,check_out,external_uid,status,reservation_code,notes,channel,payment_breakdown`, { headers }),
   ]);
   const feeds = await feedsResp.json().catch(() => []);
   const existingRows = existingResp.ok ? await existingResp.json().catch(() => []) : [];
@@ -84,6 +84,34 @@ export default async function handler(req, res) {
           feedRemoved++;
           const idx = existingRows.findIndex((x) => x.id === sb.id);
           if (idx >= 0) existingRows.splice(idx, 1);
+        }
+      }
+      // Takvimden kaybolan OTA rezervasyonu (muhtemel iptal): ASLA otomatik silinmez/iptal edilmez,
+      // sadece işaretlenir ve personel kontrol listesine düşer. Boş/arızalı feed'de işaretleme yapılmaz.
+      if (events.length > 0) {
+        const vanished = existingRows.filter(
+          (r) =>
+            Number(r.room_id) === Number(feed.room_id) &&
+            r.status === 'confirmed' &&
+            String(r.channel || '').toLowerCase() === String(feed.channel || '').toLowerCase() &&
+            r.check_in > today &&
+            !r.payment_breakdown?.ota_missing_from_ical_at &&
+            !events.some((ev) => (r.external_uid && ev.external_uid === r.external_uid) || ev.reservation_code === r.reservation_code || (ev.check_in === r.check_in && ev.check_out === r.check_out))
+        );
+        for (const vr of vanished) {
+          await fetch(`${baseUrl}/rest/v1/reservations?id=eq.${vr.id}`, {
+            method: 'PATCH',
+            headers,
+            body: JSON.stringify({
+              payment_breakdown: { ...(vr.payment_breakdown || {}), ota_missing_from_ical_at: new Date().toISOString(), ota_review: 'missing_from_ical' },
+              notes: `${String(vr.notes || '').trim()}${vr.notes ? ' • ' : ''}⚠️ ${String(feed.channel || '').toUpperCase()} takviminden kalktı (${today}) — iptal olabilir, kontrol edin`.slice(0, 2000),
+            }),
+          }).catch(() => {});
+          await fetch(`${baseUrl}/rest/v1/staff_action_logs`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ action_type: 'OTA_TAKVIMDEN_KALKTI', target: vr.reservation_code, details: `Oda ${vr.room_id} ${vr.check_in}→${vr.check_out} ${feed.channel} takviminde artık yok`, staff_name: 'OTA Sync' }),
+          }).catch(() => {});
         }
       }
       for (const ev of events) {

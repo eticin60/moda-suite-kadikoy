@@ -132,18 +132,32 @@ export function smartNoteMerge(res, oldNotes, typed) {
     const line = `💸 ${chName} ödemesi geldi: ₺${payout.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} net (${new Date().toLocaleDateString('tr-TR')})`;
     // Yapıştırılan metin ödeme bildirimiyse eski not aynen kalır, ödeme satırı eklenir.
     const extra = (oldNotes ? typed.split(oldNotes).join(' ') : typed)
-      .replace(/(?:₺|\$|€)?\s*[\d.,]+\s*(?:TRY|TL|USD|EUR)?\s*tutarında\s*bir\s*ödeme\s*gönderdik\.?/gi, '')
+      .replace(/(?:₺|\$|€)?\s*[\d.,]+(?:\s*(?:₺|\$|€|TRY|TL|USD|EUR))*\s*tutarında\s*bir\s*ödeme\s*gönderdik\.?/gi, '')
       .replace(/we\s*sent\s*you\s*a\s*payout[^.\n]*\.?/gi, '')
       .replace(/\s+/g, ' ')
       .trim();
     const base = [oldNotes, extra].filter(Boolean).join(' • ');
+    // Toplu ödeme: Airbnb bazen birden fazla rezervasyonu tek ödemede yollar (ödeme > satış fiyatı).
+    // Bu durumda bu odanın net payı bilinemez: net/kesinti YAZILMAZ, sadece not düşülür ve uyarılır.
+    if (gross > 0 && payout > gross * 1.001) {
+      out.notes = `${base}${base ? ' • ' : ''}💸 ${chName} TOPLU ödeme: ₺${payout.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} (birden fazla rezervasyon içeriyor — bu odanın net payını Airbnb ödeme dökümünden girin)`.trim();
+      out.patch = { payment_breakdown: { ...(res?.payment_breakdown || {}), ota_batch_payout_at: new Date().toISOString(), ota_batch_payout_amount: payout } };
+      out.message = `⚠️ ₺${payout.toLocaleString('tr-TR')} ödeme bu rezervasyonun satış fiyatından (₺${gross.toLocaleString('tr-TR')}) büyük: toplu ödeme. Net/kesinti yazılmadı, not korundu.`;
+      out.batch = true;
+      const stamps0 = (String(oldNotes || '').match(NOTE_STAMP_RX) || []).map((x) => x.trim()).filter((st) => st && !out.notes.includes(st));
+      if (stamps0.length) out.notes = `${out.notes} ${stamps0.join(' ')}`.trim();
+      return out;
+    }
     out.notes = `${base}${base ? ' • ' : ''}${line}`.trim();
+    if (gross > 0 && (gross - payout) / gross > 0.3) {
+      out.warn = true;
+    }
     out.patch = {
       net_payout_to_hotel: payout,
       ...(gross > 0 ? { platform_commission: Math.max(0, Math.round((gross - payout) * 100) / 100) } : {}),
       payment_breakdown: { ...(res?.payment_breakdown || {}), ota_payout_at: new Date().toISOString(), ota_payout_amount: payout },
     };
-    out.message = `💸 ${chName} ödemesi işlendi: net ₺${payout.toLocaleString('tr-TR')}${gross > 0 ? ` • kesinti ₺${Math.round(gross - payout).toLocaleString('tr-TR')}` : ''} (not korunarak).`;
+    out.message = `💸 ${chName} ödemesi işlendi: net ₺${payout.toLocaleString('tr-TR')}${gross > 0 ? ` • kesinti ₺${Math.round(gross - payout).toLocaleString('tr-TR')}` : ''} (not korunarak).${out.warn ? ' ⚠️ Kesinti %30’dan fazla — tutarı kontrol edin (kısmi ödeme olabilir).' : ''}`;
   }
   const stamps = (String(oldNotes || '').match(NOTE_STAMP_RX) || []).map((x) => x.trim()).filter(Boolean);
   const missing = stamps.filter((st) => !out.notes.includes(st));
@@ -153,6 +167,12 @@ export function smartNoteMerge(res, oldNotes, typed) {
   }
   return out;
 }
+
+export const OTA_REVIEW_LABELS = {
+  refund: '↩️ İade bildirimi geldi',
+  cancel_after_checkin: '⚠️ Giriş/ödeme sonrası iptal bildirimi',
+  missing_from_ical: '⚠️ OTA takviminden kalktı (iptal olabilir)',
+};
 
 export function getOtaMoney(r) {
   const gross = Number(r?.guest_paid_total || 0);
@@ -167,6 +187,8 @@ export function getOtaMoney(r) {
     netKnown,
     payoutAt: r?.payment_breakdown?.ota_payout_at || null,
     extrasDue: Math.max(0, Number(r?.remaining_balance || 0)),
+    refundAmount: Number(r?.payment_breakdown?.ota_refund_amount || 0),
+    review: r?.payment_breakdown?.ota_review || null,
   };
 }
 
@@ -2782,7 +2804,8 @@ export default function YonetimApp() {
     if (error) { setStatusMsg(`Kimlik kaydı hatası: ${error.message}`); return; }
     const meta = {};
     ['doc_serial', 'doc_expiry', 'doc_issue_date', 'birth_place', 'doc_authority'].forEach((k) => { if (res[k]) meta[k] = res[k]; });
-    if (res.id_type === 'TC_KIMLIK') meta.country_code = 'TUR';
+    if (res.country_code) meta.country_code = res.country_code;
+    else if (res.id_type === 'TC_KIMLIK') meta.country_code = 'TUR';
     if (resRow && Object.keys(meta).length) {
       const pb = resRow.payment_breakdown || {};
       const nextPb = { ...pb, guest_extra_meta: { ...(pb.guest_extra_meta || {}), [g.id]: { ...((pb.guest_extra_meta || {})[g.id] || {}), ...meta } } };
@@ -2790,7 +2813,7 @@ export default function YonetimApp() {
       if (!pRes) await supabase.from('reservations').update({ payment_breakdown: nextPb }).eq('id', resRow.id);
     }
     setStatusMsg(res.id_number
-      ? `✅ ${patch.full_name || g.full_name} kimliği tarandı (${res.id_number}${meta.doc_serial ? ` • Seri ${meta.doc_serial}` : ''})${res.id_type === 'PASAPORT' ? ' — pasaport no’yu belgeyle karşılaştırın.' : ''}`
+      ? `${res.needs_check ? '⚠️' : '✅'} ${patch.full_name || g.full_name} kimliği ${res.read_by === 'ai' ? 'Gemini ile ' : ''}tarandı (${res.id_number}${meta.doc_serial ? ` • Seri ${meta.doc_serial}` : ''})${res.needs_check ? ' — okuma kesin değil, belgeyle karşılaştırın.' : res.read_by !== 'ai' && res.id_type === 'PASAPORT' ? ' — pasaport no’yu belgeyle karşılaştırın.' : ''}`
       : `📷 ${g.full_name} fotoğrafı kaydedildi; yazılar okunamadı, daha net ve parlamasız çekin.`);
   };
 
@@ -5274,6 +5297,27 @@ export default function YonetimApp() {
             })()}
 
             {/* Ödeme linki & gelen dekontlar: doluluk/blokaj çizelgesinin hemen altında */}
+            {(activeTab === 'pms' || activeTab === 'rezervasyon') && (() => {
+              const flagged = reservations.filter((r) => r.payment_breakdown?.ota_review && r.status !== 'cancelled');
+              if (!flagged.length) return null;
+              return (
+                <div className="rounded-2xl bg-rose-500/10 border border-rose-400/40 p-3 space-y-2 text-center">
+                  <div className="text-sm font-bold text-rose-100">🚨 Kontrol Gereken OTA Kayıtları ({flagged.length})</div>
+                  <div className="flex flex-wrap justify-center gap-1.5">
+                    {flagged.map((r) => (
+                      <button
+                        key={`flag-${r.id}`}
+                        type="button"
+                        onClick={() => { setFocusedResId(r.id); setSelectedRoomModal(r.room_id); }}
+                        className="px-2.5 py-1.5 rounded-xl bg-black/30 border border-rose-400/35 text-rose-100 text-xs font-semibold"
+                      >
+                        Oda {r.rooms?.room_number || r.room_id} • {fmtDateTR(r.check_in)} • {OTA_REVIEW_LABELS[r.payment_breakdown.ota_review] || 'Kontrol'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
             {(activeTab === 'pms' || activeTab === 'rezervasyon') && <PaymentLinkTool rooms={rooms} />}
             {(activeTab === 'pms' || activeTab === 'rezervasyon') && isPatron && <PaymentNoticesPanel onPosted={() => { void loadAll(); }} />}
 
@@ -10478,6 +10522,26 @@ export default function YonetimApp() {
                       return (
                         <div className="rounded-xl bg-white/[0.04] border border-emerald-400/25 p-3 space-y-2">
                           <div className="text-center text-xs font-bold text-emerald-200">💳 {chName} Ödemesi</div>
+                          {om.review && (
+                            <div className="rounded-lg bg-rose-500/15 border border-rose-400/40 p-2 text-center text-xs text-rose-100 space-y-1.5">
+                              <div className="font-bold">{OTA_REVIEW_LABELS[om.review] || '⚠️ Kontrol gerekiyor'}{om.refundAmount > 0 ? ` • ₺${om.refundAmount.toLocaleString('tr-TR')}` : ''}</div>
+                              <div className="text-[11px] text-rose-200/90">{chName} panelinden kontrol edin. Gerekirse fiyatı / iptali elle düzeltin, sonra onaylayın.</div>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const pb = { ...(activeRes.payment_breakdown || {}), ota_review: null, ota_review_done_at: new Date().toISOString() };
+                                  setReservations((prev) => prev.map((row) => (row.id === activeRes.id ? { ...row, payment_breakdown: pb } : row)));
+                                  const pRes = await portalExec('update_res_details', { reservation_id: activeRes.id, payment_breakdown: pb });
+                                  if (!pRes) await supabase.from('reservations').update({ payment_breakdown: pb }).eq('id', activeRes.id);
+                                  await recordStaffAction('OTA_KONTROL_EDILDI', activeRes.reservation_code, OTA_REVIEW_LABELS[om.review] || om.review);
+                                  setStatusMsg('Kontrol edildi olarak işaretlendi.');
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white font-bold"
+                              >
+                                ✓ Kontrol Ettim
+                              </button>
+                            </div>
+                          )}
                           <div className="grid grid-cols-3 gap-2 text-center text-xs">
                             <div className="rounded-lg bg-white/[0.05] p-2"><div className="text-[10px] text-gray-400">Satış Fiyatı</div><strong className="text-white">{f(om.gross)}</strong></div>
                             <div className="rounded-lg bg-white/[0.05] p-2"><div className="text-[10px] text-gray-400">{chName} Kesintisi</div><strong className="text-amber-200">{om.netKnown ? f(om.commission) : '—'}</strong></div>
@@ -11991,7 +12055,7 @@ export default function YonetimApp() {
                                     onChange={async (ev) => {
                                       if (!ev.target.files?.length) return;
                                       try {
-                                        const res = await scanIdDocuments(ev.target.files, setScanProgress);
+                                        const res = await scanIdDocuments(ev.target.files, setScanProgress, { aiAuth: staffApiAuth });
                                         setScanProgress('');
                                         if (!res) return;
                                         setEditGuestDraft((prev) => ({
@@ -12009,9 +12073,13 @@ export default function YonetimApp() {
                                           doc_issue_date: res.doc_issue_date || prev.doc_issue_date,
                                           birth_place: res.birth_place || prev.birth_place,
                                           doc_authority: res.doc_authority || prev.doc_authority,
-                                          country_code: prev.country_code || (res.id_type === 'TC_KIMLIK' ? 'TUR' : prev.country_code),
+                                          country_code: res.country_code || prev.country_code || (res.id_type === 'TC_KIMLIK' ? 'TUR' : ''),
                                         }));
-                                        setStatusMsg(res.id_type === 'PASAPORT'
+                                        setStatusMsg(res.read_by === 'ai' && !res.needs_check
+                                          ? '✨ Gemini kimliği okudu — alanları kontrol edip Kaydet’e basın.'
+                                          : res.needs_check
+                                          ? '⚠️ Okuma kesin değil (numara doğrulanamadı) — belgeyle karşılaştırıp düzeltin, sonra Kaydet.'
+                                          : res.id_type === 'PASAPORT'
                                           ? '📷 Pasaport okundu — lütfen pasaport numarasını ve soyadı belgeyle karşılaştırıp Kaydet’e basın (parlama tek haneyi yanlış okutabilir).'
                                           : '📷 Kimlik okundu — alanları kontrol edip Kaydet’e basın.');
                                       } catch { setScanProgress(''); }
@@ -12126,7 +12194,7 @@ export default function YonetimApp() {
                                             const files = ev.target.files;
                                             if (!files?.length) return;
                                             try {
-                                              const res = await scanIdDocuments(files, setScanProgress);
+                                              const res = await scanIdDocuments(files, setScanProgress, { aiAuth: staffApiAuth });
                                               setScanProgress('');
                                               if (!res) return;
                                               await saveScanToGuest(activeRes, g, res);
@@ -12162,7 +12230,7 @@ export default function YonetimApp() {
                                         const files = ev.target.files;
                                         if (!files?.length) return;
                                         try {
-                                          const res = await scanIdDocuments(files, setScanProgress);
+                                          const res = await scanIdDocuments(files, setScanProgress, { aiAuth: staffApiAuth });
                                           setScanProgress('');
                                           if (!res) return;
                                           await saveScanToGuest(activeRes, g, res);
@@ -12333,7 +12401,7 @@ export default function YonetimApp() {
                             onChange={async (ev) => {
                               if (!ev.target.files?.length) return;
                               try {
-                                const res = await scanIdDocuments(ev.target.files, setScanProgress);
+                                const res = await scanIdDocuments(ev.target.files, setScanProgress, { aiAuth: staffApiAuth });
                                 setScanProgress('');
                                 if (!res) return;
                                 setExtraGuest((prev) => ({
@@ -13671,7 +13739,7 @@ export default function YonetimApp() {
                   if (!files?.length) return;
                   setModaAiLoading(true);
                   try {
-                    const res = await scanIdDocuments(files, setScanProgress);
+                    const res = await scanIdDocuments(files, setScanProgress, { aiAuth: staffApiAuth });
                     const ocrSnippet = [
                       res.full_name && `Ad Soyad: ${res.full_name}`,
                       res.id_type && `Belge: ${res.id_type}`,
@@ -14090,7 +14158,7 @@ export default function YonetimApp() {
                             onChange={async (ev) => {
                               if (!ev.target.files?.length) return;
                               try {
-                                const res = await scanIdDocuments(ev.target.files, setScanProgress);
+                                const res = await scanIdDocuments(ev.target.files, setScanProgress, { aiAuth: staffApiAuth });
                                 setScanProgress('');
                                 if (!res) return;
                                 const updated = newResGuests.map((item, i) => i === idx ? {
