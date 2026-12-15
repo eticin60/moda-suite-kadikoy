@@ -323,6 +323,8 @@ export default function YonetimApp() {
   const [inventory, setInventory] = useState([]);
   const [ledger, setLedger] = useState([]);
   const [otaPayoutRows, setOtaPayoutRows] = useState([]); // Airbnb ödeme CSV satırları (Kasa raporu için)
+  const [expInvSel, setExpInvSel] = useState({}); // Expedia: fatura kesildi işaretlenecek rezervasyonlar
+  const [expInvDate, setExpInvDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [statusMsg, setStatusMsg] = useState('');
 
   const [newRes, setNewRes] = useState({
@@ -8196,12 +8198,69 @@ export default function YonetimApp() {
                 const airbnbFeeSum = airbnbLinesInPeriod.reduce((s, p) => s + Number(p.host_fee || 0), 0);
                 const airbnbGrossSum = airbnbLinesInPeriod.reduce((s, p) => s + Number(p.gross || 0), 0);
                 const airbnbPendingSum = airbnbPayoutsInPeriod.filter((p) => p.arrival_date && p.arrival_date > todayStr).reduce((s, p) => s + Number(p.paid_out ?? p.amount ?? 0), 0);
+                // Kasaya yalnız GERÇEKTEN yatan para yazılır: hesaba geçiş tarihi bugün veya öncesi olan Airbnb ödemeleri
+                const airbnbPaidRows = airbnbPayoutsInPeriod.filter((p) => !p.arrival_date || p.arrival_date <= todayStr);
+                const airbnbPaidSum = airbnbPaidRows.reduce((s, p) => s + Number(p.paid_out ?? p.amount ?? 0), 0);
+                const airbnbPendingAll = otaPayoutRows.filter((p) => p.channel === 'airbnb' && p.line_type === 'payout' && p.arrival_date && p.arrival_date > todayStr);
+                const airbnbPendingAllSum = airbnbPendingAll.reduce((s, p) => s + Number(p.paid_out ?? p.amount ?? 0), 0);
                 // Expedia Collect: parayı Expedia toplar, otele sonra öder → alacak
                 const fxOf = (cur) => (cur === 'EUR' ? fxRates.EUR : cur === 'USD' ? fxRates.USD : 1);
                 const allResForRep = (historyReservations.length ? historyReservations : reservations).filter((r) => r && !['cancelled', 'no_show', 'blocked'].includes(r.status));
                 const expediaCollect = allResForRep.filter((r) => r.channel === 'expedia' && r.payment_collector === 'expedia_payout' && inPeriod(r.check_out) && Number(r.guest_paid_total || 0) > 0 && !r.payment_breakdown?.ota_payout_received);
                 const expediaNetTry = expediaCollect.reduce((s, r) => s + Number(r.net_payout_to_hotel || r.guest_paid_total || 0) * fxOf(r.currency), 0);
                 const expediaGrossTry = expediaCollect.reduce((s, r) => s + Number(r.guest_paid_total || 0) * fxOf(r.currency), 0);
+                // Bugün itibarıyla Expedia'nın otele borcu (dönemden bağımsız, giriş yapılmış / çıkmış)
+                const expediaPendingAll = allResForRep.filter((r) => r.channel === 'expedia' && r.payment_collector === 'expedia_payout' && r.check_in >= '2026-12-01' && r.check_in <= todayStr && Number(r.guest_paid_total || 0) > 0 && !r.payment_breakdown?.ota_payout_received);
+                const expediaPendingAllTry = expediaPendingAll.reduce((s, r) => s + Number(r.net_payout_to_hotel || r.guest_paid_total || 0) * fxOf(r.currency), 0);
+                // Misafirlerden alınacak (otelde tahsil edilen rezervasyonlar; OTA hariç)
+                const guestDebts = allResForRep.filter((r) => r.check_in >= '2026-12-01' && r.check_in <= todayStr && ['checked_in', 'checked_out', 'confirmed'].includes(r.status) && !/airbnb_payout|expedia_payout|booking_payout/.test(String(r.payment_collector || '')) && Number(r.remaining_balance || 0) > 0.5);
+                const guestDebtTry = guestDebts.reduce((s, r) => s + Number(r.remaining_balance || 0) * fxOf(r.currency), 0);
+                // Expedia, faturayı kestikten 38 gün sonra öder; fatura kesilmeden sayaç başlamaz.
+                const EXPEDIA_PAY_DAYS = 38;
+                const expDue = (r) => {
+                  const inv = r.payment_breakdown?.expedia_invoice_date;
+                  if (!inv) return null;
+                  const d = new Date(`${inv}T12:00:00`);
+                  d.setDate(d.getDate() + EXPEDIA_PAY_DAYS);
+                  const due = toLocalDateStr(d);
+                  const left = Math.round((new Date(`${due}T12:00:00`) - new Date(`${todayStr}T12:00:00`)) / 86400000);
+                  return { inv, due, left };
+                };
+                const expNoInvoice = expediaPendingAll.filter((r) => !r.payment_breakdown?.expedia_invoice_date);
+                const expWaiting = expediaPendingAll.filter((r) => r.payment_breakdown?.expedia_invoice_date).sort((a, b) => String(expDue(a).due).localeCompare(String(expDue(b).due)));
+                const markExpediaInvoiced = async () => {
+                  const ids = Object.keys(expInvSel).filter((k) => expInvSel[k]);
+                  if (!ids.length) { setStatusMsg('Önce fatura kesilen rezervasyonları seçin.'); return; }
+                  for (const id of ids) {
+                    const r = expediaPendingAll.find((x) => x.id === id);
+                    if (!r) continue;
+                    await supabase.from('reservations').update({ payment_breakdown: { ...(r.payment_breakdown || {}), expedia_invoice_date: expInvDate } }).eq('id', id);
+                    void recordStaffAction?.('EXPEDIA_FATURA', r.reservation_code, `Expedia faturası kesildi: ${expInvDate} → beklenen ödeme +${EXPEDIA_PAY_DAYS} gün`);
+                  }
+                  setExpInvSel({});
+                  setStatusMsg(`🧾 ${ids.length} Expedia rezervasyonu "fatura kesildi" (${expInvDate}) olarak işaretlendi. Ödeme ${EXPEDIA_PAY_DAYS} gün sonra beklenir.`);
+                  void loadAll();
+                };
+                const markExpediaReceived = (r) => {
+                  const net = Number(r.net_payout_to_hotel || r.guest_paid_total || 0);
+                  const cur = r.currency || 'TRY';
+                  const rn = rooms.find((x) => x.id === r.room_id)?.room_number || r.room_id;
+                  setConfirmAction({
+                    title: `✈️ Expedia ödemesi geldi mi? — Oda ${rn}`,
+                    message: `${r.reservation_code} için Expedia'nın otele ödediği ${currencySymbol(cur)}${net.toLocaleString('tr-TR')} kasaya GELİR olarak yazılacak.`,
+                    details: 'Yalnız para banka hesabına geçtiyse onaylayın. Kasa defterine "Expedia" yöntemiyle kayıt düşülür ve bu rezervasyon alacak listesinden çıkar.',
+                    confirmLabel: '✅ Evet, para hesaba geçti',
+                    tone: 'emerald',
+                    onConfirm: async () => {
+                      const ok = await addLedger({ entry_date: todayStr, entry_type: 'gelir', category: 'konaklama', amount: net, description: `Expedia ödemesi • Oda ${rn} (${r.reservation_code})`, payment_method: `Expedia [${cur}]` });
+                      if (!ok) return;
+                      await supabase.from('reservations').update({ payment_breakdown: { ...(r.payment_breakdown || {}), ota_payout_received: todayStr, ota_payout_amount: net } }).eq('id', r.id);
+                      void recordStaffAction?.('OTA_ODEME_GELDI', r.reservation_code, `Expedia ödemesi kasaya yazıldı: ${currencySymbol(cur)}${net}`);
+                      setStatusMsg(`✅ Expedia ödemesi kasaya yazıldı (Oda ${rn}).`);
+                      void loadAll();
+                    },
+                  });
+                };
                 const repRowsAll = ledger.filter((l) => inPeriod(l.entry_date));
                 // CSV yüklüyse defterdeki elle girilmiş Airbnb satırları çift sayılmasın
                 const manualAirbnbRows = hasAirbnbCsv ? repRowsAll.filter((l) => /airbnb/i.test(String(l.payment_method || ''))) : [];
@@ -8246,8 +8305,8 @@ export default function YonetimApp() {
                   let count = rows.length;
                   let note = '';
                   if (md.key === 'airbnb' && hasAirbnbCsv) {
-                    inc += airbnbPayoutSum;
-                    count += airbnbPayoutsInPeriod.length;
+                    inc += airbnbPaidSum;
+                    count += airbnbPaidRows.length;
                     note = airbnbPendingSum > 0 ? `₺${Math.round(airbnbPendingSum).toLocaleString('tr-TR')} yolda` : 'bankaya yatan';
                   }
                   if (md.key === 'expedia') {
@@ -8255,7 +8314,7 @@ export default function YonetimApp() {
                   }
                   return { ...md, count, inc, exp, net: inc - exp, note };
                 });
-                const totalRepInc = repRows.filter((l) => l.entry_type === 'gelir').reduce((s, l) => s + toTry(l), 0) + (hasAirbnbCsv ? airbnbPayoutSum : 0);
+                const totalRepInc = repRows.filter((l) => l.entry_type === 'gelir').reduce((s, l) => s + toTry(l), 0) + (hasAirbnbCsv ? airbnbPaidSum : 0);
                 const totalRepExp = repRows.filter((l) => l.entry_type !== 'gelir').reduce((s, l) => s + toTry(l), 0);
                 const totalRepNet = totalRepInc - totalRepExp;
 
@@ -8378,7 +8437,7 @@ export default function YonetimApp() {
                               <table><thead><tr><th>Yöntem</th><th>Adet</th><th>Gelir</th><th>Gider</th><th>Net</th></tr></thead><tbody>${mRowsHtml || '<tr><td colspan="5">Kayıt yok</td></tr>'}</tbody></table>
                               <h3>Kanal Bazlı Konaklama</h3>
                               <table><thead><tr><th>Kanal</th><th>Rez.</th><th>Gece</th><th>Brüt</th><th>Komisyon</th><th>Net</th><th>Açık/Alacak</th></tr></thead><tbody>${chList.map((c) => `<tr><td>${c.label}</td><td>${c.count}</td><td>${c.nights}</td><td>${fmtT(c.gross)}</td><td>${fmtT(c.comm)}</td><td><strong>${fmtT(c.net)}</strong></td><td>${fmtT(c.open)}</td></tr>`).join('') || '<tr><td colspan="7">Kayıt yok</td></tr>'}</tbody></table>
-                              <p>Airbnb bankaya ödeme: ${fmtT(airbnbPayoutSum)} • Expedia alacağı: ${fmtT(expediaNetTry)}</p>
+                              <p>Airbnb hesaba geçen: ${fmtT(airbnbPaidSum)} • Airbnb yolda: ${fmtT(airbnbPendingAllSum)} • Expedia alacağı: ${fmtT(expediaPendingAllTry)} • Misafirlerden alınacak: ${fmtT(guestDebtTry)}</p>
                               <h3>Kategori Bazlı Dağılım</h3>
                               <table><thead><tr><th>Kategori</th><th>Adet</th><th>Gelir</th><th>Gider</th><th>Net</th></tr></thead><tbody>${cRowsHtml || '<tr><td colspan="5">Kayıt yok</td></tr>'}</tbody></table>
                               <h3>Hareket Dökümü</h3>
@@ -8391,6 +8450,98 @@ export default function YonetimApp() {
                         </button>
                       </div>
                     </div>
+
+                    {(() => {
+                      const hotelInc = methodStats.filter((m) => !['airbnb', 'expedia'].includes(m.key)).reduce((t, m) => t + m.inc, 0) + repRows.filter((l) => l.entry_type === 'gelir' && classifyMethod(l.payment_method) === 'diger').reduce((t, l) => t + toTry(l), 0);
+                      const airInc = methodStats.find((m) => m.key === 'airbnb')?.inc || 0;
+                      const expInc = methodStats.find((m) => m.key === 'expedia')?.inc || 0;
+                      const expCats = catList.filter((c) => c.exp > 0);
+                      const expectedTotal = airbnbPendingAllSum + expediaPendingAllTry + guestDebtTry;
+                      const Row = ({ label, value, sub, tone = 'text-white', bold }) => (
+                        <div className="flex items-baseline justify-between gap-3 py-1 border-b border-white/5">
+                          <div className="min-w-0"><div className={bold ? 'font-bold text-white' : 'text-gray-200'}>{label}</div>{sub && <div className="text-[10px] text-gray-400">{sub}</div>}</div>
+                          <div className={`font-bold whitespace-nowrap ${tone}`}>{value}</div>
+                        </div>
+                      );
+                      return (
+                        <div className="grid lg:grid-cols-3 gap-3">
+                          <div className="rounded-2xl bg-emerald-950/40 border border-emerald-400/35 p-3">
+                            <div className="font-bold text-emerald-200 mb-1">① GELİR — kasaya / bankaya GERÇEKTEN giren</div>
+                            <Row label="🏨 Otelde tahsil (nakit, POS, IBAN)" value={fmtT(hotelInc)} sub="Misafirden alınan konaklama + ekstra + kafe" tone="text-emerald-300" />
+                            <Row label="🏠 Airbnb'nin hesaba yatırdığı" value={fmtT(airInc)} sub={hasAirbnbCsv ? `${airbnbPaidRows.length} ödeme • yolda olanlar dahil DEĞİL` : 'Airbnb ödeme dosyası yüklenmemiş'} tone="text-emerald-300" />
+                            <Row label="✈️ Expedia'nın hesaba yatırdığı" value={fmtT(expInc)} sub="Alacak listesinde 'Para geldi' ile işaretlenenler" tone="text-emerald-300" />
+                            <Row label="TOPLAM GELİR" value={`+${fmtT(totalRepInc)}`} tone="text-emerald-300" bold />
+                          </div>
+                          <div className="rounded-2xl bg-rose-950/35 border border-rose-400/35 p-3">
+                            <div className="font-bold text-rose-200 mb-1">② GİDER — kasadan çıkan</div>
+                            {expCats.length === 0 ? (
+                              <div className="text-[11px] text-amber-200 py-2">Bu dönemde hiç gider girilmemiş. Maaş, fatura, tedarik, temizlik ödemelerini "Gider" olarak girin; yoksa net kâr olduğundan yüksek görünür.</div>
+                            ) : expCats.map((c) => <Row key={c.label} label={c.label} value={`-${fmtT(c.exp)}`} sub={`${c.count} hareket`} tone="text-rose-300" />)}
+                            <Row label="TOPLAM GİDER" value={`-${fmtT(totalRepExp)}`} tone="text-rose-300" bold />
+                            <div className="mt-2 rounded-xl bg-black/40 border border-white/15 px-3 py-2 flex items-center justify-between">
+                              <span className="font-bold text-white">③ NET KASA (Gelir − Gider)</span>
+                              <span className={`text-lg font-serif font-bold ${totalRepNet >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{fmtT(totalRepNet)}</span>
+                            </div>
+                          </div>
+                          <div className="rounded-2xl bg-amber-950/30 border border-amber-400/35 p-3">
+                            <div className="font-bold text-amber-200 mb-1">④ BEKLENEN — henüz gelmedi, kâra YAZILMAZ</div>
+                            <Row label="🏠 Airbnb yolda" value={fmtT(airbnbPendingAllSum)} sub={airbnbPendingAll.length ? `${airbnbPendingAll.length} ödeme • hesaba geçiş: ${[...new Set(airbnbPendingAll.map((p) => p.arrival_date))].sort().join(', ')}` : 'Yolda ödeme yok'} tone="text-amber-300" />
+                            <Row label="✈️ Expedia'nın otele borcu" value={fmtT(expediaPendingAllTry)} sub={`${expediaPendingAll.length} rezervasyon • ${expNoInvoice.length} fatura bekliyor, ${expWaiting.length} ödeme bekliyor`} tone="text-amber-300" />
+                            <Row label="👤 Misafirlerden alınacak" value={fmtT(guestDebtTry)} sub={`${guestDebts.length} rezervasyonda açık bakiye`} tone="text-amber-300" />
+                            <Row label="TOPLAM BEKLENEN" value={fmtT(expectedTotal)} tone="text-amber-300" bold />
+                            {expediaPendingAll.length > 0 && (
+                              <div className="mt-2 space-y-2 text-[10px]">
+                                <div className="text-gray-300">Expedia faturayı kestikten <strong>{EXPEDIA_PAY_DAYS} gün</strong> sonra öder. Fatura kesilmeden süre başlamaz.</div>
+                                {expNoInvoice.length > 0 && (
+                                  <div className="rounded-lg border border-rose-400/30 bg-rose-950/30 p-1.5 space-y-1">
+                                    <div className="font-bold text-rose-200">🧾 Fatura kesilmedi ({expNoInvoice.length}) — ödeme saati başlamadı</div>
+                                    {expNoInvoice.map((r) => (
+                                      <label key={r.id} className="flex items-center gap-2 bg-black/30 rounded px-1.5 py-0.5 cursor-pointer">
+                                        {session && <input type="checkbox" checked={!!expInvSel[r.id]} onChange={(e) => setExpInvSel((m) => ({ ...m, [r.id]: e.target.checked }))} />}
+                                        <span className="text-gray-200 truncate flex-1">Oda {rooms.find((x) => x.id === r.room_id)?.room_number || r.room_id} • {r.check_in}→{r.check_out} • {(r.reservation_guests || [])[0]?.full_name || r.reservation_code}</span>
+                                        <span className="text-amber-300 font-bold">{currencySymbol(r.currency)}{Number(r.net_payout_to_hotel || r.guest_paid_total || 0).toLocaleString('tr-TR')}</span>
+                                      </label>
+                                    ))}
+                                    {session && (
+                                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                        <span className="text-gray-300">Fatura tarihi:</span>
+                                        <input type="date" value={expInvDate} onChange={(e) => setExpInvDate(e.target.value)} className="px-1.5 py-0.5 rounded bg-[#101c36] border border-white/15 text-white" />
+                                        <button type="button" onClick={markExpediaInvoiced} className="px-2 py-0.5 rounded bg-amber-500/30 border border-amber-400/50 text-amber-100 font-bold">Seçilenlere fatura kesildi</button>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                                {expWaiting.length > 0 && (
+                                  <div className="rounded-lg border border-sky-400/30 bg-sky-950/30 p-1.5 space-y-1">
+                                    <div className="font-bold text-sky-200">⏳ Fatura kesildi, ödeme bekleniyor ({expWaiting.length})</div>
+                                    {expWaiting.map((r) => {
+                                      const d = expDue(r);
+                                      return (
+                                        <div key={r.id} className="flex items-center justify-between gap-2 bg-black/30 rounded px-1.5 py-0.5">
+                                          <span className="text-gray-200 truncate">Oda {rooms.find((x) => x.id === r.room_id)?.room_number || r.room_id} • fatura {d.inv} • <strong className={d.left < 0 ? 'text-rose-300' : 'text-sky-200'}>ödeme {d.due} {d.left < 0 ? `(${-d.left} gün GECİKTİ)` : `(${d.left} gün kaldı)`}</strong></span>
+                                          <span className="text-amber-300 font-bold shrink-0">{currencySymbol(r.currency)}{Number(r.net_payout_to_hotel || r.guest_paid_total || 0).toLocaleString('tr-TR')}</span>
+                                          {session && <button type="button" onClick={() => markExpediaReceived(r)} className="px-2 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/40 text-emerald-100 font-bold shrink-0">Para geldi</button>}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                            {guestDebts.length > 0 && (
+                              <div className="mt-2 space-y-1 max-h-32 overflow-y-auto">
+                                {guestDebts.map((r) => (
+                                  <button key={r.id} type="button" onClick={() => { setFocusedResId(r.id); setSelectedRoomModal(r.room_id); }} className="w-full text-left flex justify-between gap-2 text-[10px] bg-black/30 hover:bg-black/50 rounded-lg px-2 py-1">
+                                    <span className="text-gray-200 truncate">Oda {rooms.find((x) => x.id === r.room_id)?.room_number || r.room_id} • {(r.reservation_guests || [])[0]?.full_name || r.reservation_code}</span>
+                                    <span className="text-amber-300 font-bold">{currencySymbol(r.currency)}{Number(r.remaining_balance || 0).toLocaleString('tr-TR')}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     <div className="grid sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-2.5">
                       {methodStats.map((m) => {
@@ -8449,7 +8600,7 @@ export default function YonetimApp() {
                         <div className="rounded-xl bg-rose-500/10 border border-rose-400/25 px-3 py-2">
                           <div className="font-bold text-rose-200">🏠 Airbnb (dönem)</div>
                           {hasAirbnbCsv ? (
-                            <div className="text-gray-200">Bankaya ödeme: <strong>{fmtT(airbnbPayoutSum)}</strong> ({airbnbPayoutsInPeriod.length} ödeme){airbnbPendingSum > 0 && <> • Yolda: <strong className="text-amber-300">{fmtT(airbnbPendingSum)}</strong></>} • Airbnb komisyonu: <strong className="text-rose-300">{fmtT(airbnbFeeSum)}</strong>{airbnbGrossSum > 0 && <> • Brüt: {fmtT(airbnbGrossSum)}</>}</div>
+                            <div className="text-gray-200">Hesaba geçen: <strong>{fmtT(airbnbPaidSum)}</strong> ({airbnbPaidRows.length} ödeme){airbnbPendingSum > 0 && <> • Yolda: <strong className="text-amber-300">{fmtT(airbnbPendingSum)}</strong></>} • Airbnb komisyonu: <strong className="text-rose-300">{fmtT(airbnbFeeSum)}</strong>{airbnbGrossSum > 0 && <> • Brüt: {fmtT(airbnbGrossSum)}</>}</div>
                           ) : (
                             <div className="text-gray-300">Airbnb ödeme dosyası yüklenmemiş. Aşağıdaki "🏠 Airbnb Ödemeleri" kutusundan CSV yükleyin.</div>
                           )}

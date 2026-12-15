@@ -44,14 +44,17 @@ export async function collectMorningBrief({ sbGet, now = new Date() }) {
   const today = ymd(now);
   const tomorrow = addDays(today, 1);
   const since24 = new Date(now.getTime() - 24 * 3600000).toISOString();
-  const [rooms, resRows, conflicts, gmailLogs, ledgerRows] = await Promise.all([
+  const [rooms, resRows, conflicts, gmailLogs, ledgerRows, airPending, expRows] = await Promise.all([
     sbGet('rooms?active=eq.true&select=id,room_number,name,is_public,housekeeping_status&order=room_number'),
     sbGet(`reservations?status=not.in.(cancelled,no_show)&check_out=gte.${addDays(today, -14)}&check_in=lte.${addDays(today, 14)}&select=id,reservation_code,room_id,check_in,check_out,status,channel,currency,guest_count,nights,guest_paid_total,paid_amount,folio_extras_total,late_checkout_fee,remaining_balance,payment_collector,rooms(room_number),reservation_guests(full_name,phone,kbs_reported,id_number)`),
     sbGet(`staff_action_logs?action_type=eq.REZ_CAKISMA&created_at=gte.${since24}&select=details,created_at&order=created_at`),
     sbGet(`automation_logs?job_name=eq.gmail-import&created_at=gte.${since24}&status=in.(logged_only,create_failed)&select=status,details&order=created_at`),
-    sbGet(`finance_ledger?entry_type=eq.gelir&entry_date=gte.${addDays(today, -60)}&select=amount,description,payment_method,entry_date`),
+    sbGet(`finance_ledger?entry_date=gte.${addDays(today, -60)}&select=amount,description,payment_method,entry_date,entry_type,category`),
+    sbGet(`ota_payouts?line_type=eq.payout&arrival_date=gt.${today}&select=paid_out,amount,arrival_date,channel`),
+    sbGet(`reservations?channel=eq.expedia&payment_collector=eq.expedia_payout&check_in=gte.2026-12-01&check_in=lte.${today}&status=not.in.(cancelled,no_show,blocked)&select=reservation_code,net_payout_to_hotel,guest_paid_total,currency,payment_breakdown,room_id`),
   ]);
-  const LEDGER = Array.isArray(ledgerRows) ? ledgerRows : [];
+  const LEDGER_ALL = Array.isArray(ledgerRows) ? ledgerRows : [];
+  const LEDGER = LEDGER_ALL.filter((l) => l.entry_type === 'gelir');
   const R = Array.isArray(resRows) ? resRows : [];
   const RM = (Array.isArray(rooms) ? rooms : []).sort((a, b) => Number(a.room_number) - Number(b.room_number));
   const live = (r) => !isBlock(r);
@@ -119,6 +122,35 @@ export async function collectMorningBrief({ sbGet, now = new Date() }) {
     if (publicIds.size && occ / publicIds.size >= 0.8) busy.push(`${fmtDay(night, false)} (${occ}/${publicIds.size})`);
   }
 
+  // Dünün kasası (yalnız gerçekten giren/çıkan para)
+  const yesterday = addDays(today, -1);
+  const curOf = (l) => (/\[EUR\]/.test(l.payment_method || '') ? 'EUR' : /\[USD\]/.test(l.payment_method || '') ? 'USD' : 'TRY');
+  const methodOf = (m) => { const t = String(m || '').toLowerCase(); if (/nakit|cash/.test(t)) return 'Nakit'; if (/pos|kart/.test(t)) return 'POS/Kart'; if (/iban|havale|eft/.test(t)) return 'IBAN'; if (/airbnb/.test(t)) return 'Airbnb'; if (/expedia/.test(t)) return 'Expedia'; return 'Diğer'; };
+  const yRows = LEDGER_ALL.filter((l) => l.entry_date === yesterday);
+  const yIn = {}; const yOut = {};
+  yRows.forEach((l) => { const k = `${methodOf(l.payment_method)}|${curOf(l)}`; const tgt = l.entry_type === 'gelir' ? yIn : yOut; tgt[k] = (tgt[k] || 0) + Number(l.amount || 0); });
+  const fmtBag = (bag) => Object.entries(bag).map(([k, v]) => { const [m, c] = k.split('|'); return `${m} ${money(v, c)}`; }).join(', ');
+  const sumTry = (bag) => Object.entries(bag).filter(([k]) => k.endsWith('|TRY')).reduce((t, [, v]) => t + v, 0);
+  const yArr = R.filter((r) => live(r) && r.check_in === yesterday && r.status !== 'confirmed').length;
+  const yDep = R.filter((r) => live(r) && r.check_out === yesterday && r.status === 'checked_out').length;
+  const yesterdayInfo = { label: fmtDay(yesterday), inText: fmtBag(yIn) || 'kayıt yok', outText: fmtBag(yOut) || 'gider girilmemiş', inTry: sumTry(yIn), outTry: sumTry(yOut), arrivals: yArr, departures: yDep, count: yRows.length };
+  const airPend = (Array.isArray(airPending) ? airPending : []).filter((p) => !p.channel || p.channel === 'airbnb');
+  const airbnbPending = { sum: airPend.reduce((t, p) => t + Number(p.paid_out ?? p.amount ?? 0), 0), dates: [...new Set(airPend.map((p) => p.arrival_date))].sort() };
+  const expPend = (Array.isArray(expRows) ? expRows : []).filter((r) => Number(r.guest_paid_total || 0) > 0 && !r.payment_breakdown?.ota_payout_received);
+  // Expedia faturadan 38 gün sonra öder; fatura kesilmeden süre başlamaz
+  const expAmt = (r) => money(Number(r.net_payout_to_hotel || r.guest_paid_total || 0), r.currency);
+  const expRoom = (r) => RM.find((m) => m.id === r.room_id)?.room_number || r.room_id;
+  const expNoInv = expPend.filter((r) => !r.payment_breakdown?.expedia_invoice_date).map((r) => `Oda ${expRoom(r)} ${expAmt(r)}`);
+  const expWait = expPend.filter((r) => r.payment_breakdown?.expedia_invoice_date).map((r) => { const due = addDays(r.payment_breakdown.expedia_invoice_date, 38); return { text: `Oda ${expRoom(r)} ${expAmt(r)} → ${fmtDay(due, false)}${due < today ? ' (GECİKTİ)' : ''}`, due }; }).sort((a, b) => a.due.localeCompare(b.due));
+  const expediaPending = { noInvoice: expNoInv, waiting: expWait.map((x) => x.text), count: expPend.length, eur: expPend.filter((r) => r.currency === 'EUR').reduce((t, r) => t + Number(r.net_payout_to_hotel || r.guest_paid_total || 0), 0), tl: expPend.filter((r) => r.currency !== 'EUR').reduce((t, r) => t + Number(r.net_payout_to_hotel || r.guest_paid_total || 0), 0) };
+  const week = [];
+  for (let i = 0; i < 7; i += 1) {
+    const night = addDays(today, i);
+    const occR = R.filter((r) => live(r) && publicIds.has(r.room_id) && r.check_in <= night && r.check_out > night && r.status !== 'checked_out');
+    const occ = new Set(occR.map((r) => r.room_id)).size;
+    week.push({ night, label: fmtDay(night, false), occ, total: publicIds.size, free: RM.filter((m) => m.is_public && !occR.some((r) => r.room_id === m.id)).map((m) => m.room_number) });
+  }
+
   // Yapılacaklar: sırayla, fiil ile, kime ait olduğu belli
   const todo = [];
   for (const b of board) {
@@ -132,10 +164,11 @@ export async function collectMorningBrief({ sbGet, now = new Date() }) {
   }
   for (const o of openOut) todo.push(`Oda ${o.room} (çıkmış, ${fmtDay(o.out, false)}): ${o.guest} — ${money(o.amount, o.currency)} ödeme alınmamış görünüyor. Alındıysa panele işleyin.`);
   for (const c of conflictsList) todo.push(`ÇİFT SATIŞ: ${c}`);
+  if (expNoInv.length) todo.push(`Expedia: ${expNoInv.length} rezervasyonun faturası kesilmedi (${expNoInv.join(', ')}). Fatura kesilmeden Expedia'nın 38 günlük ödeme süresi başlamaz; faturayı kestirip Kasa → Beklenen bölümünde işaretleyin.`);
   if (unmatched.length) todo.push(`${unmatched.length} OTA onay maili panelde eşleşmedi; rezervasyonun panelde olduğunu kontrol edin.`);
 
   return {
-    today, dateLabel: fmtDay(today), board, todo, openOut, dueToday, dueText: Object.entries(dueToday).map(([c, v]) => money(v, c)).join(' + ') || '—', tomorrowArrivals, conflictsList, unmatched, busy,
+    today, dateLabel: fmtDay(today), board, todo, openOut, dueToday, yesterdayInfo, airbnbPending, expediaPending, week, dueText: Object.entries(dueToday).map(([c, v]) => money(v, c)).join(' + ') || '—', tomorrowArrivals, conflictsList, unmatched, busy,
     counts: {
       arrivals: board.filter((b) => b.state === 'arrival' || b.state === 'turnover').length,
       departures: board.filter((b) => b.state === 'departure' || b.state === 'turnover').length,
@@ -155,6 +188,21 @@ export function formatMorningBriefText(d) {
   L.push(`☀️ *GÜNAYDIN — ${d.dateLabel}*`);
   L.push(`Bu gece ${d.counts.occTonight}/${d.counts.publicRooms} oda dolu • Bugün ${d.counts.arrivals} giriş, ${d.counts.departures} çıkış • Tahsil edilecek: ${d.dueText}`);
   L.push('');
+  const y = d.yesterdayInfo;
+  L.push(`📊 *DÜN (${y.label})*`);
+  L.push(`Kasaya giren: ${y.inText}${y.inTry ? ` → toplam ₺${Math.round(y.inTry).toLocaleString('tr-TR')}` : ''}`);
+  L.push(`Kasadan çıkan: ${y.outText}`);
+  L.push(`${y.arrivals} giriş, ${y.departures} çıkış yapıldı.`);
+  L.push('');
+  L.push('💰 *PARA DURUMU*');
+  const owe = d.board.filter((b) => b.balance > 0.5).map((b) => `Oda ${b.room} ${money(b.balance, b.currency)}`).concat(d.openOut.map((o) => `Oda ${o.room} (çıkmış) ${money(o.amount, o.currency)}`));
+  L.push(`Misafirlerden alınacak: ${owe.length ? `${owe.join(', ')} → toplam ${d.dueText}` : 'yok ✓'}`);
+  L.push(`Airbnb'den yolda: ${d.airbnbPending.sum ? `${money(d.airbnbPending.sum)} (hesaba geçiş ${d.airbnbPending.dates.map((x) => fmtDay(x, false)).join(', ')})` : 'yok'}`);
+  L.push(`Expedia'nın otele borcu: ${d.expediaPending.count ? `${d.expediaPending.count} rezervasyon, ${[d.expediaPending.eur ? money(d.expediaPending.eur, 'EUR') : '', d.expediaPending.tl ? money(d.expediaPending.tl) : ''].filter(Boolean).join(' + ')}` : 'yok'}`);
+  if (d.expediaPending.noInvoice.length) L.push(`   🧾 Fatura kesilmedi (38 gün başlamadı): ${d.expediaPending.noInvoice.join(', ')} → faturayı kestirin, panelde işaretleyin.`);
+  if (d.expediaPending.waiting.length) L.push(`   ⏳ Ödeme tarihi: ${d.expediaPending.waiting.join(', ')}`);
+  L.push('_Not: Yolda/alacak olan para kâra yazılmaz; hesaba geçince kasaya girer._');
+  L.push('');
   L.push(`✅ *BUGÜN YAPILACAKLAR (${d.todo.length})*`);
   if (d.todo.length) d.todo.forEach((t, i) => L.push(`${i + 1}. ${t}`));
   else L.push('Bekleyen iş yok. 👍');
@@ -173,6 +221,8 @@ export function formatMorningBriefText(d) {
     L.push('', `📅 *YARIN GELECEKLER (${d.tomorrowArrivals.length})*`);
     d.tomorrowArrivals.forEach((a) => L.push(`• Oda ${a.room}: ${a.guest} (${a.channel}, ${a.nights} gece)`));
   }
+  L.push('', '📅 *ÖNÜMÜZDEKİ 7 GECE*');
+  d.week.forEach((w) => L.push(`• ${w.label}: ${w.occ}/${w.total} dolu${w.free.length ? ` — boş: ${w.free.join(', ')}` : ' — TAM DOLU'}`));
   if (d.busy.length) L.push('', `📈 *Doluluk yüksek günler (fiyat artırılabilir):* ${d.busy.join(', ')}`);
   L.push('', '_Moda Suite otomatik sabah raporu_');
   return L.join('\n');
@@ -248,6 +298,16 @@ export function buildMorningBriefHtml(d, logoSrc = '') {
     <div class="stat"><span>Tahsil edilecek</span><strong style="color:#b91c1c;font-size:24px">${esc(d.dueText)}</strong></div>
     <div class="stat"><span>Yapılacak iş</span><strong style="color:${d.todo.length ? '#dc2626' : '#059669'}">${d.todo.length}</strong></div>
   </div>
+  ${(() => {
+    const y = d.yesterdayInfo;
+    const owe = d.board.filter((b) => b.balance > 0.5).map((b) => `<tr><td class="no">${esc(b.room)}</td><td>${esc(b.guest)}<br><span class="muted">${esc(b.folioText)}</span></td><td class="warn">${money(b.balance, b.currency)}</td></tr>`).join('') + d.openOut.map((o) => `<tr><td class="no">${esc(o.room)}</td><td>${esc(o.guest)} <span class="muted">(çıkmış)</span><br><span class="muted">${esc(o.folioText)}</span></td><td class="warn">${money(o.amount, o.currency)}</td></tr>`).join('');
+    return `<h3>Dünün Kasası — ${esc(y.label)}</h3>
+  <table><tbody><tr><th style="width:30%">Kasaya giren</th><td>${esc(y.inText)}${y.inTry ? ` <strong>→ ₺${Math.round(y.inTry).toLocaleString('tr-TR')}</strong>` : ''}</td></tr><tr><th>Kasadan çıkan</th><td>${esc(y.outText)}</td></tr><tr><th>Hareket</th><td>${y.arrivals} giriş, ${y.departures} çıkış</td></tr></tbody></table>
+  <h3>Para Durumu</h3>
+  <table><thead><tr><th>Oda</th><th>Misafirden alınacak (hesap dökümü)</th><th>Tutar</th></tr></thead><tbody>${owe || '<tr><td colspan="3" class="ok">Açık bakiye yok ✓</td></tr>'}</tbody></table>
+  <table><tbody><tr><th style="width:30%">Airbnb yolda</th><td>${d.airbnbPending.sum ? `${money(d.airbnbPending.sum)} — hesaba geçiş ${esc(d.airbnbPending.dates.map((x) => fmtDay(x, false)).join(', '))}` : 'Yok'}</td></tr><tr><th>Expedia'nın borcu</th><td>${d.expediaPending.count ? `${d.expediaPending.count} rezervasyon: ${[d.expediaPending.eur ? money(d.expediaPending.eur, 'EUR') : '', d.expediaPending.tl ? money(d.expediaPending.tl) : ''].filter(Boolean).join(' + ')}` : 'Yok'}${d.expediaPending.noInvoice.length ? `<div class="warn">🧾 Fatura kesilmedi (38 gün başlamadı): ${esc(d.expediaPending.noInvoice.join(', '))}</div>` : ''}${d.expediaPending.waiting.length ? `<div class="muted">⏳ Ödeme tarihi: ${esc(d.expediaPending.waiting.join(', '))}</div>` : ''}</td></tr></tbody></table>
+  <div class="muted" style="margin-top:6px">Yolda / alacak olan para kâra yazılmaz; hesaba geçince kasaya girer.</div>`;
+  })()}
   <h3>Bugün Yapılacaklar</h3>
   <table><thead><tr><th>#</th><th>Yapılacak İş</th><th>✓</th></tr></thead><tbody>${todoRows}</tbody></table>
   <h3>Oda Oda Durum</h3>
@@ -255,6 +315,8 @@ export function buildMorningBriefHtml(d, logoSrc = '') {
   ${openRows ? `<h3>Çıkmış Ama Ödemesi Açık Görünen</h3><table><thead><tr><th>Oda</th><th>Misafir / Kod</th><th>Tutar</th></tr></thead><tbody>${openRows}</tbody></table>` : ''}
   <h3>Yarın Gelecekler</h3>
   <table><thead><tr><th>Oda</th><th>Misafir</th><th>Kanal</th><th>Süre</th></tr></thead><tbody>${tmrRows}</tbody></table>
+  <h3>Önümüzdeki 7 Gece</h3>
+  <table><thead><tr><th>Gece</th><th>Doluluk</th><th>Boş odalar</th></tr></thead><tbody>${d.week.map((w) => `<tr><td>${esc(w.label)}</td><td><strong>${w.occ}/${w.total}</strong></td><td>${w.free.length ? esc(w.free.join(', ')) : '<span class="warn">TAM DOLU</span>'}</td></tr>`).join('')}</tbody></table>
   ${d.busy.length ? `<div class="box">📈 <strong>Doluluk yüksek, fiyat artırılabilir:</strong> ${esc(d.busy.join(', '))}</div>` : ''}
   <div class="foot">Moda Suit Kadıköy • otomatik sabah raporu • panel: modasuitehotel.com/yonetim</div>
   </div></body></html>`;
