@@ -892,8 +892,9 @@ async function processNightlyZReport(client, force = false, catchUpDate = null) 
     sbGet(`finance_ledger?entry_date=eq.${reportDate}&select=*`),
     sbGet(`folio_orders?created_at=gte.${reportDate}T00:00:00&select=*`),
   ]);
+  const otaPayouts = await sbGet('ota_payouts?channel=eq.airbnb&line_type=neq.payout&select=confirmation_code,line_date').catch(() => []);
 
-  const report = buildZReportData({ dateStr: reportDate, rooms, reservations, guests, ledger, orders });
+  const report = buildZReportData({ dateStr: reportDate, rooms, reservations, guests, ledger, orders, otaPayouts: Array.isArray(otaPayouts) ? otaPayouts : [] });
   const wid = await client.getNumberId(Z_REPORT_WHATSAPP_NUMBER);
   if (!wid) return;
 

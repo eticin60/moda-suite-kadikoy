@@ -501,6 +501,7 @@ export function buildCouponExpiryReminderMessage({ guestName = '', code = '', re
  */
 export function buildZReportData({
   dateStr,
+  otaPayouts = [],
   rooms = [],
   reservations = [],
   guests = [],
@@ -613,13 +614,22 @@ export function buildZReportData({
       const rG = act.reservation_guests?.length ? act.reservation_guests : guests.filter((g) => g.reservation_id === act.id);
       const gName = rG.map((g) => g.full_name).filter(Boolean).join(' & ') || act.reservation_code;
       const sym = act.currency === 'EUR' ? '€' : act.currency === 'USD' ? '$' : '₺';
-      const isOta = ['airbnb_payout', 'expedia_payout', 'booking_payout'].includes(act.payment_collector) || ['airbnb', 'expedia', 'booking'].some((k) => String(act.channel || '').toLowerCase().includes(k));
+      const isOta = ['airbnb_payout', 'expedia_payout', 'booking_payout'].includes(act.payment_collector) || (['airbnb', 'expedia', 'booking'].some((k) => String(act.channel || '').toLowerCase().includes(k)) && !String(act.payment_collector || '').startsWith('hotel')); // Hotel Collect = otelde tahsil
       const paid = Number(act.paid_amount || 0);
       const rem = Number(act.remaining_balance || 0);
       const paidToday = todayLedger.some((l) => l.entry_type === 'gelir' && String(l.description || '').includes(act.reservation_code));
       let payNote = '';
       if (isOta) {
-        payNote = `${String(act.channel || 'OTA').toUpperCase() === 'AIRBNB' ? 'Airbnb' : String(act.channel || 'OTA').toUpperCase() === 'EXPEDIA' ? 'Expedia' : 'Platform'} öder (misafirden alınmaz)${Number(act.folio_extras_total || 0) > 0 && rem > 0 ? ` • Ekstra borç: ${sym}${rem.toLocaleString('tr-TR')}` : ''}`;
+        const ch = String(act.channel || '').toLowerCase();
+        const price = Number(act.guest_paid_total || 0);
+        const priceTxt = price > 0 ? `${sym}${Math.round(price).toLocaleString('tr-TR')}` : '';
+        const code = String(act.external_reservation_id || '').toUpperCase() || (String(act.reservation_code || '').toUpperCase().match(/HM[A-Z0-9]{8}/) || [''])[0];
+        const pay = code ? otaPayouts.find((p) => String(p.confirmation_code || '').toUpperCase() === code) : null;
+        const dm = (d) => (d ? `${String(d).slice(8, 10)}.${String(d).slice(5, 7)}` : '');
+        if (ch.includes('airbnb')) payNote = `Airbnb ${priceTxt}${pay ? ` • ödeme ${dm(pay.line_date)} geldi ✓` : ' • ödeme bekleniyor'}`;
+        else if (ch.includes('expedia') || ch.includes('hotel')) payNote = `Expedia ${priceTxt} • sanal karttan çekilecek`;
+        else payNote = `Platform ${priceTxt}`;
+        if (Number(act.folio_extras_total || 0) > 0 && rem > 0) payNote += ` • Ekstra borç: ${sym}${rem.toLocaleString('tr-TR')}`;
       } else if (rem > 0 && paid > 0) {
         payNote = paidToday
           ? `Bugün dahil ödenen: ${sym}${paid.toLocaleString('tr-TR')} • Kalan borç: ${sym}${rem.toLocaleString('tr-TR')}`
@@ -627,7 +637,7 @@ export function buildZReportData({
       } else if (rem > 0) {
         payNote = `Kalan Borç: ${sym}${rem.toLocaleString('tr-TR')}`;
       } else if (paid > 0) {
-        payNote = paidToday ? `Bugün Ödendi: ${sym}${paid.toLocaleString('tr-TR')}` : `Daha Önce Ödendi (Borç Yok): ${sym}${paid.toLocaleString('tr-TR')}`;
+        payNote = paidToday ? `Bugün ödendi: ${sym}${paid.toLocaleString('tr-TR')}` : 'Ödendi ✓';
       } else {
         payNote = 'Ücretsiz / Cari (₺0)';
       }
