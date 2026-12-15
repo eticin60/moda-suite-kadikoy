@@ -16,8 +16,7 @@ export default async function handler(req, res) {
   const { text, mode = 'booking', today = new Date().toISOString().slice(0, 10) } = req.body || {};
   if (!text) return res.status(400).json({ error: 'Text required' });
 
-  const apiKey = process.env.VERCEL_AI_GATEWAY_API_KEY;
-  if (!apiKey) return res.status(500).json({ error: 'AI Gateway key missing' });
+  if (!process.env.VERCEL_AI_GATEWAY_API_KEY && !process.env.GEMINI_API_KEY) return res.status(500).json({ error: 'AI anahtarı tanımlı değil (VERCEL_AI_GATEWAY_API_KEY veya GEMINI_API_KEY)' });
 
   const prompt =
     mode === 'marketing'
@@ -68,18 +67,11 @@ Metin:\n${text}`
       : `Aşağıdaki düzensiz otel rezervasyon notunu JSON formatına çevir: {room_number (2-10), check_in (YYYY-MM-DD), check_out (YYYY-MM-DD), guest_name, phone, guest_count, amount, channel (airbnb|expedia|booking|whatsapp|direct), payment_collector (hotel_cash|hotel_iban|hotel_pos|airbnb_payout|expedia_payout|unpaid)}:\n${text}`;
 
   try {
-    const aiResp = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
+    const aiResp = await llmFetch({
         model: 'google/gemini-2.5-flash',
         messages: [{ role: 'user', content: prompt }],
         response_format: { type: 'json_object' },
-      }),
-    });
+      });
     const data = await aiResp.json();
     if (!aiResp.ok) {
       const errMsg = data?.error?.message || `AI Gateway HTTP ${aiResp.status}`;
@@ -98,8 +90,7 @@ async function handleIdScan(req, res) {
   if (!image || !/^data:image\/(jpeg|png|webp);base64,/.test(String(image))) return res.status(400).json({ error: 'image (data URL) required' });
   if (String(image).length > 4_000_000) return res.status(413).json({ error: 'Görsel çok büyük' });
 
-  const apiKey = process.env.VERCEL_AI_GATEWAY_API_KEY;
-  if (!apiKey) return res.status(500).json({ error: 'AI Gateway key missing' });
+  if (!process.env.VERCEL_AI_GATEWAY_API_KEY && !process.env.GEMINI_API_KEY) return res.status(500).json({ error: 'AI anahtarı tanımlı değil (VERCEL_AI_GATEWAY_API_KEY veya GEMINI_API_KEY)' });
 
   const prompt = `Bu fotoğraf bir kimlik kartı, pasaport veya ehliyet. Belgede YAZANI aynen oku; tahmin etme, uydurma.
 Pasaportta alttaki MRZ satırları varsa numara, doğum ve geçerlilik tarihini MRZ ile doğrula (MRZ ile ön yüz çelişirse MRZ'yi kullan).
@@ -107,10 +98,7 @@ Okuyamadığın alanı boş string bırak. Sadece şu JSON'u döndür:
 {"doc_kind":"TC_KIMLIK|PASAPORT|EHLIYET|YABANCI_KIMLIK","first_name":"","last_name":"","id_number":"(T.C. kimlik no veya pasaport no)","doc_serial":"(T.C. kartındaki Seri No, ör. A03J21559)","nationality_iso3":"(ör. TUR, USA, DEU)","nationality_name":"","birth_date":"YYYY-MM-DD","birth_place":"","gender":"erkek|kadin|","doc_issue_date":"YYYY-MM-DD","doc_expiry":"YYYY-MM-DD","doc_authority":"","confidence":"high|medium|low","side":"front|back"}`;
 
   try {
-    const aiResp = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const aiResp = await llmFetch({
         model: 'google/gemini-2.5-flash',
         temperature: 0,
         messages: [
@@ -123,8 +111,7 @@ Okuyamadığın alanı boş string bırak. Sadece şu JSON'u döndür:
           },
         ],
         response_format: { type: 'json_object' },
-      }),
-    });
+      });
     const data = await aiResp.json();
     if (!aiResp.ok) return res.status(aiResp.status || 502).json({ error: data?.error?.message || `AI Gateway HTTP ${aiResp.status}` });
     const content = data?.choices?.[0]?.message?.content || '{}';
@@ -172,8 +159,7 @@ async function handleAgent(req, res, gate = {}) {
   // Rol istemciden değil doğrulamadan gelir (fiyat değişikliği gibi işlemler yalnız patron için planlanır)
   const role = gate.kind === 'user' || gate.kind === 'internal' ? 'patron' : gate.role || 'reception';
   if (!text) return res.status(400).json({ error: 'Text required' });
-  const apiKey = process.env.VERCEL_AI_GATEWAY_API_KEY;
-  if (!apiKey) return res.status(500).json({ error: 'AI Gateway key missing' });
+  if (!process.env.VERCEL_AI_GATEWAY_API_KEY && !process.env.GEMINI_API_KEY) return res.status(500).json({ error: 'AI anahtarı tanımlı değil (VERCEL_AI_GATEWAY_API_KEY veya GEMINI_API_KEY)' });
   const ctx = JSON.stringify(context || {}).slice(0, 60000);
   const msgs = [
     { role: 'system', content: AGENT_SYSTEM(today, role) },
@@ -184,11 +170,7 @@ async function handleAgent(req, res, gate = {}) {
     { role: 'user', content: String(text).slice(0, 6000) },
   ];
   try {
-    const aiResp = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'google/gemini-2.5-flash', temperature: 0.1, messages: msgs, response_format: { type: 'json_object' } }),
-    });
+    const aiResp = await llmFetch({ model: 'google/gemini-2.5-flash', temperature: 0.1, messages: msgs, response_format: { type: 'json_object' } });
     const data = await aiResp.json();
     if (!aiResp.ok) return res.status(aiResp.status || 502).json({ error: data?.error?.message || `AI Gateway HTTP ${aiResp.status}` });
     let parsed = {};
@@ -198,4 +180,25 @@ async function handleAgent(req, res, gate = {}) {
   } catch (err) {
     return res.status(500).json({ error: String(err) });
   }
+}
+
+
+// Önce Vercel AI Gateway; anahtar yoksa veya Gateway reddederse (ör. kart doğrulaması istenirse)
+// Google AI Studio Gemini API'sine (OpenAI uyumlu uç) düşer. Dönen değer fetch Response'tur.
+async function llmFetch(body) {
+  const gw = process.env.VERCEL_AI_GATEWAY_API_KEY;
+  const gem = process.env.GEMINI_API_KEY;
+  if (gw) {
+    const r = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${gw}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (r.ok || !gem || ![401, 402, 403, 429].includes(r.status)) return r;
+  }
+  return fetch('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${gem}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...body, model: String(body.model || 'gemini-2.5-flash').replace('google/', '') }),
+  });
 }
