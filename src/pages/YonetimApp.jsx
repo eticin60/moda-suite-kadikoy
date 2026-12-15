@@ -320,6 +320,7 @@ export default function YonetimApp() {
   const [orders, setOrders] = useState([]);
   const [inventory, setInventory] = useState([]);
   const [ledger, setLedger] = useState([]);
+  const [otaPayoutRows, setOtaPayoutRows] = useState([]); // Airbnb ödeme CSV satırları (Kasa raporu için)
   const [statusMsg, setStatusMsg] = useState('');
 
   const [newRes, setNewRes] = useState({
@@ -937,6 +938,15 @@ export default function YonetimApp() {
       setActiveKpiModal(null);
     }
   }, [isPatron, effectiveRole, activeTab, activeKpiModal]);
+
+  useEffect(() => {
+    if (!session) return undefined;
+    let alive = true;
+    supabase.from('ota_payouts').select('channel,line_type,line_date,arrival_date,confirmation_code,amount,paid_out,host_fee,gross,guest_name,listing,check_in,check_out,reservation_id')
+      .gte('line_date', '2026-12-01').order('line_date', { ascending: false }).limit(2000)
+      .then(({ data }) => { if (alive && Array.isArray(data)) setOtaPayoutRows(data); });
+    return () => { alive = false; };
+  }, [session, ledger.length]);
 
   const loadAll = async () => {
     if (isFetchingRef.current) {
@@ -8147,7 +8157,33 @@ export default function YonetimApp() {
                 const d7 = toLocalDateStr(new Date(nowObj.getTime() - 7 * 86400000));
                 const d30 = toLocalDateStr(new Date(nowObj.getTime() - 30 * 86400000));
                 const monthPrefix = todayStr.slice(0, 7);
-                const repRows = ledger.filter((l) => {
+                const inPeriod = (dt) => {
+                  dt = String(dt || '');
+                  if (!dt) return false;
+                  if (kasaReportPeriod === 'today') return dt === todayStr;
+                  if (kasaReportPeriod === '7d') return dt >= d7;
+                  if (kasaReportPeriod === '30d') return dt >= d30;
+                  if (kasaReportPeriod === 'month') return dt.startsWith(monthPrefix);
+                  return true;
+                };
+                // Airbnb parası kasa defterine girmez: Airbnb "Ödeme geçmişi" CSV'sinden gelen banka ödemeleri kullanılır.
+                const hasAirbnbCsv = otaPayoutRows.some((p) => p.channel === 'airbnb');
+                const airbnbPayoutsInPeriod = otaPayoutRows.filter((p) => p.channel === 'airbnb' && p.line_type === 'payout' && inPeriod(p.line_date));
+                const airbnbLinesInPeriod = otaPayoutRows.filter((p) => p.channel === 'airbnb' && p.line_type !== 'payout' && inPeriod(p.line_date));
+                const airbnbPayoutSum = airbnbPayoutsInPeriod.reduce((s, p) => s + Number(p.paid_out ?? p.amount ?? 0), 0);
+                const airbnbFeeSum = airbnbLinesInPeriod.reduce((s, p) => s + Number(p.host_fee || 0), 0);
+                const airbnbGrossSum = airbnbLinesInPeriod.reduce((s, p) => s + Number(p.gross || 0), 0);
+                const airbnbPendingSum = airbnbPayoutsInPeriod.filter((p) => p.arrival_date && p.arrival_date > todayStr).reduce((s, p) => s + Number(p.paid_out ?? p.amount ?? 0), 0);
+                // Expedia Collect: parayı Expedia toplar, otele sonra öder → alacak
+                const fxOf = (cur) => (cur === 'EUR' ? fxRates.EUR : cur === 'USD' ? fxRates.USD : 1);
+                const allResForRep = (historyReservations.length ? historyReservations : reservations).filter((r) => r && !['cancelled', 'no_show', 'blocked'].includes(r.status));
+                const expediaCollect = allResForRep.filter((r) => r.channel === 'expedia' && r.payment_collector === 'expedia_payout' && inPeriod(r.check_out) && Number(r.guest_paid_total || 0) > 0 && !r.payment_breakdown?.ota_payout_received);
+                const expediaNetTry = expediaCollect.reduce((s, r) => s + Number(r.net_payout_to_hotel || r.guest_paid_total || 0) * fxOf(r.currency), 0);
+                const expediaGrossTry = expediaCollect.reduce((s, r) => s + Number(r.guest_paid_total || 0) * fxOf(r.currency), 0);
+                const repRowsAll = ledger.filter((l) => inPeriod(l.entry_date));
+                // CSV yüklüyse defterdeki elle girilmiş Airbnb satırları çift sayılmasın
+                const manualAirbnbRows = hasAirbnbCsv ? repRowsAll.filter((l) => /airbnb/i.test(String(l.payment_method || ''))) : [];
+                const repRows = repRowsAll.filter((l) => !manualAirbnbRows.includes(l)).filter((l) => {
                   const dt = String(l.entry_date || '');
                   if (kasaReportPeriod === 'today') return dt === todayStr;
                   if (kasaReportPeriod === '7d') return dt >= d7;
@@ -8183,11 +8219,21 @@ export default function YonetimApp() {
                 ];
                 const methodStats = methodDefs.map((md) => {
                   const rows = repRows.filter((l) => classifyMethod(l.payment_method) === md.key);
-                  const inc = rows.filter((l) => l.entry_type === 'gelir').reduce((s, l) => s + toTry(l), 0);
+                  let inc = rows.filter((l) => l.entry_type === 'gelir').reduce((s, l) => s + toTry(l), 0);
                   const exp = rows.filter((l) => l.entry_type !== 'gelir').reduce((s, l) => s + toTry(l), 0);
-                  return { ...md, count: rows.length, inc, exp, net: inc - exp };
+                  let count = rows.length;
+                  let note = '';
+                  if (md.key === 'airbnb' && hasAirbnbCsv) {
+                    inc += airbnbPayoutSum;
+                    count += airbnbPayoutsInPeriod.length;
+                    note = airbnbPendingSum > 0 ? `₺${Math.round(airbnbPendingSum).toLocaleString('tr-TR')} yolda` : 'bankaya yatan';
+                  }
+                  if (md.key === 'expedia') {
+                    note = expediaNetTry > 0 ? `+ ₺${Math.round(expediaNetTry).toLocaleString('tr-TR')} alacak` : '';
+                  }
+                  return { ...md, count, inc, exp, net: inc - exp, note };
                 });
-                const totalRepInc = repRows.filter((l) => l.entry_type === 'gelir').reduce((s, l) => s + toTry(l), 0);
+                const totalRepInc = repRows.filter((l) => l.entry_type === 'gelir').reduce((s, l) => s + toTry(l), 0) + (hasAirbnbCsv ? airbnbPayoutSum : 0);
                 const totalRepExp = repRows.filter((l) => l.entry_type !== 'gelir').reduce((s, l) => s + toTry(l), 0);
                 const totalRepNet = totalRepInc - totalRepExp;
 
@@ -8224,6 +8270,36 @@ export default function YonetimApp() {
                   else catMap[lbl].exp += toTry(l);
                 });
                 const catList = Object.values(catMap).sort((a, b) => (b.inc + b.exp) - (a.inc + a.exp));
+                const chLabel = { airbnb: '🏠 Airbnb', expedia: '✈️ Expedia / Hotels.com', booking: '🅱️ Booking', direct: '🏨 Direkt / Site', phone: '📞 Telefon', whatsapp: '💬 WhatsApp', walk_in: '🚶 Kapıdan' };
+                const chMap = {};
+                allResForRep.filter((r) => inPeriod(r.check_in)).forEach((r) => {
+                  const k = r.channel || 'direct';
+                  if (!chMap[k]) chMap[k] = { key: k, label: chLabel[k] || k, count: 0, nights: 0, gross: 0, comm: 0, net: 0, open: 0 };
+                  const fx = fxOf(r.currency);
+                  const gross = Number(r.guest_paid_total || 0) * fx;
+                  const comm = Number(r.platform_commission || 0) * fx;
+                  const c = chMap[k];
+                  c.count += 1;
+                  c.nights += Number(r.nights || 0);
+                  c.gross += gross;
+                  c.comm += comm;
+                  c.net += Number(r.net_payout_to_hotel || 0) > 0 ? Number(r.net_payout_to_hotel) * fx : gross - comm;
+                  if (r.payment_collector === 'expedia_payout' && r.channel === 'expedia') c.open += Number(r.net_payout_to_hotel || r.guest_paid_total || 0) * fx;
+                  else c.open += Number(r.remaining_balance || 0) * fx;
+                });
+                // Airbnb komisyonu panelde çoğu zaman 0 → CSV'den gelen gerçek komisyonu kullan
+                if (chMap.airbnb && hasAirbnbCsv) {
+                  const codes = new Set(allResForRep.filter((r) => r.channel === 'airbnb' && inPeriod(r.check_in)).map((r) => String(r.external_reservation_id || '').toUpperCase()));
+                  const lines = otaPayoutRows.filter((p) => p.channel === 'airbnb' && p.line_type !== 'payout' && codes.has(String(p.confirmation_code || '').toUpperCase()));
+                  if (lines.length) {
+                    chMap.airbnb.comm = lines.reduce((s, p) => s + Number(p.host_fee || 0), 0);
+                    chMap.airbnb.net = lines.reduce((s, p) => s + Number(p.amount || 0), 0);
+                    chMap.airbnb.fromCsv = true;
+                  }
+                }
+                const chList = Object.values(chMap).sort((a, b) => b.gross - a.gross);
+                const chTot = chList.reduce((t, c) => ({ count: t.count + c.count, nights: t.nights + c.nights, gross: t.gross + c.gross, comm: t.comm + c.comm, net: t.net + c.net, open: t.open + c.open }), { count: 0, nights: 0, gross: 0, comm: 0, net: 0, open: 0 });
+                const fmtT = (n) => `₺${Math.round(n).toLocaleString('tr-TR')}`;
                 const periodTitleMap = { today: `Bugün (${todayStr})`, '7d': 'Son 7 Gün', '30d': 'Son 30 Gün', month: `Bu Ay (${monthPrefix})`, all: 'Tüm Zamanlar' };
 
                 return (
@@ -8278,6 +8354,9 @@ export default function YonetimApp() {
                               </div>
                               <h3>Ödeme Yöntemine Göre Dağılım</h3>
                               <table><thead><tr><th>Yöntem</th><th>Adet</th><th>Gelir</th><th>Gider</th><th>Net</th></tr></thead><tbody>${mRowsHtml || '<tr><td colspan="5">Kayıt yok</td></tr>'}</tbody></table>
+                              <h3>Kanal Bazlı Konaklama</h3>
+                              <table><thead><tr><th>Kanal</th><th>Rez.</th><th>Gece</th><th>Brüt</th><th>Komisyon</th><th>Net</th><th>Açık/Alacak</th></tr></thead><tbody>${chList.map((c) => `<tr><td>${c.label}</td><td>${c.count}</td><td>${c.nights}</td><td>${fmtT(c.gross)}</td><td>${fmtT(c.comm)}</td><td><strong>${fmtT(c.net)}</strong></td><td>${fmtT(c.open)}</td></tr>`).join('') || '<tr><td colspan="7">Kayıt yok</td></tr>'}</tbody></table>
+                              <p>Airbnb bankaya ödeme: ${fmtT(airbnbPayoutSum)} • Expedia alacağı: ${fmtT(expediaNetTry)}</p>
                               <h3>Kategori Bazlı Dağılım</h3>
                               <table><thead><tr><th>Kategori</th><th>Adet</th><th>Gelir</th><th>Gider</th><th>Net</th></tr></thead><tbody>${cRowsHtml || '<tr><td colspan="5">Kayıt yok</td></tr>'}</tbody></table>
                               <h3>Hareket Dökümü</h3>
@@ -8301,6 +8380,7 @@ export default function YonetimApp() {
                               <span className="text-[10px] text-gray-400">{m.count} işlem</span>
                             </div>
                             <div className="text-base font-serif font-bold text-white">₺{Math.round(m.net).toLocaleString('tr-TR')}</div>
+                            {m.note && <div className="text-[10px] text-amber-200">{m.note}</div>}
                             <div className="flex justify-between text-[10px] text-gray-300">
                               <span className="text-emerald-300">+₺{Math.round(m.inc).toLocaleString('tr-TR')}</span>
                               <span className="text-rose-300">-₺{Math.round(m.exp).toLocaleString('tr-TR')}</span>
@@ -8311,6 +8391,54 @@ export default function YonetimApp() {
                           </div>
                         );
                       })}
+                    </div>
+
+                    <div className="rounded-2xl bg-black/30 border border-white/10 p-3 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="font-bold text-white">🛏️ Kanal Bazlı Konaklama (girişi bu dönemde olan rezervasyonlar)</div>
+                        <div className="text-[10px] text-gray-400">Brüt = misafirin ödediği • Net = komisyon sonrası otele kalan • Açık = henüz gelmeyen para</div>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-[11px]">
+                          <thead><tr className="text-gray-400 text-left"><th className="py-1 pr-2">Kanal</th><th className="pr-2">Rez.</th><th className="pr-2">Gece</th><th className="pr-2">Brüt</th><th className="pr-2">Komisyon</th><th className="pr-2">Net</th><th className="pr-2">Açık / Alacak</th></tr></thead>
+                          <tbody>
+                            {chList.length === 0 ? (
+                              <tr><td colSpan={7} className="py-2 text-gray-400">Bu dönemde giriş yapan rezervasyon yok.</td></tr>
+                            ) : chList.map((c) => (
+                              <tr key={c.key} className="border-t border-white/5">
+                                <td className="py-1 pr-2 font-semibold text-white">{c.label}{c.fromCsv && <span className="ml-1 text-[9px] text-rose-300">(CSV)</span>}</td>
+                                <td className="pr-2">{c.count}</td>
+                                <td className="pr-2">{c.nights}</td>
+                                <td className="pr-2 text-gray-200">{fmtT(c.gross)}</td>
+                                <td className="pr-2 text-rose-300">{c.comm > 0 ? `-${fmtT(c.comm)}` : '—'}</td>
+                                <td className="pr-2 text-emerald-300 font-bold">{fmtT(c.net)}</td>
+                                <td className={`pr-2 ${c.open > 0 ? 'text-amber-300 font-bold' : 'text-gray-500'}`}>{c.open > 0 ? fmtT(c.open) : '—'}</td>
+                              </tr>
+                            ))}
+                            {chList.length > 0 && (
+                              <tr className="border-t border-white/20 font-bold text-white">
+                                <td className="py-1 pr-2">Toplam</td><td className="pr-2">{chTot.count}</td><td className="pr-2">{chTot.nights}</td><td className="pr-2">{fmtT(chTot.gross)}</td><td className="pr-2 text-rose-300">-{fmtT(chTot.comm)}</td><td className="pr-2 text-emerald-300">{fmtT(chTot.net)}</td><td className="pr-2 text-amber-300">{fmtT(chTot.open)}</td>
+                              </tr>
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="grid sm:grid-cols-2 gap-2 text-[11px]">
+                        <div className="rounded-xl bg-rose-500/10 border border-rose-400/25 px-3 py-2">
+                          <div className="font-bold text-rose-200">🏠 Airbnb (dönem)</div>
+                          {hasAirbnbCsv ? (
+                            <div className="text-gray-200">Bankaya ödeme: <strong>{fmtT(airbnbPayoutSum)}</strong> ({airbnbPayoutsInPeriod.length} ödeme){airbnbPendingSum > 0 && <> • Yolda: <strong className="text-amber-300">{fmtT(airbnbPendingSum)}</strong></>} • Airbnb komisyonu: <strong className="text-rose-300">{fmtT(airbnbFeeSum)}</strong>{airbnbGrossSum > 0 && <> • Brüt: {fmtT(airbnbGrossSum)}</>}</div>
+                          ) : (
+                            <div className="text-gray-300">Airbnb ödeme dosyası yüklenmemiş. Aşağıdaki "🏠 Airbnb Ödemeleri" kutusundan CSV yükleyin.</div>
+                          )}
+                          {manualAirbnbRows.length > 0 && <div className="text-[10px] text-gray-400 mt-0.5">Defterde elle girilmiş {manualAirbnbRows.length} Airbnb satırı ({fmtT(manualAirbnbRows.reduce((s, l) => s + toTry(l), 0))}) çift sayılmasın diye hariç tutuldu.</div>}
+                        </div>
+                        <div className="rounded-xl bg-amber-500/10 border border-amber-400/25 px-3 py-2">
+                          <div className="font-bold text-amber-200">✈️ Expedia alacağı (çıkışı bu dönemde)</div>
+                          <div className="text-gray-200">{expediaCollect.length} rezervasyon • Brüt {fmtT(expediaGrossTry)} • Otele gelecek net: <strong className="text-amber-300">{fmtT(expediaNetTry)}</strong></div>
+                          <div className="text-[10px] text-gray-400">Expedia Collect: parayı Expedia tahsil etti, otele henüz ödenmedi. Kur: €1 = ₺{Number(fxRates.EUR || 0).toLocaleString('tr-TR')}</div>
+                        </div>
+                      </div>
                     </div>
 
                     <div className="grid sm:grid-cols-2 gap-2.5">
