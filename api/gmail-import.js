@@ -36,6 +36,8 @@ function parseOtaEmail(subject = '', body = '') {
   const anyAmountMatch = full.match(/(?:₺|€|\$|TL|TRY|EUR|USD)\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?)/i);
   const rawAmt = (payoutMatch?.[1] || anyAmountMatch?.[1] || '0').replace(/\.(?=\d{3})/g, '').replace(',', '.');
   const amount = Number(rawAmt) || 0;
+  // Airbnb/OTA "ödeme gönderdik / sent you a payout" mailleri: tutar NET (elimize geçen) tutardır, satış fiyatı değil.
+  const is_payout = /ödeme\s*gönderdik|ödemeniz\s*gönderil|sent\s*you\s*a\s*payout|payout\s*(?:of|was\s*sent|sent)|net\s*kazanç|you\s*earn/i.test(full);
 
   // Onay kodu (Airbnb HM... veya Expedia/Booking numarası)
   const confMatch = full.match(/\b(HM[A-Z0-9]{7,10})\b/) || full.match(/(?:rezervasyon\s*(?:kodu|no)|confirmation|itinerary)\s*[#:\s-]*(\d{8,12})/i);
@@ -53,7 +55,7 @@ function parseOtaEmail(subject = '', body = '') {
     event_type = 'modified';
   }
 
-  return { channel, payment_collector, event_type, check_in, check_out, room_id, currency, amount, guest_name, confirmation_code };
+  return { channel, payment_collector, event_type, check_in, check_out, room_id, currency, amount, guest_name, confirmation_code, is_payout };
 }
 
 export default async function handler(req, res) {
@@ -80,26 +82,46 @@ export default async function handler(req, res) {
     let existing = [];
     if (parsed.confirmation_code) {
       const byCodeResp = await fetch(
-        `${baseUrl}/rest/v1/reservations?or=(reservation_code.ilike.*${parsed.confirmation_code}*,notes.ilike.*${parsed.confirmation_code}*)&status=neq.cancelled&select=id,reservation_code`,
+        `${baseUrl}/rest/v1/reservations?or=(reservation_code.ilike.*${parsed.confirmation_code}*,notes.ilike.*${parsed.confirmation_code}*)&status=neq.cancelled&select=id,reservation_code,notes,guest_paid_total,paid_amount,net_payout_to_hotel`,
         { headers }
       );
       existing = await byCodeResp.json().catch(() => []);
     }
     if ((!Array.isArray(existing) || existing.length === 0) && parsed.room_id && parsed.check_in && parsed.check_out) {
       const existingResp = await fetch(
-        `${baseUrl}/rest/v1/reservations?room_id=eq.${parsed.room_id}&check_in=eq.${parsed.check_in}&check_out=eq.${parsed.check_out}&status=neq.cancelled&select=id,reservation_code`,
+        `${baseUrl}/rest/v1/reservations?room_id=eq.${parsed.room_id}&check_in=eq.${parsed.check_in}&check_out=eq.${parsed.check_out}&status=neq.cancelled&select=id,reservation_code,notes,guest_paid_total,paid_amount,net_payout_to_hotel`,
         { headers }
       );
       existing = await existingResp.json().catch(() => []);
     }
     if (Array.isArray(existing) && existing.length > 0) {
+      const ex = existing[0];
+      // Notlar ASLA ezilmez: yeni bilgi mevcut notun sonuna eklenir (oda siparişleri, ekstralar korunur).
+      const appendNote = (add) => {
+        const prev = String(ex.notes || '').trim();
+        if (prev.includes(add)) return prev;
+        return `${prev}${prev ? ' • ' : ''}${add}`.slice(0, 2000);
+      };
+      // Tutarlar: satış fiyatı (guest_paid_total) sadece boşsa doldurulur; payout mailinde gelen tutar NET'tir.
+      const gross = Number(ex.guest_paid_total || 0);
+      const amountPatch = {};
+      if (parsed.amount > 0) {
+        if (parsed.is_payout) {
+          amountPatch.net_payout_to_hotel = parsed.amount;
+          if (gross > 0) amountPatch.platform_commission = Math.max(0, Math.round((gross - parsed.amount) * 100) / 100);
+          else { amountPatch.guest_paid_total = parsed.amount; amountPatch.paid_amount = parsed.amount; }
+        } else if (gross <= 0) {
+          amountPatch.guest_paid_total = parsed.amount;
+          amountPatch.paid_amount = parsed.amount;
+        }
+      }
       if (parsed.event_type === 'cancelled') {
         await fetch(`${baseUrl}/rest/v1/reservations?id=eq.${existing[0].id}`, {
           method: 'PATCH',
           headers,
           body: JSON.stringify({
             status: 'cancelled',
-            notes: `[GMAIL OTO-İPTAL] ${parsed.guest_name || subject}`.slice(0, 220),
+            notes: appendNote(`[GMAIL OTO-İPTAL] ${parsed.guest_name || subject}`.slice(0, 220)),
           }),
         });
         await fetch(`${baseUrl}/rest/v1/staff_action_logs`, {
@@ -120,10 +142,8 @@ export default async function handler(req, res) {
           body: JSON.stringify({
             check_in: parsed.check_in,
             check_out: parsed.check_out,
-            guest_paid_total: parsed.amount || undefined,
-            net_payout_to_hotel: parsed.amount || undefined,
-            paid_amount: parsed.amount || undefined,
-            notes: `[GMAIL OTO-TARİH GÜNCELLEME] ${parsed.check_in} → ${parsed.check_out} • ${parsed.guest_name || subject}`.slice(0, 220),
+            ...amountPatch,
+            notes: appendNote(`[GMAIL OTO-TARİH GÜNCELLEME] ${parsed.check_in} → ${parsed.check_out} • ${parsed.guest_name || subject}`.slice(0, 220)),
           }),
         });
         await fetch(`${baseUrl}/rest/v1/staff_action_logs`, {
@@ -144,14 +164,16 @@ export default async function handler(req, res) {
           body: JSON.stringify({
             channel: parsed.channel,
             currency: parsed.currency,
-            guest_paid_total: parsed.amount || undefined,
-            net_payout_to_hotel: parsed.amount || undefined,
-            paid_amount: parsed.amount || undefined,
+            ...amountPatch,
             payment_collector: parsed.payment_collector,
-            notes: `Gmail Oto-Aktarım: ${parsed.guest_name || subject}`.slice(0, 220),
+            notes: appendNote(
+              parsed.is_payout && parsed.amount > 0
+                ? `💸 ${parsed.channel === 'airbnb' ? 'Airbnb' : 'OTA'} ödemesi geldi: ${parsed.amount} ${parsed.currency} (net)`
+                : `Gmail Oto-Aktarım: ${parsed.guest_name || subject}`.slice(0, 220)
+            ),
           }),
         });
-        if (parsed.guest_name) {
+        if (parsed.guest_name && !parsed.is_payout) {
           await fetch(`${baseUrl}/rest/v1/reservation_guests`, {
             method: 'POST',
             headers,

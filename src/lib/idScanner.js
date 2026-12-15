@@ -304,13 +304,76 @@ function parseIdText(rawText) {
     }
   }
 
+  // 6) Etiket tabanlı ek okuma: kamera fotoğrafında OCR etiket satırlarını bozsa da
+  //    değerler genellikle etiketin altındaki satırda büyük harfli tek kelime olarak durur.
+  const capsToken = (line) => {
+    const toks = String(line || '').split(/[^A-ZÇĞİÖŞÜa-zçğıöşü]+/).filter((t) => t.length >= 2 && t === t.toLocaleUpperCase('tr-TR'));
+    return toks.sort((a, b) => b.length - a.length)[0] || '';
+  };
+  const valueAfter = (labelRx, skipRx) => {
+    const idx = upperLines.findIndex((l) => labelRx.test(l));
+    if (idx === -1) return '';
+    for (let k = idx + 1; k < Math.min(lines.length, idx + 3); k++) {
+      if (skipRx && skipRx.test(upperLines[k])) continue;
+      const tok = capsToken(lines[k]);
+      if (tok.length >= 2) return tok;
+    }
+    return '';
+  };
+  const looksBroken = (v) => !v || /SOYAD|SURNAM|SUMAM|GIVEN|ADI\b|NAME/i.test(v) || v.split(/\s+/).some((t) => t.length === 1);
+  if (looksBroken(last_name)) last_name = valueAfter(/SOYAD|SURNAME|SUMAM/, /SOYAD|SURNAME|SUMAM/) || '';
+  if (looksBroken(first_name)) first_name = valueAfter(/\bADI\b|GIVEN\s*NAME/, /\bADI\b|GIVEN\s*NAME/) || '';
+
+  // Pasaport (MRZ okunamasa da): "PASSPORT" kelimesi + 9 haneli numara
+  const isPassportText = /PASSPORT|PASAPORT|PASSEPORT|PASAPORTE/i.test(text);
+  if (isPassportText && id_type !== 'PASAPORT' && !isValidTcKimlik(id_number)) {
+    id_type = 'PASAPORT';
+    const pn = text.match(/\b([A-Z]{0,2}\d{7,9})\b/);
+    if (pn) id_number = pn[1];
+    const nat = valueAfter(/NATIONALIT|UYRU/);
+    const natLine = upperLines[upperLines.findIndex((l) => /NATIONALIT|UYRU/.test(l)) + 1] || '';
+    const natFull = (natLine.match(/[A-ZÇĞİÖŞÜ]{2,}(?:\s+[A-ZÇĞİÖŞÜ]{2,})*/g) || []).sort((a, b) => b.length - a.length)[0] || nat;
+    // baştaki OCR kırıntılarını ("OY FAN …") at: 2-3 harfli öndeki parçaları sil
+    const natClean = String(natFull || '').trim().replace(/^(?:[A-ZÇĞİÖŞÜ]{1,3}\s+)+(?=[A-ZÇĞİÖŞÜ]{4,})/, '');
+    if (/UNITED\s*STATES/.test(natClean)) nationality = 'AMERİKA BİRLEŞİK DEVLETLERİ';
+    else if (natClean) nationality = natClean;
+    // Soyad etiketi okunamadıysa: "Given Names" satırının hemen üstündeki büyük harfli kelime
+    if (!last_name) {
+      const gIdx = upperLines.findIndex((l) => /GIVEN\s*NAME|PR[ÉE]NOMS/.test(l));
+      if (gIdx > 0) last_name = capsToken(lines[gIdx - 1]);
+    }
+  }
+
+  // Tarihler: 11.07.1997 ve 28 Sep 1969 / 22May2027 biçimleri
+  const MONTHS = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12, OCA: 1, ŞUB: 2, NIS: 4, HAZ: 6, TEM: 7, AĞU: 8, EYL: 9, EKI: 10, KAS: 11, ARA: 12 };
+  const allDates = [];
+  for (const m of text.matchAll(/\b(\d{2})[./-](\d{2})[./-](\d{4})\b/g)) allDates.push(`${m[3]}-${m[2]}-${m[1]}`);
+  for (const m of text.toUpperCase().matchAll(/\b(\d{1,2})\s*([A-ZĞŞİ]{3})[A-Z]*\s*(\d{4})\b/g)) {
+    const mo = MONTHS[m[2]];
+    if (mo) allDates.push(`${m[3]}-${String(mo).padStart(2, '0')}-${m[1].padStart(2, '0')}`);
+  }
+  const nowYear = new Date().getFullYear();
+  const sortedDates = [...new Set(allDates)].sort();
+  if (!birth_date && sortedDates.length) birth_date = sortedDates.find((d) => Number(d.slice(0, 4)) <= nowYear - 1) || '';
+  const doc_expiry = sortedDates.filter((d) => Number(d.slice(0, 4)) >= nowYear).pop() || '';
+  const doc_issue_date = sortedDates.find((d) => d > birth_date && d < (doc_expiry || '9999') && Number(d.slice(0, 4)) <= nowYear) || '';
+
+  // T.C. kimlik seri no (ör. A03J21559): OCR'da J/I sık sık ] | 1 olarak okunur
+  let doc_serial = '';
+  const serialM = text.toUpperCase().match(/\b([A-Z]\d{2}[A-Z\]|1[]\d{5})\b/);
+  if (serialM) doc_serial = serialM[1].replace(/[\]|[]/g, 'J');
+
+  // Doğum yeri (pasaport)
+  const birth_place = isPassportText ? valueAfter(/PLACE\s*OF\s*BIRTH|DO[ĞG]UM\s*YER|LIEU|LUGAR/) : '';
+  const doc_authority = /DEPARTMENT\s*OF\s*STATE/i.test(text) ? 'United States Department of State' : '';
+
   if (id_number.startsWith('99') && nationality === 'TÜRKİYE') {
     nationality = 'YABANCI UYRUKLU';
   }
 
   const age = calcAgeFromIso(birth_date);
 
-  return { first_name, last_name, id_type, id_number, birth_date, age, gender, nationality, isMrzBack };
+  return { first_name, last_name, id_type, id_number, birth_date, age, gender, nationality, isMrzBack, doc_serial, doc_expiry, doc_issue_date, birth_place, doc_authority };
 }
 
 export async function scanIdDocument(file, onProgress) {
@@ -381,6 +444,11 @@ export async function scanIdDocuments(fileList, onProgress) {
       age: res.age ?? merged.age,
       gender: res.gender !== 'belirtilmedi' ? res.gender : merged.gender,
       nationality: res.nationality && res.nationality !== 'TÜRKİYE' ? res.nationality : (merged.nationality || res.nationality),
+      doc_serial: res.doc_serial || merged.doc_serial || '',
+      doc_expiry: res.doc_expiry || merged.doc_expiry || '',
+      doc_issue_date: res.doc_issue_date || merged.doc_issue_date || '',
+      birth_place: res.birth_place || merged.birth_place || '',
+      doc_authority: res.doc_authority || merged.doc_authority || '',
       // İlk ön yüzün kırpılmış portresini koru (arka yüz portreyi ezmesin!)
       face_url: merged.face_url || res.face_url,
       doc_url: merged.doc_url || res.doc_url,
