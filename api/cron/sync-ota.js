@@ -62,7 +62,7 @@ export default async function handler(req, res) {
   const today = new Date().toISOString().slice(0, 10);
   const [feedsResp, existingResp] = await Promise.all([
     fetch(`${baseUrl}/rest/v1/ical_feeds?active=eq.true&select=*`, { headers }),
-    fetch(`${baseUrl}/rest/v1/reservations?status=neq.cancelled&check_out=gte.${today}&select=id,room_id,check_in,check_out,external_uid,status,reservation_code,notes,channel,payment_breakdown`, { headers }),
+    fetch(`${baseUrl}/rest/v1/reservations?status=neq.cancelled&check_out=gte.${today}&select=id,room_id,check_in,check_out,external_uid,external_reservation_id,status,reservation_code,notes,channel,payment_breakdown`, { headers }),
   ]);
   const feeds = await feedsResp.json().catch(() => []);
   const existingRows = existingResp.ok ? await existingResp.json().catch(() => []) : [];
@@ -124,6 +124,9 @@ export default async function handler(req, res) {
         const dup = existingRows.some(
           (r) =>
             (r.external_uid && r.external_uid === ev.external_uid) ||
+            // Aynı OTA kodu başka odaya taşınmış olabilir (ör. HMNZ8QQT95 Oda 2 → 5): kodla eşle, oda fark etmez
+            (ev.reservation_code && r.reservation_code === ev.reservation_code) ||
+            (ev.reservation_code && r.external_reservation_id && ev.reservation_code.endsWith(`-${String(r.external_reservation_id).toUpperCase()}`)) ||
             (Number(r.room_id) === Number(ev.room_id) && r.check_in < ev.check_out && r.check_out > ev.check_in)
         );
         if (dup) continue;
