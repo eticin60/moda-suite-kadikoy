@@ -64,6 +64,21 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true, staffLogs: visibleLogs, autoLogs: safeAutoLogs, tableResLogs, ledger, orders });
   }
 
+  // 0b. Gece Bekçisi ayarları (kameralar.html) -> otel PC'sindeki cam-human-guard.mjs her dakika okur
+  if (action === 'guard_settings') {
+    const okRole = gate.ok && (gate.kind !== 'pin' || ['patron', 'developer'].includes(String(gate.role).toLowerCase()));
+    if (!okRole) return res.status(401).json({ error: 'Unauthorized' });
+    const b = req.body || {};
+    const cams = (Array.isArray(b.cams) ? b.cams : []).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 16);
+    const score = Math.min(0.9, Math.max(0.15, Number(b.score) || 0.35));
+    const settings = { cams, score, updated_at: new Date().toISOString() };
+    await fetch(`${baseUrl}/rest/v1/automation_logs?job_name=eq.cam_guard_settings`, { method: 'DELETE', headers }).catch(() => {});
+    await fetch(`${baseUrl}/rest/v1/automation_logs`, {
+      method: 'POST', headers, body: JSON.stringify({ job_name: 'cam_guard_settings', status: 'active', details: settings }),
+    });
+    return res.status(200).json({ ok: true, settings });
+  }
+
   // 1. Abonelik Kaydet (Yönetici / Yazılımcı cihazı)
   if (action === 'subscribe' && subscription?.endpoint) {
     // Yalnız doğrulanmış personel abone olabilir (aksi halde yabancı biri 'patron' bildirimlerini alırdı)

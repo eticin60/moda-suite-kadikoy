@@ -79,10 +79,35 @@ function inHours([from, to]) {
   if (from === to || (from === 0 && to >= 24)) return true;
   return from < to ? h >= from && h < to : h >= from || h < to;
 }
+// Panel ayarı (kameralar.html → Gece Bekçisi: seçili kameralar + hassasiyet). Dakikada bir okunur.
+let PANEL = null;
+let panelFetchedAt = 0;
+async function refreshPanelSettings() {
+  if (!SB_URL || !SB_SECRET || Date.now() - panelFetchedAt < 60000) return;
+  panelFetchedAt = Date.now();
+  try {
+    const rows = await fetch(`${SB_URL}/rest/v1/automation_logs?job_name=eq.cam_guard_settings&order=created_at.desc&limit=1&select=details`, {
+      headers: { apikey: SB_SECRET, Authorization: `Bearer ${SB_SECRET}` },
+    }).then((r) => r.json());
+    const d = Array.isArray(rows) && rows[0]?.details;
+    const next = d && Array.isArray(d.cams) ? { cams: d.cams.map(Number), score: Number(d.score) || MIN_SCORE } : null;
+    if (JSON.stringify(next) !== JSON.stringify(PANEL)) {
+      PANEL = next;
+      console.log(`⚙️ Panel ayarı: ${PANEL ? `kameralar [${PANEL.cams.join(',') || 'hiçbiri'}], hassasiyet %${Math.round(PANEL.score * 100)}` : 'yok (.env varsayılanları)'}`);
+    }
+  } catch {}
+}
 // Şu an taranacak kameralar ve her birinin eşiği
 function activeCams() {
   const out = new Map();
-  for (const g of GROUPS) if (g.on && inHours(g.hours)) for (const c of g.cams) out.set(c, g.score);
+  for (const g of GROUPS) {
+    if (!g.on || !inHours(g.hours)) continue;
+    for (const c of g.cams) {
+      if (PANEL && !PANEL.cams.includes(c)) continue; // panelde kapatılan kamera taranmaz
+      const score = PANEL ? (g.name === 'İç' ? Math.max(PANEL.score, g.score) : PANEL.score) : g.score;
+      out.set(c, score);
+    }
+  }
   return out;
 }
 
@@ -212,6 +237,7 @@ async function main() {
   let cycle = 0;
   let wasActive = null;
   while (true) {
+    await refreshPanelSettings();
     const camMap = activeCams();
     const key = [...camMap.keys()].sort((a, b) => a - b).join(',');
     if (key !== wasActive) {

@@ -84,7 +84,7 @@ export default function KameralarApp() {
   const [guardCams, setGuardCams] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('ms_guard_cams_v2') || 'null');
-      return Array.isArray(saved) && saved.length ? saved : [1, 2, 3, 4, 5, 6, 7, 8];
+      return Array.isArray(saved) ? saved : [1, 2, 3, 4, 5, 6, 7, 8];
     } catch { return [1, 2, 3, 4, 5, 6, 7, 8]; }
   });
   const [guardMinScore, setGuardMinScore] = useState(() => {
@@ -338,6 +338,33 @@ export default function KameralarApp() {
       sirenTimerRef.current = setInterval(playTone, 650);
     }
   };
+
+  // Seçilen kameralar + hassasiyet otel PC'sindeki 7/24 bekçiye de gider (WhatsApp fotoğraflı alarm onu dinler).
+  const [guardSync, setGuardSync] = useState('');
+  useEffect(() => {
+    if (!isAuthorized) return undefined;
+    const t = setTimeout(async () => {
+      try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+        const r = await fetch(PUSH_API, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            action: 'guard_settings',
+            staff_code: staffSession?.staff_code || staffForm.code,
+            pin_code: sessionStorage.getItem('ms_staff_pin') || staffForm.pin || '',
+            cams: guardCams,
+            score: guardMinScore,
+          }),
+        });
+        setGuardSync(r.ok ? 'PC bekçisine kaydedildi' : 'PC bekçisine kaydedilemedi (yetki)');
+      } catch {
+        setGuardSync('PC bekçisine kaydedilemedi (bağlantı)');
+      }
+    }, 800);
+    return () => clearTimeout(t);
+  }, [guardCams.join(','), guardMinScore, isAuthorized]);
 
   const sendGuardPush = async (camName, score) => {
     const now = Date.now();
@@ -606,6 +633,7 @@ export default function KameralarApp() {
                 <button type="button" onClick={() => setGuardMinScore((s) => (s === 0.35 ? 0.25 : s === 0.25 ? 0.5 : 0.35))} className="px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-amber-200">
                   🎚️ Hassasiyet: %{Math.round(guardMinScore * 100)}
                 </button>
+                {guardSync && <span className="text-[11px] text-stone-400">{guardSync}</span>}
                 <button type="button" onClick={() => { triggerSiren(); void sendGuardPush('Test Kamerası', 0.99); }} className="px-3 py-1.5 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-200 text-xs font-bold">
                   🧪 Test Alarm
                 </button>
