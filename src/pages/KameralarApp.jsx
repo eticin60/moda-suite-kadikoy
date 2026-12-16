@@ -295,14 +295,31 @@ export default function KameralarApp() {
     setSirenRinging(false);
   };
 
+  // Tarayıcılar sesi ancak bir dokunuştan sonra açar: tek ses bağlamı, ilk dokunuşta kilidi açılır.
+  const audioCtxRef = React.useRef(null);
+  const getAudioCtx = () => {
+    if (!audioCtxRef.current) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      audioCtxRef.current = new Ctx();
+    }
+    return audioCtxRef.current;
+  };
+  useEffect(() => {
+    const unlock = () => { const c = getAudioCtx(); if (c?.state === 'suspended') c.resume().catch(() => {}); };
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    return () => { window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock); };
+  }, []);
+
   const triggerSiren = () => {
     if (!sirenEnabled) return;
     setSirenRinging(true);
     const playTone = () => {
       try {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) return;
-        const ctx = new Ctx();
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sawtooth';

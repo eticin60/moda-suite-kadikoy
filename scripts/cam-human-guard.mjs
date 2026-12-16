@@ -49,15 +49,41 @@ const WATCH_CAMS = String(env.ALERT_CAMERAS || '1,2,3,4,5,6,7,8')
 const MIN_SCORE = Number(env.ALERT_MIN_SCORE || 0.35);
 const COOLDOWN_MS = Number(env.ALERT_COOLDOWN_SEC || 35) * 1000;
 const SCAN_INTERVAL_MS = Number(env.ALERT_SCAN_MS || 3000);
-// Çalışma saatleri (İstanbul saati): "0-7" = 00:00–06:59. Gündüz lobide insan görüp alarm vermesin. "0-24" = 7/24.
-const [ACTIVE_FROM, ACTIVE_TO] = String(env.ALERT_ACTIVE_HOURS || '0-7').split('-').map((n) => Number(n));
+// İki grup, ayrı ayar (.env.local ile değişir):
+//   DIŞ kameralar (sokak, bahçe, teras): ALERT_OUTDOOR_CAMS / ALERT_OUTDOOR_HOURS / ALERT_OUTDOOR_SCORE / ALERT_OUTDOOR_ON
+//   İÇ kameralar (lobi, koridorlar):     ALERT_INDOOR_CAMS  / ALERT_INDOOR_HOURS  / ALERT_INDOOR_SCORE  / ALERT_INDOOR_ON
+// Saat "22-7" = 22:00–06:59 (İstanbul), "0-24" = 7/24.
+const parseCams = (v) => String(v).split(',').map((n) => Number(n.trim())).filter((n) => n >= 1 && n <= 16);
+const parseHours = (v) => String(v).split('-').map((n) => Number(n));
+const GROUPS = [
+  {
+    name: 'Dış',
+    on: String(env.ALERT_OUTDOOR_ON ?? '1') !== '0',
+    cams: parseCams(env.ALERT_OUTDOOR_CAMS || '1,3,7,8'),
+    hours: parseHours(env.ALERT_OUTDOOR_HOURS || '22-7'),
+    score: Number(env.ALERT_OUTDOOR_SCORE || MIN_SCORE),
+  },
+  {
+    name: 'İç',
+    on: String(env.ALERT_INDOOR_ON ?? '1') !== '0',
+    cams: parseCams(env.ALERT_INDOOR_CAMS || '2,4,5,6'),
+    hours: parseHours(env.ALERT_INDOOR_HOURS || '1-6'),
+    score: Number(env.ALERT_INDOOR_SCORE || 0.5),
+  },
+].map((g) => ({ ...g, cams: g.cams.filter((c) => WATCH_CAMS.includes(c)) }));
 function istanbulHour() {
   return Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Europe/Istanbul' }).format(new Date())) % 24;
 }
-function isActiveNow() {
+function inHours([from, to]) {
   const h = istanbulHour();
-  if (ACTIVE_FROM === ACTIVE_TO || (ACTIVE_FROM === 0 && ACTIVE_TO >= 24)) return true;
-  return ACTIVE_FROM < ACTIVE_TO ? h >= ACTIVE_FROM && h < ACTIVE_TO : h >= ACTIVE_FROM || h < ACTIVE_TO;
+  if (from === to || (from === 0 && to >= 24)) return true;
+  return from < to ? h >= from && h < to : h >= from || h < to;
+}
+// Şu an taranacak kameralar ve her birinin eşiği
+function activeCams() {
+  const out = new Map();
+  for (const g of GROUPS) if (g.on && inHours(g.hours)) for (const c of g.cams) out.set(c, g.score);
+  return out;
 }
 
 const CAM_NAMES = {
@@ -142,7 +168,7 @@ async function sendRolePush(camNum, score, jpegBuf) {
   console.log(`📲 Push gönderildi (${TARGET_ROLES.join(',')}): ${sent} cihaz | Cam ${camNum} (%${Math.round(score * 100)})`);
 }
 
-async function detectFrame(model, ch, logFirst = false) {
+async function detectFrame(model, ch, logFirst = false, minScore = MIN_SCORE) {
   const res = await fetch(`${GO2RTC_BASE}/api/frame.jpeg?src=cam${ch}&t=${Date.now()}`, {
     signal: AbortSignal.timeout(6000),
   }).catch((e) => ({ ok: false, status: 0, errMsg: e?.message || 'fetch_err' }));
@@ -161,11 +187,11 @@ async function detectFrame(model, ch, logFirst = false) {
   }
   const tensor = tf.tensor3d(rgb, [raw.height, raw.width, 3], 'int32');
   try {
-    const preds = await model.detect(tensor, 10, Math.min(0.2, MIN_SCORE));
+    const preds = await model.detect(tensor, 10, Math.min(0.2, minScore));
     if (logFirst && preds.length > 0) {
       console.log(`🔎 Cam ${ch} nesneler:`, preds.map((p) => `${p.class}(%${Math.round(p.score * 100)})`).join(', '));
     }
-    const people = preds.filter((p) => p.class === 'person' && p.score >= MIN_SCORE);
+    const people = preds.filter((p) => p.class === 'person' && p.score >= minScore);
     if (people.length > 0) {
       const top = people.sort((a, b) => b.score - a.score)[0];
       return { score: top.score, buf };
@@ -182,24 +208,25 @@ async function main() {
   const model = await cocoSsd.load({ base: 'mobilenet_v2' });
   console.log('✅ COCO-SSD (mobilenet_v2 — yüksek doğruluk) İnsan Tespiti modeli hazır.');
 
-  console.log(`🕒 Çalışma saatleri: ${ACTIVE_FROM}:00–${ACTIVE_TO}:00 (İstanbul)`);
+  for (const g of GROUPS) console.log(`🕒 ${g.name} kameralar [${g.cams.join(',')}]: ${g.on ? `${g.hours[0]}:00–${g.hours[1]}:00, eşik %${Math.round(g.score * 100)}` : 'KAPALI'}`);
   let cycle = 0;
   let wasActive = null;
   while (true) {
-    const active = isActiveNow();
-    if (active !== wasActive) {
-      console.log(active ? `🌙 [${new Date().toLocaleTimeString('tr-TR')}] Bekçi devrede.` : `☀️ [${new Date().toLocaleTimeString('tr-TR')}] Çalışma saati dışında, bekleniyor.`);
-      wasActive = active;
+    const camMap = activeCams();
+    const key = [...camMap.keys()].sort((a, b) => a - b).join(',');
+    if (key !== wasActive) {
+      console.log(key ? `🌙 [${new Date().toLocaleTimeString('tr-TR')}] Taranan kameralar: ${key}` : `☀️ [${new Date().toLocaleTimeString('tr-TR')}] Çalışma saati dışında, bekleniyor.`);
+      wasActive = key;
     }
-    if (!active) {
+    if (!camMap.size) {
       await new Promise((r) => setTimeout(r, 60000));
       continue;
     }
     cycle++;
     const logFirst = cycle === 1 || cycle % 20 === 0;
     await Promise.all(
-      WATCH_CAMS.map(async (ch) => {
-        const hit = await detectFrame(model, ch, logFirst).catch((e) => {
+      [...camMap.keys()].map(async (ch) => {
+        const hit = await detectFrame(model, ch, logFirst, camMap.get(ch)).catch((e) => {
           if (logFirst) console.log(`⚠️ Cam ${ch} decode/detect hata:`, e?.message || e);
           return null;
         });
