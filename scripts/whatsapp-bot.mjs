@@ -799,6 +799,12 @@ async function buildOutboxMedia(details = {}) {
   };
 }
 
+// Gönderilen/başarısız medya (özellikle kamera fotoğrafları — KVKK) veritabanında tutulmaz; base64 silinir.
+const stripMedia = (details = {}) => {
+  const { media_base64, ...rest } = details || {};
+  return media_base64 ? { ...rest, media_removed: true } : rest;
+};
+
 async function processOutboxQueue(client) {
   const pending = await sbGet(`automation_logs?job_name=eq.wa_outbox&status=eq.pending&order=created_at.asc&limit=20&select=id,details`);
   if (!Array.isArray(pending) || pending.length === 0) return;
@@ -813,7 +819,7 @@ async function processOutboxQueue(client) {
     );
     if (!digits || (!text && !hasMedia)) {
       await fetch(`${SUPABASE_URL}/rest/v1/automation_logs?id=eq.${row.id}`, {
-        method: 'PATCH', headers: sbHeaders, body: JSON.stringify({ status: 'failed' }),
+        method: 'PATCH', headers: sbHeaders, body: JSON.stringify({ status: 'failed', details: stripMedia(row.details) }),
       }).catch(() => {});
       continue;
     }
@@ -821,7 +827,7 @@ async function processOutboxQueue(client) {
       const wid = await client.getNumberId(digits);
       if (!wid) {
         await fetch(`${SUPABASE_URL}/rest/v1/automation_logs?id=eq.${row.id}`, {
-          method: 'PATCH', headers: sbHeaders, body: JSON.stringify({ status: 'not_on_whatsapp' }),
+          method: 'PATCH', headers: sbHeaders, body: JSON.stringify({ status: 'not_on_whatsapp', details: stripMedia(row.details) }),
         }).catch(() => {});
         continue;
       }
@@ -865,7 +871,7 @@ async function processOutboxQueue(client) {
       }
       await fetch(`${SUPABASE_URL}/rest/v1/automation_logs?id=eq.${row.id}`, {
         method: 'PATCH', headers: sbHeaders,
-        body: JSON.stringify({ status: 'sent', details: { ...row.details, sent_at: new Date().toISOString() } }),
+        body: JSON.stringify({ status: 'sent', details: { ...stripMedia(row.details), sent_at: new Date().toISOString() } }),
       }).catch(() => {});
       console.log(`✅ Kuyruk mesajı gönderildi -> ${digits}`);
       await new Promise((res) => setTimeout(res, 2000));
