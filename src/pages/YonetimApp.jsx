@@ -1808,9 +1808,12 @@ export default function YonetimApp() {
       order_status: '🍽️ Mutfak / Sipariş',
     };
     const actor = staffSession?.full_name || staffSession?.staff_code || 'Personel';
-    const pTitle = pTitleMap[action] || `⚡ ${action}`;
-    const pBody = [payload?.label, payload?.description, payload?.status, payload?.room_id ? `Oda ${payload.room_id}` : '', payload?.amount ? `₺${payload.amount}` : '', `(${actor})`].filter(Boolean).join(' • ');
-    sendBgWebPush(pTitle, pBody || `${action} (${actor})`, `portal-${action}`, ['patron', 'developer']);
+    const READ_ONLY_PORTAL_ACTIONS = new Set(['extra_list']);
+    if (!READ_ONLY_PORTAL_ACTIONS.has(action)) {
+      const pTitle = pTitleMap[action] || `⚡ ${action}`;
+      const pBody = [payload?.label, payload?.description, payload?.status, payload?.room_id ? `Oda ${payload.room_id}` : '', payload?.amount ? `₺${payload.amount}` : '', `(${actor})`].filter(Boolean).join(' • ');
+      sendBgWebPush(pTitle, pBody || `${action} (${actor})`, `portal-${action}`, ['patron', 'developer']);
+    }
     return { data };
   };
 
