@@ -8,6 +8,7 @@ import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
 import QRCode from 'qrcode';
 import { runHealthCheck, formatHealthMessage } from './lib/healthCheck.mjs';
+import { findOrphanOtaLocks, summarizeOrphans } from './lib/otaLockCheck.mjs';
 import { collectMorningBrief, formatMorningBriefText, buildMorningBriefHtml } from './lib/morningBrief.mjs';
 import { createWaAssistant } from './lib/waAssistant.mjs';
 import {
@@ -1271,6 +1272,45 @@ Panelde odayı kontrol edin, gerekirse misafiri başka odaya taşıyın ve OTA'd
   }
 }
 
+// ── OTA kilit döngüsü kontrolü ─────────────────────────────────────────────
+// Airbnb ↔ Expedia takvimleri birbirini içe aldığı için iptal edilen bir rezervasyonun kapalı günü
+// iki platform arasında takılı kalabilir. 3 saatte bir OTA feed'lerindeki kapalı geceleri panel
+// rezervasyonlarıyla karşılaştırır. Karşılığı olmayan gece en az 5 saat boyunca (iCal yayılma
+// gecikmesinden sonra) hâlâ kapalıysa operasyon numaralarına bir kez bildirilir.
+const otaLockFirstSeen = new Map();
+let otaLockLastRun = 0;
+async function processOtaLockCheck(client) {
+  if (Date.now() - otaLockLastRun < 3 * 3600000) return;
+  otaLockLastRun = Date.now();
+  const today = toLocalDateStr(new Date());
+  const { orphans, feedErrors } = await findOrphanOtaLocks({ sbGet, today });
+  if (feedErrors.length) console.warn('⚠️ OTA kilit kontrolü feed hatası:', feedErrors.join(' ; '));
+  const now = Date.now();
+  const seenKeys = new Set();
+  const due = [];
+  for (const o of orphans) {
+    const key = `${o.room}|${o.channel}|${o.night}`;
+    seenKeys.add(key);
+    if (!otaLockFirstSeen.has(key)) otaLockFirstSeen.set(key, now);
+    if (now - otaLockFirstSeen.get(key) >= 5 * 3600000) due.push({ ...o, key });
+  }
+  for (const k of [...otaLockFirstSeen.keys()]) if (!seenKeys.has(k)) otaLockFirstSeen.delete(k);
+  if (!due.length) return;
+  const done = await sbGet(`automation_logs?job_name=eq.wa_ota_lock&created_at=gte.${new Date(now - 120 * 86400000).toISOString()}&select=status`);
+  const doneKeys = new Set((Array.isArray(done) ? done : []).map((d) => d.status));
+  const fresh = due.filter((o) => !doneKeys.has(o.key));
+  if (!fresh.length) return;
+  const lines = summarizeOrphans(fresh);
+  const sent = await sendToOpsPhones(client, `🔒 *TAKILI OTA KİLİDİ?*
+
+Aşağıdaki geceler OTA takviminde kapalı ama panelde rezervasyon yok:
+${lines.join('\n')}
+
+Elle kapattıysanız sorun yok. Değilse ilgili platformda tarihi satışa açın (Airbnb ↔ Expedia takvim döngüsü olabilir).`);
+  if (sent > 0) for (const o of fresh) await logAutomation('wa_ota_lock', o.key, { room: o.room, channel: o.channel, night: o.night });
+  console.log(`🔒 OTA kilit uyarısı: ${fresh.length} gece, ${sent} numaraya`);
+}
+
 async function processWeeklyHealthCheck(client, force = false) {
   const now = new Date();
   const inWindow = now.getDay() === 1 && ((now.getHours() === 10 && now.getMinutes() >= 50) || (now.getHours() === 11 && now.getMinutes() <= 30));
@@ -1601,6 +1641,7 @@ client.on('ready', async () => {
       ['health_check', () => processWeeklyHealthCheck(client, false)],
       ['morning_brief', () => processMorningBrief(client, false)],
       ['conflict_alert', () => processConflictAlerts(client)],
+      ['ota_lock', () => processOtaLockCheck(client)],
       ['zreport', () => processNightlyZReport(client, false)],
       ['zreport_catchup', () => processMissedZReports(client)],
       ['heartbeat', () => writeHeartbeat()],
