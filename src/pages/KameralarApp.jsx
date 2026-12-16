@@ -77,19 +77,44 @@ export default function KameralarApp() {
   const [onlineStatus, setOnlineStatus] = useState('checking');
   const [liveClock, setLiveClock] = useState(() => new Date());
 
-  // --- GECE BEKÇİSİ: İNSAN TESPİTİ & ROL BAZLI ALARM ---
-  const [guardOpen, setGuardOpen] = useState(false);
-  const [guardActive, setGuardActive] = useState(false);
+  // --- GECE BEKÇİSİ: İNSAN TESPİTİ & ROL BAZLI ALARM (localStorage KALICI) ---
+  const [guardOpen, setGuardOpen] = useState(() => localStorage.getItem('ms_guard_open') === '1');
+  const [guardActive, setGuardActive] = useState(() => localStorage.getItem('ms_guard_active') === '1');
   const [guardStatus, setGuardStatus] = useState('Beklemede');
-  const [guardCams, setGuardCams] = useState([1, 2, 3, 8]);
-  const [guardRoles, setGuardRoles] = useState(['developer']); // Varsayılan: yalnızca Yazılımcı
-  const [sirenEnabled, setSirenEnabled] = useState(true);
+  const [guardCams, setGuardCams] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('ms_guard_cams_v2') || 'null');
+      return Array.isArray(saved) && saved.length ? saved : [1, 2, 3, 4, 5, 6, 7, 8];
+    } catch { return [1, 2, 3, 4, 5, 6, 7, 8]; }
+  });
+  const [guardMinScore, setGuardMinScore] = useState(() => {
+    const v = Number(localStorage.getItem('ms_guard_score') || '0.35');
+    return v >= 0.2 && v <= 0.8 ? v : 0.35;
+  });
+  const [guardRoles, setGuardRoles] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('ms_guard_roles') || 'null');
+      return Array.isArray(saved) && saved.length ? saved : ['developer'];
+    } catch { return ['developer']; }
+  });
+  const [sirenEnabled, setSirenEnabled] = useState(() => localStorage.getItem('ms_guard_siren') !== '0');
   const [sirenRinging, setSirenRinging] = useState(false);
   const [lastDetection, setLastDetection] = useState(null);
   const guardModelRef = React.useRef(null);
   const sirenTimerRef = React.useRef(null);
   const wakeLockRef = React.useRef(null);
   const lastPushAtRef = React.useRef(0);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('ms_guard_open', guardOpen ? '1' : '0');
+      localStorage.setItem('ms_guard_active', guardActive ? '1' : '0');
+      localStorage.setItem('ms_guard_cams_v2', JSON.stringify(guardCams));
+      localStorage.setItem('ms_guard_score', String(guardMinScore));
+      localStorage.setItem('ms_guard_roles', JSON.stringify(guardRoles));
+      localStorage.setItem('ms_guard_siren', sirenEnabled ? '1' : '0');
+    } catch {}
+  }, [guardOpen, guardActive, guardCams, guardMinScore, guardRoles, sirenEnabled]);
 
   const cleanBase = bridgeBase.trim().replace(/\/$/, '') || DEFAULT_BRIDGE;
   const isAuthorized = Boolean(session || (staffSession && (staffSession.role === 'patron' || staffSession.role === 'developer')));
@@ -339,45 +364,52 @@ export default function KameralarApp() {
           wakeLockRef.current = await navigator.wakeLock.request('screen').catch(() => null);
         }
         if (!guardModelRef.current) {
-          setGuardStatus('Yapay zekâ modeli yükleniyor...');
+          setGuardStatus('Yüksek doğruluklu yapay zekâ modeli yükleniyor...');
           await import('@tensorflow/tfjs');
           const coco = await import('@tensorflow-models/coco-ssd');
-          guardModelRef.current = await coco.load({ base: 'lite_mobilenet_v2' });
+          guardModelRef.current = await coco.load({ base: 'mobilenet_v2' });
         }
         if (cancelled) return;
-        setGuardStatus(`Aktif (${guardCams.length} kamera taranıyor)`);
-        let idx = 0;
+        setGuardStatus(`Aktif (${guardCams.length} kamera paralel taranıyor • Eşik %${Math.round(guardMinScore * 100)})`);
         while (!cancelled) {
-          const ch = guardCams[idx % Math.max(1, guardCams.length)] || 1;
-          idx++;
-          const camObj = cameras.find((c) => c.channel_num === ch);
-          const camName = camObj?.name || `Kamera ${ch}`;
-          const snapUrl = `${cleanBase}/api/frame.jpeg?src=cam${ch}&t=${Date.now()}${kSuffix}`;
-          try {
-            const img = await new Promise((resolve, reject) => {
-              const el = new Image();
-              el.crossOrigin = 'anonymous';
-              el.onload = () => resolve(el);
-              el.onerror = reject;
-              el.src = snapUrl;
+          const results = await Promise.all(
+            guardCams.map(async (ch) => {
+              const camObj = cameras.find((c) => c.channel_num === ch);
+              const camName = camObj?.name || `Kamera ${ch}`;
+              const snapUrl = `${cleanBase}/api/frame.jpeg?src=cam${ch}&t=${Date.now()}${kSuffix}`;
+              try {
+                const img = await new Promise((resolve, reject) => {
+                  const el = new Image();
+                  el.crossOrigin = 'anonymous';
+                  el.onload = () => resolve(el);
+                  el.onerror = reject;
+                  el.src = snapUrl;
+                });
+                if (cancelled) return null;
+                const preds = await guardModelRef.current.detect(img, 10, guardMinScore);
+                const people = preds.filter((p) => p.class === 'person' && p.score >= guardMinScore);
+                if (people.length > 0) {
+                  const best = people.sort((a, b) => b.score - a.score)[0];
+                  return { ch, camName, score: best.score, snapUrl };
+                }
+              } catch {}
+              return null;
+            })
+          );
+          if (cancelled) break;
+          const hit = results.filter(Boolean).sort((a, b) => b.score - a.score)[0];
+          if (hit) {
+            setLastDetection({
+              cam: hit.ch,
+              camName: hit.camName,
+              score: hit.score,
+              time: new Date().toLocaleTimeString('tr-TR'),
+              img: hit.snapUrl,
             });
-            if (cancelled) break;
-            const preds = await guardModelRef.current.detect(img);
-            const people = preds.filter((p) => p.class === 'person' && p.score >= 0.55);
-            if (people.length > 0) {
-              const best = people.sort((a, b) => b.score - a.score)[0];
-              setLastDetection({
-                cam: ch,
-                camName,
-                score: best.score,
-                time: new Date().toLocaleTimeString('tr-TR'),
-                img: snapUrl,
-              });
-              triggerSiren();
-              void sendGuardPush(camName, best.score);
-            }
-          } catch {}
-          await new Promise((r) => setTimeout(r, 2200));
+            triggerSiren();
+            void sendGuardPush(hit.camName, hit.score);
+          }
+          await new Promise((r) => setTimeout(r, 1500));
         }
       } catch (err) {
         if (!cancelled) setGuardStatus(`Hata: ${err?.message || 'Model yüklenemedi'}`);
@@ -387,7 +419,7 @@ export default function KameralarApp() {
       cancelled = true;
       stopSiren();
     };
-  }, [guardActive, guardCams.join(','), guardRoles.join(','), cleanBase, camKey]);
+  }, [guardActive, guardCams.join(','), guardRoles.join(','), guardMinScore, cleanBase, camKey]);
 
   const gridClass =
     gridMode === '1x1'
@@ -542,6 +574,9 @@ export default function KameralarApp() {
                 <button type="button" onClick={() => setSirenEnabled((v) => !v)} className="px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold flex items-center gap-1">
                   {sirenEnabled ? <Volume2 className="w-3.5 h-3.5 text-emerald-300" /> : <VolumeX className="w-3.5 h-3.5 text-stone-400" />}
                   <span>{sirenEnabled ? 'Siren Açık' : 'Sessiz'}</span>
+                </button>
+                <button type="button" onClick={() => setGuardMinScore((s) => (s === 0.35 ? 0.25 : s === 0.25 ? 0.5 : 0.35))} className="px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-amber-200">
+                  🎚️ Hassasiyet: %{Math.round(guardMinScore * 100)}
                 </button>
                 <button type="button" onClick={() => { triggerSiren(); void sendGuardPush('Test Kamerası', 0.99); }} className="px-3 py-1.5 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-200 text-xs font-bold">
                   🧪 Test Alarm
