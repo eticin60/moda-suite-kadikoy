@@ -867,7 +867,15 @@ async function processOutboxQueue(client) {
           }
         }
       } else {
-        await safeSendMessage(client, wid._serialized, text, { linkPreview: true, allowOptedOut: true });
+        // respect_optout: tanıtım/otomatik türü kuyruk mesajı -> DURDUR diyene gitmez (elle gönderimler gider)
+        const sentMsg = await safeSendMessage(client, wid._serialized, text, { linkPreview: true, allowOptedOut: !row.details?.respect_optout });
+        if (!sentMsg && row.details?.respect_optout) {
+          await fetch(`${SUPABASE_URL}/rest/v1/automation_logs?id=eq.${row.id}`, {
+            method: 'PATCH', headers: sbHeaders, body: JSON.stringify({ status: 'skipped_optout', details: stripMedia(row.details) }),
+          }).catch(() => {});
+          console.log(`🚫 Kuyruk mesajı atlandı (DURDUR demiş) -> ${digits}`);
+          continue;
+        }
       }
       await fetch(`${SUPABASE_URL}/rest/v1/automation_logs?id=eq.${row.id}`, {
         method: 'PATCH', headers: sbHeaders,
