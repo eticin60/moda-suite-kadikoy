@@ -387,7 +387,7 @@ async function renderCouponQrJpegBuffer(client, { guestName = '', rewardUrl = ''
 async function processWelcomeMessages(client) {
   const today = toLocalDateStr();
   const [checkedInRes, sentLogs] = await Promise.all([
-    sbGet(`reservations?status=eq.checked_in&check_out=gte.${today}&select=id,room_id,reservation_code,created_at,updated_at,notes,raw_excel_text,rooms(room_number),reservation_guests(full_name,phone,nationality,arrival_at)`),
+    sbGet(`reservations?status=eq.checked_in&check_out=gte.${today}&select=id,room_id,reservation_code,check_in,created_at,updated_at,notes,raw_excel_text,rooms(room_number),reservation_guests(full_name,phone,nationality,arrival_at)`),
     sbGet(`automation_logs?job_name=eq.wa_welcome_sent&order=created_at.desc&limit=200&select=status`),
   ]);
   if (!Array.isArray(checkedInRes)) return;
@@ -400,6 +400,9 @@ async function processWelcomeMessages(client) {
     for (const found of targets) {
       const dedupeKey = `${r.id}:${found.digits}`;
       if (alreadySent.has(dedupeKey) || alreadySent.has(r.id)) continue;
+      // DURDUR bir konaklama içindir: misafir daha önceki bir konaklamada durdurmuş ve şimdi YENİ bir konaklamayla
+      // geldiyse ret kaydı kalkar, hoş geldin ve bu konaklamanın mesajları gider. Bu konaklamada durdurduysa gitmez.
+      await resetOptOutForNewStay(found.digits, r);
       const lang = detectGuestLanguage({ phone: found.digits, nationality: found.guest?.nationality || '' });
       const msg = buildWelcomeUpsellMessage({ guestName: found.guest?.full_name || '', roomNumber: r.rooms?.room_number || r.room_id, lang });
 
@@ -510,6 +513,25 @@ async function getOptOutPhonesCached() {
 async function getOptOutPhones() {
   const rows = await sbGet('automation_logs?job_name=eq.wa_optout&select=status&limit=5000');
   return new Set((Array.isArray(rows) ? rows : []).map((r) => String(r.status || '')));
+}
+// Misafir yeni bir konaklamayla geldiyse (ret, bu konaklamanın başlangıcından ÖNCE verilmişse) ret kaydını kaldır.
+async function resetOptOutForNewStay(digits, r) {
+  try {
+    if (!(await getOptOutPhones()).has(digits)) return false;
+    const rows = await sbGet(`automation_logs?job_name=eq.wa_optout&status=eq.${digits}&select=id,created_at,details`);
+    if (!Array.isArray(rows) || !rows.length) return false;
+    const optAt = Math.max(...rows.map((x) => new Date(x.details?.at || x.created_at).getTime()).filter(Number.isFinite));
+    const arrIso = r.reservation_guests?.find((g) => g.arrival_at)?.arrival_at;
+    const stayStart = arrIso ? new Date(arrIso).getTime() : new Date(`${r.check_in}T00:00:00+03:00`).getTime();
+    if (!Number.isFinite(stayStart) || !(optAt < stayStart)) return false; // bu konaklamada durdurmuş: dokunma
+    for (const x of rows) {
+      await fetch(`${SUPABASE_URL}/rest/v1/automation_logs?id=eq.${x.id}`, { method: 'DELETE', headers: sbHeaders }).catch(() => {});
+    }
+    await logAutomation('wa_optout_reset', digits, { code: r.reservation_code, opted_out_at: new Date(optAt).toISOString(), reason: 'new_stay' });
+    optOutCache = { at: 0, set: new Set() };
+    console.log(`🔄 Yeni konaklama: ret kaydı kaldırıldı -> ${digits} (${r.reservation_code})`);
+    return true;
+  } catch (e) { console.error('⚠️ Ret sıfırlama:', e?.message || e); return false; }
 }
 function optOutLine(lang = 'tr') {
   if (lang === 'en') return '\n\n_To stop promotional messages, reply STOP._';
