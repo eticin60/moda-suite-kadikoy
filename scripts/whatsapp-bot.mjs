@@ -1463,18 +1463,25 @@ async function writeHeartbeat() {
 // m.from'daki sayı telefon DEĞİLDİR: "DURDUR" kaydı yanlış numaraya düşer, misafire mesaj gitmeye devam eder.
 // Gerçek telefonu WhatsApp'tan (lid -> pn) çöz.
 async function resolveSenderPhone(m) {
-  let digits = '';
-  try { const ct = await m.getContact(); digits = normalizePhoneDigits(ct?.number || ''); } catch {}
-  if (digits) return digits;
   const from = String(m.from || '');
   if (from.endsWith('@lid')) {
+    const lid = from.split('@')[0].replace(/\D/g, '');
+    // Önce WhatsApp'ın lid -> telefon eşlemesi (contact.number bu kişilerde lid'in kendisini döndürebiliyor)
     try {
       const [res] = await client.getContactLidAndPhone([from]);
-      digits = normalizePhoneDigits(String(res?.pn || '').split('@')[0]);
+      const pn = normalizePhoneDigits(String(res?.pn || '').split('@')[0]);
+      if (pn && pn !== lid) return pn;
     } catch {}
-    return digits; // çözülemezse boş: lid'i telefon diye kaydetme
+    try {
+      const ct = await m.getContact();
+      const n = normalizePhoneDigits(ct?.number || '');
+      if (n && n !== lid) return n;
+    } catch {}
+    return ''; // çözülemedi: lid'i telefon diye kaydetme
   }
-  return normalizePhoneDigits(from.split('@')[0]);
+  let digits = '';
+  try { const ct = await m.getContact(); digits = normalizePhoneDigits(ct?.number || ''); } catch {}
+  return digits || normalizePhoneDigits(from.split('@')[0]);
 }
 
 // Eski ret kayıtlarında telefon yerine @lid kimliği kalmış olabilir: açılışta gerçek telefona çevirip ekle.
@@ -1505,7 +1512,8 @@ client.on('message', async (m) => {
     if (m.fromMe || String(m.from || '').endsWith('@g.us')) return;
     const word = String(m.body || '').trim().slice(0, 60);
     if (!isOptOutText(m.body)) return;
-    const digits = await resolveSenderPhone(m);
+    const lidDigits0 = String(m.from || '').endsWith('@lid') ? String(m.from).split('@')[0].replace(/\D/g, '') : '';
+    const digits = (await resolveSenderPhone(m)) || lidDigits0; // telefon çözülemezse lid kaydedilir, açılışta onarılır
     if (!digits) return;
     const lidDigits = String(m.from || '').endsWith('@lid') ? String(m.from).split('@')[0].replace(/\D/g, '') : '';
     const already = await getOptOutPhones();
@@ -1535,6 +1543,7 @@ client.on('ready', async () => {
   await waAssistant.loadState().catch((e) => console.error('⚠️ Asistan durumu okunamadı:', e?.message || e));
   console.log('🚀 Kadıköy Moda Suit WhatsApp Web Köprüsü AKTİF!');
   repairLidOptOuts();
+  setInterval(repairLidOptOuts, 10 * 60 * 1000);
   if (process.argv.includes('--test-zreport')) {
     await processNightlyZReport(client, true);
   }
