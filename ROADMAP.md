@@ -45,16 +45,27 @@ Sıradakiler:
 - [ ] Müşteri portalı + Arka Bahçe sitesi
 - [ ] Expedia "Unavailable" iCal kayıtları `blocked` yapılmalı (onay bekliyor)
 
-## Sıradaki İşler (sahibi "unutma" dedi — 16 Aralık 2026)
-Sırayla, bitince işaretle:
-1. [ ] (BEKLEMEDE — sahibi isteyince) Luca: e-arşiv/e-fatura kesimi (konaklama + ayrı satır konaklama vergisi %1, 2027'den %2); panelde "fatura bekliyor" listesi + fatura no rezervasyona yazılsın.
-2. [ ] Panelde "Günlük Müşteri Listesi" çıktısı (oda, ad soyad, giriş, çıkış, ücret, FTD no) — matbu forma elle geçirmek için.
-3. [ ] Sanal POS: PayTR / iyzico'ya teklif maili (Non-3D izni, EUR/yabancı kart, komisyon, valör) — metin sahibine onaylatılıp gönderilecek; sonra siteye ödeme entegrasyonu.
-4. [ ] Expedia: destekle EFT ödeme yöntemine geçiş; fatura iletişim kişisi/e-postası güncellensin; panel/Z-raporu Expedia metinleri gerçek sürece göre.
-5. [ ] Gmail'e iletisim@modasuitehotel.com "farklı adres olarak gönder" (Resend SMTP, anahtarı sahibi girer).
-6. [ ] Kasa: kira ₺270.000 ve borçların hangi hesaptan/hesaba olduğu "Hesaplara dağıt" ile girilsin; AIRBNB-HMMAY2H9N4 (13–14 Ara) gerçekleşti mi sorulsun.
-7. [ ] Mobil PIN portalında veri çekmeyen sekmeler (portal_get_workspace_data eksik veriler).
-8. [ ] SEO: tüm sayfalar Search Console'a, OG/meta/schema kontrolü, sitemap/robots.
-9. [ ] Panel genel düzen (ortalı, hizalı, sığan yazılar).
-10. [ ] Müşteri portalı (musteri.html): Arka Bahçe kafe müşterisi ve otel misafiri bölümlerindeki tüm sekmeler gerçek içerikle doldurulup aktif edilecek.
-11. [ ] Hatırlatma: otel PC'de update-bot.ps1 çalıştırılsın; Gemini anahtarı yenilensin.
+## Sıradaki İşler — önem sırasına göre (güncelleme 16 Aralık 2026 akşam)
+Sırayla, bitince işaretle. 🔴 yasal/para riski · 🟠 gelir/operasyon · 🟢 iyileştirme.
+1. [ ] 🔴 KBS bildirimi yapılmamış: Oda 2, Oda 8. Kimlik no eksik misafir: Oda 1, Oda 2 (sağlık kontrolü 16.12).
+2. [ ] 🔴 Ferhat Gül ₺15.000 açık bakiye (MS-20261209-R2-902, 5 oda) — sahibi tahsil edecek.
+3. [ ] 🔴 Elle takip (iCal izleyemez, iptal sadece e-postayla gelir): Oda 9 26–31 Ara €350,95 (MS-202612-1372, eski oda tipi) ve Oda 8 31 Ara–3 Oca €279,90 (MS-202612-1198, "Moda Suit" hesabı). Ödeme panelinde pembe kutu, girişe ≤7 gün kalınca kırmızı. Expedia'dan geçerliliği kontrol edilsin.
+4. [ ] 🟠 Expedia: fatura/iletişim e-postası hâlâ eski işletmecide → sahibi güncellesin (iptal e-postaları bize gelsin); destekle EFT ödemeye geçiş. Bundan sonra sadece "moda pansiyon" (137173827); "Moda Suit" bırakıldı. 31 Ara sonrası eski oda tipi 329654447 pasife alınsın.
+5. [ ] 🟠 Çizelgeye (timeline) satış / kesinti / net tutarları eklensin (sahibi istedi, yarım kalmasın diye ayrı oturuma bırakıldı).
+6. [ ] 🟠 Kasa: kira ₺270.000 ve borçlar "Hesaplara dağıt" ile hangi hesaptan/hesaba girilsin.
+7. [ ] 🟠 Sanal POS: PayTR / iyzico teklif maili (Non-3D, EUR/yabancı kart, komisyon, valör) — metin sahibine onaylatılıp gönderilecek; sonra siteye ödeme.
+8. [ ] 🟠 Panelde "Günlük Müşteri Listesi" çıktısı (oda, ad soyad, giriş, çıkış, ücret, FTD no) — matbu forma.
+9. [ ] 🟠 Mobil PIN portalında veri çekmeyen sekmeler (portal_get_workspace_data eksikleri).
+10. [ ] 🟢 Gmail'e iletisim@modasuitehotel.com "farklı adres olarak gönder" (Resend SMTP, anahtarı sahibi girer).
+11. [ ] 🟢 SEO: Search Console, OG/meta/schema, sitemap/robots.
+12. [ ] 🟢 Panel genel düzen (ortalı, hizalı, sığan yazılar).
+13. [ ] 🟢 Müşteri portalı (musteri.html) sekmeleri gerçek içerikle aktif.
+14. [ ] 🟢 Küçükler: Gemini anahtarı yenilensin; Airbnb Oda 4 Wi-Fi şifresini sahibi girsin; Bora (Oda 5) ₺500 ekstra kasaya "nakit" varsayımıyla işlendi — POS ise düzelt.
+- BEKLEMEDE (sahibi isteyince): Luca e-arşiv/e-fatura (konaklama + konaklama vergisi %1, 2027'den %2); "fatura bekliyor" listesi.
+
+### Yapıldı — 16 Aralık 2026
+- Panel ↔ Airbnb ↔ Expedia takvimleri 9 odada üç yönlü bağlı ve güncel (doğrulandı). Oda 3/4 ve Oda 7 çift kayıtlar birleştirildi; Oda 10 25–31 Oca Airbnb'de açıldı.
+- 51 Airbnb kaydı: satış (brüt) / Airbnb kesintisi (%18,6) / net ayrıldı; Expedia net ≈ brüt × 0,835 tahmini. Migration 039: direkt rezervasyonda elle fiyat değişince net de güncelleniyor.
+- Düzeltilen kayıtlar: Oda 2 16 Ara ₺2.500 nakit; Oda 8 16 Ara ₺7.000 POS; Oda 6 13–14 Ara (AIRBNB-HMMAY2H9N4) rezervasyon değil, iptal; Olga ₺4.000 devir öncesi (net 0); Funda ₺40 indirim ve Berfin onaylı.
+- İptal fark etme: sync-ical takvimden kalkan OTA rezervasyonunu işaretler (otomatik iptal etmez), bot sahibine + Onurcan'a WhatsApp atar; Gmail iptal/iade e-postaları da bildirilir. Otel PC'de güncel (commit 3031309).
+- Ürün ekleme kutusu (RoomExtrasPanel): hata olunca form silinmiyor, "Ekstra toplamı" ile "Kalan borç" ayrı, 0₺ uyarısı.
