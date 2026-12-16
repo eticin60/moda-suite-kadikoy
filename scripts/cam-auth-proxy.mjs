@@ -79,7 +79,10 @@ const server = http.createServer((req, res) => {
       headers: { ...req.headers, host: '127.0.0.1:1984' },
     },
     (proxyRes) => {
-      const headers = { ...proxyRes.headers, ...corsHeaders };
+      // go2rtc kendi CORS başlığını (*) da gönderiyor; iki ayrı Access-Control-Allow-Origin olunca tarayıcı
+      // kareyi reddediyor (Gece Bekçisi "kare alınamıyor"). go2rtc'ninkileri atıp yalnız bizimkileri gönder.
+      const upstream = Object.fromEntries(Object.entries(proxyRes.headers).filter(([k]) => !/^access-control-/i.test(k)));
+      const headers = { ...upstream, ...corsHeaders };
       if (auth.setCookie) {
         const cookieVal = `${COOKIE_NAME}=${CAM_KEY}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=43200`;
         headers['set-cookie'] = headers['set-cookie']
