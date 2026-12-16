@@ -8248,6 +8248,10 @@ export default function YonetimApp() {
                 const futureExpedia = allResForRep.filter((r) => r.check_in > todayStr && r.channel === 'expedia' && r.payment_collector === 'expedia_payout' && Number(r.guest_paid_total || 0) > 0);
                 const futureExpediaTry = futureExpedia.reduce((s, r) => s + Number(r.net_payout_to_hotel || r.guest_paid_total || 0) * fxOf(r.currency), 0);
                 const futureTotal = airbnbFutureSum + futureHotelTry + futureExpediaTry;
+                // Elle takip: iCal ile izlenemeyen OTA rezervasyonları (iptal sadece e-postayla gelir). Giriş yaklaşınca uyar.
+                const manualTrack = allResForRep.filter((r) => r.payment_breakdown?.manual_track && r.check_out >= todayStr)
+                  .map((r) => ({ r, left: Math.round((new Date(`${r.check_in}T12:00:00`) - new Date(`${todayStr}T12:00:00`)) / 86400000) }))
+                  .sort((x, y) => x.left - y.left);
                 // Expedia, faturayı kestikten 38 gün sonra öder; fatura kesilmeden sayaç başlamaz.
                 const EXPEDIA_PAY_DAYS = 38;
                 const expDue = (r) => {
@@ -8519,6 +8523,22 @@ export default function YonetimApp() {
                           </div>
                           <div className="rounded-2xl bg-amber-950/30 border border-amber-400/35 p-3">
                             <div className="font-bold text-amber-200 mb-1">④ BEKLENEN — henüz gelmedi, kâra YAZILMAZ</div>
+                            {manualTrack.length > 0 && (
+                              <div className="mb-2 rounded-xl border border-fuchsia-400/40 bg-fuchsia-950/30 p-2 space-y-1">
+                                <div className="font-bold text-fuchsia-200">📌 Elle takip — iptal otomatik görülmez ({manualTrack.length})</div>
+                                {manualTrack.map(({ r, left }) => {
+                                  const rn = rooms.find((x) => x.id === r.room_id)?.room_number || r.room_id;
+                                  const urgent = left <= 7;
+                                  return (
+                                    <div key={r.id} className={`text-[11px] rounded-lg px-2 py-1 ${urgent ? 'bg-rose-500/20 border border-rose-400/40 text-rose-100' : 'text-gray-200'}`}>
+                                      <strong>Oda {rn}</strong> • {r.check_in.slice(8, 10)}.{r.check_in.slice(5, 7)}→{r.check_out.slice(8, 10)}.{r.check_out.slice(5, 7)} • {currencySymbol(r.currency || 'TRY')}{Number(r.guest_paid_total || 0).toLocaleString('tr-TR')} • {left > 0 ? `${left} gün kaldı` : left === 0 ? 'BUGÜN giriş' : 'konaklamada'}
+                                      {urgent && left >= 0 && <span className="font-bold"> — Expedia'dan rezervasyonun hâlâ geçerli olduğunu kontrol et</span>}
+                                      <div className="text-[10px] text-gray-400">{r.reservation_code} • {r.payment_breakdown?.manual_track_reason || 'iCal takibi yok'}</div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
                             <Row label="🏠 Airbnb ödemesi bekleniyor" value={fmtT(airbnbPendingAllSum)} sub={airbnbPendingAll.length ? `Konaklaması başlamış ${airbnbPendingAll.length} rez. • Airbnb girişten ~1 gün sonra öder` : 'Bekleyen yok'} tone="text-amber-300" />
                             <Row label="✈️ Expedia'nın otele borcu" value={fmtT(expediaPendingAllTry)} sub={`${expediaPendingAll.length} rezervasyon • ${expNoInvoice.length} fatura bekliyor, ${expWaiting.length} ödeme bekliyor`} tone="text-amber-300" />
                             <Row label="👤 Misafirlerden alınacak" value={fmtT(guestDebtTry)} sub={`${guestDebts.length} rezervasyonda açık bakiye`} tone="text-amber-300" />

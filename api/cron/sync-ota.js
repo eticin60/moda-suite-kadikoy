@@ -92,9 +92,9 @@ export default async function handler(req, res) {
           if (idx >= 0) existingRows.splice(idx, 1);
         }
       }
-      // Takvimden kaybolan OTA rezervasyonu (muhtemel iptal): ASLA otomatik silinmez/iptal edilmez,
-      // sadece işaretlenir ve personel kontrol listesine düşer. Boş/arızalı feed'de işaretleme yapılmaz.
-      if (events.length > 0) {
+      // Takvimden kaybolan OTA rezervasyonu (muhtemel iptal) tespiti artık scripts/sync-ical.mjs içinde
+      // (otel PC'de 3-10 dk'da bir, kod bazlı eşleştirme + WhatsApp bildirimi). Burada çift/yanlış işaret olmasın diye kapalı.
+      if (false) {
         const vanished = existingRows.filter(
           (r) =>
             Number(r.room_id) === Number(feed.room_id) &&

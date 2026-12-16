@@ -68,6 +68,10 @@ async function main() {
   let insertedCount = 0;
   let skippedCount = 0;
   let errorCount = 0;
+  // İptal tespiti için: başarıyla okunan feed'ler ve içlerindeki gerçek rezervasyonlar (kanal bazında)
+  const okFeeds = new Set(); // `${channel}|${room_id}`
+  const seenByChannel = {}; // channel -> [{ room, start, end, extCode, uid }]
+  const failedChannels = new Set(); // okunamayan feed'i olan kanal → o kanalda kod bazlı iptal tespiti yapılmaz
 
   for (const feed of feeds) {
     let statusMsg = 'ok';
@@ -78,6 +82,17 @@ async function main() {
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const icsText = await resp.text();
       const events = parseEvents(icsText);
+      const fch = (feed.channel || 'airbnb').toLowerCase();
+      if (/BEGIN:VCALENDAR/i.test(icsText) && !/moda-suite|modasuite/i.test(feed.feed_url || '')) {
+        okFeeds.add(`${fch}|${feed.room_id}`);
+        for (const ev of events) {
+          const cm = ev.description.match(/details\/([A-Z0-9]+)/i) || ev.summary.match(/\b(HM[A-Z0-9]{6,12})\b/);
+          (seenByChannel[fch] ||= []).push({
+            room: feed.room_id, start: ev.dtStart, end: ev.dtEnd,
+            extCode: cm ? cm[1].toUpperCase() : '', uid: `ical-${feed.room_id}-${ev.uid || `${ev.dtStart}-${ev.dtEnd}`}`,
+          });
+        }
+      }
 
       let feedAdded = 0;
       for (const ev of events) {
@@ -173,6 +188,7 @@ async function main() {
       statusMsg = `ok (${events.length} etkinlik, +${feedAdded} yeni)`;
     } catch (err) {
       errorCount += 1;
+      failedChannels.add((feed.channel || 'airbnb').toLowerCase());
       statusMsg = `hata: ${err.message}`;
       console.error(`Feed ${feed.id} (Oda ${feed.room_id}) hatası:`, err.message);
     }
@@ -182,6 +198,11 @@ async function main() {
       body: JSON.stringify({ last_synced_at: new Date().toISOString(), last_status: statusMsg }),
     }).catch(() => {});
   }
+
+  const cancelCount = await detectVanishedOtaBookings({ today, okFeeds, seenByChannel, failedChannels }).catch((e) => {
+    console.error('İptal tespiti hatası:', e.message);
+    return 0;
+  });
 
   // 3 dk'da bir çalışır: log tablosu şişmesin diye yalnız yeni kayıt/hata olunca ya da saatte bir yaz
   if (insertedCount > 0 || errorCount > 0 || new Date().getMinutes() < 3) await sbFetch('automation_logs', {
@@ -193,7 +214,81 @@ async function main() {
     }),
   }).catch(() => {});
 
-  console.log(`iCal Sync tamamlandı -> Feeds: ${feeds.length}, Yeni: ${insertedCount}, Atlanan: ${skippedCount}, Hata: ${errorCount}`);
+  console.log(`iCal Sync tamamlandı -> Feeds: ${feeds.length}, Yeni: ${insertedCount}, Atlanan: ${skippedCount}, Hata: ${errorCount}, İptal şüphesi: ${cancelCount}`);
+}
+
+function addDays(dateStr, n) {
+  const d = new Date(`${dateStr}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+// ── OTA iptal tespiti ──
+// Airbnb/Expedia rezervasyonu iptal olunca o OTA'nın iCal takviminden kalkar. Burada:
+//  • Airbnb: HM kodu artık HİÇBİR Airbnb ilan takviminde yoksa (misafir başka odaya alınmış olabilir, kod ile aranır)
+//  • Expedia: takvimden gelmiş (external_uid "ical-…") kayıt, o odanın Expedia takviminde ve tarihlerde artık yoksa
+// kayıt ASLA otomatik iptal edilmez: ota_review = 'missing_from_ical' işaretlenir, personel günlüğüne düşer,
+// WhatsApp botu sahiplere bildirir (wa_ota_cancel_alert). Takvime geri dönerse işaret kaldırılır.
+// Yanlış alarm önlemleri: yalnızca başarıyla okunan feed'ler, giriş yarından sonra, Airbnb'nin ~12 ay feed sınırı içinde.
+async function detectVanishedOtaBookings({ today, okFeeds, seenByChannel, failedChannels }) {
+  const horizon = addDays(today, 330);
+  const rows = await sbFetch(
+    `reservations?channel=in.(airbnb,expedia)&status=eq.confirmed&check_in=gt.${today}&check_in=lt.${horizon}` +
+      `&select=id,reservation_code,room_id,check_in,check_out,channel,external_uid,external_reservation_id,notes,payment_breakdown`
+  );
+  let flagged = 0;
+  for (const r of rows || []) {
+    const ch = String(r.channel || '').toLowerCase();
+    const seen = seenByChannel[ch] || [];
+    const pb = r.payment_breakdown || {};
+    const code = String(r.external_reservation_id || '').toUpperCase();
+    let checkable = false;
+    let present = false;
+    if (ch === 'airbnb' && /^HM[A-Z0-9]{6,12}$/.test(code)) {
+      // Tüm Airbnb feed'leri okunabildiyse kod ile ara
+      const airbnbFeeds = [...okFeeds].filter((k) => k.startsWith('airbnb|'));
+      checkable = airbnbFeeds.length > 0 && !failedChannels.has('airbnb');
+      present = seen.some((e) => e.extCode === code);
+    } else if (ch === 'expedia' && String(r.external_uid || '').startsWith('ical-') && okFeeds.has(`expedia|${r.room_id}`)) {
+      checkable = true;
+      present = seen.some(
+        (e) => e.uid === r.external_uid || (e.room === r.room_id && e.start < r.check_out && e.end > r.check_in)
+      );
+    }
+    if (!checkable) continue;
+
+    if (present && pb.ota_review === 'missing_from_ical') {
+      // Takvime geri döndü → yanlış alarm, işareti kaldır
+      const { ota_review, ota_missing_from_ical_at, ...rest } = pb;
+      await sbFetch(`reservations?id=eq.${r.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ payment_breakdown: rest, notes: `${r.notes || ''} • ✅ ${today}: ${ch.toUpperCase()} takviminde tekrar görünüyor (iptal değil)`.slice(0, 2000) }),
+      }).catch(() => {});
+      continue;
+    }
+    if (present || pb.ota_review === 'missing_from_ical') continue;
+
+    await sbFetch(`reservations?id=eq.${r.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        payment_breakdown: { ...pb, ota_missing_from_ical_at: new Date().toISOString(), ota_review: 'missing_from_ical' },
+        notes: `${String(r.notes || '').trim()}${r.notes ? ' • ' : ''}⚠️ ${today}: ${ch.toUpperCase()} takviminden kalktı — İPTAL OLABİLİR, ${ch === 'airbnb' ? 'Airbnb' : 'Partner Central'}'dan kontrol edin`.slice(0, 2000),
+      }),
+    }).catch(() => {});
+    await sbFetch('staff_action_logs', {
+      method: 'POST',
+      body: JSON.stringify({
+        staff_code: 'SYSTEM',
+        staff_name: 'Otomatik (OTA / Sistem)',
+        staff_role: 'system',
+        action_type: 'OTA_IPTAL_SUPHESI',
+        target_ref: r.reservation_code,
+        details: `⚠️ ${ch.toUpperCase()} rezervasyonu takvimden kalktı (iptal olabilir): Oda ${r.room_id} ${r.check_in} → ${r.check_out}${code ? ` • Kod: ${code}` : ''}`,
+      }),
+    }).catch(() => {});
+    flagged += 1;
+  }
+  return flagged;
 }
 
 main().catch((e) => {

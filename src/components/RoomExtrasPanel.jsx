@@ -83,30 +83,32 @@ export default function RoomExtrasPanel({
     const name = String(item_name || '').trim();
     const qty = Number(quantity) || 0;
     const price = Number(unit_price);
-    if (!name) { setStatusMsg('Ürün adını yazın.'); return; }
-    if (qty <= 0) { setStatusMsg('Adet 0’dan büyük olmalı.'); return; }
-    if (!(price >= 0) || unit_price === '' || unit_price == null) { setStatusMsg('Birim fiyatı yazın.'); return; }
-    if (busy) return;
+    if (!name) { setStatusMsg('Ürün adını yazın.'); return false; }
+    if (qty <= 0) { setStatusMsg('Adet 0’dan büyük olmalı.'); return false; }
+    if (!(price >= 0) || unit_price === '' || unit_price == null) { setStatusMsg('Birim fiyatı yazın.'); return false; }
+    if (busy) return false;
     setBusy(true);
     try {
       // Aynı ürün + aynı fiyat + aynı kategori zaten varsa (ve açıklama yoksa) yeni satır açma, adedi artır.
       const same = !description && items.find((it) => it.item_name.toLowerCase() === name.toLowerCase()
         && Number(it.unit_price) === price && it.category === category && !it.description);
       if (same) {
-        await updateItem(same.id, { quantity: Number(same.quantity) + qty }, true);
+        const ok = await updateItem(same.id, { item_name: same.item_name, quantity: Number(same.quantity) + qty, unit_price: price }, true);
+        if (!ok) return false;
         await afterChange(`Oda ${roomNumber}: ${name} adedi ${Number(same.quantity) + qty} oldu.`);
-        return;
+        return true;
       }
       const payload = { reservation_id: resId, item_name: name, quantity: qty, unit_price: price, description: description?.trim() || '', category };
       if (isPortal) {
         const res = await portalExec('add_extra', payload);
-        if (res?.error) { setStatusMsg(`Ekstra eklenemedi: ${res.error.message}`); return; }
+        if (res?.error) { setStatusMsg(`Ekstra eklenemedi: ${res.error.message}`); return false; }
       } else {
         const { error } = await supabase.from('reservation_extras').insert({ ...payload, description: payload.description || null });
-        if (error) { setStatusMsg(`Ekstra eklenemedi: ${error.message}`); return; }
+        if (error) { setStatusMsg(`Ekstra eklenemedi: ${error.message}`); return false; }
         await recordStaffAction('ODA_EKSTRA', reservation.reservation_code, `${qty} × ${name} (${money(price)})${category === 'bahce' ? ' • Arka Bahçe' : ''}`);
       }
       await afterChange(`Oda ${roomNumber}: ${qty} × ${name} = ${money(qty * price)} eklendi.`);
+      return true;
     } finally {
       setBusy(false);
     }
@@ -161,7 +163,10 @@ export default function RoomExtrasPanel({
   };
 
   const itemsTotal = items.reduce((s, it) => s + Number(it.line_total || 0), 0);
+  // folio_extras_total = odaya işlenen ekstraların toplamı (tahsilat paid_amount'a yazılır).
+  // Gerçek kalan borç remaining_balance'tır (oda + ekstra − ödenen).
   const outstanding = Number(reservation?.folio_extras_total || 0);
+  const remainingDebt = Math.max(0, Number(reservation?.remaining_balance || 0));
   // Kalem sistemi öncesi eklenen ya da QR/mutfak siparişinden gelen tutarlar (kalemi yok)
   const legacy = Math.max(0, Number((outstanding - itemsTotal).toFixed(2)));
   const formTotal = (Number(form.quantity) || 0) * (Number(form.unit_price) || 0);
@@ -172,15 +177,18 @@ export default function RoomExtrasPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="font-bold text-amber-300">🧾 Oda / Arka Bahçe Harcamaları</div>
         <div className="flex items-center gap-1.5 text-[11px]">
-          <span className="px-2 py-0.5 rounded bg-amber-400/15 border border-amber-400/30 text-amber-200 font-bold" title="Tahsil edilmemiş ekstra tutarı">
-            Ödenecek ekstra: {money(outstanding)}
+          <span className="px-2 py-0.5 rounded bg-amber-400/15 border border-amber-400/30 text-amber-200 font-bold" title="Odaya işlenen ekstraların toplamı">
+            Ekstra toplamı: {money(outstanding)}
+          </span>
+          <span className={`px-2 py-0.5 rounded border font-bold ${remainingDebt > 0 ? 'bg-rose-500/15 border-rose-400/30 text-rose-200' : 'bg-emerald-500/15 border-emerald-400/30 text-emerald-200'}`} title="Oda + ekstra − ödenen">
+            {remainingDebt > 0 ? `Kalan borç: ${money(remainingDebt)}` : 'Borç yok'}
           </span>
           {outstanding > 0 && (
             <button
               type="button"
               onClick={() => setConfirmAction({
-                title: `Ekstra Borcunu Sıfırla — Oda ${roomNumber}`,
-                message: `${money(outstanding)} ödenecek ekstra 0₺ yapılsın mı? Kalemler listede kalır, sadece borç kapanır (ör. ödendiyse ve kasaya ayrıca işlendiyse).`,
+                title: `Ekstra Toplamını Sıfırla — Oda ${roomNumber}`,
+                message: `${money(outstanding)} ekstra toplamı 0₺ yapılsın mı? Kalemler listede kalır ama misafirden istenmez (ör. ikram edildi). DİKKAT: Ekstra zaten tahsil edildiyse SIFIRLAMAYIN — ödeme "Tahsilat" ile alınır, sıfırlarsanız kayıt fazla ödenmiş görünür.`,
                 confirmLabel: 'Evet, 0₺ Yap',
                 tone: 'rose',
                 onConfirm: async () => {
@@ -326,8 +334,8 @@ export default function RoomExtrasPanel({
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          await addItem(form);
-          setForm((f) => ({ ...emptyForm, category: f.category }));
+          const ok = await addItem(form);
+          if (ok) setForm((f) => ({ ...emptyForm, category: f.category }));
         }}
         className="grid grid-cols-2 sm:grid-cols-6 gap-1.5"
       >

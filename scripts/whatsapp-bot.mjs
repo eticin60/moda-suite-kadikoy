@@ -1453,6 +1453,59 @@ async function processOtaNewBookingAlerts(client) {
   }
 }
 
+// ── OTA iptal / iade bildirimi → Nurcan + Onurcan (WhatsApp) ──
+// Kaynaklar (staff_action_logs): iCal senkronu "takvimden kalktı" (OTA_IPTAL_SUPHESI), Gmail iptal e-postası ile
+// otomatik iptal (OTA_OTO_IPTAL), giriş/ödeme sonrası iptal bildirimi (OTA_IPTAL_INCELE), iade bildirimi (OTA_IADE).
+// Her kayıt bir kez gönderilir (automation_logs: wa_ota_cancel_alert, status = log id).
+const OTA_CANCEL_ACTIONS = {
+  OTA_IPTAL_SUPHESI: '⚠️ *OTA rezervasyonu takvimden kalktı — İPTAL OLABİLİR*',
+  OTA_OTO_IPTAL: '❌ *OTA rezervasyonu İPTAL edildi* (e-postadan otomatik)',
+  OTA_IPTAL_INCELE: '⚠️ *Giriş/ödeme sonrası İPTAL bildirimi* — kontrol edin',
+  OTA_IADE: '↩️ *OTA iade bildirimi geldi*',
+};
+let otaCancelBootAt = Date.now();
+async function processOtaCancelAlerts(client) {
+  const since = new Date(Math.max(Date.now() - 24 * 3600000, otaCancelBootAt - 6 * 3600000)).toISOString();
+  const [logs, sentLogs] = await Promise.all([
+    sbGet(`staff_action_logs?action_type=in.(${Object.keys(OTA_CANCEL_ACTIONS).join(',')})&created_at=gte.${since}&select=id,action_type,target_ref,details,created_at&order=created_at.asc&limit=20`),
+    sbGet(`automation_logs?job_name=eq.wa_ota_cancel_alert&created_at=gte.${new Date(Date.now() - 3 * 86400000).toISOString()}&select=status&limit=500`),
+  ]);
+  if (!Array.isArray(logs) || !logs.length) return;
+  const done = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => String(l.status)));
+  const fmtD = (d) => { const [y, m, dd] = String(d || '').split('-'); return dd ? `${dd}.${m}.${y}` : d; };
+  for (const lg of logs) {
+    if (done.has(String(lg.id))) continue;
+    const code = String(lg.target_ref || '').split(',')[0].trim();
+    const rows = code ? await sbGet(`reservations?reservation_code=eq.${encodeURIComponent(code)}&select=reservation_code,channel,room_id,check_in,check_out,status,guest_paid_total,currency,rooms(room_number),reservation_guests(full_name)&limit=1`) : [];
+    const r = Array.isArray(rows) ? rows[0] : null;
+    const guest = r ? (r.reservation_guests || []).map((g) => g.full_name).filter(Boolean)[0] : '';
+    const msg = [
+      OTA_CANCEL_ACTIONS[lg.action_type] || '⚠️ OTA bildirimi',
+      r ? `🏨 Oda ${r.rooms?.room_number || r.room_id} • ${String(r.channel || '').toUpperCase()}` : null,
+      r ? `📅 ${fmtD(r.check_in)} → ${fmtD(r.check_out)}` : null,
+      guest ? `👤 ${guest}` : null,
+      r && Number(r.guest_paid_total) > 0 ? `💰 ${r.currency === 'EUR' ? '€' : '₺'}${Number(r.guest_paid_total).toLocaleString('tr-TR')}` : null,
+      `🔖 ${code || '-'}`,
+      lg.action_type === 'OTA_IPTAL_SUPHESI' ? '👉 Airbnb / Partner Central\'dan kontrol edin; iptalse panelde iptal edin (oda tekrar satışa açılır).' : null,
+      String(lg.details || '').slice(0, 160),
+    ].filter(Boolean).join('\n');
+    let okAny = false;
+    for (const ph of [NURCAN_PHONE, ONURCAN_PHONE]) {
+      try {
+        const wid = await client.getNumberId(ph);
+        if (!wid) continue;
+        await safeSendMessage(client, wid._serialized, msg, { linkPreview: false });
+        okAny = true;
+        await new Promise((res) => setTimeout(res, 1500));
+      } catch (e) { console.error('⚠️ OTA iptal bildirimi gönderilemedi:', ph, e?.message || e); }
+    }
+    if (okAny) {
+      await logAutomation('wa_ota_cancel_alert', lg.id, { code, action: lg.action_type });
+      console.log(`❌ OTA iptal/iade bildirildi: ${code} (${lg.action_type})`);
+    }
+  }
+}
+
 // ── Yeni dekont (havale/EFT ödeme bildirimi) → Nurcan (WhatsApp, dosyasıyla birlikte) ──
 // Misafir siteden dekont yükleyince payment_notices'e kayıt düşer; bot dosyayı gizli depodan
 // (service key ile) indirip +90 544 715 82 00'a iletir. automation_logs ile her bildirim bir kez gider.
@@ -1631,6 +1684,7 @@ client.on('ready', async () => {
     for (const [name, fn] of [
       ['ical_sync', () => { processIcalSync().catch(() => {}); }], // arka planda; diğer işleri bekletmez
       ['ota_alert', () => processOtaNewBookingAlerts(client)],
+      ['ota_cancel_alert', () => processOtaCancelAlerts(client)],
       ['welcome', () => processWelcomeMessages(client)],
       ['arrival_prep', () => processArrivalDayPrepMessages(client)],
       ['checkout_morning', () => processCheckoutMorningReminder(client)],
