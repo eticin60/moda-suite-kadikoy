@@ -45,9 +45,27 @@ const server = http.createServer((req, res) => {
   req.on('error', () => {});
   res.on('error', () => {});
 
+  const origin = String(req.headers.origin || '');
+  const allowOrigin = /^https:\/\/([a-z0-9-]+\.)?modasuitehotel\.com$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)
+    ? origin
+    : 'https://www.modasuitehotel.com';
+  const corsHeaders = {
+    'Access-Control-Allow-Origin': allowOrigin,
+    'Access-Control-Allow-Credentials': 'true',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    Vary: 'Origin',
+  };
+
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, corsHeaders);
+    res.end();
+    return;
+  }
+
   const auth = isAuthorized(req);
   if (!auth.ok) {
-    res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.writeHead(403, { ...corsHeaders, 'Content-Type': 'text/html; charset=utf-8' });
     res.end('<!doctype html><body style="margin:0;background:#091020;color:#fca5a5;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;"><div><h2>🔒 Moda Suit — Yetkisiz Erişim</h2><p style="color:#cbd5e1;">Kameraları izlemek için <b>kameralar.html</b> üzerinden Yönetici veya Yazılım ID ile giriş yapın.</p></div></body>');
     return;
   }
@@ -61,7 +79,7 @@ const server = http.createServer((req, res) => {
       headers: { ...req.headers, host: '127.0.0.1:1984' },
     },
     (proxyRes) => {
-      const headers = { ...proxyRes.headers };
+      const headers = { ...proxyRes.headers, ...corsHeaders };
       if (auth.setCookie) {
         const cookieVal = `${COOKIE_NAME}=${CAM_KEY}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=43200`;
         headers['set-cookie'] = headers['set-cookie']

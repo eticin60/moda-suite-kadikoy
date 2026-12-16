@@ -19,11 +19,25 @@ import {
   Eye,
   Lock,
   LogOut,
+  Bell,
+  BellRing,
+  Volume2,
+  VolumeX,
+  Moon,
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 
 const DEFAULT_BRIDGE = 'https://cam.modasuitehotel.com';
 const CAM_TOKEN_API = 'https://panel.modasuitehotel.com/api/cam-token';
+const PUSH_API = 'https://panel.modasuitehotel.com/api/push-notify';
+
+const ROLE_OPTIONS = [
+  { id: 'developer', label: '💻 Yazılımcı' },
+  { id: 'patron', label: '👑 Patron' },
+  { id: 'reception', label: '🛎️ Resepsiyon' },
+  { id: 'technical', label: '🔧 Teknik' },
+  { id: 'housekeeping', label: '🧹 Kat Hiz.' },
+];
 
 const FALLBACK_CAMERAS = [
   { id: 1, channel_num: 1, name: 'Kamera 1 — Ana Giriş & Sokak', location: 'Dış Cephe / Rıza Paşa Sok.', zone: 'dis' },
@@ -62,6 +76,20 @@ export default function KameralarApp() {
   const [focusedCam, setFocusedCam] = useState(null);
   const [onlineStatus, setOnlineStatus] = useState('checking');
   const [liveClock, setLiveClock] = useState(() => new Date());
+
+  // --- GECE BEKÇİSİ: İNSAN TESPİTİ & ROL BAZLI ALARM ---
+  const [guardOpen, setGuardOpen] = useState(false);
+  const [guardActive, setGuardActive] = useState(false);
+  const [guardStatus, setGuardStatus] = useState('Beklemede');
+  const [guardCams, setGuardCams] = useState([1, 2, 3, 8]);
+  const [guardRoles, setGuardRoles] = useState(['developer']); // Varsayılan: yalnızca Yazılımcı
+  const [sirenEnabled, setSirenEnabled] = useState(true);
+  const [sirenRinging, setSirenRinging] = useState(false);
+  const [lastDetection, setLastDetection] = useState(null);
+  const guardModelRef = React.useRef(null);
+  const sirenTimerRef = React.useRef(null);
+  const wakeLockRef = React.useRef(null);
+  const lastPushAtRef = React.useRef(0);
 
   const cleanBase = bridgeBase.trim().replace(/\/$/, '') || DEFAULT_BRIDGE;
   const isAuthorized = Boolean(session || (staffSession && (staffSession.role === 'patron' || staffSession.role === 'developer')));
@@ -234,6 +262,133 @@ export default function KameralarApp() {
     a.click();
   };
 
+  const stopSiren = () => {
+    if (sirenTimerRef.current) {
+      clearInterval(sirenTimerRef.current);
+      sirenTimerRef.current = null;
+    }
+    setSirenRinging(false);
+  };
+
+  const triggerSiren = () => {
+    if (!sirenEnabled) return;
+    setSirenRinging(true);
+    const playTone = () => {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(520, ctx.currentTime + 0.35);
+        gain.gain.setValueAtTime(0.28, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.46);
+      } catch {}
+    };
+    playTone();
+    if (!sirenTimerRef.current) {
+      sirenTimerRef.current = setInterval(playTone, 650);
+    }
+  };
+
+  const sendGuardPush = async (camName, score) => {
+    const now = Date.now();
+    if (now - lastPushAtRef.current < 30000) return;
+    lastPushAtRef.current = now;
+    if (!guardRoles.length) return;
+    try {
+      const savedPin = sessionStorage.getItem('ms_staff_pin') || staffForm.pin || '';
+      const headers = { 'Content-Type': 'application/json' };
+      if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+      await fetch(PUSH_API, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          action: 'send',
+          staff_code: staffSession?.staff_code || staffForm.code,
+          pin_code: savedPin,
+          targetRoles: guardRoles,
+          title: `🚨 İnsan Tespiti — ${camName}`,
+          body: `Güven: %${Math.round(score * 100)} • Saat: ${new Date().toLocaleTimeString('tr-TR')}`,
+          url: '/kameralar.html',
+          tag: `cam-guard-${Date.now()}`,
+        }),
+      });
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (!guardActive) {
+      stopSiren();
+      if (wakeLockRef.current) {
+        wakeLockRef.current.release?.().catch(() => {});
+        wakeLockRef.current = null;
+      }
+      return undefined;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        if (navigator.wakeLock?.request) {
+          wakeLockRef.current = await navigator.wakeLock.request('screen').catch(() => null);
+        }
+        if (!guardModelRef.current) {
+          setGuardStatus('Yapay zekâ modeli yükleniyor...');
+          await import('@tensorflow/tfjs');
+          const coco = await import('@tensorflow-models/coco-ssd');
+          guardModelRef.current = await coco.load({ base: 'lite_mobilenet_v2' });
+        }
+        if (cancelled) return;
+        setGuardStatus(`Aktif (${guardCams.length} kamera taranıyor)`);
+        let idx = 0;
+        while (!cancelled) {
+          const ch = guardCams[idx % Math.max(1, guardCams.length)] || 1;
+          idx++;
+          const camObj = cameras.find((c) => c.channel_num === ch);
+          const camName = camObj?.name || `Kamera ${ch}`;
+          const snapUrl = `${cleanBase}/api/frame.jpeg?src=cam${ch}&t=${Date.now()}${kSuffix}`;
+          try {
+            const img = await new Promise((resolve, reject) => {
+              const el = new Image();
+              el.crossOrigin = 'anonymous';
+              el.onload = () => resolve(el);
+              el.onerror = reject;
+              el.src = snapUrl;
+            });
+            if (cancelled) break;
+            const preds = await guardModelRef.current.detect(img);
+            const people = preds.filter((p) => p.class === 'person' && p.score >= 0.55);
+            if (people.length > 0) {
+              const best = people.sort((a, b) => b.score - a.score)[0];
+              setLastDetection({
+                cam: ch,
+                camName,
+                score: best.score,
+                time: new Date().toLocaleTimeString('tr-TR'),
+                img: snapUrl,
+              });
+              triggerSiren();
+              void sendGuardPush(camName, best.score);
+            }
+          } catch {}
+          await new Promise((r) => setTimeout(r, 2200));
+        }
+      } catch (err) {
+        if (!cancelled) setGuardStatus(`Hata: ${err?.message || 'Model yüklenemedi'}`);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      stopSiren();
+    };
+  }, [guardActive, guardCams.join(','), guardRoles.join(','), cleanBase, camKey]);
+
   const gridClass =
     gridMode === '1x1'
       ? 'grid-cols-1 max-w-4xl mx-auto'
@@ -351,6 +506,11 @@ export default function KameralarApp() {
               <span>{cleanBase === DEFAULT_BRIDGE ? 'Uzak Ağ' : 'Yerel'}</span>
             </button>
 
+            <button type="button" onClick={() => setGuardOpen((v) => !v)} className={`px-3 py-1.5 rounded-xl border font-bold flex items-center gap-1.5 transition ${guardActive ? 'bg-rose-500/25 border-rose-400 text-rose-200 animate-pulse' : 'bg-indigo-500/20 border-indigo-400/40 text-indigo-200 hover:bg-indigo-500/30'}`}>
+              <Moon className="w-3.5 h-3.5" />
+              <span>{guardActive ? 'Bekçi Aktif' : 'Gece Bekçisi'}</span>
+            </button>
+
             <button type="button" onClick={() => setNonce((n) => n + 1)} className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold flex items-center gap-1 shadow">
               <RefreshCw className="w-3.5 h-3.5" /> Yenile
             </button>
@@ -363,6 +523,87 @@ export default function KameralarApp() {
       </header>
 
       <main className="relative z-10 max-w-[1600px] mx-auto px-3 sm:px-6 pt-5 space-y-4">
+        {(guardOpen || guardActive || sirenRinging) && (
+          <div className={`rounded-3xl border p-4 sm:p-5 space-y-3 shadow-2xl ${sirenRinging ? 'bg-rose-950/85 border-rose-400 animate-pulse' : 'bg-[#101c38]/90 border-indigo-400/35'}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
+                  <BellRing className="w-4 h-4" />
+                  <span>🌙 Gece Bekçisi — Yapay Zekâ İnsan Tespiti &amp; Rol Bazlı Alarm</span>
+                </div>
+                <div className="text-[11px] text-stone-300 mt-0.5">Durum: <strong className="text-white">{guardStatus}</strong> • Ekran uyanık tutulur (WakeLock)</div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {sirenRinging && (
+                  <button type="button" onClick={stopSiren} className="px-3.5 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-extrabold text-xs shadow">
+                    🔕 Alarmı Sustur
+                  </button>
+                )}
+                <button type="button" onClick={() => setSirenEnabled((v) => !v)} className="px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold flex items-center gap-1">
+                  {sirenEnabled ? <Volume2 className="w-3.5 h-3.5 text-emerald-300" /> : <VolumeX className="w-3.5 h-3.5 text-stone-400" />}
+                  <span>{sirenEnabled ? 'Siren Açık' : 'Sessiz'}</span>
+                </button>
+                <button type="button" onClick={() => { triggerSiren(); void sendGuardPush('Test Kamerası', 0.99); }} className="px-3 py-1.5 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-200 text-xs font-bold">
+                  🧪 Test Alarm
+                </button>
+                <button type="button" onClick={() => setGuardActive((v) => !v)} className={`px-4 py-1.5 rounded-xl font-extrabold text-xs ${guardActive ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-slate-950'}`}>
+                  {guardActive ? '⏹️ Durdur' : '▶️ Nöbeti Başlat'}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-3 text-xs">
+              <div className="rounded-2xl bg-black/25 border border-white/10 p-3 space-y-2">
+                <div className="font-bold text-stone-200">🎯 Bildirim Gidecek Departman / Roller</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {ROLE_OPTIONS.map((r) => {
+                    const active = guardRoles.includes(r.id);
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => setGuardRoles((prev) => active ? prev.filter((x) => x !== r.id) : [...prev, r.id])}
+                        className={`px-2.5 py-1 rounded-lg border font-bold transition ${active ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200' : 'bg-white/5 border-white/10 text-stone-400'}`}
+                      >
+                        {active ? '✓ ' : ''}{r.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-black/25 border border-white/10 p-3 space-y-2">
+                <div className="font-bold text-stone-200">📹 Taranacak Kameralar</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {cameras.map((c) => {
+                    const active = guardCams.includes(c.channel_num);
+                    return (
+                      <button
+                        key={c.channel_num}
+                        type="button"
+                        onClick={() => setGuardCams((prev) => active ? prev.filter((x) => x !== c.channel_num) : [...prev, c.channel_num])}
+                        className={`px-2.5 py-1 rounded-lg border font-bold transition ${active ? 'bg-amber-400/25 border-amber-400 text-amber-200' : 'bg-white/5 border-white/10 text-stone-400'}`}
+                      >
+                        Cam {c.channel_num}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {lastDetection && (
+              <div className="rounded-2xl bg-rose-500/15 border border-rose-400/40 p-3 flex flex-wrap items-center gap-3">
+                <img src={lastDetection.img} alt={lastDetection.camName} className="w-28 h-16 rounded-xl object-cover border border-rose-400/50" />
+                <div className="text-xs">
+                  <div className="font-extrabold text-rose-200">🚨 Son İnsan Tespiti: {lastDetection.camName}</div>
+                  <div className="text-stone-200">Saat: {lastDetection.time} • Güven: %{Math.round(lastDetection.score * 100)}</div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-1.5">
             {[
