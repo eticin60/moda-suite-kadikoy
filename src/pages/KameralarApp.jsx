@@ -392,12 +392,22 @@ export default function KameralarApp() {
                   const best = people.sort((a, b) => b.score - a.score)[0];
                   return { ch, camName, score: best.score, snapUrl };
                 }
-              } catch {}
+              } catch {
+                return { ch, failed: true };
+              }
               return null;
             })
           );
           if (cancelled) break;
-          const hit = results.filter(Boolean).sort((a, b) => b.score - a.score)[0];
+          const failedCams = results.filter((r) => r?.failed).map((r) => r.ch);
+          setGuardStatus(
+            failedCams.length === guardCams.length
+              ? `Hata: kamera karesi alınamıyor (köprüde ffmpeg yok / HTTP 500). Kameralar: ${failedCams.join(', ')}`
+              : failedCams.length
+              ? `Aktif • ${guardCams.length - failedCams.length}/${guardCams.length} kamera taranıyor (kare alınamayan: ${failedCams.join(', ')})`
+              : `Aktif (${guardCams.length} kamera paralel taranıyor • Eşik %${Math.round(guardMinScore * 100)})`
+          );
+          const hit = results.filter((r) => r && !r.failed).sort((a, b) => b.score - a.score)[0];
           if (hit) {
             setLastDetection({
               cam: hit.ch,
@@ -409,7 +419,8 @@ export default function KameralarApp() {
             triggerSiren();
             void sendGuardPush(hit.camName, hit.score);
           }
-          await new Promise((r) => setTimeout(r, 1500));
+          // Her kare go2rtc'de ffmpeg çalıştırır; 8 kamera için 3 sn aralık otel PC'sini yormaz.
+          await new Promise((r) => setTimeout(r, 3000));
         }
       } catch (err) {
         if (!cancelled) setGuardStatus(`Hata: ${err?.message || 'Model yüklenemedi'}`);

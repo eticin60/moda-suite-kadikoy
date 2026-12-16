@@ -14,5 +14,14 @@ if ($LASTEXITCODE -ne 0) {
   git reset --hard origin/main
 }
 npm install --no-audit --no-fund
+# Kamera köprüsü (go2rtc + güvenlik kapısı + tünel) yeni ayarlarla yeniden başlatılır (ffmpeg kontrolü dahil).
+if (Get-ScheduledTask -TaskName "ModaSuiteCameraBridge" -ErrorAction SilentlyContinue) {
+  Write-Host "📷 Kamera köprüsü yeniden başlatılıyor..." -ForegroundColor Yellow
+  Stop-ScheduledTask -TaskName "ModaSuiteCameraBridge"
+  Stop-Process -Name "cloudflared" -Force
+  Stop-Process -Name "go2rtc" -Force
+  Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like "*cam-auth-proxy.mjs*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+  Start-ScheduledTask -TaskName "ModaSuiteCameraBridge"
+}
 Write-Host "🚀 WhatsApp Botu yeniden başlatılıyor..." -ForegroundColor Green
 & (Join-Path $PSScriptRoot "start_whatsapp_bot.ps1")

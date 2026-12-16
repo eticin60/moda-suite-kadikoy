@@ -29,6 +29,39 @@ if (-not $NvrUser -or -not $NvrPass) {
 $encodedUser = [System.Uri]::EscapeDataString($NvrUser)
 $encodedPass = [System.Uri]::EscapeDataString($NvrPass)
 $yamlContent = (Get-Content $templatePath -Raw) -replace 'NVR_USER', $encodedUser -replace 'NVR_PASS', $encodedPass
+
+# ffmpeg: go2rtc'nin /api/frame.jpeg (anlik kare, Gece Bekcisi insan tespiti) icin ZORUNLU.
+# Yoksa her kare istegi "HTTP 500 exec: ffmpeg not found" doner.
+function Find-Ffmpeg {
+    $c = Get-Command ffmpeg -ErrorAction SilentlyContinue
+    if ($c) { return $c.Source }
+    $candidates = @(
+        (Join-Path $scriptDir "ffmpeg.exe"),
+        (Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\ffmpeg.exe"),
+        "C:\ffmpeg\bin\ffmpeg.exe",
+        "C:\Program Files\ffmpeg\bin\ffmpeg.exe"
+    )
+    foreach ($p in $candidates) { if (Test-Path $p) { return $p } }
+    $pkg = Get-ChildItem (Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages") -Filter ffmpeg.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($pkg) { return $pkg.FullName }
+    return $null
+}
+$ffmpegPath = Find-Ffmpeg
+if (-not $ffmpegPath) {
+    Write-Host "ffmpeg bulunamadi, winget ile kuruluyor (Gyan.FFmpeg)..." -ForegroundColor Yellow
+    try {
+        winget install --id Gyan.FFmpeg -e --silent --accept-source-agreements --accept-package-agreements | Out-Host
+    } catch { Write-Host "winget kurulumu basarisiz: $($_.Exception.Message)" -ForegroundColor Red }
+    $ffmpegPath = Find-Ffmpeg
+}
+if ($ffmpegPath) {
+    Write-Host "ffmpeg: $ffmpegPath" -ForegroundColor Green
+    $env:PATH = (Split-Path -Parent $ffmpegPath) + ";" + $env:PATH
+    $yamlContent = $yamlContent.TrimEnd() + "`r`n`r`nffmpeg:`r`n  bin: `"" + ($ffmpegPath -replace '\\', '/') + "`"`r`n"
+} else {
+    Write-Host "UYARI: ffmpeg yok -> anlik kare / Gece Bekcisi calismaz (HTTP 500)." -ForegroundColor Red
+}
+
 Set-Content -Path $localConfigPath -Value $yamlContent -Encoding UTF8
 
 $altExePath = Join-Path $scriptDir "go2rtc_windows_amd64.exe"
