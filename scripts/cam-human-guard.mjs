@@ -132,13 +132,17 @@ async function sendRolePush(camNum, score, jpegBuf) {
   console.log(`📲 Push gönderildi (${TARGET_ROLES.join(',')}): ${sent} cihaz | Cam ${camNum} (%${Math.round(score * 100)})`);
 }
 
-async function detectFrame(model, ch) {
+async function detectFrame(model, ch, logFirst = false) {
   const res = await fetch(`${GO2RTC_BASE}/api/frame.jpeg?src=cam${ch}&t=${Date.now()}`, {
-    signal: AbortSignal.timeout(4000),
-  }).catch(() => null);
-  if (!res || !res.ok) return null;
+    signal: AbortSignal.timeout(6000),
+  }).catch((e) => ({ ok: false, status: 0, errMsg: e?.message || 'fetch_err' }));
+  if (!res || !res.ok) {
+    if (logFirst) console.log(`⚠️ Cam ${ch} frame.jpeg hata: HTTP ${res?.status || 0} ${res?.errMsg || ''}`);
+    return null;
+  }
   const buf = Buffer.from(await res.arrayBuffer());
   const raw = jpeg.decode(buf, { useTArray: true });
+  if (logFirst) console.log(`📡 Cam ${ch} kare alındı: ${raw.width}x${raw.height} (${buf.length}B)`);
   const rgb = new Uint8Array(raw.width * raw.height * 3);
   for (let i = 0, j = 0; i < raw.data.length; i += 4, j += 3) {
     rgb[j] = raw.data[i];
@@ -147,7 +151,10 @@ async function detectFrame(model, ch) {
   }
   const tensor = tf.tensor3d(rgb, [raw.height, raw.width, 3], 'int32');
   try {
-    const preds = await model.detect(tensor, 10, MIN_SCORE);
+    const preds = await model.detect(tensor, 10, Math.min(0.2, MIN_SCORE));
+    if (logFirst && preds.length > 0) {
+      console.log(`🔎 Cam ${ch} nesneler:`, preds.map((p) => `${p.class}(%${Math.round(p.score * 100)})`).join(', '));
+    }
     const people = preds.filter((p) => p.class === 'person' && p.score >= MIN_SCORE);
     if (people.length > 0) {
       const top = people.sort((a, b) => b.score - a.score)[0];
@@ -161,19 +168,26 @@ async function detectFrame(model, ch) {
 
 async function main() {
   console.log(`🛡️ Moda Suite 7/24 İnsan Tespiti Bekçisi başlatılıyor...`);
-  console.log(`🎯 Hedef Roller: ${TARGET_ROLES.join(', ')} | Kameralar: ${WATCH_CAMS.join(', ')} | Eşik: %${Math.round(MIN_SCORE * 100)}`);
+  console.log(`🎯 Hedef Roller: ${TARGET_ROLES.join(', ')} | WhatsApp: ${ALERT_WHATSAPP_TO} | Kameralar: ${WATCH_CAMS.join(', ')} | Eşik: %${Math.round(MIN_SCORE * 100)}`);
   const model = await cocoSsd.load({ base: 'mobilenet_v2' });
   console.log('✅ COCO-SSD (mobilenet_v2 — yüksek doğruluk) İnsan Tespiti modeli hazır.');
 
+  let cycle = 0;
   while (true) {
+    cycle++;
+    const logFirst = cycle === 1 || cycle % 20 === 0;
     await Promise.all(
       WATCH_CAMS.map(async (ch) => {
-        const hit = await detectFrame(model, ch).catch(() => null);
+        const hit = await detectFrame(model, ch, logFirst).catch((e) => {
+          if (logFirst) console.log(`⚠️ Cam ${ch} decode/detect hata:`, e?.message || e);
+          return null;
+        });
         if (hit) {
           const now = Date.now();
           const prev = lastAlertByCam.get(ch) || 0;
           if (now - prev >= COOLDOWN_MS) {
             lastAlertByCam.set(ch, now);
+            process.stdout.write('\x07\x07');
             console.log(`🚨 [${new Date().toLocaleTimeString('tr-TR')}] İNSAN TESPİTİ: ${CAM_NAMES[ch] || `Cam ${ch}`} (%${Math.round(hit.score * 100)})`);
             await sendRolePush(ch, hit.score, hit.buf);
           }
