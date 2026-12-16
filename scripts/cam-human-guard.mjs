@@ -4,10 +4,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import jpeg from 'jpeg-js';
+import { createRequire } from 'node:module';
 import * as tf from '@tensorflow/tfjs';
 import * as cocoSsd from '@tensorflow-models/coco-ssd';
-import webpush from 'web-push';
+
+const require = createRequire(import.meta.url);
+const jpeg = require('jpeg-js');
+const webpush = require('web-push');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
