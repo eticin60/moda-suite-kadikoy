@@ -23,3 +23,4 @@ src/data/bookings-seed.json
 docs/PROJE-HARITASI.md
 .wa-bot-sent.json
 scripts/watchdog.log
+scripts/cam-guard.log

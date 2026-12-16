@@ -33,5 +33,14 @@ if ($camTask) {
   }
 }
 
+$guardTask = Get-ScheduledTask -TaskName "ModaSuite-CamGuard"
+if ($guardTask) {
+  $guardLoop = $procs | Where-Object { $_.Name -eq 'powershell.exe' -and $_.CommandLine -like '*start_cam_guard.ps1*' }
+  if (-not $guardLoop) {
+    Start-ScheduledTask -TaskName "ModaSuite-CamGuard"
+    Write-Log "Gece Bekçisi kapalıydı -> yeniden başlatıldı"
+  }
+}
+
 # Log 1 MB'ı geçmesin
 if ((Get-Item $log).Length -gt 1MB) { Get-Content $log -Tail 500 | Set-Content $log -Encoding UTF8 }

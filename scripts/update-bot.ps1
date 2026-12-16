@@ -23,5 +23,10 @@ if (Get-ScheduledTask -TaskName "ModaSuiteCameraBridge" -ErrorAction SilentlyCon
   Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like "*cam-auth-proxy.mjs*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
   Start-ScheduledTask -TaskName "ModaSuiteCameraBridge"
 }
+if (Get-ScheduledTask -TaskName "ModaSuite-CamGuard" -ErrorAction SilentlyContinue) {
+  Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "*start_cam_guard.ps1*" -or ($_.Name -eq 'node.exe' -and $_.CommandLine -like "*cam-human-guard.mjs*") } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+  Stop-ScheduledTask -TaskName "ModaSuite-CamGuard"
+  Start-ScheduledTask -TaskName "ModaSuite-CamGuard"
+}
 Write-Host "🚀 WhatsApp Botu yeniden başlatılıyor..." -ForegroundColor Green
 & (Join-Path $PSScriptRoot "start_whatsapp_bot.ps1")

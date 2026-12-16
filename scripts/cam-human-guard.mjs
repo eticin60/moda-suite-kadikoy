@@ -48,7 +48,17 @@ const WATCH_CAMS = String(env.ALERT_CAMERAS || '1,2,3,4,5,6,7,8')
 
 const MIN_SCORE = Number(env.ALERT_MIN_SCORE || 0.35);
 const COOLDOWN_MS = Number(env.ALERT_COOLDOWN_SEC || 35) * 1000;
-const SCAN_INTERVAL_MS = Number(env.ALERT_SCAN_MS || 1500);
+const SCAN_INTERVAL_MS = Number(env.ALERT_SCAN_MS || 3000);
+// Çalışma saatleri (İstanbul saati): "0-7" = 00:00–06:59. Gündüz lobide insan görüp alarm vermesin. "0-24" = 7/24.
+const [ACTIVE_FROM, ACTIVE_TO] = String(env.ALERT_ACTIVE_HOURS || '0-7').split('-').map((n) => Number(n));
+function istanbulHour() {
+  return Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Europe/Istanbul' }).format(new Date())) % 24;
+}
+function isActiveNow() {
+  const h = istanbulHour();
+  if (ACTIVE_FROM === ACTIVE_TO || (ACTIVE_FROM === 0 && ACTIVE_TO >= 24)) return true;
+  return ACTIVE_FROM < ACTIVE_TO ? h >= ACTIVE_FROM && h < ACTIVE_TO : h >= ACTIVE_FROM || h < ACTIVE_TO;
+}
 
 const CAM_NAMES = {
   1: 'Kamera 1 — Ana Giriş & Sokak',
@@ -172,8 +182,19 @@ async function main() {
   const model = await cocoSsd.load({ base: 'mobilenet_v2' });
   console.log('✅ COCO-SSD (mobilenet_v2 — yüksek doğruluk) İnsan Tespiti modeli hazır.');
 
+  console.log(`🕒 Çalışma saatleri: ${ACTIVE_FROM}:00–${ACTIVE_TO}:00 (İstanbul)`);
   let cycle = 0;
+  let wasActive = null;
   while (true) {
+    const active = isActiveNow();
+    if (active !== wasActive) {
+      console.log(active ? `🌙 [${new Date().toLocaleTimeString('tr-TR')}] Bekçi devrede.` : `☀️ [${new Date().toLocaleTimeString('tr-TR')}] Çalışma saati dışında, bekleniyor.`);
+      wasActive = active;
+    }
+    if (!active) {
+      await new Promise((r) => setTimeout(r, 60000));
+      continue;
+    }
     cycle++;
     const logFirst = cycle === 1 || cycle % 20 === 0;
     await Promise.all(
