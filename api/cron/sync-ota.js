@@ -15,6 +15,9 @@ function parseIcs(icsText, roomId, channel) {
     // Expedia'da elle kapatılan günler ("Unavailable on Expedia") panele blokaj olarak YAZILMAZ:
     // yazılırsa panel iCal'i üzerinden Airbnb ve sitede de kapanır. Expedia'yı kapatmak yalnız Expedia'yı kapatır.
     if (String(channel).toLowerCase() === 'expedia' && !/\breserved\b/i.test(summary) && !hmCode) continue;
+    // Airbnb "Not available" günleri de alınmaz (scripts/sync-ical.mjs ile aynı kural): bunlar çoğu zaman panelin
+    // kendi takviminden ya da diğer OTA'dan gelen kopyalardır; panele geri yazılırsa kanallar birbirini kilitler.
+    if (String(channel).toLowerCase() === 'airbnb' && !hmCode && !/\breserved\b/i.test(summary)) continue;
     const isBlocked = /not\s*available|unavailable|kapalı|blocked/i.test(summary);
     const phoneLast4 = (desc.match(/Phone Number[^:]*:\s*(\d{4})/i) || [])[1] || '';
     const isAirbnbPending = channel === 'airbnb' && !isBlocked && Boolean(hmCode) && !phoneLast4;
