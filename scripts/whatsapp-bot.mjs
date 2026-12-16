@@ -490,7 +490,7 @@ async function processCheckoutMorningReminder(client) {
 // --- 6563 / Ticari İletişim Yönetmeliği: tanıtım mesajlarında ret hakkı ---
 // Misafir STOP / RET yazarsa (İPTAL rezervasyon iptaliyle karışmasın diye yok) tanıtım (kahvaltı, akşam, geç çıkış, kupon) mesajları durur.
 // Zorunlu bilgilendirmeler (hoş geldin, giriş günü, çıkış hatırlatma) bundan etkilenmez.
-const OPTOUT_WORDS = new Set(['STOP', 'RET', 'DUR', 'DURDUR', 'DURDURUN', 'СТОП', 'ABMELDEN', 'UNSUBSCRIBE']);
+const OPTOUT_WORDS = new Set(['STOP', 'STOPP', 'RET', 'DUR', 'DURDUR', 'DURDURUN', 'СТОП', 'ОТПИСАТЬСЯ', 'ABMELDEN', 'UNSUBSCRIBE', 'توقف', 'إيقاف', 'ايقاف', 'الغاء', 'إلغاء']);
 // Kısa mesajda (≤ 60 karakter) bu kalıplardan biri geçerse de ret sayılır: "durdur", "mesaj atmayın", "istemiyorum" vb.
 // "iptal" tek başına YOK — rezervasyon iptaliyle karışmasın.
 const OPTOUT_RE = /^(stop|unsubscribe|abmelden)\b|\b(durdur\w*|dursun)\b|mesaj\w*\s+(at|gönder)ma(y[ıi]n|s[ıi]n)|mesaj\w*\s+(istemiyorum|gelmesin|durdur\w*)|rahats[ıi]z\s+etme|reklam\s+(istemiyorum|atma\w*)|bildirim\w*\s+(istemiyorum|kapat\w*)|listeden\s+ç[ıi]kar|engelle/i;
