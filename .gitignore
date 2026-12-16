@@ -22,3 +22,4 @@ src/data/bookings-seed.json
 *.xlsx
 docs/PROJE-HARITASI.md
 .wa-bot-sent.json
+scripts/watchdog.log

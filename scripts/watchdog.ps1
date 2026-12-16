@@ -1,0 +1,34 @@
+﻿# Kadıköy Moda Suite — Bekçi: 5 dakikada bir çalışır, kapanmış servisi yeniden başlatır.
+$ErrorActionPreference = "SilentlyContinue"
+$log = Join-Path $PSScriptRoot "watchdog.log"
+function Write-Log($m) { Add-Content -Path $log -Value "$(Get-Date -Format 's') $m" -Encoding UTF8 }
+
+$procs = Get-CimInstance Win32_Process
+$botUp = $procs | Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -like '*whatsapp-bot.mjs*' }
+$botTask = Get-ScheduledTask -TaskName "ModaSuite-WhatsApp-Bot"
+if (-not $botUp -and $botTask) {
+  # Döngü betiği çalışıyorsa (30 sn bekleme arası) dokunma
+  $loopUp = $procs | Where-Object { $_.Name -eq 'powershell.exe' -and $_.CommandLine -like '*start_whatsapp_bot.ps1*' }
+  if (-not $loopUp) {
+    Start-ScheduledTask -TaskName "ModaSuite-WhatsApp-Bot"
+    Write-Log "WhatsApp botu kapalıydı -> yeniden başlatıldı"
+  }
+}
+
+$camTask = Get-ScheduledTask -TaskName "ModaSuiteCameraBridge"
+if ($camTask) {
+  $go2rtc = Get-Process -Name go2rtc
+  $cf = Get-Process -Name cloudflared
+  $proxy = $procs | Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -like '*cam-auth-proxy.mjs*' }
+  if (-not $go2rtc -or -not $cf -or -not $proxy) {
+    Stop-ScheduledTask -TaskName "ModaSuiteCameraBridge"
+    Stop-Process -Name cloudflared -Force
+    Stop-Process -Name go2rtc -Force
+    $proxy | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+    Start-ScheduledTask -TaskName "ModaSuiteCameraBridge"
+    Write-Log "Kamera köprüsü eksikti (go2rtc=$([bool]$go2rtc) tünel=$([bool]$cf) kapı=$([bool]$proxy)) -> yeniden başlatıldı"
+  }
+}
+
+# Log 1 MB'ı geçmesin
+if ((Get-Item $log).Length -gt 1MB) { Get-Content $log -Tail 500 | Set-Content $log -Encoding UTF8 }
