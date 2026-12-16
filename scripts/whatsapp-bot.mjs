@@ -1451,18 +1451,58 @@ async function writeHeartbeat() {
   if (Array.isArray(rows) && rows.length === 0) await logAutomation('wa_heartbeat', body.status, body.details);
 }
 
+// WhatsApp artık bazı kişileri telefon yerine gizli kimlikle (@lid) gönderiyor. O zaman contact.number boş gelir ve
+// m.from'daki sayı telefon DEĞİLDİR: "DURDUR" kaydı yanlış numaraya düşer, misafire mesaj gitmeye devam eder.
+// Gerçek telefonu WhatsApp'tan (lid -> pn) çöz.
+async function resolveSenderPhone(m) {
+  let digits = '';
+  try { const ct = await m.getContact(); digits = normalizePhoneDigits(ct?.number || ''); } catch {}
+  if (digits) return digits;
+  const from = String(m.from || '');
+  if (from.endsWith('@lid')) {
+    try {
+      const [res] = await client.getContactLidAndPhone([from]);
+      digits = normalizePhoneDigits(String(res?.pn || '').split('@')[0]);
+    } catch {}
+    return digits; // çözülemezse boş: lid'i telefon diye kaydetme
+  }
+  return normalizePhoneDigits(from.split('@')[0]);
+}
+
+// Eski ret kayıtlarında telefon yerine @lid kimliği kalmış olabilir: açılışta gerçek telefona çevirip ekle.
+async function repairLidOptOuts() {
+  try {
+    const rows = await sbGet('automation_logs?job_name=eq.wa_optout&select=status,details&limit=5000');
+    if (!Array.isArray(rows)) return;
+    const have = new Set(rows.map((r) => String(r.status || '')));
+    for (const r of rows) {
+      const id = String(r.status || '');
+      if (id.length < 14 || id.startsWith('90')) continue; // telefon gibi görünüyor
+      try {
+        const [res] = await client.getContactLidAndPhone([`${id}@lid`]);
+        const pn = normalizePhoneDigits(String(res?.pn || '').split('@')[0]);
+        if (pn && !have.has(pn)) {
+          await logAutomation('wa_optout', pn, { ...(r.details || {}), lid: id, repaired: true });
+          have.add(pn);
+          console.log('🔧 Ret kaydı düzeltildi (lid -> telefon):', pn);
+        }
+      } catch {}
+    }
+    optOutCache = { at: 0, set: new Set() };
+  } catch (e) { console.error('⚠️ Ret kaydı onarımı:', e?.message || e); }
+}
+
 client.on('message', async (m) => {
   try {
     if (m.fromMe || String(m.from || '').endsWith('@g.us')) return;
     const word = String(m.body || '').trim().slice(0, 60);
     if (!isOptOutText(m.body)) return;
-    let digits = '';
-    try { const ct = await m.getContact(); digits = normalizePhoneDigits(ct?.number || ''); } catch {}
-    if (!digits) digits = normalizePhoneDigits(String(m.from || '').split('@')[0]);
+    const digits = await resolveSenderPhone(m);
     if (!digits) return;
+    const lidDigits = String(m.from || '').endsWith('@lid') ? String(m.from).split('@')[0].replace(/\D/g, '') : '';
     const already = await getOptOutPhones();
     if (already.has(digits)) return; // zaten durdurulmuş: tekrar yanıt verip rahatsız etme
-    await logAutomation('wa_optout', digits, { word, at: new Date().toISOString() });
+    await logAutomation('wa_optout', digits, { word, at: new Date().toISOString(), lid: lidDigits || undefined });
     optOutCache = { at: 0, set: new Set() };
     await m.reply('✅ Otomatik mesajlarımız durduruldu, size bir daha otomatik mesaj gönderilmeyecek. Bir isteğiniz olursa buradan yazabilirsiniz. / Automatic messages stopped.', undefined, { sendSeen: false });
     console.log('🚫 Tanıtım mesajı reddi kaydedildi:', digits);
@@ -1477,9 +1517,7 @@ const waAssistant = createWaAssistant({
 client.on('message', async (m) => {
   try {
     if (m.fromMe || String(m.from || '').endsWith('@g.us') || m.isStatus) return;
-    let digits = '';
-    try { const ct = await m.getContact(); digits = normalizePhoneDigits(ct?.number || ''); } catch {}
-    if (!digits) digits = normalizePhoneDigits(String(m.from || '').split('@')[0]);
+    const digits = await resolveSenderPhone(m);
     if (!digits) return;
     await waAssistant.onMessage(m, digits);
   } catch (e) { console.error('⚠️ Asistan olay hatası:', e?.message || e); }
@@ -1488,6 +1526,7 @@ client.on('message', async (m) => {
 client.on('ready', async () => {
   await waAssistant.loadState().catch((e) => console.error('⚠️ Asistan durumu okunamadı:', e?.message || e));
   console.log('🚀 Kadıköy Moda Suit WhatsApp Web Köprüsü AKTİF!');
+  repairLidOptOuts();
   if (process.argv.includes('--test-zreport')) {
     await processNightlyZReport(client, true);
   }
