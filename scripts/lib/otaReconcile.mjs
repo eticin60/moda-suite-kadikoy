@@ -1,5 +1,6 @@
 // OTA takvim mutabakatı: panel ↔ Airbnb/Expedia iCal.
-// - Expedia panel takvimini İÇE ALMAZ: panelde dolu olup Expedia'da açık kalan geceler "Expedia'da kapat" olarak raporlanır.
+// - Expedia panel iCal'ini ~2,5 saatte bir içe alır (oda 3,5,6,7,8,10); yine de panelde dolu olup Expedia feed'inde
+//   açık görünen geceler "Expedia'da kapat" olarak raporlanır (gecikme / senkronsuz oda tipi için güvenlik ağı).
 // - iCal'den gelmiş OTA rezervasyonu feed'den kaybolduysa (OTA'da iptal olmuş olabilir) "iptal şüphesi" raporlanır.
 // - Feed'de olup panelde olmayan gerçek rezervasyonlar raporlanır.
 // Hiçbir kaydı değiştirmez; yalnız okur.

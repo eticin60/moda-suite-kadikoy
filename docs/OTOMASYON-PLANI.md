@@ -5,8 +5,9 @@ Amaç: otel, kasa, OTA, site, sosyal medya ve reklam işleri kendi kendine döns
 ## Şu an otomatik çalışanlar
 | İş | Nerede | Sıklık |
 |---|---|---|
-| Airbnb/Expedia rezervasyonlarını panele çekme | `scripts/sync-ical.mjs` (otel PC botu) | 10 dk |
-| Panel takvimini Airbnb + Expedia'ya verme | `api/ical/[room].js` (OTA'lar içe alıyor) | OTA'nın çekme sıklığı (~1–3 saat) |
+| Airbnb/Expedia rezervasyonlarını panele çekme | `scripts/sync-ical.mjs` (otel PC botu) | 3 dk |
+| Panel takvimini Airbnb + Expedia'ya verme | `api/ical/[room].js` (Airbnb ve Expedia 3,5,6,7,8,10 nolu odalarda içe alıyor; Airbnb'de doğrudan Expedia bağlantısı yok, her şey panel üzerinden) | Airbnb ~1–3 saat, Expedia ~2,5 saat |
+| Expedia "Studio in a historic building" (oda 2+9, stok 2) | iCal yok — stok elle düzeltilir | elle |
 | Çift satış uyarısı | bot `processConflictAlerts` | anında |
 | Sabah raporu + takvim mutabakatı | `scripts/lib/morningBrief.mjs` + `otaReconcile.mjs` | her gün 08:00 |
 | Gece Z-raporu (Nurcan Hanım) | bot `processNightlyZReport` | 00:00 |
