@@ -20,7 +20,10 @@ if ($camTask) {
   $go2rtc = Get-Process -Name go2rtc
   $cf = Get-Process -Name cloudflared
   $proxy = $procs | Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -like '*cam-auth-proxy.mjs*' }
-  if (-not $go2rtc -or -not $cf -or -not $proxy) {
+  $info = Get-ScheduledTaskInfo -TaskName "ModaSuiteCameraBridge"
+  $startedMinAgo = if ($info.LastRunTime) { ((Get-Date) - $info.LastRunTime).TotalMinutes } else { 999 }
+  # Yeni başlatılmışsa (10 dk) dokunma: açılış sürerken öldürüp döngüye sokmayalım.
+  if ($startedMinAgo -ge 10 -and (-not $go2rtc -or -not $cf -or -not $proxy)) {
     Stop-ScheduledTask -TaskName "ModaSuiteCameraBridge"
     Stop-Process -Name cloudflared -Force
     Stop-Process -Name go2rtc -Force

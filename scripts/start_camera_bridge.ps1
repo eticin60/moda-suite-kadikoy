@@ -48,11 +48,14 @@ function Find-Ffmpeg {
 }
 $ffmpegPath = Find-Ffmpeg
 if (-not $ffmpegPath) {
-    Write-Host "ffmpeg bulunamadi, winget ile kuruluyor (Gyan.FFmpeg)..." -ForegroundColor Yellow
-    try {
-        winget install --id Gyan.FFmpeg -e --silent --accept-source-agreements --accept-package-agreements | Out-Host
-    } catch { Write-Host "winget kurulumu basarisiz: $($_.Exception.Message)" -ForegroundColor Red }
-    $ffmpegPath = Find-Ffmpeg
+    # Kurulum go2rtc'yi BEKLETMEZ (kameralar hemen acilir); kurulum bitince bir sonraki yeniden baslatmada kullanilir.
+    $wg = Get-Command winget -ErrorAction SilentlyContinue
+    if ($wg) {
+        Write-Host "ffmpeg yok -> arka planda winget ile kuruluyor (Gyan.FFmpeg)..." -ForegroundColor Yellow
+        Start-Process -FilePath $wg.Source -ArgumentList "install","--id","Gyan.FFmpeg","-e","--silent","--accept-source-agreements","--accept-package-agreements" -WindowStyle Hidden
+    } else {
+        Write-Host "winget yok; ffmpeg.exe'yi scripts klasorune koyun." -ForegroundColor Red
+    }
 }
 if ($ffmpegPath) {
     Write-Host "ffmpeg: $ffmpegPath" -ForegroundColor Green
