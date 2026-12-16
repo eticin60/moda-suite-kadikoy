@@ -67,7 +67,7 @@ const GROUPS = [
     name: 'İç',
     on: String(env.ALERT_INDOOR_ON ?? '1') !== '0',
     cams: parseCams(env.ALERT_INDOOR_CAMS || '2,4,5,6'),
-    hours: parseHours(env.ALERT_INDOOR_HOURS || '1-6'),
+    hours: parseHours(env.ALERT_INDOOR_HOURS || '22-7'),
     score: Number(env.ALERT_INDOOR_SCORE || 0.5),
   },
 ].map((g) => ({ ...g, cams: g.cams.filter((c) => WATCH_CAMS.includes(c)) }));
