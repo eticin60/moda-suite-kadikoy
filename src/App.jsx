@@ -2776,6 +2776,12 @@ export default function App() {
                 </button>
               );
             })}
+            <a
+              href="/hakkimizda/"
+              className="px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap text-stone-200/85 hover:text-white transition-colors duration-300"
+            >
+              {lang === 'en' ? 'About' : lang === 'ru' ? 'О нас' : lang === 'de' ? 'Über uns' : 'Hakkımızda'}
+            </a>
           </nav>
 
           {/* Sağ Aksiyonlar (Tek Satır Kompakt + Dil Seçici) */}
@@ -4511,6 +4517,13 @@ export default function App() {
                   className="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
                 >
                   <span>{t.footer.exploreLinks.rota}</span>
+                  <ChevronRight className="w-3.5 h-3.5 text-amber-400" />
+                </a>
+                <a
+                  href="/hakkimizda/"
+                  className="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
+                >
+                  <span>{lang === 'en' ? 'About Us' : lang === 'ru' ? 'О нас' : lang === 'de' ? 'Über uns' : 'Hakkımızda'}</span>
                   <ChevronRight className="w-3.5 h-3.5 text-amber-400" />
                 </a>
                 <a

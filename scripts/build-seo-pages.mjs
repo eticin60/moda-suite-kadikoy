@@ -232,10 +232,12 @@ function layout({ path, lang = 'tr', title, desc, h1, crumbs = [], heroImg, lead
   const waSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/></svg>';
   const bedSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9"/></svg>';
   const imgSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>';
-  const sec = [['/', 'Moda Suit'], ['/#rota', N.rota], ['/odalar/', N.suitler], ['/#yorumlar', N.yorumlar], ['/#arkabahce', N.arkaBahce]];
+  const aboutLbl = { tr: 'Hakkımızda', en: 'About', ru: 'О нас', de: 'Über uns' }[lang] || 'Hakkımızda';
+  const sec = [['/', 'Moda Suit'], ['/#rota', N.rota], ['/odalar/', N.suitler], ['/#yorumlar', N.yorumlar], ['/#arkabahce', N.arkaBahce], ['/hakkimizda/', aboutLbl]];
   const onRooms = path.startsWith('/odalar');
+  const onAbout = path === '/hakkimizda/';
   const header = `<header class="top"><a class="brand" href="${home}"><img src="/assets/main-logo.jpg" alt="Moda Suit Kadıköy İstanbul Logo" width="46" height="46"><span><b>MODA SUIT</b><small>Boutique Suites &amp; Arka Bahçe</small></span></a>
-<div class="isl"><nav aria-label="Menü">${sec.map(([h, t], i) => `<a href="${h}"${i === 2 && onRooms ? ' class="on" aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>
+<div class="isl"><nav aria-label="Menü">${sec.map(([h, t], i) => `<a href="${h}"${(i === 2 && onRooms) || (i === 5 && onAbout) ? ' class="on" aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>
 <div class="lng" role="group" aria-label="Language">${LANG_SWITCH.map(([h, t]) => `<a href="${h}" hreflang="${t.toLowerCase()}"${t.toLowerCase() === lang ? ' class="on"' : ''}>${t}</a>`).join('')}</div>
 <a class="ic ig" href="${H.ig}" rel="nofollow noopener" target="_blank" title="Instagram @moda.suit34" aria-label="Instagram">${igSvg}</a><a class="ic tt" href="${H.tt}" rel="nofollow noopener" target="_blank" title="TikTok @moda.suite" aria-label="TikTok">${ttSvg}</a>
 <a class="ic gst" href="/musteri.html?tip=otel" title="Otel Misafiri Girişi">${bedSvg}<span class="t">${lang === 'tr' ? 'Misafir Girişi' : 'Guest Login'}</span></a>
@@ -515,9 +517,20 @@ for (const t of TOPICS) {
 // ---------- Hakkımızda (eski /hakkımızda-1) ----------
 {
   const fq = faqBlock(BASE_FAQ);
-  const body = `<p>Moda Suit Hotel & Arka Bahçe, Kadıköy Moda’da tarihi bir binada hizmet veren butik bir konaklama tesisidir. Resmi olarak <strong>Moda Pansiyon</strong> adıyla, Kültür ve Turizm Bakanlığı Turizm İşletmesi Belgesi ile faaliyet gösterir; işletmeci Gulex Turizm Otelcilik Ltd. Şti.’dir.</p>
-<p>${SUITES_DATA.length} süitimiz, otelin içindeki Arka Bahçe kafe-restoranı ve 7/24 resepsiyonumuzla misafirlerimize Moda’da ev rahatlığında bir konaklama sunuyoruz.</p>${facts()}${fq.html}`;
-  add('/hakkimizda/', layout({ path: '/hakkimizda/', title: 'Hakkımızda — Moda Suit Hotel & Arka Bahçe, Kadıköy', desc: 'Moda Suit Hotel & Arka Bahçe: Kadıköy Moda’da tarihi binada butik süitler, Arka Bahçe kafe-restoran, 7/24 resepsiyon. Turizm İşletmesi Belgeli Moda Pansiyon.', h1: 'Hakkımızda', heroImg: 'assets/street-sunset-tall.webp', body, ld: [hotelLd(), fq.ld] }));
+  const body = `<p class="eyebrow">MODA SUIT HOTEL &amp; ARKA BAHÇE • KADIKÖY</p>
+<h2>Moda’nın Kalbinde Butik Konaklama &amp; Avlu Yaşamı</h2>
+<p>Moda Suit Hotel &amp; Arka Bahçe, Kadıköy Moda’da (Caferağa Mah., Rıza Paşa Sok. No:33) tarihi bir binada hizmet veren bağımsız butik bir konaklama tesisidir. Resmi olarak <strong>Moda Pansiyon</strong> adıyla, T.C. Kültür ve Turizm Bakanlığı <strong>Turizm İşletmesi Belgesi (27443)</strong> ve Kadıköy Belediyesi Ruhsatı (<strong>2026/12</strong>) ile faaliyet gösterir; işletmeci <strong>Gulex Turizm Otelcilik Ltd. Şti.</strong>’dir.</p>
+<p>Standart otel odaları yerine her biri farklı karakterde tasarlanmış <strong>${SUITES_DATA.length} butik süitimiz</strong> (özel Türk hamamlı bahçe süit, mutfaklı 1+1 ve 2+1 aile süitleri, jakuzili çatı teras süiti), otelimizin avlusundaki <strong>Arka Bahçe</strong> kafe-restoranımız ve <strong>7/24 resepsiyonumuzla</strong> misafirlerimize ev konforunda bir İstanbul deneyimi sunuyoruz.</p>
+<ul class="feat">
+<li>Turizm İşletmesi Belgeli &amp; 1774 KBS uyumlu güvenli tesis</li>
+<li>Nostaljik Moda Tramvayı kapıda, Vapur İskelesi &amp; Metro 4–6 dk</li>
+<li>1 Gbps Fiber Wi-Fi, 4K Smart TV ve sessiz iklimlendirme</li>
+<li>Arka Bahçe’de her gün 09:30–11:30 kahvaltı, 09:30–00:30 kafe &amp; oda servisi</li>
+<li>Evcil hayvan dostu (Pet-Friendly) &amp; bitişikte ücretli özel otopark</li>
+<li>Doğrudan rezervasyonda aracı komisyonsuz en iyi fiyat garantisi</li>
+</ul>
+${facts()}${fq.html}`;
+  add('/hakkimizda/', layout({ path: '/hakkimizda/', title: 'Hakkımızda — Moda Suit Hotel & Arka Bahçe, Kadıköy', desc: 'Moda Suit Hotel & Arka Bahçe: Kadıköy Moda’da tarihi binada butik süitler, Arka Bahçe kafe-restoran, 7/24 resepsiyon. Turizm İşletmesi Belgeli Moda Pansiyon.', h1: 'Hakkımızda', heroImg: 'assets/street-sunset-tall.webp', lead: 'Kadıköy Moda’da tarihi dokuyu modern süit konforuyla buluşturan butik otel ve Arka Bahçe yaşam alanı.', crumbs: [], body, ld: [hotelLd(), fq.ld] }));
 }
 
 // ---------- Yabancı dil sayfaları ----------
