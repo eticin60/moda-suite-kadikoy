@@ -732,9 +732,13 @@ export default function YonetimApp() {
   };
   const parseLedgerCurrency = (l) => {
     if (l?.currency === 'EUR' || l?.currency === 'USD' || l?.currency === 'TRY') return l.currency;
-    const txt = `${l?.payment_method || ''} ${l?.description || ''}`.toUpperCase();
-    if (txt.includes('[EUR]') || txt.includes('EUR') || txt.includes('€')) return 'EUR';
-    if (txt.includes('[USD]') || txt.includes('USD') || txt.includes('$')) return 'USD';
+    const pm = String(l?.payment_method || '').toUpperCase();
+    if (pm.includes('[TRY]')) return 'TRY';
+    if (pm.includes('[EUR]')) return 'EUR';
+    if (pm.includes('[USD]')) return 'USD';
+    const txt = `${pm} ${l?.description || ''}`.toUpperCase();
+    if (txt.includes('EUR') || txt.includes('€')) return 'EUR';
+    if (txt.includes('USD') || txt.includes('$')) return 'USD';
     return 'TRY';
   };
   const [resFilterStatus, setResFilterStatus] = useState('current_upcoming');
