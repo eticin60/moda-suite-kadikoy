@@ -114,5 +114,14 @@ Disallow: /musteri.html
 Disallow: /kameralar.html
 Disallow: /api/
 
+User-agent: Googlebot-Image
+Allow: /
+Disallow: /yonetim.html
+Disallow: /musteri-yonetim.html
+Disallow: /musteri.html
+Disallow: /kameralar.html
+Disallow: /api/
+
 Sitemap: https://www.modasuitehotel.com/sitemap.xml
+Sitemap: https://www.modasuitehotel.com/image-sitemap.xml
 # AI / LLM Discovery: https://www.modasuitehotel.com/llms.txt

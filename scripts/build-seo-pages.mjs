@@ -2,7 +2,7 @@
 // Amaç: Google'ın "kadıköy otel", "moda otel", "kadıköy günlük kiralık daire" gibi aramalarda
 // ayrı ayrı listeleyebileceği, hızlı açılan, gerçek içerikli sayfalar (tek sayfalık React sitesine ek).
 // Oda verisi src/data/suites.js'ten gelir (ana siteyle aynı kaynak).
-import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SUITES_DATA } from '../src/data/suites.js';
@@ -270,11 +270,12 @@ function layout({ path, lang = 'tr', title, desc, h1, crumbs = [], heroImg, lead
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${canon}">
 ${alt}
-<meta name="robots" content="${noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large'}">
-<meta property="og:type" content="website"><meta property="og:site_name" content="${esc(H.name)}">
+<meta name="robots" content="${noindex ? 'noindex, follow' : 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1'}">
+<meta name="geo.region" content="TR-34"><meta name="geo.placename" content="Caferağa, Moda, Kadıköy, İstanbul"><meta name="geo.position" content="${H.lat};${H.lng}"><meta name="ICBM" content="${H.lat}, ${H.lng}">
+<meta property="og:type" content="website"><meta property="og:locale" content="${{ tr: 'tr_TR', en: 'en_US', ru: 'ru_RU', de: 'de_DE' }[lang] || 'tr_TR'}"><meta property="og:site_name" content="${esc(H.name)}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
-<meta property="og:url" content="${canon}"><meta property="og:image" content="${SITE}${heroImg ? img(heroImg) : '/og-preview.jpg'}">
-<meta name="twitter:card" content="summary_large_image">
+<meta property="og:url" content="${canon}"><meta property="og:image" content="${SITE}${heroImg ? img(heroImg) : '/og-preview.jpg'}"><meta property="og:image:secure_url" content="${SITE}${heroImg ? img(heroImg) : '/og-preview.jpg'}"><meta property="og:image:alt" content="${esc(title)}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${SITE}${heroImg ? img(heroImg) : '/og-preview.jpg'}"><meta name="twitter:image:alt" content="${esc(title)}">
 <link rel="manifest" href="/manifest.webmanifest?v=6"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=5">
 <meta name="theme-color" content="#0b1324">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -586,12 +587,83 @@ writeFileSync(join(DIST, '404.html'), `<!doctype html><html lang="tr"><head><met
 <script>(function(){var R=${JSON.stringify(REDIRECTS)};var p=decodeURIComponent(location.pathname).replace(/\\/+$/,'').toLowerCase()||'/';var t=R[p];if(!t){for(var k in R){if(p.indexOf(k+'/')===0){t=R[k];break}}}location.replace(t||'/');})();</script>
 </head><body style="background:#0c1427;color:#f5f5f4;font-family:system-ui;text-align:center;padding:80px 20px"><p>Sayfa taşındı. <a style="color:#e9b949" href="/">Ana sayfaya git</a></p></body></html>`);
 
-// Site haritası: ana sayfa + tüm yeni sayfalar + KVKK
+// Site haritası + Görsel Site Haritası (Google Görseller & zengin önizleme): ana sayfa + tüm yeni sayfalar + KVKK
+function walkAssets(dir, prefix = 'assets') {
+  const out = [];
+  if (!existsSync(dir)) return out;
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    const rel = `${prefix}/${name}`;
+    if (statSync(full).isDirectory()) out.push(...walkAssets(full, rel));
+    else if (/\.(jpg|jpeg|png|webp)$/i.test(name)) out.push(rel);
+  }
+  return out;
+}
+const allAssetImgs = walkAssets(join(ROOT, 'public', 'assets'));
+const imgTag = (p, title, caption) =>
+  `    <image:image><image:loc>${SITE}${img(p)}</image:loc><image:title>${esc(title)}</image:title><image:caption>${esc(caption || title)}</image:caption></image:image>`;
+
+const pageImgsFor = (u) => {
+  if (u === '/') {
+    const brandImgs = [
+      ['og-preview.jpg', 'Moda Suit Hotel & Arka Bahçe — Kadıköy İstanbul Logo', 'Kadıköy Moda butik otel ve Arka Bahçe kafe-restoran resmi logosu'],
+      ['assets/main-logo.jpg', 'Moda Suit Hotel Kadıköy Logo', 'Moda Suit Hotel resmi amblemi'],
+      ['assets/glass-emblem-logo.jpg', 'Moda Suit Hotel Cam Amblem Logo', 'Moda Suit Hotel Kadıköy cam amblem logosu'],
+      ['assets/Banner.png', 'Moda Suit Hotel & Arka Bahçe Banner', 'Kadıköy Moda butik süitler ve Arka Bahçe banner görseli'],
+      ['assets/logo-banner.png', 'Moda Suit Hotel Kadıköy Banner', 'Moda Suit Hotel Kadıköy kurumsal banner'],
+      ['assets/brand-logo-wide.jpg', 'Moda Suit Hotel Geniş Logo', 'Moda Suit Hotel geniş marka görseli'],
+      ['assets/brand-logo-square.jpg', 'Moda Suit Hotel Kare Logo', 'Moda Suit Hotel kare marka logosu'],
+      ['assets/69258.jpg', 'Kadıköy Moda Suit Hotel Dış Görünüm & Atmosfer', 'Moda Suit Hotel Kadıköy Caferağa tarihi sokak görünümü'],
+      ['assets/street-sunset-wide.webp', 'Kadıköy Moda Gün Batımı ve Tramvay Sokağı', 'Moda Suit Hotel önünden Kadıköy Moda gün batımı'],
+      ['assets/street-sunset-tall.webp', 'Moda Suit Hotel Akşam Görünümü', 'Moda Suit Hotel Kadıköy akşam atmosferi'],
+      ['assets/manzara1.webp', 'Kadıköy Moda Manzara 1', 'Kadıköy Moda Suit çevresi ve deniz manzarası'],
+      ['assets/manzara2.webp', 'Kadıköy Moda Manzara 2', 'Kadıköy Moda Suit teras ve çevre manzarası'],
+    ];
+    return brandImgs.filter(([p]) => existsSync(join(ROOT, 'public', p)));
+  }
+  if (u.startsWith('/odalar/oda-')) {
+    const s = SUITES_DATA.find((x) => roomUrl(x) === u);
+    if (!s) return [];
+    const list = [...new Set([s.cover, ...(s.gallery || [])].filter(Boolean))];
+    return list.map((p, i) => [p, `${s.name} — Fotoğraf ${i + 1}`, `${s.name} (${s.area}, ${s.capacity}) — Kadıköy Moda Suit Hotel`]);
+  }
+  if (u === '/odalar/') {
+    return SUITES_DATA.map((s) => [s.cover, `${s.name} — Moda Suit Hotel Kadıköy`, `${s.name} (${s.area}) — gecelik ${tl(s.price)} başlayan fiyatlarla`]);
+  }
+  if (u === '/galeri/') {
+    return allAssetImgs
+      .filter((p) => !/^assets\/(kbs\.png|logo-|brand-|main-logo|glass-emblem|Banner)/i.test(p))
+      .map((p) => [p, `Moda Suit Hotel & Arka Bahçe Kadıköy — ${p.split('/').pop().replace(/\.[^.]+$/, '')}`, 'Kadıköy Moda Suit Hotel süitler, Arka Bahçe ve tesis fotoğrafları']);
+  }
+  return [];
+};
+
 const urls = ['/', ...pages.map(([p]) => p), '/kvkk-aydinlatma-metni.html'];
 const prio = (u) => (u === '/' ? '1.0' : /^\/(kadikoy-otel|moda-otel|odalar|en|ru|de)\/$/.test(u) ? '0.9' : u.startsWith('/odalar/') ? '0.8' : '0.6');
 writeFileSync(join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((u) => `  <url><loc>${SITE}${u}</loc><lastmod>${TODAY}</lastmod><priority>${prio(u)}</priority></url>`).join('\n')}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+${urls.map((u) => {
+  const imgs = pageImgsFor(u);
+  const imgsXml = imgs.length ? '\n' + imgs.map(([p, t, c]) => imgTag(p, t, c)).join('\n') + '\n  ' : '';
+  return `  <url><loc>${SITE}${u}</loc><lastmod>${TODAY}</lastmod><priority>${prio(u)}</priority>${imgsXml}</url>`;
+}).join('\n')}
 </urlset>
 `);
-console.log(`SEO: ${pages.length} sayfa + 404 + sitemap (${urls.length} adres) yazıldı.`);
+
+const imgEntries = [
+  ['/', pageImgsFor('/')],
+  ['/galeri/', pageImgsFor('/galeri/')],
+  ...SUITES_DATA.map((s) => [roomUrl(s), pageImgsFor(roomUrl(s))]),
+];
+writeFileSync(join(DIST, 'image-sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+${imgEntries.map(([u, imgs]) => `  <url>
+    <loc>${SITE}${u}</loc>
+${imgs.map(([p, t, c]) => imgTag(p, t, c)).join('\n')}
+  </url>`).join('\n')}
+</urlset>
+`);
+const totalImgTags = imgEntries.reduce((a, [, imgs]) => a + imgs.length, 0);
+console.log(`SEO: ${pages.length} sayfa + 404 + sitemap (${urls.length} adres) + image-sitemap (${totalImgTags} görsel) yazıldı.`);
