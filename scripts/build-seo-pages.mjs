@@ -663,6 +663,81 @@ ${enKadikoyFq.html}`,
   }));
 }
 
+// ---------- Dedicated Russian SEO Landing Pages ----------
+{
+  const ruRoomsBody = `<p>Все <strong>${SUITES_DATA.length} бутик-люксов</strong> отеля Moda Suit Hotel &amp; Arka Bahçe в районе Мода, Кадыкёй. В каждом номере: оптоволоконный Wi-Fi 1 Гбит/с, тихий кондиционер, Smart TV 4K и завтрак в нашем дворике-кафе <em>Arka Bahçe</em>.</p>
+<div class="grid">${SUITES_DATA.map((s) => roomCard(s, 'ru', ROOM_NAMES.ru[s.roomNum])).join('')}</div>
+<h2>Преимущества прямого бронирования</h2>
+<ul class="feat">
+<li>Лучшая цена напрямую — без комиссии агрегаторов</li>
+<li>Гарантированный выбор конкретного номера</li>
+<li>Можно с питомцами (Pet-Friendly)</li>
+<li>Поддержка 24/7 в WhatsApp на русском языке</li>
+</ul>`;
+  add('/ru/rooms/', layout({
+    path: '/ru/rooms/', lang: 'ru',
+    title: 'Номера и бутик-люксы в Кадыкёе, Мода | Moda Suit Hotel Стамбул',
+    desc: 'Все 9 номеров-люкс в Кадыкёе (Мода, Стамбул): люкс с хамамом, апартаменты 1+1 и 2+1 с кухней, пентхаус с террасой и джакузи. Бронирование напрямую.',
+    h1: 'Номера и люксы — Кадыкёй, Мода',
+    lead: 'Просторные люксы 1+1, 2+1 и пентхаус с джакузи рядом с набережной Мода и паромом в центр Стамбула.',
+    heroImg: 'assets/hotel/10-numara/teras.jpg',
+    crumbs: [['/ru/', 'Русский']],
+    body: ruRoomsBody,
+    ld: [{ ...hotelLd(), description: '9 бутик-люксов в районе Мода, Кадыкёй, Стамбул.' }],
+    alternates: [['ru', '/ru/rooms/'], ['en', '/en/rooms/'], ['tr', '/odalar/'], ['x-default', '/odalar/']],
+  }));
+
+  add('/ru/kadikoy-hotel/', layout({
+    path: '/ru/kadikoy-hotel/', lang: 'ru',
+    title: 'Отель в Кадыкёе, Стамбул (азиатская сторона) | Moda Suit Hotel',
+    desc: 'Бутик-отель в районе Мода, Кадыкёй на азиатской стороне Стамбула: паром до Каракёй и Эминёню за 20 минут, кафе Arka Bahçe, люксы с кухней и джакузи.',
+    h1: 'Отель в Кадыкёе — Мода, Стамбул',
+    lead: 'Откройте настоящий Стамбул в самом уютном районе азиатской стороны: море, кофейни, трамвай у входа и 20 минут на пароме до Султанахмета.',
+    heroImg: 'assets/street-sunset-wide.webp',
+    crumbs: [['/ru/', 'Русский']],
+    body: `<h2>Почему гости выбирают Мода и Кадыкёй?</h2>
+<p><strong>Moda Suit Hotel</strong> (${esc(H.street)}) расположен в тихом историческом центре района Мода — в 3–5 минутах пешком от проспекта Бахарие, набережной и в 12 минутах от паромного причала Кадыкёй и метро M4.</p>
+<div class="grid">${SUITES_DATA.slice(0, 6).map((s) => roomCard(s, 'ru', ROOM_NAMES.ru[s.roomNum])).join('')}</div>`,
+    ld: [{ ...hotelLd(), description: 'Бутик-отель в районе Мода, Кадыкёй, Стамбул.' }],
+    alternates: [['ru', '/ru/kadikoy-hotel/'], ['en', '/en/kadikoy-hotel/'], ['tr', '/kadikoy-otel/'], ['x-default', '/kadikoy-otel/']],
+  }));
+
+  const s10 = SUITES_DATA.find((x) => x.roomNum === 10);
+  if (s10) {
+    add('/ru/jacuzzi-suite/', layout({
+      path: '/ru/jacuzzi-suite/', lang: 'ru',
+      title: 'Люкс с террасой и джакузи в Стамбуле (Кадыкёй) | Moda Suit Hotel',
+      desc: 'Двухкомнатный пентхаус с частным джакузи и панорамной террасой в районе Мода, Кадыкёй. До 6 гостей. Прямое бронирование.',
+      h1: 'Люкс с террасой и джакузи — Номер 10',
+      lead: `${s10.area} • ${ROOM_NAMES.ru[10]} • Частное джакузи, панорамная терраса, 2 спальни и гостиная.`,
+      heroImg: s10.cover,
+      crumbs: [['/ru/', 'Русский'], ['/ru/rooms/', 'Номера']],
+      book: bookUrl(s10),
+      body: `<h2>Частное джакузи и терраса в районе Мода</h2>
+<p>Номер 10 — наш флагманский пентхаус площадью ${s10.area} с ванной-джакузи, просторной террасой, двумя спальнями и кухней — идеально для романтического отдыха, семьи или компании в Стамбуле.</p>
+<div class="gal">${[s10.cover, ...(s10.gallery || [])].filter((v, i, a) => v && a.indexOf(v) === i).map((p, i) => `<img src="${img(p)}" alt="Люкс с джакузи Кадыкёй Стамбул — ${i + 1}" loading="${i < 4 ? 'eager' : 'lazy'}" width="460" height="345">`).join('')}</div>`,
+      ld: [{ ...hotelLd(), description: 'Люкс с террасой и джакузи в Кадыкёе, Стамбул.' }],
+      alternates: [['ru', '/ru/jacuzzi-suite/'], ['en', '/en/jacuzzi-suite-istanbul/'], ['tr', '/kadikoy-jakuzili-otel/'], ['x-default', '/kadikoy-jakuzili-otel/']],
+    }));
+  }
+
+  const kitchenSuitesRu = SUITES_DATA.filter((x) => [5, 6, 7, 8].includes(x.roomNum));
+  add('/ru/apartments/', layout({
+    path: '/ru/apartments/', lang: 'ru',
+    title: 'Апартаменты с кухней в Кадыкёе, Стамбул | Moda Suit Hotel',
+    desc: 'Апартаменты 1+1 и 2+1 с полностью оборудованной кухней в районе Мода, Кадыкёй. Удобно для семей и длительного проживания в Стамбуле.',
+    h1: 'Апартаменты 1+1 и 2+1 с кухней — Кадыкёй',
+    lead: 'Полноценная кухня, отдельная гостиная, Wi-Fi 1 Гбит/с и круглосуточный ресепшн для короткого и длительного проживания.',
+    heroImg: 'assets/hotel/6-numara/oturma-odasi3.jpg',
+    crumbs: [['/ru/', 'Русский'], ['/ru/rooms/', 'Номера']],
+    body: `<h2>Просторные люксы с кухней для семьи и работы</h2>
+<p>Сочетание домашнего уюта апартаментов в Кадыкёе и сервиса бутик-отеля с кафе <em>Arka Bahçe</em>.</p>
+<div class="grid">${kitchenSuitesRu.map((s) => roomCard(s, 'ru', ROOM_NAMES.ru[s.roomNum])).join('')}</div>`,
+    ld: [{ ...hotelLd(), description: 'Апартаменты с кухней в Кадыкёе, Стамбул.' }],
+    alternates: [['ru', '/ru/apartments/'], ['en', '/en/apartments-with-kitchen/'], ['tr', '/kadikoy-gunluk-kiralik-daire/'], ['x-default', '/kadikoy-gunluk-kiralik-daire/']],
+  }));
+}
+
 // ---------- Yaz ----------
 if (!existsSync(DIST)) throw new Error('dist/ yok — önce vite build çalışmalı');
 for (const [p, html] of pages) {
@@ -734,7 +809,7 @@ const pageImgsFor = (u) => {
 };
 
 const urls = ['/', ...pages.map(([p]) => p), '/kvkk-aydinlatma-metni.html'];
-const prio = (u) => (u === '/' ? '1.0' : /^\/(kadikoy-otel|moda-otel|odalar|en|ru|de|en\/rooms|en\/kadikoy-hotel)\/$/.test(u) ? '0.9' : u.startsWith('/odalar/') || u.startsWith('/en/') ? '0.8' : '0.6');
+const prio = (u) => (u === '/' ? '1.0' : /^\/(kadikoy-otel|moda-otel|odalar|en|ru|de|en\/rooms|en\/kadikoy-hotel|ru\/rooms|ru\/kadikoy-hotel)\/$/.test(u) ? '0.9' : u.startsWith('/odalar/') || u.startsWith('/en/') || u.startsWith('/ru/') ? '0.8' : '0.6');
 writeFileSync(join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
