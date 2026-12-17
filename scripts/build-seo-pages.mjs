@@ -196,7 +196,7 @@ const hotelLd = () => ({
   address: { '@type': 'PostalAddress', streetAddress: H.street, addressLocality: 'Kadıköy', addressRegion: 'İstanbul', postalCode: H.postal, addressCountry: 'TR' },
   geo: { '@type': 'GeoCoordinates', latitude: H.lat, longitude: H.lng },
   hasMap: H.maps,
-  sameAs: [H.ig, H.tt, H.fb],
+  sameAs: [H.ig, H.tt, H.fb, H.maps, 'https://www.airbnb.com.tr/users/show/1779634924903614075'],
   amenityFeature: ['Ücretsiz Wi-Fi', 'Klima', 'Kahvaltı (Arka Bahçe)', 'Mutfaklı süitler', 'Jakuzili teras süit', '7/24 resepsiyon'].map((n) => ({ '@type': 'LocationFeatureSpecification', name: n, value: true })),
   aggregateRating: { '@type': 'AggregateRating', ratingValue: 4.0, reviewCount: H.reviews, bestRating: 5 },
 });
