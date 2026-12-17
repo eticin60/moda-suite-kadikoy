@@ -5811,8 +5811,22 @@ export default function App() {
                         href={whatsappBookingHref}
                         target="_blank"
                         rel="noreferrer"
-                        onClick={() => {
-                          if (!bookingConfirmed) saveBookingRecord();
+                        onClick={(e) => {
+                          if (!bookingConfirmed) {
+                            if (String(guestName || '').trim().length < 2) {
+                              e.preventDefault();
+                              setBookingError(lang === 'tr' ? 'WhatsApp ile talep göndermek için lütfen Ad Soyad alanını girin.' : 'Please enter your full name before sending via WhatsApp.');
+                              trackSiteEvent('booking_error', { reason: 'wa_missing_name' }, lang);
+                              return;
+                            }
+                            if (String(guestPhone || '').replace(/\D/g, '').length < 10) {
+                              e.preventDefault();
+                              setBookingError(lang === 'tr' ? 'WhatsApp ile talep göndermek için lütfen geçerli bir telefon numarası girin (en az 10 hane).' : 'Please enter a valid phone number (at least 10 digits) before sending via WhatsApp.');
+                              trackSiteEvent('booking_error', { reason: 'wa_invalid_phone' }, lang);
+                              return;
+                            }
+                            saveBookingRecord();
+                          }
                         }}
                         className="py-3.5 px-4 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 font-semibold text-sm flex items-center justify-center gap-2 transition-all"
                       >
