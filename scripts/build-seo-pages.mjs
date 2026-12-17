@@ -581,6 +581,88 @@ for (const [lang, c] of Object.entries(FOREIGN)) {
   add(`/${lang}/`, layout({ path: `/${lang}/`, lang, title: c.title, desc: c.desc, h1: c.h1, heroImg: 'assets/hotel/10-numara/teras.jpg', lead: c.lead, body, ld: [ld, fq.ld], alternates: ALT }));
 }
 
+// ---------- Dedicated English SEO Landing Pages (International Guests) ----------
+{
+  const enRoomsBody = `<p>Explore all <strong>${SUITES_DATA.length} private boutique suites</strong> at Moda Suit Hotel &amp; Arka Bahçe in Moda, Kadıköy. Every suite includes 1 Gbps Fiber Wi-Fi, silent AC, 4K Smart TV, and daily breakfast option at our courtyard café <em>Arka Bahçe</em>.</p>
+<div class="grid">${SUITES_DATA.map((s) => roomCard(s, 'en', ROOM_NAMES.en[s.roomNum])).join('')}</div>
+<h2>Direct Booking Advantages</h2>
+<ul class="feat">
+<li>Best direct rate — zero OTA commission</li>
+<li>Exact suite selection guaranteed</li>
+<li>Pet-friendly accommodation in Kadıköy</li>
+<li>24/7 English WhatsApp &amp; reception support</li>
+</ul>`;
+  add('/en/rooms/', layout({
+    path: '/en/rooms/', lang: 'en',
+    title: 'Rooms & Boutique Suites in Kadıköy, Moda | Moda Suit Hotel Istanbul',
+    desc: 'Browse all 9 boutique suites in Kadıköy Moda, Istanbul: Garden Suite with Turkish Hammam, 1+1 & 2+1 kitchen apartments, and Rooftop Jacuzzi Suite. Book direct.',
+    h1: 'Rooms & Suites — Kadıköy, Moda',
+    lead: 'Spacious 1+1, 2+1 and rooftop Jacuzzi suites steps away from the Moda seaside and Kadıköy ferry pier.',
+    heroImg: 'assets/hotel/10-numara/teras.jpg',
+    crumbs: [['/en/', 'English']],
+    body: enRoomsBody,
+    ld: [{ ...hotelLd(), description: '9 boutique suites in Kadıköy Moda, Istanbul.' }],
+    alternates: [['en', '/en/rooms/'], ['tr', '/odalar/'], ['x-default', '/odalar/']],
+  }));
+
+  const enKadikoyFq = faqBlock([
+    ['How do I reach the Old City (Sultanahmet / Karaköy) from Kadıköy?', 'Walk 12–15 minutes to the Kadıköy Ferry Pier or take the Nostalgic Tram / M4 Metro; the ferry crosses to Karaköy or Eminönü in about 20 minutes.'],
+    ['How far is Sabiha Gökçen Airport (SAW)?', 'About 35–50 minutes by taxi or airport shuttle, or direct via M4 Metro from Kadıköy station.'],
+    ['Is breakfast included?', 'Breakfast is served daily 09:30–11:30 in our courtyard café Arka Bahçe and can be added to any direct booking.'],
+  ]);
+  enKadikoyFq.html = enKadikoyFq.html.replace('Sık sorulan sorular', 'Frequently Asked Questions');
+  add('/en/kadikoy-hotel/', layout({
+    path: '/en/kadikoy-hotel/', lang: 'en',
+    title: 'Hotel in Kadıköy, Istanbul (Asian Side) | Moda Suit Hotel & Arka Bahçe',
+    desc: 'Stay in Moda, the cultural and seaside heart of Kadıköy on Istanbul’s Asian side. Boutique suites, courtyard café, 20-min ferry to Old City. Book direct.',
+    h1: 'Hotel in Kadıköy — Moda, Istanbul',
+    lead: 'Experience Istanbul like a local in Moda: quiet historic street, Nostalgic Tram at the door, and 20-minute ferry access to the European side.',
+    heroImg: 'assets/street-sunset-wide.webp',
+    crumbs: [['/en/', 'English']],
+    body: `<h2>Why Stay in Kadıköy Moda?</h2>
+<p>Moda is Istanbul’s most walkable, café-filled seaside neighbourhood on the Asian side. At <strong>Moda Suit Hotel</strong> (${esc(H.street)}), you are 3–5 minutes on foot from Bahariye Avenue, Kadife Street, and the Moda waterfront, and a short walk from the Kadıköy ferry pier and M4 metro.</p>
+<div class="grid">${SUITES_DATA.slice(0, 6).map((s) => roomCard(s, 'en', ROOM_NAMES.en[s.roomNum])).join('')}</div>
+${enKadikoyFq.html}`,
+    ld: [{ ...hotelLd(), description: 'Boutique hotel in Kadıköy Moda, Istanbul Asian side.' }, enKadikoyFq.ld],
+    alternates: [['en', '/en/kadikoy-hotel/'], ['tr', '/kadikoy-otel/'], ['x-default', '/kadikoy-otel/']],
+  }));
+
+  const s10 = SUITES_DATA.find((x) => x.roomNum === 10);
+  if (s10) {
+    add('/en/jacuzzi-suite-istanbul/', layout({
+      path: '/en/jacuzzi-suite-istanbul/', lang: 'en',
+      title: 'Rooftop Terrace & Jacuzzi Suite in Kadıköy, Istanbul | Moda Suit Hotel',
+      desc: 'Private 2-bedroom rooftop penthouse suite with Jacuzzi and panoramic terrace in Moda, Kadıköy, Istanbul. Sleeps up to 6. Book direct.',
+      h1: 'Rooftop Terrace & Jacuzzi Suite — Suite 10',
+      lead: `${s10.area} • ${ROOM_NAMES.en[10]} • Private Jacuzzi, panoramic terrace, 2 bedrooms and living room.`,
+      heroImg: s10.cover,
+      crumbs: [['/en/', 'English'], ['/en/rooms/', 'Rooms']],
+      book: bookUrl(s10),
+      body: `<h2>Private Jacuzzi &amp; Terrace in Moda, Kadıköy</h2>
+<p>Suite 10 is our signature ${s10.area} top-floor apartment featuring a private Jacuzzi bathroom, spacious terrace, two separate bedrooms, and full kitchen/living amenities — ideal for couples, small groups, and special occasions in Istanbul.</p>
+<div class="gal">${[s10.cover, ...(s10.gallery || [])].filter((v, i, a) => v && a.indexOf(v) === i).map((p, i) => `<img src="${img(p)}" alt="Rooftop Jacuzzi Suite Kadıköy Istanbul — ${i + 1}" loading="${i < 4 ? 'eager' : 'lazy'}" width="460" height="345">`).join('')}</div>`,
+      ld: [{ ...hotelLd(), description: 'Rooftop Terrace & Jacuzzi Suite in Kadıköy, Istanbul.' }],
+      alternates: [['en', '/en/jacuzzi-suite-istanbul/'], ['tr', '/kadikoy-jakuzili-otel/'], ['x-default', '/kadikoy-jakuzili-otel/']],
+    }));
+  }
+
+  const kitchenSuites = SUITES_DATA.filter((x) => [5, 6, 7, 8].includes(x.roomNum));
+  add('/en/apartments-with-kitchen/', layout({
+    path: '/en/apartments-with-kitchen/', lang: 'en',
+    title: 'Serviced Apartments with Kitchen in Kadıköy, Istanbul | Moda Suit Hotel',
+    desc: '1-bedroom and 2-bedroom serviced apartments with fully equipped kitchens in Moda, Kadıköy. Ideal for families, remote workers & long stays in Istanbul.',
+    h1: '1+1 & 2+1 Apartments with Kitchen — Kadıköy',
+    lead: 'Fully equipped kitchens, separate living rooms, 1 Gbps Fiber Wi-Fi and 24/7 hotel reception for short or extended stays.',
+    heroImg: 'assets/hotel/6-numara/oturma-odasi3.jpg',
+    crumbs: [['/en/', 'English'], ['/en/rooms/', 'Rooms']],
+    body: `<h2>Spacious Kitchen Suites for Families &amp; Extended Stays</h2>
+<p>Enjoy the space of a private Kadıköy apartment combined with 24/7 hotel reception, housekeeping, and Arka Bahçe café service.</p>
+<div class="grid">${kitchenSuites.map((s) => roomCard(s, 'en', ROOM_NAMES.en[s.roomNum])).join('')}</div>`,
+    ld: [{ ...hotelLd(), description: 'Serviced apartments with kitchen in Kadıköy, Istanbul.' }],
+    alternates: [['en', '/en/apartments-with-kitchen/'], ['tr', '/kadikoy-gunluk-kiralik-daire/'], ['x-default', '/kadikoy-gunluk-kiralik-daire/']],
+  }));
+}
+
 // ---------- Yaz ----------
 if (!existsSync(DIST)) throw new Error('dist/ yok — önce vite build çalışmalı');
 for (const [p, html] of pages) {
@@ -652,7 +734,7 @@ const pageImgsFor = (u) => {
 };
 
 const urls = ['/', ...pages.map(([p]) => p), '/kvkk-aydinlatma-metni.html'];
-const prio = (u) => (u === '/' ? '1.0' : /^\/(kadikoy-otel|moda-otel|odalar|en|ru|de)\/$/.test(u) ? '0.9' : u.startsWith('/odalar/') ? '0.8' : '0.6');
+const prio = (u) => (u === '/' ? '1.0' : /^\/(kadikoy-otel|moda-otel|odalar|en|ru|de|en\/rooms|en\/kadikoy-hotel)\/$/.test(u) ? '0.9' : u.startsWith('/odalar/') || u.startsWith('/en/') ? '0.8' : '0.6');
 writeFileSync(join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
