@@ -2612,11 +2612,36 @@ export default function App() {
     saveBookingRecord();
   };
 
-  const whatsappBookingHref = `https://wa.me/${HOTEL_INFO.whatsappNumber}?text=${encodeURIComponent(
-    `Merhaba Moda Suit, ${checkInDate} (${guestCheckInTime} giriş / 11:00 çıkış) ${nights} gece (${guests} kişi) için "${bookingSuite.name}" rezervasyon talebim:${
-      guestName ? ` Ad Soyad: ${guestName}` : ''
-    }${guestIdNumber.trim() ? `, ${guestIdType}: ${guestIdNumber.trim()}` : ''}${guestBirthDate ? `, Doğum: ${guestBirthDate}` : ''}${guestNationality.trim() ? `, Uyruk: ${guestNationality.trim()}` : ''}${guestPhone ? `, Tel: ${guestPhone}` : ''}${guestNote.trim() ? `, Not: ${guestNote.trim()}` : ''}`
-  )}`;
+  const whatsappBookingHref = (() => {
+    const fmtD = (iso) => {
+      const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+      return m ? `${m[3]}.${m[2]}.${m[1]}` : iso;
+    };
+    const coIso = (() => {
+      try {
+        const d = new Date(`${checkInDate}T12:00:00`);
+        d.setDate(d.getDate() + Math.max(1, Number(nights || 1)));
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      } catch {
+        return '';
+      }
+    })();
+    const lines = [
+      'Merhaba Moda Suit, web sitesi üzerinden rezervasyon talebim:',
+      `• Oda: ${bookingSuite.name}`,
+      `• Tarih: ${fmtD(checkInDate)} (${guestCheckInTime} giriş) → ${fmtD(coIso)} (11:00 çıkış) • ${nights} gece / ${guests} kişi`,
+      `• Toplam Tutar: ₺${Number(discountedTotal || 0).toLocaleString('tr-TR')} (KDV ve Konaklama Vergisi dahil)${couponInfo?.valid ? ` • VIP Kupon: ${couponInfo.code}${activeDiscountPct > 0 ? ` (-%${activeDiscountPct})` : ''}` : ''}`,
+      includeArkaBahce ? '• Arka Bahçe: Öncelikli masa ayrılması rica edilir' : '',
+      confirmedBookingInfo?.code ? `• Rez. Kodu: ${confirmedBookingInfo.code}` : '',
+      guestName.trim() ? `• Ad Soyad: ${guestName.trim()}` : '',
+      guestPhone.trim() ? `• Telefon: ${guestPhone.trim()}` : '',
+      guestIdNumber.trim() ? `• ${guestIdType}: ${guestIdNumber.trim()}` : '',
+      guestBirthDate ? `• Doğum Tarihi: ${fmtD(guestBirthDate)}` : '',
+      guestNationality.trim() ? `• Uyruk: ${guestNationality.trim()}` : '',
+      guestNote.trim() ? `• Not: ${guestNote.trim()}` : '',
+    ].filter(Boolean);
+    return `https://wa.me/${HOTEL_INFO.whatsappNumber}?text=${encodeURIComponent(lines.join('\n'))}`;
+  })();
 
   return (
     <div
