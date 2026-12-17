@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabaseClient';
 export const BANK_ACCOUNT = {
   holder: 'Gulex Turizm Otelcilik Limited Şirketi',
   iban: 'TR740001500158007334965174',
+  ibanEur: 'TR810001500158048024412431',
 };
 const formatIban = (iban) => iban.replace(/(.{4})/g, '$1 ').trim();
 
@@ -260,11 +261,21 @@ export default function PaymentPanel({ reservationCode = '', total = 0, defaultN
       {/* Hesap bilgileri */}
       <div className="rounded-2xl bg-white/[0.08] backdrop-blur-md border border-white/20 shadow-[0_8px_32px_rgba(0,0,0,0.25)] px-4 py-1.5">
         <CopyRow T={T} label={T.holder} value={BANK_ACCOUNT.holder} />
-        <CopyRow T={T} label="IBAN" value={BANK_ACCOUNT.iban} display={formatIban(BANK_ACCOUNT.iban)} mono />
+        <CopyRow T={T} label="IBAN (TRY)" value={BANK_ACCOUNT.iban} display={formatIban(BANK_ACCOUNT.iban)} mono />
+        <CopyRow
+          T={T}
+          label={lang === 'tr' ? 'IBAN (EUR — Yurt dışı / Yabancı)' : 'IBAN (EUR — International)'}
+          value={BANK_ACCOUNT.ibanEur}
+          display={formatIban(BANK_ACCOUNT.ibanEur)}
+          mono
+        />
         <CopyRow T={T} label={T.desc} value={descriptionText} mono={Boolean(form.code || reservationCode)} />
       </div>
       <p className="text-[11px] text-stone-400 leading-relaxed">
-        {T.hint}
+        {T.hint}{' '}
+        {lang === 'tr'
+          ? 'Mevzuat gereği Türkiye’de yerleşik misafirler ödemelerini TL hesabı üzerinden yapar; EUR hesabı yalnızca yurt dışı ve yabancı misafir transferleri içindir.'
+          : 'TRY account is for domestic Turkish transfers; EUR account is available for international / foreign guest transfers.'}
       </p>
 
       {/* Dekont formu */}
