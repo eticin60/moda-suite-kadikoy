@@ -88,15 +88,15 @@ const UI_I18N = {
     hotelLoginBtn: '🏨 Otel Girişi',
     cafeLoginBtn: '🌿 Kafe Giriş',
     logoutBtn: 'Çıkış',
-    tabVitrin: '1. Vitrin & Bahçe',
-    tabKahvalti: '2. Kahvaltı & Etkinlik',
-    tabMenu: '3. QR Menü',
-    tabOdeme: '4. Adisyon & Ödeme',
-    tabOdam: '5. Odam & Wi-Fi',
-    tabCheckin: '6. Self Check-in',
-    tabGaleri: '7. Avlu Galeri & SSS',
-    tabYorum: '8. Yorum & Görüş',
-    tabRehber: '9. 3D Rehber',
+    tabVitrin: '🌿 Vitrin & Bahçe',
+    tabKahvalti: '🍳 Kahvaltı & Etkinlik',
+    tabMenu: '☕ QR Menü',
+    tabOdeme: '💳 Adisyon & Ödeme',
+    tabOdam: '🛏️ Odam & Wi-Fi',
+    tabCheckin: '🪪 Self Check-in',
+    tabGaleri: '📸 Avlu Galeri & SSS',
+    tabYorum: '⭐ Yorum & Görüş',
+    tabRehber: '🧭 3D Rehber',
     hotelModalHint: 'Resepsiyona bildirdiğiniz T.C. Kimlik, Ehliyet veya Pasaport numaranız kullanıcı adınız; şifreniz konakladığınız ODA NUMARASIDIR (örn. 6).',
     hotelModalBtn: 'Otel Misafiri Olarak Gir',
   },
@@ -104,15 +104,15 @@ const UI_I18N = {
     hotelLoginBtn: '🏨 Guest Login',
     cafeLoginBtn: '🌿 Cafe Login',
     logoutBtn: 'Sign out',
-    tabVitrin: '1. Courtyard',
-    tabKahvalti: '2. Breakfast & Events',
-    tabMenu: '3. QR Menu',
-    tabOdeme: '4. Bill & Pay',
-    tabOdam: '5. My Room & Wi-Fi',
-    tabCheckin: '6. Self Check-in',
-    tabGaleri: '7. Gallery & FAQ',
-    tabYorum: '8. Review & Feedback',
-    tabRehber: '9. 3D Guide',
+    tabVitrin: '🌿 Courtyard',
+    tabKahvalti: '🍳 Breakfast & Events',
+    tabMenu: '☕ QR Menu',
+    tabOdeme: '💳 Bill & Pay',
+    tabOdam: '🛏️ My Room & Wi-Fi',
+    tabCheckin: '🪪 Self Check-in',
+    tabGaleri: '📸 Gallery & FAQ',
+    tabYorum: '⭐ Review & Feedback',
+    tabRehber: '🧭 3D Guide',
     hotelModalHint: 'Enter your Passport / National ID number registered at reception as username; your password is your ROOM NUMBER (e.g. 6).',
     hotelModalBtn: 'Sign In as Hotel Guest',
   },
@@ -120,15 +120,15 @@ const UI_I18N = {
     hotelLoginBtn: '🏨 Вход для гостей',
     cafeLoginBtn: '🌿 Вход в кафе',
     logoutBtn: 'Выйти',
-    tabVitrin: '1. Дворик',
-    tabKahvalti: '2. Завтрак и События',
-    tabMenu: '3. QR Меню',
-    tabOdeme: '4. Счёт и Оплата',
-    tabOdam: '5. Мой номер и Wi-Fi',
-    tabCheckin: '6. Онлайн Check-in',
-    tabGaleri: '7. Галерея и FAQ',
-    tabYorum: '8. Отзывы',
-    tabRehber: '9. 3D Гид',
+    tabVitrin: '🌿 Дворик',
+    tabKahvalti: '🍳 Завтрак и События',
+    tabMenu: '☕ QR Меню',
+    tabOdeme: '💳 Счёт и Оплата',
+    tabOdam: '🛏️ Мой номер и Wi-Fi',
+    tabCheckin: '🪪 Онлайн Check-in',
+    tabGaleri: '📸 Галерея и FAQ',
+    tabYorum: '⭐ Отзывы',
+    tabRehber: '🧭 3D Гид',
     hotelModalHint: 'Введите номер паспорта или ID, указанный при заезде; пароль — НОМЕР ВАШЕЙ КОМНАТЫ (например, 6).',
     hotelModalBtn: 'Войти как гость отеля',
   },
@@ -594,28 +594,45 @@ export default function MusteriApp() {
   };
 
   return (
-    <div className="min-h-screen bg-[#060a08] bg-[radial-gradient(ellipse_at_top,_rgba(16,185,129,0.12),_transparent_55%),radial-gradient(ellipse_at_bottom_right,_rgba(212,175,55,0.08),_transparent_50%)] text-gray-100 pb-24">
-      {/* ÜST MARKA HEADER */}
-      <header className="sticky top-0 z-40 bg-[#0b120f]/95 backdrop-blur-xl border-b border-white/10 px-4 py-3.5 shadow-lg shadow-black/40">
+    <div className="relative min-h-screen bg-[#0c1427] text-stone-100 pb-24 overflow-x-hidden">
+      {/* Ana Site ile Birebir Uyumlu Liquid Glass Arka Plan */}
+      <div
+        className="fixed inset-0 pointer-events-none z-0 bg-cover bg-center saturate-115 contrast-105"
+        style={{ backgroundImage: "url('assets/69258.jpg')" }}
+        aria-hidden="true"
+      />
+      <div className="fixed inset-0 pointer-events-none z-0 bg-gradient-to-b from-[#0b1324]/65 via-[#0e172e]/55 to-[#080e1c]/85" aria-hidden="true" />
+      <div className="fixed inset-0 pointer-events-none z-0 bg-[radial-gradient(circle_at_75%_20%,rgba(16,185,129,0.16),transparent_55%),radial-gradient(circle_at_20%_80%,rgba(245,158,11,0.14),transparent_50%)]" aria-hidden="true" />
+
+      {/* ÜST LIQUID GLASS HEADER */}
+      <header className="relative sticky top-0 z-40 bg-[#0b1324]/70 backdrop-blur-2xl border-b border-amber-400/25 px-4 py-3.5 shadow-[0_12px_40px_rgba(0,0,0,0.45)] safe-top">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3.5">
-            <img
-              src="assets/main-logo.jpg"
-              alt="Moda Suit & Arka Bahçe"
-              className="w-11 h-11 rounded-xl object-cover border-2 border-emerald-400/60 shadow-lg shadow-emerald-500/20 shrink-0"
-            />
+            <a href="/" className="shrink-0" title="Ana Sayfaya Dön">
+              <img
+                src="assets/glass-emblem-logo.jpg"
+                alt="Moda Suit & Arka Bahçe"
+                className="w-11 h-11 rounded-full object-cover border-2 border-amber-400/70 shadow-lg shadow-amber-500/25"
+              />
+            </a>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-serif text-xl sm:text-2xl font-bold text-white tracking-tight">Arka Bahçe</h1>
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[10px] font-bold tracking-wider uppercase">
-                  @ MODA SUİTES KADIKÖY
+                <h1 className="font-serif text-xl sm:text-2xl font-bold text-white tracking-tight">Moda Suit &amp; Arka Bahçe</h1>
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[10px] font-bold tracking-wider uppercase">
+                  DİJİTAL KONSİYERJ
                 </span>
               </div>
-              <p className="text-xs text-gray-400">Caferağa • Moda Suit Gizli Avlu Restoranı &amp; Tam Otomatik Otel Ekosistemi</p>
+              <p className="text-xs text-stone-300">Caferağa • QR Menü, Oda Servisi, Wi-Fi &amp; Hızlı Check-in</p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <a
+              href="/"
+              className="px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-stone-200 text-xs font-semibold transition"
+            >
+              ← Ana Site
+            </a>
             <div className="flex items-center rounded-full bg-white/[0.06] border border-white/10 p-0.5 text-[10px]">
               {['tr', 'en', 'ru'].map((code) => (
                 <button
@@ -716,7 +733,7 @@ export default function MusteriApp() {
         </nav>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 pt-6 space-y-6">
+      <main className="relative z-10 max-w-6xl mx-auto px-4 pt-6 space-y-6">
         {orderNotice && (
           <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-4 flex items-center gap-3 text-sm text-emerald-200">
             <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
@@ -727,7 +744,43 @@ export default function MusteriApp() {
         {/* TAB 1: ARKA BAHÇE VİTRİN, AVLU İLLÜSTRASYONU & DİJİTAL VIP KART */}
         {activeTab === 'vitrin' && (
           <div className="space-y-6">
-            <div className="rounded-3xl bg-gradient-to-br from-[#16201b]/90 to-[#0e1512]/95 border border-amber-400/30 p-6 sm:p-8">
+            <div className="rounded-3xl bg-white/[0.09] backdrop-blur-2xl border border-amber-400/35 shadow-[0_24px_60px_rgba(0,0,0,0.4)] p-6 sm:p-8 space-y-6">
+              {/* Tek Dokunuşla Dijital Konsiyerj Kısayolları */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('menu')}
+                  className="p-3 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-left transition"
+                >
+                  <div className="text-sm font-bold text-emerald-200">☕ QR Menü</div>
+                  <div className="text-[11px] text-stone-300 mt-0.5">Odaya / Masaya Sipariş</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('odam')}
+                  className="p-3 rounded-2xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-left transition"
+                >
+                  <div className="text-sm font-bold text-amber-200">📶 Odam &amp; Wi-Fi</div>
+                  <div className="text-[11px] text-stone-300 mt-0.5">Tek Tıkla Fiber Bağlantı</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('checkin')}
+                  className="p-3 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-left transition"
+                >
+                  <div className="text-sm font-bold text-sky-200">🪪 Self Check-in</div>
+                  <div className="text-[11px] text-stone-300 mt-0.5">Hızlı Kimlik &amp; Giriş</div>
+                </button>
+                <a
+                  href="https://wa.me/905350209063?text=Merhaba%20Moda%20Suit%20Resepsiyon%2C%20destek%20rica%20ediyorum."
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="p-3 rounded-2xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/20 text-left transition block"
+                >
+                  <div className="text-sm font-bold text-white">🚕 7/24 Concierge</div>
+                  <div className="text-[11px] text-stone-300 mt-0.5">Taksi &amp; WhatsApp Destek</div>
+                </a>
+              </div>
               <div className="grid lg:grid-cols-12 gap-8 items-center">
                 <div className="lg:col-span-7 space-y-4">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">
