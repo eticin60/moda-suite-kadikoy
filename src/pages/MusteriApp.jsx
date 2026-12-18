@@ -86,7 +86,7 @@ function downloadWifiMobileConfig(ssid, pass) {
 const UI_I18N = {
   tr: {
     hotelLoginBtn: '🏨 Otel Girişi',
-    cafeLoginBtn: '🌿 Kafe Giriş',
+    cafeLoginBtn: '🌿 Kafe Giriş / Üye Ol',
     logoutBtn: 'Çıkış',
     tabVitrin: '🌿 Vitrin & Bahçe',
     tabKahvalti: '🍳 Kahvaltı & Etkinlik',
@@ -678,13 +678,27 @@ export default function MusteriApp() {
                 {L.hotelLoginBtn}
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => { setAuthMsg(''); setLoginModal('kafe'); }}
-              className="px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/10 border border-white/10 text-emerald-300 text-xs font-semibold transition"
-            >
-              {L.cafeLoginBtn}
-            </button>
+            {cafeSession ? (
+              <button
+                type="button"
+                onClick={() => {
+                  try { sessionStorage.removeItem('ms_cafe_member_session'); } catch {}
+                  setCafeSession(null);
+                  setOrderNotice('Arka Bahçe Kafe oturumundan çıkış yapıldı.');
+                }}
+                className="px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 text-xs font-semibold flex items-center gap-1 transition"
+              >
+                <LogOut className="w-3 h-3" /> {cafeSession.full_name?.split(' ')[0] || 'Üye'} ({cafeSession.loyalty_points || 0}p)
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => { setAuthMsg(''); setCafeAuthMode('login'); setLoginModal('kafe'); }}
+                className="px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/10 border border-white/10 text-emerald-300 text-xs font-semibold transition"
+              >
+                {L.cafeLoginBtn}
+              </button>
+            )}
             {isHotelGuest && (
               <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-[11px] font-semibold">
                 ✨ %10 İndirim
@@ -834,6 +848,39 @@ export default function MusteriApp() {
                   <div className="text-[11px] text-stone-300 mt-0.5">Taksi &amp; WhatsApp Destek</div>
                 </a>
               </div>
+              {/* Misafir & Sadakat Üyeliği Hızlı Giriş Şeridi */}
+              {!hotelSession && !cafeSession && (
+                <div className="relative z-10 rounded-2xl bg-[#0a1328]/75 border border-white/12 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs text-stone-200">
+                    <strong className="text-amber-300">Otel &amp; Kafe Üye Girişi:</strong>{' '}
+                    Otel konuklarına <span className="text-emerald-300 font-semibold">%10 indirim &amp; oda folyosu</span>, kafe üyelerine sadakat puanı.
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => { setAuthMsg(''); setLoginModal('otel'); }}
+                      className="px-3 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 text-amber-200 font-bold transition"
+                    >
+                      🏨 Otel Misafiri Girişi
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setAuthMsg(''); setCafeAuthMode('login'); setLoginModal('kafe'); }}
+                      className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold transition"
+                    >
+                      🔑 Kafe Giriş
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setAuthMsg(''); setCafeAuthMode('register'); setLoginModal('kafe'); }}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold transition"
+                    >
+                      ✨ Ücretsiz Üye Ol
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="grid lg:grid-cols-12 gap-8 items-center">
                 <div className="lg:col-span-7 space-y-4">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">
@@ -1104,11 +1151,20 @@ export default function MusteriApp() {
                   </div>
                   <div className="max-h-28 overflow-y-auto space-y-1">
                     {availableRooms.map((r) => (
-                      <div key={r.room_id} className="flex justify-between rounded-lg bg-black/35 px-2.5 py-1.5">
-                        <span className="text-white">{r.room_name}</span>
-                        <span className={r.is_available ? 'text-emerald-300 font-bold' : 'text-rose-400'}>
-                          {r.is_available ? `Müsait (₺${r.weekday_price})` : 'Dolu'}
-                        </span>
+                      <div key={r.room_id} className="flex items-center justify-between rounded-lg bg-black/35 px-2.5 py-1.5 gap-2">
+                        <span className="text-white truncate">{r.room_name}</span>
+                        {r.is_available ? (
+                          <a
+                            href={`https://wa.me/905350209063?text=${encodeURIComponent(`Merhaba Moda Suit, ${checkInDate} - ${checkOutDate} tarihleri için ${r.room_name} (₺${r.weekday_price}) rezervasyonu hakkında bilgi almak istiyorum.`)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-emerald-300 hover:text-emerald-200 font-bold shrink-0 underline underline-offset-2"
+                          >
+                            Müsait (₺{r.weekday_price}) →
+                          </a>
+                        ) : (
+                          <span className="text-rose-400 shrink-0">Dolu</span>
+                        )}
                       </div>
                     ))}
                   </div>
