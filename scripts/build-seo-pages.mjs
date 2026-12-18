@@ -211,8 +211,15 @@ const boxify = (html) => {
   return html.split(/(?=<h2[\s>])/).map((c) => c.trim()).filter(Boolean).map((c) => `<section class="glass box">${c}</section>`).join('\n');
 };
 
-function layout({ path, lang = 'tr', title, desc, h1, crumbs = [], heroImg, lead, body, ld = [], alternates, noindex = false, badge = '', book = '/', heroExtra = '' }) {
+function layout({ path, lang = 'tr', title, desc, h1, crumbs = [], heroImg, ogImg = null, lead, body, ld = [], alternates, noindex = false, badge = '', book = '/', heroExtra = '' }) {
   const canon = SITE + path;
+  const resolvedOg = (ogImg && /\.(jpe?g|png)$/i.test(ogImg))
+    ? `${SITE}${img(ogImg)}`
+    : (heroImg && /\.(jpe?g|png)$/i.test(heroImg))
+      ? `${SITE}${img(heroImg)}`
+      : `${SITE}/og-preview.jpg`;
+  const ogMime = /\.png$/i.test(resolvedOg) ? 'image/png' : 'image/jpeg';
+  const extraLogoOg = resolvedOg !== `${SITE}/og-preview.jpg` ? `\n<meta property="og:image" content="${SITE}/og-preview.jpg"><meta property="og:image:type" content="image/jpeg">` : '';
   const alt = alternates
     ? alternates.map(([hl, p]) => `<link rel="alternate" hreflang="${hl}" href="${SITE}${p}">`).join('\n')
     : '';
@@ -289,8 +296,8 @@ ${alt}
 <meta name="geo.region" content="TR-34"><meta name="geo.placename" content="Caferağa, Moda, Kadıköy, İstanbul"><meta name="geo.position" content="${H.lat};${H.lng}"><meta name="ICBM" content="${H.lat}, ${H.lng}">
 <meta property="og:type" content="website"><meta property="og:locale" content="${{ tr: 'tr_TR', en: 'en_US', ru: 'ru_RU', de: 'de_DE' }[lang] || 'tr_TR'}"><meta property="og:site_name" content="${esc(H.name)}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
-<meta property="og:url" content="${canon}"><meta property="og:image" content="${SITE}${heroImg ? img(heroImg) : '/og-preview.jpg'}"><meta property="og:image:secure_url" content="${SITE}${heroImg ? img(heroImg) : '/og-preview.jpg'}"><meta property="og:image:alt" content="${esc(title)}">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${SITE}${heroImg ? img(heroImg) : '/og-preview.jpg'}"><meta name="twitter:image:alt" content="${esc(title)}">
+<meta property="og:url" content="${canon}"><meta property="og:logo" content="${SITE}/assets/main-logo.jpg"><meta property="og:image" content="${resolvedOg}"><meta property="og:image:secure_url" content="${resolvedOg}"><meta property="og:image:type" content="${ogMime}"><meta property="og:image:alt" content="${esc(title)}">${extraLogoOg}
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${resolvedOg}"><meta name="twitter:image:alt" content="${esc(title)}">
 <link rel="manifest" href="/manifest.webmanifest?v=6"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=5">
 <meta name="theme-color" content="#0b1324">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -419,7 +426,8 @@ for (const s of SUITES_DATA) {
     occupancy: { '@type': 'QuantitativeValue', maxValue: Number(capNum(s)) }, bed: s.beds, containedInPlace: { '@id': `${SITE}/#hotel` },
     offers: { '@type': 'Offer', price: s.price, priceCurrency: 'TRY', url: SITE + bookUrl(s), availability: 'https://schema.org/InStock' },
   };
-  add(roomUrl(s), layout({ path: roomUrl(s), title: `${s.name} | Kadıköy Moda Suit Hotel`, desc: `${s.name}: ${s.tagline}. ${s.area}, ${s.capacity}. ${tl(s.price)}’den başlayan fiyat. Kadıköy Moda, Caferağa — doğrudan rezervasyon.`, h1: s.name, crumbs: [['/odalar/', 'Odalar']], heroImg: s.cover, lead: esc(s.tagline), badge: s.badge, book: bookUrl(s), body, ld: [ld, hotelLd()] }));
+  const ogRoomImg = pics.find((p) => /\.(jpe?g|png)$/i.test(p)) || '/og-preview.jpg';
+  add(roomUrl(s), layout({ path: roomUrl(s), title: `${s.name} | Kadıköy Moda Suit Hotel`, desc: `${s.name}: ${s.tagline}. ${s.area}, ${s.capacity}. ${tl(s.price)}’den başlayan fiyat. Kadıköy Moda, Caferağa — doğrudan rezervasyon.`, h1: s.name, crumbs: [['/odalar/', 'Odalar']], heroImg: s.cover, ogImg: ogRoomImg, lead: esc(s.tagline), badge: s.badge, book: bookUrl(s), body, ld: [ld, hotelLd()] }));
 }
 
 // ---------- Konu sayfaları (TR) ----------
