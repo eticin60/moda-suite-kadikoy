@@ -5406,7 +5406,7 @@ export default function App() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-[#040812]/75 backdrop-blur-xl flex items-center justify-center p-2 sm:p-4"
+            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-md flex items-center justify-center p-2 sm:p-4"
             onClick={() => setBookingModalOpen(false)}
           >
             <motion.div
@@ -5943,7 +5943,7 @@ export default function App() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-[#040812]/75 backdrop-blur-xl flex items-center justify-center p-2 sm:p-4"
+            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-md flex items-center justify-center p-2 sm:p-4"
             onClick={() => setPaymentModalOpen(false)}
           >
             <motion.div
@@ -5954,13 +5954,11 @@ export default function App() {
               role="dialog"
               aria-modal="true"
               aria-labelledby="payment-modal-title"
-              className="relative max-w-lg w-full max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] flex flex-col rounded-3xl overflow-hidden bg-gradient-to-br from-[#0e172e]/95 via-[#0a1224]/95 to-[#060b16]/98 backdrop-blur-2xl border border-amber-300/35 shadow-[0_30px_90px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.18)]"
+              className="relative max-w-lg w-full max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] flex flex-col rounded-3xl overflow-hidden bg-white/[0.12] backdrop-blur-xl border border-amber-400/45 shadow-[0_24px_70px_rgba(0,0,0,0.45)]"
             >
-              <div className="flex items-center justify-between gap-3 px-4 sm:px-6 pt-4 pb-3 border-b border-amber-300/20 bg-white/[0.03]">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-full p-0.5 bg-gradient-to-br from-[#fcf7eb] to-[#e2cfa1] border border-amber-300/75 shadow-[0_0_16px_rgba(251,191,36,0.25)] shrink-0">
-                    <img src="assets/logo-monogram.png" alt="Moda Suit" className="w-full h-full rounded-full object-contain" />
-                  </div>
+              <div className="flex items-center justify-between gap-3 px-4 sm:px-6 pt-4 pb-3 border-b border-white/10">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img src="assets/main-logo.jpg" alt="" className="w-10 h-10 rounded-xl object-cover border border-amber-400/55 shrink-0" />
                   <div className="min-w-0">
                     <h2 id="payment-modal-title" className="font-serif text-lg font-bold text-white leading-tight">{lang === 'tr' ? 'Ödeme bilgileri' : 'Payment details'}</h2>
                     <p className="text-[11px] text-stone-400">{lang === 'tr' ? 'Havale / EFT ve dekont yükleme' : 'Bank transfer and receipt upload'}</p>
@@ -5975,7 +5973,7 @@ export default function App() {
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar overscroll-contain p-4 sm:p-6">
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6">
                 <PaymentPanel reservationCode={paymentPrefillCode} total={paymentPrefillTotal} lang={lang} />
               </div>
             </motion.div>
