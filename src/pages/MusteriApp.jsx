@@ -1204,6 +1204,53 @@ export default function MusteriApp() {
                   <a href="https://wa.me/905350209063?text=Merhaba%2C%20Arka%20Bah%C3%A7e%27de%20grup%20%2F%20%C3%B6zel%20g%C3%BCn%20masas%C4%B1%20ayırtmak%20istiyorum." target="_blank" rel="noreferrer" className="inline-block text-amber-300 underline font-semibold">WhatsApp ile Grup Planla →</a>
                 </div>
               </div>
+
+              {/* Kahvaltı İçeriği & Günlük Avlu Programı */}
+              <div className="grid lg:grid-cols-12 gap-4 pt-3 border-t border-white/10 text-xs">
+                <div className="lg:col-span-7 rounded-2xl bg-black/40 border border-amber-300/25 p-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="font-serif text-lg font-bold text-amber-300">Serpme Kahvaltı Sofrasında Neler Var?</div>
+                    <button type="button" onClick={() => setActiveTab('menu')} className="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-bold">
+                      QR Menü’ye Geç →
+                    </button>
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-2.5 text-stone-200">
+                    <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3">
+                      <strong className="text-white block mb-1">Peynir &amp; Zeytin Seçkisi</strong>
+                      Ezine beyaz peynir, eski kaşar, örgü peyniri, Gemlik siyah &amp; kırma yeşil zeytin, tereyağı &amp; süzme bal.
+                    </div>
+                    <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3">
+                      <strong className="text-white block mb-1">Sıcaklar &amp; Fırın</strong>
+                      Sıcak menemen veya sahanda yumurta, çıtır pişi, taze Kadıköy simidi, domates-salatalık söğüş ve sınırsız çay.
+                    </div>
+                    <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3">
+                      <strong className="text-white block mb-1">Ev Yapımı Reçel &amp; Soslar</strong>
+                      Çilek &amp; vişne reçeli, acuka, tahin-pekmez ve baharatlı zeytinyağı.
+                    </div>
+                    <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3">
+                      <strong className="text-white block mb-1">Odaya Kahvaltı Servisi</strong>
+                      Dilerseniz otel odanıza özel tepsiyle servis; giriş yapan misafirlere tüm menüde <strong>%10 indirim</strong>.
+                    </div>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-5 rounded-2xl bg-black/40 border border-emerald-400/25 p-5 space-y-3">
+                  <div className="font-serif text-lg font-bold text-emerald-300">Günlük Avlu &amp; Oda Akışı</div>
+                  <div className="space-y-2">
+                    {[
+                      ['08:30 – 09:30', 'Sabah kahvesi, taze kruvasan & sessiz bahçe çalışma saati'],
+                      ['09:30 – 11:30', 'Ege Serpme Kahvaltı & sınırsız demleme çay servisi'],
+                      ['12:00 – 18:00', '3. nesil kahveler, tost & tatlılar, fiber çalışma masaları'],
+                      ['18:00 – 02:00', 'Akşam avlu keyfi ve otel odalarına 7/24 oda servisi'],
+                    ].map(([hrs, desc]) => (
+                      <div key={hrs} className="flex items-start gap-2.5 rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2">
+                        <span className="text-amber-300 font-bold shrink-0">{hrs}</span>
+                        <span className="text-stone-300">{desc}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
           </section>
         )}
@@ -1624,12 +1671,47 @@ export default function MusteriApp() {
                   </div>
                 ))}
               </div>
-              <div className="grid sm:grid-cols-2 gap-3 pt-3 border-t border-white/10 text-xs">
+
+              {/* Otel Süitleri & Teras Fotoğraf Seçkisi */}
+              <div className="pt-4 border-t border-white/10 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">ODA 2 – ODA 10 • SÜİT GALERİSİ</span>
+                    <h3 className="font-serif text-xl font-bold text-white">Moda Suit Odalar, Jakuzi &amp; Çatı Terası</h3>
+                  </div>
+                  <a href="/" className="text-xs font-bold text-amber-300 hover:text-amber-200 underline underline-offset-4">
+                    Tüm Odalar &amp; Fiyatlar →
+                  </a>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {[
+                    ['assets/hotel/10-numara/jakuzi-banyo.jpg', 'Oda 10 • Özel Jakuzi'],
+                    ['assets/hotel/10-numara/teras.jpg', 'Oda 10 • Deniz Manzaralı Teras'],
+                    ['assets/hotel/2-numara/genel-bakis.jpg', 'Oda 2 • Türk Hamamlı Süit'],
+                    ['assets/hotel/4-numara/oda.jpg', 'Oda 4 • Sokak Manzaralı'],
+                    ['assets/hotel/5-numara/yatak-odasi.avif', 'Oda 5 • Deluxe Süit'],
+                    ['assets/hotel/6-numara/oturma-odasi.avif', 'Oda 6 • Aile & Oturma Süiti'],
+                  ].map(([src, label]) => (
+                    <div key={src} className="group relative h-40 sm:h-48 rounded-2xl overflow-hidden border border-amber-300/25">
+                      <img src={src} alt={label} className="w-full h-full object-cover group-hover:scale-105 transition duration-500" loading="lazy" />
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent p-2.5">
+                        <span className="text-[11px] font-bold text-amber-200">{label}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3 pt-4 border-t border-white/10 text-xs">
                 {[
-                  ['⏰ Çalışma & Kahvaltı Saatleri', 'Arka Bahçe her gün 08:30 – 23:30 açıktır. Ege Serpme Kahvaltı 09:30 – 11:30 arası servis edilir.'],
-                  ['📶 Fiber Wi-Fi & Çalışma Masaları', 'Avlu için MODA SUİT BAHÇE (Şifre: Modasuit34), odalar için kat ağları (modasuit34) 500 Mbps fiberdir. Prizli masalar mevcuttur.'],
-                  ['🐾 Evcil Hayvan & Avlu Kuralları', 'Arka Bahçe avlusu evcil hayvan dostudur. Otel misafirlerimize tüm kafe-restoran harcamalarında %10 indirim uygulanır.'],
-                  ['🚗 Ulaşım & Bitişik Otopark', 'Kadıköy Rıhtım Vapur & Metroya 6 dk yürüme mesafesinde, hemen bitişiğimizde ücretli kapalı/açık otopark bulunur.'],
+                  ['⏰ Giriş – Çıkış & Kahvaltı Saatleri', 'Otel girişi 12:00, çıkış 11:00’dir (müsaitliğe göre geç çıkış planlanır). Arka Bahçe 08:30–23:30 açık; Ege Serpme Kahvaltı 09:30–11:30 servis edilir.'],
+                  ['📶 500 Mbps Fiber Wi-Fi & Çalışma', 'Avlu için MODA SUİT BAHÇE (Şifre: Modasuit34), odalar için kat ağları (modasuit34) aktiftir. Odam & Wi-Fi sekmesinden tek tıkla bağlanabilirsiniz.'],
+                  ['🐾 Evcil Hayvan & %10 Otel İndirimi', 'Arka Bahçe avlusu evcil hayvan dostudur. Otel misafirlerimize tüm kafe-restoran ve oda servisi harcamalarında %10 indirim uygulanır.'],
+                  ['🚗 Ulaşım & Bitişik Otopark', 'Kadıköy Rıhtım Vapur, Metro ve Tramvaya 5–6 dk yürüme mesafesindedir; binamızın hemen bitişiğinde ücretli otopark bulunur.'],
+                  ['🛁 Özel Jakuzi & Türk Hamamı', 'Oda 10’da özel jakuzi ve deniz manzaralı çatı terası, Oda 2’de ise odaya özel mermer Türk hamamı ve bahçe oturma alanı yer alır.'],
+                  ['🧾 Ödeme, IBAN & Kurumsal Fatura', 'Nakit, Kredi Kartı (POS), şirket IBAN (Gulex Turizm) ve oda folyosuna yansıtma geçerlidir; kurumsal e-Arşiv/e-Fatura kesilir.'],
+                  ['🪪 Self Check-in & 7/24 Resepsiyon', 'Self Check-in sekmesinden kimliğinizi önceden iletip beklemeden odaya geçebilir, 7/24 +90 507 241 98 50 veya WhatsApp’tan destek alabilirsiniz.'],
+                  ['🧳 Bagaj Emanet & Erken Varış', 'Oda saatinizden önce geldiyseniz valizlerinizi resepsiyona bırakıp Arka Bahçe’de kahve eşliğinde dinlenebilirsiniz.'],
                 ].map(([q, a]) => (
                   <div key={q} className="rounded-2xl bg-black/40 border border-white/10 p-4 space-y-1">
                     <div className="font-bold text-amber-300 flex items-center gap-1.5"><HelpCircle className="w-3.5 h-3.5 shrink-0" /> {q}</div>
