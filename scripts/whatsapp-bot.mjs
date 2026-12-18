@@ -768,8 +768,8 @@ function inferExtFromMime(mime = '') {
 
 async function buildOutboxMedia(details = {}) {
   let base64Data = '';
-  let mime = String(details.media_mime || '').split(';')[0].trim().toLowerCase();
-  let filename = String(details.media_name || '').trim();
+  let mime = String(details.media_mime || details.mimetype || '').split(';')[0].trim().toLowerCase();
+  let filename = String(details.media_name || details.filename || '').trim();
 
   if (details.media_base64) {
     const raw = String(details.media_base64).trim();
