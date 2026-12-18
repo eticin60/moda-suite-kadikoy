@@ -735,7 +735,31 @@ export default function MusteriApp() {
         </nav>
       </header>
 
-      <main className="relative z-10 max-w-6xl mx-auto px-4 pt-6 space-y-6">
+      <main className="relative z-10 max-w-6xl mx-auto px-4 pt-5 pb-28 space-y-6">
+        {/* Saat Bazlı Akıllı Dijital Konsiyerj Karşılama Şeridi */}
+        {(() => {
+          const hr = new Date().getHours();
+          const slot = hr >= 6 && hr < 12
+            ? { badge: 'Günaydın • 09:30–11:30', text: 'Arka Bahçe’de Ege Serpme Kahvaltı & taze demleme çay saati.', cta: 'Kahvaltıyı Gör →', tab: 'kahvalti' }
+            : hr >= 12 && hr < 18
+              ? { badge: 'Moda’da Öğleden Sonra', text: '3. nesil kahveler, tatlılar ve prizli bahçe çalışma masaları hazır.', cta: 'QR Menüyü Aç →', tab: 'menu' }
+              : { badge: 'İyi Akşamlar • 7/24 Concierge', text: 'Oda servisi, gece 02:00’ye kadar Arka Bahçe ve tek tıkla resepsiyon desteği.', cta: 'Odaya Sipariş →', tab: 'menu' };
+          return (
+            <div className="rounded-2xl bg-gradient-to-r from-[#132143]/80 via-[#0e1935]/75 to-[#132143]/80 backdrop-blur-2xl border border-amber-300/25 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-[0_10px_30px_rgba(0,0,0,0.35)]">
+              <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-300/40 text-amber-300 font-bold">{slot.badge}</span>
+                <span className="text-stone-200">{slot.text}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab(slot.tab)}
+                className="text-xs font-bold text-amber-300 hover:text-amber-200 underline underline-offset-4 transition"
+              >
+                {slot.cta}
+              </button>
+            </div>
+          );
+        })()}
         {orderNotice && (
           <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-4 flex items-center gap-3 text-sm text-emerald-200">
             <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
@@ -844,7 +868,7 @@ export default function MusteriApp() {
 
                 {/* Gerçek Arka Bahçe Fotoğraf Galerisi */}
                 <div className="lg:col-span-5">
-                  <div className="rounded-2xl bg-[#0a120f] border border-amber-400/25 p-4 text-center space-y-3">
+                  <div className="rounded-2xl bg-[#0a1329]/80 backdrop-blur-xl border border-amber-400/30 p-4 text-center space-y-3 shadow-[0_18px_45px_rgba(0,0,0,0.45)]">
                     <div className="relative h-52 rounded-xl overflow-hidden border border-white/10">
                       <img
                         src={ARKA_BAHCE_PHOTOS[bahcePhotoIdx]}
@@ -974,7 +998,7 @@ export default function MusteriApp() {
 
             {/* Bahçe Masa Rezervasyonu & Dijital VIP Kart + Canlı Oda Müsaitlik */}
             <div className="grid lg:grid-cols-12 gap-6">
-              <form onSubmit={submitTableReservation} className="lg:col-span-7 rounded-3xl bg-[#101915]/80 border border-white/10 p-6 space-y-4">
+              <form onSubmit={submitTableReservation} className="lg:col-span-7 rounded-3xl bg-[#0f1a36]/75 backdrop-blur-2xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.4)] p-6 space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-serif text-xl font-bold text-white">🌿 Arka Bahçe Masa Rezervasyonu</h3>
                   <span className="text-xs text-emerald-400 font-semibold">Dışarıdan &amp; Otel Misafiri</span>
@@ -1040,7 +1064,7 @@ export default function MusteriApp() {
                 </button>
               </form>
 
-              <div className="lg:col-span-5 rounded-3xl bg-gradient-to-br from-[#16201b]/90 to-[#0e1512]/95 border border-amber-400/30 p-6 flex flex-col justify-between space-y-4">
+              <div className="lg:col-span-5 rounded-3xl bg-gradient-to-br from-[#132042]/85 to-[#0a1226]/90 backdrop-blur-2xl border border-amber-400/35 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-6 flex flex-col justify-between space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-amber-300">Dijital Avlu Giriş Kartı</span>
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">{tableBookedCode}</span>
@@ -1097,7 +1121,7 @@ export default function MusteriApp() {
         {/* TAB 2: KAHVALTI & ETKİNLİKLER (YENİ) */}
         {activeTab === 'kahvalti' && (
           <section className="space-y-6">
-            <div className="rounded-3xl bg-gradient-to-br from-[#16201b]/90 to-[#0e1512]/95 border border-emerald-400/30 p-6 sm:p-8 space-y-5">
+            <div className="rounded-3xl bg-gradient-to-br from-[#132042]/85 to-[#0a1226]/90 backdrop-blur-2xl border border-emerald-400/30 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-6 sm:p-8 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="text-[11px] uppercase tracking-widest text-emerald-300 font-bold">HER GÜN 09:30 – 11:30 • EGE &amp; İSTANBUL SOFRASI</span>
@@ -1131,7 +1155,7 @@ export default function MusteriApp() {
         {/* TAB 3: QR MENÜ & ODA SERVİSİ */}
         {activeTab === 'menu' && (
           <section className="space-y-5">
-            <div className="rounded-2xl bg-[#101915]/85 border border-white/10 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-2xl bg-[#0f1a36]/80 backdrop-blur-2xl border border-white/15 p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <button type="button" onClick={() => { setDeliveryMode('garden'); setSelectedUnit('Masa 04'); }} className={`px-3.5 py-2 rounded-xl text-xs font-bold ${deliveryMode === 'garden' ? 'bg-emerald-500 text-black' : 'bg-white/5 text-gray-300 border border-white/10'}`}>
                   🌿 Bahçe Masa Servisi
@@ -1206,7 +1230,7 @@ export default function MusteriApp() {
             </div>
 
             {/* Alt Hızlı Sipariş Çubuğu */}
-            <div className="rounded-2xl bg-gradient-to-br from-[#16201b]/95 to-[#0e1512]/95 border border-amber-400/35 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="rounded-2xl bg-gradient-to-br from-[#132042]/90 to-[#0a1226]/95 backdrop-blur-2xl border border-amber-400/35 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div>
                 <span className="text-gray-300">Aktif Adisyon ({selectedUnit}):</span>{' '}
                 <strong className="text-white">{cart.reduce((s, c) => s + c.qty, 0)} Ürün • ₺{grandTotal}</strong>
@@ -1225,7 +1249,7 @@ export default function MusteriApp() {
 
         {/* TAB 3: ADİSYON & HESAP BÖLÜŞME */}
         {activeTab === 'odeme' && (
-          <section className="rounded-3xl bg-[#101915]/85 border border-white/10 p-5 sm:p-7 space-y-5">
+          <section className="rounded-3xl bg-[#0f1a36]/80 backdrop-blur-2xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-5 sm:p-7 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-serif text-2xl font-bold text-white">🧾 Canlı Adisyon &amp; Hesap Bölüşme</h2>
               <span className="text-xs font-bold text-amber-300">{selectedUnit}</span>
@@ -1308,7 +1332,7 @@ export default function MusteriApp() {
         {/* TAB 5: OTEL MİSAFİRİ MERKEZİ — ODAM, 4 AĞLI FİBER WI-FI & KONSİYERJ */}
         {activeTab === 'odam' && (
           <section className="space-y-6">
-            <div className="rounded-3xl bg-gradient-to-br from-[#16201b]/90 to-[#0e1512]/95 border border-sky-300/30 p-5 sm:p-7 space-y-5">
+            <div className="rounded-3xl bg-gradient-to-br from-[#132042]/85 to-[#0a1226]/90 backdrop-blur-2xl border border-sky-300/30 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-5 sm:p-7 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="text-[11px] uppercase tracking-widest text-sky-300 font-bold">MODA SUİT OTEL SAKİNLERİ &amp; ARKA BAHÇE FİBER AĞLARI</span>
@@ -1401,7 +1425,7 @@ export default function MusteriApp() {
         {/* TAB 6: SELF CHECK-IN, KİMLİK OCR & ODA İÇİ AKILLI TABLET */}
         {activeTab === 'checkin' && (
           <section className="space-y-6">
-            <div className="rounded-3xl bg-gradient-to-br from-[#16201b]/90 to-[#0e1512]/95 border border-amber-400/30 p-5 sm:p-7 space-y-5">
+            <div className="rounded-3xl bg-gradient-to-br from-[#132042]/85 to-[#0a1226]/90 backdrop-blur-2xl border border-amber-400/30 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-5 sm:p-7 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="text-[11px] uppercase tracking-widest text-amber-300 font-semibold">0 TL TARAYICI İÇİ OCR • KVKK AES-256 ŞİFRELİ</span>
@@ -1532,7 +1556,7 @@ export default function MusteriApp() {
         {/* TAB 7: AVLU GALERİ & SIK SORULAN SORULAR (YENİ) */}
         {activeTab === 'galeri' && (
           <section className="space-y-6">
-            <div className="rounded-3xl bg-gradient-to-br from-[#16201b]/90 to-[#0e1512]/95 border border-emerald-400/30 p-5 sm:p-7 space-y-5">
+            <div className="rounded-3xl bg-gradient-to-br from-[#132042]/85 to-[#0a1226]/90 backdrop-blur-2xl border border-emerald-400/30 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-5 sm:p-7 space-y-5">
               <div>
                 <span className="text-[11px] uppercase tracking-widest text-emerald-300 font-bold">CAFERAĞA • RIZA PAŞA SOKAK NO:33</span>
                 <h2 className="font-serif text-2xl sm:text-3xl font-bold text-white mt-0.5">📸 Arka Bahçe Avlu Galerisi &amp; Bilgiler</h2>
@@ -1563,7 +1587,7 @@ export default function MusteriApp() {
 
         {/* TAB 8: GOOGLE YORUM & GÖRÜŞ (puana göre yönlendirme yok) */}
         {activeTab === 'yorum' && (
-          <section className="rounded-3xl bg-gradient-to-br from-[#16201b]/90 to-[#0e1512]/95 border border-amber-400/30 p-6 sm:p-8 text-center max-w-3xl mx-auto space-y-5">
+          <section className="rounded-3xl bg-gradient-to-br from-[#132042]/85 to-[#0a1226]/90 backdrop-blur-2xl border border-amber-400/30 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-6 sm:p-8 text-center max-w-3xl mx-auto space-y-5">
             <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 text-xs font-bold">
               ⭐ Arka Bahçe &amp; Moda Suit Misafir Memnuniyeti
             </span>
@@ -1603,7 +1627,7 @@ export default function MusteriApp() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="max-w-md w-full rounded-3xl bg-gradient-to-br from-[#16201b] to-[#0e1512] border border-amber-400/35 p-6 space-y-4 text-xs"
+            className="max-w-md w-full rounded-3xl bg-gradient-to-br from-[#132042] to-[#0a1226] backdrop-blur-2xl border border-amber-400/35 p-6 space-y-4 text-xs shadow-[0_28px_70px_rgba(0,0,0,0.7)]"
           >
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div className="flex gap-2">
@@ -1725,6 +1749,41 @@ export default function MusteriApp() {
       {showRewardModal && (
         <RewardGiftCardModal initialCode={urlOdul || ''} onClose={() => setShowRewardModal(false)} />
       )}
+
+      {/* Alt Yüzen Liquid Glass Hızlı Konsiyerj Dock'u */}
+      <div className="fixed bottom-3 inset-x-0 z-40 px-3 pointer-events-none safe-bottom">
+        <div className="max-w-lg mx-auto pointer-events-auto rounded-full bg-[#0a1224]/85 backdrop-blur-2xl border border-amber-300/35 shadow-[0_18px_45px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.2)] px-2 py-1.5 grid grid-cols-4 gap-1 text-[11px] font-bold">
+          <button
+            type="button"
+            onClick={() => setActiveTab('menu')}
+            className={`py-2 rounded-full flex items-center justify-center gap-1.5 transition ${activeTab === 'menu' ? 'bg-emerald-500 text-black' : 'text-stone-200 hover:bg-white/10'}`}
+          >
+            <Coffee className="w-3.5 h-3.5" /> Menü
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('odam')}
+            className={`py-2 rounded-full flex items-center justify-center gap-1.5 transition ${activeTab === 'odam' ? 'bg-amber-400 text-black' : 'text-stone-200 hover:bg-white/10'}`}
+          >
+            <Wifi className="w-3.5 h-3.5" /> Wi-Fi
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('odeme')}
+            className={`py-2 rounded-full flex items-center justify-center gap-1.5 transition ${activeTab === 'odeme' ? 'bg-emerald-500 text-black' : 'text-stone-200 hover:bg-white/10'}`}
+          >
+            <ShoppingBag className="w-3.5 h-3.5" /> ({cart.reduce((s, c) => s + c.qty, 0)})
+          </button>
+          <a
+            href="https://wa.me/905350209063?text=Merhaba%20Moda%20Suit%20Concierge%2C%20destek%20rica%20ediyorum."
+            target="_blank"
+            rel="noopener noreferrer"
+            className="py-2 rounded-full bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 flex items-center justify-center gap-1 transition"
+          >
+            <Sparkles className="w-3.5 h-3.5" /> Destek
+          </a>
+        </div>
+      </div>
     </div>
   );
 }
