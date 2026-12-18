@@ -609,11 +609,13 @@ export default function MusteriApp() {
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3.5">
             <a href="/" className="shrink-0" title="Ana Sayfaya Dön">
-              <img
-                src="assets/glass-emblem-logo.jpg"
-                alt="Moda Suit & Arka Bahçe"
-                className="w-11 h-11 rounded-full object-cover border-2 border-amber-400/70 shadow-lg shadow-amber-500/25"
-              />
+              <div className="w-11 h-11 rounded-full p-0.5 bg-gradient-to-br from-[#fcf7eb] to-[#e2cfa1] border-2 border-amber-400/80 shadow-[0_0_24px_rgba(251,191,36,0.35)]">
+                <img
+                  src="assets/logo-monogram.png"
+                  alt="Moda Suit & Arka Bahçe"
+                  className="w-full h-full rounded-full object-contain"
+                />
+              </div>
             </a>
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -744,40 +746,67 @@ export default function MusteriApp() {
         {/* TAB 1: ARKA BAHÇE VİTRİN, AVLU İLLÜSTRASYONU & DİJİTAL VIP KART */}
         {activeTab === 'vitrin' && (
           <div className="space-y-6">
-            <div className="rounded-3xl bg-white/[0.09] backdrop-blur-2xl border border-amber-400/35 shadow-[0_24px_60px_rgba(0,0,0,0.4)] p-6 sm:p-8 space-y-6">
-              {/* Tek Dokunuşla Dijital Konsiyerj Kısayolları */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-white/[0.13] via-white/[0.06] to-[#0a1226]/80 backdrop-blur-2xl border border-amber-300/35 shadow-[0_30px_80px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.28)] p-6 sm:p-8 space-y-7">
+              <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-amber-400/15 blur-3xl" aria-hidden="true" />
+              <div className="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-emerald-400/15 blur-3xl" aria-hidden="true" />
+
+              {/* Tek Dokunuşla 3D Liquid Glass Dijital Konsiyerj Kısayolları */}
+              <div className="relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <button
                   type="button"
                   onClick={() => setActiveTab('menu')}
-                  className="p-3 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-left transition"
+                  className="group p-3.5 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-emerald-950/40 hover:from-emerald-500/30 hover:to-emerald-900/50 border border-emerald-400/40 shadow-[0_12px_30px_rgba(0,0,0,0.3)] hover:-translate-y-0.5 text-left transition-all duration-300"
                 >
-                  <div className="text-sm font-bold text-emerald-200">☕ QR Menü</div>
+                  <div className="flex items-center justify-between">
+                    <span className="w-8 h-8 rounded-xl bg-emerald-400/20 border border-emerald-300/40 flex items-center justify-center text-emerald-200">
+                      <Coffee className="w-4 h-4" />
+                    </span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300/90">Aç →</span>
+                  </div>
+                  <div className="text-sm font-bold text-white mt-2.5">QR Menü</div>
                   <div className="text-[11px] text-stone-300 mt-0.5">Odaya / Masaya Sipariş</div>
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab('odam')}
-                  className="p-3 rounded-2xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-left transition"
+                  className="group p-3.5 rounded-2xl bg-gradient-to-br from-amber-400/20 to-amber-950/40 hover:from-amber-400/30 hover:to-amber-900/50 border border-amber-300/40 shadow-[0_12px_30px_rgba(0,0,0,0.3)] hover:-translate-y-0.5 text-left transition-all duration-300"
                 >
-                  <div className="text-sm font-bold text-amber-200">📶 Odam &amp; Wi-Fi</div>
+                  <div className="flex items-center justify-between">
+                    <span className="w-8 h-8 rounded-xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center text-amber-200">
+                      <Wifi className="w-4 h-4" />
+                    </span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300/90">Bağlan →</span>
+                  </div>
+                  <div className="text-sm font-bold text-white mt-2.5">Odam &amp; Wi-Fi</div>
                   <div className="text-[11px] text-stone-300 mt-0.5">Tek Tıkla Fiber Bağlantı</div>
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab('checkin')}
-                  className="p-3 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-left transition"
+                  className="group p-3.5 rounded-2xl bg-gradient-to-br from-sky-500/20 to-sky-950/40 hover:from-sky-500/30 hover:to-sky-900/50 border border-sky-400/40 shadow-[0_12px_30px_rgba(0,0,0,0.3)] hover:-translate-y-0.5 text-left transition-all duration-300"
                 >
-                  <div className="text-sm font-bold text-sky-200">🪪 Self Check-in</div>
+                  <div className="flex items-center justify-between">
+                    <span className="w-8 h-8 rounded-xl bg-sky-400/20 border border-sky-300/40 flex items-center justify-center text-sky-200">
+                      <ScanLine className="w-4 h-4" />
+                    </span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-sky-300/90">Başlat →</span>
+                  </div>
+                  <div className="text-sm font-bold text-white mt-2.5">Self Check-in</div>
                   <div className="text-[11px] text-stone-300 mt-0.5">Hızlı Kimlik &amp; Giriş</div>
                 </button>
                 <a
                   href="https://wa.me/905350209063?text=Merhaba%20Moda%20Suit%20Resepsiyon%2C%20destek%20rica%20ediyorum."
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="p-3 rounded-2xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/20 text-left transition block"
+                  className="group p-3.5 rounded-2xl bg-gradient-to-br from-white/[0.12] to-slate-900/50 hover:from-white/[0.2] hover:to-slate-800/60 border border-white/25 shadow-[0_12px_30px_rgba(0,0,0,0.3)] hover:-translate-y-0.5 text-left transition-all duration-300 block"
                 >
-                  <div className="text-sm font-bold text-white">🚕 7/24 Concierge</div>
+                  <div className="flex items-center justify-between">
+                    <span className="w-8 h-8 rounded-xl bg-white/15 border border-white/30 flex items-center justify-center text-amber-200">
+                      <Sparkles className="w-4 h-4" />
+                    </span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-amber-200/90">7/24 →</span>
+                  </div>
+                  <div className="text-sm font-bold text-white mt-2.5">7/24 Concierge</div>
                   <div className="text-[11px] text-stone-300 mt-0.5">Taksi &amp; WhatsApp Destek</div>
                 </a>
               </div>
@@ -877,6 +906,68 @@ export default function MusteriApp() {
                 <div className="rounded-2xl bg-black/35 border border-white/10 p-4 space-y-1">
                   <div className="font-bold text-sky-300">💻 Prizli Çalışma &amp; Kahve</div>
                   <p className="text-gray-400">Her masada priz, yüksek hızlı <code className="text-sky-200">MODA SUİT BAHÇE</code> Wi-Fi ve 3. nesil kahveler.</p>
+                </div>
+              </div>
+
+              {/* 3D Süit Vitrini & VIP Direkt İletişim Şeridi */}
+              <div className="relative z-10 pt-5 border-t border-amber-400/20 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">Öne Çıkan Süitler &amp; Keşif</span>
+                    <h3 className="font-serif text-xl sm:text-2xl font-bold text-white">Moda Suit 3D Koleksiyonu</h3>
+                  </div>
+                  <a
+                    href="/"
+                    className="px-4 py-2 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-black font-bold text-xs shadow-lg shadow-amber-500/25 transition"
+                  >
+                    Tüm Odaları İncele &amp; Rezervasyon →
+                  </a>
+                </div>
+
+                <div className="grid sm:grid-cols-3 gap-4">
+                  <a
+                    href="/odalar/oda-10/"
+                    className="group relative h-48 rounded-2xl overflow-hidden border border-amber-300/35 shadow-[0_18px_40px_rgba(0,0,0,0.45)] hover:-translate-y-1 transition-all duration-300 block"
+                  >
+                    <img src="assets/hotel/10-numara/jakuzi-banyo.jpg" alt="Oda 10 Jakuzili Luxury Süit" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#060b17]/95 via-[#060b17]/25 to-transparent p-4 flex flex-col justify-end">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300">Oda 10 • VIP Luxury</span>
+                      <div className="font-serif text-lg font-bold text-white">Özel Jakuzili &amp; Teraslı Süit</div>
+                    </div>
+                  </a>
+                  <a
+                    href="/odalar/oda-2/"
+                    className="group relative h-48 rounded-2xl overflow-hidden border border-emerald-300/35 shadow-[0_18px_40px_rgba(0,0,0,0.45)] hover:-translate-y-1 transition-all duration-300 block"
+                  >
+                    <img src="assets/hotel/2-numara/genel-bakis.jpg" alt="Oda 2 Türk Hamamlı Bahçe Süit" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#060b17]/95 via-[#060b17]/25 to-transparent p-4 flex flex-col justify-end">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">Oda 2 • Özel Hamam</span>
+                      <div className="font-serif text-lg font-bold text-white">Türk Hamamlı Bahçe Süit</div>
+                    </div>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('rehber')}
+                    className="group relative h-48 rounded-2xl overflow-hidden border border-sky-300/35 shadow-[0_18px_40px_rgba(0,0,0,0.45)] hover:-translate-y-1 transition-all duration-300 text-left"
+                  >
+                    <img src="assets/hotel/10-numara/teras.jpg" alt="Kadıköy Moda 3D Keşif Rehberi" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#060b17]/95 via-[#060b17]/30 to-transparent p-4 flex flex-col justify-end">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-sky-300">İnteraktif 3D Harita</span>
+                      <div className="font-serif text-lg font-bold text-white">Kadıköy &amp; Moda 3D Rehber →</div>
+                    </div>
+                  </button>
+                </div>
+
+                <div className="rounded-2xl bg-black/40 border border-white/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-stone-300">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <span><strong className="text-amber-300">Resepsiyon:</strong> +90 507 241 98 50</span>
+                    <span><strong className="text-emerald-300">WhatsApp 7/24:</strong> +90 535 020 90 63</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <a href="https://instagram.com/moda.suit34" target="_blank" rel="noopener noreferrer" className="text-amber-200 hover:text-amber-100 font-semibold">Instagram: @moda.suit34</a>
+                    <span className="text-white/25">•</span>
+                    <a href="https://tiktok.com/@moda.suite" target="_blank" rel="noopener noreferrer" className="text-stone-200 hover:text-white font-semibold">TikTok: @moda.suite</a>
+                  </div>
                 </div>
               </div>
             </div>
