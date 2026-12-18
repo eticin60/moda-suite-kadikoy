@@ -1876,15 +1876,14 @@ export default function YonetimApp() {
         }
         let firstSeen = 0;
         try { firstSeen = Number(localStorage.getItem(seenKey) || 0); } catch {}
-        if (!firstSeen) {
+        const lastCleanTs = new Date(rm.last_cleaned_at || 0).getTime() || 0;
+        const updTs = new Date(rm.updated_at || 0).getTime() || 0;
+        // Eğer oda daha önce temizlenmişse veya tarayıcıdaki eski kayıt 12 saatten eskiyse (örn. 1529 dk hayalet alarmı), sayacı sıfırla
+        if (!firstSeen || lastCleanTs > firstSeen || (nowMs - firstSeen > 12 * 60 * 60000)) {
           firstSeen = nowMs;
           try { localStorage.setItem(seenKey, String(nowMs)); } catch {}
         }
-        const refTs = Math.max(
-          firstSeen,
-          new Date(rm.updated_at || 0).getTime() || 0,
-          new Date(rm.last_cleaned_at || 0).getTime() || 0,
-        );
+        const refTs = Math.max(firstSeen, updTs, lastCleanTs);
         if (!refTs || nowMs - refTs < 90 * 60000) return;
         const lsKey = `ms_hk_rem_${rm.id}`;
         let lastSent = 0;

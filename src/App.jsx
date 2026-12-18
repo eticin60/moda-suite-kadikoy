@@ -3101,7 +3101,7 @@ export default function App() {
                   accent: 'border-sky-400/35',
                 },
                 {
-                  img: 'assets/street-sunset-tall.webp',
+                  img: 'assets/69258.jpg',
                   tag: 'MODA • NOSTALJİK TRAMVAY',
                   title: t.rota.stops.tramvay.title,
                   target: 'rota',
