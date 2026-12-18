@@ -257,7 +257,7 @@ function layout({ path, lang = 'tr', title, desc, h1, crumbs = [], heroImg, lead
 <a class="ic gl" href="/galeri/" title="${esc(N.galeri)}">${imgSvg}<span class="t">${esc(N.galeri)}</span></a>
 <a class="ic go" href="${book}">${esc(N.cta)} ↗</a><i class="pr" id="pr"></i></div></header>`;
   const pages = lang === 'tr'
-    ? [['/odalar/', 'Odalar & Süitler'], ['/odalar/oda-10/', 'Jakuzili Süit'], ['/odalar/oda-2/', 'Türk Hamamlı Süit'], ['/galeri/', 'Fotoğraf Galerisi'], ['/musteri.html', 'Arka Bahçe & QR Menü'], ['/hakkimizda/', 'Hakkımızda'], ['/kadikoy-semtleri-ve-ulasim/', 'Konum & Ulaşım'], ['/kadikoy-otel/', 'Kadıköy Otel'], ['/moda-otel/', 'Moda Otel']]
+    ? [['/odalar/', 'Odalar & Süitler'], ['/galeri/', 'Galeri'], ['/hakkimizda/', 'Hakkımızda'], ['/kadikoy-otel/', 'Kadıköy Otel'], ['/moda-otel/', 'Moda Otel'], ['/kadikoy-jakuzili-otel/', 'Kadıköy Jakuzili Süit'], ['/kadikoy-gunluk-kiralik-daire/', 'Kadıköy Günlük Kiralık Daire'], ['/kadikoy-pansiyon/', 'Kadıköy Pansiyon'], ['/kadikoy-semtleri-ve-ulasim/', 'Kadıköy Konum & Semtler']]
     : [['/en/', 'Moda Suit Hotel'], ['/odalar/', 'Suites & Rooms'], ['/galeri/', 'Photo Gallery'], ['/musteri.html', 'Arka Bahçe & Menu']];
   const legal = [['/kvkk-aydinlatma-metni.html', lang === 'tr' ? 'KVKK Aydınlatma Metni' : F.legalPrivacy], ['/?yasal=terms', F.legalTerms], ['/?yasal=refund', F.legalRefund], ['/?yasal=cookies', 'Çerez Politikası'], ['/?yasal=corporate', 'Kurumsal & E-Fatura']];
   const cp = F.copyright.split('. ');
