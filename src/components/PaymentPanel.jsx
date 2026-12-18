@@ -95,7 +95,7 @@ const CopyRow = ({ label, value, display, mono = false, T }) => {
         className={`shrink-0 min-h-[40px] px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
           copied
             ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
-            : 'bg-white/[0.12] backdrop-blur-md border-white/25 text-stone-100 hover:bg-white/[0.2]'
+            : 'bg-amber-400/15 border-amber-300/35 text-amber-200 hover:bg-amber-400/25'
         }`}
       >
         {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -117,7 +117,7 @@ const Field = ({ label, required, children, hint }) => (
 );
 
 const inputCls =
-  'w-full rounded-xl bg-white/[0.08] hover:bg-white/[0.12] backdrop-blur-md border border-white/20 transition px-3.5 py-2.5 text-sm text-white placeholder:text-stone-500 focus:outline-none focus:border-amber-400 focus-visible:ring-2 focus-visible:ring-amber-400/40';
+  'w-full rounded-xl bg-[#070d1c]/85 hover:bg-[#0a1328] border border-white/15 transition px-3.5 py-2.5 text-sm text-white placeholder:text-stone-500 focus:outline-none focus:border-amber-400 focus-visible:ring-2 focus-visible:ring-amber-400/40';
 
 export default function PaymentPanel({ reservationCode = '', total = 0, defaultName = '', defaultPhone = '', defaultIdNumber = '', lang = 'tr' }) {
   const T = TEXT[lang === 'tr' ? 'tr' : 'en'];
@@ -232,7 +232,7 @@ export default function PaymentPanel({ reservationCode = '', total = 0, defaultN
         <div
           role="radio"
           aria-checked="true"
-          className="rounded-2xl border-2 border-amber-400/70 bg-amber-400/15 backdrop-blur-md p-3.5 flex items-start gap-3"
+          className="rounded-2xl border-2 border-amber-400/75 bg-gradient-to-br from-amber-400/20 to-amber-950/30 p-3.5 flex items-start gap-3 shadow-[0_8px_24px_rgba(251,191,36,0.12)]"
         >
           <Landmark className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
           <div>
@@ -245,7 +245,7 @@ export default function PaymentPanel({ reservationCode = '', total = 0, defaultN
           aria-checked="false"
           aria-disabled="true"
           title={T.cardTitle}
-          className="rounded-2xl border border-white/15 bg-white/[0.06] backdrop-blur-md p-3.5 flex items-start gap-3 opacity-60 cursor-not-allowed select-none"
+          className="rounded-2xl border border-white/10 bg-[#070d1c]/55 p-3.5 flex items-start gap-3 opacity-65 cursor-not-allowed select-none"
         >
           <CreditCard className="w-5 h-5 text-stone-400 shrink-0 mt-0.5" />
           <div className="min-w-0">
@@ -259,7 +259,7 @@ export default function PaymentPanel({ reservationCode = '', total = 0, defaultN
       </div>
 
       {/* Hesap bilgileri */}
-      <div className="rounded-2xl bg-white/[0.08] backdrop-blur-md border border-white/20 shadow-[0_8px_32px_rgba(0,0,0,0.25)] px-4 py-1.5">
+      <div className="rounded-2xl bg-[#070d1c]/75 border border-amber-300/25 shadow-[0_14px_36px_rgba(0,0,0,0.45)] px-4 py-1.5">
         <CopyRow T={T} label={T.holder} value={BANK_ACCOUNT.holder} />
         <CopyRow T={T} label="IBAN (TRY)" value={BANK_ACCOUNT.iban} display={formatIban(BANK_ACCOUNT.iban)} mono />
         <CopyRow
@@ -290,7 +290,7 @@ export default function PaymentPanel({ reservationCode = '', total = 0, defaultN
           </div>
         </div>
       ) : (
-        <form onSubmit={submit} className="rounded-2xl bg-gradient-to-br from-white/[0.1] via-[#1b2b4d]/30 to-white/[0.04] backdrop-blur-xl border border-white/20 p-4 space-y-3" noValidate>
+        <form onSubmit={submit} className="rounded-2xl bg-gradient-to-br from-[#121e3b]/80 to-[#080f20]/90 border border-amber-300/25 shadow-[0_16px_40px_rgba(0,0,0,0.45)] p-4 space-y-3" noValidate>
           <div className="flex items-center gap-2 text-sm font-bold text-white">
             <FileText className="w-4 h-4 text-amber-300" /> {T.formTitle}
           </div>
