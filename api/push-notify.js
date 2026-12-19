@@ -71,7 +71,7 @@ export default async function handler(req, res) {
     const b = req.body || {};
     const cams = (Array.isArray(b.cams) ? b.cams : []).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 16);
     const score = Math.min(0.9, Math.max(0.15, Number(b.score) || 0.35));
-    const settings = { cams, score, updated_at: new Date().toISOString() };
+    const settings = { cams, score, active: b.active !== false, updated_at: new Date().toISOString() };
     await fetch(`${baseUrl}/rest/v1/automation_logs?job_name=eq.cam_guard_settings`, { method: 'DELETE', headers }).catch(() => {});
     await fetch(`${baseUrl}/rest/v1/automation_logs`, {
       method: 'POST', headers, body: JSON.stringify({ job_name: 'cam_guard_settings', status: 'active', details: settings }),

@@ -354,8 +354,9 @@ export default function KameralarApp() {
             action: 'guard_settings',
             staff_code: staffSession?.staff_code || staffForm.code,
             pin_code: sessionStorage.getItem('ms_staff_pin') || staffForm.pin || '',
-            cams: guardCams,
+            cams: guardActive ? guardCams : [],
             score: guardMinScore,
+            active: guardActive,
           }),
         });
         setGuardSync(r.ok ? 'PC bekçisine kaydedildi' : 'PC bekçisine kaydedilemedi (yetki)');
@@ -364,7 +365,7 @@ export default function KameralarApp() {
       }
     }, 800);
     return () => clearTimeout(t);
-  }, [guardCams.join(','), guardMinScore, isAuthorized]);
+  }, [guardCams.join(','), guardMinScore, guardActive, isAuthorized]);
 
   const sendGuardPush = async (camName, score) => {
     const now = Date.now();

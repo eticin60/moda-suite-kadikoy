@@ -90,7 +90,7 @@ async function refreshPanelSettings() {
       headers: { apikey: SB_SECRET, Authorization: `Bearer ${SB_SECRET}` },
     }).then((r) => r.json());
     const d = Array.isArray(rows) && rows[0]?.details;
-    const next = d && Array.isArray(d.cams) ? { cams: d.cams.map(Number), score: Number(d.score) || MIN_SCORE } : null;
+    const next = d && Array.isArray(d.cams) ? { cams: d.active === false ? [] : d.cams.map(Number), score: Number(d.score) || MIN_SCORE } : null;
     if (JSON.stringify(next) !== JSON.stringify(PANEL)) {
       PANEL = next;
       console.log(`⚙️ Panel ayarı: ${PANEL ? `kameralar [${PANEL.cams.join(',') || 'hiçbiri'}], hassasiyet %${Math.round(PANEL.score * 100)}` : 'yok (.env varsayılanları)'}`);
