@@ -105,12 +105,14 @@ function parseOtaEmail(subject = '', body = '') {
   if (/€|\bEUR\b/i.test(full)) currency = 'EUR';
   else if (/\$|\bUSD\b/i.test(full)) currency = 'USD';
 
-  const payoutMatch = full.match(/(?:net\s*kazanç|payout|you\s*earn|alacağınız|ödenen)[^\d]{0,20}(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?|\d{3,6})/i);
-  const anyAmountMatch = full.match(/(?:₺|€|\$|TL|TRY|EUR|USD)\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?)/i);
-  const rawAmt = (payoutMatch?.[1] || anyAmountMatch?.[1] || '0').replace(/\.(?=\d{3})/g, '').replace(',', '.');
-  const amount = Number(rawAmt) || 0;
   // Airbnb/OTA "ödeme gönderdik / sent you a payout" mailleri: tutar NET (elimize geçen) tutardır, satış fiyatı değil.
   const is_payout = /ödeme\s*gönderdik|ödemeniz\s*gönderil|sent\s*you\s*a\s*payout|payout\s*(?:of|was\s*sent|sent)|net\s*kazanç|you\s*earn/i.test(full);
+  const subjectAmtMatch = String(subject || '').match(/(?:₺|€|\$|TL|TRY|EUR|USD)\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?)/i);
+  const payoutMatch = full.match(/(?:net\s*kazanç|payout|you\s*earn|alacağınız|ödenen)\s*[:\-]?\s*(?:₺|€|\$|TL|TRY|EUR|USD)?\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?|\d{3,6})/i);
+  const anyAmountMatch = full.match(/(?:₺|€|\$|TL|TRY|EUR|USD)\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?)/i);
+  const pickedAmt = (is_payout && subjectAmtMatch?.[1]) || payoutMatch?.[1] || anyAmountMatch?.[1] || '0';
+  const rawAmt = pickedAmt.replace(/\.(?=\d{3})/g, '').replace(',', '.');
+  const amount = Number(rawAmt) || 0;
 
   // Onay kodu (Airbnb HM... veya Expedia/Booking numarası)
   const confMatch = full.match(/\b(HM[A-Z0-9]{7,10})\b/) || full.match(/(?:rezervasyon\s*(?:kodu|no)|confirmation|itinerary)\s*[#:\s-]*(\d{8,12})/i);
