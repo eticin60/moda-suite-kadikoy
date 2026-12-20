@@ -374,7 +374,7 @@ export default function YonetimApp() {
     reader.readAsDataURL(file);
   };
   const [selectedRoomModal, setSelectedRoomModal] = useState(null);
-  const [extraGuest, setExtraGuest] = useState({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', vehicle_plate: '', gender: 'belirtilmedi', age: '', birth_date: '', nationality: 'TÜRKİYE', phone: '', id_document_path: '' });
+  const [extraGuest, setExtraGuest] = useState({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', doc_serial: '', doc_expiry: '', doc_issue_date: '', country_code: '', birth_place: '', doc_authority: '', vehicle_plate: '', gender: 'belirtilmedi', age: '', birth_date: '', nationality: 'TÜRKİYE', phone: '', id_document_path: '' });
   const [scanProgress, setScanProgress] = useState('');
   const [zoomedIdPhoto, setZoomedIdPhoto] = useState(null);
   const [moveTargetRoom, setMoveTargetRoom] = useState(7);
@@ -12918,13 +12918,41 @@ function syncModaSuiteOtaEmails() {
                           id_document_path: extraGuest.id_document_path || null,
                         };
                         const pRes = await portalExec('add_guest', guestPayload);
+                        let newGuestId = pRes?.guest?.id || pRes?.id || null;
                         if (pRes) {
                           if (pRes.error) { setStatusMsg(`Misafir ekleme hatası: ${pRes.error.message}`); return; }
                         } else {
                           bumpDataEpoch();
                           const { data: insRows, error: insErr } = await supabase.from('reservation_guests').insert(guestPayload).select('id');
                           if (insErr || !insRows?.length) { setStatusMsg(`❌ Misafir EKLENMEDİ: ${insErr?.message || 'oturum düşmüş olabilir — sayfayı yenileyip tekrar giriş yapın'}`); return; }
+                          newGuestId = insRows[0].id;
                           await recordStaffAction('KBS_KISI_EKLE', activeRes.reservation_code, `${fullName} (${extraGuest.id_number || 'Kimliksiz'})`);
+                        }
+                        if (
+                          newGuestId &&
+                          ((extraGuest.doc_serial || '').trim() ||
+                            extraGuest.doc_expiry ||
+                            extraGuest.doc_issue_date ||
+                            (extraGuest.country_code || '').trim() ||
+                            (extraGuest.birth_place || '').trim() ||
+                            (extraGuest.doc_authority || '').trim())
+                        ) {
+                          const nextPb = {
+                            ...(activeRes.payment_breakdown || {}),
+                            guest_extra_meta: {
+                              ...(activeRes.payment_breakdown?.guest_extra_meta || {}),
+                              [newGuestId]: {
+                                doc_serial: (extraGuest.doc_serial || '').trim().toUpperCase() || null,
+                                doc_expiry: extraGuest.doc_expiry || null,
+                                doc_issue_date: extraGuest.doc_issue_date || null,
+                                country_code: (extraGuest.country_code || '').trim().toUpperCase() || null,
+                                birth_place: (extraGuest.birth_place || '').trim() || null,
+                                doc_authority: (extraGuest.doc_authority || '').trim() || null,
+                              },
+                            },
+                          };
+                          const pbRes = await portalExec('update_res_details', { reservation_id: activeRes.id, payment_breakdown: nextPb });
+                          if (!pbRes) await supabase.from('reservations').update({ payment_breakdown: nextPb }).eq('id', activeRes.id);
                         }
                         const nextCnt = Math.max(1, (activeRes.reservation_guests?.length || guests.filter((gx) => gx.reservation_id === activeRes.id).length) + 1);
                         if (nextCnt > Number(activeRes.guest_count || 0)) {
@@ -12933,7 +12961,7 @@ function syncModaSuiteOtaEmails() {
                             await supabase.from('reservations').update({ guest_count: nextCnt }).eq('id', activeRes.id);
                           }
                         }
-                        setExtraGuest({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', vehicle_plate: '', gender: 'belirtilmedi', age: '', birth_date: '', nationality: 'TÜRKİYE', phone: '', id_document_path: '' });
+                        setExtraGuest({ first_name: '', last_name: '', id_type: 'TC_KIMLIK', id_number: '', doc_serial: '', doc_expiry: '', doc_issue_date: '', country_code: '', birth_place: '', doc_authority: '', vehicle_plate: '', gender: 'belirtilmedi', age: '', birth_date: '', nationality: 'TÜRKİYE', phone: '', id_document_path: '' });
                         setStatusMsg('Misafir KBS bilgileriyle odaya eklendi.');
                         loadAll();
                       }}
@@ -12964,6 +12992,12 @@ function syncModaSuiteOtaEmails() {
                                   gender: res.gender !== 'belirtilmedi' ? res.gender : prev.gender,
                                   nationality: res.nationality || prev.nationality,
                                   id_document_path: res.id_document_path || prev.id_document_path,
+                                  doc_serial: res.doc_serial || prev.doc_serial,
+                                  doc_expiry: res.doc_expiry || prev.doc_expiry,
+                                  doc_issue_date: res.doc_issue_date || prev.doc_issue_date,
+                                  birth_place: res.birth_place || prev.birth_place,
+                                  doc_authority: res.doc_authority || prev.doc_authority,
+                                  country_code: res.country_code || prev.country_code || (res.id_type === 'TC_KIMLIK' ? 'TUR' : ''),
                                 }));
                               } catch { setScanProgress(''); }
                             }}
@@ -12977,15 +13011,22 @@ function syncModaSuiteOtaEmails() {
                           <option value="TC_KIMLIK">T.C. Kimlik</option><option value="PASAPORT">Pasaport / ID</option><option value="EHLIYET">Ehliyet</option>
                         </select>
                         <input required placeholder="T.C. / Pasaport / ID No" value={extraGuest.id_number} onChange={(e) => setExtraGuest({ ...extraGuest, id_number: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white font-mono" />
-                        <input type="date" value={extraGuest.birth_date || ''} onChange={(e) => setExtraGuest({ ...extraGuest, birth_date: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
-                        <input placeholder="Uyruk (TÜRKİYE...)" value={extraGuest.nationality} onChange={(e) => setExtraGuest({ ...extraGuest, nationality: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input placeholder="Seri No / CAN" value={extraGuest.doc_serial || ''} onChange={(e) => setExtraGuest({ ...extraGuest, doc_serial: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white font-mono" />
+                        <input type="date" title="Doğum Tarihi" value={extraGuest.birth_date || ''} onChange={(e) => setExtraGuest({ ...extraGuest, birth_date: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input type="date" title="Son Geçerlilik Tarihi" value={extraGuest.doc_expiry || ''} onChange={(e) => setExtraGuest({ ...extraGuest, doc_expiry: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input type="date" title="Veriliş Tarihi" value={extraGuest.doc_issue_date || ''} onChange={(e) => setExtraGuest({ ...extraGuest, doc_issue_date: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input placeholder="Uyruk (TÜRKİYE, ALMANYA...)" value={extraGuest.nationality} onChange={(e) => setExtraGuest({ ...extraGuest, nationality: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input placeholder="Ülke Kodu (TUR / D / TKM)" value={extraGuest.country_code || ''} onChange={(e) => setExtraGuest({ ...extraGuest, country_code: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white font-mono" />
+                        <input placeholder="Doğum Yeri" value={extraGuest.birth_place || ''} onChange={(e) => setExtraGuest({ ...extraGuest, birth_place: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
+                        <input placeholder="Veren Makam" value={extraGuest.doc_authority || ''} onChange={(e) => setExtraGuest({ ...extraGuest, doc_authority: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
                         <input placeholder="Telefon" value={extraGuest.phone} onChange={(e) => setExtraGuest({ ...extraGuest, phone: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
                         <input placeholder="Araç Plaka (Ops.)" value={extraGuest.vehicle_plate} onChange={(e) => setExtraGuest({ ...extraGuest, vehicle_plate: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
                         <select value={extraGuest.gender} onChange={(e) => setExtraGuest({ ...extraGuest, gender: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2 py-1.5 text-white">
                           <option value="kadin">Kadın / Kız</option><option value="erkek">Erkek</option><option value="belirtilmedi">Diğer</option>
                         </select>
-                        <button type="submit" className="rounded-lg bg-emerald-500 text-black font-bold py-1.5">+ Kişi Ekle</button>
+                        <button type="submit" className="sm:col-span-5 rounded-lg bg-emerald-500 text-black font-bold py-1.5">+ Kişi Ekle (Emniyet KBS Uyumlu)</button>
                       </div>
+                      <div className="text-[10px] text-emerald-200/75">ℹ️ Emniyet KBS Excel çıktısı resmi 10 sütun formatını korur; Seri No, Veriliş/Geçerlilik Tarihi, Doğum Yeri ve Makam bilgileri otel kaydında saklanır. (Seçili Uyruk KBS Kodu: <span className="font-mono font-bold">{getKbsCountryCode(extraGuest.nationality)}</span>)</div>
                     </form>
                   </div>
 
