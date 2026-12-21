@@ -144,9 +144,11 @@ export async function collectMorningBrief({ sbGet, now = new Date() }) {
   // Expedia faturadan 38 gün sonra öder; fatura kesilmeden süre başlamaz
   const expAmt = (r) => money(Number(r.net_payout_to_hotel || r.guest_paid_total || 0), r.currency);
   const expRoom = (r) => RM.find((m) => m.id === r.room_id)?.room_number || r.room_id;
-  const expNoInv = expPend.filter((r) => !r.payment_breakdown?.expedia_invoice_date).map((r) => `Oda ${expRoom(r)} ${expAmt(r)}`);
+  // Sanal kart çekilemeyip EFT istenenler ayrı: "kartı çek" diye tekrar tekrar uyarılmaz (Expedia vaka cevabı beklenir).
+  const expEft = expPend.filter((r) => !r.payment_breakdown?.expedia_invoice_date && r.payment_breakdown?.expedia_eft_requested);
+  const expNoInv = expPend.filter((r) => !r.payment_breakdown?.expedia_invoice_date && !r.payment_breakdown?.expedia_eft_requested).map((r) => `Oda ${expRoom(r)} ${expAmt(r)}`);
   const expWait = expPend.filter((r) => r.payment_breakdown?.expedia_invoice_date).map((r) => { const due = addDays(r.payment_breakdown.expedia_invoice_date, 38); return { text: `Oda ${expRoom(r)} ${expAmt(r)} → ${fmtDay(due, false)}${due < today ? ' (GECİKTİ)' : ''}`, due }; }).sort((a, b) => a.due.localeCompare(b.due));
-  const expediaPending = { noInvoice: expNoInv, waiting: expWait.map((x) => x.text), count: expPend.length, eur: expPend.filter((r) => r.currency === 'EUR').reduce((t, r) => t + Number(r.net_payout_to_hotel || r.guest_paid_total || 0), 0), tl: expPend.filter((r) => r.currency !== 'EUR').reduce((t, r) => t + Number(r.net_payout_to_hotel || r.guest_paid_total || 0), 0) };
+  const expediaPending = { noInvoice: expNoInv, eft: expEft.map((r) => `Oda ${expRoom(r)} ${expAmt(r)}`), eftCase: expEft[0]?.payment_breakdown?.expedia_eft_case || '', waiting: expWait.map((x) => x.text), count: expPend.length, eur: expPend.filter((r) => r.currency === 'EUR').reduce((t, r) => t + Number(r.net_payout_to_hotel || r.guest_paid_total || 0), 0), tl: expPend.filter((r) => r.currency !== 'EUR').reduce((t, r) => t + Number(r.net_payout_to_hotel || r.guest_paid_total || 0), 0) };
   const week = [];
   for (let i = 0; i < 7; i += 1) {
     const night = addDays(today, i);
@@ -211,6 +213,7 @@ export function formatMorningBriefText(d) {
   L.push(`Airbnb'nin ödemesi beklenen: ${d.airbnbPending.sum ? `${money(d.airbnbPending.sum)} (${d.airbnbPending.rooms.join(', ')}; giriş yapıldı, Airbnb ~1 gün içinde öder)` : 'yok'}`);
   L.push(`Expedia'nın otele borcu: ${d.expediaPending.count ? `${d.expediaPending.count} rezervasyon, ${[d.expediaPending.eur ? money(d.expediaPending.eur, 'EUR') : '', d.expediaPending.tl ? money(d.expediaPending.tl) : ''].filter(Boolean).join(' + ')}` : 'yok'}`);
   if (d.expediaPending.noInvoice.length) L.push(`   🧾 Sanal kart çekilmedi: ${d.expediaPending.noInvoice.join(', ')} → Expedia sanal kartından tahsil edip panelde işaretleyin.`);
+  if (d.expediaPending.eft?.length) L.push(`   🏦 Kart çekilmedi, EFT bekleniyor${d.expediaPending.eftCase ? ` (Expedia vaka ${d.expediaPending.eftCase})` : ''}: ${d.expediaPending.eft.join(', ')}`);
   if (d.expediaPending.waiting.length) L.push(`   ⏳ Ödeme tarihi: ${d.expediaPending.waiting.join(', ')}`);
   L.push('_Not: Yolda/alacak olan para kâra yazılmaz; hesaba geçince kasaya girer._');
   L.push('');

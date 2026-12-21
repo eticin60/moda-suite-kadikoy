@@ -315,7 +315,9 @@ async function safeSendMessage(client, chatId, content, options = {}) {
       await client.pupPage
         ?.waitForFunction(() => Boolean(window.WWebJS && window.WWebJS.getChat), { timeout: 15000 })
         .catch(() => {});
-      const sent = await client.sendMessage(chatId, content, { sendSeen: false, ...options });
+      // Uzun rapor JPEG'leri normal kalitede WhatsApp tarafından küçültülüp yazılar okunmaz hale geliyordu → resimler HD gider.
+      const isImg = content instanceof MessageMedia && String(content.mimetype || '').startsWith('image/') && !options.sendMediaAsDocument;
+      const sent = await client.sendMessage(chatId, content, { sendSeen: false, ...(isImg ? { sendMediaAsHd: true } : {}), ...options });
       markBotSent(sent?.id?._serialized);
       return sent;
     } catch (err) {
