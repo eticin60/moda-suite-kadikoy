@@ -1,8 +1,8 @@
 {
   "id": "/kameralar-v1",
-  "name": "Moda Suit Kameralar",
+  "name": "Moda Suite Kameralar",
   "short_name": "Moda Kamera",
-  "description": "Moda Suit Hotel canlı kamera ve kayıt izleme uygulaması",
+  "description": "Moda Suite Hotel canlı kamera ve kayıt izleme uygulaması",
   "start_url": "/kameralar.html",
   "scope": "/kameralar.html",
   "display": "fullscreen",
@@ -16,19 +16,19 @@
   "lang": "tr",
   "icons": [
     {
-      "src": "/app-icon-192.png",
+      "src": "/app-icon-.png?v=6",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/app-icon-512.png",
+      "src": "/app-icon-.png?v=6",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/app-icon-512.png",
+      "src": "/app-icon-.png?v=6",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

@@ -3261,7 +3261,7 @@ export default function YonetimApp() {
             className="relative z-10 max-w-md w-full rounded-3xl pms-modal border-emerald-400/35 p-5 sm:p-7 space-y-4"
           >
             <div className="flex flex-col items-center text-center gap-2">
-              <img src="assets/main-logo.jpg" alt="Kadıköy Moda Suite" className="w-16 h-16 rounded-full border-2 border-emerald-400/70 object-cover" />
+              <img src="assets/glass-emblem-logo.jpg" alt="Kadıköy Moda Suite" className="w-16 h-16 rounded-full border-2 border-emerald-400/70 object-cover" />
               <div>
                 <span className="block text-[10px] uppercase tracking-widest text-emerald-300 font-bold">Moda Suite • Departman Portalı</span>
                 <h1 className="font-serif text-2xl font-bold text-white leading-tight mt-1">
@@ -3288,7 +3288,7 @@ export default function YonetimApp() {
         <img src="assets/69258.jpg" alt="" aria-hidden="true" className="fixed inset-0 w-full h-full object-cover opacity-20 pointer-events-none" />
         <div className="relative z-10 max-w-md w-full rounded-3xl pms-modal border-amber-400/35 p-5 sm:p-7 space-y-5">
           <div className="flex flex-col items-center text-center gap-2">
-            <img src="assets/main-logo.jpg" alt="Kadıköy Moda Suite" className="w-16 h-16 rounded-full border-2 border-amber-400/70 object-cover" />
+            <img src="assets/glass-emblem-logo.jpg" alt="Kadıköy Moda Suite" className="w-16 h-16 rounded-full border-2 border-amber-400/70 object-cover" />
             <div>
               <span className="block text-[10px] uppercase tracking-widest text-amber-300 font-bold">Moda Suite • Yönetim Paneli</span>
               <h1 className="font-serif text-2xl font-bold text-white leading-tight mt-1">Yetkili Girişi</h1>
@@ -3761,7 +3761,7 @@ export default function YonetimApp() {
         <div className="w-full flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <img
-              src="assets/main-logo.jpg"
+              src="assets/glass-emblem-logo.jpg"
               alt="Kadıköy Moda Suite & Arka Bahçe"
               className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl object-cover border-2 border-amber-400/60 shadow-lg shadow-amber-500/15 shrink-0"
             />

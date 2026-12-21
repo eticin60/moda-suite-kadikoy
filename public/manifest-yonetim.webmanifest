@@ -1,8 +1,8 @@
 {
   "id": "/yonetim-pms-v1",
-  "name": "Moda Suit Yönetim",
+  "name": "Moda Suite Yönetim",
   "short_name": "Moda Yönetim",
-  "description": "Moda Suit Hotel & Arka Bahçe yönetim, rezervasyon, kasa ve operasyon uygulaması",
+  "description": "Moda Suite Hotel & Arka Bahçe yönetim, rezervasyon, kasa ve operasyon uygulaması",
   "start_url": "/yonetim.html",
   "scope": "/yonetim.html",
   "display": "fullscreen",
@@ -16,19 +16,19 @@
   "lang": "tr",
   "icons": [
     {
-      "src": "/app-icon-192.png",
+      "src": "/app-icon-.png?v=6",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/app-icon-512.png",
+      "src": "/app-icon-.png?v=6",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/app-icon-512.png",
+      "src": "/app-icon-.png?v=6",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

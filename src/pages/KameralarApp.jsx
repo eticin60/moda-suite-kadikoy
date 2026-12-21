@@ -497,7 +497,7 @@ export default function KameralarApp() {
           </div>
 
           <div className="flex items-center gap-3">
-            <img src="./assets/main-logo.jpg" alt="Kadıköy Moda Suite" className="w-12 h-12 rounded-full border-2 border-amber-400/70 object-cover" />
+            <img src="./assets/glass-emblem-logo.jpg" alt="Kadıköy Moda Suite" className="w-12 h-12 rounded-full border-2 border-amber-400/70 object-cover" />
             <div>
               <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">KADIKÖY MODA SUİT • GÜVENLİK</span>
               <h1 className="font-serif text-xl font-bold text-white">👑 Canlı NVR Kamera Merkezi</h1>
@@ -551,7 +551,7 @@ export default function KameralarApp() {
               <ArrowLeft className="w-4 h-4 text-amber-300" />
               <span className="hidden sm:inline">PMS</span>
             </a>
-            <img src="./assets/main-logo.jpg" alt="Moda Suite" className="w-10 h-10 rounded-full object-cover border-2 border-amber-400/70 shadow-lg shrink-0" />
+            <img src="./assets/glass-emblem-logo.jpg" alt="Moda Suite" className="w-10 h-10 rounded-full object-cover border-2 border-amber-400/70 shadow-lg shrink-0" />
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-serif text-base sm:text-xl font-bold text-white">Kadıköy Moda Suite • Kameralar</h1>
