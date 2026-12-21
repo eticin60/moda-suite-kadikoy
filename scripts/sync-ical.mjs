@@ -62,7 +62,7 @@ async function main() {
   }
 
   const existing = await sbFetch(
-    `reservations?status=neq.cancelled&check_out=gte.${today}&select=id,room_id,check_in,check_out,external_uid,external_reservation_id`
+    `reservations?status=neq.cancelled&check_out=gte.${today}&select=id,room_id,check_in,check_out,external_uid,external_reservation_id,channel,reservation_code`
   );
 
   let insertedCount = 0;
@@ -108,14 +108,36 @@ async function main() {
         }
         const extUid = `ical-${feed.room_id}-${ev.uid || `${ev.dtStart}-${ev.dtEnd}`}`;
 
+        const feedCh = (feed.channel || 'airbnb').toLowerCase();
         const duplicate = (existing || []).some(
           (r) =>
             r.external_uid === extUid ||
-            (extCode && r.external_reservation_id === extCode) ||
-            (r.room_id === feed.room_id && r.check_in === ev.dtStart && r.check_out === ev.dtEnd)
+            (extCode && r.external_reservation_id === extCode)
         );
-        if (duplicate) {
+        // Aynı oda + aynı tarih ama BAŞKA kanaldan, OTA kodu olmayan kayıt (ör. site rezervasyonu):
+        // aynı misafir iki yerden almış olabilir ya da çift satış — sessizce atlama, panele uyarı düş.
+        const sameSlot = !duplicate && (existing || []).find(
+          (r) => r.room_id === feed.room_id && r.check_in === ev.dtStart && r.check_out === ev.dtEnd
+        );
+        if (duplicate || sameSlot) {
           skippedCount += 1;
+          if (sameSlot && extCode && String(sameSlot.channel || '').toLowerCase() !== feedCh) {
+            const ref = `${feedCh.toUpperCase()}-${extCode}`;
+            const prior = await sbFetch(`staff_action_logs?action_type=eq.REZ_CAKISMA&target_ref=eq.${encodeURIComponent(ref)}&select=id&limit=1`).catch(() => []);
+            if (!prior?.length) {
+              await sbFetch('staff_action_logs', {
+                method: 'POST',
+                body: JSON.stringify({
+                  staff_code: 'SYSTEM',
+                  staff_name: 'Otomatik (OTA / Sistem)',
+                  staff_role: 'system',
+                  action_type: 'REZ_CAKISMA',
+                  target_ref: ref,
+                  details: `⚠️ ÇAKIŞMA: Oda ${feed.room_id} ${ev.dtStart} → ${ev.dtEnd} ${feedCh.toUpperCase()} rezervasyonu (${extCode}) panele alınmadı; aynı tarihte ${sameSlot.reservation_code || 'başka kayıt'} (${sameSlot.channel || '?'}) var. Aynı misafir mi, çift satış mı? Kontrol edin; aynı misafirse kaydı ${feedCh}'e çevirin, misafirden tekrar ödeme almayın.`,
+                }),
+              }).catch(() => {});
+            }
+          }
           continue;
         }
 

@@ -126,10 +126,25 @@ export default async function handler(req, res) {
             (r.external_uid && r.external_uid === ev.external_uid) ||
             // Aynı OTA kodu başka odaya taşınmış olabilir (ör. HMNZ8QQT95 Oda 2 → 5): kodla eşle, oda fark etmez
             (ev.reservation_code && r.reservation_code === ev.reservation_code) ||
-            (ev.reservation_code && r.external_reservation_id && ev.reservation_code.endsWith(`-${String(r.external_reservation_id).toUpperCase()}`)) ||
-            (Number(r.room_id) === Number(ev.room_id) && r.check_in < ev.check_out && r.check_out > ev.check_in)
+            (ev.reservation_code && r.external_reservation_id && ev.reservation_code.endsWith(`-${String(r.external_reservation_id).toUpperCase()}`))
         );
         if (dup) continue;
+        // Oda o tarihte başka kayıtla dolu: sessizce atlama — aynı misafir iki kanaldan almış ya da çift satış olabilir.
+        const clash = existingRows.find((r) => Number(r.room_id) === Number(ev.room_id) && r.check_in < ev.check_out && r.check_out > ev.check_in);
+        if (clash) {
+          if (ev.status === 'confirmed' && !String(ev.reservation_code || '').startsWith('OTA-') && String(clash.channel || '').toLowerCase() !== String(ev.channel || '').toLowerCase()) {
+            const ref = ev.reservation_code || ev.external_uid;
+            const prior = await fetch(`${baseUrl}/rest/v1/staff_action_logs?action_type=eq.REZ_CAKISMA&target_ref=eq.${encodeURIComponent(ref)}&select=id&limit=1`, { headers }).then((x) => (x.ok ? x.json() : [])).catch(() => []);
+            if (!prior?.length) {
+              await fetch(`${baseUrl}/rest/v1/staff_action_logs`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ staff_code: 'SYSTEM', staff_name: 'OTA Sync', staff_role: 'system', action_type: 'REZ_CAKISMA', target_ref: ref, details: `⚠️ ÇAKIŞMA: Oda ${ev.room_id} ${ev.check_in} → ${ev.check_out} ${String(ev.channel || '').toUpperCase()} rezervasyonu panele alınmadı; aynı tarihte ${clash.reservation_code} (${clash.channel || '?'}) var. Aynı misafir mi, çift satış mı? Kontrol edin.` }),
+              }).catch(() => {});
+            }
+          }
+          continue;
+        }
         const up = await fetch(`${baseUrl}/rest/v1/reservations`, {
           method: 'POST',
           headers: { ...headers, Prefer: 'return=representation' },
