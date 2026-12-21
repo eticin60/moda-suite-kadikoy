@@ -296,7 +296,7 @@ ${alt}
 <meta name="geo.region" content="TR-34"><meta name="geo.placename" content="Caferağa, Moda, Kadıköy, İstanbul"><meta name="geo.position" content="${H.lat};${H.lng}"><meta name="ICBM" content="${H.lat}, ${H.lng}">
 <meta property="og:type" content="website"><meta property="og:locale" content="${{ tr: 'tr_TR', en: 'en_US', ru: 'ru_RU', de: 'de_DE' }[lang] || 'tr_TR'}"><meta property="og:site_name" content="${esc(H.name)}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
-<meta property="og:url" content="${canon}"><meta property="og:logo" content="${SITE}/assets/main-logo.jpg"><meta property="og:image" content="${resolvedOg}"><meta property="og:image:secure_url" content="${resolvedOg}"><meta property="og:image:type" content="${ogMime}"><meta property="og:image:alt" content="${esc(title)}">${extraLogoOg}
+<meta property="og:url" content="${canon}"><meta property="og:logo" content="${SITE}/assets/glass-emblem-logo.jpg"><meta property="og:image" content="${resolvedOg}"><meta property="og:image:secure_url" content="${resolvedOg}"><meta property="og:image:type" content="${ogMime}"><meta property="og:image:alt" content="${esc(title)}">${extraLogoOg}
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${resolvedOg}"><meta name="twitter:image:alt" content="${esc(title)}">
 <link rel="manifest" href="/manifest.webmanifest?v=6"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=5">
 <meta name="theme-color" content="#0b1324">
