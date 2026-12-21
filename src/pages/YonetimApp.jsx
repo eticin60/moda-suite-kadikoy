@@ -7966,7 +7966,9 @@ export default function YonetimApp() {
         {activeTab === 'kasa' && isPatron && (
           <div className="space-y-6">
             <KasaHesaplarPanel ledger={ledger} fxRates={fxRates} setStatusMsg={setStatusMsg} recordStaffAction={recordStaffAction} onReload={() => loadAll()} staffName={staffSession?.staff_name || session?.user?.email || 'Yönetici'} />
-            <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-4">
+            <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-2.5 sm:p-4 space-y-2">
+              <div className="px-1 text-[11px] font-semibold text-gray-400">Detaylar ve eski raporlar (dokununca açılır)</div>
+              <details className="kasa-fold rounded-2xl bg-black/20 border border-white/10"><summary className="cursor-pointer select-none px-3 py-2.5 font-bold text-white text-[13px]">📈 Genel özet — toplam gelir/gider, bugün, son 7/30 gün, yazdır/CSV</summary><div className="px-2 sm:px-3 pb-3 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2"><Wallet className="w-5 h-5 text-amber-400" /> Kasa Gelir / Gider / Kâr Defteri (₺ TL • € EUR • $ USD)</h2>
                 <div className="flex flex-wrap items-center gap-2 text-[11px]">
@@ -8132,7 +8134,9 @@ export default function YonetimApp() {
                   </button>
                 </div>
               </div>
+              </div></details>
 
+              <details className="kasa-fold rounded-2xl bg-black/20 border border-white/10"><summary className="cursor-pointer select-none px-3 py-2.5 font-bold text-white text-[13px]">📊 Raporlar — ödeme yöntemi, kategori, oda bazlı, kanal</summary><div className="px-2 sm:px-3 pb-3 space-y-4">
               {(() => {
                 const sums = { TRY: { in: 0, out: 0 }, EUR: { in: 0, out: 0 }, USD: { in: 0, out: 0 } };
                 ledger.forEach((l) => {
@@ -9018,7 +9022,9 @@ export default function YonetimApp() {
                   </div>
                 );
               })()}
+              </div></details>
 
+              <details className="kasa-fold rounded-2xl bg-black/20 border border-white/10"><summary className="cursor-pointer select-none px-3 py-2.5 font-bold text-white text-[13px]">➕ Gelir / gider kaydı ekle</summary><div className="px-2 sm:px-3 pb-3 space-y-4">
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
@@ -9082,7 +9088,9 @@ export default function YonetimApp() {
                 <input required placeholder="Açıklama (ör. Oda 4 / Bahçe)" value={ledgerForm.description} onChange={(e) => setLedgerForm({ ...ledgerForm, description: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-2 text-white" />
                 <button type="submit" className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2">+ Kasa Kaydı Ekle</button>
               </form>
+              </div></details>
 
+              <details className="kasa-fold rounded-2xl bg-black/20 border border-white/10"><summary className="cursor-pointer select-none px-3 py-2.5 font-bold text-white text-[13px]">🏠 Gelir kaynakları & Airbnb ödemeleri (CSV)</summary><div className="px-2 sm:px-3 pb-3 space-y-4">
               {(() => {
                 const isBahceRow = (l) => l.category === 'bahce' || /bahçe|bahce|kafe|masa/i.test(l.description || '');
                 const isExtraRow = (l) => l.category === 'oda_ekstra' || /ekstra|minibar|kahvaltı|geç çıkış|coworking/i.test(l.description || '');
@@ -9216,7 +9224,9 @@ export default function YonetimApp() {
                   staffName={session?.user?.email || staffSession?.full_name || 'Yönetici'}
                 />
               )}
+              </div></details>
 
+              <details className="kasa-fold rounded-2xl bg-black/20 border border-white/10"><summary className="cursor-pointer select-none px-3 py-2.5 font-bold text-white text-[13px]">📒 Kasa defteri — tüm kayıtlar, düzenle / sil</summary><div className="px-2 sm:px-3 pb-3 space-y-4">
               {(() => {
                 const activeResPool = reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked');
                 const airbnbKasaRes = activeResPool.filter((r) => r.channel === 'airbnb' || r.payment_collector === 'airbnb_payout');
@@ -9720,8 +9730,10 @@ export default function YonetimApp() {
                   </>
                 );
               })()}
+              </div></details>
             </div>
 
+            <details className="kasa-fold rounded-3xl bg-[#182a50]/85 border border-white/10"><summary className="cursor-pointer select-none px-4 py-3 font-bold text-white text-[13px]">🧾 Fatura dökümü (1 Aralık+)</summary><div className="p-2 sm:p-3">
             {/* 🧾 FATURA KESİM & DÖKÜM LİSTESİ (1 ARALIK+ TARİH & ODA SIRALI TÜM DETAYLAR) */}
             {(() => {
               const mergedMap = new Map();
@@ -9915,6 +9927,7 @@ export default function YonetimApp() {
                 </div>
               );
             })()}
+            </div></details>
           </div>
         )}
 
