@@ -188,7 +188,7 @@ const hotelLd = () => ({
   telephone: H.phone,
   email: H.mail,
   image: [`${SITE}/og-preview.jpg`, `${SITE}${img(SUITES_DATA[8].cover)}`],
-  logo: `${SITE}/assets/main-logo.png`,
+  logo: `${SITE}/assets/glass-emblem-logo.jpg`,
   priceRange: `${tl(minPrice)} – ${tl(maxPrice)}`,
   numberOfRooms: SUITES_DATA.length,
   checkinTime: H.checkIn,
@@ -256,7 +256,7 @@ function layout({ path, lang = 'tr', title, desc, h1, crumbs = [], heroImg, ogIm
   const sec = [['/', 'Moda Suite'], ['/#rota', N.rota], ['/odalar/', N.suitler], ['/#yorumlar', N.yorumlar], ['/#arkabahce', N.arkaBahce], ['/hakkimizda/', aboutLbl]];
   const onRooms = path.startsWith('/odalar');
   const onAbout = path === '/hakkimizda/';
-  const header = `<header class="top"><a class="brand" href="${home}"><img src="/assets/main-logo.jpg" alt="Moda Suite Kadıköy İstanbul Logo" width="46" height="46"><span><b>MODA SUITE</b><small>Boutique Suites &amp; Arka Bahçe</small></span></a>
+  const header = `<header class="top"><a class="brand" href="${home}"><img src="/assets/glass-emblem-logo.jpg" alt="Moda Suite Kadıköy İstanbul Logo" width="46" height="46"><span><b>MODA SUITE</b><small>Boutique Suites &amp; Arka Bahçe</small></span></a>
 <div class="isl"><nav aria-label="Menü">${sec.map(([h, t], i) => `<a href="${h}"${(i === 2 && onRooms) || (i === 5 && onAbout) ? ' class="on" aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>
 <div class="lng" role="group" aria-label="Language">${LANG_SWITCH.map(([h, t]) => `<a href="${h}" hreflang="${t.toLowerCase()}"${t.toLowerCase() === lang ? ' class="on"' : ''}>${t}</a>`).join('')}</div>
 <a class="ic ig" href="${H.ig}" rel="nofollow noopener" target="_blank" title="Instagram @modasuitehotel" aria-label="Instagram">${igSvg}</a><a class="ic fb" href="${H.fb}" rel="nofollow noopener" target="_blank" title="Facebook @modasuitehotel" aria-label="Facebook">f</a><a class="ic tt" href="${H.tt}" rel="nofollow noopener" target="_blank" title="TikTok @moda.suite" aria-label="TikTok">${ttSvg}</a>

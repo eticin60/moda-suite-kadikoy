@@ -2718,7 +2718,7 @@ export default function App() {
         >
           <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 border-amber-400/70 shadow-md shadow-amber-500/25 shrink-0">
             <img
-              src="assets/main-logo.jpg"
+              src="assets/glass-emblem-logo.jpg"
               alt="Moda Suite Kadıköy İstanbul Logo"
               className="w-full h-full object-cover group-hover:scale-105 transition-transform"
             />
@@ -4759,7 +4759,7 @@ export default function App() {
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <img
-                    src="assets/main-logo.jpg"
+                    src="assets/glass-emblem-logo.jpg"
                     alt="Moda Suite Resmi Politikalar"
                     className="hidden sm:block w-14 h-14 rounded-full object-cover border-2 border-amber-400/70 shrink-0 shadow-[0_6px_16px_rgba(251,191,36,0.3)]"
                   />
@@ -5169,7 +5169,7 @@ export default function App() {
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <img
-                    src="assets/main-logo.jpg"
+                    src="assets/glass-emblem-logo.jpg"
                     alt="Moda Suite"
                     className="w-11 h-11 rounded-xl object-cover border border-amber-400/50 shrink-0"
                   />
@@ -5514,7 +5514,7 @@ export default function App() {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <img
-                          src="assets/main-logo.jpg"
+                          src="assets/glass-emblem-logo.jpg"
                           alt="Moda Suite"
                           className="w-11 h-11 sm:w-14 sm:h-14 rounded-xl object-cover border-2 border-amber-400/55 shadow-md shrink-0"
                         />
@@ -5993,7 +5993,7 @@ export default function App() {
             >
               <div className="flex items-center justify-between gap-3 px-4 sm:px-6 pt-4 pb-3 border-b border-white/10">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <img src="assets/main-logo.jpg" alt="" className="w-10 h-10 rounded-xl object-cover border border-amber-400/55 shrink-0" />
+                  <img src="assets/glass-emblem-logo.jpg" alt="" className="w-10 h-10 rounded-xl object-cover border border-amber-400/55 shrink-0" />
                   <div className="min-w-0">
                     <h2 id="payment-modal-title" className="font-serif text-lg font-bold text-white leading-tight">{lang === 'tr' ? 'Ödeme bilgileri' : 'Payment details'}</h2>
                     <p className="text-[11px] text-stone-400">{lang === 'tr' ? 'Havale / EFT ve dekont yükleme' : 'Bank transfer and receipt upload'}</p>
