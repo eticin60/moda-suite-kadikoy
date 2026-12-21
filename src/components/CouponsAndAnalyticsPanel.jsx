@@ -264,7 +264,7 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
     const message = isTr
       ? [
           `Sayın ${d.guest_name || 'Misafirimiz'},`,
-          `Kadıköy Moda Suit Hotel'deki size özel VIP kuponunuz hazır! 🎁`,
+          `Kadıköy Moda Suite Hotel'deki size özel VIP kuponunuz hazır! 🎁`,
           ``,
           `🎟️ *Kupon Kodu:* ${d.code}`,
           `✨ *Hediyeniz:* ${d.reward_title}`,
@@ -275,7 +275,7 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
         ].join('\n')
       : [
           `Dear ${d.guest_name || 'Guest'},`,
-          `Your exclusive VIP gift card from Kadıköy Moda Suit Hotel is ready! 🎁`,
+          `Your exclusive VIP gift card from Kadıköy Moda Suite Hotel is ready! 🎁`,
           ``,
           `🎟️ *Coupon Code:* ${d.code}`,
           `✨ *Your Reward:* ${d.reward_title}`,
@@ -445,7 +445,7 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0e1b38] via-[#13264d] to-[#0a1326] border border-amber-400/40 shadow-2xl">
         <img
           src="/og-preview.jpg"
-          alt="Moda Suit Cover"
+          alt="Moda Suite Cover"
           className="pointer-events-none select-none absolute right-0 top-0 h-full w-1/2 object-cover opacity-20 mix-blend-lighten"
         />
         <div className="relative z-10 p-5 sm:p-6 space-y-5">
@@ -453,12 +453,12 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
             <div className="flex items-center gap-3.5">
               <img
                 src="/og-preview.jpg"
-                alt="Moda Suit Logo"
+                alt="Moda Suite Logo"
                 className="w-14 h-14 rounded-2xl object-cover border-2 border-amber-400/70 shadow-lg shrink-0"
               />
               <div>
                 <div className="text-[10px] uppercase tracking-widest text-amber-300 font-extrabold flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" /> KADIKÖY MODA SUIT VIP MERKEZİ
+                  <Sparkles className="w-3.5 h-3.5" /> KADIKÖY MODA SUITE VIP MERKEZİ
                 </div>
                 <h2 className="font-serif text-xl sm:text-2xl font-bold text-white">
                   Kuponlar, WhatsApp Ödül Davetleri &amp; Canlı QR Doğrulama

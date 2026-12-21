@@ -497,7 +497,7 @@ export default function KameralarApp() {
           </div>
 
           <div className="flex items-center gap-3">
-            <img src="./assets/main-logo.jpg" alt="Kadıköy Moda Suit" className="w-12 h-12 rounded-full border-2 border-amber-400/70 object-cover" />
+            <img src="./assets/main-logo.jpg" alt="Kadıköy Moda Suite" className="w-12 h-12 rounded-full border-2 border-amber-400/70 object-cover" />
             <div>
               <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">KADIKÖY MODA SUİT • GÜVENLİK</span>
               <h1 className="font-serif text-xl font-bold text-white">👑 Canlı NVR Kamera Merkezi</h1>
@@ -551,10 +551,10 @@ export default function KameralarApp() {
               <ArrowLeft className="w-4 h-4 text-amber-300" />
               <span className="hidden sm:inline">PMS</span>
             </a>
-            <img src="./assets/main-logo.jpg" alt="Moda Suit" className="w-10 h-10 rounded-full object-cover border-2 border-amber-400/70 shadow-lg shrink-0" />
+            <img src="./assets/main-logo.jpg" alt="Moda Suite" className="w-10 h-10 rounded-full object-cover border-2 border-amber-400/70 shadow-lg shrink-0" />
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="font-serif text-base sm:text-xl font-bold text-white">Kadıköy Moda Suit • Kameralar</h1>
+                <h1 className="font-serif text-base sm:text-xl font-bold text-white">Kadıköy Moda Suite • Kameralar</h1>
                 <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold flex items-center gap-1 border ${onlineStatus === 'online' ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300' : onlineStatus === 'offline' ? 'bg-rose-500/20 border-rose-400/40 text-rose-300' : 'bg-amber-500/20 border-amber-400/40 text-amber-300'}`}>
                   <span className={`w-1.5 h-1.5 rounded-full ${onlineStatus === 'online' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
                   {onlineStatus === 'online' ? 'CANLI YAYIN' : onlineStatus === 'offline' ? 'BAĞLANTI YOK' : 'BAĞLANIYOR'}

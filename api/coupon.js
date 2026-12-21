@@ -1,4 +1,4 @@
-// Kadıköy Moda Suit Hotel — Benzersiz QR Hediye Kartı & Kupon API (0 TL • Supabase automation_logs)
+// Kadıköy Moda Suite Hotel — Benzersiz QR Hediye Kartı & Kupon API (0 TL • Supabase automation_logs)
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');

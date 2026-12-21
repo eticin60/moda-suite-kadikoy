@@ -65,7 +65,7 @@ function extractGuestName(subject, body) {
     if (m && m[1]) {
       const clean = m[1].trim().replace(/\s+/g, ' ')
         .replace(/\s+(?:\d.*|için.*|for .*|tarihleri.*|arrives.*|geliyor.*)$/i, '').trim();
-      if (clean.length >= 3 && !/airbnb|expedia|hotels|booking|modasuite|moda suit|\boda\b|suite|banka|\bbank\b|ödeme|payout/i.test(clean)) return clean;
+      if (clean.length >= 3 && !/airbnb|expedia|hotels|booking|modasuite|moda suite|\boda\b|suite|banka|\bbank\b|ödeme|payout/i.test(clean)) return clean;
     }
   }
   return '';

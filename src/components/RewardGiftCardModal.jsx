@@ -142,9 +142,9 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
       <div className="w-full max-w-xl rounded-3xl bg-gradient-to-br from-[#121f3d] via-[#0e172c] to-[#09101f] border border-amber-400/40 p-5 sm:p-6 space-y-4 text-xs shadow-2xl my-auto">
         <div className="flex items-center justify-between border-b border-white/10 pb-3">
           <div className="flex items-center gap-2.5">
-            <img src="/og-preview.jpg" alt="Moda Suit Hotel" className="w-10 h-10 rounded-xl object-cover border border-amber-400/50" />
+            <img src="/og-preview.jpg" alt="Moda Suite Hotel" className="w-10 h-10 rounded-xl object-cover border border-amber-400/50" />
             <div>
-              <div className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">KADIKÖY MODA SUIT HOTEL</div>
+              <div className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">KADIKÖY MODA SUITE HOTEL</div>
               <h2 className="font-serif text-lg font-bold text-white flex items-center gap-1.5">
                 <Gift className="w-4 h-4 text-amber-400" /> VIP Hediye Kartı &amp; İndirim Merkezi
               </h2>
@@ -271,9 +271,9 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
               <CheckCircle2 className="w-5 h-5" /> Hediye Kartınız Hazır!
             </div>
             <div className="flex items-center justify-center gap-3">
-              <img src="/og-preview.jpg" alt="Moda Suit Hotel" className="w-12 h-12 rounded-xl border border-amber-400/60" />
+              <img src="/og-preview.jpg" alt="Moda Suite Hotel" className="w-12 h-12 rounded-xl border border-amber-400/60" />
               <div className="text-left">
-                <div className="font-serif text-base font-bold text-amber-300">KADIKÖY MODA SUIT HOTEL</div>
+                <div className="font-serif text-base font-bold text-amber-300">KADIKÖY MODA SUITE HOTEL</div>
                 <div className="text-[11px] text-gray-300">www.modasuitehotel.com</div>
               </div>
             </div>

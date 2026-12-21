@@ -311,6 +311,6 @@ export const SUITES_DATA = [
       'Organik Buklet Seti, Bornoz, Ütü & Kasa',
     ],
     spatialNote:
-      'Özel terası, jakuzisi ve 2+1 geniş planıyla Moda Suit’in en prestijli çatı katı kral süiti.',
+      'Özel terası, jakuzisi ve 2+1 geniş planıyla Moda Suite’in en prestijli çatı katı kral süiti.',
   },
 ];

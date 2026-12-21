@@ -14,7 +14,7 @@ const SITE = 'https://www.modasuitehotel.com';
 const TODAY = new Date().toISOString().slice(0, 10);
 
 const H = {
-  name: 'Moda Suit Hotel & Arka Bahçe',
+  name: 'Moda Suite Hotel & Arka Bahçe',
   legal: 'Moda Pansiyon — Gulex Turizm Otelcilik Ltd. Şti.',
   street: 'Caferağa Mah., Rıza Paşa Sok. No:33',
   district: 'Moda, Kadıköy',
@@ -103,7 +103,7 @@ header.top.hide{transform:translateY(-130%);opacity:0}
 .dock .ch a.ps{color:#e7e5e4}.dock .ch a.ps i{background:#34d399}.dock .ch a.on{color:#fff;font-weight:600;background:rgba(251,191,36,.2);border-color:rgba(251,191,36,.4)}.dock .ch a.on i{background:#fbbf24}
 .ny{position:fixed;left:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;font-size:12px;font-weight:600;color:#f0f9ff;pointer-events:none;background:linear-gradient(180deg,rgba(224,242,254,.09),rgba(186,230,253,.03));border:1px solid rgba(186,230,253,.35);backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6);box-shadow:0 8px 24px -6px rgba(0,0,0,.45),0 0 18px -4px rgba(251,191,36,.35)}
 .ny[hidden]{display:none}@media(max-width:640px){.ny{font-size:11px;padding:7px 11px;left:10px}}
-@media(max-width:640px){.ic .t{display:none}.ic.gst,.ic.gl{padding:0;width:28px}.ic.go{padding:0 10px;font-size:11px}header.top .isl{gap:4px;padding:5px 6px}.brand img{width:40px;height:40px}.brand b{font-size:14px}.brand small{font-size:10px}.isl{gap:5px;padding:5px 7px}.lng a{padding:2px 6px}}
+@media(max-width:640px){.ic .t,.ic.ig,.ic.fb,.ic.tt{display:none}.ic.gst,.ic.gl{padding:0;width:28px}.ic.go{padding:0 10px;font-size:11px}header.top .isl{gap:4px;padding:5px 6px}.brand img{width:40px;height:40px}.brand b{font-size:14px}.brand small{font-size:10px}.isl{gap:5px;padding:5px 7px}.lng a{padding:2px 6px}}
 .hero{margin:18px auto 0;max-width:1180px;padding:0 18px}
 .hero .glass{overflow:hidden;position:relative;min-height:440px;display:flex;align-items:flex-end}
 .hero .glass>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -183,7 +183,7 @@ const hotelLd = () => ({
   '@type': ['Hotel', 'LodgingBusiness'],
   '@id': `${SITE}/#hotel`,
   name: H.name,
-  alternateName: ['Moda Suite Hotel', 'Moda Suite', 'Kadıköy Moda Suite', 'Moda Suit Otel', 'Moda Pansiyon'],
+  alternateName: ['Moda Suite Hotel', 'Moda Suite', 'Kadıköy Moda Suite', 'Moda Suite Otel', 'Moda Pansiyon'],
   url: `${SITE}/`,
   telephone: H.phone,
   email: H.mail,
@@ -224,7 +224,7 @@ function layout({ path, lang = 'tr', title, desc, h1, crumbs = [], heroImg, ogIm
     ? alternates.map(([hl, p]) => `<link rel="alternate" hreflang="${hl}" href="${SITE}${p}">`).join('\n')
     : '';
   const crumbLd = crumbs.length
-    ? [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['/', 'Moda Suit Hotel'], ...crumbs, [path, h1]].map(([p, n], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item: SITE + p })) }]
+    ? [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['/', 'Moda Suite Hotel'], ...crumbs, [path, h1]].map(([p, n], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item: SITE + p })) }]
     : [];
   const navLd = lang === 'tr' ? [{
     '@context': 'https://schema.org',
@@ -253,10 +253,10 @@ function layout({ path, lang = 'tr', title, desc, h1, crumbs = [], heroImg, ogIm
   const bedSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9"/></svg>';
   const imgSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>';
   const aboutLbl = { tr: 'Hakkımızda', en: 'About', ru: 'О нас', de: 'Über uns' }[lang] || 'Hakkımızda';
-  const sec = [['/', 'Moda Suit'], ['/#rota', N.rota], ['/odalar/', N.suitler], ['/#yorumlar', N.yorumlar], ['/#arkabahce', N.arkaBahce], ['/hakkimizda/', aboutLbl]];
+  const sec = [['/', 'Moda Suite'], ['/#rota', N.rota], ['/odalar/', N.suitler], ['/#yorumlar', N.yorumlar], ['/#arkabahce', N.arkaBahce], ['/hakkimizda/', aboutLbl]];
   const onRooms = path.startsWith('/odalar');
   const onAbout = path === '/hakkimizda/';
-  const header = `<header class="top"><a class="brand" href="${home}"><img src="/assets/main-logo.jpg" alt="Moda Suit Kadıköy İstanbul Logo" width="46" height="46"><span><b>MODA SUIT</b><small>Boutique Suites &amp; Arka Bahçe</small></span></a>
+  const header = `<header class="top"><a class="brand" href="${home}"><img src="/assets/main-logo.jpg" alt="Moda Suite Kadıköy İstanbul Logo" width="46" height="46"><span><b>MODA SUITE</b><small>Boutique Suites &amp; Arka Bahçe</small></span></a>
 <div class="isl"><nav aria-label="Menü">${sec.map(([h, t], i) => `<a href="${h}"${(i === 2 && onRooms) || (i === 5 && onAbout) ? ' class="on" aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>
 <div class="lng" role="group" aria-label="Language">${LANG_SWITCH.map(([h, t]) => `<a href="${h}" hreflang="${t.toLowerCase()}"${t.toLowerCase() === lang ? ' class="on"' : ''}>${t}</a>`).join('')}</div>
 <a class="ic ig" href="${H.ig}" rel="nofollow noopener" target="_blank" title="Instagram @modasuitehotel" aria-label="Instagram">${igSvg}</a><a class="ic fb" href="${H.fb}" rel="nofollow noopener" target="_blank" title="Facebook @modasuitehotel" aria-label="Facebook">f</a><a class="ic tt" href="${H.tt}" rel="nofollow noopener" target="_blank" title="TikTok @moda.suite" aria-label="TikTok">${ttSvg}</a>
@@ -265,11 +265,11 @@ function layout({ path, lang = 'tr', title, desc, h1, crumbs = [], heroImg, ogIm
 <a class="ic go" href="${book}">${esc(N.cta)} ↗</a><i class="pr" id="pr"></i></div></header>`;
   const pages = lang === 'tr'
     ? [['/odalar/', 'Odalar & Süitler'], ['/galeri/', 'Galeri'], ['/hakkimizda/', 'Hakkımızda'], ['/kadikoy-otel/', 'Kadıköy Otel'], ['/moda-otel/', 'Moda Otel'], ['/kadikoy-jakuzili-otel/', 'Kadıköy Jakuzili Süit'], ['/kadikoy-gunluk-kiralik-daire/', 'Kadıköy Günlük Kiralık Daire'], ['/kadikoy-pansiyon/', 'Kadıköy Pansiyon'], ['/kadikoy-semtleri-ve-ulasim/', 'Kadıköy Konum & Semtler']]
-    : [['/en/', 'Moda Suit Hotel'], ['/odalar/', 'Suites & Rooms'], ['/galeri/', 'Photo Gallery'], ['/musteri.html', 'Arka Bahçe & Menu']];
+    : [['/en/', 'Moda Suite Hotel'], ['/odalar/', 'Suites & Rooms'], ['/galeri/', 'Photo Gallery'], ['/musteri.html', 'Arka Bahçe & Menu']];
   const legal = [['/kvkk-aydinlatma-metni.html', lang === 'tr' ? 'KVKK Aydınlatma Metni' : F.legalPrivacy], ['/?yasal=terms', F.legalTerms], ['/?yasal=refund', F.legalRefund], ['/?yasal=cookies', 'Çerez Politikası'], ['/?yasal=corporate', 'Kurumsal & E-Fatura']];
   const cp = F.copyright.split('. ');
   const footer = `<footer><div class="glass"><img class="bn" src="/assets/logo-banner.png?v=2" alt="" aria-hidden="true" loading="lazy"><div class="sh"></div>
-<div class="fg"><div><div class="em"><img src="/assets/glass-emblem-logo.jpg" alt="Moda Suit Kadıköy İstanbul" width="76" height="76" loading="lazy"><div><h3>MODA SUIT</h3><p style="color:#fcd34d">${esc(F.subtitle)}</p><p>${esc(F.subtext)}</p><p style="font-size:10.5px">KDV (%10) ve %2 Konaklama Vergisi dahildir.</p></div></div>
+<div class="fg"><div><div class="em"><img src="/assets/glass-emblem-logo.jpg" alt="Moda Suite Kadıköy İstanbul" width="76" height="76" loading="lazy"><div><h3>MODA SUITE</h3><p style="color:#fcd34d">${esc(F.subtitle)}</p><p>${esc(F.subtext)}</p><p style="font-size:10.5px">KDV (%10) ve %2 Konaklama Vergisi dahildir.</p></div></div>
 <p style="margin:12px 0 0;font-size:12px;color:#e7e5e4"><strong style="color:#fcd34d">${esc(F.addressLabel)}</strong> Caferağa Mah., Rıza Paşa Sok. No:33, Moda / Kadıköy, İstanbul</p>
 <a class="mp" href="${H.maps}" rel="nofollow noopener" target="_blank">📍 ${esc(F.mapsBtn)}</a>
 <div class="bdg">${F.badges.map((b) => `<span>${esc(b)}</span>`).join('')}</div></div>
@@ -287,7 +287,7 @@ function layout({ path, lang = 'tr', title, desc, h1, crumbs = [], heroImg, ogIm
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Moda Suit">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Moda Suite">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${canon}">
@@ -339,7 +339,7 @@ ${lds}
 <div class="bgimg" aria-hidden="true"></div><div class="bgfade" aria-hidden="true"></div>
 ${header}
 <section class="hero"><div class="glass">${heroImg ? `<img src="${img(heroImg)}" alt="${esc(h1)}" fetchpriority="high">` : ''}<div class="in">
-${crumbs.length ? `<p class="crumb"><a href="/">Moda Suit</a> › ${crumbs.map(([p, n]) => `<a href="${p}">${esc(n)}</a> › `).join('')}${esc(h1)}</p>` : ''}
+${crumbs.length ? `<p class="crumb"><a href="/">Moda Suite</a> › ${crumbs.map(([p, n]) => `<a href="${p}">${esc(n)}</a> › `).join('')}${esc(h1)}</p>` : ''}
 ${badge ? `<span class="pill">${esc(badge)}</span>` : ''}
 <h1>${h1Html(h1)}</h1>${lead ? `<p class="lead">${lead}</p>` : ''}${heroExtra}
 <div class="cta"><a class="btn gold" href="${book}">${bookLbl}</a><a class="btn wa" href="${wa(waText)}" rel="nofollow">${waLbl} ${H.waPretty}</a><a class="btn line" href="${H.phoneHref}">☎ ${H.phone}</a></div>
@@ -361,7 +361,7 @@ var n=new Date(),dd=Math.ceil((new Date(n.getFullYear()+1,0,1)-n)/864e5);if(n.ge
 </body></html>`;
 }
 
-const roomCard = (s, lang = 'tr', nameOverride) => `<article class="card"><a href="${roomUrl(s)}"><img src="${img(s.cover)}" alt="${esc(s.name)} — Moda Suit Kadıköy" loading="lazy" width="600" height="450"></a><div class="b">
+const roomCard = (s, lang = 'tr', nameOverride) => `<article class="card"><a href="${roomUrl(s)}"><img src="${img(s.cover)}" alt="${esc(s.name)} — Moda Suite Kadıköy" loading="lazy" width="600" height="450"></a><div class="b">
 <h3><a href="${roomUrl(s)}">${esc(nameOverride || s.name)}</a></h3>
 <p class="m">${esc(s.area)} · ${esc(LANG_CAP[lang](s))}</p>
 <p style="margin:0"><span class="price">${tl(s.price)}</span> <span class="m">${{ tr: '/ gece’den başlayan', en: '/ night from', ru: '/ ночь, от', de: '/ Nacht ab' }[lang]}</span></p>
@@ -389,7 +389,7 @@ const faqBlock = (items) => ({
 });
 
 const BASE_FAQ = [
-  ['Moda Suit Hotel nerede?', `${H.street}, ${H.district} adresindeyiz — Moda’nın kalbinde, Bahariye ve Kadife Sokak’a birkaç dakika, Kadıköy iskelesine yürüme mesafesinde.`],
+  ['Moda Suite Hotel nerede?', `${H.street}, ${H.district} adresindeyiz — Moda’nın kalbinde, Bahariye ve Kadife Sokak’a birkaç dakika, Kadıköy iskelesine yürüme mesafesinde.`],
   ['Giriş ve çıkış saatleri nedir?', `Giriş ${H.checkIn}, çıkış ${H.checkOut}. Erken giriş / geç çıkış müsaitliğe göre WhatsApp’tan ayarlanır.`],
   ['Kahvaltı var mı?', `Evet. Otelin içindeki Arka Bahçe’de her gün ${H.breakfast} arası kahvaltı servisi vardır (oda fiyatına dahil değilse ayrıca ücretlendirilir).`],
   ['Doğrudan rezervasyon nasıl yapılır?', `Sitemizden tarih seçerek ya da WhatsApp (${H.waPretty}) / telefon (${H.phone}) üzerinden doğrudan rezervasyon yapabilirsiniz. Doğrudan rezervasyonda platform komisyonu yoktur.`],
@@ -401,9 +401,9 @@ const add = (p, html) => pages.push([p, html]);
 
 // ---------- Odalar listesi ----------
 {
-  const body = `<h2>Tüm süitler</h2><p>Moda Suit’te ${SUITES_DATA.length} süit var: bahçeye açılan odalar, mutfaklı 1+1 ve 2+1 daireler, üst kat deluxe oda ve jakuzili teraslı süit. Fiyatlar tarihe göre değişir; güncel fiyat ve müsaitlik için oda sayfasından rezervasyona geçebilirsiniz.</p>
+  const body = `<h2>Tüm süitler</h2><p>Moda Suite’te ${SUITES_DATA.length} süit var: bahçeye açılan odalar, mutfaklı 1+1 ve 2+1 daireler, üst kat deluxe oda ve jakuzili teraslı süit. Fiyatlar tarihe göre değişir; güncel fiyat ve müsaitlik için oda sayfasından rezervasyona geçebilirsiniz.</p>
 <div class="grid">${SUITES_DATA.map((s) => roomCard(s)).join('')}</div>${facts()}`;
-  add('/odalar/', layout({ path: '/odalar/', title: 'Odalar & Süitler | Moda Suit Hotel Kadıköy', desc: `Kadıköy Moda’da ${SUITES_DATA.length} butik süit: bahçeli oda, mutfaklı 1+1 ve 2+1 daire, jakuzili teras süit. ${tl(minPrice)}’den başlayan fiyatlarla doğrudan rezervasyon.`, h1: 'Odalar & Süitler', crumbs: [], heroImg: SUITES_DATA[8].gallery[0] || SUITES_DATA[8].cover, lead: 'Ailenize, iş seyahatinize ya da kaçamağınıza uygun süiti seçin.', body, ld: [hotelLd()] }));
+  add('/odalar/', layout({ path: '/odalar/', title: 'Odalar & Süitler | Moda Suite Hotel Kadıköy', desc: `Kadıköy Moda’da ${SUITES_DATA.length} butik süit: bahçeli oda, mutfaklı 1+1 ve 2+1 daire, jakuzili teras süit. ${tl(minPrice)}’den başlayan fiyatlarla doğrudan rezervasyon.`, h1: 'Odalar & Süitler', crumbs: [], heroImg: SUITES_DATA[8].gallery[0] || SUITES_DATA[8].cover, lead: 'Ailenize, iş seyahatinize ya da kaçamağınıza uygun süiti seçin.', body, ld: [hotelLd()] }));
 }
 
 // ---------- Her oda ----------
@@ -419,7 +419,7 @@ for (const s of SUITES_DATA) {
 </div>
 <section class="glass box"><p class="eyebrow">${pics.length} fotoğraf</p><h2>Odayı yakından görün</h2><div class="gal bento">${pics.map((p, i) => `<img src="${img(p)}" alt="${esc(s.name)} fotoğraf ${i + 1}" loading="${i < 3 ? 'eager' : 'lazy'}" width="460" height="345"${i === pics.length - 1 ? bentoSpan(pics.length) : ''}>`).join('')}</div></section>
 <section class="glass box"><p class="eyebrow">Moda, Kadıköy</p><h2>Konum ve yakın yerler</h2>${nearbyTable()}</section>
-<section class="glass box"><p class="eyebrow">Moda Suit</p><h2>Diğer süitler</h2><div class="grid">${others.map((o) => roomCard(o)).join('')}</div></section>`;
+<section class="glass box"><p class="eyebrow">Moda Suite</p><h2>Diğer süitler</h2><div class="grid">${others.map((o) => roomCard(o)).join('')}</div></section>`;
   const ld = {
     '@context': 'https://schema.org', '@type': 'HotelRoom', name: s.name, description: s.spatialNote,
     image: pics.slice(0, 4).map((p) => SITE + img(p)), floorSize: { '@type': 'QuantitativeValue', value: parseInt(s.area), unitCode: 'MTK' },
@@ -427,7 +427,7 @@ for (const s of SUITES_DATA) {
     offers: { '@type': 'Offer', price: s.price, priceCurrency: 'TRY', url: SITE + bookUrl(s), availability: 'https://schema.org/InStock' },
   };
   const ogRoomImg = pics.find((p) => /\.(jpe?g|png)$/i.test(p)) || '/og-preview.jpg';
-  add(roomUrl(s), layout({ path: roomUrl(s), title: `${s.name} | Kadıköy Moda Suit Hotel`, desc: `${s.name}: ${s.tagline}. ${s.area}, ${s.capacity}. ${tl(s.price)}’den başlayan fiyat. Kadıköy Moda, Caferağa — doğrudan rezervasyon.`, h1: s.name, crumbs: [['/odalar/', 'Odalar']], heroImg: s.cover, ogImg: ogRoomImg, lead: esc(s.tagline), badge: s.badge, book: bookUrl(s), body, ld: [ld, hotelLd()] }));
+  add(roomUrl(s), layout({ path: roomUrl(s), title: `${s.name} | Kadıköy Moda Suite Hotel`, desc: `${s.name}: ${s.tagline}. ${s.area}, ${s.capacity}. ${tl(s.price)}’den başlayan fiyat. Kadıköy Moda, Caferağa — doğrudan rezervasyon.`, h1: s.name, crumbs: [['/odalar/', 'Odalar']], heroImg: s.cover, ogImg: ogRoomImg, lead: esc(s.tagline), badge: s.badge, book: bookUrl(s), body, ld: [ld, hotelLd()] }));
 }
 
 // ---------- Konu sayfaları (TR) ----------
@@ -435,64 +435,64 @@ const byIds = (...n) => n.map((x) => SUITES_DATA.find((s) => s.roomNum === Strin
 const TOPICS = [
   {
     path: '/kadikoy-otel/', kw: 'Kadıköy otel',
-    title: `Kadıköy Otel — Moda’da Butik Süitler | ${tl(minPrice)}’den | Moda Suit Hotel`,
+    title: `Kadıköy Otel — Moda’da Butik Süitler | ${tl(minPrice)}’den | Moda Suite Hotel`,
     desc: `Kadıköy’de otel mi arıyorsunuz? Moda’nın kalbinde ${SUITES_DATA.length} butik süit, Arka Bahçe kahvaltısı, iskele ve Bahariye’ye yürüme mesafesi. Google’da ${H.rating}★ (${H.reviews} yorum). Doğrudan rezervasyon.`,
-    h1: 'Kadıköy’de Otel: Moda Suit Hotel', hero: 'assets/hotel/10-numara/teras.jpg',
+    h1: 'Kadıköy’de Otel: Moda Suite Hotel', hero: 'assets/hotel/10-numara/teras.jpg',
     lead: 'Kadıköy’ün en yaşanası semti Moda’da, kafelere, sahile ve vapura yürüme mesafesinde butik süitler.',
-    intro: `<p>Kadıköy’de konaklamak; vapurla Avrupa yakasına 20 dakikada geçmek, akşam Kadife Sokak’ta, sabah Moda sahilinde olmak demek. Moda Suit Hotel, Caferağa Mahallesi Rıza Paşa Sokak’ta, Süreyya Operası’na ve Bahariye Caddesi’ne birkaç dakika uzaklıkta. Klasik otel odası yerine geniş süitler sunuyoruz: çiftler için butik odalar, aileler için 2+1 daireler, özel günler için jakuzili teras süit.</p>
+    intro: `<p>Kadıköy’de konaklamak; vapurla Avrupa yakasına 20 dakikada geçmek, akşam Kadife Sokak’ta, sabah Moda sahilinde olmak demek. Moda Suite Hotel, Caferağa Mahallesi Rıza Paşa Sokak’ta, Süreyya Operası’na ve Bahariye Caddesi’ne birkaç dakika uzaklıkta. Klasik otel odası yerine geniş süitler sunuyoruz: çiftler için butik odalar, aileler için 2+1 daireler, özel günler için jakuzili teras süit.</p>
 <p>Otelin içindeki <strong>Arka Bahçe</strong>’de her sabah ${H.breakfast} arası kahvaltı servisi var. Resepsiyonumuz ve WhatsApp hattımız 7/24 açık.</p>`,
     rooms: SUITES_DATA,
-    faq: [['Kadıköy’de nerede kalınır?', 'Moda, Kadıköy’ün hem sakin hem merkezi bölgesidir: sahil, kafeler, barlar ve iskele yürüme mesafesindedir. Moda Suit Hotel tam bu bölgededir.'], ...BASE_FAQ],
+    faq: [['Kadıköy’de nerede kalınır?', 'Moda, Kadıköy’ün hem sakin hem merkezi bölgesidir: sahil, kafeler, barlar ve iskele yürüme mesafesindedir. Moda Suite Hotel tam bu bölgededir.'], ...BASE_FAQ],
   },
   {
     path: '/moda-otel/', kw: 'Moda otel',
-    title: 'Moda Otel — Kadıköy Moda’da Butik Otel & Süitler | Moda Suit',
+    title: 'Moda Otel — Kadıköy Moda’da Butik Otel & Süitler | Moda Suite',
     desc: 'Kadıköy Moda’da butik otel: Moda sahiline, Kadife Sokak’a ve Bahariye’ye yürüme mesafesinde süitler, Arka Bahçe kahvaltısı. Doğrudan rezervasyon, WhatsApp 7/24.',
     h1: 'Moda’da Otel: Semtin Kalbinde Butik Süitler', hero: 'assets/69258.jpg',
     lead: 'Tarihi Moda sokaklarında, tramvay hattının yanında, sahile birkaç dakika.',
-    intro: `<p>Moda; Kadıköy’ün sahil kenarındaki, kafeleri, sahafları, dondurmacıları ve gün batımıyla bilinen semti. Moda Suit Hotel, tarihi bir binada, Moda’nın en canlı sokaklarına yürüme mesafesinde. Moda Parkı ve sahil yürüyüş yolu, Moda Caddesi’ndeki kafeler, Kadife Sokak’taki barlar ve Süreyya Operası’ndaki gösteriler kapınızın önünde.</p>
+    intro: `<p>Moda; Kadıköy’ün sahil kenarındaki, kafeleri, sahafları, dondurmacıları ve gün batımıyla bilinen semti. Moda Suite Hotel, tarihi bir binada, Moda’nın en canlı sokaklarına yürüme mesafesinde. Moda Parkı ve sahil yürüyüş yolu, Moda Caddesi’ndeki kafeler, Kadife Sokak’taki barlar ve Süreyya Operası’ndaki gösteriler kapınızın önünde.</p>
 <p>Odalarımız standart otel odasından büyük: çoğu ayrı salonlu, bir kısmı mutfaklı. Uzun konaklamalar ve aileler için idealdir.</p>`,
     rooms: SUITES_DATA,
-    faq: [['Moda’da otel fiyatları ne kadar?', `Moda Suit’te süit fiyatları gecelik ${tl(minPrice)}’den başlar; tarih, kişi sayısı ve odaya göre değişir.`], ...BASE_FAQ],
+    faq: [['Moda’da otel fiyatları ne kadar?', `Moda Suite’te süit fiyatları gecelik ${tl(minPrice)}’den başlar; tarih, kişi sayısı ve odaya göre değişir.`], ...BASE_FAQ],
   },
   {
     path: '/kadikoy-gunluk-kiralik-daire/', kw: 'Kadıköy günlük kiralık daire',
-    title: 'Kadıköy Günlük Kiralık Daire — Mutfaklı 1+1 & 2+1 | Moda Suit',
+    title: 'Kadıköy Günlük Kiralık Daire — Mutfaklı 1+1 & 2+1 | Moda Suite',
     desc: 'Kadıköy Moda’da günlük kiralık daire: mutfaklı 1+1 ve 2+1 süitler, otel hizmeti, temizlik, 7/24 destek. Günlük, haftalık ve uzun süreli konaklama.',
     h1: 'Kadıköy’de Günlük Kiralık Daire (Otel Güvencesiyle)', hero: 'assets/hotel/6-numara/oturma-odasi3.jpg',
     lead: 'Ev konforu + otel hizmeti: mutfaklı, salonlu daireler; temizlik, resepsiyon ve kahvaltı seçeneğiyle.',
-    intro: `<p>Günlük kiralık daire arayanların en çok yaşadığı sorunlar belli: anahtar teslimi, temizlik, fotoğraftakinden farklı çıkan ev. Moda Suit’teki mutfaklı süitler <strong>lisanslı bir konaklama tesisinin</strong> parçası; giriş resepsiyondan yapılır, temizlik ekibi ve 7/24 WhatsApp desteği vardır.</p>
+    intro: `<p>Günlük kiralık daire arayanların en çok yaşadığı sorunlar belli: anahtar teslimi, temizlik, fotoğraftakinden farklı çıkan ev. Moda Suite’teki mutfaklı süitler <strong>lisanslı bir konaklama tesisinin</strong> parçası; giriş resepsiyondan yapılır, temizlik ekibi ve 7/24 WhatsApp desteği vardır.</p>
 <p>Oda 5, 7 ve 8 mutfaklı 1+1, Oda 6 ise iki yatak odalı 2+1 dairedir. Hepsinde ankastre mutfak, buzdolabı, fiber Wi-Fi ve Smart TV bulunur. Haftalık ve aylık konaklamalar için WhatsApp’tan özel fiyat isteyebilirsiniz.</p>`,
     rooms: byIds(5, 6, 7, 8, 10),
     faq: [['Haftalık / aylık kiralama yapıyor musunuz?', 'Evet. Uzun süreli konaklamalar için WhatsApp’tan tarihlerinizi yazın, size özel fiyat iletelim.'], ['Dairelerde mutfak eşyası var mı?', 'Evet: ocak, buzdolabı, kettle, tabak-çatal-bıçak ve temel mutfak gereçleri bulunur.'], ...BASE_FAQ],
   },
   {
     path: '/kadikoy-suit-otel/', kw: 'Kadıköy suit otel',
-    title: 'Kadıköy Suit Otel & Apart Otel — 1+1, 2+1 Süitler | Moda Suit',
+    title: 'Kadıköy Suit Otel & Apart Otel — 1+1, 2+1 Süitler | Moda Suite',
     desc: 'Kadıköy’de suit otel / apart otel: salonlu 1+1 ve 2+1 süitler, mutfaklı daireler, jakuzili teras süit. Moda’nın merkezinde, doğrudan rezervasyon.',
     h1: 'Kadıköy Suit Otel & Apart Otel', hero: 'assets/hotel/8-numara/oturma-odasi.avif',
     lead: 'Ayrı salonlu, geniş, mutfaklı süitler — klasik otel odasından fazlası.',
-    intro: `<p>Suit otel, yatak odasıyla oturma alanı ayrı olan, daha geniş konaklama demektir. Moda Suit’teki süitlerin büyük kısmı 40–68 m² arasındadır; 1+1 süitlerde ayrı salon, 2+1 süitlerde iki ayrı yatak odası vardır. Apart otel konforunu arayanlar için mutfaklı süitlerimiz uygundur.</p>`,
+    intro: `<p>Suit otel, yatak odasıyla oturma alanı ayrı olan, daha geniş konaklama demektir. Moda Suite’teki süitlerin büyük kısmı 40–68 m² arasındadır; 1+1 süitlerde ayrı salon, 2+1 süitlerde iki ayrı yatak odası vardır. Apart otel konforunu arayanlar için mutfaklı süitlerimiz uygundur.</p>`,
     rooms: byIds(2, 5, 6, 7, 8, 10),
     faq: BASE_FAQ,
   },
   {
     path: '/kadikoy-jakuzili-otel/', kw: 'Kadıköy jakuzili otel',
-    title: 'Kadıköy Jakuzili Otel — Teraslı 2+1 Kral Süit | Moda Suit',
+    title: 'Kadıköy Jakuzili Otel — Teraslı 2+1 Kral Süit | Moda Suite',
     desc: 'Kadıköy Moda’da jakuzili oda: özel teraslı, jakuzili banyolu 2+1 süit (68 m²). Yıldönümü, evlilik teklifi ve özel günler için. Doğrudan rezervasyon.',
     h1: 'Kadıköy’de Jakuzili & Teraslı Süit', hero: 'assets/hotel/10-numara/jakuzi-banyo.jpg',
     lead: 'Özel teras, jakuzili banyo ve iki yatak odası — Moda’nın çatısında.',
-    intro: `<p>Oda 10, Moda Suit’in en özel süiti: 68 m², özel açık teras, jakuzili banyo, iki ayrı yatak odası ve geniş salon. Yıldönümleri, doğum günleri, evlilik teklifleri ya da kalabalık aile konaklamaları için idealdir. Özel gün süslemesi için WhatsApp’tan bize yazabilirsiniz.</p>`,
+    intro: `<p>Oda 10, Moda Suite’in en özel süiti: 68 m², özel açık teras, jakuzili banyo, iki ayrı yatak odası ve geniş salon. Yıldönümleri, doğum günleri, evlilik teklifleri ya da kalabalık aile konaklamaları için idealdir. Özel gün süslemesi için WhatsApp’tan bize yazabilirsiniz.</p>`,
     rooms: byIds(10, 9, 6),
     faq: [['Jakuzi odanın içinde mi?', 'Jakuzi, Oda 10’un kendi banyosundadır; yalnızca o süitin misafirleri kullanır.'], ...BASE_FAQ],
   },
   {
     path: '/kadikoy-pansiyon/', kw: 'Kadıköy pansiyon',
-    title: 'Kadıköy Pansiyon — Lisanslı, Kahvaltılı, Moda’da | Moda Suit',
+    title: 'Kadıköy Pansiyon — Lisanslı, Kahvaltılı, Moda’da | Moda Suite',
     desc: 'Kadıköy’de pansiyon arayanlara: Kültür ve Turizm Bakanlığı belgeli, Moda’da kahvaltılı butik konaklama. Uygun fiyat, temiz odalar, 7/24 destek.',
     h1: 'Kadıköy’de Belgeli Pansiyon & Butik Konaklama', hero: 'assets/hotel/3-numara/oda1.avif',
     lead: 'Turizm İşletmesi Belgeli (Moda Pansiyon) — samimi, temiz, merkezi.',
-    intro: `<p>Moda Suit Hotel, Kültür ve Turizm Bakanlığı Turizm İşletmesi Belgesi’ne sahip <strong>Moda Pansiyon</strong> olarak faaliyet gösterir. Pansiyonun samimiyetini otel düzeniyle birleştiriyoruz: resepsiyon, günlük temizlik, Arka Bahçe kahvaltısı ve 7/24 WhatsApp desteği.</p>`,
+    intro: `<p>Moda Suite Hotel, Kültür ve Turizm Bakanlığı Turizm İşletmesi Belgesi’ne sahip <strong>Moda Pansiyon</strong> olarak faaliyet gösterir. Pansiyonun samimiyetini otel düzeniyle birleştiriyoruz: resepsiyon, günlük temizlik, Arka Bahçe kahvaltısı ve 7/24 WhatsApp desteği.</p>`,
     rooms: byIds(3, 4, 9, 2),
     faq: BASE_FAQ,
   },
@@ -519,12 +519,12 @@ for (const t of TOPICS) {
     ['Acıbadem, Koşuyolu, Hasanpaşa', 'Hastaneler ve iş merkezleri; hastane ziyaretleri ve iş seyahatleri için Moda’da konaklamak pratik. Araçla 10–15 dakika.'],
     ['Fikirtepe, Eğitim, Dumlupınar, Sahrayıcedit, Erenköy, Suadiye, Bostancı, Kozyatağı, 19 Mayıs, Merdivenköy, Zühtüpaşa, Rasimpaşa, Feneryolu, Hasanpaşa', 'Kadıköy’ün diğer mahalleleri — hepsine Moda’dan metro, minibüs, otobüs ya da taksiyle kolayca ulaşılır.'],
   ];
-  const body = `<p>Moda Suit Hotel, Kadıköy ilçesinin Caferağa Mahallesi’nde, Moda’dadır. Kadıköy’ün hangi semtine gelirseniz gelin — iş, hastane ziyareti, maç, konser ya da tatil — Moda’dan ulaşım kolaydır.</p>
+  const body = `<p>Moda Suite Hotel, Kadıköy ilçesinin Caferağa Mahallesi’nde, Moda’dadır. Kadıköy’ün hangi semtine gelirseniz gelin — iş, hastane ziyareti, maç, konser ya da tatil — Moda’dan ulaşım kolaydır.</p>
 <h2>Kadıköy semtleri ve oteller arası mesafe</h2>${SEMT.map(([a, b]) => `<h3>${esc(a)}</h3><p>${esc(b)}</p>`).join('')}
 <h2>Önemli noktalara uzaklık</h2>${nearbyTable()}
 <h2>Havalimanından nasıl gelinir?</h2><p><strong>Sabiha Gökçen (SAW):</strong> Taksiyle 35–50 dk; ya da Havabüs ile Kadıköy’e. <strong>İstanbul Havalimanı (IST):</strong> Taksiyle 60–90 dk; ya da Havaist ile Kadıköy’e. Resepsiyonumuz taksi ve transfer için yardımcı olur.</p>
 <h2>Odalar</h2><div class="grid">${SUITES_DATA.slice(0, 6).map((s) => roomCard(s)).join('')}</div>`;
-  add('/kadikoy-semtleri-ve-ulasim/', layout({ path: '/kadikoy-semtleri-ve-ulasim/', title: 'Kadıköy Semtleri & Ulaşım Rehberi — Moda’dan Her Yere | Moda Suit Hotel', desc: 'Kadıköy’ün semtleri (Moda, Caferağa, Bahariye, Yeldeğirmeni, Fenerbahçe, Göztepe, Acıbadem…) ve Moda Suit Hotel’den ulaşım süreleri; havalimanı transferi.', h1: 'Kadıköy Semtleri & Ulaşım', heroImg: 'assets/manzara1.webp', lead: 'Kadıköy’de nereye gidecekseniz, Moda’dan ulaşmak kolay.', body, ld: [hotelLd()] }));
+  add('/kadikoy-semtleri-ve-ulasim/', layout({ path: '/kadikoy-semtleri-ve-ulasim/', title: 'Kadıköy Semtleri & Ulaşım Rehberi — Moda’dan Her Yere | Moda Suite Hotel', desc: 'Kadıköy’ün semtleri (Moda, Caferağa, Bahariye, Yeldeğirmeni, Fenerbahçe, Göztepe, Acıbadem…) ve Moda Suite Hotel’den ulaşım süreleri; havalimanı transferi.', h1: 'Kadıköy Semtleri & Ulaşım', heroImg: 'assets/manzara1.webp', lead: 'Kadıköy’de nereye gidecekseniz, Moda’dan ulaşmak kolay.', body, ld: [hotelLd()] }));
 }
 
 // ---------- Galeri (eski /galeri adresi) ----------
@@ -532,15 +532,15 @@ for (const t of TOPICS) {
   const all = SUITES_DATA.flatMap((s) => [s.cover, ...s.gallery].map((p) => [p, s]));
   const body = `<p>Odalarımızdan ve Arka Bahçe’den fotoğraflar. Bir fotoğrafa tıklayarak o odanın sayfasına gidebilirsiniz.</p>
 <div class="gal">${all.map(([p, s], i) => `<a href="${roomUrl(s)}"><img src="${img(p)}" alt="${esc(s.name)} — fotoğraf" loading="${i < 6 ? 'eager' : 'lazy'}" width="460" height="345"></a>`).join('')}</div>`;
-  add('/galeri/', layout({ path: '/galeri/', title: 'Galeri — Moda Suit Hotel Kadıköy Fotoğrafları', desc: 'Moda Suit Hotel & Arka Bahçe fotoğraf galerisi: süitler, jakuzili teras, mutfaklı daireler, bahçe ve Moda manzaraları.', h1: 'Fotoğraf Galerisi', heroImg: 'assets/hotel/10-numara/teras.jpg', body, ld: [hotelLd()] }));
+  add('/galeri/', layout({ path: '/galeri/', title: 'Galeri — Moda Suite Hotel Kadıköy Fotoğrafları', desc: 'Moda Suite Hotel & Arka Bahçe fotoğraf galerisi: süitler, jakuzili teras, mutfaklı daireler, bahçe ve Moda manzaraları.', h1: 'Fotoğraf Galerisi', heroImg: 'assets/hotel/10-numara/teras.jpg', body, ld: [hotelLd()] }));
 }
 
 // ---------- Hakkımızda (eski /hakkımızda-1) ----------
 {
   const fq = faqBlock(BASE_FAQ);
-  const body = `<p class="eyebrow">MODA SUIT HOTEL &amp; ARKA BAHÇE • KADIKÖY</p>
+  const body = `<p class="eyebrow">MODA SUITE HOTEL &amp; ARKA BAHÇE • KADIKÖY</p>
 <h2>Moda’nın Kalbinde Butik Konaklama &amp; Avlu Yaşamı</h2>
-<p>Moda Suit Hotel &amp; Arka Bahçe, Kadıköy Moda’da (Caferağa Mah., Rıza Paşa Sok. No:33) tarihi bir binada hizmet veren bağımsız butik bir konaklama tesisidir. Resmi olarak <strong>Moda Pansiyon</strong> adıyla, T.C. Kültür ve Turizm Bakanlığı <strong>Turizm İşletmesi Belgesi (27443)</strong> ve Kadıköy Belediyesi Ruhsatı (<strong>2026/12</strong>) ile faaliyet gösterir; işletmeci <strong>Gulex Turizm Otelcilik Ltd. Şti.</strong>’dir.</p>
+<p>Moda Suite Hotel &amp; Arka Bahçe, Kadıköy Moda’da (Caferağa Mah., Rıza Paşa Sok. No:33) tarihi bir binada hizmet veren bağımsız butik bir konaklama tesisidir. Resmi olarak <strong>Moda Pansiyon</strong> adıyla, T.C. Kültür ve Turizm Bakanlığı <strong>Turizm İşletmesi Belgesi (27443)</strong> ve Kadıköy Belediyesi Ruhsatı (<strong>2026/12</strong>) ile faaliyet gösterir; işletmeci <strong>Gulex Turizm Otelcilik Ltd. Şti.</strong>’dir.</p>
 <p>Standart otel odaları yerine her biri farklı karakterde tasarlanmış <strong>${SUITES_DATA.length} butik süitimiz</strong> (özel Türk hamamlı bahçe süit, mutfaklı 1+1 ve 2+1 aile süitleri, jakuzili çatı teras süiti), otelimizin avlusundaki <strong>Arka Bahçe</strong> kafe-restoranımız ve <strong>7/24 resepsiyonumuzla</strong> misafirlerimize ev konforunda bir İstanbul deneyimi sunuyoruz.</p>
 <ul class="feat">
 <li>Turizm İşletmesi Belgeli &amp; 1774 KBS uyumlu güvenli tesis</li>
@@ -551,7 +551,7 @@ for (const t of TOPICS) {
 <li>Doğrudan rezervasyonda aracı komisyonsuz en iyi fiyat garantisi</li>
 </ul>
 ${facts()}${fq.html}`;
-  add('/hakkimizda/', layout({ path: '/hakkimizda/', title: 'Hakkımızda — Moda Suit Hotel & Arka Bahçe, Kadıköy', desc: 'Moda Suit Hotel & Arka Bahçe: Kadıköy Moda’da tarihi binada butik süitler, Arka Bahçe kafe-restoran, 7/24 resepsiyon. Turizm İşletmesi Belgeli Moda Pansiyon.', h1: 'Hakkımızda', heroImg: 'assets/69258.jpg', lead: 'Kadıköy Moda’da tarihi dokuyu modern süit konforuyla buluşturan butik otel ve Arka Bahçe yaşam alanı.', crumbs: [], body, ld: [hotelLd(), fq.ld] }));
+  add('/hakkimizda/', layout({ path: '/hakkimizda/', title: 'Hakkımızda — Moda Suite Hotel & Arka Bahçe, Kadıköy', desc: 'Moda Suite Hotel & Arka Bahçe: Kadıköy Moda’da tarihi binada butik süitler, Arka Bahçe kafe-restoran, 7/24 resepsiyon. Turizm İşletmesi Belgeli Moda Pansiyon.', h1: 'Hakkımızda', heroImg: 'assets/69258.jpg', lead: 'Kadıköy Moda’da tarihi dokuyu modern süit konforuyla buluşturan butik otel ve Arka Bahçe yaşam alanı.', crumbs: [], body, ld: [hotelLd(), fq.ld] }));
 }
 
 // ---------- Yabancı dil sayfaları ----------
@@ -562,30 +562,30 @@ const ROOM_NAMES = {
 };
 const FOREIGN = {
   en: {
-    title: `Hotel in Kadıköy, Istanbul — Boutique Suites in Moda | Moda Suit Hotel`,
+    title: `Hotel in Kadıköy, Istanbul — Boutique Suites in Moda | Moda Suite Hotel`,
     desc: `Boutique hotel in Moda, Kadıköy (Istanbul, Asian side): ${SUITES_DATA.length} suites incl. kitchen apartments and a rooftop Jacuzzi suite, garden breakfast, walk to the ferry, Bahariye and Kadife Street. Book direct.`,
     h1: 'Boutique Hotel in Moda, Kadıköy — Istanbul', lead: 'Spacious suites in Istanbul’s most charming neighbourhood, a short walk from the sea, cafés and the ferry to the old city.',
-    intro: `<p>Moda Suit Hotel is located at ${esc(H.street)}, in Moda — the seaside heart of Kadıköy on Istanbul’s Asian side. Take the ferry from Kadıköy pier to Karaköy, Eminönü or Beşiktaş in about 20 minutes, then come back to quiet streets full of cafés, bars and sunsets.</p>
+    intro: `<p>Moda Suite Hotel is located at ${esc(H.street)}, in Moda — the seaside heart of Kadıköy on Istanbul’s Asian side. Take the ferry from Kadıköy pier to Karaköy, Eminönü or Beşiktaş in about 20 minutes, then come back to quiet streets full of cafés, bars and sunsets.</p>
 <p>Instead of standard rooms we offer suites: boutique rooms for couples, 1- and 2-bedroom apartments with kitchens for families and long stays, and a rooftop suite with a private terrace and Jacuzzi. Breakfast is served daily ${H.breakfast} in our courtyard café, <em>Arka Bahçe</em>. Reception and WhatsApp support 24/7. Check-in ${H.checkIn}, check-out ${H.checkOut}.</p>`,
     near: [['Bahariye Avenue & Süreyya Opera', '3–5 min walk'], ['Kadife Street (bars)', '5 min walk'], ['Moda seaside & park', '7–8 min walk'], ['Kadıköy ferry pier', '12–15 min walk'], ['M4 metro Kadıköy', '10–12 min walk'], ['Sabiha Gökçen Airport (SAW)', '35–50 min by car'], ['Istanbul Airport (IST)', '60–90 min by car']],
     rooms: 'Rooms & suites', loc: 'Location', faqT: 'FAQ',
-    faq: [['Where is Moda Suit Hotel?', `${H.street}, Moda, Kadıköy, ${H.postal} Istanbul, Turkey — the Asian side, near the ferry to the historic peninsula.`], ['Do you have rooms with a kitchen?', 'Yes — suites 5, 6, 7 and 8 have fully equipped kitchens; ideal for families and long stays.'], ['How do I book directly?', `Use the booking form on our website or message us on WhatsApp (${H.waPretty}). Direct bookings have no platform fees.`]],
+    faq: [['Where is Moda Suite Hotel?', `${H.street}, Moda, Kadıköy, ${H.postal} Istanbul, Turkey — the Asian side, near the ferry to the historic peninsula.`], ['Do you have rooms with a kitchen?', 'Yes — suites 5, 6, 7 and 8 have fully equipped kitchens; ideal for families and long stays.'], ['How do I book directly?', `Use the booking form on our website or message us on WhatsApp (${H.waPretty}). Direct bookings have no platform fees.`]],
   },
   ru: {
-    title: 'Отель в Кадыкёе, Стамбул — бутик-люксы в районе Мода | Moda Suit Hotel',
+    title: 'Отель в Кадыкёе, Стамбул — бутик-люксы в районе Мода | Moda Suite Hotel',
     desc: `Бутик-отель в районе Мода, Кадыкёй (азиатская сторона Стамбула): ${SUITES_DATA.length} номеров-люкс, апартаменты с кухней, люкс с террасой и джакузи, завтрак в саду. Бронирование напрямую.`,
     h1: 'Бутик-отель в районе Мода, Кадыкёй — Стамбул', lead: 'Просторные люксы в самом уютном районе Стамбула: море, кафе и паром в старый город рядом.',
-    intro: `<p>Moda Suit Hotel находится по адресу ${esc(H.street)}, в районе Мода — у моря, в сердце Кадыкёя на азиатской стороне Стамбула. Паром от причала Кадыкёй доставит вас в Каракёй, Эминёню или Бешикташ примерно за 20 минут.</p>
+    intro: `<p>Moda Suite Hotel находится по адресу ${esc(H.street)}, в районе Мода — у моря, в сердце Кадыкёя на азиатской стороне Стамбула. Паром от причала Кадыкёй доставит вас в Каракёй, Эминёню или Бешикташ примерно за 20 минут.</p>
 <p>Мы предлагаем номера-люкс: уютные номера для пар, апартаменты с 1 и 2 спальнями и кухней для семей и длительного проживания, а также люкс на крыше с террасой и джакузи. Завтрак ежедневно ${H.breakfast} в нашем дворике-кафе <em>Arka Bahçe</em>. Ресепшн и WhatsApp 24/7. Заезд ${H.checkIn}, выезд ${H.checkOut}.</p>`,
     near: [['Проспект Бахарие и опера Сурейя', '3–5 мин пешком'], ['Улица Кадифе (бары)', '5 мин пешком'], ['Набережная и парк Мода', '7–8 мин пешком'], ['Паромный причал Кадыкёй', '12–15 мин пешком'], ['Метро M4 Кадыкёй', '10–12 мин пешком'], ['Аэропорт Сабиха Гёкчен (SAW)', '35–50 мин на машине'], ['Аэропорт Стамбул (IST)', '60–90 мин на машине']],
     rooms: 'Номера и люксы', loc: 'Расположение', faqT: 'Вопросы и ответы',
     faq: [['Где находится отель?', `${H.street}, Мода, Кадыкёй, ${H.postal} Стамбул, Турция — азиатская сторона, рядом с паромом в исторический центр.`], ['Есть ли номера с кухней?', 'Да — люксы 5, 6, 7 и 8 с полностью оборудованной кухней.'], ['Как забронировать напрямую?', `Через форму на сайте или в WhatsApp (${H.waPretty}). Мы говорим по-русски.`]],
   },
   de: {
-    title: 'Hotel in Kadıköy, Istanbul — Boutique-Suiten in Moda | Moda Suit Hotel',
+    title: 'Hotel in Kadıköy, Istanbul — Boutique-Suiten in Moda | Moda Suite Hotel',
     desc: `Boutique-Hotel in Moda, Kadıköy (asiatische Seite Istanbuls): ${SUITES_DATA.length} Suiten, Apartments mit Küche, Dach-Suite mit Terrasse & Whirlpool, Frühstück im Garten. Direkt buchen.`,
     h1: 'Boutique-Hotel in Moda, Kadıköy — Istanbul', lead: 'Geräumige Suiten im charmantesten Viertel Istanbuls – Meer, Cafés und die Fähre in die Altstadt zu Fuß erreichbar.',
-    intro: `<p>Das Moda Suit Hotel liegt in der ${esc(H.street)}, im Viertel Moda – dem Herzen von Kadıköy auf der asiatischen Seite Istanbuls. Mit der Fähre ab Kadıköy erreichen Sie Karaköy, Eminönü oder Beşiktaş in etwa 20 Minuten.</p>
+    intro: `<p>Das Moda Suite Hotel liegt in der ${esc(H.street)}, im Viertel Moda – dem Herzen von Kadıköy auf der asiatischen Seite Istanbuls. Mit der Fähre ab Kadıköy erreichen Sie Karaköy, Eminönü oder Beşiktaş in etwa 20 Minuten.</p>
 <p>Statt Standardzimmern bieten wir Suiten: Boutique-Zimmer für Paare, Apartments mit 1 oder 2 Schlafzimmern und Küche für Familien und Langzeitaufenthalte sowie eine Dach-Suite mit Terrasse und Whirlpool. Frühstück täglich ${H.breakfast} in unserem Hofcafé <em>Arka Bahçe</em>. Rezeption & WhatsApp rund um die Uhr. Check-in ${H.checkIn}, Check-out ${H.checkOut}.</p>`,
     near: [['Bahariye-Straße & Süreyya-Oper', '3–5 Min. zu Fuß'], ['Kadife-Straße (Bars)', '5 Min. zu Fuß'], ['Moda-Ufer & Park', '7–8 Min. zu Fuß'], ['Fähranleger Kadıköy', '12–15 Min. zu Fuß'], ['Metro M4 Kadıköy', '10–12 Min. zu Fuß'], ['Flughafen Sabiha Gökçen (SAW)', '35–50 Min. mit dem Auto'], ['Flughafen Istanbul (IST)', '60–90 Min. mit dem Auto']],
     rooms: 'Zimmer & Suiten', loc: 'Lage', faqT: 'Häufige Fragen',
@@ -604,7 +604,7 @@ for (const [lang, c] of Object.entries(FOREIGN)) {
 
 // ---------- Dedicated English SEO Landing Pages (International Guests) ----------
 {
-  const enRoomsBody = `<p>Explore all <strong>${SUITES_DATA.length} private boutique suites</strong> at Moda Suit Hotel &amp; Arka Bahçe in Moda, Kadıköy. Every suite includes 1 Gbps Fiber Wi-Fi, silent AC, 4K Smart TV, and daily breakfast option at our courtyard café <em>Arka Bahçe</em>.</p>
+  const enRoomsBody = `<p>Explore all <strong>${SUITES_DATA.length} private boutique suites</strong> at Moda Suite Hotel &amp; Arka Bahçe in Moda, Kadıköy. Every suite includes 1 Gbps Fiber Wi-Fi, silent AC, 4K Smart TV, and daily breakfast option at our courtyard café <em>Arka Bahçe</em>.</p>
 <div class="grid">${SUITES_DATA.map((s) => roomCard(s, 'en', ROOM_NAMES.en[s.roomNum])).join('')}</div>
 <h2>Direct Booking Advantages</h2>
 <ul class="feat">
@@ -615,7 +615,7 @@ for (const [lang, c] of Object.entries(FOREIGN)) {
 </ul>`;
   add('/en/rooms/', layout({
     path: '/en/rooms/', lang: 'en',
-    title: 'Rooms & Boutique Suites in Kadıköy, Moda | Moda Suit Hotel Istanbul',
+    title: 'Rooms & Boutique Suites in Kadıköy, Moda | Moda Suite Hotel Istanbul',
     desc: 'Browse all 9 boutique suites in Kadıköy Moda, Istanbul: Garden Suite with Turkish Hammam, 1+1 & 2+1 kitchen apartments, and Rooftop Jacuzzi Suite. Book direct.',
     h1: 'Rooms & Suites — Kadıköy, Moda',
     lead: 'Spacious 1+1, 2+1 and rooftop Jacuzzi suites steps away from the Moda seaside and Kadıköy ferry pier.',
@@ -634,14 +634,14 @@ for (const [lang, c] of Object.entries(FOREIGN)) {
   enKadikoyFq.html = enKadikoyFq.html.replace('Sık sorulan sorular', 'Frequently Asked Questions');
   add('/en/kadikoy-hotel/', layout({
     path: '/en/kadikoy-hotel/', lang: 'en',
-    title: 'Hotel in Kadıköy, Istanbul (Asian Side) | Moda Suit Hotel & Arka Bahçe',
+    title: 'Hotel in Kadıköy, Istanbul (Asian Side) | Moda Suite Hotel & Arka Bahçe',
     desc: 'Stay in Moda, the cultural and seaside heart of Kadıköy on Istanbul’s Asian side. Boutique suites, courtyard café, 20-min ferry to Old City. Book direct.',
     h1: 'Hotel in Kadıköy — Moda, Istanbul',
     lead: 'Experience Istanbul like a local in Moda: quiet historic street, Nostalgic Tram at the door, and 20-minute ferry access to the European side.',
     heroImg: 'assets/hotel/10-numara/teras.jpg',
     crumbs: [['/en/', 'English']],
     body: `<h2>Why Stay in Kadıköy Moda?</h2>
-<p>Moda is Istanbul’s most walkable, café-filled seaside neighbourhood on the Asian side. At <strong>Moda Suit Hotel</strong> (${esc(H.street)}), you are 3–5 minutes on foot from Bahariye Avenue, Kadife Street, and the Moda waterfront, and a short walk from the Kadıköy ferry pier and M4 metro.</p>
+<p>Moda is Istanbul’s most walkable, café-filled seaside neighbourhood on the Asian side. At <strong>Moda Suite Hotel</strong> (${esc(H.street)}), you are 3–5 minutes on foot from Bahariye Avenue, Kadife Street, and the Moda waterfront, and a short walk from the Kadıköy ferry pier and M4 metro.</p>
 <div class="grid">${SUITES_DATA.slice(0, 6).map((s) => roomCard(s, 'en', ROOM_NAMES.en[s.roomNum])).join('')}</div>
 ${enKadikoyFq.html}`,
     ld: [{ ...hotelLd(), description: 'Boutique hotel in Kadıköy Moda, Istanbul Asian side.' }, enKadikoyFq.ld],
@@ -652,7 +652,7 @@ ${enKadikoyFq.html}`,
   if (s10) {
     add('/en/jacuzzi-suite-istanbul/', layout({
       path: '/en/jacuzzi-suite-istanbul/', lang: 'en',
-      title: 'Rooftop Terrace & Jacuzzi Suite in Kadıköy, Istanbul | Moda Suit Hotel',
+      title: 'Rooftop Terrace & Jacuzzi Suite in Kadıköy, Istanbul | Moda Suite Hotel',
       desc: 'Private 2-bedroom rooftop penthouse suite with Jacuzzi and panoramic terrace in Moda, Kadıköy, Istanbul. Sleeps up to 6. Book direct.',
       h1: 'Rooftop Terrace & Jacuzzi Suite — Suite 10',
       lead: `${s10.area} • ${ROOM_NAMES.en[10]} • Private Jacuzzi, panoramic terrace, 2 bedrooms and living room.`,
@@ -670,7 +670,7 @@ ${enKadikoyFq.html}`,
   const kitchenSuites = SUITES_DATA.filter((x) => [5, 6, 7, 8].includes(x.roomNum));
   add('/en/apartments-with-kitchen/', layout({
     path: '/en/apartments-with-kitchen/', lang: 'en',
-    title: 'Serviced Apartments with Kitchen in Kadıköy, Istanbul | Moda Suit Hotel',
+    title: 'Serviced Apartments with Kitchen in Kadıköy, Istanbul | Moda Suite Hotel',
     desc: '1-bedroom and 2-bedroom serviced apartments with fully equipped kitchens in Moda, Kadıköy. Ideal for families, remote workers & long stays in Istanbul.',
     h1: '1+1 & 2+1 Apartments with Kitchen — Kadıköy',
     lead: 'Fully equipped kitchens, separate living rooms, 1 Gbps Fiber Wi-Fi and 24/7 hotel reception for short or extended stays.',
@@ -686,7 +686,7 @@ ${enKadikoyFq.html}`,
 
 // ---------- Dedicated Russian SEO Landing Pages ----------
 {
-  const ruRoomsBody = `<p>Все <strong>${SUITES_DATA.length} бутик-люксов</strong> отеля Moda Suit Hotel &amp; Arka Bahçe в районе Мода, Кадыкёй. В каждом номере: оптоволоконный Wi-Fi 1 Гбит/с, тихий кондиционер, Smart TV 4K и завтрак в нашем дворике-кафе <em>Arka Bahçe</em>.</p>
+  const ruRoomsBody = `<p>Все <strong>${SUITES_DATA.length} бутик-люксов</strong> отеля Moda Suite Hotel &amp; Arka Bahçe в районе Мода, Кадыкёй. В каждом номере: оптоволоконный Wi-Fi 1 Гбит/с, тихий кондиционер, Smart TV 4K и завтрак в нашем дворике-кафе <em>Arka Bahçe</em>.</p>
 <div class="grid">${SUITES_DATA.map((s) => roomCard(s, 'ru', ROOM_NAMES.ru[s.roomNum])).join('')}</div>
 <h2>Преимущества прямого бронирования</h2>
 <ul class="feat">
@@ -697,7 +697,7 @@ ${enKadikoyFq.html}`,
 </ul>`;
   add('/ru/rooms/', layout({
     path: '/ru/rooms/', lang: 'ru',
-    title: 'Номера и бутик-люксы в Кадыкёе, Мода | Moda Suit Hotel Стамбул',
+    title: 'Номера и бутик-люксы в Кадыкёе, Мода | Moda Suite Hotel Стамбул',
     desc: 'Все 9 номеров-люкс в Кадыкёе (Мода, Стамбул): люкс с хамамом, апартаменты 1+1 и 2+1 с кухней, пентхаус с террасой и джакузи. Бронирование напрямую.',
     h1: 'Номера и люксы — Кадыкёй, Мода',
     lead: 'Просторные люксы 1+1, 2+1 и пентхаус с джакузи рядом с набережной Мода и паромом в центр Стамбула.',
@@ -710,14 +710,14 @@ ${enKadikoyFq.html}`,
 
   add('/ru/kadikoy-hotel/', layout({
     path: '/ru/kadikoy-hotel/', lang: 'ru',
-    title: 'Отель в Кадыкёе, Стамбул (азиатская сторона) | Moda Suit Hotel',
+    title: 'Отель в Кадыкёе, Стамбул (азиатская сторона) | Moda Suite Hotel',
     desc: 'Бутик-отель в районе Мода, Кадыкёй на азиатской стороне Стамбула: паром до Каракёй и Эминёню за 20 минут, кафе Arka Bahçe, люксы с кухней и джакузи.',
     h1: 'Отель в Кадыкёе — Мода, Стамбул',
     lead: 'Откройте настоящий Стамбул в самом уютном районе азиатской стороны: море, кофейни, трамвай у входа и 20 минут на пароме до Султанахмета.',
     heroImg: 'assets/hotel/10-numara/teras.jpg',
     crumbs: [['/ru/', 'Русский']],
     body: `<h2>Почему гости выбирают Мода и Кадыкёй?</h2>
-<p><strong>Moda Suit Hotel</strong> (${esc(H.street)}) расположен в тихом историческом центре района Мода — в 3–5 минутах пешком от проспекта Бахарие, набережной и в 12 минутах от паромного причала Кадыкёй и метро M4.</p>
+<p><strong>Moda Suite Hotel</strong> (${esc(H.street)}) расположен в тихом историческом центре района Мода — в 3–5 минутах пешком от проспекта Бахарие, набережной и в 12 минутах от паромного причала Кадыкёй и метро M4.</p>
 <div class="grid">${SUITES_DATA.slice(0, 6).map((s) => roomCard(s, 'ru', ROOM_NAMES.ru[s.roomNum])).join('')}</div>`,
     ld: [{ ...hotelLd(), description: 'Бутик-отель в районе Мода, Кадыкёй, Стамбул.' }],
     alternates: [['ru', '/ru/kadikoy-hotel/'], ['en', '/en/kadikoy-hotel/'], ['tr', '/kadikoy-otel/'], ['x-default', '/kadikoy-otel/']],
@@ -727,7 +727,7 @@ ${enKadikoyFq.html}`,
   if (s10) {
     add('/ru/jacuzzi-suite/', layout({
       path: '/ru/jacuzzi-suite/', lang: 'ru',
-      title: 'Люкс с террасой и джакузи в Стамбуле (Кадыкёй) | Moda Suit Hotel',
+      title: 'Люкс с террасой и джакузи в Стамбуле (Кадыкёй) | Moda Suite Hotel',
       desc: 'Двухкомнатный пентхаус с частным джакузи и панорамной террасой в районе Мода, Кадыкёй. До 6 гостей. Прямое бронирование.',
       h1: 'Люкс с террасой и джакузи — Номер 10',
       lead: `${s10.area} • ${ROOM_NAMES.ru[10]} • Частное джакузи, панорамная терраса, 2 спальни и гостиная.`,
@@ -745,7 +745,7 @@ ${enKadikoyFq.html}`,
   const kitchenSuitesRu = SUITES_DATA.filter((x) => [5, 6, 7, 8].includes(x.roomNum));
   add('/ru/apartments/', layout({
     path: '/ru/apartments/', lang: 'ru',
-    title: 'Апартаменты с кухней в Кадыкёе, Стамбул | Moda Suit Hotel',
+    title: 'Апартаменты с кухней в Кадыкёе, Стамбул | Moda Suite Hotel',
     desc: 'Апартаменты 1+1 и 2+1 с полностью оборудованной кухней в районе Мода, Кадыкёй. Удобно для семей и длительного проживания в Стамбуле.',
     h1: 'Апартаменты 1+1 и 2+1 с кухней — Кадыкёй',
     lead: 'Полноценная кухня, отдельная гостиная, Wi-Fi 1 Гбит/с и круглосуточный ресепшн для короткого и длительного проживания.',
@@ -774,7 +774,7 @@ const REDIRECTS = {
   '/iletisim': '/hakkimizda/', '/iletişim': '/hakkimizda/', '/contact': '/en/', '/arka-bahce': '/', '/arka-bahçe': '/', '/arka-bahce-moda': '/', '/arka-bahçe-moda': '/',
 };
 for (const s of SUITES_DATA) { REDIRECTS[`/oda-${s.roomNum}`] = roomUrl(s); REDIRECTS[`/${s.roomNum}-numara`] = roomUrl(s); }
-writeFileSync(join(DIST, '404.html'), `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Sayfa taşındı — Moda Suit Hotel</title>
+writeFileSync(join(DIST, '404.html'), `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Sayfa taşındı — Moda Suite Hotel</title>
 <script>(function(){var R=${JSON.stringify(REDIRECTS)};var p=decodeURIComponent(location.pathname).replace(/\\/+$/,'').toLowerCase()||'/';var t=R[p];if(!t){for(var k in R){if(p.indexOf(k+'/')===0){t=R[k];break}}}location.replace(t||'/');})();</script>
 </head><body style="background:#0c1427;color:#f5f5f4;font-family:system-ui;text-align:center;padding:80px 20px"><p>Sayfa taşındı. <a style="color:#e9b949" href="/">Ana sayfaya git</a></p></body></html>`);
 
@@ -797,18 +797,18 @@ const imgTag = (p, title, caption) =>
 const pageImgsFor = (u) => {
   if (u === '/') {
     const brandImgs = [
-      ['og-preview.jpg', 'Moda Suit Hotel & Arka Bahçe — Kadıköy İstanbul Logo', 'Kadıköy Moda butik otel ve Arka Bahçe kafe-restoran resmi logosu'],
-      ['assets/main-logo.jpg', 'Moda Suit Hotel Kadıköy Logo', 'Moda Suit Hotel resmi amblemi'],
-      ['assets/glass-emblem-logo.jpg', 'Moda Suit Hotel Cam Amblem Logo', 'Moda Suit Hotel Kadıköy cam amblem logosu'],
-      ['assets/Banner.png', 'Moda Suit Hotel & Arka Bahçe Banner', 'Kadıköy Moda butik süitler ve Arka Bahçe banner görseli'],
-      ['assets/logo-banner.png', 'Moda Suit Hotel Kadıköy Banner', 'Moda Suit Hotel Kadıköy kurumsal banner'],
-      ['assets/brand-logo-wide.jpg', 'Moda Suit Hotel Geniş Logo', 'Moda Suit Hotel geniş marka görseli'],
-      ['assets/brand-logo-square.jpg', 'Moda Suit Hotel Kare Logo', 'Moda Suit Hotel kare marka logosu'],
-      ['assets/69258.jpg', 'Kadıköy Moda Suit Hotel Dış Görünüm & Atmosfer', 'Moda Suit Hotel Kadıköy Caferağa tarihi sokak görünümü'],
-      ['assets/street-sunset-wide.webp', 'Kadıköy Moda Gün Batımı ve Tramvay Sokağı', 'Moda Suit Hotel önünden Kadıköy Moda gün batımı'],
-      ['assets/street-sunset-tall.webp', 'Moda Suit Hotel Akşam Görünümü', 'Moda Suit Hotel Kadıköy akşam atmosferi'],
-      ['assets/manzara1.webp', 'Kadıköy Moda Manzara 1', 'Kadıköy Moda Suit çevresi ve deniz manzarası'],
-      ['assets/manzara2.webp', 'Kadıköy Moda Manzara 2', 'Kadıköy Moda Suit teras ve çevre manzarası'],
+      ['og-preview.jpg', 'Moda Suite Hotel & Arka Bahçe — Kadıköy İstanbul Logo', 'Kadıköy Moda butik otel ve Arka Bahçe kafe-restoran resmi logosu'],
+      ['assets/main-logo.jpg', 'Moda Suite Hotel Kadıköy Logo', 'Moda Suite Hotel resmi amblemi'],
+      ['assets/glass-emblem-logo.jpg', 'Moda Suite Hotel Cam Amblem Logo', 'Moda Suite Hotel Kadıköy cam amblem logosu'],
+      ['assets/Banner.png', 'Moda Suite Hotel & Arka Bahçe Banner', 'Kadıköy Moda butik süitler ve Arka Bahçe banner görseli'],
+      ['assets/logo-banner.png', 'Moda Suite Hotel Kadıköy Banner', 'Moda Suite Hotel Kadıköy kurumsal banner'],
+      ['assets/brand-logo-wide.jpg', 'Moda Suite Hotel Geniş Logo', 'Moda Suite Hotel geniş marka görseli'],
+      ['assets/brand-logo-square.jpg', 'Moda Suite Hotel Kare Logo', 'Moda Suite Hotel kare marka logosu'],
+      ['assets/69258.jpg', 'Kadıköy Moda Suite Hotel Dış Görünüm & Atmosfer', 'Moda Suite Hotel Kadıköy Caferağa tarihi sokak görünümü'],
+      ['assets/street-sunset-wide.webp', 'Kadıköy Moda Gün Batımı ve Tramvay Sokağı', 'Moda Suite Hotel önünden Kadıköy Moda gün batımı'],
+      ['assets/street-sunset-tall.webp', 'Moda Suite Hotel Akşam Görünümü', 'Moda Suite Hotel Kadıköy akşam atmosferi'],
+      ['assets/manzara1.webp', 'Kadıköy Moda Manzara 1', 'Kadıköy Moda Suite çevresi ve deniz manzarası'],
+      ['assets/manzara2.webp', 'Kadıköy Moda Manzara 2', 'Kadıköy Moda Suite teras ve çevre manzarası'],
     ];
     return brandImgs.filter(([p]) => existsSync(join(ROOT, 'public', p)));
   }
@@ -816,15 +816,15 @@ const pageImgsFor = (u) => {
     const s = SUITES_DATA.find((x) => roomUrl(x) === u);
     if (!s) return [];
     const list = [...new Set([s.cover, ...(s.gallery || [])].filter(Boolean))];
-    return list.map((p, i) => [p, `${s.name} — Fotoğraf ${i + 1}`, `${s.name} (${s.area}, ${s.capacity}) — Kadıköy Moda Suit Hotel`]);
+    return list.map((p, i) => [p, `${s.name} — Fotoğraf ${i + 1}`, `${s.name} (${s.area}, ${s.capacity}) — Kadıköy Moda Suite Hotel`]);
   }
   if (u === '/odalar/') {
-    return SUITES_DATA.map((s) => [s.cover, `${s.name} — Moda Suit Hotel Kadıköy`, `${s.name} (${s.area}) — gecelik ${tl(s.price)} başlayan fiyatlarla`]);
+    return SUITES_DATA.map((s) => [s.cover, `${s.name} — Moda Suite Hotel Kadıköy`, `${s.name} (${s.area}) — gecelik ${tl(s.price)} başlayan fiyatlarla`]);
   }
   if (u === '/galeri/') {
     return allAssetImgs
       .filter((p) => !/^assets\/(kbs\.png|logo-|brand-|main-logo|glass-emblem|Banner)/i.test(p))
-      .map((p) => [p, `Moda Suit Hotel & Arka Bahçe Kadıköy — ${p.split('/').pop().replace(/\.[^.]+$/, '')}`, 'Kadıköy Moda Suit Hotel süitler, Arka Bahçe ve tesis fotoğrafları']);
+      .map((p) => [p, `Moda Suite Hotel & Arka Bahçe Kadıköy — ${p.split('/').pop().replace(/\.[^.]+$/, '')}`, 'Kadıköy Moda Suite Hotel süitler, Arka Bahçe ve tesis fotoğrafları']);
   }
   return [];
 };

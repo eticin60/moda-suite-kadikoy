@@ -67,13 +67,13 @@ import { HOLIDAY_RATE, holidayLabel, isHolidayNight, isWeekendNight } from './ut
 import PaymentPanel from './components/PaymentPanel';
 
 /**
- * MODA SUIT & ARKA BAHÇE — KADIKÖY, İSTANBUL
+ * MODA SUITE & ARKA BAHÇE — KADIKÖY, İSTANBUL
  * 3D WebGL Spatial Scrollytelling & Framer Motion Architecture
  * Tüm görseller modasuitehotel.com ve yerel varlıklardan alınmış gerçek tesis fotoğraflarıdır.
  */
 
 const HOTEL_INFO = {
-  name: 'MODA SUIT',
+  name: 'MODA SUITE',
   subtitle: 'Boutique Suites & Arka Bahçe',
   address: 'Caferağa Mah., Rıza Paşa Sok. No:33, Moda / Kadıköy, İstanbul',
   phoneDisplay: '+90 544 715 82 00',
@@ -96,7 +96,7 @@ const INITIAL_MEDIA = {
   heroSunset: {
     local: 'assets/69443.jpg',
     fallback: 'assets/hotel/photo_02.jpg',
-    label: '01. Giriş — Moda Suit & Nostaljik Tramvay',
+    label: '01. Giriş — Moda Suite & Nostaljik Tramvay',
   },
   streetTall: {
     local: 'assets/manzara2.webp',
@@ -2140,14 +2140,14 @@ export default function App() {
   const handleShareSuite = async (suite, mode = 'copy') => {
     const shareUrl = getSuiteShareUrl(suite);
     const sName = t.suites[suite.id]?.name || suite.name;
-    const shareText = `✨ *${sName}* (${suite.area} • ${t.suites[suite.id]?.capacity || ''})\nKadıköy Moda Suit Hotel\n👉 ${shareUrl}`;
+    const shareText = `✨ *${sName}* (${suite.area} • ${t.suites[suite.id]?.capacity || ''})\nKadıköy Moda Suite Hotel\n👉 ${shareUrl}`;
     if (mode === 'whatsapp') {
       window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener,noreferrer');
       return;
     }
     try {
       if (navigator.share) {
-        await navigator.share({ title: sName, text: `Kadıköy Moda Suit — ${sName}`, url: shareUrl });
+        await navigator.share({ title: sName, text: `Kadıköy Moda Suite — ${sName}`, url: shareUrl });
         return;
       }
     } catch {}
@@ -2628,7 +2628,7 @@ export default function App() {
       }
     })();
     const lines = [
-      'Merhaba Moda Suit, web sitesi üzerinden rezervasyon talebim:',
+      'Merhaba Moda Suite, web sitesi üzerinden rezervasyon talebim:',
       `• Oda: ${bookingSuite.name}`,
       `• Tarih: ${fmtD(checkInDate)} (${guestCheckInTime} giriş) → ${fmtD(coIso)} (11:00 çıkış) • ${nights} gece / ${guests} kişi`,
       `• Toplam Tutar: ₺${Number(discountedTotal || 0).toLocaleString('tr-TR')} (KDV ve Konaklama Vergisi dahil)${couponInfo?.valid ? ` • VIP Kupon: ${couponInfo.code}${activeDiscountPct > 0 ? ` (-%${activeDiscountPct})` : ''}` : ''}`,
@@ -2690,10 +2690,10 @@ export default function App() {
           <div className="relative z-10 flex flex-col items-center gap-3.5 px-8 py-7 rounded-[28px] bg-white/[0.11] border border-amber-400/45 shadow-[0_24px_60px_rgba(0,0,0,0.48)] backdrop-blur-2xl text-center">
             <img
               src="assets/glass-emblem-logo.jpg"
-              alt="Moda Suit Hotel"
+              alt="Moda Suite Hotel"
               className="w-24 h-24 rounded-full object-cover border-2 border-amber-400/70 shadow-[0_10px_28px_rgba(245,158,11,0.3)]"
             />
-            <div className="font-serif text-2xl font-bold tracking-[0.22em] text-white">MODA SUIT</div>
+            <div className="font-serif text-2xl font-bold tracking-[0.22em] text-white">MODA SUITE</div>
             <div className="text-[11px] tracking-[0.18em] uppercase text-amber-300">Boutique Suites &amp; Arka Bahçe</div>
             <div className="w-40 h-1 rounded-full bg-white/15 overflow-hidden mt-1">
               <div
@@ -2719,7 +2719,7 @@ export default function App() {
           <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 border-amber-400/70 shadow-md shadow-amber-500/25 shrink-0">
             <img
               src="assets/main-logo.jpg"
-              alt="Moda Suit Kadıköy İstanbul Logo"
+              alt="Moda Suite Kadıköy İstanbul Logo"
               className="w-full h-full object-cover group-hover:scale-105 transition-transform"
             />
           </div>
@@ -2749,7 +2749,7 @@ export default function App() {
           {/* Masaüstü Adaptif Liquid Glass Tab Menüsü */}
           <nav className="hidden lg:flex items-center gap-0.5 liquid-glass-pill p-0.5 rounded-full shrink-0">
             {[
-              { id: 'hero', label: 'Moda Suit' },
+              { id: 'hero', label: 'Moda Suite' },
               { id: 'rota', label: t.nav.rota },
               { id: 'suitler', label: t.nav.suitler },
               { id: 'yorumlar', label: t.nav.yorumlar },
@@ -2813,7 +2813,7 @@ export default function App() {
               target="_blank"
               rel="noreferrer"
               title="Instagram @modasuitehotel"
-              className="flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/[0.06] hover:bg-pink-500/20 border border-white/15 hover:border-pink-400/40 text-pink-300 transition-all shrink-0"
+              className="hidden sm:flex items-center justify-center w-7 h-7 rounded-full bg-white/[0.06] hover:bg-pink-500/20 border border-white/15 hover:border-pink-400/40 text-pink-300 transition-all shrink-0"
             >
               <Instagram className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </a>
@@ -2823,7 +2823,7 @@ export default function App() {
               rel="noreferrer"
               title="Facebook @modasuitehotel"
               aria-label="Facebook @modasuitehotel"
-              className="flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/[0.06] hover:bg-blue-500/20 border border-white/15 hover:border-blue-400/40 text-blue-300 transition-all shrink-0"
+              className="hidden sm:flex items-center justify-center w-7 h-7 rounded-full bg-white/[0.06] hover:bg-blue-500/20 border border-white/15 hover:border-blue-400/40 text-blue-300 transition-all shrink-0"
             >
               <svg viewBox="0 0 24 24" fill="currentColor" className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true">
                 <path d="M13.5 9H16V6h-2.5C11.57 6 10 7.57 10 9.5V11H8v3h2v7h3v-7h2.4l.6-3H13v-1.5c0-.28.22-.5.5-.5z" />
@@ -2834,7 +2834,7 @@ export default function App() {
               target="_blank"
               rel="noreferrer"
               title="TikTok @moda.suite"
-              className="flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/[0.06] hover:bg-cyan-500/20 border border-white/15 hover:border-cyan-400/40 text-cyan-200 transition-all shrink-0"
+              className="hidden sm:flex items-center justify-center w-7 h-7 rounded-full bg-white/[0.06] hover:bg-cyan-500/20 border border-white/15 hover:border-cyan-400/40 text-cyan-200 transition-all shrink-0"
             >
               <svg viewBox="0 0 24 24" fill="currentColor" className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true">
                 <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
@@ -2969,7 +2969,7 @@ export default function App() {
             <SmartPhoto
               mediaItem={INITIAL_MEDIA.heroSunset}
               customSrc={customImages.heroSunset}
-              alt="Kadıköy Moda Suit ve Nostaljik Tramvay"
+              alt="Kadıköy Moda Suite ve Nostaljik Tramvay"
               className="w-full h-full object-cover object-center brightness-105 contrast-105 saturate-110"
             />
             <div className="absolute inset-0 bg-gradient-to-b from-[#0b1324]/25 via-transparent to-transparent" />
@@ -2996,7 +2996,7 @@ export default function App() {
               </div>
             <motion.img
               src="assets/logo-badge.png"
-              alt="Moda Suit Kadıköy & Boğaz Arması"
+              alt="Moda Suite Kadıköy & Boğaz Arması"
               initial={{ opacity: 0, scale: 0.85 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.7 }}
@@ -3124,7 +3124,7 @@ export default function App() {
                 {
                   img: 'assets/logo-banner.png?v=2',
                   isLogo: true,
-                  tag: 'MODA SUIT HOTEL',
+                  tag: 'MODA SUITE HOTEL',
                   title: t.suitesSection.filters.all,
                   target: 'suitler',
                   tilt: 'lg:[transform:rotateY(-2deg)]',
@@ -3212,7 +3212,7 @@ export default function App() {
                           ? 'assets/manzara1.webp'
                           : 'assets/hotel/10-numara/manzara.jpg'
                       }
-                      alt="Moda Sokakları, Nostaljik Tramvay ve Moda Suit Önü"
+                      alt="Moda Sokakları, Nostaljik Tramvay ve Moda Suite Önü"
                       className="w-full h-full object-cover object-center brightness-105 contrast-105"
                     />
                   </motion.div>
@@ -3264,7 +3264,7 @@ export default function App() {
                   </div>
                   <img
                     src="assets/logo-badge.png"
-                    alt="Moda Suit Kadıköy & Boğaz Rozeti"
+                    alt="Moda Suite Kadıköy & Boğaz Rozeti"
                     className="hidden sm:block w-28 h-28 md:w-36 md:h-36 lg:w-44 lg:h-44 object-contain shrink-0 drop-shadow-[0_14px_32px_rgba(251,191,36,0.4)]"
                   />
                 </div>
@@ -3439,7 +3439,7 @@ export default function App() {
       </section>
 
       {/* =====================================================================
-          BÖLÜM 3: MODA SUIT 3D SÜİT KOLEKSİYONU & GERÇEK ODA GALERİSİ
+          BÖLÜM 3: MODA SUITE 3D SÜİT KOLEKSİYONU & GERÇEK ODA GALERİSİ
       ===================================================================== */}
       <section id="suitler" className="relative pt-8 pb-16 sm:pt-10 sm:pb-24 px-4 sm:px-8 z-20">
         <div id="rezervasyon" className="absolute -top-24" />
@@ -3755,7 +3755,7 @@ export default function App() {
                     <motion.img
                       key={ARKA_BAHCE_GALLERY[arkaBahceIndex]}
                       src={ARKA_BAHCE_GALLERY[arkaBahceIndex]}
-                      alt={`Moda Suit Arka Bahçe ve Açık Hava Terası — Fotoğraf ${arkaBahceIndex + 1}`}
+                      alt={`Moda Suite Arka Bahçe ve Açık Hava Terası — Fotoğraf ${arkaBahceIndex + 1}`}
                       initial={{ opacity: 0, scale: 1.05 }}
                       animate={{ opacity: 1, scale: 1 }}
                       exit={{ opacity: 0, scale: 0.98 }}
@@ -3963,7 +3963,7 @@ export default function App() {
               <div className="mt-6 space-y-2.5">
                 <div className="rounded-2xl overflow-hidden border border-white/15 h-44 w-full bg-black/40 shadow-inner">
                   <iframe
-                    title="Moda Suit Hotel & Arka Bahçe Konum Haritası"
+                    title="Moda Suite Hotel & Arka Bahçe Konum Haritası"
                     src="https://maps.google.com/maps?q=Moda%20Suite%20Hotel%20Cafera%C4%9Fa%20Mah.%20R%C4%B1za%20Pa%C5%9Fa%20Sok.%20No%3A33%20Moda%20Kad%C4%B1k%C3%B6y%20%C4%B0stanbul&t=&z=17&ie=UTF8&iwloc=&output=embed"
                     className="w-full h-full border-0"
                     loading="lazy"
@@ -3994,7 +3994,7 @@ export default function App() {
                     <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-[#fcf7ec] to-[#ecdab7] p-1.5 border-2 border-amber-400/60 shadow-[0_10px_26px_rgba(251,191,36,0.28)] shrink-0 flex items-center justify-center">
                       <img
                         src="assets/logo-monogram.png"
-                        alt="Moda Suit MS Monogram Mührü"
+                        alt="Moda Suite MS Monogram Mührü"
                         className="w-full h-full object-contain"
                       />
                     </div>
@@ -4235,7 +4235,7 @@ export default function App() {
             <div className="flex items-center gap-4 sm:gap-5 min-w-0">
               <img
                 src="assets/logo-crest.png"
-                alt="Moda Suit Kadıköy Onaylı Arması"
+                alt="Moda Suite Kadıköy Onaylı Arması"
                 className="hidden sm:block w-20 h-20 md:w-24 md:h-24 object-contain shrink-0 drop-shadow-[0_10px_24px_rgba(251,191,36,0.35)]"
               />
               <div className="min-w-0">
@@ -4335,7 +4335,7 @@ export default function App() {
               ? [
                   {
                     q: '🐾 Evcil hayvan kabul ediyor musunuz?',
-                    a: 'Evet! Moda Suit Hotel evcil hayvan dostu bir butik oteldir. Patili dostlarınızla süitlerimizde rahatça konaklayabilirsiniz; talep halinde evcil hayvan kabul eden taksi yönlendirmesi de sağlıyoruz.',
+                    a: 'Evet! Moda Suite Hotel evcil hayvan dostu bir butik oteldir. Patili dostlarınızla süitlerimizde rahatça konaklayabilirsiniz; talep halinde evcil hayvan kabul eden taksi yönlendirmesi de sağlıyoruz.',
                   },
                   {
                     q: '🚕 Havalimanı transferi ve taksi çağırma desteğiniz var mı?',
@@ -4376,7 +4376,7 @@ export default function App() {
                 ]
               : [
                   {
-                    q: '🐾 Are pets allowed at Moda Suit Hotel?',
+                    q: '🐾 Are pets allowed at Moda Suite Hotel?',
                     a: 'Yes! We are a pet-friendly boutique hotel. You are welcome to stay comfortably with your pets, and we can also arrange pet-friendly taxis upon request.',
                   },
                   {
@@ -4451,7 +4451,7 @@ export default function App() {
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5">
                   <img
                     src="assets/glass-emblem-logo.jpg"
-                    alt="Moda Suit Kadıköy İstanbul"
+                    alt="Moda Suite Kadıköy İstanbul"
                     className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border-2 border-amber-400/60 drop-shadow-[0_6px_22px_rgba(251,191,36,0.4)]"
                   />
                   <div>
@@ -4634,7 +4634,7 @@ export default function App() {
                     {t.footer.hoursBar}
                   </div>
                   <a
-                    href={`https://wa.me/${HOTEL_INFO.whatsappNumber}?text=${encodeURIComponent('Merhaba, Moda Suit hakkında bilgi ve rezervasyon almak istiyorum.')}`}
+                    href={`https://wa.me/${HOTEL_INFO.whatsappNumber}?text=${encodeURIComponent('Merhaba, Moda Suite hakkında bilgi ve rezervasyon almak istiyorum.')}`}
                     target="_blank"
                     rel="noreferrer"
                     className="w-full px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 font-semibold flex items-center justify-center gap-2 transition"
@@ -4760,12 +4760,12 @@ export default function App() {
                 <div className="flex items-center gap-3.5 min-w-0">
                   <img
                     src="assets/main-logo.jpg"
-                    alt="Moda Suit Resmi Politikalar"
+                    alt="Moda Suite Resmi Politikalar"
                     className="hidden sm:block w-14 h-14 rounded-full object-cover border-2 border-amber-400/70 shrink-0 shadow-[0_6px_16px_rgba(251,191,36,0.3)]"
                   />
                   <div className="min-w-0">
                     <span className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
-                      MODA SUIT HOTEL &amp; ARKA BAHÇE • RESMİ POLİTİKALAR
+                      MODA SUITE HOTEL &amp; ARKA BAHÇE • RESMİ POLİTİKALAR
                     </span>
                     <h3 className="font-serif text-xl sm:text-2xl font-bold text-white mt-0.5">
                       {legalModal === 'privacy' && 'Gizlilik Politikası & KVKK Aydınlatma Metni'}
@@ -4815,7 +4815,7 @@ export default function App() {
                       <strong className="text-white">Veri Sorumlusu:</strong> 6698 sayılı Kişisel Verilerin Korunması
                       Kanunu (&ldquo;KVKK&rdquo;) Madde 10 uyarınca kişisel verileriniz, veri sorumlusu sıfatıyla{' '}
                       <strong className="text-amber-300">Gulex Turizm Otelcilik Limited Şirketi</strong> (VKN:
-                      4111098671 • İşletme: <em>Moda Suit Hotel &amp; Arka Bahçe</em> • Adres: Caferağa Mah., Rıza Paşa
+                      4111098671 • İşletme: <em>Moda Suite Hotel &amp; Arka Bahçe</em> • Adres: Caferağa Mah., Rıza Paşa
                       Sok. No:33, Moda / Kadıköy, İstanbul) tarafından işlenmektedir.
                     </li>
                     <li>
@@ -5148,7 +5148,7 @@ export default function App() {
       )}
 
       {/* =====================================================================
-          MODAL 2: MODA SUIT & ARKA BAHÇE FOTOĞRAF GALERİSİ
+          MODAL 2: MODA SUITE & ARKA BAHÇE FOTOĞRAF GALERİSİ
       ===================================================================== */}
       {photoManagerOpen && (
           <div
@@ -5170,7 +5170,7 @@ export default function App() {
                 <div className="flex items-center gap-3">
                   <img
                     src="assets/main-logo.jpg"
-                    alt="Moda Suit"
+                    alt="Moda Suite"
                     className="w-11 h-11 rounded-xl object-cover border border-amber-400/50 shrink-0"
                   />
                   <div>
@@ -5230,7 +5230,7 @@ export default function App() {
                   </h4>
                   {(() => {
                     const galleryPhotos = [
-                      { src: 'assets/hotel/photo_02.jpg', label: 'Moda Suit & Nostaljik Tramvay' },
+                      { src: 'assets/hotel/photo_02.jpg', label: 'Moda Suite & Nostaljik Tramvay' },
                       { src: 'assets/manzara1.webp', label: 'Kadıköy & Marmara Manzarası' },
                       { src: 'assets/manzara2.webp', label: 'Moda Sahil & Gün Batımı' },
                       ...ARKA_BAHCE_GALLERY.map((src, idx) => ({
@@ -5515,7 +5515,7 @@ export default function App() {
                       <div className="flex items-center gap-2 min-w-0">
                         <img
                           src="assets/main-logo.jpg"
-                          alt="Moda Suit"
+                          alt="Moda Suite"
                           className="w-11 h-11 sm:w-14 sm:h-14 rounded-xl object-cover border-2 border-amber-400/55 shadow-md shrink-0"
                         />
                         <span className="text-[11px] sm:text-xs uppercase tracking-widest text-amber-400 font-semibold leading-snug">
@@ -5552,7 +5552,7 @@ export default function App() {
                             {lang === 'tr' ? '🎅 Mutlu Yıllar • Yılbaşı Dönemi Özel' : '🎅 Happy New Year • New Year Special'}
                           </div>
                           <div className="text-[10px] text-stone-200/90 leading-snug">
-                            {lang === 'tr' ? 'Kadıköy Moda Suit ışıklar ve yılbaşı ruhuyla yeni yıla hazır ✨' : 'Moda Suit is ready to welcome the new year ✨'}
+                            {lang === 'tr' ? 'Kadıköy Moda Suite ışıklar ve yılbaşı ruhuyla yeni yıla hazır ✨' : 'Moda Suite is ready to welcome the new year ✨'}
                           </div>
                         </div>
                       </div>
@@ -5883,7 +5883,7 @@ export default function App() {
                       </a>
                     ) : (
                       <a
-                        href={`https://wa.me/${HOTEL_INFO.whatsappNumber}?text=${encodeURIComponent(`Merhaba Moda Suit, ${checkInDate} (${nights} gece) için müsaitlik sormak istiyorum.`)}`}
+                        href={`https://wa.me/${HOTEL_INFO.whatsappNumber}?text=${encodeURIComponent(`Merhaba Moda Suite, ${checkInDate} (${nights} gece) için müsaitlik sormak istiyorum.`)}`}
                         target="_blank"
                         rel="noreferrer"
                         className="py-3.5 px-4 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 font-semibold text-sm flex items-center justify-center gap-2 transition-all"
@@ -5929,7 +5929,7 @@ export default function App() {
                     <div className="rounded-2xl bg-white/[0.06] border border-amber-400/30 p-3.5 flex flex-col sm:flex-row items-center gap-3 text-center sm:text-left">
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-semibold text-amber-200">
-                          {lang === 'tr' ? '📲 Moda Suit uygulamasını ana ekrana ekleyin' : '📲 Add the Moda Suit app to your home screen'}
+                          {lang === 'tr' ? '📲 Moda Suite uygulamasını ana ekrana ekleyin' : '📲 Add the Moda Suite app to your home screen'}
                         </div>
                         <p className="text-[12px] text-stone-300 leading-snug mt-0.5">
                           {lang === 'tr'
@@ -6047,13 +6047,13 @@ export default function App() {
                   <div className="w-12 h-12 rounded-full overflow-hidden shrink-0">
                     <img
                       src="app-icon-192.png"
-                      alt="Moda Suit App Icon"
+                      alt="Moda Suite App Icon"
                       className="w-full h-full object-contain"
                     />
                   </div>
                   <div>
                     <span className="text-[10px] uppercase tracking-widest text-amber-400 font-semibold">
-                      MODA SUIT APP
+                      MODA SUITE APP
                     </span>
                     <h3 className="font-serif text-xl font-bold text-white">
                       Uygulamayı Yükle

@@ -1,8 +1,8 @@
-// Kadıköy Moda Suit Hotel & Arka Bahçe — Kayıtlı Resmi Marka, Mail & QR Kart Şablonları
+// Kadıköy Moda Suite Hotel & Arka Bahçe — Kayıtlı Resmi Marka, Mail & QR Kart Şablonları
 
 export const MODA_SUITE_BRAND = {
-  name: 'Kadıköy Moda Suit Hotel & Arka Bahçe',
-  shortName: 'KADIKÖY MODA SUIT HOTEL',
+  name: 'Kadıköy Moda Suite Hotel & Arka Bahçe',
+  shortName: 'KADIKÖY MODA SUITE HOTEL',
   address: 'Caferağa Mah., Rıza Paşa Sok. No:33, Kadıköy / İstanbul',
   website: 'https://www.modasuitehotel.com',
   websiteLabel: 'www.modasuitehotel.com',
@@ -44,7 +44,7 @@ export function buildPatronCelebrationEmailHtml({
             <td style="padding:26px 24px 18px;text-align:center;border-bottom:1px solid rgba(255,255,255,0.12);">
               <div style="display:inline-block;background-color:rgba(251,191,36,0.14);border:1px solid rgba(251,191,36,0.65);border-radius:999px;padding:6px 16px;font-size:11px;letter-spacing:2px;color:#fcd34d;font-weight:700;text-transform:uppercase;">✨ YENİ DÖNEM • YAPAY ZEKA KUTLAMA MESAJI</div>
               <div style="margin-top:16px;">
-                <img src="${MODA_SUITE_BRAND.logoUrl}" alt="Moda Suit Logo" width="92" height="92" style="border-radius:22px;border:2px solid #fbbf24;background:#0b1426;object-fit:contain;display:inline-block;" />
+                <img src="${MODA_SUITE_BRAND.logoUrl}" alt="Moda Suite Logo" width="92" height="92" style="border-radius:22px;border:2px solid #fbbf24;background:#0b1426;object-fit:contain;display:inline-block;" />
               </div>
               <h1 style="margin:14px 0 8px;font-size:25px;line-height:1.3;color:#ffffff;font-family:Georgia,serif;">Hoş Geldiniz Sayın Patronumuz,<br/>${patronName}</h1>
               <p style="margin:0;font-size:14px;color:#cbd5e1;line-height:1.65;">${MODA_SUITE_BRAND.name}’yi devraldığınız bu yeni dönemi, otelinizin <strong style="color:#fcd34d;">Yapay Zeka &amp; Dijital Operasyon Sistemi</strong> olarak büyük bir heyecanla kutluyoruz! 🎉</p>

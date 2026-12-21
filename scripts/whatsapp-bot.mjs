@@ -1,4 +1,4 @@
-// Kadıköy Moda Suit — 0 TL Otomatik WhatsApp Web Köprüsü
+// Kadıköy Moda Suite — 0 TL Otomatik WhatsApp Web Köprüsü
 // 1) Yeni check-in olan ve telefonu girilen misafirlere (oda no olmadan) Hoş Geldin & Ek Satış mesajı atar.
 // 2) Her gece 23:55'te Oda Servisi + Arka Bahçe + Kasa + KBS Z-Raporunu JPEG olarak +90 544 715 82 00'a gönderir.
 
@@ -214,7 +214,7 @@ async function renderZReportJpegBuffer(client, report) {
       <div style="display:flex;align-items:center;gap:18px;">
         <img src="${logoSrc}" style="width:86px;height:86px;border-radius:16px;object-fit:cover;border:3px solid #059669;" />
         <div>
-          <div style="font-size:28px;font-weight:800;color:#065f46;">MODA SUIT KADIKÖY &amp; ARKA BAHÇE</div>
+          <div style="font-size:28px;font-weight:800;color:#065f46;">MODA SUITE KADIKÖY &amp; ARKA BAHÇE</div>
           <div style="font-size:16px;color:#6b7280;margin-top:3px;">Caferağa Mah. Kadıköy / İstanbul • www.modasuitehotel.com</div>
           <div style="font-size:21px;font-weight:700;color:#111827;margin-top:6px;">Günlük Z-Raporu (${report.dateStr}) — Doluluk: ${report.occupancy.occupied}/${report.occupancy.totalRooms} (%${occPct})</div>
         </div>
@@ -350,7 +350,7 @@ async function renderCouponQrJpegBuffer(client, { guestName = '', rewardUrl = ''
       <div style="display:inline-flex;align-items:center;gap:18px;background:rgba(255,255,255,0.06);border:1.5px solid rgba(251,191,36,0.45);border-radius:24px;padding:14px 28px;">
         <img src="${logoSrc}" style="width:82px;height:82px;object-fit:contain;border-radius:16px;background:#0b1426;padding:4px;" />
         <div style="text-align:left;">
-          <div style="color:#fbbf24;font-size:24px;font-weight:800;letter-spacing:1.5px;">KADIKÖY MODA SUIT HOTEL</div>
+          <div style="color:#fbbf24;font-size:24px;font-weight:800;letter-spacing:1.5px;">KADIKÖY MODA SUITE HOTEL</div>
           <div style="color:#a7f3d0;font-size:17px;font-weight:700;margin-top:2px;">&amp; ARKA BAHÇE KAFE • RESTORAN</div>
           <div style="color:#cbd5e1;font-size:14px;margin-top:4px;">${isTr ? '1+1 &amp; Jakuzili Süitler • Evcil Hayvan Dostu • Tramvay Kapıda' : '1+1 &amp; Jacuzzi Suites • Pet-Friendly • Tram at Doorstep'}</div>
         </div>
@@ -939,7 +939,7 @@ async function processNightlyZReport(client, force = false, catchUpDate = null) 
 
   const fmtTry = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`;
   const captionText = [
-    `🏨 *Kadıköy Moda Suit Hotel & Arka Bahçe*`,
+    `🏨 *Kadıköy Moda Suite Hotel & Arka Bahçe*`,
     `Sayın *Nurcan Fırıldak Çağlayan*,`,
     `*${reportDate}* tarihli Gün Sonu Z-Raporunuz ektedir:`,
     ...(catchUpDate ? [`⏰ _Gecikmeli gönderim: o gece WhatsApp botu kapalıydı._`] : []),
@@ -979,10 +979,10 @@ async function processNightlyZReport(client, force = false, catchUpDate = null) 
         ? report.ledgerItems.map((it) => `<li>${it.isKapora ? '<strong>[KAPORA]</strong> ' : ''}${it.description} (${it.method}) — <strong>${it.isExp ? '-' : '+'}${fmtTry(it.amount)}</strong></li>`).join('')
         : '<li>Bugün kasa / kapora hareketi yok</li>';
       const mailPayload = {
-        from: 'Moda Suit Hotel <rezervasyon@modasuitehotel.com>',
+        from: 'Moda Suite Hotel <rezervasyon@modasuitehotel.com>',
         reply_to: 'iletisim@modasuitehotel.com',
         to: [Z_REPORT_EMAIL],
-        subject: `📊 Kadıköy Moda Suit | Gün Sonu Z-Raporu (${reportDate})`,
+        subject: `📊 Kadıköy Moda Suite | Gün Sonu Z-Raporu (${reportDate})`,
         html: `<!doctype html><html lang="tr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
         <body style="margin:0;padding:24px 12px;background:#070d1a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#f5f5f4;">
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;margin:0 auto;background:#0e1930;border:1px solid rgba(251,191,36,0.35);border-radius:24px;overflow:hidden;">
@@ -990,7 +990,7 @@ async function processNightlyZReport(client, force = false, catchUpDate = null) 
             <tr><td style="padding:22px 24px 16px;text-align:center;border-bottom:1px solid rgba(255,255,255,0.12);">
               <img src="https://www.modasuitehotel.com/assets/main-logo.png" width="84" height="84" style="border-radius:18px;border:2px solid #fbbf24;background:#0b1426;object-fit:contain;" />
               <h1 style="margin:12px 0 6px;font-size:21px;color:#fff;font-family:Georgia,serif;">Sayın Nurcan Fırıldak Çağlayan,<br/>Gün Sonu Z-Raporu (${reportDate})</h1>
-              <p style="margin:0;font-size:13px;color:#cbd5e1;">Kadıköy Moda Suit Hotel &amp; Arka Bahçe günlük finans, kapora ve operasyon özetiniz ektedir.</p>
+              <p style="margin:0;font-size:13px;color:#cbd5e1;">Kadıköy Moda Suite Hotel &amp; Arka Bahçe günlük finans, kapora ve operasyon özetiniz ektedir.</p>
             </td></tr>
             <tr><td style="padding:20px 24px;font-size:13.5px;line-height:1.7;color:#e2e8f0;">
               <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.14);border-radius:16px;padding:16px;margin-bottom:14px;">
@@ -1009,7 +1009,7 @@ async function processNightlyZReport(client, force = false, catchUpDate = null) 
               </div>
             </td></tr>
             <tr><td style="background:#081020;padding:18px;text-align:center;font-size:11.5px;color:#94a3b8;border-top:1px solid rgba(255,255,255,0.12);line-height:1.6;">
-              <div style="color:#fcd34d;font-family:Georgia,serif;font-weight:700;font-size:13px;">Kadıköy Moda Suit Hotel &amp; Arka Bahçe</div>
+              <div style="color:#fcd34d;font-family:Georgia,serif;font-weight:700;font-size:13px;">Kadıköy Moda Suite Hotel &amp; Arka Bahçe</div>
               <div>🌐 www.modasuitehotel.com • 📞 +90 544 715 82 00 • 💬 +90 535 020 90 63</div>
               <div>📍 Caferağa Mah., Rıza Paşa Sok. No:33, Kadıköy / İstanbul</div>
             </td></tr>
@@ -1088,7 +1088,7 @@ async function processCouponExpiryReminders(client) {
 async function renderWeeklyReportJpegBuffer(client, s) {
   const fmtTry = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`;
   const html = `<!doctype html><html><body style="margin:0;width:1080px;height:1260px;background:#0b1426;font-family:'Segoe UI',Arial,sans-serif;color:#fff;box-sizing:border-box;padding:52px 64px;border-top:14px solid #38bdf8;">
-    <div style="color:#38bdf8;font-size:28px;font-weight:800;">KADIKÖY MODA SUIT</div>
+    <div style="color:#38bdf8;font-size:28px;font-weight:800;">KADIKÖY MODA SUITE</div>
     <div style="font-size:44px;font-weight:800;margin-top:6px;">HAFTALIK PATRON ÖZETİ</div>
     <div style="color:#94a3b8;font-size:24px;margin-top:6px;">Dönem: ${s.startDate} → ${s.endDate} (Son 7 Gün)</div>
 
@@ -1111,7 +1111,7 @@ async function renderWeeklyReportJpegBuffer(client, s) {
         ['Expedia / Booking / Diğer OTA', `${s.otaCount} Rez`, '#93c5fd'],
       ].map(([k, v, c]) => `<div style="display:flex;justify-content:space-between;font-size:25px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.07);"><span style="color:#cbd5e1;">${k}</span><strong style="color:${c};">${v}</strong></div>`).join('')}
     </div>
-    <div style="margin-top:34px;color:#64748b;font-size:20px;">Moda Suit PMS Otomatik Haftalık Rapor • www.modasuitehotel.com</div>
+    <div style="margin-top:34px;color:#64748b;font-size:20px;">Moda Suite PMS Otomatik Haftalık Rapor • www.modasuitehotel.com</div>
   </body></html>`;
 
   const browser = client.pupBrowser;
@@ -1178,7 +1178,7 @@ async function processWeeklyMondaySummary(client) {
   const fmtTry = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`;
   const caption = [
     `Sayın Nurcan Fırıldak Çağlayan,`,
-    `Kadıköy Moda Suit Hotel *Haftalık Özet (${startDate} → ${endDate})* bilgilerinize sunulur:`,
+    `Kadıköy Moda Suite Hotel *Haftalık Özet (${startDate} → ${endDate})* bilgilerinize sunulur:`,
     `• Toplam Gelir: ${fmtTry(totalIncome)} | Gider: -${fmtTry(totalExpense)} | *NET KASA: ${fmtTry(netCash)}*`,
     `• Doluluk: %${occupancyPct} | Direkt: ${directCount} • Airbnb: ${airbnbCount} • OTA: ${otaCount}`,
     `• Arka Bahçe & Oda Servisi: ${fbList.length} Sipariş (${fmtTry(fbTotal)})`,
@@ -1658,7 +1658,7 @@ client.on('message', async (m) => {
 
 client.on('ready', async () => {
   await waAssistant.loadState().catch((e) => console.error('⚠️ Asistan durumu okunamadı:', e?.message || e));
-  console.log('🚀 Kadıköy Moda Suit WhatsApp Web Köprüsü AKTİF!');
+  console.log('🚀 Kadıköy Moda Suite WhatsApp Web Köprüsü AKTİF!');
   repairLidOptOuts();
   setInterval(repairLidOptOuts, 10 * 60 * 1000);
   if (process.argv.includes('--test-zreport')) {

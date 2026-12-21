@@ -245,7 +245,7 @@ export const TRANSLATIONS = {
         name: 'Oda 10 — Jakuzili & Teraslı 2+1 Süit',
         capacity: '5 Yetişkine Kadar',
         beds: '2 Ayrı Çift Kişilik Yatak Odası + Geniş Salon',
-        spatialNote: 'Özel terası, jakuzisi ve 2+1 geniş planıyla Moda Suit’in en prestijli çatı katı kral süiti.',
+        spatialNote: 'Özel terası, jakuzisi ve 2+1 geniş planıyla Moda Suite’in en prestijli çatı katı kral süiti.',
         features: [
           'Özel Açık Teras & Panoramik Kadıköy Manzarası',
           'Özel Jakuzili Lüks Banyo & Yağmur Duş',
@@ -261,7 +261,7 @@ export const TRANSLATIONS = {
     reviewsSection: {
       eyebrow: '04 • DOĞRULANMIŞ MİSAFİR DENEYİMLERİ',
       title1: 'Misafirlerimizin Gözünden',
-      title2: 'Moda Suit',
+      title2: 'Moda Suite',
       items: [
         {
           platform: 'Google (350+ Yorum)',
@@ -374,7 +374,7 @@ export const TRANSLATIONS = {
       directions: 'Yol Tarifi Al →',
     },
     booking: {
-      eyebrow: 'MODA SUIT AKILLI REZERVASYON',
+      eyebrow: 'MODA SUITE AKILLI REZERVASYON',
       title: 'Kadıköy Konaklamanızı Planlayın',
       suiteLabel: 'Süit Tercihiniz',
       checkIn: 'Giriş Tarihi',
@@ -441,10 +441,10 @@ export const TRANSLATIONS = {
       legalPrivacy: 'Gizlilik Politikası & KVKK',
       legalTerms: 'Kullanım & Konaklama Koşulları',
       legalRefund: 'İptal, Değişiklik & İade Politikası',
-      copyright: 'Moda Suit Hotel & Arka Bahçe — Kadıköy, İstanbul. Tüm hakları saklıdır. İzinsiz kopyalanması ve ticari kullanımı yasaktır (5846 s. FSEK).',
+      copyright: 'Moda Suite Hotel & Arka Bahçe — Kadıköy, İstanbul. Tüm hakları saklıdır. İzinsiz kopyalanması ve ticari kullanımı yasaktır (5846 s. FSEK).',
     },
     galleryModal: {
-      eyebrow: 'MODA SUIT & ARKA BAHÇE',
+      eyebrow: 'MODA SUITE & ARKA BAHÇE',
       title: 'Tesis, Süit & Avlu Fotoğraf Galerisi',
       suitesHeading: 'Süit & Odalar (Tıklayarak Oda Galerisini Açın)',
       bahceHeading: 'Arka Bahçe Kafe & Moda Manzara',
@@ -457,7 +457,7 @@ export const TRANSLATIONS = {
       reserveBtn: 'Hemen Rezervasyon Yap',
     },
     legalModal: {
-      eyebrow: 'MODA SUIT HOTEL & ARKA BAHÇE • RESMİ POLİTİKALAR',
+      eyebrow: 'MODA SUITE HOTEL & ARKA BAHÇE • RESMİ POLİTİKALAR',
       closeBtn: 'Anladım, Kapat',
     },
   },
@@ -716,7 +716,7 @@ export const TRANSLATIONS = {
     },
     reviewsSection: {
       eyebrow: '04 • VERIFIED GUEST EXPERIENCES',
-      title1: 'Moda Suit Through',
+      title1: 'Moda Suite Through',
       title2: 'Our Guests’ Eyes',
       items: [
         {
@@ -830,7 +830,7 @@ export const TRANSLATIONS = {
       directions: 'Get Directions →',
     },
     booking: {
-      eyebrow: 'MODA SUIT SMART BOOKING',
+      eyebrow: 'MODA SUITE SMART BOOKING',
       title: 'Plan Your Kadıköy Stay',
       suiteLabel: 'Select Your Suite',
       checkIn: 'Check-in Date',
@@ -897,10 +897,10 @@ export const TRANSLATIONS = {
       legalPrivacy: 'Privacy Policy & KVKK',
       legalTerms: 'Terms & Stay Conditions',
       legalRefund: 'Cancellation & Refund Policy',
-      copyright: 'Moda Suit Hotel & Arka Bahçe — Kadıköy, Istanbul. All rights reserved.',
+      copyright: 'Moda Suite Hotel & Arka Bahçe — Kadıköy, Istanbul. All rights reserved.',
     },
     galleryModal: {
-      eyebrow: 'MODA SUIT & ARKA BAHÇE',
+      eyebrow: 'MODA SUITE & ARKA BAHÇE',
       title: 'Hotel, Suite & Courtyard Photo Gallery',
       suitesHeading: 'Suites & Rooms (Click to Open Room Gallery)',
       bahceHeading: 'Arka Bahçe Café & Moda Views',
@@ -913,7 +913,7 @@ export const TRANSLATIONS = {
       reserveBtn: 'Book Now',
     },
     legalModal: {
-      eyebrow: 'MODA SUIT HOTEL & ARKA BAHÇE • OFFICIAL POLICIES',
+      eyebrow: 'MODA SUITE HOTEL & ARKA BAHÇE • OFFICIAL POLICIES',
       closeBtn: 'Got It, Close',
     },
   },
@@ -1172,7 +1172,7 @@ export const TRANSLATIONS = {
     },
     reviewsSection: {
       eyebrow: '04 • ПРОВЕРЕННЫЕ ОТЗЫВЫ ГОСТЕЙ',
-      title1: 'Moda Suit глазами',
+      title1: 'Moda Suite глазами',
       title2: 'наших гостей',
       items: [
         {
@@ -1286,7 +1286,7 @@ export const TRANSLATIONS = {
       directions: 'Построить маршрут →',
     },
     booking: {
-      eyebrow: 'УМНОЕ БРОНИРОВАНИЕ MODA SUIT',
+      eyebrow: 'УМНОЕ БРОНИРОВАНИЕ MODA SUITE',
       title: 'Запланируйте отдых в Кадыкёе',
       suiteLabel: 'Выберите люкс',
       checkIn: 'Дата заезда',
@@ -1353,10 +1353,10 @@ export const TRANSLATIONS = {
       legalPrivacy: 'Конфиденциальность и KVKK',
       legalTerms: 'Условия проживания',
       legalRefund: 'Политика отмены и возврата',
-      copyright: 'Moda Suit Hotel & Arka Bahçe — Кадыкёй, Стамбул. Все права защищены.',
+      copyright: 'Moda Suite Hotel & Arka Bahçe — Кадыкёй, Стамбул. Все права защищены.',
     },
     galleryModal: {
-      eyebrow: 'MODA SUIT & ARKA BAHÇE',
+      eyebrow: 'MODA SUITE & ARKA BAHÇE',
       title: 'Фотогалерея отеля, люксов и дворика',
       suitesHeading: 'Люксы и номера (нажмите для просмотра галереи)',
       bahceHeading: 'Кафе Arka Bahçe и виды Моды',
@@ -1369,7 +1369,7 @@ export const TRANSLATIONS = {
       reserveBtn: 'Забронировать сейчас',
     },
     legalModal: {
-      eyebrow: 'MODA SUIT HOTEL & ARKA BAHÇE • ОФИЦИАЛЬНЫЕ ПРАВИЛА',
+      eyebrow: 'MODA SUITE HOTEL & ARKA BAHÇE • ОФИЦИАЛЬНЫЕ ПРАВИЛА',
       closeBtn: 'Понятно, закрыть',
     },
   },
@@ -1628,7 +1628,7 @@ export const TRANSLATIONS = {
     },
     reviewsSection: {
       eyebrow: '04 • VERIFIZIERTE GÄSTEBEWERTUNGEN',
-      title1: 'Moda Suit aus Sicht',
+      title1: 'Moda Suite aus Sicht',
       title2: 'unserer Gäste',
       items: [
         {
@@ -1742,7 +1742,7 @@ export const TRANSLATIONS = {
       directions: 'Route planen →',
     },
     booking: {
-      eyebrow: 'MODA SUIT SMART BOOKING',
+      eyebrow: 'MODA SUITE SMART BOOKING',
       title: 'Planen Sie Ihren Aufenthalt in Kadıköy',
       suiteLabel: 'Suite auswählen',
       checkIn: 'Anreisedatum',
@@ -1809,10 +1809,10 @@ export const TRANSLATIONS = {
       legalPrivacy: 'Datenschutz & KVKK',
       legalTerms: 'Nutzungs- & Aufenthaltsbedingungen',
       legalRefund: 'Stornierungs- & Erstattungsrichtlinie',
-      copyright: 'Moda Suit Hotel & Arka Bahçe — Kadıköy, Istanbul. Alle Rechte vorbehalten.',
+      copyright: 'Moda Suite Hotel & Arka Bahçe — Kadıköy, Istanbul. Alle Rechte vorbehalten.',
     },
     galleryModal: {
-      eyebrow: 'MODA SUIT & ARKA BAHÇE',
+      eyebrow: 'MODA SUITE & ARKA BAHÇE',
       title: 'Hotel-, Suiten- & Innenhof-Fotogalerie',
       suitesHeading: 'Suiten & Zimmer (Klicken für Zimmergalerie)',
       bahceHeading: 'Arka Bahçe Café & Moda Ausblicke',
@@ -1825,7 +1825,7 @@ export const TRANSLATIONS = {
       reserveBtn: 'Jetzt buchen',
     },
     legalModal: {
-      eyebrow: 'MODA SUIT HOTEL & ARKA BAHÇE • OFFIZIELLE RICHTLINIEN',
+      eyebrow: 'MODA SUITE HOTEL & ARKA BAHÇE • OFFIZIELLE RICHTLINIEN',
       closeBtn: 'Verstanden, schließen',
     },
   },

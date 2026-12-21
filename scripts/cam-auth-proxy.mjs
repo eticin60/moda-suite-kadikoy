@@ -66,7 +66,7 @@ const server = http.createServer((req, res) => {
   const auth = isAuthorized(req);
   if (!auth.ok) {
     res.writeHead(403, { ...corsHeaders, 'Content-Type': 'text/html; charset=utf-8' });
-    res.end('<!doctype html><body style="margin:0;background:#091020;color:#fca5a5;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;"><div><h2>🔒 Moda Suit — Yetkisiz Erişim</h2><p style="color:#cbd5e1;">Kameraları izlemek için <b>kameralar.html</b> üzerinden Yönetici veya Yazılım ID ile giriş yapın.</p></div></body>');
+    res.end('<!doctype html><body style="margin:0;background:#091020;color:#fca5a5;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;"><div><h2>🔒 Moda Suite — Yetkisiz Erişim</h2><p style="color:#cbd5e1;">Kameraları izlemek için <b>kameralar.html</b> üzerinden Yönetici veya Yazılım ID ile giriş yapın.</p></div></body>');
     return;
   }
 

@@ -627,7 +627,7 @@ export default function YonetimApp() {
       setNotifPerm(p);
       if (p === 'granted') {
         await subscribeBgWebPush(effectiveRole);
-        await pushLiveNotification('🔔 Moda Suit Bildirimleri Aktif!', 'Sayfa kapalı olsa bile departmanınıza ait yeni rezervasyon, giriş, çıkış ve temizlik bildirimleri telefonunuza gelecek.', 'info');
+        await pushLiveNotification('🔔 Moda Suite Bildirimleri Aktif!', 'Sayfa kapalı olsa bile departmanınıza ait yeni rezervasyon, giriş, çıkış ve temizlik bildirimleri telefonunuza gelecek.', 'info');
       }
     } catch {}
   };
@@ -1227,7 +1227,7 @@ export default function YonetimApp() {
           if (canSeeHk) {
             pushLiveNotification(
               title,
-              isEnNow ? 'Moda Suit Live Housekeeping Alert' : 'Moda Suit Canlı Temizlik Bildirimi',
+              isEnNow ? 'Moda Suite Live Housekeeping Alert' : 'Moda Suite Canlı Temizlik Bildirimi',
               nextSt === 'dirty' || nextSt === 'inspecting' ? 'alert' : 'info'
             );
           }
@@ -3261,11 +3261,11 @@ export default function YonetimApp() {
             className="relative z-10 max-w-md w-full rounded-3xl pms-modal border-emerald-400/35 p-5 sm:p-7 space-y-4"
           >
             <div className="flex flex-col items-center text-center gap-2">
-              <img src="assets/main-logo.jpg" alt="Kadıköy Moda Suit" className="w-16 h-16 rounded-full border-2 border-emerald-400/70 object-cover" />
+              <img src="assets/main-logo.jpg" alt="Kadıköy Moda Suite" className="w-16 h-16 rounded-full border-2 border-emerald-400/70 object-cover" />
               <div>
-                <span className="block text-[10px] uppercase tracking-widest text-emerald-300 font-bold">Moda Suit • Departman Portalı</span>
+                <span className="block text-[10px] uppercase tracking-widest text-emerald-300 font-bold">Moda Suite • Departman Portalı</span>
                 <h1 className="font-serif text-2xl font-bold text-white leading-tight mt-1">
-                  {expectedStaffRole === 'reception' ? '🏨 Kadıköy Moda Suit Resepsiyon' : expectedStaffRole === 'kitchen' ? '👨‍🍳 Kadıköy Moda Suit Mutfak KDS' : expectedStaffRole === 'technical' ? '🛠️ Kadıköy Moda Suit Teknik Servis' : '🧹 Kadıköy Moda Suit Oda Görevlisi'}
+                  {expectedStaffRole === 'reception' ? '🏨 Kadıköy Moda Suite Resepsiyon' : expectedStaffRole === 'kitchen' ? '👨‍🍳 Kadıköy Moda Suite Mutfak KDS' : expectedStaffRole === 'technical' ? '🛠️ Kadıköy Moda Suite Teknik Servis' : '🧹 Kadıköy Moda Suite Oda Görevlisi'}
                 </h1>
               </div>
             </div>
@@ -3288,9 +3288,9 @@ export default function YonetimApp() {
         <img src="assets/69258.jpg" alt="" aria-hidden="true" className="fixed inset-0 w-full h-full object-cover opacity-20 pointer-events-none" />
         <div className="relative z-10 max-w-md w-full rounded-3xl pms-modal border-amber-400/35 p-5 sm:p-7 space-y-5">
           <div className="flex flex-col items-center text-center gap-2">
-            <img src="assets/main-logo.jpg" alt="Kadıköy Moda Suit" className="w-16 h-16 rounded-full border-2 border-amber-400/70 object-cover" />
+            <img src="assets/main-logo.jpg" alt="Kadıköy Moda Suite" className="w-16 h-16 rounded-full border-2 border-amber-400/70 object-cover" />
             <div>
-              <span className="block text-[10px] uppercase tracking-widest text-amber-300 font-bold">Moda Suit • Yönetim Paneli</span>
+              <span className="block text-[10px] uppercase tracking-widest text-amber-300 font-bold">Moda Suite • Yönetim Paneli</span>
               <h1 className="font-serif text-2xl font-bold text-white leading-tight mt-1">Yetkili Girişi</h1>
             </div>
           </div>
@@ -3605,7 +3605,7 @@ export default function YonetimApp() {
         <div class="stat"><span>Toplam Tahsil Edilen</span><strong style="color:#059669">${rSym}${totalPaid.toLocaleString('tr-TR')}</strong></div>
         <div class="stat"><span>Toplam Kalan Bakiye</span><strong style="color:${totalRemaining > 0 ? '#dc2626' : '#059669'}">${rSym}${totalRemaining.toLocaleString('tr-TR')}</strong></div>
       </div>
-      <div class="box"><strong>İşletme:</strong> Gulex Turizm Otelcilik Ltd. Şti. (Moda Suit Kadıköy &amp; Arka Bahçe)<br/><strong>Kanal:</strong> ${getChannelLabel(resObj.channel)} • <strong>Depozito:</strong> ${depText}${chainList.length > 1 ? `<br/><strong>🔗 Birleşik Konaklama Zinciri:</strong> ${chainList.map((c) => `Oda ${c.rooms?.room_number || c.room_id} (${fmtDateTR(c.check_in)}–${fmtDateTR(c.check_out)})`).join(' → ')}` : ''}</div>
+      <div class="box"><strong>İşletme:</strong> Gulex Turizm Otelcilik Ltd. Şti. (Moda Suite Kadıköy &amp; Arka Bahçe)<br/><strong>Kanal:</strong> ${getChannelLabel(resObj.channel)} • <strong>Depozito:</strong> ${depText}${chainList.length > 1 ? `<br/><strong>🔗 Birleşik Konaklama Zinciri:</strong> ${chainList.map((c) => `Oda ${c.rooms?.room_number || c.room_id} (${fmtDateTR(c.check_in)}–${fmtDateTR(c.check_out)})`).join(' → ')}` : ''}</div>
       <h3>Konaklayan Misafir Bilgileri</h3>
       <table><thead><tr><th>Ad Soyad</th><th>Kimlik / Pasaport</th><th>Uyruk</th><th>Doğum</th><th>Telefon</th></tr></thead><tbody>${guestRowsHtml}</tbody></table>
       <h3>Kalem Kalem Konaklama, Oda Değişimleri &amp; Bahçe Harcamaları</h3>
@@ -3762,12 +3762,12 @@ export default function YonetimApp() {
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <img
               src="assets/main-logo.jpg"
-              alt="Kadıköy Moda Suit & Arka Bahçe"
+              alt="Kadıköy Moda Suite & Arka Bahçe"
               className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl object-cover border-2 border-amber-400/60 shadow-lg shadow-amber-500/15 shrink-0"
             />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                <h1 className="font-serif text-base sm:text-2xl font-bold text-white tracking-tight truncate">Kadıköy Moda Suit</h1>
+                <h1 className="font-serif text-base sm:text-2xl font-bold text-white tracking-tight truncate">Kadıköy Moda Suite</h1>
                 <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[10px] font-bold tracking-wider uppercase">
                   Arka Bahçe • Caferağa
                 </span>
@@ -4767,7 +4767,7 @@ export default function YonetimApp() {
             {/* 10 Oda Matrisi */}
             <div className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-serif text-lg font-bold text-white">Moda Suit 10 Oda Detaylı Matrisi (Bugün: {todayStr})</h2>
+                <h2 className="font-serif text-lg font-bold text-white">Moda Suite 10 Oda Detaylı Matrisi (Bugün: {todayStr})</h2>
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
                   {[
                     { id: 'all', label: `Tümü (${rooms.length})` },
@@ -5093,14 +5093,14 @@ export default function YonetimApp() {
               </>
             )}
 
-            {/* 7 Günlük Moda Suit Doluluk & Blokaj Çizelgesi */}
+            {/* 7 Günlük Moda Suite Doluluk & Blokaj Çizelgesi */}
             {(() => {
               const ganttNode = (
             <div className={ganttFullscreen ? 'fixed inset-0 z-40 w-screen h-screen bg-gradient-to-br from-[#16274a] via-[#182a50] to-[#142344] p-3 sm:p-6 overflow-auto space-y-4' : 'rounded-3xl bg-[#182a50]/90 border border-white/10 p-4 sm:p-6 space-y-4 shadow-2xl'}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
-                    <span>📅</span> {ganttMode === 'month' ? `${ganttMonthStr} Tam Ay (${ganttDays.length} Gün)` : `${ganttSpan} Günlük`} Moda Suit Doluluk &amp; Blokaj Çizelgesi
+                    <span>📅</span> {ganttMode === 'month' ? `${ganttMonthStr} Tam Ay (${ganttDays.length} Gün)` : `${ganttSpan} Günlük`} Moda Suite Doluluk &amp; Blokaj Çizelgesi
                   </h2>
                   <button
                     type="button"
@@ -5260,7 +5260,7 @@ export default function YonetimApp() {
                       }).join('');
                       const spanTitle = ganttMode === 'month' ? `${ganttMonthStr} Tam Ay (${ganttDays.length} Günlük)` : `${ganttSpan} Günlük`;
                       const rangeSub = ganttDays.length === 1 ? `${fmtDateTR(ganttDays[0])} Tarihli Günlük Çizelge` : `${fmtDateTR(ganttDays[0])} → ${fmtDateTR(ganttDays[ganttDays.length - 1])}`;
-                      printHtmlReport(`${spanTitle} Moda Suit Doluluk & Blokaj Çizelgesi`, rangeSub, `<table><thead><tr><th>Oda</th>${ths}</tr></thead><tbody>${trs}</tbody></table>`);
+                      printHtmlReport(`${spanTitle} Moda Suite Doluluk & Blokaj Çizelgesi`, rangeSub, `<table><thead><tr><th>Oda</th>${ths}</tr></thead><tbody>${trs}</tbody></table>`);
                     }}
                     className="px-3 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/35 text-amber-200 font-bold"
                   >
@@ -5696,7 +5696,7 @@ export default function YonetimApp() {
                       type="button"
                       onClick={() => {
                         const trs = filteredReservations.map((r) => `<tr><td>${r.rooms?.name || `Oda ${r.rooms?.room_number}`}</td><td>${r.check_in} → ${r.check_out}</td><td>${(r.channel || '').toUpperCase()}</td><td>${currencySymbol(r.currency)}${r.guest_paid_total}</td><td>${currencySymbol(r.currency)}${r.remaining_balance}</td><td>${r.raw_excel_text || r.notes || r.reservation_code}</td></tr>`).join('');
-                        printHtmlReport('Moda Suit Rezervasyon Listesi', `${filteredReservations.length} Kayıt`, `<table><thead><tr><th>Oda</th><th>Tarih</th><th>Kanal</th><th>Toplam</th><th>Kalan</th><th>Misafir / Not</th></tr></thead><tbody>${trs}</tbody></table>`);
+                        printHtmlReport('Moda Suite Rezervasyon Listesi', `${filteredReservations.length} Kayıt`, `<table><thead><tr><th>Oda</th><th>Tarih</th><th>Kanal</th><th>Toplam</th><th>Kalan</th><th>Misafir / Not</th></tr></thead><tbody>${trs}</tbody></table>`);
                       }}
                       className="px-2.5 py-1.5 rounded-lg bg-amber-400/20 border border-amber-400/35 text-amber-200 font-bold"
                     >
@@ -7432,7 +7432,7 @@ export default function YonetimApp() {
             <div className="rounded-3xl bg-[#182a50]/90 border border-white/10 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-xl">
               <div>
                 <h2 className="font-serif text-lg sm:text-xl font-bold text-white flex items-center gap-2">
-                  <span>🧹</span> {isEn ? 'Moda Suit Housekeeping & Room Control' : 'Moda Suit Temizlik & Oda Kontrol Paneli'}
+                  <span>🧹</span> {isEn ? 'Moda Suite Housekeeping & Room Control' : 'Moda Suite Temizlik & Oda Kontrol Paneli'}
                 </h2>
                 <p className="text-xs text-gray-300 mt-0.5">
                   {isEn
@@ -9956,7 +9956,7 @@ export default function YonetimApp() {
                 </div>
                 {(() => {
                   const link = waOffer.code ? `https://www.modasuitehotel.com/musteri.html?checkin=${encodeURIComponent(waOffer.code)}` : `https://www.modasuitehotel.com/musteri.html?oda=${waOffer.roomNum}`;
-                  const msg = `Moda Suit Hotel (Kadıköy Moda) — Oda ${waOffer.roomNum} (${waOffer.checkIn}) gecelik ₺${waOffer.price}. Check-in: 12:00 / Check-out: 11:00. Online check-in & menü: ${link}`;
+                  const msg = `Moda Suite Hotel (Kadıköy Moda) — Oda ${waOffer.roomNum} (${waOffer.checkIn}) gecelik ₺${waOffer.price}. Check-in: 12:00 / Check-out: 11:00. Online check-in & menü: ${link}`;
                   return <a href={`https://wa.me/${waOffer.phone.replace(/\D/g, '') || '905350209063'}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer" className="inline-block px-4 py-2 rounded-lg bg-emerald-500 text-black font-bold">WhatsApp Business ile Gönder</a>;
                 })()}
               </div>
@@ -10001,7 +10001,7 @@ export default function YonetimApp() {
                 <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2"><QrCode className="w-5 h-5 text-amber-300" /> Baskıya Hazır .SVG QR Stüdyo</h2>
                 <div className="grid grid-cols-2 gap-2">
                   <select value={qrType} onChange={(e) => setQrType(e.target.value)} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
-                    <option value="table">🌿 Bahçe Masası QR</option><option value="room">🛎️ Moda Suit Oda QR</option><option value="wifi">📶 Fiber Wi-Fi QR</option><option value="review">⭐ Google Yorum QR</option>
+                    <option value="table">🌿 Bahçe Masası QR</option><option value="room">🛎️ Moda Suite Oda QR</option><option value="wifi">📶 Fiber Wi-Fi QR</option><option value="review">⭐ Google Yorum QR</option>
                   </select>
                   <input placeholder="No (04 veya 6)" value={qrUnit} onChange={(e) => setQrUnit(e.target.value)} className="rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
                 </div>
@@ -10040,11 +10040,11 @@ export default function YonetimApp() {
                 <input required placeholder="Başlık (Örn: Oda 10 Jakuzili Teras)" value={socialPost.title} onChange={(e) => setSocialPost({ ...socialPost, title: e.target.value })} className="w-full rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
                 <textarea required rows={2} placeholder="Açıklama..." value={socialPost.caption_tr} onChange={(e) => setSocialPost({ ...socialPost, caption_tr: e.target.value })} className="w-full rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
                 <div className="grid grid-cols-2 gap-2">
-                  <button type="button" onClick={() => setSocialPost({ ...socialPost, caption_tr: `✨ ${socialPost.title || 'Moda Suit & Arka Bahçe'}\nKadıköy Moda'nın kalbinde avlu huzuru ve butik süit konforu. modasuitehotel.com` })} className="py-2 rounded-xl bg-white/10 text-amber-200 font-bold">✨ Açıklama Üret</button>
+                  <button type="button" onClick={() => setSocialPost({ ...socialPost, caption_tr: `✨ ${socialPost.title || 'Moda Suite & Arka Bahçe'}\nKadıköy Moda'nın kalbinde avlu huzuru ve butik süit konforu. modasuitehotel.com` })} className="py-2 rounded-xl bg-white/10 text-amber-200 font-bold">✨ Açıklama Üret</button>
                   <button type="submit" className="py-2 rounded-xl bg-amber-400 text-black font-bold">Kuyruğa Ekle</button>
                 </div>
                 <input placeholder="Google yorumunu yapıştırın..." value={reviewInput} onChange={(e) => setReviewInput(e.target.value)} className="w-full rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
-                <button type="button" onClick={() => setReviewReply(`Değerli Misafirimiz, nazik değerlendirmeniz için Moda Suit Hotel & Arka Bahçe ailesi olarak teşekkür ederiz. Kadıköy Moda'daki evinizde yeniden görüşmek dileğiyle.`)} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-200 font-semibold">Yorum Yanıt Taslağı Üret</button>
+                <button type="button" onClick={() => setReviewReply(`Değerli Misafirimiz, nazik değerlendirmeniz için Moda Suite Hotel & Arka Bahçe ailesi olarak teşekkür ederiz. Kadıköy Moda'daki evinizde yeniden görüşmek dileğiyle.`)} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-200 font-semibold">Yorum Yanıt Taslağı Üret</button>
                 {reviewReply && <div className="rounded-xl bg-white/[0.06] p-2.5 text-gray-200">{reviewReply}</div>}
                 <div className="pt-2 border-t border-white/10 flex flex-wrap gap-2">
                   <button
@@ -11038,7 +11038,7 @@ function syncModaSuiteOtaEmails() {
                   <button
                     type="button"
                     onClick={() => {
-                      navigator.clipboard?.writeText(`Kadıköy Moda Suit Wi-Fi\nAğ Adı: ${wifiCreds.ssid}\nŞifre: ${wifiCreds.pass}`);
+                      navigator.clipboard?.writeText(`Kadıköy Moda Suite Wi-Fi\nAğ Adı: ${wifiCreds.ssid}\nŞifre: ${wifiCreds.pass}`);
                       setStatusMsg('📶 Wi-Fi adı ve şifresi panoya kopyalandı!');
                     }}
                     className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold"
@@ -12776,7 +12776,7 @@ function syncModaSuiteOtaEmails() {
                               })() || (
                                 <div className="rounded-xl bg-gradient-to-br from-[#203869] to-[#152547] border border-amber-400/25 p-2.5 flex items-center justify-between gap-2">
                                   <div className="min-w-0">
-                                    <div className="text-[9px] uppercase tracking-widest text-amber-300 font-bold">MODA SUIT KBS KİMLİK</div>
+                                    <div className="text-[9px] uppercase tracking-widest text-amber-300 font-bold">MODA SUITE KBS KİMLİK</div>
                                     <div className="font-bold text-white truncate">{g.full_name}</div>
                                     <div className="text-[10px] font-mono text-emerald-300">{g.id_type}: {g.id_number || 'Bekleniyor'}</div>
                                   </div>

@@ -299,7 +299,7 @@ export function buildMorningBriefHtml(d, logoSrc = '') {
   </style></head><body><div class="sheet">
   <div class="hdr">
     <div class="brand">${logoSrc ? `<img src="${logoSrc}">` : ''}<div>
-      <h1>MODA SUIT KADIKÖY &amp; ARKA BAHÇE</h1>
+      <h1>MODA SUITE KADIKÖY &amp; ARKA BAHÇE</h1>
       <div class="sub">Caferağa Mah. Kadıköy / İstanbul • www.modasuitehotel.com</div>
       <div class="doc">Sabah Raporu — ${esc(d.dateLabel)}</div>
     </div></div>
@@ -332,7 +332,7 @@ export function buildMorningBriefHtml(d, logoSrc = '') {
   <h3>Önümüzdeki 7 Gece</h3>
   <table><thead><tr><th>Gece</th><th>Doluluk</th><th>Boş odalar</th></tr></thead><tbody>${d.week.map((w) => `<tr><td>${esc(w.label)}</td><td><strong>${w.occ}/${w.total}</strong></td><td>${w.free.length ? esc(w.free.join(', ')) : '<span class="warn">TAM DOLU</span>'}</td></tr>`).join('')}</tbody></table>
   ${d.busy.length ? `<div class="box">📈 <strong>Doluluk yüksek, fiyat artırılabilir:</strong> ${esc(d.busy.join(', '))}</div>` : ''}
-  <div class="foot">Moda Suit Kadıköy • otomatik sabah raporu • panel: modasuitehotel.com/yonetim</div>
+  <div class="foot">Moda Suite Kadıköy • otomatik sabah raporu • panel: modasuitehotel.com/yonetim</div>
   </div></body></html>`;
 }
 

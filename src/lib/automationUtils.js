@@ -1,4 +1,4 @@
-// Kadıköy Moda Suit — Otomasyon Yardımcıları (Hoş Geldin & Ek Satış, 23:55 Z-Raporu JPEG)
+// Kadıköy Moda Suite — Otomasyon Yardımcıları (Hoş Geldin & Ek Satış, 23:55 Z-Raporu JPEG)
 
 export const Z_REPORT_WHATSAPP_NUMBER = '905447158200'; // +90 544 715 82 00
 
@@ -66,7 +66,7 @@ export function buildWelcomeUpsellMessage({ guestName = '', roomNumber = '', lan
   if (lang === 'ru') {
     const greet = cleanName ? `Здравствуйте, ${cleanName}!` : 'Уважаемый гость,';
     return [
-      `✨ *Добро пожаловать в Kadıköy Moda Suit Hotel!*`,
+      `✨ *Добро пожаловать в Kadıköy Moda Suite Hotel!*`,
       `${greet}`,
       ...(rmStr ? [`🔑 *Ваш номер: Комната ${rmStr}*`] : []),
       `📍 *Адрес:* Caferağa Mah., Rıza Paşa Sok. No:33, Kadıköy / İstanbul`,
@@ -94,7 +94,7 @@ export function buildWelcomeUpsellMessage({ guestName = '', roomNumber = '', lan
   if (lang === 'ar') {
     const greet = cleanName ? `مرحباً ${cleanName}،` : 'ضيفنا العزيز،';
     return [
-      `✨ *أهلاً بكم في Kadıköy Moda Suit Hotel!*`,
+      `✨ *أهلاً بكم في Kadıköy Moda Suite Hotel!*`,
       `${greet}`,
       ...(rmStr ? [`🔑 *غرفتكم: غرفة ${rmStr}*`] : []),
       `📍 *العنوان:* Caferağa Mah., Rıza Paşa Sok. No:33, Kadıköy / İstanbul`,
@@ -122,7 +122,7 @@ export function buildWelcomeUpsellMessage({ guestName = '', roomNumber = '', lan
   if (lang === 'de') {
     const greet = cleanName ? `Hallo ${cleanName},` : 'Liebe(r) Gast,';
     return [
-      `✨ *Willkommen im Kadıköy Moda Suit Hotel!*`,
+      `✨ *Willkommen im Kadıköy Moda Suite Hotel!*`,
       `${greet}`,
       ...(rmStr ? [`🔑 *Ihr Zimmer: Zimmer ${rmStr}*`] : []),
       `📍 *Adresse:* Caferağa Mah., Rıza Paşa Sok. No:33, Kadıköy / İstanbul`,
@@ -150,7 +150,7 @@ export function buildWelcomeUpsellMessage({ guestName = '', roomNumber = '', lan
   if (lang === 'en') {
     const greet = cleanName ? `Dear ${cleanName},` : 'Dear Guest,';
     return [
-      `✨ *Welcome to Kadıköy Moda Suit Hotel!*`,
+      `✨ *Welcome to Kadıköy Moda Suite Hotel!*`,
       `${greet}`,
       ...(rmStr ? [`🔑 *Your Room: Room ${rmStr}*`] : []),
       `📍 *Address:* Caferağa Mah., Rıza Paşa Sok. No:33, Kadıköy / İstanbul`,
@@ -178,7 +178,7 @@ export function buildWelcomeUpsellMessage({ guestName = '', roomNumber = '', lan
 
   const greet = cleanName ? `Merhaba ${cleanName},` : 'Merhaba Değerli Misafirimiz,';
   return [
-    `✨ *Kadıköy Moda Suit Hotel’e Hoş Geldiniz!*`,
+    `✨ *Kadıköy Moda Suite Hotel’e Hoş Geldiniz!*`,
     `${greet}`,
     ...(rmStr ? [`🔑 *Odanız: Oda ${rmStr}*`] : []),
     `📍 *Adres:* Caferağa Mah., Rıza Paşa Sok. No:33, Kadıköy / İstanbul`,
@@ -220,7 +220,7 @@ export function buildArrivalDayPrepMessage({ guestName = '', reservationCode = '
     return [
       `✨ *We’re Getting Your Suite Ready for Today!*`,
       `${cleanName ? `Dear ${cleanName},` : 'Dear Guest,'}`,
-      `Your suite at *Kadıköy Moda Suit Hotel* is being prepared for your arrival — we’ve set the room temperature for your comfort. 🌿`,
+      `Your suite at *Kadıköy Moda Suite Hotel* is being prepared for your arrival — we’ve set the room temperature for your comfort. 🌿`,
       `If you arrive early or wish to unwind, our peaceful *Arka Bahçe* garden lounge and 24/7 reception are always ready to welcome you.`,
       ...(ENABLE_PRE_ARRIVAL_SELF_CHECKIN_LINK ? [`🪪 *Fast Self Check-in:* ${selfCheckinUrl}`] : []),
       `📍 *Directions:* ${mapUrl}`,
@@ -230,7 +230,7 @@ export function buildArrivalDayPrepMessage({ guestName = '', reservationCode = '
   return [
     `✨ *Bugün Sizi Ağırlamak İçin Sabırsızlanıyoruz!*`,
     `${cleanName ? `Merhaba ${cleanName},` : 'Merhaba Değerli Misafirimiz,'}`,
-    `*Kadıköy Moda Suit Hotel*’deki süitinizi sizin için özenle hazırlıyoruz — oda sıcaklığınızı konforunuz için ayarladık. 🌿`,
+    `*Kadıköy Moda Suite Hotel*’deki süitinizi sizin için özenle hazırlıyoruz — oda sıcaklığınızı konforunuz için ayarladık. 🌿`,
     `Erken varırsanız veya dinlenmek isterseniz huzurlu *Arka Bahçe*’miz ve 7/24 açık resepsiyonumuz sizi karşılamak için hazır.`,
     ...(ENABLE_PRE_ARRIVAL_SELF_CHECKIN_LINK ? [`🪪 *Hızlı Ön Check-in:* ${selfCheckinUrl}`] : []),
     `📍 *Konum / Yol Tarifi:* ${mapUrl}`,
@@ -242,7 +242,7 @@ export function buildCheckoutMorningReminderMessage({ guestName = '', lang = 'tr
   const cleanName = String(guestName || '').trim();
   if (lang === 'en') {
     return [
-      `☀️ *Good Morning from Kadıköy Moda Suit Hotel!*`,
+      `☀️ *Good Morning from Kadıköy Moda Suite Hotel!*`,
       `${cleanName ? `Dear ${cleanName},` : 'Dear Guest,'}`,
       `We hope you had a restful stay! Just a gentle reminder that our standard check-out time today is *11:00*.`,
       `🧳 If your plans in Kadıköy & Moda continue after check-out, you are welcome to leave your luggage with our reception *free of charge* and relax in our *Arka Bahçe* garden anytime! 🌿`,
@@ -250,7 +250,7 @@ export function buildCheckoutMorningReminderMessage({ guestName = '', lang = 'tr
     ].join('\n');
   }
   return [
-    `☀️ *Günaydın! Kadıköy Moda Suit Hotel*`,
+    `☀️ *Günaydın! Kadıköy Moda Suite Hotel*`,
     `${cleanName ? `Merhaba ${cleanName},` : 'Merhaba Değerli Misafirimiz,'}`,
     `Umarız keyifli bir konaklama geçirdiniz! Bugünkü standart çıkış saatimizin *11:00* olduğunu nazikçe hatırlatmak isteriz.`,
     `🧳 Çıkış sonrası Kadıköy ve Moda’daki planlarınız devam ediyorsa, valizlerinizi resepsiyonumuza *ücretsiz emanet* bırakabilir ve dilediğinizce *Arka Bahçe*’mizde dinlenebilirsiniz. 🌿`,
@@ -265,7 +265,7 @@ export function buildMorningBreakfastMessage({ guestName = '', roomNumber = '', 
 
   if (lang === 'en') {
     return [
-      `☀️ *Good Morning from Kadıköy Moda Suit Hotel!*`,
+      `☀️ *Good Morning from Kadıköy Moda Suite Hotel!*`,
       `${cleanName ? `Dear ${cleanName},` : `Dear Guest,`}`,
       `Our breakfast service has started (*09:30 – 11:30*)! 🥐🍳`,
       `Whether you enjoy it downstairs in our *Arka Bahçe (Garden)* or prefer *Room Service* directly to your suite, the price is the same: *₺400 per person*.`,
@@ -275,7 +275,7 @@ export function buildMorningBreakfastMessage({ guestName = '', roomNumber = '', 
   }
   if (lang === 'ru') {
     return [
-      `☀️ *Доброе утро от Kadıköy Moda Suit Hotel!*`,
+      `☀️ *Доброе утро от Kadıköy Moda Suite Hotel!*`,
       `${cleanName ? `Здравствуйте, ${cleanName}!` : `Уважаемый гость!`}`,
       `Наш завтрак уже начался (*09:30 – 11:30*)! 🥐🍳`,
       `Вы можете позавтракать в нашем саду *Arka Bahçe* или заказать *завтрак в номер* — цена одинаковая: *₺400 с человека*.`,
@@ -285,7 +285,7 @@ export function buildMorningBreakfastMessage({ guestName = '', roomNumber = '', 
   }
   if (lang === 'ar') {
     return [
-      `☀️ *صباح الخير من Kadıköy Moda Suit Hotel!*`,
+      `☀️ *صباح الخير من Kadıköy Moda Suite Hotel!*`,
       `${cleanName ? `مرحباً ${cleanName}،` : `ضيفنا العزيز،`}`,
       `بدأت ساعات الإفطار لدينا (*09:30 – 11:30*)! 🥐🍳`,
       `سواء في حديقتنا *Arka Bahçe* أو عبر *خدمة الغرف*، السعر موحد: *400 ليرة تركية للشخص الواحد*.`,
@@ -295,7 +295,7 @@ export function buildMorningBreakfastMessage({ guestName = '', roomNumber = '', 
   }
   if (lang === 'de') {
     return [
-      `☀️ *Guten Morgen aus dem Kadıköy Moda Suit Hotel!*`,
+      `☀️ *Guten Morgen aus dem Kadıköy Moda Suite Hotel!*`,
       `${cleanName ? `Hallo ${cleanName},` : `Liebe(r) Gast,`}`,
       `Unser Frühstück hat begonnen (*09:30 – 11:30 Uhr*)! 🥐🍳`,
       `Ob in unserem Garten *Arka Bahçe* oder per *Zimmerservice* — der Preis ist gleich: *₺400 pro Person*.`,
@@ -304,7 +304,7 @@ export function buildMorningBreakfastMessage({ guestName = '', roomNumber = '', 
     ].join('\n');
   }
   return [
-    `☀️ *Günaydın! Kadıköy Moda Suit Hotel’de Kahvaltı Başladı*`,
+    `☀️ *Günaydın! Kadıköy Moda Suite Hotel’de Kahvaltı Başladı*`,
     `${cleanName ? `Merhaba ${cleanName},` : `Merhaba Değerli Misafirimiz,`}`,
     `Sabah *09:30 – 11:30* arası kahvaltı servisimiz başlamıştır! 🥐🍳`,
     `Dilerseniz aşağıda *Arka Bahçe*’mizde, dilerseniz *Oda Servisi* ile odanızda kahvaltı yapabilirsiniz — her iki seçenekte de fiyat aynıdır: *Kişi başı ₺400*.`,
@@ -448,7 +448,7 @@ export function buildCheckoutRewardMessage({ guestName = '', rewardUrl = 'https:
   const cleanName = String(guestName || '').trim();
   if (lang === 'en') {
     return [
-      `🎁 *Thank You for Staying at Kadıköy Moda Suit Hotel!*`,
+      `🎁 *Thank You for Staying at Kadıköy Moda Suite Hotel!*`,
       `${cleanName ? `Dear ${cleanName},` : 'Dear Guest,'}`,
       `We truly enjoyed hosting you! As a small thank-you, here is your personal *7-Day QR Gift Card* — *5% off* your next direct stay plus *complimentary tea/coffee*:`,
       `👉 ${rewardUrl}`,
@@ -460,7 +460,7 @@ export function buildCheckoutRewardMessage({ guestName = '', rewardUrl = 'https:
     ].join('\n');
   }
   return [
-    `🎁 *Kadıköy Moda Suit Hotel’i Tercih Ettiğiniz İçin Teşekkürler!*`,
+    `🎁 *Kadıköy Moda Suite Hotel’i Tercih Ettiğiniz İçin Teşekkürler!*`,
     `${cleanName ? `Merhaba ${cleanName},` : 'Merhaba Değerli Misafirimiz,'}`,
     `Sizi ağırlamaktan çok mutlu olduk! Küçük bir teşekkür olarak, bir sonraki direkt konaklamanızda geçerli *%5 indirim* ve *çay/kahve ikramı* içeren *7 gün geçerli QR Hediye Kartınız* hazır:`,
     `👉 ${rewardUrl}`,
@@ -773,7 +773,7 @@ export async function renderZReportJpeg(report) {
   // Resmî Başlık
   ctx.fillStyle = '#065f46';
   ctx.font = 'bold 30px -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif';
-  ctx.fillText('MODA SUIT KADIKÖY & ARKA BAHÇE', 172, 82);
+  ctx.fillText('MODA SUITE KADIKÖY & ARKA BAHÇE', 172, 82);
 
   ctx.fillStyle = '#6b7280';
   ctx.font = '500 19px -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif';
@@ -926,7 +926,7 @@ export async function renderZReportJpeg(report) {
   );
   const textSummary = [
     `Sayın Nurcan Fırıldak Çağlayan Hanımefendi,`,
-    `Kadıköy Moda Suit Hotel *${report.dateStr}* (${report.generatedAt}) tarihli gün sonu Z-Raporu bilgilerinize saygıyla sunulur:`,
+    `Kadıköy Moda Suite Hotel *${report.dateStr}* (${report.generatedAt}) tarihli gün sonu Z-Raporu bilgilerinize saygıyla sunulur:`,
     ``,
     `📊 *GÜN SONU Z-RAPORU (OTEL KASASI)*`,
     `• Nakit: ${fmtTry(report.finance.cashIn)} | POS: ${fmtTry(report.finance.posIn)}`,

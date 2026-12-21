@@ -45,9 +45,9 @@ export function printHtmlReport(title, subtitle, bodyHtml) {
     <div id="report-sheet" class="ms-sheet">
       <div class="hdr">
         <div class="brand">
-          <img src="${logoUrl}" alt="Moda Suit Kadıköy" crossorigin="anonymous" />
+          <img src="${logoUrl}" alt="Moda Suite Kadıköy" crossorigin="anonymous" />
           <div>
-            <h1>MODA SUIT KADIKÖY &amp; ARKA BAHÇE</h1>
+            <h1>MODA SUITE KADIKÖY &amp; ARKA BAHÇE</h1>
             <div class="sub">Caferağa Mah. Kadıköy / İstanbul • www.modasuitehotel.com</div>
             <div class="doc-title">${title}${subtitle ? ` — ${subtitle}` : ''}</div>
           </div>
@@ -146,7 +146,7 @@ export function printHtmlReport(title, subtitle, bodyHtml) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${title} — Moda Suit Kadıköy</title>
+  <title>${title} — Moda Suite Kadıköy</title>
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <style>
     ${styles}
