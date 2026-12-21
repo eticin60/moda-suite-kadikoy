@@ -66,6 +66,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
   const [resList, setResList] = useState([]);
   const [paidCodes, setPaidCodes] = useState(() => new Set());
   const [openExp, setOpenExp] = useState(null);
+  const [payoutsOnWay, setPayoutsOnWay] = useState([]);
   const eurRate = Number(fxRates.EUR || 0) || 0;
 
   const loadMoves = useCallback(async () => {
@@ -75,13 +76,16 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
       supabase.from('finance_ledger').select('*').gte('entry_date', LEDGER_FROM).order('entry_date').order('created_at').range(0, 4999),
       supabase.from('kasa_yukumluluk').select('*').eq('active', true).order('sort'),
       supabase.from('reservations').select('id,channel,payment_collector,check_in,check_out,status,currency,guest_paid_total,net_payout_to_hotel,remaining_balance,external_reservation_id,reservation_code,payment_breakdown,rooms(room_number)').gte('check_out', LEDGER_FROM).order('check_in').range(0, 1999),
-      supabase.from('ota_payouts').select('confirmation_code,line_type').eq('channel', 'airbnb').range(0, 4999),
+      supabase.from('ota_payouts').select('confirmation_code,line_type,payout_ref,line_date,arrival_date,paid_out,amount').eq('channel', 'airbnb').range(0, 4999),
     ]);
     if (!mv.error) setMoves(mv.data || []);
     if (!lg.error && Array.isArray(lg.data)) setFreshLedger(lg.data);
     if (!ob.error) setObligations(ob.data || []);
     if (!rs.error) setResList((rs.data || []).filter((r) => !['cancelled', 'no_show', 'blocked'].includes(r.status)));
-    if (!op.error) setPaidCodes(new Set((op.data || []).filter((x) => x.line_type !== 'payout' && x.confirmation_code).map((x) => String(x.confirmation_code).toUpperCase())));
+    if (!op.error) {
+      setPaidCodes(new Set((op.data || []).filter((x) => x.line_type !== 'payout' && x.confirmation_code).map((x) => String(x.confirmation_code).toUpperCase())));
+      setPayoutsOnWay((op.data || []).filter((x) => x.line_type === 'payout' && x.arrival_date && x.arrival_date > todayIst() && Number(x.paid_out ?? x.amount ?? 0) > 0));
+    }
     if (mv.error || lg.error) setStatusMsg?.(`⚠️ Kasa verisi tam yüklenemedi: ${(mv.error || lg.error).message}`);
   }, [setStatusMsg]);
   useEffect(() => { void loadMoves(); }, [loadMoves]);
@@ -319,6 +323,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
   const addDays = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
   const fxOf = (cur) => (cur === 'EUR' ? eurRate : cur === 'USD' ? Number(fxRates.USD || 0) : 1);
   const AIRBNB_FEE = 0.186; // net bilinmiyorsa tahmini Airbnb kesintisi
+  const AIRBNB_BANK_DAYS = 7; // Airbnb CSV: gönderim (giriş+1) → hesaba geçiş 5-7 gün
   const EXPEDIA_PAY_DAYS = 38;
   const expected = useMemo(() => {
     const otaCollector = (r) => /airbnb_payout|expedia_payout|booking_payout/.test(String(r.payment_collector || ''));
@@ -331,13 +336,15 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
     const roomOf = (r) => r.rooms?.room_number || '?';
     const item = (r, date, amount, est, extra = '') => ({ id: r.id, date, amount, est, text: `Oda ${roomOf(r)} • ${fmtDate(r.check_in)} → ${fmtDate(r.check_out)}${extra}` });
     const groups = [
-      { key: 'airbnb_yolda', label: '🏠 Airbnb — konaklama başladı, ödeme yolda', hint: 'Airbnb girişten ~1 gün sonra Şirket IBAN\'a yatırır', items: [] },
+      { key: 'airbnb_banka', label: '🏠 Airbnb — gönderildi, bankaya geçecek', hint: 'Airbnb dosyasındaki "hesaba geçeceği tarih"', items: [] },
+      { key: 'airbnb_yolda', label: '🏠 Airbnb — konaklama başladı, ödeme bekleniyor', hint: 'Airbnb girişten ~1 gün sonra gönderir, bankaya ~1 hafta içinde geçer', items: [] },
       { key: 'airbnb_ileri', label: '🏠 Airbnb — ileri rezervasyonlar', hint: 'giriş ayına yazılır', items: [] },
       { key: 'expedia', label: '✈️ Expedia alacağı', hint: `fatura + ${EXPEDIA_PAY_DAYS} gün`, items: [] },
       { key: 'misafir', label: '🧾 Misafirlerden alınacak (geçmiş)', hint: 'çıkış yapmış / konaklayan, ödenmemiş', items: [] },
       { key: 'otel_ileri', label: '🏨 Otelde tahsil edilecek (ileri)', hint: 'girişte alınacak kalan', items: [] },
     ];
     const G = Object.fromEntries(groups.map((g) => [g.key, g]));
+    payoutsOnWay.forEach((p) => G.airbnb_banka.items.push({ id: p.payout_ref || p.line_date, date: p.arrival_date, amount: Number(p.paid_out ?? p.amount ?? 0), est: false, text: `Ödeme ${p.payout_ref || ''} • gönderim ${fmtDate(p.line_date)}` }));
     resList.forEach((r) => {
       const fx = fxOf(r.currency);
       const gross = Number(r.guest_paid_total || 0);
@@ -345,8 +352,8 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
         if (paidCodes.has(codeOf(r))) return;
         const knownNet = Number(r.net_payout_to_hotel || 0) > 0;
         const amt = (knownNet ? Number(r.net_payout_to_hotel) : gross * (1 - AIRBNB_FEE)) * fx;
-        const payDate = addDays(r.check_in, 1);
-        if (r.check_in <= today) G.airbnb_yolda.items.push(item(r, payDate < today ? today : payDate, amt, !knownNet));
+        const payDate = addDays(r.check_in, AIRBNB_BANK_DAYS); // gönderim giriş+1, bankaya geçiş ~+5-7 gün
+        if (r.check_in <= today) G.airbnb_yolda.items.push(item(r, payDate <= today ? addDays(today, 1) : payDate, amt, !knownNet));
         else G.airbnb_ileri.items.push(item(r, payDate, amt, !knownNet));
         return;
       }
@@ -371,7 +378,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
     });
     return groups.filter((g) => g.items.length > 0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resList, paidCodes, eurRate, today]);
+  }, [resList, paidCodes, payoutsOnWay, eurRate, today]);
   const expTot = expected.reduce((t, g) => ({ cur: t.cur + g.cur, next: t.next + g.next, later: t.later + g.later, total: t.total + g.total }), { cur: 0, next: 0, later: 0, total: 0 });
 
   const th = 'px-2 py-1.5 font-semibold text-gray-400 text-right whitespace-nowrap';
