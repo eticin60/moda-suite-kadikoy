@@ -189,7 +189,7 @@ export default async function handler(req, res) {
   const drinkText = isCouple ? 'Çift Kişilik Çay veya Kahve İkramı' : 'Tek Kişilik Çay veya Kahve İkramı';
   const parts = [`Sonraki Direkt Konaklamada %5 İndirim + ${drinkText}`];
   if (didInstagram || didTiktok) parts.push('Takip Hediyesi: Anında Türk Kahvesi / Çay İkramı');
-  if (didInstaStory) parts.push('Story (@moda.suit34) Hediyesi: Anında Soğuk/Sıcak İçecek İkramı');
+  if (didInstaStory) parts.push('Story (@modasuitehotel) Hediyesi: Anında Soğuk/Sıcak İçecek İkramı');
   if (customGiftNote.trim()) parts.push(customGiftNote.trim());
   const rewardTitle = parts.join(' + ');
 

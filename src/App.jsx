@@ -85,7 +85,8 @@ const HOTEL_INFO = {
   mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Kad%C4%B1k%C3%B6y+Moda+Suite+Cafera%C4%9Fa+R%C4%B1za+Pa%C5%9Fa+Sok+33+Moda+Kad%C4%B1k%C3%B6y',
   googleProfileUrl: 'https://share.google/1x5O0dVjI0omEJDDd',
   airbnbUrl: 'https://www.airbnb.com.tr/users/show/1779634924903614075',
-  instagramUrl: 'https://www.instagram.com/moda.suit34/',
+  instagramUrl: 'https://www.instagram.com/modasuitehotel/',
+  facebookUrl: 'https://www.facebook.com/modasuitehotel/',
   tiktokUrl: 'https://www.tiktok.com/@moda.suite',
   websiteUrl: 'https://www.modasuitehotel.com/',
 };
@@ -2811,10 +2812,22 @@ export default function App() {
               href={HOTEL_INFO.instagramUrl}
               target="_blank"
               rel="noreferrer"
-              title="Instagram @moda.suit34"
+              title="Instagram @modasuitehotel"
               className="flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/[0.06] hover:bg-pink-500/20 border border-white/15 hover:border-pink-400/40 text-pink-300 transition-all shrink-0"
             >
               <Instagram className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+            </a>
+            <a
+              href={HOTEL_INFO.facebookUrl}
+              target="_blank"
+              rel="noreferrer"
+              title="Facebook @modasuitehotel"
+              aria-label="Facebook @modasuitehotel"
+              className="flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/[0.06] hover:bg-blue-500/20 border border-white/15 hover:border-blue-400/40 text-blue-300 transition-all shrink-0"
+            >
+              <svg viewBox="0 0 24 24" fill="currentColor" className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true">
+                <path d="M13.5 9H16V6h-2.5C11.57 6 10 7.57 10 9.5V11H8v3h2v7h3v-7h2.4l.6-3H13v-1.5c0-.28.22-.5.5-.5z" />
+              </svg>
             </a>
             <a
               href={HOTEL_INFO.tiktokUrl}
@@ -3906,7 +3919,18 @@ export default function App() {
                             className="inline-flex items-center gap-1.5 text-pink-300 hover:underline"
                           >
                             <Instagram className="w-3.5 h-3.5 shrink-0" />
-                            <span>@moda.suit34</span>
+                            <span>@modasuitehotel</span>
+                          </a>
+                          <a
+                            href={HOTEL_INFO.facebookUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 text-blue-300 hover:underline"
+                          >
+                            <svg viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5 shrink-0" aria-hidden="true">
+                              <path d="M13.5 9H16V6h-2.5C11.57 6 10 7.57 10 9.5V11H8v3h2v7h3v-7h2.4l.6-3H13v-1.5c0-.28.22-.5.5-.5z" />
+                            </svg>
+                            <span>Facebook</span>
                           </a>
                           <a
                             href={HOTEL_INFO.tiktokUrl}
@@ -4578,7 +4602,18 @@ export default function App() {
                       rel="noreferrer"
                       className="hover:text-pink-300 flex items-center gap-1.5"
                     >
-                      <Instagram className="w-3.5 h-3.5 text-pink-400" /> @moda.suit34
+                      <Instagram className="w-3.5 h-3.5 text-pink-400" /> @modasuitehotel
+                    </a>
+                    <a
+                      href={HOTEL_INFO.facebookUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hover:text-blue-300 flex items-center gap-1.5"
+                    >
+                      <svg viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5 text-blue-400" aria-hidden="true">
+                        <path d="M13.5 9H16V6h-2.5C11.57 6 10 7.57 10 9.5V11H8v3h2v7h3v-7h2.4l.6-3H13v-1.5c0-.28.22-.5.5-.5z" />
+                      </svg>
+                      <span>Facebook</span>
                     </a>
                     <a
                       href={HOTEL_INFO.tiktokUrl}

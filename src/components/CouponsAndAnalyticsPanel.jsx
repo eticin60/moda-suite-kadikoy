@@ -591,7 +591,7 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
           <div className="flex flex-wrap gap-3 text-gray-200">
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.didGoogleReview} onChange={(e) => setForm({ ...form, didGoogleReview: e.target.checked })} /> ⭐ Google Yorum</label>
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.didInstagram} onChange={(e) => setForm({ ...form, didInstagram: e.target.checked })} /> 📸 Instagram Takip</label>
-            <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.didInstaStory} onChange={(e) => setForm({ ...form, didInstaStory: e.target.checked })} /> 📲 @moda.suit34 Story</label>
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.didInstaStory} onChange={(e) => setForm({ ...form, didInstaStory: e.target.checked })} /> 📲 @modasuitehotel Story</label>
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.didTiktok} onChange={(e) => setForm({ ...form, didTiktok: e.target.checked })} /> 🎵 TikTok Takip</label>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -708,11 +708,11 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
                         </a>
                       )}
                       {e.did_instagram && (
-                        <a href="https://www.instagram.com/moda.suit34/" target="_blank" rel="noopener noreferrer" className="px-2 py-0.5 rounded bg-pink-500/20 hover:bg-pink-500/35 text-pink-200 font-semibold">
+                        <a href="https://www.instagram.com/modasuitehotel/" target="_blank" rel="noopener noreferrer" className="px-2 py-0.5 rounded bg-pink-500/20 hover:bg-pink-500/35 text-pink-200 font-semibold">
                           📸 Instagram {e.instagram_handle || ''} ↗
                         </a>
                       )}
-                      {e.did_insta_story && <span className="px-2 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-200">📲 @moda.suit34 Story</span>}
+                      {e.did_insta_story && <span className="px-2 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-200">📲 @modasuitehotel Story</span>}
                       {e.did_tiktok && (
                         <a href="https://www.tiktok.com/@moda.suite" target="_blank" rel="noopener noreferrer" className="px-2 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-200 font-semibold">
                           🎵 TikTok {e.tiktok_handle || ''} ↗

@@ -34,9 +34,9 @@ const H = {
   checkIn: '12:00',
   checkOut: '11:00',
   breakfast: '09:30–11:30',
-  ig: 'https://www.instagram.com/moda.suit34/',
+  ig: 'https://www.instagram.com/modasuitehotel/',
   tt: 'https://www.tiktok.com/@moda.suite',
-  fb: 'https://www.facebook.com/modasuithotel',
+  fb: 'https://www.facebook.com/modasuitehotel/',
 };
 
 const tl = (n) => '₺' + Number(n).toLocaleString('tr-TR');
@@ -259,7 +259,7 @@ function layout({ path, lang = 'tr', title, desc, h1, crumbs = [], heroImg, ogIm
   const header = `<header class="top"><a class="brand" href="${home}"><img src="/assets/main-logo.jpg" alt="Moda Suit Kadıköy İstanbul Logo" width="46" height="46"><span><b>MODA SUIT</b><small>Boutique Suites &amp; Arka Bahçe</small></span></a>
 <div class="isl"><nav aria-label="Menü">${sec.map(([h, t], i) => `<a href="${h}"${(i === 2 && onRooms) || (i === 5 && onAbout) ? ' class="on" aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>
 <div class="lng" role="group" aria-label="Language">${LANG_SWITCH.map(([h, t]) => `<a href="${h}" hreflang="${t.toLowerCase()}"${t.toLowerCase() === lang ? ' class="on"' : ''}>${t}</a>`).join('')}</div>
-<a class="ic ig" href="${H.ig}" rel="nofollow noopener" target="_blank" title="Instagram @moda.suit34" aria-label="Instagram">${igSvg}</a><a class="ic tt" href="${H.tt}" rel="nofollow noopener" target="_blank" title="TikTok @moda.suite" aria-label="TikTok">${ttSvg}</a>
+<a class="ic ig" href="${H.ig}" rel="nofollow noopener" target="_blank" title="Instagram @modasuitehotel" aria-label="Instagram">${igSvg}</a><a class="ic fb" href="${H.fb}" rel="nofollow noopener" target="_blank" title="Facebook @modasuitehotel" aria-label="Facebook">f</a><a class="ic tt" href="${H.tt}" rel="nofollow noopener" target="_blank" title="TikTok @moda.suite" aria-label="TikTok">${ttSvg}</a>
 <a class="ic gst" href="/musteri.html?tip=otel" title="Otel Misafiri Girişi">${bedSvg}<span class="t">${lang === 'tr' ? 'Misafir Girişi' : 'Guest Login'}</span></a>
 <a class="ic gl" href="/galeri/" title="${esc(N.galeri)}">${imgSvg}<span class="t">${esc(N.galeri)}</span></a>
 <a class="ic go" href="${book}">${esc(N.cta)} ↗</a><i class="pr" id="pr"></i></div></header>`;
@@ -274,7 +274,7 @@ function layout({ path, lang = 'tr', title, desc, h1, crumbs = [], heroImg, ogIm
 <a class="mp" href="${H.maps}" rel="nofollow noopener" target="_blank">📍 ${esc(F.mapsBtn)}</a>
 <div class="bdg">${F.badges.map((b) => `<span>${esc(b)}</span>`).join('')}</div></div>
 <div><h4>${esc(F.exploreTitle)}</h4><div class="lk"><a href="/odalar/">${esc(F.exploreLinks.suites)} <span>›</span></a><a class="am" href="${book}">${esc(F.exploreLinks.reserve)} <span>›</span></a><a class="gr" href="/musteri.html">${esc(F.exploreLinks.bahce)} <span>›</span></a><a href="/#rota">${esc(F.exploreLinks.rota)} <span>›</span></a><a href="${H.maps}" rel="nofollow noopener" target="_blank">${esc(F.exploreLinks.maps)} <span>↗</span></a><a href="https://www.airbnb.com.tr/users/show/1779634924903614075" rel="nofollow noopener" target="_blank">${esc(F.exploreLinks.airbnb)} <span>↗</span></a></div></div>
-<div><h4>${esc(F.contactTitle)}</h4><div class="ct"><a href="${H.phoneHref}">☎ ${H.phone} (${esc(T.guideSection.resLine)})</a><a href="https://wa.me/${H.wa}" rel="nofollow">💬 ${H.waPretty} (${esc(T.guideSection.waLine)})</a><a href="mailto:${H.mail}">✉ ${H.mail}</a><a href="mailto:iletisim@modasuitehotel.com">✉ iletisim@modasuitehotel.com</a><span><a href="${H.ig}" rel="nofollow noopener" target="_blank" style="color:#f9a8d4">Instagram @moda.suit34</a> · <a href="${H.tt}" rel="nofollow noopener" target="_blank" style="color:#a5f3fc">TikTok @moda.suite</a></span></div>
+<div><h4>${esc(F.contactTitle)}</h4><div class="ct"><a href="${H.phoneHref}">☎ ${H.phone} (${esc(T.guideSection.resLine)})</a><a href="https://wa.me/${H.wa}" rel="nofollow">💬 ${H.waPretty} (${esc(T.guideSection.waLine)})</a><a href="mailto:${H.mail}">✉ ${H.mail}</a><a href="mailto:iletisim@modasuitehotel.com">✉ iletisim@modasuitehotel.com</a><span><a href="${H.ig}" rel="nofollow noopener" target="_blank" style="color:#f9a8d4">Instagram @modasuitehotel</a> · <a href="${H.fb}" rel="nofollow noopener" target="_blank" style="color:#93c5fd">Facebook @modasuitehotel</a> · <a href="${H.tt}" rel="nofollow noopener" target="_blank" style="color:#a5f3fc">TikTok @moda.suite</a></span></div>
 <div class="bar2">${esc(F.hoursBar)}</div><a class="waw" href="${wa(waText)}" rel="nofollow">💬 ${esc(F.waWrite)}</a></div></div>
 <nav class="pg" aria-label="Sayfalar">${pages.map(([h, t]) => `<a href="${h}">${esc(t)}</a>`).join(' • ')}</nav>
 <div class="lg"><div>${legal.map(([h, t]) => `<a href="${h}">${esc(t)}</a>`).join(' • ')}</div>

@@ -10036,7 +10036,7 @@ export default function YonetimApp() {
                 }}
                 className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-3"
               >
-                <h2 className="font-serif text-xl font-bold text-white">Instagram (@moda.suit34) &amp; Google Yorum AI</h2>
+                <h2 className="font-serif text-xl font-bold text-white">Instagram (@modasuitehotel) &amp; Google Yorum AI</h2>
                 <input required placeholder="Başlık (Örn: Oda 10 Jakuzili Teras)" value={socialPost.title} onChange={(e) => setSocialPost({ ...socialPost, title: e.target.value })} className="w-full rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
                 <textarea required rows={2} placeholder="Açıklama..." value={socialPost.caption_tr} onChange={(e) => setSocialPost({ ...socialPost, caption_tr: e.target.value })} className="w-full rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
                 <div className="grid grid-cols-2 gap-2">
@@ -10049,7 +10049,7 @@ export default function YonetimApp() {
                 <div className="pt-2 border-t border-white/10 flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => { navigator.clipboard?.writeText('🌿 Arka Bahçe | Moda’nın Gizli Avlusu\n🏨 @moda.suit34 Kadıköy İç Avlusu\n🍳 Ege Serpme Kahvaltı • 3. Nesil Kahve\n📍 Caferağa Mah. Moda / Kadıköy'); setStatusMsg('Instagram Biyografisi kopyalandı.'); }}
+                    onClick={() => { navigator.clipboard?.writeText('🌿 Arka Bahçe | Moda’nın Gizli Avlusu\n🏨 @modasuitehotel Kadıköy İç Avlusu\n🍳 Ege Serpme Kahvaltı • 3. Nesil Kahve\n📍 Caferağa Mah. Moda / Kadıköy'); setStatusMsg('Instagram Biyografisi kopyalandı.'); }}
                     className="px-3 py-1 rounded bg-white/10 text-amber-300"
                   >
                     📸 Hazır Insta Bio Kopyala

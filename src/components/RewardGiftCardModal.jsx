@@ -5,7 +5,7 @@ import Tesseract from 'tesseract.js';
 const COUPON_API = 'https://panel.modasuitehotel.com/api/coupon';
 // Google kuralı: yorum karşılığında ödül verilmez. Yorum linki yalnızca kart oluştuktan sonra, ödülsüz bir rica olarak gösterilir.
 const GOOGLE_REVIEW_URL = 'https://g.page/r/CYG73DeQQ_LWEBM/review';
-const INSTAGRAM_URL = 'https://www.instagram.com/moda.suit34/';
+const INSTAGRAM_URL = 'https://www.instagram.com/modasuitehotel/';
 const TIKTOK_URL = 'https://www.tiktok.com/@moda.suite';
 
 export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
@@ -95,7 +95,7 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
     setError('');
     if (!guestName.trim()) { setError('Lütfen Ad Soyad girin.'); return; }
     if (didInstagram && (!instagramHandle.trim() || Date.now() - instaOpenedAt < 3000)) {
-      setError('Instagram doğrulaması için @moda.suit34 hesabını takip edip kendi Instagram kullanıcı adınızı yazın.');
+      setError('Instagram doğrulaması için @modasuitehotel hesabını takip edip kendi Instagram kullanıcı adınızı yazın.');
       return;
     }
     if (didTiktok && (!tiktokHandle.trim() || Date.now() - tiktokOpenedAt < 3000)) {
@@ -171,8 +171,8 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
             <div className="rounded-2xl bg-amber-400/10 border border-amber-400/30 p-3 space-y-1 text-[11px] text-amber-100">
               <div className="font-bold text-amber-300 flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> VIP Hediye Kartınız (7 Gün Geçerli)</div>
               <div>• 🎁 <strong>Bizi tercih ettiğiniz için:</strong> <strong>Sonraki Direkt Konaklamada</strong> %5 İndirim + {drinkTxt}</div>
-              <div>• 📸 <strong>Instagram (@moda.suit34)</strong> veya 🎵 <strong>TikTok (@moda.suite) Takip <span className="text-amber-300/80">(isteğe bağlı)</span>:</strong> <strong>Anında</strong> Türk Kahvesi / Çay İkramı</div>
-              <div>• 📲 <strong>Instagram Story (@moda.suit34) Etiketleme:</strong> <strong>Anında</strong> Soğuk / Sıcak İçecek İkramı (Arka Bahçe veya Odada)</div>
+              <div>• 📸 <strong>Instagram (@modasuitehotel)</strong> veya 🎵 <strong>TikTok (@moda.suite) Takip <span className="text-amber-300/80">(isteğe bağlı)</span>:</strong> <strong>Anında</strong> Türk Kahvesi / Çay İkramı</div>
+              <div>• 📲 <strong>Instagram Story (@modasuitehotel) Etiketleme:</strong> <strong>Anında</strong> Soğuk / Sıcak İçecek İkramı (Arka Bahçe veya Odada)</div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -188,7 +188,7 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
             {/* 2. Instagram Takip */}
             <div className={`rounded-2xl border p-3.5 space-y-2 ${didInstagram ? 'bg-emerald-500/15 border-emerald-400/50' : 'bg-white/[0.04] border-white/15'}`}>
               <div className="flex items-center justify-between gap-2">
-                <div className="font-bold text-white">📸 Instagram Takip (@moda.suit34) <span className="text-[10px] font-semibold text-gray-400">• isteğe bağlı</span></div>
+                <div className="font-bold text-white">📸 Instagram Takip (@modasuitehotel) <span className="text-[10px] font-semibold text-gray-400">• isteğe bağlı</span></div>
                 <a
                   href={INSTAGRAM_URL}
                   target="_blank"

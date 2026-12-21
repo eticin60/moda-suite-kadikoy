@@ -1035,7 +1035,7 @@ export default function MusteriApp() {
                     <span><strong className="text-emerald-300">WhatsApp 7/24:</strong> +90 535 020 90 63</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-3">
-                    <a href="https://instagram.com/moda.suit34" target="_blank" rel="noopener noreferrer" className="text-amber-200 hover:text-amber-100 font-semibold">Instagram: @moda.suit34</a>
+                    <a href="https://instagram.com/modasuitehotel" target="_blank" rel="noopener noreferrer" className="text-amber-200 hover:text-amber-100 font-semibold">Instagram: @modasuitehotel</a>
                     <span className="text-white/25">•</span>
                     <a href="https://tiktok.com/@moda.suite" target="_blank" rel="noopener noreferrer" className="text-stone-200 hover:text-white font-semibold">TikTok: @moda.suite</a>
                   </div>
