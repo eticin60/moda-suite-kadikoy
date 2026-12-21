@@ -4,7 +4,11 @@ import { supabase } from '../lib/supabaseClient';
 // Kasa = paranın NEREDE durduğu. Her hareket bir hesaba yazılır:
 //   finance_ledger (gelir/gider)  +  kasa_hareket (borç, borç ödeme, virman, sayım, açılış)
 // Borç asla gelir değildir; virman kârı değiştirmez, yalnız parayı hesaplar arasında taşır.
-const START = '2026-12-01';
+// 15.12.2026 akşamı (kira ödemesi) tüm hesaplar sıfırlandı (sahibi bildirdi 21.12) → hesap bakiyeleri 16.12'den başlar.
+// Daha eski hareketler silinmedi; sabit ödemeler / borçlar bölümünde ve kasa defterinde görünmeye devam eder.
+const START = '2026-12-16';
+const RESET_NOTE = '15 Aralık akşamı kira ödemesiyle tüm hesaplar sıfırlandı; bakiyeler 16 Aralık\'tan itibaren hesaplanır.';
+const LEDGER_FROM = '2026-12-01';
 
 export const ACCOUNTS = [
   { key: 'nakit_try', label: 'Nakit Kasa (₺)', icon: '💵', cur: 'TRY' },
@@ -45,8 +49,13 @@ const todayIst = () => new Date(Date.now() + 3 * 3600000).toISOString().slice(0,
 
 const inputCls = 'w-full rounded-lg bg-black/40 border border-white/15 px-2.5 py-2 text-white text-sm';
 
-export default function KasaHesaplarPanel({ ledger = [], fxRates = {}, setStatusMsg, recordStaffAction, onReload, staffName = 'Yönetici' }) {
+export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {}, setStatusMsg, recordStaffAction, onReload, staffName = 'Yönetici' }) {
   const [moves, setMoves] = useState([]);
+  // Kasa defterini panelin genel önbelleğine bırakmadan doğrudan DB'den çek (eski/kısmi önbellek eksik veri gösteriyordu).
+  const [freshLedger, setFreshLedger] = useState(null);
+  const ledger = freshLedger || ledgerProp;
+  const [obligations, setObligations] = useState([]);
+  const [obForm, setObForm] = useState(null);
   const [range, setRange] = useState({ from: START, to: todayIst() });
   const [accFilter, setAccFilter] = useState('all');
   const [kindFilter, setKindFilter] = useState('all');
@@ -57,10 +66,20 @@ export default function KasaHesaplarPanel({ ledger = [], fxRates = {}, setStatus
   const eurRate = Number(fxRates.EUR || 0) || 0;
 
   const loadMoves = useCallback(async () => {
-    const { data, error } = await supabase.from('kasa_hareket').select('*').gte('move_date', START).order('move_date').order('created_at');
-    if (!error) setMoves(data || []);
-  }, []);
+    // Borç listesi için tüm hareketler (15.12 öncesi borçlar da); bakiye hesabı ayrıca START'tan itibaren yapılır.
+    const [mv, lg, ob] = await Promise.all([
+      supabase.from('kasa_hareket').select('*').order('move_date').order('created_at'),
+      supabase.from('finance_ledger').select('*').gte('entry_date', LEDGER_FROM).order('entry_date').order('created_at').range(0, 4999),
+      supabase.from('kasa_yukumluluk').select('*').eq('active', true).order('sort'),
+    ]);
+    if (!mv.error) setMoves(mv.data || []);
+    if (!lg.error && Array.isArray(lg.data)) setFreshLedger(lg.data);
+    if (!ob.error) setObligations(ob.data || []);
+    if (mv.error || lg.error) setStatusMsg?.(`⚠️ Kasa verisi tam yüklenemedi: ${(mv.error || lg.error).message}`);
+  }, [setStatusMsg]);
   useEffect(() => { void loadMoves(); }, [loadMoves]);
+  // Panelde başka yerden tahsilat/gider girilince (ledger prop değişince) burayı da tazele
+  useEffect(() => { void loadMoves(); }, [ledgerProp, loadMoves]);
 
   // Tüm hareketleri tek listeye çevir: her satır bir hesaba +/− yazar
   const lines = useMemo(() => {
@@ -73,7 +92,7 @@ export default function KasaHesaplarPanel({ ledger = [], fxRates = {}, setStatus
         desc: l.description || l.category || '', category: l.category || '',
       });
     });
-    moves.forEach((m) => {
+    moves.filter((m) => String(m.move_date || '') >= START).forEach((m) => {
       const base = { src: 'move', row: m, date: m.move_date, at: m.created_at || '', kind: m.kind, cur: m.currency || 'TRY', category: m.counterparty || '' };
       const who = m.counterparty ? `${m.counterparty} — ` : '';
       if (m.kind === 'virman') {
@@ -139,6 +158,50 @@ export default function KasaHesaplarPanel({ ledger = [], fxRates = {}, setStatus
   const byDay = shown.reduce((m, x) => { (m[x.date] = m[x.date] || []).push(x); return m; }, {});
   const days = Object.keys(byDay).sort().reverse();
 
+  // Sabit aylık ödemeler: her yükümlülük × her ay → borç / ödenen / kalan
+  const curPeriod = todayIst().slice(0, 7);
+  const periodsFrom = (start) => {
+    const out = [];
+    let [y, m] = start.split('-').map(Number);
+    const [cy, cm] = curPeriod.split('-').map(Number);
+    while (y < cy || (y === cy && m <= cm)) { out.push(`${y}-${String(m).padStart(2, '0')}`); m += 1; if (m > 12) { m = 1; y += 1; } }
+    return out;
+  };
+  const obRows = useMemo(() => obligations.flatMap((o) => periodsFrom(o.start_period).filter((p) => !o.end_period || p <= o.end_period).map((p) => {
+    const pays = ledger.filter((l) => l.entry_type === 'gider' && l.obligation_key === o.key && l.period === p);
+    const paid = pays.reduce((t, l) => t + Number(l.amount || 0), 0);
+    const due = Number(o.monthly_amount || 0);
+    const dueDate = o.due_day ? `${p}-${String(Math.min(o.due_day, 28)).padStart(2, '0')}` : null;
+    const left = Math.max(0, due - paid);
+    const late = left > 0.5 && dueDate && todayIst() > dueDate;
+    return { o, period: p, due, paid, left, dueDate, late, pays };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  })).sort((a, b) => (a.period === b.period ? a.o.sort - b.o.sort : a.period < b.period ? 1 : -1)), [obligations, ledger]);
+  const obOpen = obRows.reduce((t, r) => t + r.left, 0);
+  const PERIOD_TR = (p) => { const [y, m] = p.split('-'); return `${['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'][Number(m) - 1]} ${y}`; };
+
+  const saveObPay = async () => {
+    const f = obForm;
+    const o = obligations.find((x) => x.key === f.key);
+    const amount = Number(String(f.amount || '').replace(/\./g, '').replace(',', '.'));
+    if (!o) { setStatusMsg?.('Ödeme türünü seçin.'); return; }
+    if (!(amount > 0)) { setStatusMsg?.('Tutar girin.'); return; }
+    if (!f.account || f.account === 'belirsiz') { setStatusMsg?.('Hangi hesaptan ödendiğini seçin.'); return; }
+    setBusy(true);
+    const { error } = await supabase.from('finance_ledger').insert({
+      entry_date: f.date || todayIst(), entry_type: 'gider', category: o.key === 'kira_net' ? 'kira' : o.key === 'kira_stopaj' ? 'stopaj' : o.key,
+      payment_method: METHOD_OF[f.account], amount, period: f.period, obligation_key: o.key,
+      description: `${o.label} — ${PERIOD_TR(f.period)}${f.note ? ` • ${String(f.note).trim()}` : ''}`,
+    });
+    setBusy(false);
+    if (error) { setStatusMsg?.(`❌ Kaydedilmedi: ${error.message}`); return; }
+    void recordStaffAction?.('SABIT_ODEME', o.label, `${PERIOD_TR(f.period)} • ${money(amount)} • ${ACC[f.account]?.label}`);
+    setStatusMsg?.(`✅ ${o.label} (${PERIOD_TR(f.period)}) ${money(amount)} kaydedildi.`);
+    setObForm(null);
+    await loadMoves();
+    onReload?.();
+  };
+
   const setQuick = (k) => {
     const t = todayIst();
     const d = new Date(`${t}T12:00:00Z`);
@@ -193,7 +256,7 @@ export default function KasaHesaplarPanel({ ledger = [], fxRates = {}, setStatus
       const r1 = await supabase.from('finance_ledger').update({ amount: first[1], payment_method: METHOD_OF[first[0]] }).eq('id', l.id).select('id');
       err = r1.error || (!r1.data?.length ? { message: 'satır güncellenemedi (oturum?)' } : null);
       if (!err && rest.length) {
-        const r2 = await supabase.from('finance_ledger').insert(rest.map(([k, v]) => ({ entry_date: l.entry_date, entry_type: l.entry_type, category: l.category, amount: v, payment_method: METHOD_OF[k], description: `${l.description || ''} (bölüm)`.trim() })));
+        const r2 = await supabase.from('finance_ledger').insert(rest.map(([k, v]) => ({ entry_date: l.entry_date, entry_type: l.entry_type, category: l.category, amount: v, payment_method: METHOD_OF[k], period: l.period || null, obligation_key: l.obligation_key || null, description: `${l.description || ''} (bölüm)`.trim() })));
         err = r2.error;
       }
     } else {
@@ -223,6 +286,7 @@ export default function KasaHesaplarPanel({ ledger = [], fxRates = {}, setStatus
         <div>
           <h2 className="font-serif text-xl font-bold text-white">💼 Hesaplar — para nerede?</h2>
           <p className="text-xs text-gray-300 mt-0.5">Her giriş/çıkış bir hesaba yazılır. Borç gelir değildir; aktarım kârı değiştirmez.</p>
+          <p className="text-[11px] text-amber-200/90 mt-0.5">📌 {RESET_NOTE}</p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {[['today', 'Bugün'], ['yesterday', 'Dün'], ['week', 'Bu hafta'], ['month', 'Bu ay'], ['all', 'Tümü']].map(([k, l]) => (
@@ -296,6 +360,46 @@ export default function KasaHesaplarPanel({ ledger = [], fxRates = {}, setStatus
               <button type="button" disabled={busy} onClick={saveSplit} className="px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-bold disabled:opacity-50">Kaydet</button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Sabit aylık ödemeler (kira, stopaj, Ferhat Gül) — yalnız patron/yazılımcı (Kasa sekmesi) */}
+      {obligations.length > 0 && (
+        <div className="rounded-2xl bg-fuchsia-500/10 border border-fuchsia-400/35 p-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-bold text-fuchsia-200">🏠 Kira ve sabit ödemeler {obOpen > 0.5 ? <span className="text-rose-300">• toplam kalan {money(obOpen)}</span> : <span className="text-emerald-300">• hepsi ödendi</span>}</div>
+            <button type="button" onClick={() => setObForm({ key: obligations[0]?.key, period: curPeriod, date: todayIst(), account: 'gulex' })} className="px-3 py-1.5 rounded-lg bg-fuchsia-400 text-black font-bold text-xs">+ Ödeme gir</button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-xs">
+              <thead className="text-gray-300"><tr><th className="text-left px-2 py-1">Dönem</th><th className="text-left px-2 py-1">Ödeme</th><th className="text-right px-2 py-1">Tutar</th><th className="text-right px-2 py-1">Ödenen</th><th className="text-right px-2 py-1">Kalan</th><th className="text-left px-2 py-1">Durum</th></tr></thead>
+              <tbody>
+                {obRows.map((r) => (
+                  <tr key={`${r.o.key}-${r.period}`} className="border-t border-white/10 align-top">
+                    <td className="px-2 py-1.5 text-gray-200 whitespace-nowrap">{PERIOD_TR(r.period)}</td>
+                    <td className="px-2 py-1.5 text-white">{r.o.label}{r.o.counterparty ? <span className="text-gray-400"> • {r.o.counterparty}</span> : null}
+                      {r.pays.length > 0 && <div className="text-[10px] text-gray-400">{r.pays.map((l) => `${fmtDate(l.entry_date)} ${money(l.amount)} (${ACC[accountOfLedger(l)]?.label || '—'})`).join(' • ')}</div>}
+                    </td>
+                    <td className="px-2 py-1.5 text-right tabular-nums text-gray-200">{money(r.due)}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums text-emerald-300">{money(r.paid)}</td>
+                    <td className={`px-2 py-1.5 text-right tabular-nums font-bold ${r.left > 0.5 ? 'text-rose-300' : 'text-emerald-300'}`}>{money(r.left)}</td>
+                    <td className="px-2 py-1.5 whitespace-nowrap">{r.left <= 0.5 ? <span className="text-emerald-300 font-bold">✅ Ödendi</span> : r.late ? <span className="text-rose-300 font-bold">⛔ Gecikti ({fmtDate(r.dueDate)})</span> : r.paid > 0 ? <span className="text-amber-300 font-bold">◐ Kısmi{r.dueDate ? ` • son ${fmtDate(r.dueDate)}` : ''}</span> : <span className="text-amber-300 font-bold">○ Ödenmedi{r.dueDate ? ` • son ${fmtDate(r.dueDate)}` : ''}</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {obForm && (
+            <div className="rounded-xl bg-black/40 border border-white/15 p-3 grid grid-cols-2 sm:grid-cols-6 gap-2 text-[11px] text-gray-300">
+              <label className="space-y-1 col-span-2"><span>Ödeme</span><select className={inputCls} value={obForm.key} onChange={(e) => setObForm({ ...obForm, key: e.target.value })}>{obligations.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}</select></label>
+              <label className="space-y-1"><span>Dönem (ay)</span><input type="month" className={inputCls} value={obForm.period} onChange={(e) => setObForm({ ...obForm, period: e.target.value || curPeriod })} /></label>
+              <label className="space-y-1"><span>Ödeme tarihi</span><input type="date" className={inputCls} value={obForm.date} onChange={(e) => setObForm({ ...obForm, date: e.target.value })} /></label>
+              <label className="space-y-1"><span>Tutar</span><input inputMode="decimal" className={inputCls} value={obForm.amount || ''} onChange={(e) => setObForm({ ...obForm, amount: e.target.value })} placeholder="0" /></label>
+              <label className="space-y-1"><span>Hangi hesaptan</span><select className={inputCls} value={obForm.account} onChange={(e) => setObForm({ ...obForm, account: e.target.value })}>{REAL_ACCOUNTS.filter((a) => a.cur === 'TRY').map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
+              <label className="space-y-1 col-span-2 sm:col-span-5"><span>Not</span><input className={inputCls} value={obForm.note || ''} onChange={(e) => setObForm({ ...obForm, note: e.target.value })} placeholder="ör. 1. parça" /></label>
+              <div className="flex items-end justify-end gap-2"><button type="button" onClick={() => setObForm(null)} className="px-3 py-2 rounded-lg bg-white/10 text-white">Vazgeç</button><button type="button" disabled={busy} onClick={saveObPay} className="px-3 py-2 rounded-lg bg-emerald-500 text-black font-bold disabled:opacity-50">Kaydet</button></div>
+            </div>
+          )}
         </div>
       )}
 
