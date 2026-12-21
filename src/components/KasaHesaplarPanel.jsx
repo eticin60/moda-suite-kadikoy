@@ -339,7 +339,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
       { key: 'airbnb_banka', label: '🏠 Airbnb — gönderildi, bankaya geçecek', hint: 'Airbnb dosyasındaki "hesaba geçeceği tarih"', items: [] },
       { key: 'airbnb_yolda', label: '🏠 Airbnb — konaklama başladı, ödeme bekleniyor', hint: 'Airbnb girişten ~1 gün sonra gönderir, bankaya ~1 hafta içinde geçer', items: [] },
       { key: 'airbnb_ileri', label: '🏠 Airbnb — ileri rezervasyonlar', hint: 'giriş ayına yazılır', items: [] },
-      { key: 'expedia', label: '✈️ Expedia alacağı', hint: `fatura + ${EXPEDIA_PAY_DAYS} gün`, items: [] },
+      { key: 'expedia', label: '✈️ Expedia (sanal kart) — POS’tan çekilecek', hint: 'Expedia sanal kartla ödüyor: kart girişte aktif olur, POS’tan çekilince para gelir', items: [] },
       { key: 'misafir', label: '🧾 Misafirlerden alınacak (geçmiş)', hint: 'çıkış yapmış / konaklayan, ödenmemiş', items: [] },
       { key: 'otel_ileri', label: '🏨 Otelde tahsil edilecek (ileri)', hint: 'girişte alınacak kalan', items: [] },
     ];
@@ -358,10 +358,10 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
         return;
       }
       if (r.channel === 'expedia' && r.payment_collector === 'expedia_payout' && gross > 0 && !r.payment_breakdown?.ota_payout_received) {
-        const inv = r.payment_breakdown?.expedia_invoice_date;
-        const due = addDays(inv || r.check_out, EXPEDIA_PAY_DAYS);
+        const inv = r.payment_breakdown?.expedia_invoice_date; // EFT'ye geçilirse: fatura + 38 gün
+        const due = inv ? addDays(inv, EXPEDIA_PAY_DAYS) : (r.check_in < today ? addDays(today, 1) : r.check_in); // VCC: giriş günü aktif
         const amt = (Number(r.net_payout_to_hotel || 0) > 0 ? Number(r.net_payout_to_hotel) : gross) * fx;
-        G.expedia.items.push(item(r, due, amt, !inv, inv ? ` • fatura ${fmtDate(inv)}` : ' • fatura kesilmedi'));
+        G.expedia.items.push(item(r, due, amt, false, inv ? ` • fatura ${fmtDate(inv)}` : r.check_in <= today ? ' • ⚠️ kart çekildi mi?' : ' • girişte kartı çek'));
         return;
       }
       const rem = Number(r.remaining_balance || 0);
