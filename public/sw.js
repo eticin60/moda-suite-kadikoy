@@ -1,4 +1,4 @@
-const CACHE_NAME = 'moda-suite-v5';
+const CACHE_NAME = 'moda-suite-v7';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -30,7 +30,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
-      icon: '/app-icon-192.png',
+      icon: '/app-icon-192.png?v=7',
       badge: '/badge-96.png?v=5',
       tag: data.tag || `ms-${Date.now()}`,
       renotify: true,
