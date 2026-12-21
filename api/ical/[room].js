@@ -12,9 +12,9 @@ export default async function handler(req, res) {
   if (!rooms?.length) return res.status(404).send('Room not found');
   const room = rooms[0];
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
   const resResp = await fetch(
-    `${baseUrl}/rest/v1/reservations?room_id=eq.${room.id}&check_out=gte.${today}&status=not.in.(cancelled,no_show)&select=reservation_code,check_in,check_out,channel,external_uid`,
+    `${baseUrl}/rest/v1/reservations?room_id=eq.${room.id}&check_out=gte.${today}&status=not.in.(cancelled,no_show,checked_out)&select=reservation_code,check_in,check_out,channel,external_uid`,
     { headers }
   );
   const rows = await resResp.json().catch(() => null);
