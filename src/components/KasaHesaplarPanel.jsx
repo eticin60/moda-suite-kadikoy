@@ -361,7 +361,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
         const inv = r.payment_breakdown?.expedia_invoice_date; // EFT'ye geçilirse: fatura + 38 gün
         const due = inv ? addDays(inv, EXPEDIA_PAY_DAYS) : (r.check_in < today ? addDays(today, 1) : r.check_in); // VCC: giriş günü aktif
         const amt = (Number(r.net_payout_to_hotel || 0) > 0 ? Number(r.net_payout_to_hotel) : gross) * fx;
-        G.expedia.items.push(item(r, due, amt, false, inv ? ` • fatura ${fmtDate(inv)}` : r.check_in <= today ? ' • ⚠️ kart çekildi mi?' : ' • girişte kartı çek'));
+        G.expedia.items.push(item(r, due, amt, false, inv ? ` • fatura ${fmtDate(inv)}` : r.payment_breakdown?.expedia_eft_requested ? ` • kart çekilmedi, EFT bekleniyor${r.payment_breakdown?.expedia_eft_case ? ` (vaka ${r.payment_breakdown.expedia_eft_case})` : ''}` : r.check_in <= today ? ' • ⚠️ kart çekildi mi?' : ' • girişte kartı çek'));
         return;
       }
       const rem = Number(r.remaining_balance || 0);
