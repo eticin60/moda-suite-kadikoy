@@ -220,6 +220,8 @@ export function createWebReservation({ suiteId, roomNum, suiteName, checkIn, nig
           keepalive: true,
           body: JSON.stringify({
             action: 'send',
+            kind: 'web_booking',
+            ref: newBooking.reservationCode || '',
             title: `🆕 Web Rezervasyon — Oda ${assignedRoom}`,
             body: `${newBooking.guest} (${checkIn} → ${avail.checkOut}) • ₺${newBooking.rate}`,
             url: '/yonetim.html',

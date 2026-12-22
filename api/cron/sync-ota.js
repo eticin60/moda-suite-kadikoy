@@ -1,3 +1,4 @@
+import { verifyStaff } from '../_lib/auth.js';
 // Airbnb & Expedia iCal linklerini tarayıp çakışma kontrolüyle Supabase'e ekler
 function parseIcs(icsText, roomId, channel) {
   const events = [];
@@ -48,10 +49,13 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   if (req.method === 'OPTIONS') return res.status(204).end();
 
+  // Zamanlanmış görev gizli anahtarla gelir; panel butonu personel oturumu veya kod+PIN ile (22.12.2026).
   const auth = req.headers.authorization || '';
-  const isManual = req.query?.manual === '1' || req.method === 'POST';
-  if (!isManual && process.env.CRONJOB_SECRET && auth !== `Bearer ${process.env.CRONJOB_SECRET}`) {
-    return res.status(401).json({ error: 'Unauthorized' });
+  // Vercel Cron yalnız CRON_SECRET'i gönderir; harici tetikleyiciler CRONJOB_SECRET kullanır.
+  const cronOk = [process.env.CRON_SECRET, process.env.CRONJOB_SECRET].filter(Boolean).some((t) => auth === `Bearer ${t}`);
+  if (!cronOk) {
+    const gate = await verifyStaff(req, req.body || {});
+    if (!gate.ok) return res.status(401).json({ error: 'Unauthorized' });
   }
 
   const baseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;

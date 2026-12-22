@@ -1168,7 +1168,8 @@ export default function YonetimApp() {
         const syncEndpoint = window.location.hostname.includes('vercel.app')
           ? '/api/cron/sync-ota?manual=1'
           : 'https://panel.modasuitehotel.com/api/cron/sync-ota?manual=1';
-        fetch(syncEndpoint, { method: 'POST' })
+        staffApiAuth()
+          .then(({ headers, creds }) => fetch(syncEndpoint, { method: 'POST', headers, body: JSON.stringify(creds) }))
           .then((res) => res.json())
           .then((d) => {
             if (d?.ok && Number(d.syncedCount || 0) > 0) loadAll();
@@ -10083,7 +10084,8 @@ export default function YonetimApp() {
                       const syncEndpoint = window.location.hostname.includes('vercel.app')
                         ? '/api/cron/sync-ota?manual=1'
                         : 'https://panel.modasuitehotel.com/api/cron/sync-ota?manual=1';
-                      const r = await fetch(syncEndpoint, { method: 'POST' });
+                      const { headers: syncHeaders, creds: syncCreds } = await staffApiAuth();
+                      const r = await fetch(syncEndpoint, { method: 'POST', headers: syncHeaders, body: JSON.stringify(syncCreds) });
                       const d = await r.json();
                       if (!r.ok || !d?.ok) throw new Error(d?.error || 'Senkronizasyon hatası');
                       setStatusMsg(`✅ iCal tarandı (${d.feeds || 0} feed, +${d.syncedCount || 0} yeni kayıt takvime eklendi).`);
@@ -10442,8 +10444,9 @@ function syncModaSuiteOtaEmails() {
                     active: true,
                   });
                   if (error) { setStatusMsg(`Çalışan ekleme hatası: ${error.message}`); return; }
+                  navigator.clipboard?.writeText(`${newStaff.full_name.trim()} | ID: ${newStaff.staff_code.toUpperCase().trim()} | PIN: ${newStaff.pin_code.trim()}`);
                   setNewStaff({ staff_code: '', full_name: '', role: 'reception', pin_code: '' });
-                  setStatusMsg('Yeni çalışan ve ID/PIN tanımlandı.');
+                  setStatusMsg('Yeni çalışan tanımlandı; ID/PIN panoya kopyalandı (PIN bir daha gösterilmez).');
                   loadAll();
                 }}
                 className="rounded-3xl bg-[#182a50]/85 border border-white/10 p-5 space-y-3"
@@ -10480,8 +10483,9 @@ function syncModaSuiteOtaEmails() {
                               onClick={async () => {
                                 const { error } = await supabase.from('staff_members').update({ pin_code: pinEdit.value }).eq('id', st.id);
                                 if (error) { setStatusMsg(`PIN güncellenemedi: ${error.message}`); return; }
+                                navigator.clipboard?.writeText(`${st.full_name} | ID: ${st.staff_code} | PIN: ${pinEdit.value}`);
                                 setPinEdit({ id: null, value: '' });
-                                setStatusMsg(`${st.full_name} için PIN güncellendi.`);
+                                setStatusMsg(`${st.full_name} için PIN güncellendi; giriş bilgileri panoya kopyalandı (bir daha gösterilmez).`);
                                 loadAll();
                               }}
                               className="px-2 py-0.5 rounded bg-emerald-500 text-black font-bold text-[10px] disabled:opacity-40"
@@ -10492,7 +10496,7 @@ function syncModaSuiteOtaEmails() {
                           </>
                         ) : (
                           <>
-                            <span className="font-mono text-emerald-300">PIN: {st.pin_code}</span>
+                            <span className="font-mono text-emerald-300" title="PIN'ler şifreli saklanır; unutulan PIN 'PIN değiştir' ile yenilenir.">PIN: 🔒 ••••</span>
                             <button type="button" onClick={() => setPinEdit({ id: st.id, value: '' })} className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] text-white">🔑 PIN değiştir</button>
                           </>
                         )}
@@ -10511,8 +10515,8 @@ function syncModaSuiteOtaEmails() {
                         <button
                           type="button"
                           onClick={() => {
-                            navigator.clipboard?.writeText(`${st.full_name} | ID: ${st.staff_code} | PIN: ${st.pin_code}`);
-                            setStatusMsg(`${st.full_name} giriş bilgileri kopyalandı.`);
+                            navigator.clipboard?.writeText(`${st.full_name} | ID: ${st.staff_code}`);
+                            setStatusMsg(`${st.full_name} çalışan ID'si kopyalandı (PIN şifreli saklanır; yeni PIN vermek için 'PIN değiştir').`);
                           }}
                           className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] text-white"
                         >

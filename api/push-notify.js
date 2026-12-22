@@ -115,20 +115,63 @@ export default async function handler(req, res) {
   const webpush = wpMod.default || wpMod;
   webpush.setVapidDetails('mailto:rezervasyon@modasuitehotel.com', VAPID_PUBLIC, VAPID_PRIVATE);
 
-  // Doğrulanmamış (site/misafir) gönderimleri: kısa metin, bağlantı yok, sabit adres, saatlik üst sınır
+  // Doğrulanmamış (site/misafir) gönderimleri (22.12.2026): başlık ve alıcılar sunucuda sabit, istemci seçemez.
+  // Dekont / web rezervasyon / masa rezervasyonu ancak son 15 dk'da veritabanına gerçekten yazıldıysa gider
+  // ve metni kayıttan kurulur. Diğer misafir talepleri temizlenmiş kısa metinle, sıkı saatlik sınırla gider.
+  let forcedRoles = null;
   if (!gate.ok) {
+    const KINDS = {
+      dekont: { title: '💳 Yeni dekont yüklendi', roles: ['patron', 'developer'] },
+      web_booking: { title: '🆕 Web rezervasyonu', roles: ['patron', 'developer', 'reception'] },
+      table: { title: '🌿 Arka Bahçe masa rezervasyonu', roles: ['patron', 'developer', 'reception'] },
+      guest_hk: { title: '🛎️ Misafir talebi', roles: ['patron', 'developer', 'reception', 'housekeeping'] },
+      guest_order: { title: '🍽️ Yeni sipariş', roles: ['patron', 'developer', 'reception', 'kitchen'] },
+      guest_feedback: { title: '📩 Misafir geri bildirimi', roles: ['patron', 'developer'] },
+    };
+    const b = req.body || {};
+    const kind = String(b.kind || '');
+    if (!KINDS[kind]) return res.status(401).json({ error: 'Unauthorized' });
     const since = new Date(Date.now() - 10 * 60000).toISOString();
     const recent = await fetch(`${baseUrl}/rest/v1/automation_logs?job_name=eq.push_public&created_at=gte.${since}&select=id`, { headers: { ...headers, Prefer: 'count=exact' } }).catch(() => null);
     const total = Number(String(recent?.headers?.get('content-range') || '').split('/')[1] || 0);
-    if (total >= 20) return res.status(429).json({ ok: false, error: 'Too many notifications' });
-    const clean = (v, n) => String(v || '').replace(/https?:\/\/\S+|www\.\S+/gi, '').replace(/[<>]/g, '').slice(0, n);
-    title = clean(title, 80) || 'Moda Suite PMS';
-    body = clean(body, 240);
+    if (total >= 12) return res.status(429).json({ ok: false, error: 'Too many notifications' });
+    const clean = (v, n) => String(v || '')
+      .replace(/https?:\/\/\S+|www\.\S+/gi, '')
+      .replace(/\b[a-z0-9-]+\.(com|net|org|tr|io|me|app|link|ly|co|info|xyz)\b\S*/gi, '')
+      .replace(/(?:TR\s?)?\d[\d\s]{9,}\d/gi, '')
+      .replace(/[<>]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, n);
+    const fresh = new Date(Date.now() - 15 * 60000).toISOString();
+    const getOne = async (q) => {
+      const r = await fetch(`${baseUrl}/rest/v1/${q}&created_at=gte.${fresh}&limit=1`, { headers }).catch(() => null);
+      const rows = r && r.ok ? await r.json().catch(() => []) : [];
+      return Array.isArray(rows) && rows[0] ? rows[0] : null;
+    };
+    const ref = encodeURIComponent(String(b.ref || '').slice(0, 80));
+    if (kind === 'dekont') {
+      const row = ref ? await getOne(`payment_notices?receipt_path=eq.${ref}&select=full_name,amount,reservation_code`) : null;
+      if (!row) return res.status(401).json({ error: 'Unauthorized' });
+      body = `${clean(row.full_name, 60)} • ₺${Number(row.amount || 0).toLocaleString('tr-TR')}${row.reservation_code ? ` • ${clean(row.reservation_code, 40)}` : ''}`;
+    } else if (kind === 'web_booking') {
+      const row = ref ? await getOne(`reservations?reservation_code=eq.${ref}&select=reservation_code,check_in,check_out,room_id,guest_paid_total`) : null;
+      if (!row) return res.status(401).json({ error: 'Unauthorized' });
+      body = `Oda ${row.room_id} • ${row.check_in} → ${row.check_out} • ₺${Number(row.guest_paid_total || 0).toLocaleString('tr-TR')} (${row.reservation_code})`;
+    } else if (kind === 'table') {
+      const row = ref ? await getOne(`table_reservations?id=eq.${ref}&select=guest_name,guest_count,reserved_date,reserved_time`) : null;
+      if (!row) return res.status(401).json({ error: 'Unauthorized' });
+      body = `${clean(row.guest_name, 60)} • ${row.guest_count} kişi (${row.reserved_date} ${row.reserved_time})`;
+    } else {
+      body = clean(body, 200);
+    }
+    title = KINDS[kind].title;
+    forcedRoles = KINDS[kind].roles;
     url = '/yonetim.html';
-    tag = 'pub-' + clean(tag, 40);
-    await fetch(`${baseUrl}/rest/v1/automation_logs`, { method: 'POST', headers, body: JSON.stringify({ job_name: 'push_public', status: 'sent', details: { title } }) }).catch(() => {});
+    tag = `pub-${kind}-${clean(tag, 40)}`;
+    await fetch(`${baseUrl}/rest/v1/automation_logs`, { method: 'POST', headers, body: JSON.stringify({ job_name: 'push_public', status: 'sent', details: { kind } }) }).catch(() => {});
   }
-  const allowedRoles = (Array.isArray(targetRoles) ? targetRoles : []).map(String).filter((r) => STAFF_ROLES.includes(r));
+  const allowedRoles = (forcedRoles || (Array.isArray(targetRoles) ? targetRoles : [])).map(String).filter((r) => STAFF_ROLES.includes(r));
   if (allowedRoles.length === 0) allowedRoles.push('patron', 'developer');
   const subs = await fetch(
     `${baseUrl}/rest/v1/automation_logs?job_name=eq.push_subscription&status=in.(${allowedRoles.join(',')})&select=id,details`,

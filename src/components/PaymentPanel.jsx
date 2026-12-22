@@ -196,6 +196,8 @@ export default function PaymentPanel({ reservationCode = '', total = 0, defaultN
         keepalive: true,
         body: JSON.stringify({
           action: 'send',
+          kind: 'dekont',
+          ref: path,
           title: '💳 Yeni dekont yüklendi',
           body: `${form.name.trim()} • ₺${amount.toLocaleString('tr-TR')}${form.code ? ` • ${form.code.trim()}` : ''}`,
           url: '/yonetim.html',

@@ -1,7 +1,9 @@
 // Her gece 03:00 TRT (00:00 UTC) Resend üzerinden tam yedek e-postası gönderir
 export default async function handler(req, res) {
   const auth = req.headers.authorization || '';
-  if (process.env.CRONJOB_SECRET && auth !== `Bearer ${process.env.CRONJOB_SECRET}`) {
+  // Vercel Cron yalnız CRON_SECRET'i gönderir; harici tetikleyiciler CRONJOB_SECRET kullanır.
+  const tokens = [process.env.CRON_SECRET, process.env.CRONJOB_SECRET].filter(Boolean);
+  if (tokens.length && !tokens.some((t) => auth === `Bearer ${t}`)) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 

@@ -384,7 +384,7 @@ export default function MusteriApp() {
     return catOk && qOk;
   });
 
-  const sendGuestPush = (title, body, tag = 'guest-action', targetRoles = ['patron', 'developer', 'reception']) => {
+  const sendGuestPush = (title, body, tag = 'guest-action', targetRoles = ['patron', 'developer', 'reception'], kind = 'guest_hk', ref = '') => {
     try {
       const url = window.location.hostname.includes('vercel.app')
         ? '/api/push-notify'
@@ -393,7 +393,7 @@ export default function MusteriApp() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         keepalive: true,
-        body: JSON.stringify({ action: 'send', title, body, url: '/yonetim.html', tag, targetRoles }),
+        body: JSON.stringify({ action: 'send', kind, ref, title, body, url: '/yonetim.html', tag, targetRoles }),
       }).catch(() => {});
     } catch {}
   };
@@ -413,7 +413,7 @@ export default function MusteriApp() {
         staff_name: hotelSession?.full_name || `Oda ${rmId} Misafiri`,
       });
       await supabase.from('rooms').update({ housekeeping_status: statusType }).eq('id', rmId);
-      sendGuestPush(`🛎️ Oda ${rmId} Misafir Talebi`, `${hotelSession?.full_name || 'Misafir'}: ${noteText}`, 'guest-hk', ['patron', 'developer', 'reception', 'housekeeping']);
+      sendGuestPush(`🛎️ Oda ${rmId} Misafir Talebi`, `Oda ${rmId} • ${hotelSession?.full_name || 'Misafir'}: ${noteText}`, 'guest-hk', ['patron', 'developer', 'reception', 'housekeeping']);
       setOrderNotice(`✅ Talebiniz resepsiyon ve kat hizmetleri ekranına iletildi: "${noteText}"`);
     } catch {
       setOrderNotice(`✅ Talebiniz resepsiyona iletildi: "${noteText}"`);
@@ -436,7 +436,7 @@ export default function MusteriApp() {
           created_at: new Date().toISOString(),
         },
       });
-      sendGuestPush(`📩 Misafir Geri Bildirimi (${selectedUnit})`, note.slice(0, 120), 'guest-feedback', ['patron', 'developer']);
+      sendGuestPush(`📩 Misafir Geri Bildirimi (${selectedUnit})`, note.slice(0, 120), 'guest-feedback', ['patron', 'developer'], 'guest_feedback');
     } catch {}
     setPrivateNote('');
     setOrderNotice('📩 Geri bildiriminiz doğrudan İşletme Müdürüne iletildi. Teşekkür ederiz.');
@@ -500,7 +500,7 @@ export default function MusteriApp() {
       setCart([]);
       setOrderNotice(`Siparişiniz (#${orderCode}) mutfağa & oda folyonuza iletildi!`);
       trackSiteEvent('cafe_order', { unit: selectedUnit, total: grandTotal, orderCode, items: itemsSummary }, uiLang);
-      sendGuestPush(`🍽️ Yeni Sipariş (${selectedUnit}) • ₺${grandTotal}`, `${itemsSummary} (#${orderCode})`, 'guest-order', ['patron', 'developer', 'reception', 'kitchen']);
+      sendGuestPush(`🍽️ Yeni Sipariş (${selectedUnit}) • ₺${grandTotal}`, `${selectedUnit} • ₺${grandTotal} • ${itemsSummary} (#${orderCode})`, 'guest-order', ['patron', 'developer', 'reception', 'kitchen'], 'guest_order');
     } else {
       setOrderNotice('Sipariş alınırken bir hata oluştu, lütfen personele bildirin.');
     }
@@ -523,7 +523,7 @@ export default function MusteriApp() {
     if (!error && data) {
       setTableBookedCode(`#AB-${String(data.id).slice(0, 4).toUpperCase()}`);
       trackSiteEvent('table_reservation', { guest: tableForm.guest_name, count: tableForm.guest_count, date: tableForm.reserved_date, zone: tableForm.zone_preference }, uiLang);
-      sendGuestPush(`🌿 Arka Bahçe Masa Rezervasyonu`, `${tableForm.guest_name} • ${tableForm.guest_count} kişi (${tableForm.reserved_date} ${tableForm.reserved_time})`, 'guest-table', ['patron', 'developer', 'reception']);
+      sendGuestPush(`🌿 Arka Bahçe Masa Rezervasyonu`, `${tableForm.guest_name} • ${tableForm.guest_count} kişi (${tableForm.reserved_date} ${tableForm.reserved_time})`, 'guest-table', ['patron', 'developer', 'reception'], 'table', String(data.id));
     }
   };
 
