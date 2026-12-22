@@ -7,6 +7,11 @@ export const SUITES_DATA = [
     mediaKey: 'suiteGarden',
     cover: 'assets/hotel/2-numara/yatak-odasi.avif',
     gallery: [
+      'assets/hotel/2-numara/genel-gorunum.jpg',
+      'assets/hotel/2-numara/somine-oturma-alani.jpg',
+      'assets/hotel/2-numara/somine-koltuklar.jpg',
+      'assets/hotel/2-numara/tv-ve-somine.jpg',
+      'assets/hotel/2-numara/turk-hamami-banyo.jpg',
       'assets/hotel/2-numara/genel-bakis.jpg',
       'assets/hotel/2-numara/dis-oturma-yeri.jpeg',
       'assets/hotel/2-numara/dis-kahvalti.avif',
@@ -46,6 +51,7 @@ export const SUITES_DATA = [
     mediaKey: 'suiteGarden',
     cover: 'assets/hotel/3-numara/oda1.avif',
     gallery: [
+      'assets/hotel/3-numara/pencere-ve-oturma-alani.jpg',
       'assets/hotel/3-numara/oda2.avif',
       'assets/hotel/3-numara/oda3.avif',
       'assets/hotel/3-numara/oda4.avif',
@@ -79,6 +85,9 @@ export const SUITES_DATA = [
     mediaKey: 'suiteGarden',
     cover: 'assets/hotel/4-numara/oda.jpg',
     gallery: [
+      'assets/hotel/4-numara/yatak-odasi-yeni.jpg',
+      'assets/hotel/4-numara/genel-gorunum-yeni.jpg',
+      'assets/hotel/4-numara/pencere-dinlenme-kosesi.jpg',
       'assets/hotel/4-numara/oda2.jpg',
       'assets/hotel/4-numara/manzara.jpg',
       'assets/hotel/4-numara/banyo.jpg',
@@ -149,6 +158,7 @@ export const SUITES_DATA = [
       'assets/hotel/6-numara/oturma-odasi.avif',
       'assets/hotel/6-numara/oturma-odasi2.avif',
       'assets/hotel/6-numara/yatak-odasi2.avif',
+      'assets/hotel/6-numara/mutfak-yeni.jpg',
       'assets/hotel/6-numara/mutfak.avif',
       'assets/hotel/6-numara/mutfak2.avif',
       'assets/hotel/6-numara/banyo.avif',
@@ -283,6 +293,9 @@ export const SUITES_DATA = [
     mediaKey: 'suiteAttic',
     cover: 'assets/hotel/10-numara/1.yatak-odasi.jpg',
     gallery: [
+      'assets/hotel/10-numara/teras-deniz-manzarasi.jpg',
+      'assets/hotel/10-numara/teras-sark-kosesi.jpg',
+      'assets/hotel/10-numara/minibar-ve-tv.jpg',
       'assets/hotel/10-numara/teras.jpg',
       'assets/hotel/10-numara/jakuzi-banyo.jpg',
       'assets/hotel/10-numara/oturma-odasi.jpg',
