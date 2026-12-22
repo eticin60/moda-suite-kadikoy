@@ -1399,6 +1399,7 @@ async function processIcalSync() {
       execFile(process.execPath, [path.join(ROOT, 'scripts', 'sync-ical.mjs')], {
         cwd: ROOT,
         timeout: 120000,
+        windowsHide: true,
         env: { ...process.env, SUPABASE_URL, SUPABASE_SERVICE_KEY: SUPABASE_KEY },
       }, (err, stdout) => {
         if (err) console.error('⚠️ iCal senkron hatası:', err.message);

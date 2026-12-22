@@ -17,7 +17,8 @@ Write-Host "2/4 Kamera köprüsü açılışa ekleniyor..." -ForegroundColor Cya
 
 Write-Host "3/4 Gece Bekçisi (insan tespiti, 00:00-07:00) açılışa ekleniyor..." -ForegroundColor Cyan
 $guardScript = Join-Path $scriptDir "start_cam_guard.ps1"
-$gAction = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$guardScript`"" -WorkingDirectory $scriptDir
+$hiddenVbs = Join-Path $scriptDir "run-hidden.vbs"
+$gAction = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"$hiddenVbs`" `"$guardScript`"" -WorkingDirectory $scriptDir
 $gTrigger = New-ScheduledTaskTrigger -AtLogOn
 $gSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Days 365) -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1)
 Register-ScheduledTask -TaskName "ModaSuite-CamGuard" -Action $gAction -Trigger $gTrigger -Settings $gSettings -Force | Out-Null
@@ -26,7 +27,7 @@ Start-ScheduledTask -TaskName "ModaSuite-CamGuard"
 
 Write-Host "4/4 Bekçi (watchdog) kuruluyor..." -ForegroundColor Cyan
 $watchdog = Join-Path $scriptDir "watchdog.ps1"
-$action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$watchdog`"" -WorkingDirectory $scriptDir
+$action = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"$hiddenVbs`" `"$watchdog`"" -WorkingDirectory $scriptDir
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) -RepetitionInterval (New-TimeSpan -Minutes 5)
 $logon = New-ScheduledTaskTrigger -AtLogOn
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 4)
