@@ -485,6 +485,12 @@ export function createWaAssistant(ctx) {
       if (!calls.length) {
         const clean = (t) => { t = String(t || '').trim(); return /^tool_code|print\(|default_api\./.test(t) ? '' : t; };
         let text = clean(msg.content);
+        // "Kontrol ediyorum / bakıyorum" deyip aracı çağırmadan bitirirse misafir cevapsız kalıyordu (23 Ara, 0028): bir kez aracı zorla.
+        if (text && !used.length && step < 4 && /(kontrol ed|bak[ıi]yorum|bakay[ıi]m|bak[ıi]p d[öo]n|let me check|i'?ll check|checking)/i.test(text)) {
+          messages.push({ role: 'assistant', content: text });
+          messages.push({ role: 'system', content: 'Misafire "kontrol ediyorum" deyip araç çağırmadan bitiremezsin. ŞİMDİ uygun aracı (check_availability / short_stay_quote) çağır ve sonucu tek mesajda ver. "Kontrol ediyorum" cümlesini tekrar yazma.' });
+          continue;
+        }
         if (!text) { // bazı modeller araçtan sonra boş/bozuk dönebiliyor: yedek modelle, sonra araçsız bir kez daha dene
           const m2 = await callModel(messages, FALLBACK_MODEL).catch(() => null);
           text = m2?.tool_calls?.length ? '' : clean(m2?.content);
@@ -593,6 +599,14 @@ export function createWaAssistant(ctx) {
       if (fresh.some((m) => m.fromMe && !isOpaque(m) && !isBotSent(m.id?._serialized) && m.timestamp >= last.timestamp && m.id?._serialized !== last.id?._serialized)) return;
       if (opaque && /^\W*SKIP\W*$/i.test(rawText || '')) { logAutomation('wa_ai_skip', digits, { why: 'model_skip' }).catch(() => {}); return; }
       let text = rawText;
+      // Model 3 denemede de boş döndüyse misafir cevapsız kalmasın: ekibe devret + kısa bekletme mesajı.
+      let emptyHandoff = false;
+      if (!text && !handedOff && !opaque) {
+        emptyHandoff = true;
+        const en = !/[çğışöüÇĞİŞÖÜ]|(merhaba|selam|fiyat|oda|gece|kişi|rezervasyon)/i.test(String(lastCustomer.body || ''));
+        await toolHandoff(digits, contactName, { reason: 'Fikret cevap üretemedi (AI boş döndü)', summary: `Son mesaj: ${String(lastCustomer.body || `[${lastCustomer.type}]`).slice(0, 300)}` }).catch(() => {});
+        text = en ? 'Thank you for your message 🙂 Our team will get back to you shortly.' : 'Mesajınız için teşekkürler 🙂 Ekibimiz en kısa sürede size dönüş yapacak.';
+      }
       // Misafir dijital asistanla konuştuğunu bilmeli: sohbette Fikret daha önce yazmadıysa tanıtım zorunlu.
       if (text && !/Fikret/i.test(text) && !msgs.some((m) => isBotSent(m.id?._serialized))) {
         const tr = /[çğışöüÇĞİŞÖÜ]|(merhaba|fiyat|oda|gece|kişi)/i.test(`${text} ${lastCustomer.body || ''}`);
@@ -604,7 +618,7 @@ ${text}`;
         const sent = await safeSendMessage(client, chatId, text, { linkPreview: false });
         if (sent?.id?._serialized) markBotSent(sent.id._serialized);
       }
-      await logAutomation('wa_ai_reply', digits, { tools: used, handed_off: handedOff, via: handoff ? 'meta_handoff' : opaque ? 'meta_opaque' : 'fallback' });
+      await logAutomation('wa_ai_reply', digits, { tools: used, handed_off: handedOff || emptyHandoff, empty_ai: emptyHandoff, chars: (rawText || '').length, via: handoff ? 'meta_handoff' : opaque ? 'meta_opaque' : 'fallback' });
     } catch (e) {
       console.error('⚠️ Asistan hatası:', e?.message || e);
       logAutomation('wa_ai_error', digits, { msg: String(e?.message || e).slice(0, 300) }).catch(() => {});
