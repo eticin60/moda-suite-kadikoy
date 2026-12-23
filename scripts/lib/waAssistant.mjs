@@ -44,8 +44,10 @@ const MAX_REPLIES_PER_DAY = 150; // ücretsiz yapay zeka kredisi (~$5/ay) korunu
 // ── Pazarlık kuralları (sahip, 23 Ara 2026) ──
 // Liste = site fiyatı. Nakitte esneklik var, kartta çok az. Hafta sonu az, yılbaşı dönemi hiç yok.
 // Alt sınırın altı → ask_manager (Nurcan Abla). Alt sınır rakamı misafire asla söylenmez.
-const CASH_FLOOR = { weekday: 0.80, weekdayEmpty: 0.75, weekend: 0.90, holiday: 1.0 };
-const CARD_FLOOR = { weekday: 0.95, weekdayEmpty: 0.95, weekend: 1.0, holiday: 1.0 };
+// Yılbaşı: 30, 31 Aralık ve 1 Ocak geceleri tam yılbaşı fiyatı (indirim yok); dönemin diğer geceleri (28–29 Ara, 2–3 Oca) biraz esnek.
+const CASH_FLOOR = { weekday: 0.80, weekdayEmpty: 0.75, weekend: 0.90, holiday: 0.88, holidayPeak: 1.0 };
+const CARD_FLOOR = { weekday: 0.95, weekdayEmpty: 0.95, weekend: 1.0, holiday: 0.95, holidayPeak: 1.0 };
+const isHolidayPeak = (d) => (d.getMonth() === 11 && (d.getDate() === 30 || d.getDate() === 31)) || (d.getMonth() === 0 && d.getDate() === 1);
 const EMPTY_SHARE = 0.6; // o gece satılabilir odaların ≥%60'ı boşsa "çok boş"
 const roundUp250 = (n) => Math.ceil(n / 250) * 250;
 // Kademeli nakit teklifleri: liste → teklif_1 (~%35 yol) → teklif_2 (~%70 yol) → en_dusuk
@@ -114,6 +116,9 @@ KURALLAR:
    *kalın* için tek yıldız. Yerinde ve tatlı emojiler kullan (✨🌿☕🛁🌊💛🙂 gibi; mesaj başına 2-4, abartma).
    Uzun destan yazma. Markdown başlık (#) ve tablo kullanma.
 3. Müsaitlik/fiyat sorulunca MUTLAKA check_availability aracını kullan. Tarih/gece/kişi eksikse kısaca sor.
+   ÖDEME YÖNTEMİ: Fiyat verdiğin her cevapta, misafir henüz söylemediyse ödeme yöntemini MUTLAKA sor
+   ("Ödemeyi nakit mi, kartla mı yoksa havale ile mi düşünüyorsunuz? Nakit ödemede size özel avantaj sağlayabiliyoruz ✨").
+   Cevaba göre pazarlıkta nakit veya kart rakamlarını kullan.
    "Bu hafta sonu", "yarın", "31'inde" gibi ifadeleri bugünün tarihine göre hesapla; yıl belirtilmezse en yakın gelecek tarihi al.
    Sonuçta: uygun odaları (kişi sayısına uyanları), toplam fiyatı ve rezervasyon linkini ver. Çok oda varsa en uygun 3-4 tanesini öner.
    Gece gece döküm sadece istenirse. Yılbaşı gecesi varsa bunu belirt.
@@ -135,7 +140,8 @@ KURALLAR:
    - Gizli rakamlar önceki mesajlarda görünmez: her pazarlık cevabından ÖNCE aracı (check_availability veya
      short_stay_quote) yeniden çağır ve SADECE araçtaki rakamları kullan; kendi rakamını asla uydurma.
    - check_availability sonucundaki "pazarlik" alanı GİZLİDİR: rakamlarını ve "alt sınır" kavramını misafire asla söyleme.
-   - Yılbaşı döneminde indirim yok; hafta sonu esneklik az (araç zaten hesaplar).
+   - 30, 31 Aralık ve 1 Ocak gecelerinde indirim yok (tam yılbaşı fiyatı). Yılbaşı döneminin diğer gecelerinde (28–29 Aralık,
+     2–3 Ocak) biraz esneklik var, hafta sonu esneklik az (araç zaten hesaplar; sadece araçtaki rakamları kullan).
    - Misafirin teklifi en_dusuk'a eşit veya üstündeyse KABUL ET (müdüre sorma), anlaşmayı tamamla.
    - Misafir en_dusuk'un çok altında (ör. yarısı) bir rakam söylerse müdüre sorma; kibarca sıradaki teklif adımını ver.
    - Misafir en_dusuk'a gelmiş, hâlâ biraz daha isterse (yakın bir rakamda ısrar) ask_manager aracını GERÇEKTEN çağır (müdüre sorar; misafire isim verme, "müdürümüz" de),
@@ -316,7 +322,7 @@ export function createWaAssistant(ctx) {
         for (let i = 0; i < n; i++) {
           const d = new Date(ci); d.setDate(d.getDate() + i);
           const p = nightlyPrice(x.weekday_price, x.weekend_price, d);
-          const kind = isHolidayDate(d) ? 'holiday' : isWeekendDate(d) ? 'weekend' : emptyNight ? 'weekdayEmpty' : 'weekday';
+          const kind = isHolidayPeak(d) ? 'holidayPeak' : isHolidayDate(d) ? 'holiday' : isWeekendDate(d) ? 'weekend' : emptyNight ? 'weekdayEmpty' : 'weekday';
           cashMin += p * CASH_FLOOR[kind]; cardMin += p * CARD_FLOOR[kind];
           if (isHolidayDate(d)) holidayNights += 1;
           total += p;
