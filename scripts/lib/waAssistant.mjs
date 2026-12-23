@@ -31,6 +31,8 @@ const OPAQUE_DELAY_MS = 120000;
 const KNOWN_TYPES = new Set(['chat', 'image', 'video', 'ptt', 'audio', 'document', 'sticker', 'location', 'vcard', 'multi_vcard', 'revoked']);
 const isOpaque = (m) => !String(m?.body || '').trim() && !m?.hasMedia && !KNOWN_TYPES.has(m?.type);
 // Meta Business otomatik karşılama / uzakta mesajları insan cevabı sayılmaz (yoksa Fikret 3 saat susuyordu).
+// Fikret'in kendi mesajı (kimlik eşleşmese bile) personel cevabı sayılmaz.
+const FIKRET_RE = /(ben Fikret|I'm Fikret|Fikret —)/i;
 const AUTO_GREETING_RE = /(nasıl yardımcı olabileceğimizi|size nasıl yardımcı olabiliriz|mesajınız için teşekkür|en kısa sürede (size )?dönüş|how can we help|thanks for (your message|reaching out))/i;
 // Ekip (insan) bir sohbete yazınca Fikret o sohbette 3 saat susar; ekip yoksa yazışmayı Fikret yürütür.
 const HUMAN_QUIET_MS = 3 * 3600000;
@@ -558,7 +560,7 @@ export function createWaAssistant(ctx) {
       const opaque = last.fromMe && isOpaque(last);
       if (opaque && mode !== 'opaque') { schedule(chatId, digits, OPAQUE_DELAY_MS, 'opaque'); return; }
       if (last.fromMe && !handoff && !opaque) { logAutomation('wa_ai_skip', digits, { why: 'staff_replied', mode }).catch(() => {}); return; } // biri zaten cevap verdi
-      const humanMsgs = msgs.filter((m) => m.fromMe && !isOpaque(m) && !isBotSent(m.id?._serialized) && !AUTO_GREETING_RE.test(String(m.body || '')) && !HANDOFF_RE.test(String(m.body || '')) && Date.now() - m.timestamp * 1000 < HUMAN_QUIET_MS);
+      const humanMsgs = msgs.filter((m) => m.fromMe && !isOpaque(m) && !isBotSent(m.id?._serialized) && !AUTO_GREETING_RE.test(String(m.body || '')) && !FIKRET_RE.test(String(m.body || '')) && !HANDOFF_RE.test(String(m.body || '')) && Date.now() - m.timestamp * 1000 < HUMAN_QUIET_MS);
       if (!handoff && humanMsgs.length) { // personel yakın zamanda yazdı: sessizlik dolunca tekrar bak
         logAutomation('wa_ai_skip', digits, { why: 'staff_recent', mode }).catch(() => {});
         const lastHuman = Math.max(...humanMsgs.map((m) => m.timestamp * 1000));

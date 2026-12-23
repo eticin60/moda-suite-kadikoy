@@ -93,17 +93,20 @@ const AI_GATEWAY_KEY = process.env.VERCEL_AI_GATEWAY_API_KEY || env.VERCEL_AI_GA
 // Botun kendi gönderdiği mesajların kimlikleri: asistan, sohbetteki "insan (personel) yazdı mı?" kontrolünde
 // bunları personel mesajı saymaz. Yeniden başlatmada kaybolmasın diye dosyada tutulur.
 const BOT_SENT_FILE = path.join(ROOT, '.wa-bot-sent.json');
-const BOT_SENT = new Set((() => { try { return JSON.parse(fs.readFileSync(BOT_SENT_FILE, 'utf8')); } catch { return []; } })());
+// Anahtar: mesajın kendi kimliği (true_<sohbet>_<KİMLİK>). Aynı mesaj @lid ve @c.us sohbet kimliğiyle iki farklı
+// _serialized değeriyle gelebiliyor; yalnızca sohbet kısmına bakarsak Fikret kendi mesajını "personel yazdı" sanıyor.
+const botKey = (id) => { const p = String(id || '').split('_'); return p.length >= 3 ? p[2] : String(id || ''); };
+const BOT_SENT = new Set((() => { try { return JSON.parse(fs.readFileSync(BOT_SENT_FILE, 'utf8')); } catch { return []; } })().map(botKey));
 let botSentSaveTimer = null;
 function markBotSent(id) {
   if (!id) return;
-  BOT_SENT.add(id);
+  BOT_SENT.add(botKey(id));
   clearTimeout(botSentSaveTimer);
   botSentSaveTimer = setTimeout(() => {
     try { fs.writeFileSync(BOT_SENT_FILE, JSON.stringify([...BOT_SENT].slice(-3000))); } catch {}
   }, 2000);
 }
-const isBotSent = (id) => Boolean(id && BOT_SENT.has(id));
+const isBotSent = (id) => Boolean(id && BOT_SENT.has(botKey(id)));
 
 const toLocalDateStr = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
