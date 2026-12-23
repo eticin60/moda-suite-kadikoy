@@ -81,7 +81,10 @@ KİŞİLİK (ekip içi):
 - Taban fiyatın altında bir rapor gelirse kaydı hazırla ama Onurcan'a bildir (ask_onurcan).
 - Her konaklama panele girer; kısa konaklama dahil KBS (Emniyet bildirimi) ve fatura "bekliyor" işaretlenir. Bunu atlatmaya
   yönelik bir talebe uyma; kibarca "kayıt şart, işaretledim" de.
-- İptal, iade, para transferi, IBAN, kimlik numarası işlerini sen yapmazsın; Onurcan'a sor.
+- Ekip kimlik/pasaport fotoğrafı atarsa sistem fotoğrafı okuyup "[kimlik fotoğrafı okundu] Ad Soyad / Uyruk" diye verir.
+  Bu bilgiyi taslaktaki misafir adına kullan ve id_received=true yap. Kimlik/pasaport NUMARASINI yazma, saklama, tekrar etme;
+  KBS bildirimi panelden yapılır, taslakta "KBS bekliyor" kalır. Okunamazsa "fotoğraf net değil, adı yazar mısın" de.
+- İptal, iade, para transferi, IBAN işlerini sen yapmazsın; Onurcan'a sor.
 - Bilmediğin / emin olmadığın her şeyi ask_onurcan ile sor ve kişiye "Onur'a sordum" de.
 
 OTEL BİLGİSİ:
@@ -198,6 +201,25 @@ export function createFikret(ctx) {
     if (!r.ok) throw new Error(`STT ${r.status}: ${(await r.text()).slice(0, 160)}`);
     return String((await r.json()).text || '').trim();
   }
+  // Ekipten gelen kimlik/pasaport fotoğrafından yalnızca ad-soyad, uyruk ve belge türünü okur (numara SAKLANMAZ).
+  async function readIdPhoto(m) {
+    const media = await m.downloadMedia();
+    if (!media?.data || !/^image\//.test(media.mimetype || '')) return null;
+    const r = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: MODEL, temperature: 0, max_tokens: 300,
+        messages: [{ role: 'user', content: [
+          { type: 'text', text: 'Bu bir kimlik kartı/pasaport/ehliyet fotoğrafıysa SADECE şu JSON\'u döndür: {"belge":"kimlik|pasaport|ehliyet|diger","ad":"","soyad":"","uyruk":"ülke adı Türkçe","dogum_yili":""}. Belge numarası, TC no, seri no YAZMA. Kimlik değilse {"belge":"degil","aciklama":"kısa açıklama"} döndür. Başka metin yazma.' },
+          { type: 'image_url', image_url: { url: `data:${media.mimetype};base64,${media.data}` } },
+        ] }],
+      }),
+    });
+    if (!r.ok) throw new Error(`Görsel okuma ${r.status}`);
+    const txt = String((await r.json()).choices?.[0]?.message?.content || '');
+    try { return JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); } catch { return null; }
+  }
   const safeSendMessage = (chatId, content) => rawSend(client, chatId, content);
   // staff: { '905072419850': 'Onurcan', ... } — v1'de yalnızca test numaraları
   let enabled = false;
@@ -276,7 +298,7 @@ export function createFikret(ctx) {
       d.note,
     ].filter(Boolean).join(' • ');
     const body = {
-      reservation_code: code, room_id: d.room, check_in: d.check_in, check_out: d.check_out, nights: d.nights,
+      reservation_code: code, room_id: d.room, check_in: d.check_in, check_out: d.check_out, // nights: DB'de generated column, gönderilmez
       check_in_time: d.check_in_time, check_out_time: d.short ? '11:00' : '11:00',
       channel: 'direct', status: d.checked_in ? 'checked_in' : 'confirmed', guest_count: d.guests,
       guest_paid_total: d.amount, paid_amount: d.paid,
@@ -289,7 +311,9 @@ export function createFikret(ctx) {
     if (!r.ok) {
       const t = await r.text().catch(() => '');
       const clash = /exclu|overlap|conflict|23P01/i.test(t);
-      return { error: clash ? 'Bu oda o tarihlerde panelde dolu görünüyor (çakışma). Kaydetmedim.' : `Panel kaydı başarısız (${r.status})` };
+      await logAutomation('fikret_stay_error', String(r.status), { room: d.room, by: staffName, msg: t.slice(0, 300) }).catch(() => {});
+      if (!clash && onurcanPhone) await safeSendMessage(`${onurcanPhone}@c.us`, `⚠️ Fikret panele yazamadı (Oda ${d.room}, ${staffName}): ${t.slice(0, 200)}`).catch(() => {});
+      return { error: clash ? 'Bu oda o tarihlerde panelde dolu görünüyor (çakışma). Kaydetmedim.' : `Panel kaydı başarısız (${r.status}). Onurcan'a hata detayını otomatik ilettim.` };
     }
     drafts.delete(digits);
     await logAutomation('fikret_stay', code, { room: d.room, by: staffName, below_floor: d.below_floor }).catch(() => {});
@@ -437,7 +461,8 @@ export function createFikret(ctx) {
       return true;
     }
     const isVoice = m.type === 'ptt' || m.type === 'audio';
-    if (!enabled || (m.type !== 'chat' && !isVoice) || (!body && !isVoice)) return false;
+    const isImage = m.type === 'image';
+    if (!enabled || (m.type !== 'chat' && !isVoice && !isImage) || (!body && !isVoice && !isImage)) return false;
     if (!apiKey) return false;
     const today = ymd(istanbulNow());
     if (counter.day !== today) { counter.day = today; counter.n = 0; }
@@ -451,6 +476,13 @@ export function createFikret(ctx) {
         const heard = await sttText(m);
         if (!heard) { await reply('Sesi çözemedim, bir daha atar mısın ya da yazar mısın?'); return true; }
         input = `[sesli mesaj] ${heard}`;
+      }
+      if (isImage) {
+        const id = await readIdPhoto(m).catch((e) => { console.error('⚠️ Fikret görsel:', e?.message || e); return null; });
+        const cap = body ? ` Mesaj: ${body}` : '';
+        if (id && id.belge && id.belge !== 'degil') input = `[kimlik fotoğrafı okundu] ${[id.ad, id.soyad].filter(Boolean).join(' ') || 'ad okunamadı'} / Uyruk: ${id.uyruk || '?'} / Belge: ${id.belge}${id.dogum_yili ? ` / Doğum yılı: ${id.dogum_yili}` : ''}.${cap}`;
+        else if (id) input = `[fotoğraf gönderildi — kimlik değil: ${String(id.aciklama || '').slice(0, 120)}]${cap}`;
+        else input = `[fotoğraf gönderildi ama okunamadı]${cap}`;
       }
       // Sesli cevap yalnızca Onurcan açıkça izin verince (tek seferlik).
       const voiceOk = Boolean(elevenKey && MessageMedia && digits === onurcanPhone && VOICE_GRANT.test(input.toLocaleLowerCase('tr-TR')));
