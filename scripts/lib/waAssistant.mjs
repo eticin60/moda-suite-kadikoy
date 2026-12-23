@@ -16,8 +16,9 @@ import { SUITES_DATA } from '../../src/data/suites.js';
 import { nightlyPrice, isHolidayDate, HOLIDAY_RATE } from '../../src/utils/pricing.js';
 
 const SITE = 'https://www.modasuitehotel.com/';
-const MODEL = 'anthropic/claude-sonnet-5.5';
-const FALLBACK_MODEL = 'anthropic/claude-haiku-5.5';
+// Ücretsiz katman: Claude yok (23 Ara 2026). Kredi alınırsa WA_AI_MODEL=anthropic/claude-sonnet-5.5.
+const MODEL = process.env.WA_AI_MODEL || 'google/gemini-2.5-flash';
+const FALLBACK_MODEL = process.env.WA_AI_FALLBACK_MODEL || 'openai/gpt-5-mini';
 const BANK = { holder: 'Gulex Turizm Otelcilik Limited Şirketi', iban: 'TR74 0001 5001 5800 7334 9651 74' };
 const HUMAN_QUIET_MS = 6 * 3600000;
 const HANDOFF_PAUSE_MS = 12 * 3600000;
@@ -32,7 +33,7 @@ const ROOMS_TEXT = SUITES_DATA.map(
     `• Oda ${s.roomNum} — ${s.name.split('—')[1]?.trim() || s.name} | ${s.area} | en fazla ${maxGuests(s)} kişi (${s.capacity}) | ${s.beds}\n  ${s.tagline}. ${s.spatialNote}\n  Özellikler: ${s.features.join('; ')}\n  Sayfa: ${SITE}odalar/${s.id}/`
 ).join('\n');
 
-const KNOWLEDGE = `
+export const KNOWLEDGE = `
 OTEL: Moda Suite Hotel & Arka Bahçe — Kadıköy/Moda'da butik otel (yasal unvan: Moda Pansiyon — Gulex Turizm Otelcilik Ltd. Şti.).
 Adres: Caferağa Mah. Rıza Paşa Sok. No:33, Moda – Kadıköy, İstanbul 34710. Harita: https://share.google/1x5O0dVjI0omEJDDd
 Telefon: +90 544 715 82 00 · WhatsApp: +90 535 020 90 63 · E-posta: rezervasyon@modasuitehotel.com · Site: ${SITE}

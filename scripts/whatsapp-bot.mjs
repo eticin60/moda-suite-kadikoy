@@ -11,6 +11,7 @@ import { runHealthCheck, formatHealthMessage } from './lib/healthCheck.mjs';
 import { findOrphanOtaLocks, summarizeOrphans } from './lib/otaLockCheck.mjs';
 import { collectMorningBrief, formatMorningBriefText, buildMorningBriefHtml } from './lib/morningBrief.mjs';
 import { createWaAssistant } from './lib/waAssistant.mjs';
+import { createFikret } from './lib/fikret.mjs';
 import {
   buildWelcomeUpsellMessage,
   buildArrivalDayPrepMessage,
@@ -1648,17 +1649,25 @@ const waAssistant = createWaAssistant({
   client, safeSendMessage, sbGet, logAutomation, supabaseUrl: SUPABASE_URL, sbHeaders, apiKey: AI_GATEWAY_KEY,
   ownerPhone: NURCAN_PHONE, internalPhones: INTERNAL_PHONES, isOptOutText, markBotSent, isBotSent,
 });
+// Fikret (scripts/lib/fikret.mjs): ekip içi yönetici. v1 testte yalnızca Onurcan; varsayılan kapalı ("fikret aç").
+const FIKRET_STAFF = { [ONURCAN_PHONE]: 'Onurcan' };
+const fikret = createFikret({
+  client, safeSendMessage, sbGet, logAutomation, supabaseUrl: SUPABASE_URL, sbHeaders, apiKey: AI_GATEWAY_KEY,
+  staff: FIKRET_STAFF, onurcanPhone: ONURCAN_PHONE,
+});
 client.on('message', async (m) => {
   try {
     if (m.fromMe || String(m.from || '').endsWith('@g.us') || m.isStatus) return;
     const digits = await resolveSenderPhone(m);
     if (!digits) return;
+    if (await fikret.onMessage(m, digits)) return;
     await waAssistant.onMessage(m, digits);
   } catch (e) { console.error('⚠️ Asistan olay hatası:', e?.message || e); }
 });
 
 client.on('ready', async () => {
   await waAssistant.loadState().catch((e) => console.error('⚠️ Asistan durumu okunamadı:', e?.message || e));
+  await fikret.loadState().catch((e) => console.error('⚠️ Fikret durumu okunamadı:', e?.message || e));
   console.log('🚀 Kadıköy Moda Suite WhatsApp Web Köprüsü AKTİF!');
   repairLidOptOuts();
   setInterval(repairLidOptOuts, 10 * 60 * 1000);
