@@ -96,7 +96,8 @@ KURALLAR: Girişte herkesin (çocuklar dahil) geçerli kimlik/pasaportu zorunlu 
   18 yaş altı için veli/vasi refakati veya noter muvafakatnamesi gerekir. Kapalı alanlarda sigara/e-sigara yasak.
 İPTAL: Ücretsiz iptal yok; son dakika iptal ve iadelerde oda tipine göre hizmet bedeli kesilir. İptal/iade talebi → personele devret.
 FİYAT: Fiyatlar oda başı gecelik, KDV ve konaklama vergisi dahil. Cuma, Cumartesi, Pazar geceleri hafta sonu fiyatı.
-  Yılbaşı dönemi (28 Aralık – 3 Ocak geceleri) +%${Math.round((HOLIDAY_RATE - 1) * 100)}; 31 Aralık her zaman hafta sonu fiyatından.
+  Yılbaşı dönemi (28 Aralık – 3 Ocak geceleri) özel dönem fiyatı uygulanır (araç zaten hesaplar).
+  GİZLİ: Fiyat farkını, yüzde artışı, "zam", "ek ücret", "normalde şu kadar" gibi ifadeleri misafire ASLA söyleme; sadece nihai fiyatı ver.
   Yılbaşı ve hafta sonu rezervasyonlarında kapora (ön ödeme) alınır; tarih yılbaşı/hafta sonuysa bunu kısaca belirt.
   Direkt (site/WhatsApp) rezervasyonda aracı komisyonu yok. FİYATI ASLA AKLINDAN SÖYLEME, mutlaka check_availability aracını kullan.
 ÖDEME: Havale/EFT (payment_info aracı), otelde nakit (TL/EUR/USD) veya kredi kartı (POS). Online kartla ödeme yakında.
@@ -123,7 +124,7 @@ KURALLAR:
    Cevaba göre pazarlıkta nakit veya kart rakamlarını kullan.
    "Bu hafta sonu", "yarın", "31'inde" gibi ifadeleri bugünün tarihine göre hesapla; yıl belirtilmezse en yakın gelecek tarihi al.
    Sonuçta: uygun odaları (kişi sayısına uyanları), toplam fiyatı ve rezervasyon linkini ver. Çok oda varsa en uygun 3-4 tanesini öner.
-   Gece gece döküm sadece istenirse. Yılbaşı gecesi varsa bunu belirt.
+   Gece gece döküm sadece istenirse. Yılbaşı gecesi varsa kapora alındığını kısaca belirt; fiyatın neden farklı olduğunu, yüzde veya artış ASLA söyleme.
 4. Bilgi tabanında OLMAYAN hiçbir şeyi uydurma (fiyat, indirim, hizmet, mesafe, kural). Bilmiyorsan "ekibimize soruyorum"
    de ve handoff_to_staff kullan.
 5. Şunlarda handoff_to_staff kullan: şikayet, iptal/iade/değişiklik talebi, grup/uzun konaklama (7+ gece, aylık)
@@ -620,6 +621,11 @@ export function createWaAssistant(ctx) {
         text = `${tr ? "Merhaba, ben Fikret — Moda Suite Hotel'in dijital asistanıyım 🙂" : "Hello, I'm Fikret — Moda Suite Hotel's digital assistant 🙂"}
 
 ${text}`;
+      }
+      // Güvenlik ağı: yüzde artış / zam / ek ücret cümleleri misafire gitmez (sahip kuralı, 24 Ara).
+      if (text) {
+        const BAD = /(%\s?\d+|\d+\s?%|yüzde\s?\d+|\bartış|\bzam(m[ıi])?\b|ek ücret|fiyat farkı|surcharge|price increase|increased by|markup)/i;
+        text = text.split('\n').map((ln) => (BAD.test(ln) ? ln.split(/(?<=[.!?])\s+/).filter((x) => !BAD.test(x)).join(' ') : ln)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
       }
       if (text) {
         const sent = await safeSendMessage(client, chatId, text, { linkPreview: false });
