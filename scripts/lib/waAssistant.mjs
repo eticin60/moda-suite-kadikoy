@@ -661,5 +661,27 @@ ${text}`;
     schedule(m.from, digits);
   }
 
-  return { loadState, onMessage, onOutgoing, isEnabled: () => enabled, _test: { HANDOFF_RE }, _handle: handleChat, _answer: answer };
+  // Açılışta (güncelleme/yeniden başlatma) son 2 saatte cevapsız kalan müşteri sohbetlerini yeniden değerlendir.
+  // Normal kurallar geçerli: personel yazdıysa yine susar; handleChat kendi kontrollerini yapar.
+  async function catchUp(resolveDigits) {
+    if (!enabled || !apiKey) return 0;
+    let n = 0;
+    try {
+      const chats = await client.getChats();
+      for (const chat of chats.slice(0, 40)) {
+        const id = chat.id?._serialized || '';
+        if (chat.isGroup || id.endsWith('@g.us') || id.endsWith('@broadcast') || id === 'status@broadcast') continue;
+        const last = chat.lastMessage;
+        if (!last || last.fromMe || Date.now() - last.timestamp * 1000 > 2 * 3600000) continue;
+        const digits = (await resolveDigits(last).catch(() => '')) || id.split('@')[0].replace(/\D/g, '');
+        if (!digits || internalPhones.has(digits)) continue;
+        schedule(id, digits, 15000 + n * 20000);
+        n += 1;
+      }
+    } catch (e) { console.error('⚠️ Asistan açılış taraması:', e?.message || e); }
+    if (n) logAutomation('wa_ai_catchup', String(n), {}).catch(() => {});
+    return n;
+  }
+
+  return { loadState, onMessage, onOutgoing, catchUp, isEnabled: () => enabled, _test: { HANDOFF_RE }, _handle: handleChat, _answer: answer };
 }

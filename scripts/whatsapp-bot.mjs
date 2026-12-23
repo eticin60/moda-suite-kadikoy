@@ -1692,6 +1692,7 @@ client.on('ready', async () => {
   await waAssistant.loadState().catch((e) => console.error('⚠️ Asistan durumu okunamadı:', e?.message || e));
   await loadTeam().catch((e) => console.error('⚠️ Ekip listesi okunamadı:', e?.message || e));
   await fikret.loadState().catch((e) => console.error('⚠️ Fikret durumu okunamadı:', e?.message || e));
+  setTimeout(() => { waAssistant.catchUp(resolveSenderPhone).then((n) => n && console.log(`🤖 Açılışta ${n} cevapsız sohbet kuyruğa alındı`)); }, 30000);
   console.log('🚀 Kadıköy Moda Suite WhatsApp Web Köprüsü AKTİF!');
   repairLidOptOuts();
   setInterval(repairLidOptOuts, 10 * 60 * 1000);
