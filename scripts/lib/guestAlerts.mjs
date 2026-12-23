@@ -70,6 +70,7 @@ export function createGuestAlerts(ctx) {
   function onOutgoing(m) {
     if (!m?.fromMe) return;
     if (isBotSent(m.id?._serialized)) return;
+    if (!String(m.body || '').trim() && !m.hasMedia) return; // Meta AI'nin okunamayan mesajı insan cevabı sayılmaz
     const chatId = m.to;
     const p = pending.get(chatId);
     if (p) { clearTimeout(p.timer); pending.delete(chatId); }

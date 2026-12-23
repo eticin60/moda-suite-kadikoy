@@ -123,3 +123,14 @@ Sırayla, bitince işaretle. 🔴 yasal/para riski · 🟠 gelir/operasyon · �
 - Düzeltilen kayıtlar: Oda 2 16 Ara ₺2.500 nakit; Oda 8 16 Ara ₺7.000 POS; Oda 6 13–14 Ara (AIRBNB-HMMAY2H9N4) rezervasyon değil, iptal; Olga ₺4.000 devir öncesi (net 0); Funda ₺40 indirim ve Berfin onaylı.
 - İptal fark etme: sync-ical takvimden kalkan OTA rezervasyonunu işaretler (otomatik iptal etmez), bot sahibine + Onurcan'a WhatsApp atar; Gmail iptal/iade e-postaları da bildirilir. Otel PC'de güncel (commit 3031309).
 - Ürün ekleme kutusu (RoomExtrasPanel): hata olunca form silinmiyor, "Ekstra toplamı" ile "Kalan borç" ayrı, 0₺ uyarısı.
+
+### 23 Aralık akşam — Meta ↔ Fikret devri (canlı)
+- [x] Fikret, Meta Business Agent "net fiyat ve müsaitlik için dijital asistanımız veya resepsiyonumuz size kısa sürede dönecek" deyince ~45 sn sonra devreye girer; kendini tanıtır, siteyle aynı fiyat kuralıyla (yılbaşı +%, hafta sonu) net fiyat + rezervasyon linki verir, yılbaşı/hafta sonu kaporasını söyler.
+- [x] Meta mesajı WhatsApp Web'de okunamazsa ("desteklenmiyor"): 2 dk sonra Fikret sohbete bakar; misafir fiyat/müsaitlik sorduysa girer, sadece selamsa susar. Okunamayan Meta mesajı oda-isteği hatırlatmasını iptal etmez.
+- [x] Meta talimatları: "Fikret ya da resepsiyon" → "dijital asistanımız veya resepsiyonumuz"; açılış talimatındaki moda.suit34 ve "10 daire" düzeltildi (@modasuitehotel, 9 süit).
+- [x] Meta bilgi dağarcığı: 2000 TL'lik 3 kayıt silindi (2 saatlik hizmet, Room rental 2-3 hours, 3-hour service).
+- [ ] Sahip kararı: bilgi dağarcığında eski sohbetlerden öğrenilmiş ~75 "ürün" kaydı (geçmiş pazarlıklar, saatlik ifadeleri, çelişkili fiyatlar: Otel odası hafta içi 15.000 TL, 3 nolu oda 2 gece 12.000 TL vb.) — toptan temizlik önerildi.
+- [ ] Sahip kararı: giriş saati 12:00 mı 13:00 mı (talimatlar ve örnek yanıtlar çelişiyor).
+- [ ] Örnek yanıtlarda hâlâ moda.suit34 / "Moda Suit" geçen ~6 eski kayıt var — temizlenecek.
+- [ ] Otel PC: update-bot.ps1 + ELEVENLABS_API_KEY satırı + "asistan aç"; ilk gün `automation_logs` içinde wa_ai_reply via=meta_handoff/meta_opaque kontrol.
+- Reklam durumu 23 Ara: Meta 4 kampanya aktif ve teslimatta (bugün ~2.800 erişim), hesap borcu ₺20, sorun yok. Google arama kampanyası "Uygun (Öğreniyor)", dün 157 gösterim / 12 tık / ₺54 / 1 dönüşüm.
