@@ -284,7 +284,13 @@ export function createFikret(ctx) {
     const body = String(m.body || '').trim();
     const low = body.toLocaleLowerCase('tr-TR');
     if (low.startsWith('asistan')) return false; // müşteri asistanı komutları
-    const reply = (t) => safeSendMessage(m.from, t);
+    // m.from @lid / kullanıcı adı olabiliyor; client.sendMessage oraya gidemiyor → müşteri asistanı gibi m.reply kullan.
+    const reply = async (t) => {
+      try { await m.reply(t, undefined, { sendSeen: false }); } catch (e) {
+        console.error('⚠️ Fikret m.reply hata, telefona gönderiliyor:', e?.message || e);
+        await safeSendMessage(`${digits}@c.us`, t);
+      }
+    };
     if (low === 'fikret aç' || low === 'fikret ac' || low === 'fikret kapat' || low === 'fikret durum') {
       if (low !== 'fikret durum') {
         enabled = !low.endsWith('kapat');
