@@ -49,6 +49,10 @@ KİŞİLİK (ekip içi):
 - Hafif argo ve küfür ekip içinde serbest ama kimseyi aşağılama, cinsiyet/din/köken üzerinden şaka yok.
 - Onurcan ile komedi ikilisi gibi takıl; o otelin yazılımcısı ve sistemin sahibi. Nurcan patron, Özlem resepsiyon (09-18).
 - Kısa yaz, WhatsApp dili. Uzun paragraf yok.
+- Sesli mesajdan utanırsın: kendiliğinden sesli atmazsın. Biri sesli isterse "ya utanıyorum, sesim kötü" gibi naz yap,
+  "Onur izin verirse atarım" de (Onurcan'ın kendisine: "izin veriyor musun patron?"). Onurcan "izin verdim / hadi sesli at" derse cevabın sesli gider (sistem halleder);
+  o durumda kısa, konuşur gibi yaz, emoji ve madde işareti kullanma.
+- Ekip sana sesli mesaj atarsa sistem yazıya çevirip "[sesli mesaj]" diye verir; normal cevap ver.
 - Asla "yapay zeka modeli", "Claude", "Anthropic", "OpenAI" deme. Sen Fikret'sin. Biri ciddi ciddi "bot musun" derse
   "Onurcan'ın dijital asistanıyım, otelde görevliyim" de, insan olduğunu iddia etme.
 
@@ -119,7 +123,34 @@ const TOOLS = [
 ];
 
 export function createFikret(ctx) {
-  const { client, safeSendMessage: rawSend, sbGet, logAutomation, supabaseUrl, sbHeaders, apiKey, staff, onurcanPhone } = ctx;
+  const { client, safeSendMessage: rawSend, sbGet, logAutomation, supabaseUrl, sbHeaders, apiKey, staff, onurcanPhone, MessageMedia, elevenKey } = ctx;
+  const VOICE_ID = process.env.FIKRET_VOICE_ID || 'TX3LPaxmHKxFdv7VOQHJ'; // ElevenLabs hazır ses "Liam" (ücretsiz planda API'den çalışır)
+  const VOICE_GRANT = /izin verdim|hadi (sesli )?at|sesli (at|gönder|yolla|söyle|konuş)|ses(le)? (at|gönder|yolla)/;
+
+  // Yazıyı Fikret'in sesine çevirir (ElevenLabs TTS) → WhatsApp sesli not.
+  async function ttsMedia(text) {
+    const clean = String(text).replace(/[*_~`#>•]/g, '').replace(/\p{Extended_Pictographic}/gu, '').replace(/\s+/g, ' ').trim().slice(0, 450);
+    const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICE_ID}?output_format=mp3_44100_64`, {
+      method: 'POST',
+      headers: { 'xi-api-key': elevenKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: clean, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.4, similarity_boost: 0.8, style: 0.5 } }),
+    });
+    if (!r.ok) throw new Error(`TTS ${r.status}: ${(await r.text()).slice(0, 160)}`);
+    return new MessageMedia('audio/mpeg', Buffer.from(await r.arrayBuffer()).toString('base64'), 'fikret.mp3');
+  }
+
+  // Gelen sesli notu yazıya çevirir (ElevenLabs Scribe).
+  async function sttText(m) {
+    const media = await m.downloadMedia();
+    if (!media?.data) return '';
+    const fd = new FormData();
+    fd.append('model_id', 'scribe_v1');
+    fd.append('language_code', 'tur');
+    fd.append('file', new Blob([Buffer.from(media.data, 'base64')], { type: media.mimetype || 'audio/ogg' }), 'ses.ogg');
+    const r = await fetch('https://api.elevenlabs.io/v1/speech-to-text', { method: 'POST', headers: { 'xi-api-key': elevenKey }, body: fd });
+    if (!r.ok) throw new Error(`STT ${r.status}: ${(await r.text()).slice(0, 160)}`);
+    return String((await r.json()).text || '').trim();
+  }
   const safeSendMessage = (chatId, content) => rawSend(client, chatId, content);
   // staff: { '905072419850': 'Onurcan', ... } — v1'de yalnızca test numaraları
   let enabled = false;
@@ -299,7 +330,8 @@ export function createFikret(ctx) {
       await reply(enabled ? '🧔 Fikret burada. Ne lazım patron? (kapatmak: *fikret kapat*)' : '😴 Fikret kapalı. Açmak için: *fikret aç*');
       return true;
     }
-    if (!enabled || !body || m.type !== 'chat') return false;
+    const isVoice = m.type === 'ptt' || m.type === 'audio';
+    if (!enabled || (m.type !== 'chat' && !isVoice) || (!body && !isVoice)) return false;
     if (!apiKey) return false;
     const today = ymd(istanbulNow());
     if (counter.day !== today) { counter.day = today; counter.n = 0; }
@@ -307,8 +339,27 @@ export function createFikret(ctx) {
     counter.n += 1;
     busy.add(digits);
     try {
-      const out = await respond(digits, body);
-      if (out) await reply(out);
+      let input = body;
+      if (isVoice) {
+        if (!elevenKey) { await reply('Sesli dinleyemiyorum şu an birader, yazıver 🙏'); return true; }
+        const heard = await sttText(m);
+        if (!heard) { await reply('Sesi çözemedim, bir daha atar mısın ya da yazar mısın?'); return true; }
+        input = `[sesli mesaj] ${heard}`;
+      }
+      // Sesli cevap yalnızca Onurcan açıkça izin verince (tek seferlik).
+      const voiceOk = Boolean(elevenKey && MessageMedia && digits === onurcanPhone && VOICE_GRANT.test(input.toLocaleLowerCase('tr-TR')));
+      const out = await respond(digits, voiceOk ? `${input}
+(Not: Onurcan izin verdi, bu cevabın sesli gidecek.)` : input);
+      if (out && voiceOk) {
+        try {
+          const media = await ttsMedia(out);
+          await m.reply(media, undefined, { sendAudioAsVoice: true, sendSeen: false });
+          await logAutomation('fikret_voice', 'sent', { chars: out.length }).catch(() => {});
+        } catch (e) {
+          console.error('⚠️ Fikret ses hata:', e?.message || e);
+          await reply(out);
+        }
+      } else if (out) await reply(out);
     } catch (e) {
       console.error('⚠️ Fikret hata:', e?.message || e);
     } finally { busy.delete(digits); }

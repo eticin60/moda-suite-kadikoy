@@ -1653,7 +1653,7 @@ const waAssistant = createWaAssistant({
 const FIKRET_STAFF = { [ONURCAN_PHONE]: 'Onurcan' };
 const fikret = createFikret({
   client, safeSendMessage, sbGet, logAutomation, supabaseUrl: SUPABASE_URL, sbHeaders, apiKey: AI_GATEWAY_KEY,
-  staff: FIKRET_STAFF, onurcanPhone: ONURCAN_PHONE,
+  staff: FIKRET_STAFF, onurcanPhone: ONURCAN_PHONE, MessageMedia, elevenKey: process.env.ELEVENLABS_API_KEY || '',
 });
 client.on('message', async (m) => {
   try {
