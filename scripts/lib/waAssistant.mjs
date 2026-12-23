@@ -30,6 +30,8 @@ const OPAQUE_DELAY_MS = 120000;
 // Meta Business Agent mesajları WhatsApp Web'de "desteklenmiyor" olarak gelebilir (gövde boş). Bunlara "opak" deriz.
 const KNOWN_TYPES = new Set(['chat', 'image', 'video', 'ptt', 'audio', 'document', 'sticker', 'location', 'vcard', 'multi_vcard', 'revoked']);
 const isOpaque = (m) => !String(m?.body || '').trim() && !m?.hasMedia && !KNOWN_TYPES.has(m?.type);
+// Meta Business otomatik karşılama / uzakta mesajları insan cevabı sayılmaz (yoksa Fikret 3 saat susuyordu).
+const AUTO_GREETING_RE = /(nasıl yardımcı olabileceğimizi|size nasıl yardımcı olabiliriz|mesajınız için teşekkür|en kısa sürede (size )?dönüş|how can we help|thanks for (your message|reaching out))/i;
 // Ekip (insan) bir sohbete yazınca Fikret o sohbette 3 saat susar; ekip yoksa yazışmayı Fikret yürütür.
 const HUMAN_QUIET_MS = 3 * 3600000;
 const HANDOFF_PAUSE_MS = 12 * 3600000;
@@ -549,12 +551,16 @@ export function createWaAssistant(ctx) {
       const msgs = await chat.fetchMessages({ limit: 16 });
       if (!msgs.length) return;
       const last = msgs[msgs.length - 1];
-      const handoff = mode === 'handoff' && last.fromMe && !isBotSent(last.id?._serialized) && HANDOFF_RE.test(String(last.body || ''));
+      // Meta Agent "ekibimiz size dönecek" dediyse devral. message_create kaçsa bile (normal moddan) yakalanır; son 30 dk.
+      const handoff = last.fromMe && !isBotSent(last.id?._serialized) && HANDOFF_RE.test(String(last.body || ''))
+        && (mode === 'handoff' || Date.now() - last.timestamp * 1000 < 30 * 60000);
+      if (handoff && mode !== 'handoff' && Date.now() - last.timestamp * 1000 < HANDOFF_DELAY_MS) { schedule(chatId, digits, HANDOFF_DELAY_MS, 'handoff'); return; }
       const opaque = last.fromMe && isOpaque(last);
       if (opaque && mode !== 'opaque') { schedule(chatId, digits, OPAQUE_DELAY_MS, 'opaque'); return; }
-      if (last.fromMe && !handoff && !opaque) return; // biri zaten cevap verdi
-      const humanMsgs = msgs.filter((m) => m.fromMe && !isOpaque(m) && !isBotSent(m.id?._serialized) && Date.now() - m.timestamp * 1000 < HUMAN_QUIET_MS);
-      if (!handoff && humanMsgs.length) { // personel / Meta Agent yakın zamanda yazdı: sessizlik dolunca tekrar bak
+      if (last.fromMe && !handoff && !opaque) { logAutomation('wa_ai_skip', digits, { why: 'staff_replied', mode }).catch(() => {}); return; } // biri zaten cevap verdi
+      const humanMsgs = msgs.filter((m) => m.fromMe && !isOpaque(m) && !isBotSent(m.id?._serialized) && !AUTO_GREETING_RE.test(String(m.body || '')) && !HANDOFF_RE.test(String(m.body || '')) && Date.now() - m.timestamp * 1000 < HUMAN_QUIET_MS);
+      if (!handoff && humanMsgs.length) { // personel yakın zamanda yazdı: sessizlik dolunca tekrar bak
+        logAutomation('wa_ai_skip', digits, { why: 'staff_recent', mode }).catch(() => {});
         const lastHuman = Math.max(...humanMsgs.map((m) => m.timestamp * 1000));
         schedule(chatId, digits, lastHuman + HUMAN_QUIET_MS + 5000 - Date.now());
         return;
@@ -577,7 +583,7 @@ export function createWaAssistant(ctx) {
       // Cevap hazırlanırken personel yazdıysa gönderme
       const fresh = await chat.fetchMessages({ limit: 3 });
       if (fresh.some((m) => m.fromMe && !isOpaque(m) && !isBotSent(m.id?._serialized) && m.timestamp >= last.timestamp && m.id?._serialized !== last.id?._serialized)) return;
-      if (opaque && /^\W*SKIP\W*$/i.test(rawText || '')) return;
+      if (opaque && /^\W*SKIP\W*$/i.test(rawText || '')) { logAutomation('wa_ai_skip', digits, { why: 'model_skip' }).catch(() => {}); return; }
       let text = rawText;
       // Misafir dijital asistanla konuştuğunu bilmeli: sohbette Fikret daha önce yazmadıysa tanıtım zorunlu.
       if (text && !/Fikret/i.test(text) && !msgs.some((m) => isBotSent(m.id?._serialized))) {
@@ -593,6 +599,7 @@ ${text}`;
       await logAutomation('wa_ai_reply', digits, { tools: used, handed_off: handedOff, via: handoff ? 'meta_handoff' : opaque ? 'meta_opaque' : 'fallback' });
     } catch (e) {
       console.error('⚠️ Asistan hatası:', e?.message || e);
+      logAutomation('wa_ai_error', digits, { msg: String(e?.message || e).slice(0, 300) }).catch(() => {});
     } finally {
       busy.delete(chatId);
     }
