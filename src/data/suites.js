@@ -297,7 +297,13 @@ export const SUITES_DATA = [
     cover: 'assets/hotel/10-numara/1.yatak-odasi.jpg',
     gallery: [
       'assets/hotel/10-numara/teras-deniz-manzarasi.jpg',
+      'assets/hotel/10-numara/1.yatak-odasi4.jpg',
+      'assets/hotel/10-numara/jakuzi-banyo3.jpg',
+      'assets/hotel/10-numara/teras-2.jpg',
       'assets/hotel/10-numara/teras-sark-kosesi.jpg',
+      'assets/hotel/10-numara/1.yatak-odasi3.jpg',
+      'assets/hotel/10-numara/jakuzi-banyo2.jpg',
+      'assets/hotel/10-numara/1.yatak-odasi5.jpg',
       'assets/hotel/10-numara/minibar-ve-tv.jpg',
       'assets/hotel/10-numara/teras.jpg',
       'assets/hotel/10-numara/jakuzi-banyo.jpg',
