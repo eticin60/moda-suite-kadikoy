@@ -1861,7 +1861,7 @@ const KADIKOY_STOPS = [
     desc: 'T3 Kadıköy-Moda nostaljik tramvay hattı tam otelimizin önünden geçer. Bahariye ve Kadıköy çarşısına zahmetsizce süzülün.',
     icon: Train,
     tag: 'TAM KAPI ÖNÜNDE',
-    coords: '40.9838° N, 29.0268° E',
+    coords: '40.9850° N, 29.0218° E',
   },
   {
     id: 'vapur',
