@@ -1661,7 +1661,7 @@ client.on('message', async (m) => {
 // ── Yapay zeka WhatsApp asistanı (scripts/lib/waAssistant.mjs). Varsayılan kapalı; patron "asistan aç" yazar. ──
 const waAssistant = createWaAssistant({
   client, safeSendMessage, sbGet, logAutomation, supabaseUrl: SUPABASE_URL, sbHeaders, apiKey: AI_GATEWAY_KEY,
-  ownerPhone: NURCAN_PHONE, internalPhones: TEAM_PHONES, ownerPhones: INTERNAL_PHONES, isOptOutText, markBotSent, isBotSent,
+  ownerPhone: NURCAN_PHONE, notifyPhones: [ONURCAN_PHONE], internalPhones: TEAM_PHONES, ownerPhones: INTERNAL_PHONES, isOptOutText, markBotSent, isBotSent,
 });
 // Fikret (scripts/lib/fikret.mjs): ekip içi yönetici. v1 testte yalnızca Onurcan; varsayılan kapalı ("fikret aç").
 const FIKRET_STAFF = TEAM;

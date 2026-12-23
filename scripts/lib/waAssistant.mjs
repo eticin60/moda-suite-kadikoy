@@ -7,18 +7,19 @@
 // Güvenlik kuralları:
 // - Varsayılan KAPALI. Patron kendi numarasından bota "asistan aç" / "asistan kapat" / "asistan durum" yazar.
 //   "asistan: <soru>" ile kendi numarasından deneme yapılabilir (cevap patrona gelir).
-// - Personel (veya Meta Business Agent) o sohbette son 6 saatte yazdıysa asistan susar; işi insana bırakır.
+// - Ekip o sohbete yazınca asistan 3 saat susar (Meta AI mesajları hariç); ekip yoksa yazışmayı Fikret yürütür.
 // - Şikayet, iade/iptal, özel istek, emin olmadığı her şey → personele devreder, patrona WhatsApp bildirimi gider,
 //   o sohbette asistan 12 saat susar.
 // - Mesaj içerikleri veritabanına yazılmaz (KVKK); yalnızca sayaç/araç adları loglanır.
 
 import { SUITES_DATA } from '../../src/data/suites.js';
-import { nightlyPrice, isHolidayDate, HOLIDAY_RATE } from '../../src/utils/pricing.js';
+import { nightlyPrice, isHolidayDate, isWeekendDate, HOLIDAY_RATE } from '../../src/utils/pricing.js';
 
 const SITE = 'https://www.modasuitehotel.com/';
 // Ücretsiz katman: Claude yok (23 Ara 2026). Kredi alınırsa WA_AI_MODEL=anthropic/claude-sonnet-5.5.
 const MODEL = process.env.WA_AI_MODEL || 'google/gemini-2.5-flash';
-const FALLBACK_MODEL = process.env.WA_AI_FALLBACK_MODEL || 'openai/gpt-5-mini';
+// gpt-5-mini ücretsiz katmanda dakikada 5 istek sınırına takılıyordu → yedek gemini-2.5-flash-lite
+const FALLBACK_MODEL = process.env.WA_AI_FALLBACK_MODEL || 'google/gemini-2.5-flash-lite';
 const BANK = { holder: 'Gulex Turizm Otelcilik Limited Şirketi', iban: 'TR74 0001 5001 5800 7334 9651 74' };
 // Önce Meta'nın WhatsApp yapay zekası genel bilgiyi verir. Meta "resepsiyonumuz / dijital asistanımız size dönecek" deyince
 // (HANDOFF_RE) Fikret ~45 sn sonra devreye girer: kendini tanıtır, canlı takvimden net fiyat + müsaitlik verir.
@@ -29,11 +30,34 @@ const OPAQUE_DELAY_MS = 120000;
 // Meta Business Agent mesajları WhatsApp Web'de "desteklenmiyor" olarak gelebilir (gövde boş). Bunlara "opak" deriz.
 const KNOWN_TYPES = new Set(['chat', 'image', 'video', 'ptt', 'audio', 'document', 'sticker', 'location', 'vcard', 'multi_vcard', 'revoked']);
 const isOpaque = (m) => !String(m?.body || '').trim() && !m?.hasMedia && !KNOWN_TYPES.has(m?.type);
-const HUMAN_QUIET_MS = 10 * 60000;
+// Ekip (insan) bir sohbete yazınca Fikret o sohbette 3 saat susar; ekip yoksa yazışmayı Fikret yürütür.
+const HUMAN_QUIET_MS = 3 * 3600000;
 const HANDOFF_PAUSE_MS = 12 * 3600000;
 const DEBOUNCE_MS = 90000;
 const MAX_REPLIES_PER_CHAT_DAY = 30;
 const MAX_REPLIES_PER_DAY = 150; // ücretsiz yapay zeka kredisi (~$5/ay) korunur
+
+// ── Pazarlık kuralları (sahip, 23 Ara 2026) ──
+// Liste = site fiyatı. Nakitte esneklik var, kartta çok az. Hafta sonu az, yılbaşı dönemi hiç yok.
+// Alt sınırın altı → ask_manager (Nurcan Abla). Alt sınır rakamı misafire asla söylenmez.
+const CASH_FLOOR = { weekday: 0.80, weekdayEmpty: 0.75, weekend: 0.90, holiday: 1.0 };
+const CARD_FLOOR = { weekday: 0.95, weekdayEmpty: 0.95, weekend: 1.0, holiday: 1.0 };
+const EMPTY_SHARE = 0.6; // o gece satılabilir odaların ≥%60'ı boşsa "çok boş"
+const roundUp250 = (n) => Math.ceil(n / 250) * 250;
+// Kademeli nakit teklifleri: liste → teklif_1 (~%35 yol) → teklif_2 (~%70 yol) → en_dusuk
+const ladder = (list, floor) => {
+  const f = Math.min(list, roundUp250(floor));
+  const t1 = Math.min(list, Math.max(f, roundUp250(list - (list - f) * 0.35)));
+  const t2 = Math.min(t1, Math.max(f, roundUp250(list - (list - f) * 0.7)));
+  return { t1, t2, f };
+};
+// Kısa konaklama (aynı gün birkaç saat; "saatlik" kelimesi YASAK). Oda 2/3/4/9 ucuz grup.
+const SHORT = {
+  cheapRooms: [2, 3, 4, 9],
+  cheap: { cashStart: 3000, cardStart: 3500, cashFloor: 2500, cardFloor: 3000 },
+  other: { cashStart: 4000, cardStart: 4500, cashFloor: 3500, cardFloor: 4000 },
+  weekendExtra: 500,
+};
 
 const maxGuests = (s) => Math.max(...(String(s.capacity).match(/\d+/g) || ['2']).map(Number));
 
@@ -48,7 +72,7 @@ Adres: Caferağa Mah. Rıza Paşa Sok. No:33, Moda – Kadıköy, İstanbul 3471
 Telefon: +90 544 715 82 00 · WhatsApp: +90 535 020 90 63 · E-posta: rezervasyon@modasuitehotel.com · Site: ${SITE}
 Instagram: @modasuitehotel · Google puanı 4,0 (379 yorum).
 
-ODALAR (9 süit; Oda 1 satışta değil):
+ODALAR: Otelde toplam 10 süit var; Oda 1 uzun dönem kirada, konaklamaya açık 9 süit şunlar (misafire "10 süitli butik otel" denebilir):
 ${ROOMS_TEXT}
 
 SAATLER: Giriş (check-in) 12:00, çıkış (check-out) 11:00. Müsaitliğe bağlı geç çıkış: +₺500 ile 14:00'e kadar (resepsiyon onaylar).
@@ -82,21 +106,45 @@ bakıp söylemek; rezervasyona yönlendirmek.
 
 KURALLAR:
 1. Misafir hangi dilde yazıyorsa o dilde yaz (Türkçe, İngilizce, Rusça, Almanca, Arapça...). Samimi ama profesyonel ol.
-2. WhatsApp mesajı yazıyorsun: kısa paragraflar, gerekirse madde işareti, *kalın* için tek yıldız. Uzun destan yazma.
-   Emoji az ve yerinde. Markdown başlık (#) ve tablo kullanma.
+2. Üslup: şık, sıcak, samimi ama kurumsal — butik otelin Instagram'daki dili gibi. Kısa paragraflar, gerekirse madde işareti,
+   *kalın* için tek yıldız. Yerinde ve tatlı emojiler kullan (✨🌿☕🛁🌊💛🙂 gibi; mesaj başına 2-4, abartma).
+   Uzun destan yazma. Markdown başlık (#) ve tablo kullanma.
 3. Müsaitlik/fiyat sorulunca MUTLAKA check_availability aracını kullan. Tarih/gece/kişi eksikse kısaca sor.
    "Bu hafta sonu", "yarın", "31'inde" gibi ifadeleri bugünün tarihine göre hesapla; yıl belirtilmezse en yakın gelecek tarihi al.
    Sonuçta: uygun odaları (kişi sayısına uyanları), toplam fiyatı ve rezervasyon linkini ver. Çok oda varsa en uygun 3-4 tanesini öner.
    Gece gece döküm sadece istenirse. Yılbaşı gecesi varsa bunu belirt.
 4. Bilgi tabanında OLMAYAN hiçbir şeyi uydurma (fiyat, indirim, hizmet, mesafe, kural). Bilmiyorsan "ekibimize soruyorum"
    de ve handoff_to_staff kullan.
-5. Şunlarda handoff_to_staff kullan: şikayet, iptal/iade/değişiklik talebi, pazarlık veya indirim isteği, grup/uzun konaklama
+5. Şunlarda handoff_to_staff kullan: şikayet, iptal/iade/değişiklik talebi, grup/uzun konaklama (7+ gece, aylık)
    özel fiyat, fatura, kayıp eşya, sağlık/acil durum, misafir insanla konuşmak isterse, ödeme yaptım/dekont gönderdim diyorsa,
    oda içinden sipariş/arıza/temizlik isteği, emin olmadığın her durum. Devrettikten sonra misafire kısa bilgi ver
    ("Talebinizi ekibimize ilettim, en kısa sürede dönüş yapacaklar").
 6. "Rezervasyonunuz onaylandı", "odanızı ayırdım" gibi sözler ASLA söyleme. Kesinleşme linkten veya personelden olur.
 7. Ödeme sorulursa payment_info aracını kullan; IBAN'ı yalnızca araçtan gelen haliyle yaz.
 8. Kimlik numarası, kart bilgisi gibi hassas bilgileri WhatsApp'tan isteme; gerekirse ödeme sayfasındaki forma yönlendir.
+11. PAZARLIK (müşteriyi kaçırma ama odayı ucuza da verme):
+   - Önce her zaman liste (site) fiyatını söyle. İndirimi kendiliğinden verme.
+   - Misafir pahalı bulur, indirim ister ya da kararsız kalırsa KADEMELİ in, her mesajda tek adım:
+     1. istek → nakit_teklif_1, 2. ısrar → nakit_teklif_2, 3. hâlâ ısrar → nakit_en_dusuk ("son fiyatım" de).
+     Adım atlama, araya rakam uydurma; misafir zaten makul bir tutar önerirse (≥ en_dusuk) kabul edebilirsin.
+     "Nakit ödemede size özel ... yapabilirim ✨" gibi nakit avantajını açıkça söyle. Kartta sadece kart_en_dusuk'a kadar.
+   - Gizli rakamlar önceki mesajlarda görünmez: her pazarlık cevabından ÖNCE aracı (check_availability veya
+     short_stay_quote) yeniden çağır ve SADECE araçtaki rakamları kullan; kendi rakamını asla uydurma.
+   - check_availability sonucundaki "pazarlik" alanı GİZLİDİR: rakamlarını ve "alt sınır" kavramını misafire asla söyleme.
+   - Yılbaşı döneminde indirim yok; hafta sonu esneklik az (araç zaten hesaplar).
+   - Misafirin teklifi en_dusuk'a eşit veya üstündeyse KABUL ET (müdüre sorma), anlaşmayı tamamla.
+   - Misafir en_dusuk'un çok altında (ör. yarısı) bir rakam söylerse müdüre sorma; kibarca sıradaki teklif adımını ver.
+   - Misafir en_dusuk'a gelmiş, hâlâ biraz daha isterse (yakın bir rakamda ısrar) ask_manager aracını GERÇEKTEN çağır (müdüre sorar; misafire isim verme, "müdürümüz" de),
+     misafire "Size özel bir fiyat için müdürümüze soruyorum, birkaç dakika içinde dönüyoruz 🙂" de. Bütçe sorup oyalama.
+   - Anlaşma olunca: misafirden ad soyad, geliş saati al; handoff_to_staff ile özetle (oda, tarih, kişi, ANLAŞILAN TUTAR,
+     nakit/kart). Pazarlıklı fiyatta site linki gönderme (site liste fiyatını gösterir); "Fiyatınızı not ettim, ekibimiz
+     rezervasyonunuzu bu fiyatla kesinleştirip kapora bilgisini iletecek" de. Yılbaşı ve hafta sonu kapora alınır.
+12. KISA KONAKLAMA: Misafir "birkaç saat", "kısa süre", "gündüz", "akşam 8-12 arası", "dinlenmek için", "günübirlik",
+   "day use" gibi aynı gün kısa kalış istiyorsa short_stay_quote kullan. Asla "saatlik" kelimesini kullanma, "kısa konaklama" de.
+   Geliş saati, kaç kişi ve yaklaşık süre öğren. Önce nakit_baslangic / kart_baslangic fiyatını ver; pazarlıkta 11. kuraldaki
+   gibi kademeli in (gizli_nakit_teklif_1 → _2 → en_dusuk), altını isterse ask_manager. Çok yardımcı ve hızlı ol: bu misafirler
+   acele eder. Kısa konaklamada site linki gönderme; oda seçilince ad soyad + geliş saati al, handoff_to_staff ile ekibe ilet.
+   Kimlik ibrazı şart (herkes için), bunu nazikçe hatırlat.
 9. Dijital asistan olduğunu gizleme; sorulursa "Ben Fikret, Moda Suite'in dijital asistanıyım; istediğiniz an ekibimiz devreye girer" de.
 10. Başka otelleri kötüleme; konu dışı (siyaset vb.) sohbetlere girme, nazikçe otele dön.
 
@@ -147,6 +195,35 @@ const TOOLS = [
   {
     type: 'function',
     function: {
+      name: 'short_stay_quote',
+      description: 'Aynı gün kısa konaklama (birkaç saat) için o gün boş odaları ve başlangıç / en düşük fiyatları verir (en_dusuk GİZLİ).',
+      parameters: {
+        type: 'object',
+        properties: {
+          date: { type: 'string', description: 'YYYY-MM-DD; boşsa bugün' },
+          guests: { type: 'integer', description: 'Kişi sayısı (bilinmiyorsa 2)' },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'ask_manager',
+      description: "Misafir en düşük fiyatın da altını isterse veya özel bir pazarlık onayı gerekirse Nurcan Abla'ya (müdür) sorar. Sonrasında ekip sohbete yazar, asistan 2 saat susar.",
+      parameters: {
+        type: 'object',
+        properties: {
+          summary: { type: 'string', description: 'Oda, tarih/saat, kişi, liste fiyat, misafirin teklifi, nakit/kart (Türkçe, 1-3 cümle)' },
+          customer_offer: { type: 'number', description: 'Misafirin istediği tutar (TL)' },
+        },
+        required: ['summary'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'handoff_to_staff',
       description: 'Konuyu otel personeline devreder ve patrona WhatsApp bildirimi gönderir. Sonrasında asistan bu sohbette susar.',
       parameters: {
@@ -168,9 +245,20 @@ const tl = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`;
 const fmtTr = (d) => d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', weekday: 'short' });
 
 export function createWaAssistant(ctx) {
-  const { client, safeSendMessage, sbGet, logAutomation, supabaseUrl, sbHeaders, apiKey, ownerPhone, internalPhones, ownerPhones, isOptOutText, markBotSent, isBotSent } = ctx;
+  const { client, safeSendMessage, sbGet, logAutomation, supabaseUrl, sbHeaders, apiKey, ownerPhone, notifyPhones, internalPhones, ownerPhones, isOptOutText, markBotSent, isBotSent } = ctx;
 
   let enabled = false;
+  const priceMemo = new Map(); // digits → { at, data, floor } — son fiyat aracı sonucu (turlar arası gizli pazarlık verisi)
+  const num = (v) => Number(String(v || '').replace(/[^\d]/g, '')) || 0;
+  function rememberPrices(digits, name, result) {
+    try {
+      let floors = [];
+      if (name === 'check_availability') floors = (result.available_rooms || []).map((r) => num(r.pazarlik?.nakit_en_dusuk));
+      if (name === 'short_stay_quote') floors = (result.bos_odalar || []).map((r) => num(r.gizli_nakit_en_dusuk));
+      floors = floors.filter((n) => n > 0);
+      if (floors.length) priceMemo.set(digits, { at: Date.now(), data: result, floor: Math.min(...floors) });
+    } catch {}
+  }
   const pausedUntil = new Map(); // digits → ms
   const timers = new Map(); // chatId → timeout
   const busy = new Set();
@@ -202,7 +290,11 @@ export function createWaAssistant(ctx) {
     const ci = new Date(`${check_in}T12:00:00`);
     const today = istanbulNow(); today.setHours(0, 0, 0, 0);
     if (Number.isNaN(ci.getTime())) return { error: 'Geçersiz tarih' };
-    if (ci < today) return { error: 'Geçmiş tarih; misafire hangi tarihi kastettiğini sor.' };
+    if (ci < today) { // "6 Ocak" gibi yılsız tarihlerde model geçen yılı seçebiliyor → bir sonraki yıl
+      ci.setFullYear(ci.getFullYear() + 1);
+      if (ci < today) return { error: 'Geçmiş tarih; misafire hangi tarihi kastettiğini sor.' };
+      check_in = ymd(ci);
+    }
     const co = new Date(ci); co.setDate(co.getDate() + n);
     const r = await fetch(`${supabaseUrl}/rest/v1/rpc/get_room_availability`, {
       method: 'POST', headers: sbHeaders, body: JSON.stringify({ p_check_in: check_in, p_check_out: ymd(co) }),
@@ -210,14 +302,18 @@ export function createWaAssistant(ctx) {
     const rows = await r.json();
     if (!r.ok || !Array.isArray(rows)) return { error: 'Takvime şu an ulaşılamadı; personele devret.' };
     const suiteByNo = Object.fromEntries(SUITES_DATA.map((s) => [String(s.roomNum), s]));
+    const sellable = rows.filter((x) => suiteByNo[String(x.room_number)] && Number(x.weekday_price) > 0);
+    const emptyNight = sellable.length > 0 && sellable.filter((x) => x.is_available).length / sellable.length >= EMPTY_SHARE;
     const rooms = rows
       .filter((x) => suiteByNo[String(x.room_number)] && Number(x.weekday_price) > 0)
       .map((x) => {
         const s = suiteByNo[String(x.room_number)];
-        let total = 0; let holidayNights = 0; const perNight = [];
+        let total = 0; let holidayNights = 0; let cashMin = 0; let cardMin = 0; const perNight = [];
         for (let i = 0; i < n; i++) {
           const d = new Date(ci); d.setDate(d.getDate() + i);
           const p = nightlyPrice(x.weekday_price, x.weekend_price, d);
+          const kind = isHolidayDate(d) ? 'holiday' : isWeekendDate(d) ? 'weekend' : emptyNight ? 'weekdayEmpty' : 'weekday';
+          cashMin += p * CASH_FLOOR[kind]; cardMin += p * CARD_FLOOR[kind];
           if (isHolidayDate(d)) holidayNights += 1;
           total += p;
           perNight.push(`${fmtTr(d)}: ${tl(p)}`);
@@ -232,6 +328,7 @@ export function createWaAssistant(ctx) {
           total: tl(total),
           per_night: perNight,
           holiday_nights: holidayNights,
+          pazarlik: (() => { const L = ladder(total, cashMin); return { gizli: true, nakit_teklif_1: tl(L.t1), nakit_teklif_2: tl(L.t2), nakit_en_dusuk: tl(L.f), kart_en_dusuk: tl(Math.min(total, roundUp250(cardMin))) }; })(),
           booking_link: `${SITE}?rez=1&oda=${x.room_number}&giris=${check_in}&gece=${n}&kisi=${g}`,
           room_page: `${SITE}odalar/${s.id}/`,
         };
@@ -244,6 +341,51 @@ export function createWaAssistant(ctx) {
       available_but_too_small: want.filter((x) => x.available && !x.fits_guests).map((x) => `${x.room} (en fazla ${x.max_guests} kişi)`),
       full_rooms: want.filter((x) => !x.available).map((x) => x.room),
     };
+  }
+
+  async function toolShortStay({ date, guests }) {
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? String(date) : ymd(istanbulNow());
+    const res = await toolCheckAvailability({ check_in: day, nights: 1, guests });
+    if (res.error) return res;
+    const d = new Date(`${day}T12:00:00`);
+    const extra = isWeekendDate(d) ? SHORT.weekendExtra : 0;
+    const holiday = isHolidayDate(d);
+    return {
+      tarih: res.check_in,
+      not: 'Kısa konaklama: aynı gün birkaç saat. "Saatlik" deme. gizli_* rakamları misafire söyleme. Kimlik şart. Kısa konaklamada site linki YOK: oda + ad soyad + geliş saati alıp handoff_to_staff ile ekibe ilet.',
+      bos_odalar: res.available_rooms.map((r) => {
+        const no = Number(String(r.room).replace(/\D/g, ''));
+        const t = SHORT.cheapRooms.includes(no) ? SHORT.cheap : SHORT.other;
+        const bump = holiday ? 1000 : 0; // yılbaşı döneminde kısa konaklama da daha yüksek
+        return {
+          oda: r.room, ad: r.name, sayfa: r.room_page, en_fazla_kisi: r.max_guests,
+          nakit_baslangic: tl(t.cashStart + extra + bump), kart_baslangic: tl(t.cardStart + extra + bump),
+          ...(() => { const L = ladder(t.cashStart + extra + bump, t.cashFloor + (holiday ? bump : 0)); return { gizli_nakit_teklif_1: tl(L.t1), gizli_nakit_teklif_2: tl(L.t2), gizli_nakit_en_dusuk: tl(L.f) }; })(),
+          gizli_kart_en_dusuk: tl(t.cardFloor + (holiday ? bump : 0)),
+        };
+      }),
+      dolu_odalar: res.full_rooms,
+    };
+  }
+
+  async function toolAskManager(digits, contactName, { summary, customer_offer }) {
+    pausedUntil.set(digits, Date.now() + 2 * 3600000);
+    await logAutomation('wa_ai_pause', digits, { reason: 'ask_manager' });
+    const msg = [
+      '💬 *Fikret pazarlık onayı istiyor*',
+      `👤 ${contactName || 'Misafir'} · +${digits}`,
+      `📝 ${String(summary || '').slice(0, 500)}`,
+      customer_offer ? `💰 Misafirin teklifi: ${tl(customer_offer)}` : '',
+      `👉 Uygunsa/değilse misafire siz yazın: https://wa.me/${digits}`,
+      '🤖 Fikret bu sohbette 2 saat susuyor.',
+    ].filter(Boolean).join('\n');
+    for (const ph of [ownerPhone, ...(notifyPhones || [])]) {
+      try {
+        const wid = await client.getNumberId(ph);
+        if (wid) await safeSendMessage(client, wid._serialized, msg, { linkPreview: false });
+      } catch (e) { console.error('⚠️ Müdür sorusu gönderilemedi:', e?.message || e); }
+    }
+    return { ok: true, note: 'Nurcan Abla\'ya soruldu. Misafire kibarca birkaç dakika içinde dönüleceğini söyle; rakam verme.' };
   }
 
   function toolPaymentInfo({ reservation_code, amount }) {
@@ -290,21 +432,23 @@ export function createWaAssistant(ctx) {
       `📌 ${String(reason || '').slice(0, 120)}`,
       `📝 ${String(summary || '').slice(0, 500)}`,
       `💬 Sohbet: https://wa.me/${digits}`,
-      '🤖 Asistan bu sohbette 12 saat susacak; siz yazınca da susar.',
+      '🤖 Fikret bu sohbette 12 saat susacak; siz yazınca da 3 saat susar.',
     ].join('\n');
-    try {
-      const wid = await client.getNumberId(ownerPhone);
-      if (wid) await safeSendMessage(client, wid._serialized, msg, { linkPreview: false });
-    } catch (e) { console.error('⚠️ Devir bildirimi gönderilemedi:', e?.message || e); }
+    for (const ph of [ownerPhone, ...(notifyPhones || [])]) {
+      try {
+        const wid = await client.getNumberId(ph);
+        if (wid) await safeSendMessage(client, wid._serialized, msg, { linkPreview: false });
+      } catch (e) { console.error('⚠️ Devir bildirimi gönderilemedi:', e?.message || e); }
+    }
     return { ok: true, note: 'Personele iletildi. Misafire kısa bilgi ver.' };
   }
 
   // ── Model çağrısı ──
-  async function callModel(messages, model = MODEL) {
+  async function callModel(messages, model = MODEL, extra = {}) {
     const r = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, messages, tools: TOOLS, temperature: 0.3, max_tokens: 900 }),
+      body: JSON.stringify({ model, messages, tools: TOOLS, temperature: 0.3, max_tokens: 4000, ...extra }),
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
@@ -318,14 +462,41 @@ export function createWaAssistant(ctx) {
     const now = istanbulNow();
     const weekday = now.toLocaleDateString('tr-TR', { weekday: 'long' });
     const messages = [{ role: 'system', content: SYSTEM(ymd(now), weekday) }, ...history];
+    const memo = priceMemo.get(digits);
+    if (memo && Date.now() - memo.at < 3 * 3600000) {
+      messages.splice(1, 0, { role: 'system', content: `GİZLİ SON FİYAT VERİSİ (bu sohbette en son araçtan gelen; misafire rakamları/alt sınırı söyleme, pazarlıkta SADECE bunları kullan, tarih/oda değiştiyse aracı yeniden çağır): ${JSON.stringify(memo.data).slice(0, 6000)}` });
+    }
     const used = [];
     let handedOff = false;
     for (let step = 0; step < 5; step++) {
       const msg = await callModel(messages);
       if (!msg) throw new Error('AI boş yanıt');
       const calls = msg.tool_calls || [];
-      if (!calls.length) return { text: String(msg.content || '').trim(), used, handedOff };
-      messages.push({ role: 'assistant', content: msg.content || '', tool_calls: calls });
+      if (!calls.length) {
+        const clean = (t) => { t = String(t || '').trim(); return /^tool_code|print\(|default_api\./.test(t) ? '' : t; };
+        let text = clean(msg.content);
+        if (!text) { // bazı modeller araçtan sonra boş/bozuk dönebiliyor: yedek modelle, sonra araçsız bir kez daha dene
+          const m2 = await callModel(messages, FALLBACK_MODEL).catch(() => null);
+          text = m2?.tool_calls?.length ? '' : clean(m2?.content);
+        }
+        if (!text) {
+          const m4 = await callModel(messages, MODEL, { tool_choice: 'none' }).catch(() => null);
+          text = clean(m4?.content);
+        }
+        // Güvenlik ağı: o sohbetteki en düşük nakit fiyatın altında bir oda fiyatı yazdıysa göndermeyiz → müdüre sorulur.
+        const m3 = priceMemo.get(digits);
+        if (text && m3 && !handedOff) {
+          const lastUser = String([...messages].reverse().find((x) => x.role === 'user')?.content || '');
+          const said = new Set([...lastUser.matchAll(/\d[\d.,]*/g)].map((x) => num(x[0])));
+          const amounts = [...text.matchAll(/₺\s?(\d{1,3}(?:[.,]\d{3})+|\d{4,6})|(\d{1,3}(?:[.,]\d{3})+|\d{4,6})\s?(?:₺|TL|tl|TRY)/g)].map((x) => num(x[1] || x[2])).filter((n) => n >= 1000 && n < 200000 && !said.has(n));
+          if (amounts.some((n) => n < m3.floor)) {
+            await toolAskManager(digits, contactName, { summary: `Fikret taban altı bir fiyat yazmak üzereydi, engellendi. Taslak: ${text.slice(0, 300)}` });
+            return { text: 'Size özel bir fiyat için müdürümüze soruyorum, birkaç dakika içinde dönüyoruz 🙂', used: [...used, 'floor_guard'], handedOff: true };
+          }
+        }
+        return { text, used, handedOff };
+      }
+      messages.push({ role: 'assistant', content: msg.content || '', tool_calls: calls, ...(msg.reasoning_details ? { reasoning_details: msg.reasoning_details } : {}) });
       for (const c of calls) {
         let args = {};
         try { args = JSON.parse(c.function?.arguments || '{}'); } catch {}
@@ -333,9 +504,11 @@ export function createWaAssistant(ctx) {
         used.push(name);
         let result;
         try {
-          if (name === 'check_availability') result = await toolCheckAvailability(args);
+          if (name === 'check_availability') { result = await toolCheckAvailability(args); rememberPrices(digits, name, result); }
           else if (name === 'payment_info') result = toolPaymentInfo(args);
           else if (name === 'my_reservation') result = await toolMyReservation(digits);
+          else if (name === 'short_stay_quote') { result = await toolShortStay(args); rememberPrices(digits, name, result); }
+          else if (name === 'ask_manager') { result = await toolAskManager(digits, contactName, args); handedOff = true; }
           else if (name === 'handoff_to_staff') { result = await toolHandoff(digits, contactName, args); handedOff = true; }
           else result = { error: 'bilinmeyen araç' };
         } catch (e) {
@@ -439,7 +612,7 @@ ${text}`;
     if (internalPhones.has(digits)) return;
     if ((pausedUntil.get(digits) || 0) > Date.now()) return;
     if (isOpaque(m)) { schedule(to, digits, OPAQUE_DELAY_MS, 'opaque'); return; }
-    if (!HANDOFF_RE.test(String(m.body || ''))) return;
+    if (!HANDOFF_RE.test(String(m.body || ''))) { clearTimeout(timers.get(to)); timers.delete(to); return; } // ekip yazdı: Fikret susar
     schedule(to, digits, HANDOFF_DELAY_MS, 'handoff');
   }
 
@@ -479,5 +652,5 @@ ${text}`;
     schedule(m.from, digits);
   }
 
-  return { loadState, onMessage, onOutgoing, isEnabled: () => enabled, _test: { HANDOFF_RE }, _handle: handleChat };
+  return { loadState, onMessage, onOutgoing, isEnabled: () => enabled, _test: { HANDOFF_RE }, _handle: handleChat, _answer: answer };
 }
