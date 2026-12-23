@@ -13,6 +13,7 @@
 // - Mesaj içerikleri veritabanına yazılmaz (KVKK); yalnızca kayıt sonucu loglanır.
 
 import { KNOWLEDGE } from './waAssistant.mjs';
+import { nightlyPrice, isHolidayDate, isWeekendDate } from '../../src/utils/pricing.js';
 
 // Vercel AI Gateway ücretsiz katmanı Claude modellerini açmıyor (23 Ara 2026); kredi alınırsa env ile değiştirilir.
 const MODEL = process.env.FIKRET_MODEL || 'google/gemini-2.5-flash';
@@ -64,6 +65,12 @@ KİŞİLİK (ekip içi):
 
 İŞ KURALLARI:
 - Doluluk / kim hangi odada → get_occupancy aracını kullan, ezberden söyleme.
+- FİYAT sorulursa (oda, tarih, gecelik ya da kısa konaklama) → room_prices aracını kullan, fiyatı SEN söyle. "Aracım yok",
+  "Onur'a sorayım mı?" deme. Ekibe site fiyatını, nakit en düşük ve kart en düşük rakamlarını açıkça söyleyebilirsin (ekip içi).
+- Gerçekten bilemediğin bir şey olursa İZİN İSTEME: hemen ask_onurcan ile sor, kişiye "Onur'a sordum, cevap gelince hemen
+  yazıyorum" de. "Sorayım" deyip bırakma: ask_onurcan aracını AYNI cevapta GERÇEKTEN çağır. Onurcan cevap verince
+  relay_answer ile soran kişiye ilet. Onurcan'ın cevabı bekleyen bir soruya aitse ona tekrar soru sorma, direkt ilet.
+- "Saatlik" kelimesini hiç kullanma (ekip içinde de); "kısa konaklama" de.
 - Kısa konaklama alt fiyatları (nakit): Oda 2, 3, 4, 9 en az ${SHORT_STAY.cheapMinCash}₺; diğer odalar en az ${SHORT_STAY.otherMinCash}₺.
   Kart / nakit dışı ödemede +${SHORT_STAY.cardExtra}₺. Bunlar TABAN; pazarlıkta yukarıdan başla, mümkün olan en yükseğe sat.
 - ${DEPOSIT_RULE}
@@ -129,6 +136,36 @@ const TOOLS = [
     },
   },
 ];
+
+TOOLS.push(
+  {
+    type: 'function',
+    function: {
+      name: 'room_prices',
+      description: 'Tarihe göre odaların müsaitliği ve fiyatı: site fiyatı, nakit/kart en düşük, kısa konaklama fiyatları.',
+      parameters: {
+        type: 'object',
+        properties: {
+          date: { type: 'string', description: 'Giriş YYYY-MM-DD; boşsa bugün' },
+          nights: { type: 'integer', description: 'Gece sayısı; varsayılan 1' },
+          room: { type: 'integer', description: 'Tek oda istenirse numarası' },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'relay_answer',
+      description: "Onurcan'ın cevabını, daha önce soruyu soran ekip üyesine WhatsApp'tan iletir.",
+      parameters: {
+        type: 'object',
+        properties: { to: { type: 'string', description: 'Soruyu soran kişinin adı (ör. Özlem)' }, text: { type: 'string' } },
+        required: ['to', 'text'],
+      },
+    },
+  },
+);
 
 const RECORDERS = new Set(['Onurcan', 'Nurcan Abla', 'Özlem']);
 
@@ -262,10 +299,63 @@ export function createFikret(ctx) {
     return { ok: true, kod: code };
   }
 
-  async function toolAsk(staffName, { question }) {
+  const pendingAsks = []; // { digits, name, question, at } — Onurcan'a sorulmuş, cevabı beklenen sorular
+
+  async function toolAsk(digits, staffName, { question }) {
     if (!onurcanPhone) return { error: 'Onurcan numarası yok' };
-    await safeSendMessage(`${onurcanPhone}@c.us`, `🧔 Fikret soruyor (${staffName} için): ${String(question).slice(0, 600)}`);
-    return { ok: true };
+    const q = String(question).slice(0, 600);
+    if (digits !== onurcanPhone) {
+      pendingAsks.push({ digits, name: staffName, question: q, at: Date.now() });
+      while (pendingAsks.length > 10) pendingAsks.shift();
+    }
+    await safeSendMessage(`${onurcanPhone}@c.us`, `🧔 Fikret soruyor (${staffName} için): ${q}\n\nCevabını bana yaz, ${staffName}'e hemen ileteyim.`);
+    return { ok: true, not: `Soruldu. ${staffName}'e "Onur'a sordum, cevap gelince hemen yazıyorum" de.` };
+  }
+
+  async function toolRelay({ to, text }) {
+    const key = String(to || '').toLocaleLowerCase('tr-TR');
+    const i = pendingAsks.findIndex((p) => p.name.toLocaleLowerCase('tr-TR').includes(key) || key.includes(p.name.toLocaleLowerCase('tr-TR')));
+    const target = i >= 0 ? pendingAsks[i] : null;
+    const digits = target?.digits || Object.keys(staff).find((d) => key && staff[d].toLocaleLowerCase('tr-TR').includes(key));
+    if (!digits) return { error: 'Kime ileteceğimi bulamadım' };
+    await safeSendMessage(`${digits}@c.us`, `🧔 ${String(text).slice(0, 800)}`);
+    if (i >= 0) pendingAsks.splice(i, 1);
+    return { ok: true, iletildi: staff[digits] };
+  }
+
+  // Ekip için fiyat: site fiyatı + nakit/kart en düşük (müşteri asistanıyla aynı kurallar) + kısa konaklama.
+  const CASH = { weekday: 0.8, weekend: 0.9, holiday: 1 };
+  const CARD = { weekday: 0.95, weekend: 1, holiday: 1 };
+  const up250 = (n) => Math.ceil(n / 250) * 250;
+  async function toolPrices({ date, nights, room }) {
+    const d0 = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? String(date) : ymd(istanbulNow());
+    const n = Math.min(Math.max(Number(nights) || 1, 1), 30);
+    const ci = new Date(`${d0}T12:00:00`);
+    const co = new Date(ci); co.setDate(co.getDate() + n);
+    const r = await fetch(`${supabaseUrl}/rest/v1/rpc/get_room_availability`, {
+      method: 'POST', headers: sbHeaders, body: JSON.stringify({ p_check_in: d0, p_check_out: ymd(co) }),
+    });
+    const rows = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(rows)) return { error: 'Panele ulaşılamadı' };
+    const list = rows
+      .filter((x) => Number(x.weekday_price) > 0 && (!room || Number(x.room_number) === Number(room)))
+      .sort((a, b) => Number(a.room_number) - Number(b.room_number))
+      .map((x) => {
+        let total = 0; let cash = 0; let card = 0;
+        for (let i = 0; i < n; i += 1) {
+          const d = new Date(ci); d.setDate(d.getDate() + i);
+          const p = nightlyPrice(x.weekday_price, x.weekend_price, d);
+          const k = isHolidayDate(d) ? 'holiday' : isWeekendDate(d) ? 'weekend' : 'weekday';
+          total += p; cash += p * CASH[k]; card += p * CARD[k];
+        }
+        const no = Number(x.room_number);
+        return {
+          oda: no, musait: Boolean(x.is_available), site_fiyati: total,
+          nakit_en_dusuk: Math.min(total, up250(cash)), kart_en_dusuk: Math.min(total, up250(card)),
+          kisa_konaklama: { nakit_baslangic: minShortStayPrice(no) + 500, nakit_taban: minShortStayPrice(no), kart_taban: minShortStayPrice(no, 'card') },
+        };
+      });
+    return { giris: d0, gece: n, yilbasi_donemi: isHolidayDate(ci), not: 'Yılbaşı ve hafta sonu kapora alınır.', odalar: list };
   }
 
   async function callModel(messages, model = MODEL) {
@@ -287,6 +377,9 @@ export function createFikret(ctx) {
     const h = history.get(digits) || [];
     h.push({ role: 'user', content: text });
     const messages = [{ role: 'system', content: SYSTEM(istanbulNow(), staffName) }, ...h.slice(-HISTORY_MAX)];
+    if (digits === onurcanPhone && pendingAsks.length) {
+      messages.splice(1, 0, { role: 'system', content: `Onurcan'a sorduğun, cevap bekleyen sorular: ${pendingAsks.map((p) => `${p.name}: "${p.question}"`).join(' | ')}. Onurcan'ın mesajı bunlardan birinin cevabıysa relay_answer ile o kişiye ilet (kendi tarzınla, kısa), sonra Onurcan'a "ilettim" de.` });
+    }
     for (let i = 0; i < 5; i += 1) {
       const msg = await callModel(messages);
       const calls = msg.tool_calls || [];
@@ -300,7 +393,7 @@ export function createFikret(ctx) {
         history.set(digits, h.slice(-HISTORY_MAX));
         return out;
       }
-      messages.push({ role: 'assistant', content: msg.content || '', tool_calls: calls });
+      messages.push({ role: 'assistant', content: msg.content || '', tool_calls: calls, ...(msg.reasoning_details ? { reasoning_details: msg.reasoning_details } : {}) });
       for (const c of calls) {
         let args = {};
         try { args = JSON.parse(c.function?.arguments || '{}'); } catch {}
@@ -311,7 +404,9 @@ export function createFikret(ctx) {
           else if ((n === 'draft_stay' || n === 'confirm_draft') && !RECORDERS.has(staffName)) result = { error: 'Bu kişi panele kayıt giremez; Onurcan, Nurcan Abla veya Özlem girer. Kibarca söyle.' };
           else if (n === 'draft_stay') result = toolDraft(digits, args);
           else if (n === 'confirm_draft') result = await toolConfirm(digits, staffName);
-          else if (n === 'ask_onurcan') result = await toolAsk(staffName, args);
+          else if (n === 'ask_onurcan') result = await toolAsk(digits, staffName, args);
+          else if (n === 'room_prices') result = await toolPrices(args);
+          else if (n === 'relay_answer') result = await toolRelay(args);
           else result = { error: 'bilinmeyen araç' };
         } catch (e) { result = { error: String(e?.message || e) }; }
         messages.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(result) });
@@ -377,5 +472,5 @@ export function createFikret(ctx) {
     return true;
   }
 
-  return { loadState, onMessage, _test: { toolDraft, toolOccupancy, respond } };
+  return { loadState, onMessage, _test: { toolDraft, toolOccupancy, toolPrices, respond } };
 }
