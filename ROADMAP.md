@@ -45,6 +45,60 @@ Sıradakiler:
 - [ ] Müşteri portalı + Arka Bahçe sitesi
 - [ ] Expedia "Unavailable" iCal kayıtları `blocked` yapılmalı (onay bekliyor)
 
+## Pazarlama / Görünürlük İşleri — 23 Aralık 2026 (sahibinin isteği, sırayla)
+Kural: her yerde ad **"Moda Suite Hotel"**; görseller 4K, gerçek fotoğraf, en şık olan seçilir. Mevcut düzen bozulmaz.
+1. [ ] 🔴 Hotels.com/Expedia: Oda 10 panelde satıldı ama Hotels.com'da açık → Partner Central'dan kapat; kalıcı çözüm: kanal yöneticisi araştır (Expedia iCal okumaz).
+2. [ ] 🔴 Hotels.com/Expedia'da ad hâlâ "Moda Pansiyon" → Partner Central isim değişikliği / devir belgesi maili takibi.
+3. [ ] 🟠 PMS: fiyat/kanal/ödeme tarihi "Düzenle" → Kaydet bazen kaydetmiyor; sebep bul, düzelt.
+4. [ ] 🟠 Meta: Oda 3/4/9 reklamlarına fiyatlı 4K görsel; "Bu Gece" + EN/RU/DE bahçe/extra reklamları; her yerleşime doğru boyut (1:1 WhatsApp/akış, 9:16 story). Sahibinin attığı Oda 10 çatı katı fotoğrafı da reklam + GBP'ye.
+5. [ ] 🟠 Google Ads: görsel öğeleri (4K kare/yatay), fiyat öğesi ("2.500₺'den başlayan"), PMax/Demand Gen kapakları.
+6. [ ] 🟠 Konum adı: Facebook konum (yoksa oluştur), Instagram/TikTok konum etiketi "Moda Suite Hotel"; GBP kapak görselindeki "Moda Suit Hotel" yazısı yeni adla yenilenmeli; GBP 2. ve 3. küçük görsel için yeni şık fotoğraflar.
+7. [ ] 🟠 Instagram öne çıkanlar: harf sıralaması (MODA SUITE) + başlıklara uygun yeni kapaklar.
+8. [ ] 🟠 Yandex Haritalar + Bing Places: 4K fotoğraflar, ad/adres/telefon aynı.
+9. [ ] 🟠 Görseller Google/Bing/Yandex Görseller'de: sitede 4K galeri + alt metin + image sitemap; Search Console, Bing Webmaster, Yandex Webmaster kayıt/gönderim.
+10. [ ] 🟠 "Kadıköy otel" ilk sayfa: GBP haftalık güncelleme+fotoğraf, yorum toplama/cevap, NAP tutarlılığı (OTA adları dahil), schema (Hotel, LocalBusiness), backlink.
+11. [ ] 🟠 Drone tarzı walkthrough reels (otele giriş → oda), 4K 9:16, premium animasyon.
+12. [ ] 🟠 TikTok işletme hesabı onayı (e-vergi levhası PDF; VKN'yi sahibi yazar) + paylaşımlar.
+13. [ ] 🟢 Sürekli içerik: IG/FB/WhatsApp story, reels; Threads + IG mizah/meme (Z kuşağı + aile, otel konseptine uygun). Ajanlar: .claude/agents/ (manager, social-content, designer-video, ads-manager, seo-site, analyst, legal-compliance, ota-ops, finance-kasa).
+14. [ ] 🟢 Sanal POS başvuruları takibi (PayTR/iyzico) — madde 7 ile birlikte.
+15. [ ] 🟢 Haftalık rapor: WhatsApp lead başı maliyet, rezervasyon, OTA komisyonuyla karşılaştırma.
+16. [ ] 🟠 "Fikret Tüpçü" WhatsApp yapay zeka çalışanı: mevcut scripts/lib/waAssistant.mjs genişletilecek — personel modu (Nurcan/Onurcan/Özlem, esprili), müşteri modu (kurumsal), panel çizelgesinden dolu/boş, kısa konaklama fiyat + nakit indirim kuralları (sahibi rakamları verecek). Ucuz model (Haiku), önce test numarası.
+17. [ ] 🟢 Kapaklar tek estetik: Facebook kapak, WhatsApp profil/kapak, TikTok profil; tüm görsellerde eski "Moda Suit" → "Moda Suite Hotel".
+18. [ ] 🟢 Instagram ana ızgara: tekli gönderi yok; 3'lü set veya story/reels (akışta paylaş kapalı).
+19. [ ] 🟢 Diğer yapay zekalar (Codex/ChatGPT/Gemini/Antigravity) basit işler için — hesapları sahibi açar; agency-agents (GitHub) kurulumu sahibi onaylarsa.
+20. [ ] 🟠 Fikret ek özellikler: sesli mesaj atma/anlama, ekiple sohbet/şaka (Onurcan ile komedi ikilisi), yılbaşı/hafta sonu kapora kuralı, kaçan müşteriye 2 saat sonra hatırlatma (sadece kendisi yazanlara, ret edene asla), geri dönen misafiri tanıma, gece özeti (Z-raporu genişlet), acil uyarılar (çift satış, ödeme yok, kötü yorum), haftalık rakip fiyat, sahibin WhatsApp yazışmalarından fiyat kalıbı öğrenme.
+21. [ ] 🟠 Ekip yönlendirme: tamir/dekor → Bilal, fatura/vergi → Murat Bey, resepsiyon 09–18 → Özlem, temizlik → Kirve, ayak işi → Baran, karar → Nurcan; belirsiz her şey önce Onurcan (numaralar hafızada / bot ayarında).
+22. [ ] 🟢 Ofis uygulaması: sitede gizli bölüm (yönetici girişi arkasında, noindex), gerçekçi 3D ofis + karakterler (Meshy tarzı), ajanların canlı işleri ve ekiple WhatsApp konuşmaları "dizi gibi"; mobil/masaüstü uyumlu, uygulama (PWA). Şimdilik taslak: https://claude.ai/artifact/MfDMmkm1GfKjq5P1Jdf75G
+23. [ ] 🟢 Codex + Gemini girişleri (sahibi `codex login`, `gemini` → Login with Google), sonra basit işler onlara.
+
+24. [ ] 🟠 Fikret telefon araması: ElevenLabs sesli ajan + Türkiye numarası (Twilio/Netgsm, ücretli; numarayı sahibi alır). Önce sadece ekibi arar (Onurcan ile test); müşteri araması İYS/KVKK izni olmadan yok. WhatsApp sesli mesaj (TTS) daha ucuz, önce o.
+25. [ ] 🟠 Gece kamera nöbeti Fikret'e: 00–08 arası kamera görüntülerinden anlamlı olay (kapıda bekleyen, giriş, hareket) özeti; düz bot uyarısı yerine yorumlu mesaj, acilse Onurcan'ı arar/yazar. Mevcut kamera köprüsü (go2rtc) üstüne.
+26. [ ] 🟢 Instagram E öne çıkanı (Ekstralar) hazır: Desktop\Instagram-Izgara\profil\one-cikan-E (kapak + 3 hikaye). Hikayeler paylaşılıp telefondan öne çıkana eklenecek; sıra T→İ→U→S→A→D→O→M→E yeniden eklenerek düzelir.
+27. [ ] 🟢 Giden maillerde logo: Gmail'de logo = BIMI (DMARC enforce + ücretli VMC/CMC sertifika) ya da rezervasyon@modasuitehotel.com için ücretsiz Google hesabı + profil fotoğrafı (hesap açma ve doğrulama kodu sahibinde).
+28. [ ] 🟠 Booking: aktif tesis 17924131 bizim hesap (modasuite34@gmail.com, 0535 020 90 63). Bizde olmayan eski hesap 17610429 kurtarılmayacak; Booking destekten kapatılması istenecek (mükerrer ilan).
+
+29. [ ] 🟢 WhatsApp kanalı "Moda Suite Hotel": ücretsiz; otel WhatsApp hesabından açılır (Güncellemeler → Kanallar → + → Kanal oluştur). Haftada 2–3 paylaşım: boş oda/son dakika, hafta sonu/yılbaşı kapora duyurusu, bahçe kahvaltısı, Moda önerileri. Link bio/site/Google profiline eklenir.
+
+### 23 Aralık öğleden sonra — Fikret canlı (durum)
+- [x] Fikret v1 canlı (9d7d014, b594c15): ekip içi sohbet, doluluk, giriş taslağı→onay→panel (KBS/fatura bekliyor), m.reply düzeltmesi (@lid kullanıcı adı).
+- [x] Site: Oda 5/6/7 mutfak notu (kahve/kahvaltılık/aperatif, yemek pişirilmez) TR/EN/RU/DE.
+- [x] Fikret ses (6e0abcc): ekibin sesli notunu ElevenLabs Scribe ile yazıya çevirir; sesli cevap ElevenLabs "Liam" ile YALNIZCA Onurcan "izin verdim / sesli at" derse (utangaç persona). Ücretsiz ElevenLabs: kütüphane sesleri API'de yok; ~60 kısa ses/ay.
+- [x] Nurcan Abla kuralı (dd18da7): hep "Nurcan Abla", saygı, argo yok, öncelik.
+- [ ] YAYIN BEKLİYOR (4594974, "yayınla" gerek): tüm ekip Fikret'te (liste Supabase `hotel_team`, numaralar repoda yok), kişiye göre ton, kayıt yetkisi yalnız Onurcan/Nurcan/Özlem; misafir oda isteği → nöbetçiye bildirim (09–18 Özlem, diğer Onurcan+Nurcan), 10 dk insan cevabı yoksa hatırlatma; müşteri asistanı "Fikret, dijital asistan" diye kendini tanıtır, Meta AI/ekip sonrası 90 sn–10 dk sessizlikte devreye girer, günlük 150 cevap sınırı.
+- [ ] Yayından sonra: otel PC `.env.local` → `ELEVENLABS_API_KEY` satırı; `scripts/update-bot.ps1`; müşteri asistanı için Onurcan/Nurcan "asistan aç".
+- [x] Meta Business Agent: yeni talimat eklendi (marka adı, @modasuitehotel, moda.suit34 yasak, sahil 20 m / plaj 7–8 dk, Oda 5-6-7 mutfak kuralı, "saatlik" yasak, sonra Fikret/resepsiyon döner). Hızlı cevaplar +7: /instagram /kapora /mutfak /fikret /sahil /kanal /musait.
+- [ ] Meta Agent bilgi dağarcığında sahip kararı bekleyen: ürün "2 saatlik hizmet 2000 TL" (kural: "saatlik" yok, taban 2.500₺) ve "3 numaralı oda 2 gece 12000 TL"; giriş saati çelişkisi (hızlı cevap 12:00, örnek yanıt 13:00).
+- [ ] Yapay zeka kredisi: Vercel ücretsiz $5/ay ≈ 1000 mesaj; müşteri asistanı da açıkça yetmeyebilir → aylık 10–20$ kredi kararı sahibinde.
+
+### Önceki oturumlardan açık kalanlar (23 Aralık derlemesi)
+- Meta: "Bu Gece" reklamı ve EN/RU/DE bahçe/extra reklamları henüz eklenmedi; Oda 3/4/9 eski görselli yayında.
+- Google: Akıllı kampanya duraklatıldı (açılmayacak); fiyat öğesi yok; Haritalar fotoğraf/güncellemeler incelemede.
+- Facebook sayfa adı/konum; Instagram konum etiketi "Moda Suites"; TikTok biyografide "deniz manzaralı/özel hamam" hatası (uygulamadan düzelt).
+- Instagram anında yanıt eski "Moda Suit Hotel" metni (sadece uygulamadan düzelir).
+- Meta FB→reklam hesabı 836 atama tekrar denemesi (~24 Ara); Yandex eski kayıt kapatıldı, yenisi kontrol.
+- Luca e-arşiv: muhasebeci (Murat Bey) cevabı bekleniyor.
+- Sanal POS (PayTR/iyzico) teklif maili.
+
 ## Sıradaki İşler — önem sırasına göre (güncelleme 16 Aralık 2026 akşam)
 Sırayla, bitince işaretle. 🔴 yasal/para riski · 🟠 gelir/operasyon · 🟢 iyileştirme.
 1. [ ] 🔴 KBS bildirimi yapılmamış: Oda 2, Oda 8. Kimlik no eksik misafir: Oda 1, Oda 2 (sağlık kontrolü 16.12).
