@@ -90,7 +90,7 @@ async function refreshPanelSettings() {
       headers: { apikey: SB_SECRET, Authorization: `Bearer ${SB_SECRET}` },
     }).then((r) => r.json());
     const d = Array.isArray(rows) && rows[0]?.details;
-    const next = d && Array.isArray(d.cams) ? { cams: d.active === false ? [] : d.cams.map(Number), score: Number(d.score) || MIN_SCORE } : null;
+    const next = d && Array.isArray(d.cams) ? { cams: d.active === false ? [] : d.cams.map(Number), score: Number(d.score) || MIN_SCORE, force: d.active !== false && d.force === true, notify: Array.isArray(d.notify) ? d.notify.map((x) => String(x).replace(/\D/g, '')).filter(Boolean) : [] } : null;
     if (JSON.stringify(next) !== JSON.stringify(PANEL)) {
       PANEL = next;
       console.log(`⚙️ Panel ayarı: ${PANEL ? `kameralar [${PANEL.cams.join(',') || 'hiçbiri'}], hassasiyet %${Math.round(PANEL.score * 100)}` : 'yok (.env varsayılanları)'}`);
@@ -100,6 +100,11 @@ async function refreshPanelSettings() {
 // Şu an taranacak kameralar ve her birinin eşiği
 function activeCams() {
   const out = new Map();
+  // Fikret "bekçiyi aç" dediyse (force): seçili kameralar saat fark etmeksizin taranır.
+  if (PANEL?.force) {
+    for (const c of PANEL.cams) if (WATCH_CAMS.includes(c)) out.set(c, PANEL.score);
+    return out;
+  }
   for (const g of GROUPS) {
     if (!g.on || !inHours(g.hours)) continue;
     for (const c of g.cams) {
@@ -138,7 +143,8 @@ async function sendRolePush(camNum, score, jpegBuf) {
   const timeStr = new Date().toLocaleTimeString('tr-TR');
 
   // 1. WhatsApp'tan anlık fotoğrafı 905072419850 numarasına (wa_outbox kuyruğuyla) gönder
-  if (ALERT_WHATSAPP_TO && jpegBuf) {
+  const waTargets = [...new Set([ALERT_WHATSAPP_TO, ...(PANEL?.notify || [])].filter(Boolean))];
+  for (const phone of jpegBuf ? waTargets : []) {
     await fetch(`${SB_URL}/rest/v1/automation_logs`, {
       method: 'POST',
       headers,
@@ -146,7 +152,7 @@ async function sendRolePush(camNum, score, jpegBuf) {
         job_name: 'wa_outbox',
         status: 'pending',
         details: {
-          phone: ALERT_WHATSAPP_TO,
+          phone,
           message: `🚨 *İnsan Tespiti — ${camTitle}*\n🎯 Güven: %${Math.round(score * 100)}\n🕒 Saat: ${timeStr}`,
           media_base64: jpegBuf.toString('base64'),
           media_mime: 'image/jpeg',
@@ -154,7 +160,7 @@ async function sendRolePush(camNum, score, jpegBuf) {
         },
       }),
     }).catch(() => {});
-    console.log(`📸 WhatsApp fotoğraf kuyruğa eklendi -> ${ALERT_WHATSAPP_TO} (Cam ${camNum})`);
+    console.log(`📸 WhatsApp fotoğraf kuyruğa eklendi -> ${phone} (Cam ${camNum})`);
   }
 
   if (!VAPID_PRIVATE) return;

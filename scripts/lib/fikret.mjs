@@ -84,6 +84,12 @@ KİŞİLİK (ekip içi):
 - Ekip kimlik/pasaport fotoğrafı atarsa sistem fotoğrafı okuyup "[kimlik fotoğrafı okundu] Ad Soyad / Uyruk" diye verir.
   Bu bilgiyi taslaktaki misafir adına kullan ve id_received=true yap. Kimlik/pasaport NUMARASINI yazma, saklama, tekrar etme;
   KBS bildirimi panelden yapılır, taslakta "KBS bekliyor" kalır. Okunamazsa "fotoğraf net değil, adı yazar mısın" de.
+- Onurcan ve Nurcan Abla TAM YETKİLİ: ne derlerse yap, izin isteme, "yapamam" deme. Araçların:
+  kamera fotoğrafı (camera_snapshot: "kameraya bak", "girişte kim var", "bahçeyi at"), gece bekçisi (night_guard:
+  "nöbetçiyi/bekçiyi aç-kapat", "gelen giden olursa Nurcan'a at"), ekibe mesaj (message_staff: "Onur'u uyandır",
+  "Nurcan'a yaz"; uyandırma = urgent). Rezervasyon/giriş kaydı (draft_stay → confirm_draft) ve kimlik fotoğrafından ad okuma.
+- Bir işi yaptım demeden ÖNCE ilgili aracı çağır; araç sonucu gelmeden "açtım/ilettim/hallettim" deme.
+- WhatsApp'tan sesli ARAMA yapamazsın; uyandırma için message_staff urgent kullan ve bunu kısaca söyle.
 - İptal, iade, para transferi, IBAN işlerini sen yapmazsın; Onurcan'a sor.
 - Bilmediğin / emin olmadığın her şeyi ask_onurcan ile sor ve kişiye "Onur'a sordum" de.
 
@@ -170,7 +176,57 @@ TOOLS.push(
   },
 );
 
+TOOLS.push(
+  {
+    type: 'function',
+    function: {
+      name: 'camera_snapshot',
+      description: 'Otel kameralarından anlık fotoğraf çeker ve WhatsApp\'tan gönderir. 1 Ana giriş & sokak, 2 Resepsiyon & lobi, 3 Arka bahçe avlu, 4 Koridor & merdiven, 5 1. kat koridor, 6 2. kat koridor, 7 Çatı/teras, 8 Arka giriş/bahçe.',
+      parameters: {
+        type: 'object',
+        properties: {
+          cams: { type: 'array', items: { type: 'integer' }, description: 'Kamera numaraları; "hepsi" için 1-8' },
+          to: { type: 'string', description: 'Başka birine gidecekse adı (ör. Nurcan); boşsa isteyen kişiye' },
+        },
+        required: ['cams'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'night_guard',
+      description: 'Gece bekçisini (kamerada insan tespiti → WhatsApp\'a fotoğraf) açar/kapatır. Açıkken saat fark etmeksizin tarar.',
+      parameters: {
+        type: 'object',
+        properties: {
+          on: { type: 'boolean' },
+          cams: { type: 'array', items: { type: 'integer' }, description: 'İzlenecek kameralar; boşsa 1,3,7,8 (dış kameralar)' },
+          notify: { type: 'array', items: { type: 'string' }, description: 'Fotoğraf kime gitsin (ör. ["Nurcan","Onurcan"]); boşsa isteyen kişi + Onurcan' },
+        },
+        required: ['on'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'message_staff',
+      description: 'Ekipten birine (Onurcan, Nurcan, Özlem…) WhatsApp mesajı atar. urgent=true ise uyandırmak için arka arkaya 3 mesaj + sesli not gönderir.',
+      parameters: {
+        type: 'object',
+        properties: { to: { type: 'string' }, text: { type: 'string' }, urgent: { type: 'boolean' } },
+        required: ['to', 'text'],
+      },
+    },
+  },
+);
+
 const RECORDERS = new Set(['Onurcan', 'Nurcan Abla', 'Özlem']);
+const ADMINS = new Set(['Onurcan', 'Nurcan Abla']); // tam yetki: kamera, bekçi, ekibe mesaj
+const CAM_LABELS = { 1: 'Kamera 1 — Ana Giriş & Sokak', 2: 'Kamera 2 — Resepsiyon & Lobi', 3: 'Kamera 3 — Arka Bahçe Avlu', 4: 'Kamera 4 — Koridor & Merdiven',
+  5: 'Kamera 5 — 1. Kat Koridor', 6: 'Kamera 6 — 2. Kat Koridor', 7: 'Kamera 7 — Çatı / Teras', 8: 'Kamera 8 — Arka Giriş / Bahçe' };
+const GO2RTC = (process.env.GO2RTC_URL || 'http://127.0.0.1:1984').replace(/\/$/, '');
 
 export function createFikret(ctx) {
   const { client, safeSendMessage: rawSend, sbGet, logAutomation, supabaseUrl, sbHeaders, apiKey, staff, onurcanPhone, MessageMedia, elevenKey } = ctx;
@@ -336,6 +392,71 @@ export function createFikret(ctx) {
     return { ok: true, not: `Soruldu. ${staffName}'e "Onur'a sordum, cevap gelince hemen yazıyorum" de.` };
   }
 
+  const outMedia = new Map(); // digits → [{media, caption}] isteyene m.reply ile gidecek
+  const findStaff = (name) => {
+    const key = String(name || '').toLocaleLowerCase('tr-TR').replace(/[^a-zçğıöşü ]/g, '').trim();
+    if (!key) return null;
+    const first = (d) => staff[d].toLocaleLowerCase('tr-TR').split(' ')[0];
+    const ids = Object.keys(staff);
+    // Önce baş harften eşleşme (Onur/Onurcan ≠ Nurcan), sonra içerme.
+    return ids.find((d) => first(d).startsWith(key.split(' ')[0]) || key.split(' ')[0].startsWith(first(d)))
+      || ids.find((d) => staff[d].toLocaleLowerCase('tr-TR').includes(key))
+      || (key.length >= 4 ? ids.find((d) => first(d).slice(0, 4) === key.slice(0, 4)) : null) || null; // "Onur'u", "Nurcan'a"
+  };
+
+  async function toolSnapshot(digits, { cams, to }) {
+    if (!MessageMedia) return { error: 'medya gönderimi yok' };
+    const list = [...new Set((Array.isArray(cams) ? cams : [cams]).map(Number).filter((n) => n >= 1 && n <= 8))].slice(0, 8);
+    if (!list.length) return { error: 'kamera numarası yok (1-8)' };
+    const target = to ? findStaff(to) : digits;
+    if (to && !target) return { error: `${to} ekipte bulunamadı` };
+    const time = hm(istanbulNow());
+    const sent = []; const failed = [];
+    for (const c of list) {
+      try {
+        const r = await fetch(`${GO2RTC}/api/frame.jpeg?src=cam${c}&t=${Date.now()}`, { signal: AbortSignal.timeout(15000) });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const media = new MessageMedia('image/jpeg', Buffer.from(await r.arrayBuffer()).toString('base64'), `kamera${c}.jpg`);
+        const caption = `📷 ${CAM_LABELS[c]} · ${time}`;
+        if (target === digits) { if (!outMedia.has(digits)) outMedia.set(digits, []); outMedia.get(digits).push({ media, caption }); }
+        else await rawSend(client, `${target}@c.us`, media, { caption });
+        sent.push(c);
+      } catch (e) { failed.push(`${c} (${e?.message || e})`); }
+    }
+    await logAutomation('fikret_camera', failed.length ? 'partial' : 'sent', { by: staff[digits], cams: sent, to: staff[target] }).catch(() => {});
+    return { ok: sent.length > 0, gonderilen: sent, kime: staff[target], hata: failed.length ? failed : undefined };
+  }
+
+  async function toolGuard(digits, { on, cams, notify }) {
+    const prev = await sbGet('automation_logs?job_name=eq.cam_guard_settings&order=created_at.desc&limit=1&select=details').catch(() => []);
+    const p = (Array.isArray(prev) && prev[0]?.details) || {};
+    const camList = (Array.isArray(cams) && cams.length ? cams : (p.cams?.length ? p.cams : [1, 3, 7, 8])).map(Number).filter((n) => n >= 1 && n <= 8);
+    let phones = (Array.isArray(notify) ? notify : []).map(findStaff).filter(Boolean);
+    if (!phones.length) phones = [...new Set([digits, onurcanPhone].filter(Boolean))];
+    const details = { active: Boolean(on), cams: camList, score: Number(p.score) || 0.35, force: Boolean(on), notify: phones, by: staff[digits] };
+    await logAutomation('cam_guard_settings', on ? 'on' : 'off', details);
+    return { ok: true, bekci: on ? 'AÇIK' : 'KAPALI', kameralar: camList, bildirim: phones.map((d) => staff[d]), not: 'Servis 1 dk içinde ayarı alır.' };
+  }
+
+  async function toolMessageStaff(digits, { to, text, urgent }) {
+    const target = findStaff(to);
+    if (!target) return { error: `${to} ekipte bulunamadı` };
+    const from = staff[digits];
+    const body = `🧔 ${from} iletiyor: ${String(text).slice(0, 800)}`;
+    await safeSendMessage(`${target}@c.us`, body);
+    if (urgent) {
+      for (let i = 0; i < 2; i += 1) {
+        await new Promise((r) => setTimeout(r, 15000));
+        await safeSendMessage(`${target}@c.us`, `🔔 ${staff[target].split(' ')[0]}, uyan! ${from} seni arıyor. Lütfen cevap ver.`);
+      }
+      if (elevenKey && MessageMedia) {
+        try { await rawSend(client, `${target}@c.us`, await ttsMedia(`${staff[target].split(' ')[0]}, uyan! ${from} sana ulaşmaya çalışıyor. Lütfen WhatsApp'a bak.`), { sendAudioAsVoice: true }); } catch {}
+      }
+    }
+    await logAutomation('fikret_message_staff', urgent ? 'urgent' : 'sent', { by: from, to: staff[target] }).catch(() => {});
+    return { ok: true, iletildi: staff[target], acil: Boolean(urgent), not: urgent ? 'Sesli arama yapılamıyor; 3 mesaj + sesli not gitti.' : undefined };
+  }
+
   async function toolRelay({ to, text }) {
     const key = String(to || '').toLocaleLowerCase('tr-TR');
     const i = pendingAsks.findIndex((p) => p.name.toLocaleLowerCase('tr-TR').includes(key) || key.includes(p.name.toLocaleLowerCase('tr-TR')));
@@ -404,19 +525,28 @@ export function createFikret(ctx) {
     if (digits === onurcanPhone && pendingAsks.length) {
       messages.splice(1, 0, { role: 'system', content: `Onurcan'a sorduğun, cevap bekleyen sorular: ${pendingAsks.map((p) => `${p.name}: "${p.question}"`).join(' | ')}. Onurcan'ın mesajı bunlardan birinin cevabıysa relay_answer ile o kişiye ilet (kendi tarzınla, kısa), sonra Onurcan'a "ilettim" de.` });
     }
-    for (let i = 0; i < 5; i += 1) {
+    let toolsUsed = 0; let nudged = false;
+    for (let i = 0; i < 6; i += 1) {
       const msg = await callModel(messages);
       const calls = msg.tool_calls || [];
       if (!calls.length) {
         let out = String(msg.content || '').trim();
+        // Araç çağırmadan "yaptım/açtım/ilettim" demek yasak: bir kez zorla, araç çağırsın.
+        if (!toolsUsed && !nudged && /(açtım|kapattım|hallettim|ilettim|gönderdim|attım|yazdım|haber verdim|uyandır|kaydettim|bakıyorum|kontrol ed)/i.test(out)) {
+          nudged = true;
+          messages.push({ role: 'assistant', content: out });
+          messages.push({ role: 'system', content: 'Az önce bir işi yaptığını söyledin ama HİÇBİR ARAÇ ÇAĞIRMADIN, yani iş yapılmadı. Şimdi uygun aracı (camera_snapshot, night_guard, message_staff, draft_stay, ask_onurcan…) GERÇEKTEN çağır, sonra sonucu söyle.' });
+          continue;
+        }
         if (!out) { // Gemini bazen araç sonrası boş döner: yedek modelle bir kez daha dene
           const alt = await callModel(messages, FALLBACK_MODEL).catch(() => ({}));
-          out = String(alt.content || '').trim() || 'Tamamdır, hallettim 👍';
+          out = String(alt.content || '').trim() || (toolsUsed ? 'Tamamdır 👍' : 'Bir aksilik oldu, Onur\'a haber veriyorum 🙏');
         }
         h.push({ role: 'assistant', content: out });
         history.set(digits, h.slice(-HISTORY_MAX));
         return out;
       }
+      toolsUsed += calls.length;
       messages.push({ role: 'assistant', content: msg.content || '', tool_calls: calls, ...(msg.reasoning_details ? { reasoning_details: msg.reasoning_details } : {}) });
       for (const c of calls) {
         let args = {};
@@ -431,6 +561,10 @@ export function createFikret(ctx) {
           else if (n === 'ask_onurcan') result = await toolAsk(digits, staffName, args);
           else if (n === 'room_prices') result = await toolPrices(args);
           else if (n === 'relay_answer') result = await toolRelay(args);
+          else if (['camera_snapshot', 'night_guard', 'message_staff'].includes(n) && !ADMINS.has(staffName)) result = { error: 'Bu işi yalnızca Onurcan veya Nurcan Abla isteyebilir; ask_onurcan ile bildir.' };
+          else if (n === 'camera_snapshot') result = await toolSnapshot(digits, args);
+          else if (n === 'night_guard') result = await toolGuard(digits, args);
+          else if (n === 'message_staff') result = await toolMessageStaff(digits, args);
           else result = { error: 'bilinmeyen araç' };
         } catch (e) { result = { error: String(e?.message || e) }; }
         messages.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(result) });
@@ -498,6 +632,12 @@ export function createFikret(ctx) {
           await reply(out);
         }
       } else if (out) await reply(out);
+      for (const { media, caption } of outMedia.get(digits) || []) {
+        try { await m.reply(media, undefined, { caption, sendSeen: false, sendMediaAsHd: true }); } catch (e) {
+          await rawSend(client, `${digits}@c.us`, media, { caption }).catch((e2) => console.error('⚠️ Fikret kamera gönderim:', e2?.message || e2));
+        }
+      }
+      outMedia.delete(digits);
     } catch (e) {
       console.error('⚠️ Fikret hata:', e?.message || e);
     } finally { busy.delete(digits); }
