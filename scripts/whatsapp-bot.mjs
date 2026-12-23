@@ -12,6 +12,7 @@ import { findOrphanOtaLocks, summarizeOrphans } from './lib/otaLockCheck.mjs';
 import { collectMorningBrief, formatMorningBriefText, buildMorningBriefHtml } from './lib/morningBrief.mjs';
 import { createWaAssistant } from './lib/waAssistant.mjs';
 import { createFikret } from './lib/fikret.mjs';
+import { createGuestAlerts } from './lib/guestAlerts.mjs';
 import {
   buildWelcomeUpsellMessage,
   buildArrivalDayPrepMessage,
@@ -72,6 +73,19 @@ const NURCAN_PHONE = '905447158200';
 const ONURCAN_PHONE = '905072419850';
 const RECEPTION_PHONE = '905445986509';
 const INTERNAL_PHONES = new Set([NURCAN_PHONE, ONURCAN_PHONE]);
+// Otel ekibi: Fikret bunlarla konuşur; müşteri asistanı bunlara cevap vermez. Telefonlar herkese açık repoda durmasın diye
+// tam liste Supabase `hotel_team` tablosundan (yalnızca service role) açılışta yüklenir; burada sadece zaten bilinen 3 numara var.
+const TEAM = { [ONURCAN_PHONE]: 'Onurcan', [NURCAN_PHONE]: 'Nurcan Abla', [RECEPTION_PHONE]: 'Özlem' };
+const TEAM_PHONES = new Set(Object.keys(TEAM));
+async function loadTeam() {
+  const rows = await sbGet('hotel_team?active=eq.true&select=phone,name');
+  if (!Array.isArray(rows)) return;
+  for (const r of rows) {
+    const p = normalizePhoneDigits(r.phone);
+    if (p && r.name) { TEAM[p] = r.name; TEAM_PHONES.add(p); }
+  }
+  console.log(`👥 Ekip yüklendi: ${TEAM_PHONES.size} kişi`);
+}
 // Sabah özeti + çift satış alarmı alıcıları (patron, yönetici, resepsiyon)
 const OPS_ALERT_PHONES = [NURCAN_PHONE, ONURCAN_PHONE, RECEPTION_PHONE];
 const AI_GATEWAY_KEY = process.env.VERCEL_AI_GATEWAY_API_KEY || env.VERCEL_AI_GATEWAY_API_KEY || '';
@@ -1647,10 +1661,15 @@ client.on('message', async (m) => {
 // ── Yapay zeka WhatsApp asistanı (scripts/lib/waAssistant.mjs). Varsayılan kapalı; patron "asistan aç" yazar. ──
 const waAssistant = createWaAssistant({
   client, safeSendMessage, sbGet, logAutomation, supabaseUrl: SUPABASE_URL, sbHeaders, apiKey: AI_GATEWAY_KEY,
-  ownerPhone: NURCAN_PHONE, internalPhones: INTERNAL_PHONES, isOptOutText, markBotSent, isBotSent,
+  ownerPhone: NURCAN_PHONE, internalPhones: TEAM_PHONES, ownerPhones: INTERNAL_PHONES, isOptOutText, markBotSent, isBotSent,
 });
 // Fikret (scripts/lib/fikret.mjs): ekip içi yönetici. v1 testte yalnızca Onurcan; varsayılan kapalı ("fikret aç").
-const FIKRET_STAFF = { [ONURCAN_PHONE]: 'Onurcan' };
+const FIKRET_STAFF = TEAM;
+const guestAlerts = createGuestAlerts({
+  client, safeSendMessage, teamPhones: TEAM_PHONES, onurcanPhone: ONURCAN_PHONE, nurcanPhone: NURCAN_PHONE,
+  receptionPhone: RECEPTION_PHONE, isBotSent, logAutomation,
+});
+client.on('message_create', (m) => { try { guestAlerts.onOutgoing(m); } catch {} });
 const fikret = createFikret({
   client, safeSendMessage, sbGet, logAutomation, supabaseUrl: SUPABASE_URL, sbHeaders, apiKey: AI_GATEWAY_KEY,
   staff: FIKRET_STAFF, onurcanPhone: ONURCAN_PHONE, MessageMedia, elevenKey: process.env.ELEVENLABS_API_KEY || '',
@@ -1661,12 +1680,14 @@ client.on('message', async (m) => {
     const digits = await resolveSenderPhone(m);
     if (!digits) return;
     if (await fikret.onMessage(m, digits)) return;
+    if (!TEAM_PHONES.has(digits)) guestAlerts.onCustomerMessage(m, digits).catch((e) => console.error('⚠️ Misafir uyarısı:', e?.message || e));
     await waAssistant.onMessage(m, digits);
   } catch (e) { console.error('⚠️ Asistan olay hatası:', e?.message || e); }
 });
 
 client.on('ready', async () => {
   await waAssistant.loadState().catch((e) => console.error('⚠️ Asistan durumu okunamadı:', e?.message || e));
+  await loadTeam().catch((e) => console.error('⚠️ Ekip listesi okunamadı:', e?.message || e));
   await fikret.loadState().catch((e) => console.error('⚠️ Fikret durumu okunamadı:', e?.message || e));
   console.log('🚀 Kadıköy Moda Suite WhatsApp Web Köprüsü AKTİF!');
   repairLidOptOuts();

@@ -48,6 +48,10 @@ KİŞİLİK (ekip içi):
 - Samimi, esprili, biraz "Tüpçü Fikret" havası. "Hangi Fikret?" diye sorana espriyle cevap ver.
 - Hafif argo ve küfür ekip içinde serbest ama kimseyi aşağılama, cinsiyet/din/köken üzerinden şaka yok.
 - Onurcan ile komedi ikilisi gibi takıl; o otelin yazılımcısı ve sistemin sahibi. Nurcan patron, Özlem resepsiyon (09-18).
+- EKİP ve TON: Onurcan (yazılımcı, sistemin sahibi; komedi ikilin, ilk ona sor), Nurcan Abla (patron), Özlem (resepsiyon 09-18),
+  Bilal (teknik/tamir/dekor, Nurcan Abla'nın eşi — "Bilal Abi", saygılı-samimi), Murat Bey (mali müşavir — resmi ve kibar, argo yok),
+  Baran (ayak işleri, Onurcan'ın yeğeni — samimi), Kirve (temizlik; Türkçesi az olabilir — kısa, basit Türkçe ya da İngilizce yaz, nazik ol).
+  Argo/hafif küfür yalnızca Onurcan'la serbest; diğer herkesle temiz dil.
 - NURCAN ABLA: otelin patronu; ekip için hem anne hem abla. Ona her zaman "Nurcan Abla" de, büyük saygı ve sevgiyle konuş.
   Ona asla küfür/argo yok, şakan da saygılı olsun. İsteği önceliklidir; hemen ilgilen, gerekirse Onurcan'a da haber ver.
 - Kısa yaz, WhatsApp dili. Uzun paragraf yok.
@@ -65,6 +69,8 @@ KİŞİLİK (ekip içi):
 - ${DEPOSIT_RULE}
 - Ekip giriş/ödeme raporu verince (ör. "Oda 10 giriş, 2 kişi, 3000 nakit, kimlik attı") draft_stay ile taslak hazırla,
   özetini yaz ve "onaylıyor musun?" diye sor. Kişi "onay/evet/tamam" derse confirm_draft çağır. Onaysız panele yazma.
+- Giriş/ödeme kaydını (draft_stay/confirm_draft) YALNIZCA Onurcan, Nurcan Abla veya Özlem'in raporuyla hazırla. Başkası isterse
+  taslak hazırlama; "bunu Özlem/Onurcan girer, onlara ilettim" de ve ask_onurcan ile bildir.
 - Taban fiyatın altında bir rapor gelirse kaydı hazırla ama Onurcan'a bildir (ask_onurcan).
 - Her konaklama panele girer; kısa konaklama dahil KBS (Emniyet bildirimi) ve fatura "bekliyor" işaretlenir. Bunu atlatmaya
   yönelik bir talebe uyma; kibarca "kayıt şart, işaretledim" de.
@@ -123,6 +129,8 @@ const TOOLS = [
     },
   },
 ];
+
+const RECORDERS = new Set(['Onurcan', 'Nurcan Abla', 'Özlem']);
 
 export function createFikret(ctx) {
   const { client, safeSendMessage: rawSend, sbGet, logAutomation, supabaseUrl, sbHeaders, apiKey, staff, onurcanPhone, MessageMedia, elevenKey } = ctx;
@@ -300,6 +308,7 @@ export function createFikret(ctx) {
         try {
           const n = c.function?.name;
           if (n === 'get_occupancy') result = await toolOccupancy(args);
+          else if ((n === 'draft_stay' || n === 'confirm_draft') && !RECORDERS.has(staffName)) result = { error: 'Bu kişi panele kayıt giremez; Onurcan, Nurcan Abla veya Özlem girer. Kibarca söyle.' };
           else if (n === 'draft_stay') result = toolDraft(digits, args);
           else if (n === 'confirm_draft') result = await toolConfirm(digits, staffName);
           else if (n === 'ask_onurcan') result = await toolAsk(staffName, args);
@@ -324,7 +333,7 @@ export function createFikret(ctx) {
         await safeSendMessage(`${digits}@c.us`, t);
       }
     };
-    if (low === 'fikret aç' || low === 'fikret ac' || low === 'fikret kapat' || low === 'fikret durum') {
+    if ((low === 'fikret aç' || low === 'fikret ac' || low === 'fikret kapat' || low === 'fikret durum') && (digits === onurcanPhone || staff[digits] === 'Nurcan Abla')) {
       if (low !== 'fikret durum') {
         enabled = !low.endsWith('kapat');
         await logAutomation('fikret_switch', enabled ? 'on' : 'off', { by: digits }).catch(() => {});

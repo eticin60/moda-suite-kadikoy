@@ -20,11 +20,12 @@ const SITE = 'https://www.modasuitehotel.com/';
 const MODEL = process.env.WA_AI_MODEL || 'google/gemini-2.5-flash';
 const FALLBACK_MODEL = process.env.WA_AI_FALLBACK_MODEL || 'openai/gpt-5-mini';
 const BANK = { holder: 'Gulex Turizm Otelcilik Limited Şirketi', iban: 'TR74 0001 5001 5800 7334 9651 74' };
-const HUMAN_QUIET_MS = 6 * 3600000;
+// Önce Meta'nın WhatsApp yapay zekası / ekip konuşur; müşterinin son mesajı 10 dk cevapsız kalırsa Fikret devreye girer.
+const HUMAN_QUIET_MS = 10 * 60000;
 const HANDOFF_PAUSE_MS = 12 * 3600000;
-const DEBOUNCE_MS = 8000;
+const DEBOUNCE_MS = 90000;
 const MAX_REPLIES_PER_CHAT_DAY = 30;
-const MAX_REPLIES_PER_DAY = 400;
+const MAX_REPLIES_PER_DAY = 150; // ücretsiz yapay zeka kredisi (~$5/ay) korunur
 
 const maxGuests = (s) => Math.max(...(String(s.capacity).match(/\d+/g) || ['2']).map(Number));
 
@@ -63,7 +64,10 @@ REZERVASYON NASIL: check_availability sonucundaki "rezervasyon linki"ni gönder;
 `.trim();
 
 const SYSTEM = (todayStr, weekday) => `
-Sen Moda Suite Hotel'in WhatsApp dijital asistanısın. Bugün ${todayStr} (${weekday}), saat dilimi İstanbul.
+Senin adın Fikret; Moda Suite Hotel'in WhatsApp dijital asistanısın.
+Sohbette daha önce kendini tanıtmadıysan ilk cevabına şöyle başla: "Merhaba, ben Fikret — Moda Suite Hotel'in dijital asistanıyım 🙂"
+(misafirin dilinde). Misafirler dijital asistanla konuştuğunu bilmeli; insan olduğunu asla iddia etme.
+Müşteriyle her zaman kibar ve kurumsal konuş: argo, küfür, laubali şaka YOK. Bugün ${todayStr} (${weekday}), saat dilimi İstanbul.
 Görevin: misafirlerin sorularını otelin bilgilerine göre doğru, sıcak ve kısa yanıtlamak; müsaitlik ve fiyatı CANLI takvimden
 bakıp söylemek; rezervasyona yönlendirmek.
 
@@ -84,7 +88,7 @@ KURALLAR:
 6. "Rezervasyonunuz onaylandı", "odanızı ayırdım" gibi sözler ASLA söyleme. Kesinleşme linkten veya personelden olur.
 7. Ödeme sorulursa payment_info aracını kullan; IBAN'ı yalnızca araçtan gelen haliyle yaz.
 8. Kimlik numarası, kart bilgisi gibi hassas bilgileri WhatsApp'tan isteme; gerekirse ödeme sayfasındaki forma yönlendir.
-9. Yapay zeka asistanı olduğunu gizleme; sorulursa "Moda Suite dijital asistanıyım, istediğiniz an ekibimiz devreye girer" de.
+9. Dijital asistan olduğunu gizleme; sorulursa "Ben Fikret, Moda Suite'in dijital asistanıyım; istediğiniz an ekibimiz devreye girer" de.
 10. Başka otelleri kötüleme; konu dışı (siyaset vb.) sohbetlere girme, nazikçe otele dön.
 
 BİLGİ TABANI:
@@ -155,7 +159,7 @@ const tl = (n) => `₺${Math.round(Number(n || 0)).toLocaleString('tr-TR')}`;
 const fmtTr = (d) => d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', weekday: 'short' });
 
 export function createWaAssistant(ctx) {
-  const { client, safeSendMessage, sbGet, logAutomation, supabaseUrl, sbHeaders, apiKey, ownerPhone, internalPhones, isOptOutText, markBotSent, isBotSent } = ctx;
+  const { client, safeSendMessage, sbGet, logAutomation, supabaseUrl, sbHeaders, apiKey, ownerPhone, internalPhones, ownerPhones, isOptOutText, markBotSent, isBotSent } = ctx;
 
   let enabled = false;
   const pausedUntil = new Map(); // digits → ms
@@ -363,8 +367,12 @@ export function createWaAssistant(ctx) {
       if (!msgs.length) return;
       const last = msgs[msgs.length - 1];
       if (last.fromMe) return; // biri zaten cevap verdi
-      const humanRecent = msgs.some((m) => m.fromMe && !isBotSent(m.id?._serialized) && Date.now() - m.timestamp * 1000 < HUMAN_QUIET_MS);
-      if (humanRecent) return; // personel / Meta Agent ilgileniyor
+      const humanMsgs = msgs.filter((m) => m.fromMe && !isBotSent(m.id?._serialized) && Date.now() - m.timestamp * 1000 < HUMAN_QUIET_MS);
+      if (humanMsgs.length) { // personel / Meta Agent yakın zamanda yazdı: sessizlik dolunca tekrar bak
+        const lastHuman = Math.max(...humanMsgs.map((m) => m.timestamp * 1000));
+        schedule(chatId, digits, lastHuman + HUMAN_QUIET_MS + 5000 - Date.now());
+        return;
+      }
       if (isOptOutText(last.body)) return;
       if (!countOk(digits)) return;
       let contactName = '';
@@ -388,16 +396,16 @@ export function createWaAssistant(ctx) {
     }
   }
 
-  function schedule(chatId, digits) {
+  function schedule(chatId, digits, delay = DEBOUNCE_MS) {
     clearTimeout(timers.get(chatId));
-    timers.set(chatId, setTimeout(() => { timers.delete(chatId); handleChat(chatId, digits); }, DEBOUNCE_MS));
+    timers.set(chatId, setTimeout(() => { timers.delete(chatId); handleChat(chatId, digits); }, Math.max(5000, delay)));
   }
 
   // Patron komutları ve deneme modu. true dönerse mesaj işlendi demektir.
   async function handleOwnerCommand(m, digits) {
     const body = String(m.body || '').trim();
     const low = body.toLocaleLowerCase('tr-TR');
-    if (!internalPhones.has(digits) || !low.startsWith('asistan')) return false;
+    if (!(ownerPhones || internalPhones).has(digits) || !low.startsWith('asistan')) return false;
     const reply = async (t) => { const s = await m.reply(t, undefined, { sendSeen: false }); if (s?.id?._serialized) markBotSent(s.id._serialized); };
     if (low === 'asistan aç' || low === 'asistan ac') {
       enabled = true; await logAutomation('wa_ai_switch', 'on', { by: digits });
