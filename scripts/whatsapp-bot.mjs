@@ -1669,7 +1669,7 @@ const guestAlerts = createGuestAlerts({
   client, safeSendMessage, teamPhones: TEAM_PHONES, onurcanPhone: ONURCAN_PHONE, nurcanPhone: NURCAN_PHONE,
   receptionPhone: RECEPTION_PHONE, isBotSent, logAutomation,
 });
-client.on('message_create', (m) => { try { guestAlerts.onOutgoing(m); } catch {} });
+client.on('message_create', (m) => { try { guestAlerts.onOutgoing(m); } catch {} try { waAssistant.onOutgoing(m); } catch {} });
 const fikret = createFikret({
   client, safeSendMessage, sbGet, logAutomation, supabaseUrl: SUPABASE_URL, sbHeaders, apiKey: AI_GATEWAY_KEY,
   staff: FIKRET_STAFF, onurcanPhone: ONURCAN_PHONE, MessageMedia, elevenKey: process.env.ELEVENLABS_API_KEY || '',

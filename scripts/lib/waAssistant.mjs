@@ -20,7 +20,11 @@ const SITE = 'https://www.modasuitehotel.com/';
 const MODEL = process.env.WA_AI_MODEL || 'google/gemini-2.5-flash';
 const FALLBACK_MODEL = process.env.WA_AI_FALLBACK_MODEL || 'openai/gpt-5-mini';
 const BANK = { holder: 'Gulex Turizm Otelcilik Limited Şirketi', iban: 'TR74 0001 5001 5800 7334 9651 74' };
-// Önce Meta'nın WhatsApp yapay zekası / ekip konuşur; müşterinin son mesajı 10 dk cevapsız kalırsa Fikret devreye girer.
+// Önce Meta'nın WhatsApp yapay zekası genel bilgiyi verir. Meta "resepsiyonumuz / dijital asistanımız size dönecek" deyince
+// (HANDOFF_RE) Fikret ~45 sn sonra devreye girer: kendini tanıtır, canlı takvimden net fiyat + müsaitlik verir.
+// Yedek: müşterinin son mesajı 10 dk kimseden cevap almazsa da Fikret girer.
+const HANDOFF_RE = /(resepsiyon(umuz)?|ekibimiz|dijital asistan(ımız)?|asistanımız|yetkili(miz)?|arkadaşlarımız)[^.!?\n]{0,60}(dön(üş)?|ulaş|iletişime geç|yazacak|bilgi verecek|yardımcı olacak)|(reception|our team|assistant)[^.!?\n]{0,40}(get back|contact you|reach out|follow up)/i;
+const HANDOFF_DELAY_MS = 45000;
 const HUMAN_QUIET_MS = 10 * 60000;
 const HANDOFF_PAUSE_MS = 12 * 3600000;
 const DEBOUNCE_MS = 90000;
@@ -35,7 +39,7 @@ const ROOMS_TEXT = SUITES_DATA.map(
 ).join('\n');
 
 export const KNOWLEDGE = `
-OTEL: Moda Suite Hotel & Arka Bahçe — Kadıköy/Moda'da butik otel (yasal unvan: Moda Pansiyon — Gulex Turizm Otelcilik Ltd. Şti.).
+OTEL: Moda Suite Hotel & Arka Bahçe — Kadıköy/Moda'da butik otel (yasal unvan: Gulex Turizm Otelcilik Ltd. Şti.).
 Adres: Caferağa Mah. Rıza Paşa Sok. No:33, Moda – Kadıköy, İstanbul 34710. Harita: https://share.google/1x5O0dVjI0omEJDDd
 Telefon: +90 544 715 82 00 · WhatsApp: +90 535 020 90 63 · E-posta: rezervasyon@modasuitehotel.com · Site: ${SITE}
 Instagram: @modasuitehotel · Google puanı 4,0 (379 yorum).
@@ -57,6 +61,7 @@ KURALLAR: Girişte herkesin (çocuklar dahil) geçerli kimlik/pasaportu zorunlu 
 İPTAL: Ücretsiz iptal yok; son dakika iptal ve iadelerde oda tipine göre hizmet bedeli kesilir. İptal/iade talebi → personele devret.
 FİYAT: Fiyatlar oda başı gecelik, KDV ve konaklama vergisi dahil. Cuma, Cumartesi, Pazar geceleri hafta sonu fiyatı.
   Yılbaşı dönemi (28 Aralık – 3 Ocak geceleri) +%${Math.round((HOLIDAY_RATE - 1) * 100)}; 31 Aralık her zaman hafta sonu fiyatından.
+  Yılbaşı ve hafta sonu rezervasyonlarında kapora (ön ödeme) alınır; tarih yılbaşı/hafta sonuysa bunu kısaca belirt.
   Direkt (site/WhatsApp) rezervasyonda aracı komisyonu yok. FİYATI ASLA AKLINDAN SÖYLEME, mutlaka check_availability aracını kullan.
 ÖDEME: Havale/EFT (payment_info aracı), otelde nakit (TL/EUR/USD) veya kredi kartı (POS). Online kartla ödeme yakında.
 REZERVASYON NASIL: check_availability sonucundaki "rezervasyon linki"ni gönder; misafir linkte adını yazıp rezervasyonu yapar,
@@ -356,8 +361,8 @@ export function createWaAssistant(ctx) {
     return out;
   }
 
-  async function handleChat(chatId, digits) {
-    if (busy.has(chatId)) { schedule(chatId, digits); return; }
+  async function handleChat(chatId, digits, mode = 'normal') {
+    if (busy.has(chatId)) { schedule(chatId, digits, DEBOUNCE_MS, mode); return; }
     busy.add(chatId);
     try {
       if (!enabled || !apiKey) return;
@@ -366,29 +371,34 @@ export function createWaAssistant(ctx) {
       const msgs = await chat.fetchMessages({ limit: 16 });
       if (!msgs.length) return;
       const last = msgs[msgs.length - 1];
-      if (last.fromMe) return; // biri zaten cevap verdi
+      const handoff = mode === 'handoff' && last.fromMe && !isBotSent(last.id?._serialized) && HANDOFF_RE.test(String(last.body || ''));
+      if (last.fromMe && !handoff) return; // biri zaten cevap verdi
       const humanMsgs = msgs.filter((m) => m.fromMe && !isBotSent(m.id?._serialized) && Date.now() - m.timestamp * 1000 < HUMAN_QUIET_MS);
-      if (humanMsgs.length) { // personel / Meta Agent yakın zamanda yazdı: sessizlik dolunca tekrar bak
+      if (!handoff && humanMsgs.length) { // personel / Meta Agent yakın zamanda yazdı: sessizlik dolunca tekrar bak
         const lastHuman = Math.max(...humanMsgs.map((m) => m.timestamp * 1000));
         schedule(chatId, digits, lastHuman + HUMAN_QUIET_MS + 5000 - Date.now());
         return;
       }
-      if (isOptOutText(last.body)) return;
+      const lastCustomer = [...msgs].reverse().find((m) => !m.fromMe);
+      if (!lastCustomer || isOptOutText(lastCustomer.body)) return;
       if (!countOk(digits)) return;
       let contactName = '';
-      try { const ct = await last.getContact(); contactName = ct?.pushname || ct?.name || ''; } catch {}
+      try { const ct = await lastCustomer.getContact(); contactName = ct?.pushname || ct?.name || ''; } catch {}
       const history = toHistory(msgs);
       if (!history.length) return;
+      if (handoff) {
+        history.push({ role: 'user', content: `[Otel içi not — misafir yazmadı] Meta'nın otomatik asistanı misafire genel bilgi verdi ve "resepsiyon / dijital asistan size dönecek" dedi. Şimdi sen devreye giriyorsun: cevabına MUTLAKA "Merhaba, ben Fikret — Moda Suite Hotel'in dijital asistanıyım 🙂" (misafirin dilinde) diye başla, sohbetteki tarih/kişi bilgisiyle check_availability kullanıp NET fiyat ve müsaitliği ver, rezervasyon linkini gönder. Tarih/kişi eksikse sadece eksik olanı sor. Meta'nın söylediklerini tekrar etme.` });
+      }
       await chat.sendStateTyping().catch(() => {});
       const { text, used, handedOff } = await answer(history, digits, contactName);
       // Cevap hazırlanırken personel yazdıysa gönderme
       const fresh = await chat.fetchMessages({ limit: 3 });
-      if (fresh.some((m) => m.fromMe && !isBotSent(m.id?._serialized) && m.timestamp >= last.timestamp)) return;
+      if (fresh.some((m) => m.fromMe && !isBotSent(m.id?._serialized) && m.timestamp >= last.timestamp && m.id?._serialized !== last.id?._serialized)) return;
       if (text) {
         const sent = await safeSendMessage(client, chatId, text, { linkPreview: false });
         if (sent?.id?._serialized) markBotSent(sent.id._serialized);
       }
-      await logAutomation('wa_ai_reply', digits, { tools: used, handed_off: handedOff });
+      await logAutomation('wa_ai_reply', digits, { tools: used, handed_off: handedOff, via: handoff ? 'meta_handoff' : 'fallback' });
     } catch (e) {
       console.error('⚠️ Asistan hatası:', e?.message || e);
     } finally {
@@ -396,9 +406,21 @@ export function createWaAssistant(ctx) {
     }
   }
 
-  function schedule(chatId, digits, delay = DEBOUNCE_MS) {
+  function schedule(chatId, digits, delay = DEBOUNCE_MS, mode = 'normal') {
     clearTimeout(timers.get(chatId));
-    timers.set(chatId, setTimeout(() => { timers.delete(chatId); handleChat(chatId, digits); }, Math.max(5000, delay)));
+    timers.set(chatId, setTimeout(() => { timers.delete(chatId); handleChat(chatId, digits, mode); }, Math.max(5000, delay)));
+  }
+
+  // whatsapp-bot.mjs 'message_create' olayından: Meta Agent "resepsiyonumuz size dönecek" dediyse Fikret devreye girer.
+  function onOutgoing(m) {
+    if (!enabled || !apiKey || !m?.fromMe || isBotSent(m.id?._serialized)) return;
+    const to = String(m.to || '');
+    if (!to || to.endsWith('@g.us') || to.endsWith('@broadcast') || to === 'status@broadcast') return;
+    const digits = to.split('@')[0];
+    if (internalPhones.has(digits)) return;
+    if ((pausedUntil.get(digits) || 0) > Date.now()) return;
+    if (!HANDOFF_RE.test(String(m.body || ''))) return;
+    schedule(to, digits, HANDOFF_DELAY_MS, 'handoff');
   }
 
   // Patron komutları ve deneme modu. true dönerse mesaj işlendi demektir.
@@ -437,5 +459,5 @@ export function createWaAssistant(ctx) {
     schedule(m.from, digits);
   }
 
-  return { loadState, onMessage, isEnabled: () => enabled };
+  return { loadState, onMessage, onOutgoing, isEnabled: () => enabled, _test: { HANDOFF_RE } };
 }
