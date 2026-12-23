@@ -163,6 +163,7 @@ export const TRANSLATIONS = {
         spatialNote: 'Hem kısa hem uzun süreli İstanbul konaklamaları için mutfaklı ve geniş salonlu 1+1 süit.',
         features: [
           'Tam Donanımlı Ankastre Mutfak & Buzdolabı',
+          'Mutfak köşesi kahve, kahvaltılık ve aperatifler için; koku yapmaması ve komşu misafirlerimizin konforu için yemek pişirilmemesini rica ederiz',
           'Ayrı Yatak Odası & Geniş Oturma Salonu',
           '1 Gbps Fiber Wi-Fi & 4K Smart TV',
           'Akustik Çift Cam Ses İzolasyonu',
@@ -181,6 +182,7 @@ export const TRANSLATIONS = {
         features: [
           '2 Ayrı Yatak Odası & Ferah Oturma Salonu',
           'Ankastre Ocak, Buzdolabı & Mutfak Köşesi',
+          'Mutfak köşesi kahve, kahvaltılık ve aperatifler için; koku yapmaması ve komşu misafirlerimizin konforu için yemek pişirilmemesini rica ederiz',
           '1 Gbps Fiber Wi-Fi & 4K Smart TV',
           'Mermer Dokulu Modern Duş & Banyo',
           '5 Kişiye Kadar Aile/Grup Konaklama Düzeni',
@@ -198,6 +200,7 @@ export const TRANSLATIONS = {
         features: [
           'Kadıköy & Moda Üst Kat Şehir Manzarası',
           'Ayrı Oturma Odası & Tam Donanımlı Mutfak',
+          'Mutfak köşesi kahve, kahvaltılık ve aperatifler için; koku yapmaması ve komşu misafirlerimizin konforu için yemek pişirilmemesini rica ederiz',
           '1 Gbps Fiber Wi-Fi & 4K Smart TV',
           'Akustik Ses İzolasyonu & Bağımsız Klima',
           'Yemek & Çalışma Alanı, Elektronik Kasa',
@@ -619,6 +622,7 @@ export const TRANSLATIONS = {
         spatialNote: 'A spacious 1+1 suite with a full kitchen and living room for short or extended Istanbul stays.',
         features: [
           'Fully Equipped Built-in Kitchen & Fridge',
+          'Kitchenette for coffee, breakfast bites and snacks; to keep the suites fresh for neighbouring guests, we kindly ask that no cooking is done',
           'Separate Bedroom & Spacious Living Room',
           '1 Gbps Fiber Wi-Fi & 4K Smart TV',
           'Acoustic Double-Glazed Soundproofing',
@@ -637,6 +641,7 @@ export const TRANSLATIONS = {
         features: [
           '2 Separate Bedrooms & Spacious Lounge',
           'Built-in Cooktop, Fridge & Kitchenette',
+          'Kitchenette for coffee, breakfast bites and snacks; to keep the suites fresh for neighbouring guests, we kindly ask that no cooking is done',
           '1 Gbps Fiber Wi-Fi & 4K Smart TV',
           'Marble-Textured Modern Shower & Bath',
           'Family & Group Layout for Up to 5 Guests',
@@ -654,6 +659,7 @@ export const TRANSLATIONS = {
         features: [
           'Upper-Floor Kadıköy & Moda City View',
           'Separate Living Room & Full Kitchenette',
+          'Kitchenette for coffee, breakfast bites and snacks; to keep the suites fresh for neighbouring guests, we kindly ask that no cooking is done',
           '1 Gbps Fiber Wi-Fi & 4K Smart TV',
           'Acoustic Soundproofing & Independent A/C',
           'Dining & Workspace Area, Electronic Safe',
@@ -1075,6 +1081,7 @@ export const TRANSLATIONS = {
         spatialNote: 'Просторный люкс 1+1 с кухней и гостиной для короткого и длительного проживания в Стамбуле.',
         features: [
           'Полностью оборудованная кухня и холодильник',
+          'Кухня — для кофе, завтрака и закусок; ради комфорта соседних гостей просим не готовить горячие блюда',
           'Отдельная спальня и просторная гостиная',
           'Wi-Fi 1 Гбит/с и 4K Smart TV',
           'Акустические двойные стеклопакеты',
@@ -1093,6 +1100,7 @@ export const TRANSLATIONS = {
         features: [
           '2 отдельные спальни и просторная гостиная',
           'Встроенная плита, холодильник и кухня',
+          'Кухня — для кофе, завтрака и закусок; ради комфорта соседних гостей просим не готовить горячие блюда',
           'Wi-Fi 1 Гбит/с и 4K Smart TV',
           'Современная ванная комната с отделкой под мрамор',
           'Комфортное размещение до 5 гостей',
@@ -1110,6 +1118,7 @@ export const TRANSLATIONS = {
         features: [
           'Вид на Кадыкёй и Моду с верхнего этажа',
           'Отдельная гостиная и оборудованная кухня',
+          'Кухня — для кофе, завтрака и закусок; ради комфорта соседних гостей просим не готовить горячие блюда',
           'Wi-Fi 1 Гбит/с и 4K Smart TV',
           'Шумоизоляция и автономный кондиционер',
           'Обеденная и рабочая зона, электронный сейф',
@@ -1531,6 +1540,7 @@ export const TRANSLATIONS = {
         spatialNote: 'Geräumige 1+1 Suite mit voll ausgestatteter Einbauküche und Wohnzimmer für kurze und längere Aufenthalte.',
         features: [
           'Voll ausgestattete Einbauküche & Kühlschrank',
+          'Küchenzeile für Kaffee, Frühstück und Snacks; aus Rücksicht auf die Nachbargäste bitten wir, nicht zu kochen',
           'Separates Schlafzimmer & großes Wohnzimmer',
           '1 Gbit/s Glasfaser-WLAN & 4K Smart-TV',
           'Schallisolierte Doppelverglasung',
@@ -1549,6 +1559,7 @@ export const TRANSLATIONS = {
         features: [
           '2 getrennte Schlafzimmer & großer Wohnbereich',
           'Einbauherd, Kühlschrank & Küchenzeile',
+          'Küchenzeile für Kaffee, Frühstück und Snacks; aus Rücksicht auf die Nachbargäste bitten wir, nicht zu kochen',
           '1 Gbit/s Glasfaser-WLAN & 4K Smart-TV',
           'Modernes Bad in Marmoroptik',
           'Platz für Familien & Gruppen bis 5 Personen',
@@ -1566,6 +1577,7 @@ export const TRANSLATIONS = {
         features: [
           'Stadtblick über Kadıköy & Moda',
           'Separates Wohnzimmer & Einbauküche',
+          'Küchenzeile für Kaffee, Frühstück und Snacks; aus Rücksicht auf die Nachbargäste bitten wir, nicht zu kochen',
           '1 Gbit/s Glasfaser-WLAN & 4K Smart-TV',
           'Akustische Isolierung & Klimaanlage',
           'Ess- & Arbeitsbereich, elektronischer Safe',

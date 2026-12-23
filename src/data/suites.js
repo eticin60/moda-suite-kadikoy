@@ -136,6 +136,7 @@ export const SUITES_DATA = [
     weekendPrice: 6900,
     features: [
       'Tam Donanımlı Ankastre Mutfak & Buzdolabı',
+      'Mutfak köşesi kahve, kahvaltılık ve aperatifler için; koku yapmaması ve komşu misafirlerimizin konforu için yemek pişirilmemesini rica ederiz',
       'Ayrı Yatak Odası & Geniş Oturma Salonu',
       '1 Gbps Fiber Wi-Fi & 4K Smart TV',
       'Akustik Çift Cam Ses İzolasyonu',
@@ -174,6 +175,7 @@ export const SUITES_DATA = [
     features: [
       '2 Ayrı Yatak Odası & Ferah Oturma Salonu',
       'Ankastre Ocak, Buzdolabı & Mutfak Köşesi',
+      'Mutfak köşesi kahve, kahvaltılık ve aperatifler için; koku yapmaması ve komşu misafirlerimizin konforu için yemek pişirilmemesini rica ederiz',
       '1 Gbps Fiber Wi-Fi & 4K Smart TV',
       'Mermer Dokulu Modern Duş & Banyo',
       '5 Kişiye Kadar Aile/Grup Konaklama Düzeni',
@@ -209,6 +211,7 @@ export const SUITES_DATA = [
     features: [
       'Kadıköy & Moda Üst Kat Şehir Manzarası',
       'Ayrı Oturma Odası & Tam Donanımlı Mutfak',
+      'Mutfak köşesi kahve, kahvaltılık ve aperatifler için; koku yapmaması ve komşu misafirlerimizin konforu için yemek pişirilmemesini rica ederiz',
       '1 Gbps Fiber Wi-Fi & 4K Smart TV',
       'Akustik Ses İzolasyonu & Bağımsız Klima',
       'Yemek & Çalışma Alanı, Elektronik Kasa',
