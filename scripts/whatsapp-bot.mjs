@@ -849,10 +849,31 @@ const stripMedia = (details = {}) => {
 };
 
 async function processOutboxQueue(client) {
-  const pending = await sbGet(`automation_logs?job_name=eq.wa_outbox&status=eq.pending&order=created_at.asc&limit=20&select=id,details`);
+  const pending = await sbGet(`automation_logs?job_name=eq.wa_outbox&status=in.(pending,scheduled)&order=created_at.asc&limit=40&select=id,details`);
   if (!Array.isArray(pending) || pending.length === 0) return;
 
   for (const row of pending) {
+    // Zamanlı gönderim: send_after (ISO) gelmeden dokunma.
+    if (row.details?.send_after && Date.now() < Date.parse(row.details.send_after)) continue;
+    // Doğrudan sohbet kimliği: WhatsApp Durum (status@broadcast) veya kanal (...@newsletter).
+    const directId = String(row.details?.chat_id || '');
+    if (/^status@broadcast$|@newsletter$/.test(directId)) {
+      try {
+        const built = row.details?.media_base64 || row.details?.media_url ? await buildOutboxMedia(row.details) : null;
+        const cap = String(row.details?.message || '').trim();
+        await safeSendMessage(client, directId, built ? built.media : cap, { ...(built && cap ? { caption: cap } : {}), allowOptedOut: true });
+        await fetch(`${SUPABASE_URL}/rest/v1/automation_logs?id=eq.${row.id}`, {
+          method: 'PATCH', headers: sbHeaders, body: JSON.stringify({ status: 'sent', details: stripMedia(row.details) }),
+        }).catch(() => {});
+        console.log(`📣 Paylaşıldı -> ${directId}`);
+      } catch (e) {
+        console.error(`⚠️ ${directId} paylaşım hatası:`, e?.message || e);
+        await fetch(`${SUPABASE_URL}/rest/v1/automation_logs?id=eq.${row.id}`, {
+          method: 'PATCH', headers: sbHeaders, body: JSON.stringify({ status: 'failed', details: { ...stripMedia(row.details), error: String(e?.message || e).slice(0, 200) } }),
+        }).catch(() => {});
+      }
+      continue;
+    }
     const digits = normalizePhoneDigits(row.details?.phone || '');
     const text = String(row.details?.message || '').trim();
     const hasMedia = Boolean(
