@@ -33,6 +33,8 @@ const isOpaque = (m) => !String(m?.body || '').trim() && !m?.hasMedia && !KNOWN_
 // Meta Business otomatik karşılama / uzakta mesajları insan cevabı sayılmaz (yoksa Fikret 3 saat susuyordu).
 // Fikret'in kendi mesajı (kimlik eşleşmese bile) personel cevabı sayılmaz.
 const FIKRET_RE = /(ben Fikret|I'm Fikret|Fikret —)/i;
+// Fikret "kontrol ediyorum" deyip sonucu vermeden kaldıysa (yarım söz) geri dönüp tamamlar.
+const PROMISE_RE = /(kontrol ed|bak[ıi]yorum|bakay[ıi]m|bak[ıi]p d[öo]n|let me check|i'?ll check|checking)/i;
 const AUTO_GREETING_RE = /(nasıl yardımcı olabileceğimizi|size nasıl yardımcı olabiliriz|mesajınız için teşekkür|en kısa sürede (size )?dönüş|how can we help|thanks for (your message|reaching out))/i;
 // Ekip (insan) bir sohbete yazınca Fikret o sohbette 3 saat susar; ekip yoksa yazışmayı Fikret yürütür.
 const HUMAN_QUIET_MS = 3 * 3600000;
@@ -486,7 +488,7 @@ export function createWaAssistant(ctx) {
         const clean = (t) => { t = String(t || '').trim(); return /^tool_code|print\(|default_api\./.test(t) ? '' : t; };
         let text = clean(msg.content);
         // "Kontrol ediyorum / bakıyorum" deyip aracı çağırmadan bitirirse misafir cevapsız kalıyordu (23 Ara, 0028): bir kez aracı zorla.
-        if (text && !used.length && step < 4 && /(kontrol ed|bak[ıi]yorum|bakay[ıi]m|bak[ıi]p d[öo]n|let me check|i'?ll check|checking)/i.test(text)) {
+        if (text && !used.length && step < 4 && PROMISE_RE.test(text)) {
           messages.push({ role: 'assistant', content: text });
           messages.push({ role: 'system', content: 'Misafire "kontrol ediyorum" deyip araç çağırmadan bitiremezsin. ŞİMDİ uygun aracı (check_availability / short_stay_quote) çağır ve sonucu tek mesajda ver. "Kontrol ediyorum" cümlesini tekrar yazma.' });
           continue;
@@ -570,8 +572,10 @@ export function createWaAssistant(ctx) {
         && (mode === 'handoff' || Date.now() - last.timestamp * 1000 < 30 * 60000);
       if (handoff && mode !== 'handoff' && Date.now() - last.timestamp * 1000 < HANDOFF_DELAY_MS) { schedule(chatId, digits, HANDOFF_DELAY_MS, 'handoff'); return; }
       const opaque = last.fromMe && isOpaque(last);
+      const promise = last.fromMe && (isBotSent(last.id?._serialized) || FIKRET_RE.test(String(last.body || ''))) && PROMISE_RE.test(String(last.body || '')) && Date.now() - last.timestamp * 1000 < 6 * 3600000;
+      if (promise && mode !== 'promise') { schedule(chatId, digits, 20000, 'promise'); return; }
       if (opaque && mode !== 'opaque') { schedule(chatId, digits, OPAQUE_DELAY_MS, 'opaque'); return; }
-      if (last.fromMe && !handoff && !opaque) { logAutomation('wa_ai_skip', digits, { why: 'staff_replied', mode }).catch(() => {}); return; } // biri zaten cevap verdi
+      if (last.fromMe && !handoff && !opaque && !promise) { logAutomation('wa_ai_skip', digits, { why: 'staff_replied', mode }).catch(() => {}); return; } // biri zaten cevap verdi
       const humanMsgs = msgs.filter((m) => m.fromMe && !isOpaque(m) && !isBotSent(m.id?._serialized) && !AUTO_GREETING_RE.test(String(m.body || '')) && !FIKRET_RE.test(String(m.body || '')) && !HANDOFF_RE.test(String(m.body || '')) && Date.now() - m.timestamp * 1000 < HUMAN_QUIET_MS);
       if (!handoff && humanMsgs.length) { // personel yakın zamanda yazdı: sessizlik dolunca tekrar bak
         logAutomation('wa_ai_skip', digits, { why: 'staff_recent', mode }).catch(() => {});
@@ -588,6 +592,9 @@ export function createWaAssistant(ctx) {
       if (!history.length) return;
       if (opaque) {
         history.push({ role: 'user', content: `[Otel içi not — misafir yazmadı] Meta'nın otomatik asistanı misafire cevap verdi ama içeriği sana görünmüyor. Misafirin son mesajlarında fiyat, müsaitlik, tarih, rezervasyon, ödeme veya kapora konusu varsa devreye gir: cevabına "Merhaba, ben Fikret — Moda Suite Hotel'in dijital asistanıyım 🙂" (misafirin dilinde) diye başla ve check_availability ile NET fiyat + müsaitlik ver (tarih/kişi eksikse sadece eksik olanı sor). Misafir sadece selam verdiyse, genel bilgi istediyse veya konu kapandıysa SADECE "SKIP" yaz.` });
+      }
+      if (promise) {
+        history.push({ role: 'user', content: `[Otel içi not — misafir yazmadı] Önceki mesajında misafire kontrol edeceğini söyledin ama sonucu vermedin. ŞİMDİ uygun aracı çağır ve net müsaitlik + fiyatı tek mesajda ver. Kendini tekrar tanıtma; kısaca "Beklettiğim için kusura bakmayın" (misafirin dilinde) diye başla.` });
       }
       if (handoff) {
         history.push({ role: 'user', content: `[Otel içi not — misafir yazmadı] Meta'nın otomatik asistanı misafire genel bilgi verdi ve "resepsiyon / dijital asistan size dönecek" dedi. Şimdi sen devreye giriyorsun: cevabına MUTLAKA "Merhaba, ben Fikret — Moda Suite Hotel'in dijital asistanıyım 🙂" (misafirin dilinde) diye başla, sohbetteki tarih/kişi bilgisiyle check_availability kullanıp NET fiyat ve müsaitliği ver, rezervasyon linkini gönder. Tarih/kişi eksikse sadece eksik olanı sor. Meta'nın söylediklerini tekrar etme.` });
@@ -608,7 +615,7 @@ export function createWaAssistant(ctx) {
         text = en ? 'Thank you for your message 🙂 Our team will get back to you shortly.' : 'Mesajınız için teşekkürler 🙂 Ekibimiz en kısa sürede size dönüş yapacak.';
       }
       // Misafir dijital asistanla konuştuğunu bilmeli: sohbette Fikret daha önce yazmadıysa tanıtım zorunlu.
-      if (text && !/Fikret/i.test(text) && !msgs.some((m) => isBotSent(m.id?._serialized))) {
+      if (text && !/Fikret/i.test(text) && !msgs.some((m) => isBotSent(m.id?._serialized) || (m.fromMe && FIKRET_RE.test(String(m.body || ''))))) {
         const tr = /[çğışöüÇĞİŞÖÜ]|(merhaba|fiyat|oda|gece|kişi)/i.test(`${text} ${lastCustomer.body || ''}`);
         text = `${tr ? "Merhaba, ben Fikret — Moda Suite Hotel'in dijital asistanıyım 🙂" : "Hello, I'm Fikret — Moda Suite Hotel's digital assistant 🙂"}
 
@@ -692,7 +699,8 @@ ${text}`;
         const id = chat.id?._serialized || '';
         if (chat.isGroup || id.endsWith('@g.us') || id.endsWith('@broadcast') || id === 'status@broadcast') continue;
         const last = chat.lastMessage;
-        if (!last || last.fromMe || Date.now() - last.timestamp * 1000 > 2 * 3600000) continue;
+        const stalePromise = last?.fromMe && FIKRET_RE.test(String(last.body || '')) && PROMISE_RE.test(String(last.body || '')) && Date.now() - last.timestamp * 1000 < 6 * 3600000;
+        if (!last || (last.fromMe && !stalePromise) || Date.now() - last.timestamp * 1000 > (stalePromise ? 6 : 2) * 3600000) continue;
         const digits = (await resolveDigits(last).catch(() => '')) || id.split('@')[0].replace(/\D/g, '');
         if (!digits || internalPhones.has(digits)) continue;
         schedule(id, digits, 15000 + n * 20000);
