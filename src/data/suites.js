@@ -5,7 +5,7 @@ export const SUITES_DATA = [
     roomNum: '2',
     category: 'garden',
     mediaKey: 'suiteGarden',
-    cover: 'assets/hotel/2-numara/yatak-odasi.avif',
+    cover: 'assets/hotel/2-numara/oturma-odasi2.avif',
     gallery: [
       'assets/hotel/2-numara/genel-gorunum.jpg',
       'assets/hotel/2-numara/somine-oturma-alani.jpg',

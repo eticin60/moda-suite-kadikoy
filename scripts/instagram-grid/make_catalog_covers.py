@@ -9,15 +9,17 @@ sys.path.insert(0, 'C:/Users/cakir/Desktop/Instagram-Izgara/meta-reklam-odalar/v
 import make_v6 as M  # oda adları + seçili kahraman fotoğraflar
 
 HERE = Path(__file__).parent
-OUT = Path('C:/Users/cakir/Desktop/WhatsApp-Katalog/Kapaklar-seffaf'); OUT.mkdir(parents=True, exist_ok=True)
+import os
+OUT = Path(os.environ.get('OUT_DIR') or 'C:/Users/cakir/Desktop/WhatsApp-Katalog/Kapaklar-seffaf'); OUT.mkdir(parents=True, exist_ok=True)
 FONTS = Path('C:/Users/cakir/Desktop/Instagram-Izgara/reklam-filmi/fonts')
 CHROME = r'C:\Program Files\Google\Chrome\Application\chrome.exe'
 uri = lambda p: Path(p).resolve().as_uri()
 LOGO = uri(HERE / 'logo/ms-logo-navy.svg')
 import os
 STORY = os.environ.get('FMT') == 'story'
-S = 1080; HH = 1920 if STORY else 1080
-SUF = '-story' if STORY else '-kapak'
+FEED = os.environ.get('FMT') == 'feed'  # Instagram/Facebook akış 4:5
+S = 1080; HH = 1920 if STORY else (1350 if FEED else 1080)
+SUF = '-story' if STORY else ('-feed' if FEED else '-kapak')
 CSS = f'''
 @font-face{{font-family:CormI;src:url("{uri(FONTS/'CormorantGaramond-Italic[wght].ttf')}");font-weight:300 700}}
 @font-face{{font-family:Jak;src:url("{uri(FONTS/'PlusJakartaSans[wght].ttf')}");font-weight:200 800}}
