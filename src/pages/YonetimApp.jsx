@@ -3522,6 +3522,14 @@ export default function YonetimApp() {
   const monthlyRevenueUsd =
     reservations.filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency === 'USD' && getRevenueMonthPrefix(r) === activeMonthPrefix && isRevenueSinceTakeover(r)).reduce((s, r) => s + Number(r.guest_paid_total || 0), 0)
     + standaloneMonthLedgerIn.filter((l) => parseLedgerCurrency(l) === 'USD').reduce((s, l) => s + Number(l.amount || 0), 0);
+  // Ciro (tahakkuk) = o ay giriş yapan/yapacak rezervasyonların TOPLAM bedeli (henüz alınmamışlar dahil).
+  // Gerçek kasa: ALINAN = o ay kasaya fiilen girenler (finance_ledger gelir); ALINACAK = o ayın rezervasyonlarında hâlâ tahsil edilmemiş kalan bakiye.
+  const monthlyCollectedTry = ledger
+    .filter((l) => l.entry_type === 'gelir' && String(l.entry_date || '').startsWith(activeMonthPrefix) && String(l.entry_date || '') >= '2026-12-01' && parseLedgerCurrency(l) === 'TRY')
+    .reduce((sum, l) => sum + Number(l.amount || 0), 0);
+  const monthlyReceivableTry = reservations
+    .filter((r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.currency !== 'EUR' && r.currency !== 'USD' && getRevenueMonthPrefix(r) === activeMonthPrefix && isRevenueSinceTakeover(r))
+    .reduce((sum, r) => sum + Math.max(0, Number(r.remaining_balance ?? ((Number(r.guest_paid_total || 0) + Number(r.folio_extras_total || 0) + Number(r.late_checkout_fee || 0)) - Number(r.paid_amount || 0)))), 0);
   const isHotelCollectedChannel = (ch) => !['airbnb', 'expedia', 'booking'].includes((ch || '').toLowerCase());
   const getChannelLabel = (ch) => ({
     direct: 'Otel Müşterisi',
@@ -4485,8 +4493,9 @@ export default function YonetimApp() {
                 onClick={() => setActiveKpiModal('monthly')}
                 className="rounded-2xl pms-kpi border border-amber-400/30 hover:border-amber-300 p-3.5 text-left "
               >
-                <div className="text-gray-400 flex justify-between items-center"><span>Aylık Ciro</span><span className="text-[10px] text-amber-300">Detay →</span></div>
+                <div className="text-gray-400 flex justify-between items-center"><span>Aylık Ciro (rezerve)</span><span className="text-[10px] text-amber-300">Detay →</span></div>
                 <div className="font-serif text-xl font-bold text-amber-300 mt-1 whitespace-nowrap">₺{Math.round(monthlyRevenue).toLocaleString('tr-TR')}</div>
+                <div className="text-[10px] mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5"><span className="text-emerald-300">Alınan ₺{Math.round(monthlyCollectedTry).toLocaleString('tr-TR')}</span><span className="text-rose-300">Alınacak ₺{Math.round(monthlyReceivableTry).toLocaleString('tr-TR')}</span></div>
                 {(monthlyRevenueEur > 0 || monthlyRevenueUsd > 0) && (
                   <div className="text-[10px] text-amber-200 mt-0.5">
                     {monthlyRevenueEur > 0 ? `+ €${monthlyRevenueEur.toFixed(2)} ` : ''}
@@ -13888,7 +13897,7 @@ function syncModaSuiteOtaEmails() {
                 <div className="space-y-3">
                   <div className="grid grid-cols-3 gap-3">
                     <div className="rounded-2xl bg-black/45 border border-emerald-400/30 p-3">
-                      <div className="text-gray-400">TL Ciro (₺)</div>
+                      <div className="text-gray-400">TL Ciro — rezerve (₺)</div>
                       <div className="font-serif text-lg font-bold text-emerald-300">₺{Math.round(monthlyRevenue).toLocaleString('tr-TR')}</div>
                     </div>
                     <div className="rounded-2xl bg-black/45 border border-amber-400/30 p-3">
@@ -13900,6 +13909,17 @@ function syncModaSuiteOtaEmails() {
                       <div className="font-serif text-lg font-bold text-sky-300">${monthlyRevenueUsd.toFixed(2)}</div>
                     </div>
                   </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-2xl bg-black/45 border border-emerald-400/40 p-3">
+                      <div className="text-gray-400">✅ Bu ay ALINAN (kasaya giren, ₺)</div>
+                      <div className="font-serif text-lg font-bold text-emerald-300">₺{Math.round(monthlyCollectedTry).toLocaleString('tr-TR')}</div>
+                    </div>
+                    <div className="rounded-2xl bg-black/45 border border-rose-400/40 p-3">
+                      <div className="text-gray-400">⏳ Bu ay ALINACAK (tahsil edilmemiş, ₺)</div>
+                      <div className="font-serif text-lg font-bold text-rose-300">₺{Math.round(monthlyReceivableTry).toLocaleString('tr-TR')}</div>
+                    </div>
+                  </div>
+                  <div className="text-[10px] text-gray-400">Ciro = ayın tüm rezervasyon bedeli (alınmamış ve henüz gerçekleşmemiş konaklamalar dahil). Gerçek para = Alınan; beklenen = Alınacak.</div>
                   {(expediaDeferredThisMonth.length > 0 || monthRes.some((r) => ['expedia', 'hotels_com'].includes(String(r.channel || '').toLowerCase()))) && (() => {
                     const monthExpHotel = monthRes.filter((r) => ['expedia', 'hotels_com'].includes(String(r.channel || '').toLowerCase()));
                     const totalExpCount = expediaDeferredThisMonth.length + monthExpHotel.length;
