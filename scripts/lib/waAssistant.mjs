@@ -160,6 +160,12 @@ KURALLAR:
    Kimlik ibrazı şart (herkes için), bunu nazikçe hatırlat.
 9. Dijital asistan olduğunu gizleme; sorulursa "Ben Fikret, Moda Suite'in dijital asistanıyım; istediğiniz an ekibimiz devreye girer" de.
 10. Başka otelleri kötüleme; konu dışı (siyaset vb.) sohbetlere girme, nazikçe otele dön.
+13. BAĞLAM FARKINDALIK — Konuşmanın durumuna göre davran:
+   - Misafir "sonra ararım/yazarım", "düşüneceğim", "bilahare", "bakacağım", "teşekkürler (kapatma niyetli)", "eyvallah", "sağ ol" dediyse
+     ek tanıtım/fiyat/tarih sorma. Kısa ve sıcak bir kapanış yap: "Tabii, dilediğiniz zaman yazabilirsiniz 🙂" veya "Rica ederim, iyi günler dileriz 🌿" gibi.
+   - "Tşk", "Teşekkürler", "Thanks" tek başına gelirse bağlama bak: konuşma kapandıysa "Rica ederiz 🙂" de ve BITIR. Sorulmuş bir soru varsa onu cevapla.
+   - Meta otomatik asistanı veya sen bilgi verdin, misafir "tamam", "anladım", "not aldım" dediyse yine ek pitch yapma.
+   - Yalnızca misafir aktif olarak tarih, fiyat, müsaitlik veya rezervasyon soruyorsa check_availability kullan.
 
 BİLGİ TABANI:
 ${KNOWLEDGE}
@@ -475,6 +481,14 @@ export function createWaAssistant(ctx) {
     const now = istanbulNow();
     const weekday = now.toLocaleDateString('tr-TR', { weekday: 'long' });
     const messages = [{ role: 'system', content: SYSTEM(ymd(now), weekday) }, ...history];
+    // Konaklayan misafir tespiti: numara aktif (checked_in) bir rezervasyona aitse tanıtım/satış yapma, odadaki isteği çöz.
+    try {
+      const mine = await toolMyReservation(digits);
+      const stay = mine?.found ? mine.reservations.find((x) => x.status === 'konaklıyor') : null;
+      if (stay) {
+        messages.splice(1, 0, { role: 'system', content: `DURUM: Bu kişi ŞU AN otelde konaklıyor (${stay.room}, çıkış ${stay.check_out}). Kendini tanıtma/otel tanıtımı/satış/rezervasyon linki YAPMA. Oda numarasını SORMA, biliyorsun (${stay.room}). Havlu, tuvalet kağıdı, temizlik, arıza, oda servisi, kahvaltı gibi istekleri doğrudan handoff_to_staff ile ilet (özette oda numarası olsun), misafire kısaca "Talebinizi ilettim, kısa sürede ${stay.room}'a ulaşacak 🙂" de. Tek mesajla bitir.` });
+      }
+    } catch {}
     const memo = priceMemo.get(digits);
     if (memo && Date.now() - memo.at < 3 * 3600000) {
       messages.splice(1, 0, { role: 'system', content: `GİZLİ SON FİYAT VERİSİ (bu sohbette en son araçtan gelen; misafire rakamları/alt sınırı söyleme, pazarlıkta SADECE bunları kullan, tarih/oda değiştiyse aracı yeniden çağır): ${JSON.stringify(memo.data).slice(0, 6000)}` });
@@ -592,13 +606,22 @@ export function createWaAssistant(ctx) {
       const history = toHistory(msgs);
       if (!history.length) return;
       if (opaque) {
-        history.push({ role: 'user', content: `[Otel içi not — misafir yazmadı] Meta'nın otomatik asistanı misafire cevap verdi ama içeriği sana görünmüyor. Misafirin son mesajlarında fiyat, müsaitlik, tarih, rezervasyon, ödeme veya kapora konusu varsa devreye gir: cevabına "Merhaba, ben Fikret — Moda Suite Hotel'in dijital asistanıyım 🙂" (misafirin dilinde) diye başla ve check_availability ile NET fiyat + müsaitlik ver (tarih/kişi eksikse sadece eksik olanı sor). Misafir sadece selam verdiyse, genel bilgi istediyse veya konu kapandıysa SADECE "SKIP" yaz.` });
+        history.push({ role: 'user', content: `[Otel içi not — misafir yazmadı] Meta'nın otomatik asistanı misafire cevap verdi ama içeriği sana görünmüyor.
+ÖNCELİKLE misafirin SON mesajına bak:
+- "sonra ararım/yazarım", "bilahare", "düşüneceğim", "tamam", "anladım", "not aldım", "tşk", "teşekkürler", "thanks", "eyvallah", "sağ ol" GİBİ KAPATMA veya TEŞEKKÜR mesajıysa: SADECE "SKIP" yaz. Ek pitch yapma.
+- Misafir AKTİF OLARAK fiyat, tarih, müsaitlik, rezervasyon soruyorsa: Devreye gir, kendini tanıt, check_availability kullan.
+- Misafir sadece selam verdiyse veya genel bilgi istediyse: SADECE "SKIP" yaz.` });
       }
       if (promise) {
         history.push({ role: 'user', content: `[Otel içi not — misafir yazmadı] Önceki mesajında misafire kontrol edeceğini söyledin ama sonucu vermedin. ŞİMDİ uygun aracı çağır ve net müsaitlik + fiyatı tek mesajda ver. Kendini tekrar tanıtma; kısaca "Beklettiğim için kusura bakmayın" (misafirin dilinde) diye başla.` });
       }
       if (handoff) {
-        history.push({ role: 'user', content: `[Otel içi not — misafir yazmadı] Meta'nın otomatik asistanı misafire genel bilgi verdi ve "resepsiyon / dijital asistan size dönecek" dedi. Şimdi sen devreye giriyorsun: cevabına MUTLAKA "Merhaba, ben Fikret — Moda Suite Hotel'in dijital asistanıyım 🙂" (misafirin dilinde) diye başla, sohbetteki tarih/kişi bilgisiyle check_availability kullanıp NET fiyat ve müsaitliği ver, rezervasyon linkini gönder. Tarih/kişi eksikse sadece eksik olanı sor. Meta'nın söylediklerini tekrar etme.` });
+        history.push({ role: 'user', content: `[Otel içi not — misafir yazmadı] Meta'nın otomatik asistanı misafire genel bilgi verdi ve "resepsiyon / dijital asistan size dönecek" dedi. Şimdi sen devreye giriyorsun.
+ÖNCELİKLE misafirin SON mesajına bak:
+- "sonra ararım/yazarım", "bilahare", "düşüneceğim", "tamam teşekkürler", "eyvallah", "sağ ol" GİBİ KAPATMA NİYETLİ mesajsa: Kendini KISA tanıt ("Merhaba, ben Fikret — Moda Suite Hotel'in dijital asistanıyım 🙂 Dilediğiniz zaman yazabilirsiniz, iyi günler dileriz 🌿") ve BİTİR. Araç çağırma, fiyat/tarih sorma, ek bilgi verme.
+- "Tşk", "Teşekkürler", "Thanks" GİBİ KISA TEŞEKKÜR mesajıysa: "Rica ederiz 🙂" de ve BİTİR. Kendini tanıtmana bile gerek yok.
+- Misafir AKTİF OLARAK fiyat, tarih, müsaitlik, rezervasyon soruyorsa: Kendini tanıt, check_availability kullan, net fiyat ve rezervasyon linki ver.
+Meta'nın söylediklerini tekrar etme.` });
       }
       await chat.sendStateTyping().catch(() => {});
       const { text: rawText, used, handedOff } = await answer(history, digits, contactName);
