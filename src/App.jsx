@@ -3253,7 +3253,7 @@ export default function App() {
                       {t.rota.stops[selectedStop.id]?.desc || selectedStop.desc}
                     </p>
                     <p className="text-[10px] text-stone-400 mt-1">
-                      KDV (%10) ve %2 Konaklama Vergisi dahildir.
+                      KDV (%10) ve %1 Konaklama Vergisi dahildir.
                     </p>
                   </div>
                 </div>
@@ -3840,7 +3840,7 @@ export default function App() {
                       {t.bahceSection.overlayDesc}
                     </p>
                     <p className="text-[10px] text-stone-400 mt-1">
-                      KDV (%10) ve %2 Konaklama Vergisi dahildir.
+                      KDV (%10) ve %1 Konaklama Vergisi dahildir.
                     </p>
                   </div>
                 </div>
@@ -4475,7 +4475,7 @@ export default function App() {
                       {t.footer.subtext}
                     </p>
                     <p className="text-[10px] text-stone-400 mt-1">
-                      KDV (%10) ve %2 Konaklama Vergisi dahildir.
+                      KDV (%10) ve %1 Konaklama Vergisi dahildir.
                     </p>
                   </div>
                 </div>
@@ -5633,7 +5633,7 @@ export default function App() {
                       </p>
                     )}
                     <p className="text-[10px] text-stone-400 mt-1">
-                      KDV (%10) ve %2 Konaklama Vergisi dahildir.
+                      KDV (%10) ve %1 Konaklama Vergisi dahildir.
                     </p>
                   </div>
 
@@ -5832,7 +5832,7 @@ export default function App() {
                       {t.guideSection.checkinText} • {t.guideSection.breakfastText}. {t.booking.noteText}
                     </p>
                     <p className="text-[11px] text-amber-200/95 pt-1 border-t border-white/10 leading-relaxed">
-                      <strong>Fiyat &amp; Yasal Bilgi:</strong> Tüm oda fiyatlarına <strong>KDV (%10) ve %2 Konaklama Vergisi dahildir</strong>. 1774 sayılı Kanun gereğince girişte tüm konukların anlık Emniyet KBS bildirimi yapılır; 18 yaş altı konuklarda veli/vasi refakati veya yazılı muvafakatnamesi zorunludur.
+                      <strong>Fiyat &amp; Yasal Bilgi:</strong> Tüm oda fiyatlarına <strong>KDV (%10) ve %1 Konaklama Vergisi dahildir</strong>. 1774 sayılı Kanun gereğince girişte tüm konukların anlık Emniyet KBS bildirimi yapılır; 18 yaş altı konuklarda veli/vasi refakati veya yazılı muvafakatnamesi zorunludur.
                     </p>
                     <p className="text-[11px] text-stone-200 pt-1 border-t border-white/10 leading-relaxed">
                       🔒 <strong>KVKK:</strong> Bu formda paylaştığınız ad, telefon ve (isteğe bağlı) kimlik bilgileriniz 6698 sayılı Kanun kapsamında yalnızca rezervasyonunuzun yapılması ve yasal KBS bildirimi için işlenir.{' '}
@@ -5843,7 +5843,7 @@ export default function App() {
                       ⚖️ <strong>Tüketici Bilgilendirmesi:</strong> Hizmet sağlayıcı Gulex Turizm Otelcilik Ltd. Şti. (Kadıköy V.D., VKN 4111098671), Caferağa Mah. Rızapaşa Sk. No:33 İç Kapı No:1 Kadıköy/İstanbul — Moda Pansiyon, Turizm İşletmesi Belgesi 27443, {HOTEL_INFO.contactEmail}. Belirli tarihli konaklama hizmetlerinde Mesafeli Sözleşmeler Yönetmeliği m.15/1-g gereği cayma hakkı bulunmaz; iptal/iade koşulları Resmi Politikalar &gt; İptal &amp; İade bölümündedir. Şikâyetlerinizi bize veya parasal sınırlar dahilinde Tüketici Hakem Heyeti / Tüketici Mahkemesi&apos;ne iletebilirsiniz.
                     </p>
                     <p className="text-[10px] text-stone-400 mt-1">
-                      KDV (%10) ve %2 Konaklama Vergisi dahildir.
+                      KDV (%10) ve %1 Konaklama Vergisi dahildir.
                     </p>
                   </div>
 

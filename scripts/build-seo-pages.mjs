@@ -269,7 +269,7 @@ function layout({ path, lang = 'tr', title, desc, h1, crumbs = [], heroImg, ogIm
   const legal = [['/kvkk-aydinlatma-metni.html', lang === 'tr' ? 'KVKK Aydınlatma Metni' : F.legalPrivacy], ['/?yasal=terms', F.legalTerms], ['/?yasal=refund', F.legalRefund], ['/?yasal=cookies', 'Çerez Politikası'], ['/?yasal=corporate', 'Kurumsal & E-Fatura']];
   const cp = F.copyright.split('. ');
   const footer = `<footer><div class="glass"><img class="bn" src="/assets/logo-banner.png?v=2" alt="" aria-hidden="true" loading="lazy"><div class="sh"></div>
-<div class="fg"><div><div class="em"><img src="/assets/glass-emblem-logo.jpg" alt="Moda Suite Kadıköy İstanbul" width="76" height="76" loading="lazy"><div><h3>MODA SUITE</h3><p style="color:#fcd34d">${esc(F.subtitle)}</p><p>${esc(F.subtext)}</p><p style="font-size:10.5px">KDV (%10) ve %2 Konaklama Vergisi dahildir.</p></div></div>
+<div class="fg"><div><div class="em"><img src="/assets/glass-emblem-logo.jpg" alt="Moda Suite Kadıköy İstanbul" width="76" height="76" loading="lazy"><div><h3>MODA SUITE</h3><p style="color:#fcd34d">${esc(F.subtitle)}</p><p>${esc(F.subtext)}</p><p style="font-size:10.5px">KDV (%10) ve %1 Konaklama Vergisi dahildir.</p></div></div>
 <p style="margin:12px 0 0;font-size:12px;color:#e7e5e4"><strong style="color:#fcd34d">${esc(F.addressLabel)}</strong> Caferağa Mah., Rıza Paşa Sok. No:33, Moda / Kadıköy, İstanbul</p>
 <a class="mp" href="${H.maps}" rel="nofollow noopener" target="_blank">📍 ${esc(F.mapsBtn)}</a>
 <div class="bdg">${F.badges.map((b) => `<span>${esc(b)}</span>`).join('')}</div></div>
