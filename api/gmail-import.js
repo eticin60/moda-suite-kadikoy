@@ -71,6 +71,27 @@ function extractGuestName(subject, body) {
   return '';
 }
 
+// Airbnb Türkçe maili yıl yazmaz: "Giriş 26 Ara Cmt 20:00 ... Çıkış 27 Ara Paz". Yıl: bugüne en yakın (60 gün geriden başlayarak) tarih.
+function parseYearlessStay(text) {
+  const grab = (label) => {
+    const m = text.match(new RegExp(String.raw`${label}\s+(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]{3,9})`, 'i'));
+    if (!m) return null;
+    const mm = MONTHS[m[2].toLocaleLowerCase('tr')];
+    if (!mm) return null;
+    const now = new Date();
+    let y = now.getUTCFullYear();
+    const iso = (yy) => `${yy}-${String(mm).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
+    if ((now - new Date(`${iso(y)}T12:00:00Z`)) / 86400000 > 60) y += 1;
+    return iso(y);
+  };
+  const ci = grab('Giriş') || grab('Check-in');
+  let co = grab('Çıkış') || grab('Check-?out');
+  if (!ci || !co) return [];
+  if (co < ci) co = `${Number(co.slice(0, 4)) + 1}${co.slice(4)}`;
+  const n = (new Date(`${co}T12:00:00Z`) - new Date(`${ci}T12:00:00Z`)) / 86400000;
+  return n >= 1 && n <= 60 ? [ci, co] : [];
+}
+
 function parseOtaEmail(subject = '', body = '') {
   const full = `${subject}\n${body}`;
   const lower = full.toLowerCase();
@@ -90,7 +111,8 @@ function parseOtaEmail(subject = '', body = '') {
 
   // Tarihler (YYYY-MM-DD veya DD.MM.YYYY / DD/MM/YYYY)
   // Airbnb/Expedia mailleri "11 Ara 2026", "Dec 11, 2026", "11.12.2026" gibi farklı biçimler kullanır.
-  const dates = parseDatesFlexible(full);
+  let dates = parseDatesFlexible(full);
+  if (dates.length < 2) dates = parseYearlessStay(full);
   const check_in = dates[0] || null;
   const check_out = dates[1] || null;
 

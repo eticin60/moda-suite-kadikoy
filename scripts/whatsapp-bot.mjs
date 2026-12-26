@@ -1469,6 +1469,9 @@ async function processOtaNewBookingAlerts(client) {
     const ch = String(r.channel || '').toUpperCase();
     const rm = r.rooms?.room_number || r.room_id;
     const guest = (r.reservation_guests || []).map((g) => g.full_name).filter(Boolean).join(' & ');
+    // iCal takvimi isim ve tutar taşımaz; bilgiler Gmail e-postasıyla birkaç dakika içinde tamamlanır. En çok 25 dk bekle, sonra eksik haliyle bildir.
+    const ageMin = (Date.now() - Date.parse(r.created_at || 0)) / 60000;
+    if ((!guest || !(Number(r.guest_paid_total) > 0)) && ageMin < 25) continue;
     const msg = [
       `🔔 *Yeni ${ch} rezervasyonu*`,
       `🏨 Oda ${rm}`,
