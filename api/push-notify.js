@@ -40,7 +40,7 @@ export default async function handler(req, res) {
       fetch(`${baseUrl}/rest/v1/automation_logs?select=*&job_name=not.like.push_*&order=created_at.desc&limit=80`, { headers }),
       fetch(`${baseUrl}/rest/v1/table_reservations?select=*&order=created_at.desc&limit=25`, { headers }),
       canSeeFinance
-        ? fetch(`${baseUrl}/rest/v1/finance_ledger?select=*&order=entry_date.desc&limit=200`, { headers })
+        ? fetch(`${baseUrl}/rest/v1/finance_ledger?select=*&entry_date=gte.2026-12-01&order=entry_date.desc&order=created_at.desc&limit=3000`, { headers })
         : Promise.resolve(null),
       fetch(`${baseUrl}/rest/v1/folio_orders?select=*,folio_order_items(*)&order=created_at.desc&limit=60`, { headers }),
     ]);
