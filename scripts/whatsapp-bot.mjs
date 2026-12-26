@@ -1698,11 +1698,44 @@ const fikret = createFikret({
   client, safeSendMessage, sbGet, logAutomation, supabaseUrl: SUPABASE_URL, sbHeaders, apiKey: AI_GATEWAY_KEY,
   staff: FIKRET_STAFF, onurcanPhone: ONURCAN_PHONE, MessageMedia, elevenKey: process.env.ELEVENLABS_API_KEY || '',
 });
+// ── Web rezervasyonu WhatsApp onayı (migration 044): misafir "EVET" yazınca bekleyen rezervasyonu onaylar. ──
+const WEB_CONFIRM_RE = /^\s*(evet|evet onayl[ıi]yorum|onayl[ıi]yorum|onay|tamam evet|yes|confirm|confirmed|да|ja|oui|sí|si)\s*[.!✅👍]*\s*$/i;
+async function sbRpc(name, args = {}) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, { method: 'POST', headers: sbHeaders, body: JSON.stringify(args) });
+  if (!r.ok) throw new Error(`${name} ${r.status}`);
+  return r.json();
+}
+async function handleWebReservationConfirm(m, digits) {
+  try {
+    if (m.type && m.type !== 'chat') return false;
+    if (!WEB_CONFIRM_RE.test(String(m.body || ''))) return false;
+    const res = await sbRpc('wa_confirm_web_reservations', { p_phone: digits });
+    if (!res?.count) return false; // bekleyen rezervasyon yok: normal akış (Fikret/asistan) devam etsin
+    const codes = (res.codes || []).join(', ');
+    await m.reply(`Teşekkürler, rezervasyonunuz onaylandı ✅
+Kod: ${codes}
+Sizi Moda Suite Hotel'de ağırlamayı sabırsızlıkla bekliyoruz 🌿`, undefined, { sendSeen: false });
+    await logAutomation('web_reservation_confirmed', 'ok', { phone: digits, codes: res.codes });
+    console.log('✅ Web rezervasyonu WhatsApp ile onaylandı:', digits, codes);
+    return true;
+  } catch (e) {
+    console.error('⚠️ Web rezervasyon onayı hatası:', e?.message || e);
+    return false;
+  }
+}
+async function expireWebReservations() {
+  try {
+    const res = await sbRpc('wa_expire_web_reservations');
+    if (res?.expired) console.log(`⏳ ${res.expired} onaysız web rezervasyonu iptal edildi, oda serbest bırakıldı`);
+  } catch (e) { console.error('⚠️ Onaysız rezervasyon temizliği:', e?.message || e); }
+}
+
 client.on('message', async (m) => {
   try {
     if (m.fromMe || String(m.from || '').endsWith('@g.us') || m.isStatus) return;
     const digits = await resolveSenderPhone(m);
     if (!digits) return;
+    if (await handleWebReservationConfirm(m, digits)) return;
     if (await fikret.onMessage(m, digits)) return;
     if (!TEAM_PHONES.has(digits)) guestAlerts.onCustomerMessage(m, digits).catch((e) => console.error('⚠️ Misafir uyarısı:', e?.message || e));
     await waAssistant.onMessage(m, digits);
@@ -1717,6 +1750,8 @@ client.on('ready', async () => {
   console.log('🚀 Kadıköy Moda Suite WhatsApp Web Köprüsü AKTİF!');
   repairLidOptOuts();
   setInterval(repairLidOptOuts, 10 * 60 * 1000);
+  expireWebReservations();
+  setInterval(expireWebReservations, 60 * 1000);
   if (process.argv.includes('--test-zreport')) {
     await processNightlyZReport(client, true);
   }
