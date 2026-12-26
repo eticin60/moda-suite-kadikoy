@@ -1732,6 +1732,10 @@ const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '', placeho
         year: 'numeric',
       }).format(parsed));
 
+  const minIso = (() => {
+    const n = new Date();
+    return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+  })();
   const firstDay = new Date(viewYear, viewMonth, 1).getDay();
   const offset = (firstDay + 6) % 7; // Monday first
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
@@ -1827,13 +1831,19 @@ const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '', placeho
                 const d = String(day).padStart(2, '0');
                 const iso = `${viewYear}-${m}-${d}`;
                 const isSelected = iso === value;
+                // Rezervasyon tarihlerinde (doğum tarihi hariç) geçmiş günler seçilemez
+                const isPast = !allowYearSelect && iso < minIso;
                 return (
                   <button
                     key={day}
                     type="button"
-                    onClick={() => selectDay(day)}
+                    disabled={isPast}
+                    aria-disabled={isPast}
+                    onClick={() => !isPast && selectDay(day)}
                     className={`h-8 rounded-lg text-xs font-medium transition ${
-                      isSelected
+                      isPast
+                        ? 'text-stone-600 line-through cursor-not-allowed opacity-40'
+                        : isSelected
                         ? 'bg-amber-400 text-stone-950 font-bold shadow-md'
                         : 'text-stone-200 hover:bg-white/15 hover:text-white'
                     }`}
