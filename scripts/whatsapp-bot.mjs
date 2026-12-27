@@ -849,7 +849,7 @@ const stripMedia = (details = {}) => {
 };
 
 async function processOutboxQueue(client) {
-  const pending = await sbGet(`automation_logs?job_name=eq.wa_outbox&status=in.(pending,scheduled)&order=created_at.asc&limit=40&select=id,details`);
+  const pending = await sbGet(`automation_logs?job_name=in.(wa_outbox,wa_delete)&status=in.(pending,scheduled)&order=created_at.asc&limit=40&select=id,details`);
   if (!Array.isArray(pending) || pending.length === 0) return;
 
   for (const row of pending) {
@@ -872,6 +872,26 @@ async function processOutboxQueue(client) {
           method: 'PATCH', headers: sbHeaders, body: JSON.stringify({ status: 'failed', details: { ...stripMedia(row.details), error: String(e?.message || e).slice(0, 200) } }),
         }).catch(() => {});
       }
+      continue;
+    }
+    // Bota ait SON mesajı karşı taraftan da sil ("herkesten sil"). details: {action:'delete_last_sent', phone, contains?}
+    // contains verilirse yalnız metni bunu içeren son mesaj silinir (yanlış mesajı silmek için güvenlik).
+    if (row.details?.action === 'delete_last_sent') {
+      let st = 'failed'; let err = '';
+      try {
+        const wid = await client.getNumberId(normalizePhoneDigits(row.details?.phone || ''));
+        if (!wid) throw new Error('numara WhatsApp’ta yok');
+        const chat = await client.getChatById(wid._serialized);
+        const msgs = await chat.fetchMessages({ limit: 30 });
+        const needle = String(row.details?.contains || '');
+        const target = [...msgs].reverse().find((m) => m.fromMe && (!needle || String(m.body || '').includes(needle)));
+        if (!target) throw new Error('silinecek mesaj bulunamadı');
+        await target.delete(true);
+        st = 'sent';
+      } catch (e) { err = String(e?.message || e).slice(0, 200); }
+      await fetch(`${SUPABASE_URL}/rest/v1/automation_logs?id=eq.${row.id}`, {
+        method: 'PATCH', headers: sbHeaders, body: JSON.stringify({ status: st, details: { ...row.details, ...(err ? { error: err } : {}) } }),
+      }).catch(() => {});
       continue;
     }
     const digits = normalizePhoneDigits(row.details?.phone || '');
@@ -953,6 +973,19 @@ async function processOutboxQueue(client) {
   }
 }
 
+// Z raporu döviz kuru: canlı kur alınır, alınamazsa son iyi değer kalır (hiç yoksa rapor kendi varsayılanını kullanır).
+async function refreshFxRates() {
+  try {
+    const r = await fetch('https://open.er-api.com/v6/latest/TRY', { signal: AbortSignal.timeout(6000) });
+    const rates = r.ok ? (await r.json())?.rates : null;
+    const toTry = (code) => (Number(rates?.[code]) > 0 ? Math.round(100 / Number(rates[code])) / 100 : 0);
+    const EUR = toTry('EUR'); const USD = toTry('USD');
+    if (EUR > 1 && USD > 1) globalThis.__msFx = { EUR, USD };
+  } catch (err) {
+    console.warn('⚠️ Döviz kuru alınamadı, son değer kullanılıyor:', err?.message || err);
+  }
+}
+
 async function processNightlyZReport(client, force = false, catchUpDate = null) {
   const now = new Date();
   // Her gece 00:00 - 00:45 arası (az önce biten günün raporu!) — catchUpDate verilirse saat beklenmez
@@ -972,6 +1005,7 @@ async function processNightlyZReport(client, force = false, catchUpDate = null) 
   ]);
   const otaPayouts = await sbGet('ota_payouts?channel=eq.airbnb&line_type=neq.payout&select=confirmation_code,line_date').catch(() => []);
 
+  await refreshFxRates();
   const report = buildZReportData({ dateStr: reportDate, rooms, reservations, guests, ledger, orders, otaPayouts: Array.isArray(otaPayouts) ? otaPayouts : [] });
   const wid = await client.getNumberId(Z_REPORT_WHATSAPP_NUMBER);
   if (!wid) return;
@@ -1711,7 +1745,7 @@ client.on('message', async (m) => {
 // ── Yapay zeka WhatsApp asistanı (scripts/lib/waAssistant.mjs). Varsayılan kapalı; patron "asistan aç" yazar. ──
 const waAssistant = createWaAssistant({
   client, safeSendMessage, sbGet, logAutomation, supabaseUrl: SUPABASE_URL, sbHeaders, apiKey: AI_GATEWAY_KEY,
-  ownerPhone: NURCAN_PHONE, notifyPhones: [ONURCAN_PHONE], internalPhones: TEAM_PHONES, ownerPhones: INTERNAL_PHONES, isOptOutText, markBotSent, isBotSent,
+  ownerPhone: NURCAN_PHONE, receptionPhone: RECEPTION_PHONE, notifyPhones: [ONURCAN_PHONE], internalPhones: TEAM_PHONES, ownerPhones: INTERNAL_PHONES, isOptOutText, markBotSent, isBotSent,
 });
 // Fikret (scripts/lib/fikret.mjs): ekip içi yönetici. v1 testte yalnızca Onurcan; varsayılan kapalı ("fikret aç").
 const FIKRET_STAFF = TEAM;
