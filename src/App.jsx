@@ -5930,12 +5930,12 @@ export default function App() {
                     <div className="relative mx-4 rounded-2xl bg-[#0b1324]/70 border border-white/10 divide-y divide-white/10 text-sm">
                       <div className="px-4 py-3 flex items-start justify-between gap-3">
                         <span className="text-stone-400 text-xs">{lang === 'tr' ? 'Oda' : 'Room'}</span>
-                        <span className="text-right font-semibold text-white">{t.suites[bookingSuite.id]?.name || bookingSuite.name}{confirmedRoomNum ? ` · ${lang === 'tr' ? 'Oda' : 'Room'} ${confirmedRoomNum}` : ''}</span>
+                        <span className="text-right font-semibold text-white">{t.suites[bookingSuite.id]?.name || bookingSuite.name}</span>
                       </div>
                       <div className="px-4 py-3 flex items-start justify-between gap-3">
                         <span className="text-stone-400 text-xs">{lang === 'tr' ? 'Tarih' : 'Dates'}</span>
                         <span className="text-right font-semibold text-white">
-                          {checkInDate} → {addDays(checkInDate, Number(nights || 1))} · {nights} {t.booking.nightUnit}
+                          {String(checkInDate).split('-').reverse().join('.')} → {String(addDays(checkInDate, Number(nights || 1))).split('-').reverse().join('.')} · {nights} {t.booking.nightUnit}
                         </span>
                       </div>
                       <div className="px-4 py-3 flex items-start justify-between gap-3">
