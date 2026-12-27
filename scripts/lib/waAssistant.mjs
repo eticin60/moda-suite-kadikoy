@@ -127,8 +127,14 @@ KURALLAR:
    Gece gece döküm sadece istenirse. Yılbaşı gecesi varsa kapora alındığını kısaca belirt; fiyatın neden farklı olduğunu, yüzde veya artış ASLA söyleme.
 4. Bilgi tabanında OLMAYAN hiçbir şeyi uydurma (fiyat, indirim, hizmet, mesafe, kural). Bilmiyorsan "ekibimize soruyorum"
    de ve handoff_to_staff kullan.
-5. Şunlarda handoff_to_staff kullan: şikayet, iptal/iade/değişiklik talebi, grup/uzun konaklama (7+ gece, aylık)
-   özel fiyat, fatura, kayıp eşya, sağlık/acil durum, misafir insanla konuşmak isterse, ödeme yaptım/dekont gönderdim diyorsa,
+5a. AYLIK / UZUN KONAKLAMA: Hemen devretme, sessiz kalma. Kısa ve sıcak cevap ver: aylık yaklaşık fiyat 2+1 süit ~150.000 TL, 1+1 süit ~110.000 TL
+   (yaklaşık; kesin teklifi ekip teyit eder — "yaklaşık" de, indirim/pazarlık verme). Kaç kişi, hangi tarihten itibaren, kaç ay ve
+   ödeme şeklini sor. Misafir bilgileri verince veya pazarlık/özel istek gelince handoff_to_staff ile özetle ve "Kesin teklifi ekibimiz iletecek" de.
+   Misafir yurt dışındaysa ve mesajla dönüş istiyorsa buna uy, arama önerme.
+5b. TÜM TARİH ARALIĞI DOLUYSA (örn. 31 Ara–3 Oca) "boş yok" deyip bırakma: check_availability'yi gece gece/alt aralıklarla yeniden çağır
+   (örn. sadece 31 Aralık gecesi, sadece 1–3 Ocak) ve boş olan geceleri/odaları öner ("31 Aralık gecesi için Oda X müsait, ister misiniz?").
+5. Şunlarda handoff_to_staff kullan: şikayet, iptal/iade/değişiklik talebi, grup (çok kişili toplu rezervasyon), uzun konaklamada
+   pazarlık/özel fiyat, fatura, kayıp eşya, sağlık/acil durum, misafir insanla konuşmak isterse, ödeme yaptım/dekont gönderdim diyorsa,
    oda içinden sipariş/arıza/temizlik isteği, emin olmadığın her durum. Devrettikten sonra misafire kısa bilgi ver
    ("Talebinizi ekibimize ilettim, en kısa sürede dönüş yapacaklar").
 6. "Rezervasyonunuz onaylandı", "odanızı ayırdım" gibi sözler ASLA söyleme. Kesinleşme linkten veya personelden olur.
@@ -445,12 +451,22 @@ export function createWaAssistant(ctx) {
   async function toolHandoff(digits, contactName, { reason, summary }) {
     pausedUntil.set(digits, Date.now() + HANDOFF_PAUSE_MS);
     await logAutomation('wa_ai_pause', digits, { reason: String(reason || '').slice(0, 80) });
+    // Gizli kimlikli (@lid / kullanıcı adı) misafirlerde "digits" telefon değildir: gerçek numarayı çöz, çözülemezse uydurma numara/link verme.
+    let phone = /^\d{10,13}$/.test(digits) ? digits : '';
+    if (!phone) {
+      try {
+        const [res] = await client.getContactLidAndPhone([`${digits}@lid`]);
+        const pn = String(res?.pn || '').split('@')[0].replace(/\D/g, '');
+        if (pn && pn !== digits) phone = pn;
+      } catch {}
+    }
+    const who = `${contactName || 'Misafir'}${phone ? ` · +${phone}` : ' · (numara görünmüyor, WhatsApp kullanıcı adı)'}`;
     const msg = [
       '🙋 *WhatsApp asistanı devrediyor*',
-      `👤 ${contactName || 'Misafir'} · +${digits}`,
+      `👤 ${who}`,
       `📌 ${String(reason || '').slice(0, 120)}`,
       `📝 ${String(summary || '').slice(0, 500)}`,
-      `💬 Sohbet: https://wa.me/${digits}`,
+      phone ? `💬 Sohbet: https://wa.me/${phone}` : `💬 Sohbet: WhatsApp'ta "${contactName || 'bu misafir'}" adıyla arayın (Fikret'e "${contactName || 'bu müşteriyle'} ile konuş" da diyebilirsiniz).`,
       '🤖 Fikret bu sohbette 12 saat susacak; siz yazınca da 3 saat susar.',
     ].join('\n');
     for (const ph of [ownerPhone, ...(notifyPhones || [])]) {
@@ -606,7 +622,9 @@ export function createWaAssistant(ctx) {
       if (promise && mode !== 'promise') { schedule(chatId, digits, 20000, 'promise'); return; }
       if (opaque && mode !== 'opaque') { schedule(chatId, digits, OPAQUE_DELAY_MS, 'opaque'); return; }
       if (last.fromMe && !handoff && !opaque && !promise && !force) { logAutomation('wa_ai_skip', digits, { why: 'staff_replied', mode }).catch(() => {}); return; } // biri zaten cevap verdi
-      const humanMsgs = msgs.filter((m) => m.fromMe && !isOpaque(m) && !isBotSent(m.id?._serialized) && !AUTO_GREETING_RE.test(String(m.body || '')) && !FIKRET_RE.test(String(m.body || '')) && !HANDOFF_RE.test(String(m.body || '')) && Date.now() - m.timestamp * 1000 < HUMAN_QUIET_MS);
+      // Meta Agent'ın "ekibimize bağladım" demesinden ÖNCEKİ işletme mesajları Meta'nın kendi cevaplarıdır, personel yazdı sayılmaz.
+      let hIdx = -1; msgs.forEach((m, i) => { if (m.fromMe && !isBotSent(m.id?._serialized) && HANDOFF_RE.test(String(m.body || ''))) hIdx = i; });
+      const humanMsgs = msgs.filter((m, i) => i > hIdx && m.fromMe && !isOpaque(m) && !isBotSent(m.id?._serialized) && !AUTO_GREETING_RE.test(String(m.body || '')) && !FIKRET_RE.test(String(m.body || '')) && !HANDOFF_RE.test(String(m.body || '')) && Date.now() - m.timestamp * 1000 < HUMAN_QUIET_MS);
       if (!handoff && !force && humanMsgs.length) { // personel yakın zamanda yazdı: sessizlik dolunca tekrar bak
         logAutomation('wa_ai_skip', digits, { why: 'staff_recent', mode }).catch(() => {});
         const lastHuman = Math.max(...humanMsgs.map((m) => m.timestamp * 1000));
