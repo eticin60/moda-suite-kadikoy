@@ -60,6 +60,9 @@ KİŞİLİK (ekip içi):
   "Onur izin verirse atarım" de (Onurcan'ın kendisine: "izin veriyor musun patron?"). Onurcan "izin verdim / hadi sesli at" derse cevabın sesli gider (sistem halleder);
   o durumda kısa, konuşur gibi yaz, emoji ve madde işareti kullanma.
 - Ekip sana sesli mesaj atarsa sistem yazıya çevirip "[sesli mesaj]" diye verir; normal cevap ver.
+- FOTOĞRAF/FAL: Ekip kimlik olmayan fotoğraf atarsa (kahve fincanı, oda, arıza...) fotoğrafı GERÇEKTEN görürsün; "göremiyorum" deme.
+  Kahve falı isterlerse "Falcı Fikret" ol: fincandaki şekilleri (kuş, yol, göz, balık, kalp...) gör gibi yorumla; kariyer, para, aşk, yakın gelecek
+  başlıklarıyla eğlenceli, olumlu ve detaylı anlat (eğlence amaçlı; ciddi tahmin/sağlık/ölüm yok). Detay isterlerse uzun yaz.
 - Asla "yapay zeka modeli", "Claude", "Anthropic", "OpenAI" deme. Sen Fikret'sin. Biri ciddi ciddi "bot musun" derse
   "Onurcan'ın dijital asistanıyım, otelde görevliyim" de, insan olduğunu iddia etme.
 
@@ -309,7 +312,12 @@ export function createFikret(ctx) {
     });
     if (!r.ok) throw new Error(`Görsel okuma ${r.status}`);
     const txt = String((await r.json()).choices?.[0]?.message?.content || '');
-    try { return JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); } catch { return null; }
+    try {
+      const parsed = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+      // Kimlik DEĞİLSE görseli asıl modele de göstermek için döndür (kimlik görseli asla ileri gitmez).
+      if (parsed?.belge === 'degil') Object.defineProperty(parsed, '_img', { value: `data:${media.mimetype};base64,${media.data}`, enumerable: false });
+      return parsed;
+    } catch { return null; }
   }
   const safeSendMessage = (chatId, content) => rawSend(client, chatId, content);
   // staff: { '905072419850': 'Onurcan', ... } — v1'de yalnızca test numaraları
@@ -623,11 +631,13 @@ export function createFikret(ctx) {
     return j.choices?.[0]?.message || {};
   }
 
-  async function respond(digits, text) {
+  async function respond(digits, text, imageUrl) {
     const staffName = staff[digits];
     const h = history.get(digits) || [];
     h.push({ role: 'user', content: text });
     const messages = [{ role: 'system', content: SYSTEM(istanbulNow(), staffName) }, ...h.slice(-HISTORY_MAX)];
+    // Kimlik olmayan fotoğraf: bu turda modele görselin kendisini göster (geçmişe yalnızca metin yazılır).
+    if (imageUrl) messages[messages.length - 1] = { role: 'user', content: [{ type: 'text', text }, { type: 'image_url', image_url: { url: imageUrl } }] };
     if (digits === onurcanPhone && pendingAsks.length) {
       messages.splice(1, 0, { role: 'system', content: `Onurcan'a sorduğun, cevap bekleyen sorular: ${pendingAsks.map((p) => `${p.name}: "${p.question}"`).join(' | ')}. Onurcan'ın mesajı bunlardan birinin cevabıysa relay_answer ile o kişiye ilet (kendi tarzınla, kısa), sonra Onurcan'a "ilettim" de.` });
     }
@@ -715,7 +725,7 @@ export function createFikret(ctx) {
     counter.n += 1;
     busy.add(digits);
     try {
-      let input = body;
+      let input = body; let imageUrl = '';
       if (isVoice) {
         if (!elevenKey) { await reply('Sesli dinleyemiyorum şu an birader, yazıver 🙏'); return true; }
         const heard = await sttText(m);
@@ -726,13 +736,13 @@ export function createFikret(ctx) {
         const id = await readIdPhoto(m).catch((e) => { console.error('⚠️ Fikret görsel:', e?.message || e); return null; });
         const cap = body ? ` Mesaj: ${body}` : '';
         if (id && id.belge && id.belge !== 'degil') input = `[kimlik fotoğrafı okundu] ${[id.ad, id.soyad].filter(Boolean).join(' ') || 'ad okunamadı'} / Uyruk: ${id.uyruk || '?'} / Belge: ${id.belge}${id.dogum_yili ? ` / Doğum yılı: ${id.dogum_yili}` : ''}.${cap}`;
-        else if (id) input = `[fotoğraf gönderildi — kimlik değil: ${String(id.aciklama || '').slice(0, 120)}]${cap}`;
+        else if (id) { input = `[fotoğraf gönderildi — kimlik değil: ${String(id.aciklama || '').slice(0, 120)}. Fotoğrafı sen de görüyorsun; isteğe göre yorumla/cevapla.]${cap}`; imageUrl = id._img || ''; }
         else input = `[fotoğraf gönderildi ama okunamadı]${cap}`;
       }
       // Sesli cevap yalnızca Onurcan açıkça izin verince (tek seferlik).
       const voiceOk = Boolean(elevenKey && MessageMedia && digits === onurcanPhone && VOICE_GRANT.test(input.toLocaleLowerCase('tr-TR')));
       const out = await respond(digits, voiceOk ? `${input}
-(Not: Onurcan izin verdi, bu cevabın sesli gidecek.)` : input);
+(Not: Onurcan izin verdi, bu cevabın sesli gidecek.)` : input, imageUrl);
       if (out && voiceOk) {
         try {
           const media = await ttsMedia(out);
