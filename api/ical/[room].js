@@ -1,3 +1,5 @@
+import { createHash } from 'crypto';
+
 // Her oda (Oda 1-10) için Airbnb & Expedia'ya verilecek canlı .ics takvim çıktısı
 export default async function handler(req, res) {
   const roomParam = String(req.query.room || '').replace(/\D/g, '');
@@ -30,16 +32,18 @@ export default async function handler(req, res) {
     `X-WR-CALNAME:Moda Suite Oda ${roomParam}`,
   ];
 
+  // Takvim herkese açık: rezervasyon kodu ve kanal yazılmaz; aynı kayıt her çekimde aynı kimliği alır.
+  const publicUid = (r) => createHash('sha256').update(`${r.external_uid || r.reservation_code}|${secret}`).digest('hex').slice(0, 32);
   for (const r of rows) {
     const dtStart = r.check_in.replace(/-/g, '');
     const dtEnd = r.check_out.replace(/-/g, '');
     lines.push(
       'BEGIN:VEVENT',
-      `UID:${r.external_uid || r.reservation_code}@modasuitehotel.com`,
+      `UID:${publicUid(r)}@modasuitehotel.com`,
       `DTSTAMP:${dtStamp}`,
       `DTSTART;VALUE=DATE:${dtStart}`,
       `DTEND;VALUE=DATE:${dtEnd}`,
-      `SUMMARY:Moda Suite Oda ${roomParam} Dolu (${r.channel})`,
+      `SUMMARY:Moda Suite Oda ${roomParam} Dolu`,
       'END:VEVENT'
     );
   }

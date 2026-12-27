@@ -19,7 +19,9 @@ import {
   Camera,
   QrCode,
 } from 'lucide-react';
-import { supabase } from '../lib/supabaseClient';
+import { supabase, setPortalCreds } from '../lib/supabaseClient';
+import { savedFx } from '../lib/kasaMath';
+import { LiveClock, FreezeWhile } from '../components/PanelPerf';
 import { scanIdDocument, scanIdDocuments, parseGuestImages } from '../lib/idScanner';
 import { downloadCsv, printHtmlReport } from '../lib/exportUtils';
 import { buildWelcomeUpsellMessage, buildMorningBreakfastMessage, buildEveningGardenMessage, detectGuestLanguage, buildZReportData, renderZReportJpeg, Z_REPORT_WHATSAPP_NUMBER } from '../lib/automationUtils';
@@ -28,6 +30,8 @@ import { getKbsCountryCode } from '../lib/kbsCountryMap';
 import { parseIdText, parseIdTexts } from '../lib/idTextParser';
 import * as XLSX from 'xlsx';
 import { HOLIDAY_RATE, nightlyPrice } from '../utils/pricing';
+import { formatPhoneDisplay } from '../utils/phone';
+import { BANK_ACCOUNT } from '../components/PaymentPanel';
 import PaymentNoticesPanel from '../components/PaymentNoticesPanel';
 import PaymentLinkTool from '../components/PaymentLinkTool';
 import RoomExtrasPanel from '../components/RoomExtrasPanel';
@@ -212,33 +216,12 @@ export default function YonetimApp() {
   const [ganttFullscreen, setGanttFullscreen] = useState(false);
   const ganttScrollRef = useRef(null);
   const hkChecklistRef = useRef(null);
-  const [liveClock, setLiveClock] = useState(() => new Date());
-  useEffect(() => {
-    const t = setInterval(() => setLiveClock(new Date()), 1000);
-    return () => clearInterval(t);
-  }, []);
   const [installPrompt, setInstallPrompt] = useState(null);
   useEffect(() => {
     const handler = (e) => { e.preventDefault(); setInstallPrompt(e); };
     window.addEventListener('beforeinstallprompt', handler);
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
-  useEffect(() => {
-    const onEsc = (e) => {
-      if (e.key !== 'Escape') return;
-      if (zoomedIdPhoto) { setZoomedIdPhoto(null); return; }
-      if (confirmAction) { setConfirmAction(null); return; }
-      if (selectedPortfolioGuest) { setSelectedPortfolioGuest(null); return; }
-      if (selectedRoomModal) { setSelectedRoomModal(null); setFocusedResId(null); return; }
-      if (activeKpiModal) { setActiveKpiModal(null); return; }
-      if (showNewBookingForm) { setShowNewBookingForm(false); return; }
-      if (showRemainingModal) { setShowRemainingModal(false); return; }
-      if (ganttFullscreen) { setGanttFullscreen(false); return; }
-      if (chatOpen) { setChatOpen(false); }
-    };
-    window.addEventListener('keydown', onEsc);
-    return () => window.removeEventListener('keydown', onEsc);
-  });
   const [staffLoginForm, setStaffLoginForm] = useState({ code: '', pin: '' });
   const [authEmail, setAuthEmail] = useState('admin@modasuitehotel.com');
   const [authPass, setAuthPass] = useState('');
@@ -258,6 +241,15 @@ export default function YonetimApp() {
   });
   const effectiveRole = expectedStaffRole || (staffSession?.role ? staffSession.role : (session ? roleView : 'reception'));
   const isPatron = !expectedStaffRole && (effectiveRole === 'patron' || effectiveRole === 'developer');
+  // PIN girişinde tablo istekleri sunucudaki PIN doğrulamalı geçitten gider (bkz. lib/supabaseClient.js)
+  setPortalCreds(!session && staffSession?.staff_code && (staffPinRef.current || staffPin)
+    ? { staff_code: staffSession.staff_code, pin_code: staffPinRef.current || staffPin }
+    : null);
+  useEffect(() => {
+    const onFail = (e) => setTimeout(() => setStatusMsg(`⛔ Kaydedilmedi: ${e.detail}`), 400);
+    window.addEventListener('ms-portal-write-failed', onFail);
+    return () => window.removeEventListener('ms-portal-write-failed', onFail);
+  }, []);
   const [mobileGanttDay, setMobileGanttDay] = useState(() => localYmd(new Date()));
   const [kasaSec, setKasaSec] = useState('hesaplar');
   const [activeTab, setActiveTab] = useState(
@@ -321,6 +313,8 @@ export default function YonetimApp() {
   const [kbsDateMode, setKbsDateMode] = useState('today');
   const [kbsCustomDate, setKbsCustomDate] = useState(localYmd(new Date()));
   const [guests, setGuests] = useState([]);
+  const [paymentNotices, setPaymentNotices] = useState([]);
+  const [aiReceiptChecks, setAiReceiptChecks] = useState({}); // { [notice.id]: {busy, result, error} }
   const [orders, setOrders] = useState([]);
   const [inventory, setInventory] = useState([]);
   const [ledger, setLedger] = useState([]);
@@ -379,12 +373,7 @@ export default function YonetimApp() {
   const [scanProgress, setScanProgress] = useState('');
   const [zoomedIdPhoto, setZoomedIdPhoto] = useState(null);
   const [moveTargetRoom, setMoveTargetRoom] = useState(7);
-  const [fxRates, setFxRates] = useState(() => {
-    try {
-      const saved = localStorage.getItem('ms_fx_rates');
-      return saved ? JSON.parse(saved) : { EUR: 38.5, USD: 35.5 };
-    } catch { return { EUR: 38.5, USD: 35.5 }; }
-  });
+  const [fxRates, setFxRates] = useState(() => { const f = savedFx(); return { EUR: f.EUR, USD: f.USD }; });
   const [fxMeta, setFxMeta] = useState('');
   const fetchLiveFxRates = async (silent = true) => {
     try {
@@ -481,10 +470,11 @@ export default function YonetimApp() {
   };
   const redeemCouponInline = async (code) => {
     try {
+      const { headers, creds } = await staffApiAuth();
       const r = await fetch('https://panel.modasuitehotel.com/api/coupon', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'redeem', code, staff_override: true, staff_name: staffSession?.full_name || session?.user?.email || 'Personel' }),
+        headers,
+        body: JSON.stringify({ action: 'redeem', ...creds, code, staff_override: true, staff_name: staffSession?.full_name || session?.user?.email || 'Personel' }),
       });
       const d = await r.json();
       if (r.ok && d.ok) {
@@ -935,10 +925,10 @@ export default function YonetimApp() {
   useEffect(() => {
     if (isPatron) return;
     const roleTabs = {
-      reception: ['rezervasyon', 'pms', 'kbs', 'history'],
+      reception: ['rezervasyon', 'pms', 'kbs', 'history', 'coupons'],
       kitchen: ['kds'],
       housekeeping: ['hk'],
-      technical: ['rezervasyon', 'pms', 'kbs', 'history', 'kds', 'hk', 'cameras'],
+      technical: ['rezervasyon', 'pms', 'kbs', 'history', 'kds', 'hk', 'cameras', 'wifi'],
     };
     const allowed = roleTabs[effectiveRole] || ['pms'];
     if (!allowed.includes(activeTab)) {
@@ -950,7 +940,7 @@ export default function YonetimApp() {
   }, [isPatron, effectiveRole, activeTab, activeKpiModal]);
 
   useEffect(() => {
-    if (!session) return undefined;
+    if (!session && !(staffSession && isPatron)) return undefined;
     let alive = true;
     // Ödeme günü gelen Airbnb ödemelerini kasa defterine yaz (tekrarsız); yeni satır eklendiyse defteri yenile
     supabase.rpc('sync_ota_payouts_to_ledger').then(({ data }) => { if (alive && Number(data) > 0) void loadAll(); });
@@ -958,7 +948,7 @@ export default function YonetimApp() {
       .gte('line_date', '2026-12-01').order('line_date', { ascending: false }).limit(2000)
       .then(({ data }) => { if (alive && Array.isArray(data)) setOtaPayoutRows(data); });
     return () => { alive = false; };
-  }, [session, ledger.length]);
+  }, [session, staffSession, isPatron, ledger.length]);
 
   // Kayıt sırasında başlamış bir yükleme ESKİ veriyi getirip yeni kaydın üstüne yazmasın ("kaydettim, sıfırlandı" hatası)
   const dataEpochRef = useRef(0);
@@ -1081,10 +1071,26 @@ export default function YonetimApp() {
           ? portalData.orders
           : (Array.isArray(notifRes?.orders) ? notifRes.orders : []);
         setOrders(resolvedOrders);
-        const resolvedLedger = Array.isArray(portalData.ledger) && portalData.ledger.length > 0
-          ? portalData.ledger
-          : (Array.isArray(notifRes?.ledger) ? notifRes.ledger : []);
-        setLedger(resolvedLedger);
+        // Kasa: bildirim servisi yanıt vermediyse geçitten ayrıca iste; o da olmazsa ekrandaki son doğru veriyi koru (0 gösterme)
+        let resolvedLedger = Array.isArray(notifRes?.ledger) ? notifRes.ledger : null;
+        const mgrRole = staffSession.role === 'patron' || staffSession.role === 'developer';
+        if (mgrRole && !resolvedLedger?.length) {
+          const lr = await supabase.from('finance_ledger').select('*').gte('entry_date', '2026-12-01').order('entry_date', { ascending: false }).order('created_at', { ascending: false }).limit(3000);
+          if (!lr.error && lr.data?.length) resolvedLedger = lr.data;
+        }
+        if (resolvedLedger?.length || !mgrRole) setLedger(resolvedLedger || []);
+        else { resolvedLedger = ledger; setStatusMsg('⚠️ Kasa verisi şu an alınamadı; ekrandaki son bilgi gösteriliyor.'); }
+        if (mgrRole) {
+          void Promise.all([
+            supabase.from('ical_feeds').select('*, rooms(room_number, name)').order('room_id'),
+            supabase.from('hotel_digital_accounts').select('*').order('service_name'),
+            supabase.from('social_posts_queue').select('*').order('created_at', { ascending: false }).limit(20),
+          ]).then(([fe, da, sq]) => {
+            if (fe.data) setIcalFeeds(fe.data);
+            if (da.data) setDigitalAccounts(da.data);
+            if (sq.data) setSocialQueue(sq.data);
+          });
+        }
         if (Array.isArray(portalData.hk_logs)) processHkLogs(portalData.hk_logs, nextRooms);
         if (Array.isArray(portalData.menu_items)) setMenuItems(portalData.menu_items);
         setOfflineCacheMeta({ active: false, at: new Date().toISOString(), reason: '' });
@@ -1306,6 +1312,12 @@ export default function YonetimApp() {
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'staff_messages' }, () => fetchChatMessages(true))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'folio_order_items' }, () => scheduleLoadAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'payment_notices' }, (payload) => {
+        if (payload?.eventType === 'INSERT' && payload?.new) {
+          pushLiveNotification('💳 Yeni Dekont Yüklendi', `${payload.new.full_name || 'Misafir'} • ₺${Number(payload.new.amount || 0).toLocaleString('tr-TR')}`, 'info');
+        }
+        loadPaymentNotices();
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'cafe_menu_items' }, () => scheduleLoadAll())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'cafe_inventory' }, () => scheduleLoadAll())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'ical_feeds' }, () => scheduleLoadAll())
@@ -1340,6 +1352,7 @@ export default function YonetimApp() {
         if (signalLive && !wasLive && Date.now() - lastResumeSyncAt > 15000) scheduleLoadAll(); // bağlantı geri geldi: kaçanları al
       });
     fetchChatMessages(false);
+    loadPaymentNotices();
     const chatPoll = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       fetchChatMessages(true);
@@ -1384,14 +1397,17 @@ export default function YonetimApp() {
       if (confirmAction) { setConfirmAction(null); return; }
       if (zoomedIdPhoto) { setZoomedIdPhoto(null); return; }
       if (editingGuestId) { setEditingGuestId(null); return; }
+      if (selectedPortfolioGuest) { setSelectedPortfolioGuest(null); return; }
       if (showNewBookingForm) { setShowNewBookingForm(false); return; }
-      if (selectedRoomModal) { setSelectedRoomModal(null); return; }
+      if (selectedRoomModal) { setSelectedRoomModal(null); setFocusedResId(null); return; }
       if (activeKpiModal) { setActiveKpiModal(null); return; }
-      if (showRemainingModal) { setShowRemainingModal(false); }
+      if (showRemainingModal) { setShowRemainingModal(false); return; }
+      if (ganttFullscreen) { setGanttFullscreen(false); return; }
+      if (chatOpen) { setChatOpen(false); }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [confirmAction, zoomedIdPhoto, editingGuestId, showNewBookingForm, selectedRoomModal, activeKpiModal, showRemainingModal]);
+  }, [confirmAction, zoomedIdPhoto, editingGuestId, selectedPortfolioGuest, showNewBookingForm, selectedRoomModal, activeKpiModal, showRemainingModal, ganttFullscreen, chatOpen]);
 
   const getDeviceAuditInfo = async () => {
     const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
@@ -1497,6 +1513,138 @@ export default function YonetimApp() {
     setStatusMsg(/Çok fazla/i.test(String(msg || ''))
       ? '🔒 Çok fazla hatalı PIN denemesi. 15 dakika sonra tekrar giriş yapın.'
       : '🔑 Oturum süresi doldu veya PIN değişti. Lütfen Personel ID ve PIN ile tekrar giriş yapın.');
+  };
+
+  // Dekontlar (payment_notices): Oda Detay Kutusu + Dekontlar panelinin ortak veri kaynağı.
+  // rezervasyon bilgisiyle (oda adı, tarih, kalan bakiye) embed edilmiş gelir, kutuda ayrıca sorgu atmaya gerek kalmaz.
+  const loadPaymentNotices = async () => {
+    const { data, error } = await supabase
+      .from('payment_notices')
+      .select('*, reservations(id, reservation_code, room_id, check_in, check_out, paid_amount, remaining_balance, currency, rooms(room_number, name))')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (!error && data) setPaymentNotices(data);
+  };
+
+  const getReceiptSignedUrl = async (path) => {
+    const { data, error } = await supabase.storage.from('payment_receipts').createSignedUrl(path, 300);
+    if (error || !data?.signedUrl) { setStatusMsg('Dekont açılamadı.'); return null; }
+    return data.signedUrl;
+  };
+
+  // Dekont otomatik kontrolü: tutar, alıcı (bizim IBAN/ünvan) ve gönderen adı misafir/rezervasyon adıyla uyuşuyor mu.
+  // SADECE işaretler — onay/red kararını hâlâ insan verir (owner'ın standing kuralı değişmedi).
+  const checkReceiptWithAi = async (n) => {
+    setAiReceiptChecks((prev) => ({ ...prev, [n.id]: { busy: true } }));
+    try {
+      const url = await getReceiptSignedUrl(n.receipt_path);
+      if (!url) { setAiReceiptChecks((prev) => ({ ...prev, [n.id]: { error: 'Dekont açılamadı.' } })); return; }
+      const { headers, creds } = await staffApiAuth();
+      const res = await fetch(window.location.hostname.includes('vercel.app') ? '/api/ai-parse' : 'https://panel.modasuitehotel.com/api/ai-parse', {
+        method: 'POST', headers,
+        body: JSON.stringify({
+          mode: 'receipt_check', receipt_url: url, ...creds,
+          expected: {
+            amount: Number(n.amount || 0),
+            guest_name: n.full_name,
+            bank_holder: BANK_ACCOUNT.holder,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || data?.error) { setAiReceiptChecks((prev) => ({ ...prev, [n.id]: { error: data?.error || 'Kontrol başarısız.' } })); return; }
+      setAiReceiptChecks((prev) => ({ ...prev, [n.id]: { result: data } }));
+    } catch (e) {
+      setAiReceiptChecks((prev) => ({ ...prev, [n.id]: { error: e?.message || 'Kontrol başarısız.' } }));
+    }
+  };
+
+  const openReceiptPreview = async (path) => {
+    const url = await getReceiptSignedUrl(path);
+    if (url && typeof window !== 'undefined') window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  // Misafire dekont onayı/reddi sonrası giden bildirim mesajını kuyruğa yazar (bot gönderir).
+  const queueGuestWaMessage = async (phone, message) => {
+    const digits = String(phone || '').replace(/\D/g, '');
+    if (digits.length < 10) return;
+    await supabase.from('automation_logs').insert({ job_name: 'wa_outbox', status: 'pending', details: { phone: digits, source: 'payment_review', message } });
+  };
+
+  // "Ödeme geldi" (Oda Detay Kutusu'ndan): kasaya işler, rezervasyonu günceller, kapora durumunu kapatır,
+  // misafire oda/tarih/tutar/kalan bakiye/durum-linki içeren detaylı onay mesajı gönderir.
+  const approvePaymentNotice = async (n) => {
+    const amt = Number(n.amount || 0);
+    const res = n.reservations;
+    const first = String(n.full_name || '').trim().split(' ')[0];
+    if (!res || amt <= 0) {
+      await supabase.from('payment_notices').update({ status: 'approved', reviewed_at: new Date().toISOString() }).eq('id', n.id);
+      await loadPaymentNotices();
+      await recordStaffAction('DEKONT_ONAY', n.reservation_code || n.id, `${n.full_name} dekontu onaylandı (rezervasyon eşleşmedi, tutar elle girilecek)`);
+      setStatusMsg('Dekont onaylandı. Rezervasyon kodu eşleşmediği için tutarı rezervasyon kartından girin.');
+      return;
+    }
+    const rem = Number(res.remaining_balance || 0);
+    if (amt > rem + 0.5) {
+      setStatusMsg(`⚠️ Dekont tutarı (₺${amt.toLocaleString('tr-TR')}) kalan borçtan (₺${rem.toLocaleString('tr-TR')}) fazla. Tutarı rezervasyon kartından elle girin.`);
+      return;
+    }
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const roomNo = res.rooms?.room_number || res.room_id;
+    const { data: claimed, error: cErr } = await supabase.from('payment_notices')
+      .update({ status: 'approved', reviewed_at: new Date().toISOString() }).eq('id', n.id).eq('status', 'pending').select('id');
+    if (cErr || !claimed?.length) {
+      setStatusMsg(cErr ? `Dekont onaylanamadı: ${cErr.message}` : 'Bu dekont zaten işlenmiş. Liste yenilendi.');
+      await loadPaymentNotices();
+      return;
+    }
+    const ok = await addLedger({
+      entry_date: today, entry_type: 'gelir', category: 'konaklama',
+      payment_method: `IBAN (Gulex Şirket) [${res.currency || 'TRY'}]`, amount: amt,
+      description: `Oda ${roomNo} • Havale dekontu • ${n.full_name} (${res.reservation_code})`,
+    });
+    if (!ok) { await supabase.from('payment_notices').update({ status: 'pending', reviewed_at: null }).eq('id', n.id); await loadPaymentNotices(); return; }
+    const nextPaid = Number(res.paid_amount || 0) + amt;
+    const remainingAfter = Math.max(0, rem - amt);
+    const fullyPaid = remainingAfter <= 0.5;
+    const patch = { paid_amount: nextPaid, payment_status: fullyPaid ? 'paid' : 'partial', deposit_status: 'paid' };
+    const { error: uErr } = await supabase.from('reservations').update(patch).eq('id', res.id);
+    if (uErr) { setStatusMsg(`⚠️ Kasaya yazıldı ama rezervasyona işlenemedi: ${uErr.message}. Rezervasyon kartından düzeltin.`); return; }
+    setReservations((prev) => prev.map((r) => (r.id === res.id ? { ...r, ...patch } : r)));
+    await loadPaymentNotices();
+    await recordStaffAction('DEKONT_ONAY', res.reservation_code, `₺${amt.toLocaleString('tr-TR')} onaylandı, kasaya ve rezervasyona işlendi`);
+    await queueGuestWaMessage(n.phone, [
+      '🌿 *MODA SUITE HOTEL*', '',
+      `${first ? `Merhaba ${first},` : 'Merhaba,'} ödemeniz onaylandı, rezervasyonunuz kesinleşti ✅`,
+      '┈┈┈┈┈┈┈┈┈┈┈┈┈┈',
+      `🔖 Rezervasyon kodu: ${res.reservation_code}`,
+      `🏨 ${res.rooms?.name || `Oda ${roomNo}`}`,
+      `📅 ${res.check_in} → ${res.check_out}`,
+      `💳 Bu ödeme: ₺${amt.toLocaleString('tr-TR')}`,
+      !fullyPaid ? `💰 Kalan bakiye: ₺${remainingAfter.toLocaleString('tr-TR')}` : '✅ Toplam bakiye kapandı',
+      '┈┈┈┈┈┈┈┈┈┈┈┈┈┈', '',
+      `Rezervasyon durumunuzu dilediğiniz zaman kontrol edin: https://www.modasuitehotel.com/?durum=${encodeURIComponent(res.reservation_code)}`,
+      '', 'Sizi ağırlamayı sabırsızlıkla bekliyoruz 🌿', '_Moda Suite Hotel_',
+    ].join('\n'));
+    setStatusMsg(`✅ ₺${amt.toLocaleString('tr-TR')} kasaya ve ${res.reservation_code} rezervasyonuna işlendi.`);
+  };
+
+  // "Dekont Reddi": dekontu reddeder, misafire NEDEN belirterek bilgilendirme gönderir (doğru dekont/tutar isteği).
+  const rejectPaymentNotice = async (n, reason) => {
+    const res = n.reservations;
+    const first = String(n.full_name || '').trim().split(' ')[0];
+    await supabase.from('payment_notices').update({ status: 'rejected', reviewed_at: new Date().toISOString(), note: reason ? `${n.note || ''}\n[RED: ${reason}]` : n.note }).eq('id', n.id);
+    await loadPaymentNotices();
+    await recordStaffAction('DEKONT_RED', res?.reservation_code || n.id, reason || 'Dekont reddedildi');
+    await queueGuestWaMessage(n.phone, [
+      `${first ? `Merhaba ${first},` : 'Merhaba,'} yüklediğiniz dekontu inceledik ama onaylayamadık ❌`,
+      reason ? `Sebep: ${reason}` : 'Dekont bilgileri (tutar/hesap) rezervasyonla eşleşmedi.',
+      res?.reservation_code ? `Lütfen doğru dekontu ${res.reservation_code} kodlu rezervasyonunuz için tekrar yükleyin.` : 'Lütfen doğru dekontu tekrar yükleyin.',
+      res?.reservation_code ? `https://www.modasuitehotel.com/?odeme=${encodeURIComponent(res.reservation_code)}` : '',
+      '', 'Sorularınız için bize yazabilirsiniz. _Moda Suite Hotel_',
+    ].filter(Boolean).join('\n'));
+    setStatusMsg('Dekont reddedildi, misafire bilgi gönderildi.');
   };
 
   const fetchChatMessages = async (allowNotify = false) => {
@@ -1934,6 +2082,7 @@ export default function YonetimApp() {
     return Array.from(pool.values()).filter((x) => {
       if (x.id === resRow.id || ['cancelled', 'blocked', 'no_show'].includes(x.status)) return false;
       if (Number(x.remaining_balance || 0) <= 0.5) return false;
+      if (String(x.check_in) > localYmd(new Date())) return false; // ileri tarihli rezervasyon henüz borç değildir
       if (Math.abs(new Date(`${x.check_in}T12:00:00`).getTime() - baseMs) > 30 * 86400000) return false;
       const crossNote = (resRow.notes || '').includes(x.reservation_code) || (x.notes || '').includes(resRow.reservation_code);
       if (crossNote) return true;
@@ -1993,30 +2142,36 @@ export default function YonetimApp() {
     const linkedOpen = nextStatus === 'checked_out' ? getLinkedOpenStays(resRow) : [];
     const ownDue = Number(resRow.remaining_balance || 0);
     if (nextStatus === 'checked_out' && !forceUnpaidCheckout && (ownDue > 0 || linkedOpen.length > 0)) {
-      const sym = currencySymbol(resRow.currency);
-      const sameCur = linkedOpen.every((x) => (x.currency || 'TRY') === (resRow.currency || 'TRY'));
-      const linkedSum = linkedOpen.reduce((a, x) => a + Number(x.remaining_balance || 0), 0);
-      const grand = ownDue + (sameCur ? linkedSum : 0);
-      const linkedTxt = linkedOpen.map((x) => `• Oda ${x.rooms?.room_number || x.room_id} (${x.reservation_code}, ${fmtDateTR(x.check_in)}→${fmtDateTR(x.check_out)}): ${currencySymbol(x.currency)}${Number(x.remaining_balance).toLocaleString('tr-TR')} ÖDENMEDİ`).join('\n');
+      const money = (list) => ['TRY', 'EUR', 'USD'].map((c) => [c, list.filter((x) => (x.currency || 'TRY') === c).reduce((t, x) => t + Number(x.remaining_balance || 0), 0)])
+        .filter(([, v]) => v > 0).map(([c, v]) => `${currencySymbol(c)}${v.toLocaleString('tr-TR')}`).join(' + ');
+      const collectAndLeave = (list) => {
+        setConfirmAction({
+          title: `${money(list)} tahsil et ve çıkış ver — Oda ${roomNum}`,
+          message: 'Para nereye girdi?',
+          details: list.map((x) => `• Oda ${x.rooms?.room_number || x.room_id} (${x.reservation_code}): ${money([x])}`).join('\n'),
+          tone: 'emerald',
+          choices: payMethodChoices(async (method) => {
+            for (const x of list) {
+              // tahsilat başarısızsa çıkış verilmez (borç sessizce kaybolmasın)
+              if (!(await collectReservationBalance(x, method))) { setStatusMsg(`⚠️ Oda ${x.rooms?.room_number || x.room_id} (${x.reservation_code}) tahsil edilemedi. Çıkış verilmedi.`); return; }
+            }
+            await updateReservationStatus({ ...resRow, remaining_balance: 0 }, 'checked_out', true);
+          }),
+        });
+      };
+      if (!linkedOpen.length) { collectAndLeave([resRow]); return; }
+      const all = [...(ownDue > 0 ? [resRow] : []), ...linkedOpen];
       setConfirmAction({
-        title: `💳 Kalan Bakiye Uyarısı (Oda ${roomNum})`,
-        message: linkedOpen.length
-          ? `⚠️ Bu misafirin ${linkedOpen.length > 1 ? 'diğer odalarında' : 'önceki/diğer odasında'} da ödenmemiş borç var! TOPLAM tahsil edilecek: ${sym}${grand.toLocaleString('tr-TR')}`
-          : `Oda ${roomNum} çıkış yapıyor ancak ${sym}${ownDue.toLocaleString('tr-TR')} bakiye henüz tahsil edilmedi!`,
-        details: `${ownDue > 0 ? `• Oda ${roomNum} (bu kayıt): ${sym}${ownDue.toLocaleString('tr-TR')}\n` : ''}${linkedTxt}${linkedOpen.length ? '\n\nHepsini tahsil edip kasaya işleyerek güvenli çıkış verin.' : '\nTahsil edip kasaya işleyerek güvenli çıkış vermek ister misiniz?'}`,
-        confirmLabel: `💳 ${sym}${grand.toLocaleString('tr-TR')} ${linkedOpen.length ? 'TÜMÜNÜ ' : ''}Tahsil Et & Çıkış Ver`,
-        tone: linkedOpen.length ? 'rose' : 'amber',
-        onConfirm: async () => {
-          if (ownDue > 0) {
-            const ok = await collectReservationBalance(resRow);
-            if (!ok) return; // tahsilat başarısızsa çıkış verilmez (borç sessizce kaybolmasın)
-          }
-          for (const x of linkedOpen) {
-            const okL = await collectReservationBalance(x);
-            if (!okL) { setStatusMsg(`⚠️ Oda ${x.rooms?.room_number || x.room_id} (${x.reservation_code}) borcu tahsil edilemedi — çıkış verilmedi.`); return; }
-          }
-          await updateReservationStatus({ ...resRow, remaining_balance: 0 }, 'checked_out', true);
-        },
+        title: `💳 Bu misafirin başka borcu da var (Oda ${roomNum})`,
+        message: `Toplam: ${money(all)}. Hangisi ödendi?`,
+        details: all.map((x) => `• Oda ${x.rooms?.room_number || x.room_id} (${x.reservation_code}, ${fmtDateTR(x.check_in)}→${fmtDateTR(x.check_out)}): ${money([x])}${x.id === resRow.id ? ' (bu oda)' : ''}`).join('\n'),
+        tone: 'rose',
+        choices: [
+          { label: `✅ Hepsi ödendi: ${money(all)} (${all.length} kayıt)`, cls: 'bg-emerald-500 hover:bg-emerald-400 text-black', onSelect: () => collectAndLeave(all) },
+          ownDue > 0
+            ? { label: `🏨 Yalnız bu oda ödendi: ${money([resRow])}, diğer borç açık kalsın`, cls: 'bg-amber-400 hover:bg-amber-300 text-black', onSelect: () => collectAndLeave([resRow]) }
+            : { label: '🚪 Ödeme alınmadı: çıkış ver, diğer borç açık kalsın', cls: 'bg-amber-400 hover:bg-amber-300 text-black', onSelect: () => updateReservationStatus(resRow, 'checked_out', true) },
+        ],
       });
       return;
     }
@@ -2844,17 +2999,17 @@ export default function YonetimApp() {
     await loadAll();
   };
 
-  const collectReservationBalance = async (resRow) => {
+  const collectReservationBalance = async (resRow, method = '') => {
     if (payBusyRef.current) return false;
     payBusyRef.current = true;
     try {
-      return await collectReservationBalanceInner(resRow);
+      return await collectReservationBalanceInner(resRow, method);
     } finally {
       payBusyRef.current = false;
     }
   };
 
-  const collectReservationBalanceInner = async (resRow) => {
+  const collectReservationBalanceInner = async (resRow, method = '') => {
     const due = Number(resRow.remaining_balance || 0);
     if (due <= 0) return true;
     const cur = resRow.currency || 'TRY';
@@ -2862,8 +3017,8 @@ export default function YonetimApp() {
     // OTA (Airbnb/Expedia) rezervasyonda oda bedelini platform öder; otelde kalan sadece ekstralardır.
     // Ekstra misafirden otelde alınır: kasaya "Airbnb" diye değil, gerçek yöntemle (Nakit/POS/IBAN) yazılır.
     const isOtaCollector = /_payout$/.test(String(resRow.payment_collector || '')) || ['airbnb', 'expedia', 'booking', 'hotels_com'].includes(String(resRow.channel || '').toLowerCase());
-    let methodBase = collectorToLedgerMethod(resRow.payment_collector);
-    if (isOtaCollector) {
+    let methodBase = method || collectorToLedgerMethod(resRow.payment_collector);
+    if (isOtaCollector && !method) {
       const pick = typeof window !== 'undefined' ? window.prompt(`Ekstra ${currencySymbol(resRow.currency || 'TRY')}${due} misafirden nasıl alındı?
 1 = Nakit
 2 = POS / Kart
@@ -2910,6 +3065,25 @@ export default function YonetimApp() {
     return true;
   };
 
+  // Tahsilatta para nereye girdi, her seferinde sorulur. (Eskiden tek dokunuş tüm borcu tahmini yöntemle kasaya yazıyordu.)
+  const payMethodChoices = (run) => [
+    ['💵 Nakit', 'Nakit', 'bg-emerald-500 hover:bg-emerald-400 text-black'],
+    ['💳 POS / Kart', 'POS', 'bg-sky-400 hover:bg-sky-300 text-black'],
+    ['🏢 Şirket IBAN', 'IBAN (Gulex Şirket)', 'bg-indigo-400 hover:bg-indigo-300 text-black'],
+    ['👤 Şahıs IBAN', 'IBAN (Nurcan)', 'bg-white/15 hover:bg-white/25 text-white'],
+  ].map(([label, method, cls]) => ({ label, cls, onSelect: () => run(method) }));
+  const askCollect = (r) => {
+    const amt = `${currencySymbol(r.currency)}${Number(r.remaining_balance || 0).toLocaleString('tr-TR')}`;
+    const who = (r.reservation_guests || []).map((g) => g.full_name).filter(Boolean)[0] || r.reservation_code;
+    setConfirmAction({
+      title: `${amt} tahsil et — Oda ${r.rooms?.room_number || r.room_id}`,
+      message: `${who} (${r.reservation_code}) kalan borcun tamamını ödedi. Para nereye girdi?`,
+      details: 'Bir kısmını ödediyse vazgeçin, oda detayındaki "Tahsil Et" kutusuna tutarı yazın.',
+      tone: 'emerald',
+      choices: payMethodChoices((method) => collectReservationBalance(r, method)),
+    });
+  };
+
   const openSmartClearDebtModal = (r) => {
     const rmNo = r.rooms?.room_number || r.room_id;
     const sym = currencySymbol(r.currency);
@@ -2925,7 +3099,7 @@ export default function YonetimApp() {
           ? [{
               label: `💵 Ödeme Alındı → Kasaya İşle & Sıfırla (+${sym}${remAmt.toLocaleString('tr-TR')})`,
               cls: 'bg-emerald-500 hover:bg-emerald-400 text-black',
-              onSelect: () => collectReservationBalance(r),
+              onSelect: () => askCollect(r),
             }]
           : []),
         ...(isPatron ? [{
@@ -3272,8 +3446,8 @@ export default function YonetimApp() {
               </div>
             </div>
             <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-amber-200 bg-white/[0.06] border border-white/10 rounded-xl px-3 py-1.5">
-            <span>📅 {liveClock.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', weekday: 'long' })}</span>
-            <span className="text-emerald-300 font-bold">🕒 {liveClock.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+            <span>📅 <LiveClock part="date" /></span>
+            <span className="text-emerald-300 font-bold">🕒 <LiveClock /></span>
           </div>
           {authError && <p className="text-xs text-rose-300 bg-rose-500/15 p-2.5 rounded-xl">{authError}</p>}
             <input required placeholder="Personel ID" value={staffLoginForm.code} onChange={(e) => setStaffLoginForm({ ...staffLoginForm, code: e.target.value })} className="w-full rounded-xl bg-white/[0.07] border border-white/15 px-3.5 py-2.5 text-sm text-white uppercase" />
@@ -3297,8 +3471,8 @@ export default function YonetimApp() {
             </div>
           </div>
           <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-amber-200 bg-white/[0.06] border border-white/10 rounded-xl px-3 py-1.5">
-            <span>📅 {liveClock.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', weekday: 'long' })}</span>
-            <span className="text-emerald-300 font-bold">🕒 {liveClock.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+            <span>📅 <LiveClock part="date" /></span>
+            <span className="text-emerald-300 font-bold">🕒 <LiveClock /></span>
           </div>
           {authError && <p className="text-xs text-rose-300 bg-rose-500/15 p-2.5 rounded-xl">{authError}</p>}
           <form onSubmit={handleLogin} className="space-y-3">
@@ -3788,9 +3962,9 @@ export default function YonetimApp() {
           </div>
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <div className="px-2.5 sm:px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-[11px] sm:text-xs font-mono text-amber-200 flex items-center gap-1.5 sm:gap-2 shadow-inner">
-              <span className="hidden sm:inline">📅 {liveClock.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', weekday: 'long' })}</span>
+              <span className="hidden sm:inline">📅 <LiveClock part="date" /></span>
               <span className="hidden sm:inline text-white/25">|</span>
-              <span className="text-emerald-300 font-bold">🕒 {liveClock.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}<span className="hidden sm:inline">:{liveClock.toLocaleTimeString('tr-TR', { second: '2-digit' })}</span></span>
+              <span className="text-emerald-300 font-bold">🕒 <LiveClock seconds={false} /></span>
             </div>
             {(() => {
               const src = historyReservations.length ? historyReservations : reservations;
@@ -3882,7 +4056,7 @@ export default function YonetimApp() {
             { id: 'hk', label: '🧹 Temizlik', roles: ['patron', 'housekeeping', 'technical'] },
             { id: 'import', label: '📥 Aktarım & WA', roles: ['patron'] },
             { id: 'marketing', label: '📱 QR & Sosyal', roles: ['patron'] },
-            { id: 'coupons', label: '🎁 Kuponlar & Analitik', roles: ['patron', 'developer', 'reception', 'kitchen'] },
+            { id: 'coupons', label: '🎁 Kuponlar & Analitik', roles: ['patron', 'developer', 'reception'] },
             { id: 'coworking', label: '💼 Coworking', roles: ['patron'] },
             { id: 'cameras', label: '📹 Kameralar', roles: ['patron', 'technical'] },
             { id: 'wifi', label: '📶 Wi-Fi & Cihazlar', roles: ['patron', 'technical'] },
@@ -4012,6 +4186,7 @@ export default function YonetimApp() {
           </div>
         )}
 
+        <FreezeWhile tabKey={activeTab} frozen={Boolean(selectedRoomModal || showNewBookingForm || activeKpiModal || showModaAi)} render={() => (<>
         {/* TAB 0 & 1: REZERVASYON ÇİZELGESİ & PMS DOLULUK */}
         {(activeTab === 'pms' || activeTab === 'rezervasyon') && (
           <div className="space-y-6">
@@ -5647,7 +5822,7 @@ export default function YonetimApp() {
               );
             })()}
             {(activeTab === 'pms' || activeTab === 'rezervasyon') && <PaymentLinkTool rooms={rooms} />}
-            {(activeTab === 'pms' || activeTab === 'rezervasyon') && isPatron && session && <PaymentNoticesPanel onPosted={() => { void loadAll(); }} />}
+            {(activeTab === 'pms' || activeTab === 'rezervasyon') && isPatron && <PaymentNoticesPanel apiAuth={staffApiAuth} onPosted={() => { void loadAll(); }} />}
 
             {/* Rezervasyon Listesi (Hem 1. Rezervasyon Çizelgesi hem 2. PMS & Doluluk sekmesinde görünür) */}
             {(activeTab === 'pms' || activeTab === 'rezervasyon') && (
@@ -5811,7 +5986,7 @@ export default function YonetimApp() {
                         <div className="flex justify-between items-center pt-1 border-t border-white/10">
                           <span>Toplam: <strong>{currencySymbol(r.currency)}{r.guest_paid_total}</strong> • Kalan: <strong className={Number(r.remaining_balance || 0) > 0 ? 'text-rose-300' : 'text-emerald-300'}>{currencySymbol(r.currency)}{r.remaining_balance}</strong></span>
                           <div className="flex gap-1">
-                            {Number(r.remaining_balance || 0) > 0 && !isCancelled && !isBlocked && <button type="button" onClick={() => collectReservationBalance(r)} className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-200 font-bold">Tahsil</button>}
+                            {Number(r.remaining_balance || 0) > 0 && !isCancelled && !isBlocked && <button type="button" onClick={() => askCollect(r)} className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-200 font-bold">Tahsil</button>}
                             {!isPast && !isCancelled && !isBlocked && (
                               <button type="button" onClick={() => updateReservationStatus(r, r.status === 'checked_in' ? 'checked_out' : 'checked_in')} className="px-2 py-1 rounded bg-amber-400/20 text-amber-200 font-bold">{r.status === 'checked_in' ? 'Çıkış' : 'Giriş'}</button>
                             )}
@@ -5871,7 +6046,7 @@ export default function YonetimApp() {
                           <td className="py-2 whitespace-nowrap">
                             <div className="flex items-center gap-1">
                               {Number(r.remaining_balance || 0) > 0 && !isCancelled && !isBlocked && (
-                                <button type="button" onClick={() => collectReservationBalance(r)} className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-200 font-semibold">Tahsil Et</button>
+                                <button type="button" onClick={() => askCollect(r)} className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-200 font-semibold">Tahsil Et</button>
                               )}
                               {!isPast && !isCancelled && !isBlocked && (
                                 r.status === 'checked_in' ? (
@@ -6734,7 +6909,7 @@ export default function YonetimApp() {
             rooms={rooms}
             fallbackReservations={historyReservations.length > 0 ? historyReservations : reservations}
             fxRates={fxRates}
-            canQueryDb={Boolean(session)}
+            canQueryDb={Boolean(session) || isPatron}
             onOpenRes={(r) => { setFocusedResId(r.id); setSelectedRoomModal(r.room_id); }}
             onRevealId={(p) => { void recordStaffAction?.('KIMLIK_GORUNTULE', p.name, 'Misafir rehberinde kimlik no görüntülendi'); }}
           />
@@ -7983,7 +8158,7 @@ export default function YonetimApp() {
                 <button key={k} type="button" role="tab" aria-selected={kasaSec === k} onClick={() => setKasaSec(k)} className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] font-bold border ${kasaSec === k ? 'bg-amber-400 text-black border-amber-300' : 'bg-white/5 text-gray-200 border-white/15 hover:bg-white/10'}`}>{t}</button>
               ))}
             </div>
-            {kasaSec === 'hesaplar' && <KasaHesaplarPanel ledger={ledger} fxRates={fxRates} setStatusMsg={setStatusMsg} recordStaffAction={recordStaffAction} onReload={() => loadAll()} staffName={staffSession?.staff_name || session?.user?.email || 'Yönetici'} />}
+            {kasaSec === 'hesaplar' && <KasaHesaplarPanel ledger={ledger} fxRates={fxRates} setStatusMsg={setStatusMsg} recordStaffAction={recordStaffAction} onReload={() => loadAll()} staffName={staffSession?.full_name || session?.user?.email || 'Yönetici'} />}
             <div className="space-y-2">
               
               {kasaSec === 'ozet' && (<div className="rounded-2xl bg-black/20 border border-white/10 pt-2"><div className="px-2 sm:px-3 pb-3 space-y-4">
@@ -8119,7 +8294,7 @@ export default function YonetimApp() {
                       step="0.1"
                       value={fxRates.EUR}
                       onChange={(e) => {
-                        const next = { ...fxRates, EUR: Number(e.target.value) || 38.5 };
+                        const next = { ...fxRates, EUR: Number(e.target.value) || fxRates.EUR };
                         setFxRates(next);
                         localStorage.setItem('ms_fx_rates', JSON.stringify(next));
                       }}
@@ -8134,7 +8309,7 @@ export default function YonetimApp() {
                       step="0.1"
                       value={fxRates.USD}
                       onChange={(e) => {
-                        const next = { ...fxRates, USD: Number(e.target.value) || 35.5 };
+                        const next = { ...fxRates, USD: Number(e.target.value) || fxRates.USD };
                         setFxRates(next);
                         localStorage.setItem('ms_fx_rates', JSON.stringify(next));
                       }}
@@ -8584,7 +8759,7 @@ export default function YonetimApp() {
                                     <div className="font-bold text-rose-200">🧾 Fatura kesilmedi ({expNoInvoice.length}) — ödeme saati başlamadı</div>
                                     {expNoInvoice.map((r) => (
                                       <label key={r.id} className="flex items-center gap-2 bg-black/30 rounded px-1.5 py-0.5 cursor-pointer">
-                                        {session && <input type="checkbox" checked={!!expInvSel[r.id]} onChange={(e) => setExpInvSel((m) => ({ ...m, [r.id]: e.target.checked }))} />}
+                                        {(session || isPatron) && <input type="checkbox" checked={!!expInvSel[r.id]} onChange={(e) => setExpInvSel((m) => ({ ...m, [r.id]: e.target.checked }))} />}
                                         <span className="text-gray-200 truncate flex-1">Oda {rooms.find((x) => x.id === r.room_id)?.room_number || r.room_id} • {r.check_in}→{r.check_out} • {(r.reservation_guests || [])[0]?.full_name || r.reservation_code}</span>
                                         <span className="text-amber-300 font-bold">{currencySymbol(r.currency)}{Number(r.net_payout_to_hotel || r.guest_paid_total || 0).toLocaleString('tr-TR')}</span>
                                       </label>
@@ -8607,7 +8782,7 @@ export default function YonetimApp() {
                                         <div key={r.id} className="flex items-center justify-between gap-2 bg-black/30 rounded px-1.5 py-0.5">
                                           <span className="text-gray-200 truncate">Oda {rooms.find((x) => x.id === r.room_id)?.room_number || r.room_id} • fatura {d.inv} • <strong className={d.left < 0 ? 'text-rose-300' : 'text-sky-200'}>ödeme {d.due} {d.left < 0 ? `(${-d.left} gün GECİKTİ)` : `(${d.left} gün kaldı)`}</strong></span>
                                           <span className="text-amber-300 font-bold shrink-0">{currencySymbol(r.currency)}{Number(r.net_payout_to_hotel || r.guest_paid_total || 0).toLocaleString('tr-TR')}</span>
-                                          {session && <button type="button" onClick={() => markExpediaReceived(r)} className="px-2 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/40 text-emerald-100 font-bold shrink-0">Para geldi</button>}
+                                          {(session || isPatron) && <button type="button" onClick={() => markExpediaReceived(r)} className="px-2 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/40 text-emerald-100 font-bold shrink-0">Para geldi</button>}
                                         </div>
                                       );
                                     })}
@@ -8969,7 +9144,7 @@ export default function YonetimApp() {
                                 {rem > 0 && (
                                   <button
                                     type="button"
-                                    onClick={() => collectReservationBalance(r)}
+                                    onClick={() => askCollect(r)}
                                     className="px-2.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-[11px]"
                                   >
                                     💰 {sym}{rem.toLocaleString('tr-TR')} Tahsil Et
@@ -10005,6 +10180,7 @@ export default function YonetimApp() {
               reservations={reservations}
               rooms={rooms}
               onCouponChanged={loadActiveCoupons}
+              apiAuth={staffApiAuth}
             />
             {isPatron && <SiteAnalyticsPanel rooms={rooms} />}
           </div>
@@ -10269,7 +10445,7 @@ function syncModaSuiteOtaEmails() {
                   <button
                     type="button"
                     onClick={async () => {
-                      await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', payment_method: 'POS', amount: 350, description: 'Günlük Avlu Coworking Pass' });
+                      if (!(await addLedger({ entry_date: todayStr, entry_type: 'gelir', category: 'ekstra', payment_method: 'POS [TRY]', amount: 350, description: 'Günlük Avlu Coworking Pass' }))) return;
                       setStatusMsg('₺350 Coworking Pass kasa defterine işlendi.');
                       loadAll();
                     }}
@@ -10281,7 +10457,7 @@ function syncModaSuiteOtaEmails() {
                   <button
                     type="button"
                     onClick={async () => {
-                      await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', payment_method: 'Nakit', amount: 950, description: 'Otel Misafiri VIP Upsell (Late Check-out + Kahvaltı)' });
+                      if (!(await addLedger({ entry_date: todayStr, entry_type: 'gelir', category: 'ekstra', payment_method: 'Nakit [TRY]', amount: 950, description: 'Otel Misafiri VIP Upsell (Late Check-out + Kahvaltı)' }))) return;
                       setStatusMsg('₺950 VIP Upsell kasa defterine işlendi.');
                       loadAll();
                     }}
@@ -10319,7 +10495,7 @@ function syncModaSuiteOtaEmails() {
               <button
                 type="button"
                 onClick={async () => {
-                  await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', payment_method: 'POS', amount: 350, description: 'Günlük Avlu Coworking Pass' });
+                  if (!(await addLedger({ entry_date: todayStr, entry_type: 'gelir', category: 'ekstra', payment_method: 'POS [TRY]', amount: 350, description: 'Günlük Avlu Coworking Pass' }))) return;
                   await recordStaffAction('COWORKING_PASS', 'KASA', '₺350 Coworking Pass');
                   setStatusMsg('₺350 Coworking Pass kasa defterine işlendi.');
                   loadAll();
@@ -10338,7 +10514,7 @@ function syncModaSuiteOtaEmails() {
               <button
                 type="button"
                 onClick={async () => {
-                  await supabase.from('finance_ledger').insert({ entry_date: todayStr, entry_type: 'gelir', payment_method: 'Nakit', amount: 950, description: 'Otel Misafiri VIP Upsell (Late Check-out + Kahvaltı)' });
+                  if (!(await addLedger({ entry_date: todayStr, entry_type: 'gelir', category: 'ekstra', payment_method: 'Nakit [TRY]', amount: 950, description: 'Otel Misafiri VIP Upsell (Late Check-out + Kahvaltı)' }))) return;
                   await recordStaffAction('VIP_UPSELL', 'KASA', '₺950 VIP Upsell');
                   setStatusMsg('₺950 VIP Upsell kasa defterine işlendi.');
                   loadAll();
@@ -11160,6 +11336,7 @@ function syncModaSuiteOtaEmails() {
             </div>
           );
         })()}
+        </>)} />
       </main>
 
       {/* DETAYLI ODA İÇERİK MODALI */}
@@ -11228,9 +11405,31 @@ function syncModaSuiteOtaEmails() {
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-emerald-300 font-mono">{activeRes.reservation_code}</span>
                         <span className="px-2 py-0.5 rounded bg-white/10 text-amber-200 font-semibold uppercase">{activeRes.channel === 'phone' ? 'Rezervasyon Hattı' : activeRes.channel}</span>
-                        <span className={`px-2 py-0.5 rounded font-semibold ${activeRes.status === 'blocked' ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}`}>
-                          {activeRes.status === 'blocked' ? '🔒 Satışa Kapalı (Blokaj)' : activeRes.status === 'checked_in' ? 'Giriş Yapıldı' : activeRes.status === 'checked_out' ? 'Çıkış Yapıldı' : 'Onaylı'}
-                        </span>
+                        {(() => {
+                          // Web satışı oda dolu göstersin diye status='confirmed' yazılır (oda GERÇEKTEN bloklanır — çakışma
+                          // kısıtı bunu baz alır), ama ödeme/WA onayı gelmeden "Onaylı" demek yanıltıcı: burada ayrı rozet.
+                          const isWeb = String(activeRes.reservation_code || '').startsWith('WEB-');
+                          const waPending = activeRes.wa_confirm_status === 'pending';
+                          const payPending = isWeb && activeRes.status === 'confirmed' && (activeRes.payment_status || 'unpaid') === 'unpaid';
+                          if (activeRes.status === 'blocked') {
+                            return <span className="px-2 py-0.5 rounded font-semibold bg-rose-500/20 text-rose-300">🔒 Satışa Kapalı (Blokaj)</span>;
+                          }
+                          if (activeRes.status === 'checked_in') return <span className="px-2 py-0.5 rounded font-semibold bg-emerald-500/15 text-emerald-300">Giriş Yapıldı</span>;
+                          if (activeRes.status === 'checked_out') return <span className="px-2 py-0.5 rounded font-semibold bg-emerald-500/15 text-emerald-300">Çıkış Yapıldı</span>;
+                          if (waPending) return <span className="px-2 py-0.5 rounded font-semibold bg-amber-400/20 text-amber-200" title="Oda bloklu, ama misafir WhatsApp'tan EVET demedi">⏳ WhatsApp Onayı Bekleniyor</span>;
+                          if (payPending) return <span className="px-2 py-0.5 rounded font-semibold bg-amber-400/20 text-amber-200" title="Oda bloklu, ama ödeme/dekont henüz onaylanmadı — kesin satış değil">⏳ Ödeme Onayı Bekleniyor (Dekont Kontrol Edilmeli)</span>;
+                          return <span className="px-2 py-0.5 rounded font-semibold bg-emerald-500/15 text-emerald-300">✅ Onaylı</span>;
+                        })()}
+                        {activeRes.payment_breakdown?.source === 'fikret' && (
+                          <span className="px-2 py-0.5 rounded bg-violet-500/20 text-violet-200 font-semibold" title={`Fikret tarafından işlendi (${activeRes.payment_breakdown?.entered_by || ''})`}>
+                            🤖 Fikret ile satıldı
+                          </span>
+                        )}
+                        {activeRes.channel === 'web' && (
+                          <span className="px-2 py-0.5 rounded bg-sky-500/20 text-sky-200 font-semibold" title="Misafir siteden kendi kendine rezervasyon yaptı, insan eli değmedi">
+                            🌐 Web — İnsansız Satış
+                          </span>
+                        )}
                       </div>
                       <span className="text-amber-300 font-bold">{activeRes.check_in} → {activeRes.check_out} ({nights} Gece • {activeRes.guest_count} Kişi)</span>
                     </div>
@@ -11297,6 +11496,76 @@ function syncModaSuiteOtaEmails() {
                               </button>
                             )}
                           </div>
+                        </div>
+                      );
+                    })()}
+                    {(() => {
+                      const notices = paymentNotices.filter((n) => n.reservations?.id === activeRes.id || n.reservation_code === activeRes.reservation_code);
+                      if (!notices.length) return null;
+                      return (
+                        <div className="rounded-xl bg-white/[0.04] border border-emerald-400/25 p-3 space-y-2">
+                          <div className="text-xs font-bold text-emerald-200">💳 Dekontlar ({notices.length})</div>
+                          {notices.map((n) => {
+                            const st = n.status || 'pending';
+                            const idNo = String(n.id_number || '').replace(/\s/g, '');
+                            const masked = idNo.length > 4 ? `${'•'.repeat(Math.min(7, idNo.length - 4))}${idNo.slice(-4)}` : '—';
+                            return (
+                              <div key={n.id} className="rounded-lg bg-black/30 border border-white/10 p-2.5 space-y-1.5 text-[11px]">
+                                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                  <span className="text-gray-300">{new Date(n.created_at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })} • {n.full_name} • {n.phone}</span>
+                                  <span className={`px-2 py-0.5 rounded-full font-bold ${st === 'approved' ? 'bg-emerald-500/20 text-emerald-200' : st === 'rejected' ? 'bg-rose-500/20 text-rose-200' : 'bg-amber-400/20 text-amber-200'}`}>
+                                    {st === 'approved' ? 'Onaylandı' : st === 'rejected' ? 'Reddedildi' : 'Bekliyor'}
+                                  </span>
+                                </div>
+                                <div className="text-gray-400">💰 ₺{Number(n.amount || 0).toLocaleString('tr-TR')} • 🪪 {masked}</div>
+                                {(() => {
+                                  const ai = aiReceiptChecks[n.id];
+                                  if (!ai) return null;
+                                  if (ai.busy) return <div className="text-amber-200">🔍 AI dekontu okuyor…</div>;
+                                  if (ai.error) return <div className="text-rose-300">⚠️ {ai.error}</div>;
+                                  const r = ai.result;
+                                  if (r?.skipped === 'pdf') return <div className="text-amber-200">ℹ️ {r.note}</div>;
+                                  const { matches = {}, warnings = [] } = r || {};
+                                  const badge = (ok, label) => ok == null ? null : (
+                                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-200' : 'bg-rose-500/20 text-rose-200'}`}>{ok ? '✓' : '✗'} {label}</span>
+                                  );
+                                  return (
+                                    <div className="rounded-lg bg-black/40 border border-white/10 p-2 space-y-1">
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {badge(matches.amount, 'Tutar')}
+                                        {badge(matches.recipient, 'Alıcı')}
+                                        {badge(matches.sender_vs_guest, 'Gönderen=Misafir')}
+                                      </div>
+                                      {warnings.length > 0 && <div className="text-rose-200">{warnings.map((w, i) => <div key={i}>⚠️ {w}</div>)}</div>}
+                                      {r?.extracted && <div className="text-gray-500">Dekonttaki: {r.extracted.sender_name} → {r.extracted.recipient_name} • ₺{r.extracted.amount}</div>}
+                                    </div>
+                                  );
+                                })()}
+                                <div className="flex flex-wrap gap-1.5">
+                                  <button type="button" onClick={() => openReceiptPreview(n.receipt_path)} className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-white font-semibold">Dekontu Önizle</button>
+                                  {st === 'pending' && (
+                                    <button type="button" disabled={aiReceiptChecks[n.id]?.busy} onClick={() => checkReceiptWithAi(n)} className="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 font-semibold disabled:opacity-50">🔍 AI ile Kontrol Et</button>
+                                  )}
+                                  {st === 'pending' && (
+                                    <>
+                                      <button type="button" onClick={() => approvePaymentNotice(n)} className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold">✓ Onayla</button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const reason = typeof window !== 'undefined' ? window.prompt('Red sebebi (misafire bu şekilde iletilecek):', 'Dekont tutarı / bilgileri eşleşmedi') : '';
+                                          if (reason === null) return;
+                                          rejectPaymentNotice(n, reason);
+                                        }}
+                                        className="px-2.5 py-1 rounded-lg bg-rose-500/25 hover:bg-rose-500/35 text-rose-100 font-semibold"
+                                      >
+                                        ✗ Reddet
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
                       );
                     })()}
@@ -11392,7 +11661,7 @@ function syncModaSuiteOtaEmails() {
                       )}
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
+                    <div className="grid grid-cols-2 [&>*]:w-full [&>*]:min-h-[44px] sm:flex sm:flex-wrap sm:[&>*]:w-auto sm:[&>*]:min-h-0 gap-2">
                       {activeRes.status === 'blocked' ? (
                         <button
                           type="button"
@@ -12092,14 +12361,19 @@ function syncModaSuiteOtaEmails() {
                           </div>
                           <div className="flex flex-wrap gap-1.5">
                             {[
-                              { label: '☕ Çay (₺50)', name: 'Çay', price: 50 },
-                              { label: '🇹🇷 Türk Kahvesi (₺120)', name: 'Türk Kahvesi', price: 120 },
-                              { label: '☕ Latte / Espresso (₺160)', name: 'Latte / Espresso', price: 160 },
-                              { label: '💧 Su (₺40)', name: 'Su', price: 40 },
-                              { label: '🥤 Soğuk İçecek (₺100)', name: 'Soğuk İçecek', price: 100 },
-                              { label: '🍳 Kahvaltı (₺350)', name: 'Kahvaltı', price: 350 },
-                              { label: '🎁 Ücretsiz İkram', name: 'Çay / Kahve İkramı', price: 0 },
-                            ].map((q) => (
+                              { icon: '☕', name: 'Çay', price: 50, menu: 'Çay (Büyük)' },
+                              { icon: '🇹🇷', name: 'Türk Kahvesi', price: 100, menu: 'Türk Kahvesi' },
+                              { icon: '☕', name: 'Latte / Espresso', price: 160 },
+                              { icon: '💧', name: 'Su', price: 40 },
+                              { icon: '🥤', name: 'Soğuk İçecek', price: 100 },
+                              { icon: '🍳', name: 'Kahvaltı (kişi)', price: 400 },
+                              { icon: '🎁', name: 'Çay / Kahve İkramı', price: 0 },
+                            ].map((q) => {
+                              // Fiyat menüde varsa menüden alınır; panel ile Arka Bahçe menüsü farklı fiyat göstermesin
+                              const m = q.menu ? menuItems.find((x) => String(x.name || '').includes(q.menu)) : null;
+                              const price = m ? Number(m.price) : q.price;
+                              return { ...q, price, label: price > 0 ? `${q.icon} ${q.name} (₺${price})` : `${q.icon} Ücretsiz İkram` };
+                            }).map((q) => (
                               <button
                                 key={q.label}
                                 type="button"
@@ -12420,7 +12694,7 @@ function syncModaSuiteOtaEmails() {
                             if (ledErr) { setStatusMsg(`Kasa kayıt hatası: ${ledErr.message}`); return; }
                             await recordStaffAction('EKSTRA_TAHSILAT', activeRes.reservation_code, `${currencySymbol(payCur)}${payAmt} (${roomPayForm.method})`);
                           }
-                          const tryEq = payCur === 'EUR' ? payAmt * Number(fxRates?.EUR || 38.5) : payCur === 'USD' ? payAmt * Number(fxRates?.USD || 35.5) : payAmt;
+                          const tryEq = payCur === 'EUR' ? payAmt * Number(fxRates.EUR) : payCur === 'USD' ? payAmt * Number(fxRates.USD) : payAmt;
                           const nextExtras = Math.max(0, Number((Number(activeRes.folio_extras_total || 0) - tryEq).toFixed(2)));
                           const pRes = await portalExec('update_res_details', {
                             reservation_id: activeRes.id,
@@ -12438,8 +12712,9 @@ function syncModaSuiteOtaEmails() {
 
                         // Konaklama tahsilatı: oda dövizi EUR/USD iken ₺ TRY girilirse kurdan çevir
                         const resCur = activeRes.currency || 'TRY';
-                        const fxDiv = resCur === 'EUR' ? Number(fxRates?.EUR || 38.5) : resCur === 'USD' ? Number(fxRates?.USD || 35.5) : 1;
-                        const fxToTry = payCur === 'EUR' ? Number(fxRates?.EUR || 38.5) : payCur === 'USD' ? Number(fxRates?.USD || 35.5) : 1;
+                        if (payCur !== resCur && !savedFx().live) { setStatusMsg('⚠️ Canlı kur yüklenmedi. Kasa sekmesinden kuru yenileyin, sonra tahsil edin.'); return; }
+                        const fxDiv = resCur === 'EUR' ? Number(fxRates.EUR) : resCur === 'USD' ? Number(fxRates.USD) : 1;
+                        const fxToTry = payCur === 'EUR' ? Number(fxRates.EUR) : payCur === 'USD' ? Number(fxRates.USD) : 1;
                         const creditedAmt = payCur === resCur
                           ? payAmt
                           : (payCur === 'TRY' && fxDiv > 1)
@@ -12890,7 +13165,7 @@ function syncModaSuiteOtaEmails() {
                                   <div className="text-[10px] text-gray-300">
                                     {g.gender === 'erkek' ? '👨 Erkek' : g.gender === 'kadin' ? '👩 Kadın' : '👤 Misafir'} • {g.nationality} {g.birth_date ? `• 🎂 ${g.birth_date}` : g.age ? `• ${g.age} yaş` : ''}
                                   </div>
-                                  <div className="text-[10px] text-gray-400">📞 {g.phone || '—'} {g.vehicle_plate ? `• 🚗 ${g.vehicle_plate}` : ''}</div>
+                                  <div className="text-[10px] text-gray-400">📞 {g.phone ? formatPhoneDisplay(g.phone) : '—'} {g.vehicle_plate ? `• 🚗 ${g.vehicle_plate}` : ''}</div>
                                   {(() => {
                                     const gMeta = activeRes.payment_breakdown?.guest_extra_meta?.[g.id] || {};
                                     if (!g.id_number && !gMeta.doc_serial && !gMeta.doc_expiry && !gMeta.country_code && !gMeta.birth_place && !gMeta.doc_authority) return null;
@@ -13115,7 +13390,7 @@ function syncModaSuiteOtaEmails() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-bold text-amber-300">🔄 Akıllı Oda Taşıma &amp; Kişi Transferi</span>
                       {Number(activeRes.remaining_balance || 0) > 0 && (
-                        <button type="button" onClick={() => collectReservationBalance(activeRes)} className="px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-bold">
+                        <button type="button" onClick={() => askCollect(activeRes)} className="px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-bold">
                           Kalan {sym}{activeRes.remaining_balance} Tam Tahsil Et
                         </button>
                       )}
@@ -14300,7 +14575,7 @@ function syncModaSuiteOtaEmails() {
                             )}
                             <div className="flex gap-1.5">
                               {(!isAbnb || Number(r.remaining_balance || 0) > 0) && (
-                                <button type="button" onClick={() => collectReservationBalance(r)} className="px-2.5 py-1 rounded-lg bg-emerald-500 text-black font-bold">✅ Tahsil</button>
+                                <button type="button" onClick={() => askCollect(r)} className="px-2.5 py-1 rounded-lg bg-emerald-500 text-black font-bold">✅ Tahsil</button>
                               )}
                               <button type="button" onClick={() => { setActiveKpiModal(null); setFocusedResId(r.id); setSelectedRoomModal(r.room_id); }} className="px-2.5 py-1 rounded-lg bg-sky-500/20 border border-sky-400/35 text-sky-200 font-semibold">✏️ Detay</button>
                             </div>
@@ -14337,7 +14612,7 @@ function syncModaSuiteOtaEmails() {
                               </td>
                               <td className="py-2.5 px-3 text-right whitespace-nowrap">
                                 <div className="inline-flex items-center justify-end gap-1.5">
-                                  <button type="button" onClick={() => collectReservationBalance(r)} className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold" title="Kalan tutarı kasaya tahsil et">
+                                  <button type="button" onClick={() => askCollect(r)} className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold" title="Kalan tutarı kasaya tahsil et">
                                     ✅ Tahsil Et
                                   </button>
                                   <button
@@ -15500,7 +15775,7 @@ function syncModaSuiteOtaEmails() {
             </div>
             <p className="text-sm text-gray-200 leading-relaxed">{confirmAction.message}</p>
             {confirmAction.details && (
-              <div className="rounded-xl bg-black/45 border border-white/10 p-3 text-amber-200 font-medium">{confirmAction.details}</div>
+              <div className="rounded-xl bg-black/45 border border-white/10 p-3 text-amber-200 font-medium whitespace-pre-line max-h-60 overflow-y-auto">{confirmAction.details}</div>
             )}
             {Array.isArray(confirmAction.choices) && confirmAction.choices.length > 0 ? (
               <div className="space-y-2 pt-2 border-t border-white/10">
@@ -15585,7 +15860,7 @@ function syncModaSuiteOtaEmails() {
                         <td className="py-2.5 px-3 font-bold text-rose-300 whitespace-nowrap">{currencySymbol(r.currency)}{r.remaining_balance}</td>
                         <td className="py-2.5 px-3 text-right whitespace-nowrap">
                           <div className="inline-flex items-center justify-end gap-1.5">
-                            <button type="button" onClick={() => collectReservationBalance(r)} className="px-2.5 py-1 rounded-lg bg-emerald-500 text-black font-bold">
+                            <button type="button" onClick={() => askCollect(r)} className="px-2.5 py-1 rounded-lg bg-emerald-500 text-black font-bold">
                               ✅ Tahsil Et
                             </button>
                             <button
@@ -15799,10 +16074,11 @@ function syncModaSuiteOtaEmails() {
 
         <button
           type="button"
+          aria-label="Ekip sohbeti"
           onClick={() => { setChatOpen((v) => !v); setChatUnread(0); fetchChatMessages(false); }}
           className="px-4 py-3 rounded-full bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 font-extrabold text-xs shadow-xl shadow-black/40 flex items-center gap-2 transition active:scale-95"
         >
-          <span>💬 Ekip Sohbet</span>
+          <span>💬<span className="hidden sm:inline"> Ekip Sohbet</span></span>
           {chatUnread > 0 && (
             <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold animate-pulse">
               {chatUnread}

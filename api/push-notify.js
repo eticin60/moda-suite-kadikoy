@@ -1,4 +1,5 @@
 import { verifyStaff } from './_lib/auth.js';
+import { handlePortalRest } from './_lib/portalRest.js';
 const VAPID_PUBLIC = process.env.VITE_VAPID_PUBLIC_KEY || 'BCvvdcplMA3UFfZqV9NyQ0w5ow5R_mYkSzjJlhvoQuOF6h8vqxJkDdnE3HusZT4i2ha19FzncQWx4NrwweEhjVM';
 const VAPID_PRIVATE = process.env.VAPID_PRIVATE_KEY || '';
 
@@ -13,6 +14,9 @@ export default async function handler(req, res) {
   const secret = process.env.SUPABASE_SECRET_KEY;
   if (!baseUrl || !secret) return res.status(500).json({ error: 'Missing Supabase env' });
   const headers = { apikey: secret, Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' };
+
+  // PIN'li portal için rol sınırlı veritabanı geçidi (12-fonksiyon limiti nedeniyle burada)
+  if (req.body?.action === 'portal_rest') return handlePortalRest(req, res, baseUrl, headers);
 
   const { action = 'send', subscription, role: reqRole = 'patron', targetRoles = ['patron', 'developer'], title: rawTitle = 'Moda Suite PMS', body: rawBody = '', url: rawUrl = '/yonetim.html', tag: rawTag = 'modasuite', staff_code = '', pin_code = '' } = req.body || {};
   const STAFF_ROLES = ['patron', 'developer', 'reception', 'kitchen', 'housekeeping', 'technical'];

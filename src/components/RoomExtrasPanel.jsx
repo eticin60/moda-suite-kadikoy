@@ -22,7 +22,8 @@ const QUICK_ITEMS = [
   { name: 'Soda', price: 45 },
 ];
 
-const money = (n) => `₺${Number(n || 0).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}`;
+const TR_NUM = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }); // her çağrıda yeniden kurulması yazarken yavaşlatıyordu
+const money = (n) => `₺${TR_NUM.format(Number(n || 0))}`;
 const emptyForm = { item_name: '', quantity: '1', unit_price: '', description: '', category: 'oda_ekstra' };
 
 export default function RoomExtrasPanel({

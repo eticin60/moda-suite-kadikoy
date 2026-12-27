@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import {
   Coffee,
@@ -99,6 +99,35 @@ const UI_I18N = {
     tabRehber: '🧭 3D Rehber',
     hotelModalHint: 'Resepsiyona bildirdiğiniz T.C. Kimlik, Ehliyet veya Pasaport numaranız kullanıcı adınız; şifreniz konakladığınız ODA NUMARASIDIR (örn. 6).',
     hotelModalBtn: 'Otel Misafiri Olarak Gir',
+    menuLoading: 'Menü yükleniyor…',
+    menuError: 'Menü şu an yüklenemedi.',
+    menuRetry: 'Tekrar dene',
+    menuEmpty: 'Menüde şu an ürün yok.',
+    menuNoMatch: 'Aramanıza uygun ürün bulunamadı.',
+    sendKitchen: '👨‍🍳 Mutfağa Gönder',
+    sending: 'Gönderiliyor…',
+    addBtn: 'Ekle',
+    pickUnit: 'Lütfen teslimat için masa veya oda seçin.',
+    unitPlaceholder: 'Seçin…',
+    orderThanks: 'Siparişiniz alındı',
+    lblSubtotal: 'Ara Toplam',
+    lblDiscount: 'Otel Misafiri İndirimi',
+    lblTip: 'Bahşiş',
+    lblTotal: 'Toplam',
+    folioPosted: 'Tutar oda hesabınıza yansıtıldı.',
+    loginForRoom: 'Oda hesabına yansıtmak için önce otel misafiri girişi yapın.',
+    loginForRequest: 'Oda talebi göndermek için önce otel misafiri girişi yapın.',
+    folioOwnRoom: 'Oda hesabına yansıtma yalnızca kendi odanıza verilen siparişlerde geçerlidir.',
+    estNote: 'Tutarlar tahminidir; kesin tutar sipariş sonrası gösterilir. Online ödeme alınmaz, ödeme seçiminiz personele iletilir.',
+    reqSent: 'Talebiniz resepsiyona iletildi:',
+    fbSent: 'Geri bildiriminiz iletildi. Teşekkür ederiz.',
+    tableReceived: 'Masa talebiniz alındı; ekibimiz onaylayınca sizinle iletişime geçecek. Onaylanana kadar rezervasyon kesinleşmiş sayılmaz.',
+    bookBtn: '✨ Masa Talebi Gönder',
+    pastDate: 'Geçmiş bir tarih veya saat seçilemez.',
+    netErr: 'Bağlantı hatası, lütfen tekrar deneyin.',
+    availFail: 'Müsaitlik şu an alınamadı.',
+    availBadRange: 'Çıkış tarihi giriş tarihinden sonra olmalı.',
+    ordersFail: 'Sipariş geçmişi şu an görüntülenemiyor.',
   },
   en: {
     hotelLoginBtn: '🏨 Guest Login',
@@ -115,6 +144,35 @@ const UI_I18N = {
     tabRehber: '🧭 3D Guide',
     hotelModalHint: 'Enter your Passport / National ID number registered at reception as username; your password is your ROOM NUMBER (e.g. 6).',
     hotelModalBtn: 'Sign In as Hotel Guest',
+    menuLoading: 'Loading menu…',
+    menuError: 'The menu could not be loaded.',
+    menuRetry: 'Try again',
+    menuEmpty: 'No items on the menu right now.',
+    menuNoMatch: 'No items match your search.',
+    sendKitchen: '👨‍🍳 Send to Kitchen',
+    sending: 'Sending…',
+    addBtn: 'Add',
+    pickUnit: 'Please choose a table or room for delivery.',
+    unitPlaceholder: 'Select…',
+    orderThanks: 'Your order was received',
+    lblSubtotal: 'Subtotal',
+    lblDiscount: 'Hotel guest discount',
+    lblTip: 'Tip',
+    lblTotal: 'Total',
+    folioPosted: 'The amount was charged to your room account.',
+    loginForRoom: 'Please sign in as a hotel guest to charge to your room.',
+    loginForRequest: 'Please sign in as a hotel guest to send a room request.',
+    folioOwnRoom: 'Room charge only applies to orders delivered to your own room.',
+    estNote: 'Amounts are estimates; the exact total is shown after ordering. No online payment is taken; your payment choice is passed to staff.',
+    reqSent: 'Your request was sent to reception:',
+    fbSent: 'Your message was sent. Thank you.',
+    tableReceived: 'Your table request was received; our team will contact you once it is confirmed. It is not confirmed until then.',
+    bookBtn: '✨ Send Table Request',
+    pastDate: 'A past date or time cannot be selected.',
+    netErr: 'Connection error, please try again.',
+    availFail: 'Availability could not be loaded.',
+    availBadRange: 'Check-out must be after check-in.',
+    ordersFail: 'Order history cannot be shown right now.',
   },
   ru: {
     hotelLoginBtn: '🏨 Вход для гостей',
@@ -131,24 +189,52 @@ const UI_I18N = {
     tabRehber: '🧭 3D Гид',
     hotelModalHint: 'Введите номер паспорта или ID, указанный при заезде; пароль — НОМЕР ВАШЕЙ КОМНАТЫ (например, 6).',
     hotelModalBtn: 'Войти как гость отеля',
+    menuLoading: 'Загрузка меню…',
+    menuError: 'Не удалось загрузить меню.',
+    menuRetry: 'Повторить',
+    menuEmpty: 'Сейчас в меню нет позиций.',
+    menuNoMatch: 'Ничего не найдено.',
+    sendKitchen: '👨‍🍳 Отправить на кухню',
+    sending: 'Отправка…',
+    addBtn: 'Добавить',
+    pickUnit: 'Выберите стол или номер для доставки.',
+    unitPlaceholder: 'Выберите…',
+    orderThanks: 'Заказ принят',
+    lblSubtotal: 'Подытог',
+    lblDiscount: 'Скидка гостя отеля',
+    lblTip: 'Чаевые',
+    lblTotal: 'Итого',
+    folioPosted: 'Сумма добавлена к счёту номера.',
+    loginForRoom: 'Чтобы записать на счёт номера, войдите как гость отеля.',
+    loginForRequest: 'Для запроса в номер войдите как гость отеля.',
+    folioOwnRoom: 'Запись на счёт номера возможна только для заказов в ваш номер.',
+    estNote: 'Суммы ориентировочные; точная сумма будет показана после заказа. Онлайн-оплата не принимается, ваш выбор передаётся персоналу.',
+    reqSent: 'Запрос передан на ресепшн:',
+    fbSent: 'Сообщение отправлено. Спасибо.',
+    tableReceived: 'Заявка на стол принята; команда свяжется с вами после подтверждения. До этого бронь не подтверждена.',
+    bookBtn: '✨ Отправить заявку на стол',
+    pastDate: 'Нельзя выбрать прошедшую дату или время.',
+    netErr: 'Ошибка соединения, попробуйте ещё раз.',
+    availFail: 'Не удалось получить наличие номеров.',
+    availBadRange: 'Дата выезда должна быть позже даты заезда.',
+    ordersFail: 'История заказов сейчас недоступна.',
   },
 };
 
-function buildVipQrSvg(seed) {
-  let hash = 2166136261;
-  for (let i = 0; i < seed.length; i++) {
-    hash ^= seed.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  const rects = [];
-  for (let r = 0; r < 9; r++) {
-    for (let c = 0; c < 9; c++) {
-      const inCorner = (r < 3 && c < 3) || (r < 3 && c > 5) || (r > 5 && c < 3);
-      const bit = ((hash >> ((r * 9 + c) % 24)) ^ (r * 5 + c * 11)) & 1;
-      if (inCorner || bit) rects.push(`<rect x="${8 + c * 10}" y="${8 + r * 10}" width="8" height="8" rx="1.5" fill="#080c0a"/>`);
-    }
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 106 106" width="106" height="106"><rect width="106" height="106" rx="10" fill="#ffffff"/>${rects.join('')}</svg>`;
+// Para biçimi: tam sayıysa kuruşsuz, değilse 2 hane
+const fmtTL = (n) => {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return '0';
+  return v.toLocaleString('tr-TR', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 });
+};
+const round2 = (n) => Math.round(Number(n) * 100) / 100;
+const todayLocal = () => new Date().toLocaleDateString('sv-SE');
+const TAB_IDS = ['vitrin', 'kahvalti', 'menu', 'odeme', 'odam', 'checkin', 'galeri', 'yorum', 'rehber'];
+
+// RPC iki şekilde hata verir: error nesnesi veya {ok:false, error}. Başarıda null döner.
+function rpcFail(error, data) {
+  if (!error && data?.ok === true) return null;
+  return error?.message || data?.error || 'İşlem tamamlanamadı, lütfen tekrar deneyin veya personele bildirin.';
 }
 
 function parseMrzText(raw) {
@@ -249,6 +335,7 @@ export default function MusteriApp() {
   const urlCheckin = params.get('checkin');
   const urlTip = params.get('tip');
   const urlOdul = params.get('odul');
+  const urlTab = params.get('tab');
   const [showRewardModal, setShowRewardModal] = useState(Boolean(urlOdul));
   const [uiLang, setUiLang] = useState(() => {
     try { return localStorage.getItem('ms_musteri_lang') || 'tr'; } catch { return 'tr'; }
@@ -274,6 +361,10 @@ export default function MusteriApp() {
     return () => window.removeEventListener('keydown', onKey);
   }, [loginModal]);
 
+  useEffect(() => {
+    if (!loginModal) setAfterLoginTab('odam');
+  }, [loginModal]);
+
   const activeRoomNum = hotelSession?.room_number || urlRoom;
   const isHotelGuest = Boolean(activeRoomNum);
   const unitLabel = hotelSession
@@ -281,23 +372,44 @@ export default function MusteriApp() {
     : cafeSession
     ? `🌿 ${cafeSession.full_name} (Arka Bahçe Üyesi)`
     : urlRoom
-    ? `Oda ${urlRoom} (Moda Suite • %10 İndirim)`
+    ? `Oda ${urlRoom} (Moda Suite Hotel)`
     : urlTable
     ? `Bahçe Masa ${urlTable.padStart(2, '0')}`
     : 'Arka Bahçe @ Moda Suite';
 
-  const [activeTab, setActiveTab] = useState(urlCheckin ? 'checkin' : 'vitrin');
+  // QR ile gelen (masa/oda) misafir doğrudan menüye düşer
+  const [activeTab, setActiveTab] = useState(urlCheckin ? 'checkin' : TAB_IDS.includes(urlTab) ? urlTab : (urlRoom || urlTable) ? 'menu' : 'vitrin');
   const [deliveryMode, setDeliveryMode] = useState(urlRoom ? 'room' : 'garden');
-  const [selectedUnit, setSelectedUnit] = useState(urlRoom ? `Oda ${urlRoom}` : `Masa ${(urlTable || '04').padStart(2, '0')}`);
+  const [selectedUnit, setSelectedUnit] = useState(urlRoom ? `Oda ${urlRoom}` : urlTable ? `Masa ${urlTable.padStart(2, '0')}` : '');
   const [splitMode, setSplitMode] = useState('full');
   const [menuItems, setMenuItems] = useState([]);
+  const [menuStatus, setMenuStatus] = useState('loading');
+  const [menuReload, setMenuReload] = useState(0);
+  const [orderBusy, setOrderBusy] = useState(false);
+  const [orderError, setOrderError] = useState('');
+  const [lastOrder, setLastOrder] = useState(null);
+  const [tableBusy, setTableBusy] = useState(false);
+  const [tableErr, setTableErr] = useState('');
+  const [tableBooked, setTableBooked] = useState(null);
+  const [tableQr, setTableQr] = useState('');
+  const [feedbackBusy, setFeedbackBusy] = useState(false);
+  const [checkinBusy, setCheckinBusy] = useState(false);
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [afterLoginTab, setAfterLoginTab] = useState('odam');
+  const [roomOrdersFailed, setRoomOrdersFailed] = useState(false);
+  const [availStatus, setAvailStatus] = useState('ok');
+  const orderLock = useRef(false);
+  const tableLock = useRef(false);
+  const roomLock = useRef(false);
+  const feedbackLock = useRef(false);
+  const checkinLock = useRef(false);
   const [selectedCat, setSelectedCat] = useState('Tümü');
   const [menuQuery, setMenuQuery] = useState('');
   const [bahcePhotoIdx, setBahcePhotoIdx] = useState(0);
   const [myRoomOrders, setMyRoomOrders] = useState([]);
   const [roomRequestBusy, setRoomRequestBusy] = useState(false);
   const [cart, setCart] = useState([]);
-  const [tipPercent, setTipPercent] = useState(10);
+  const [tipPercent, setTipPercent] = useState(0);
   const [splitPeople, setSplitPeople] = useState(1);
   const [payMethod, setPayMethod] = useState(isHotelGuest ? 'oda_folyo' : 'pos_kart');
   const [orderNotice, setOrderNotice] = useState('');
@@ -315,7 +427,6 @@ export default function MusteriApp() {
     zone_preference: 'Kilim Sedir Köşesi',
     guest_type: 'Dışarıdan Misafir',
   });
-  const [tableBookedCode, setTableBookedCode] = useState('#AB-8492');
 
   // Self Check-in & Oda Tableti
   const [checkinForm, setCheckinForm] = useState({
@@ -328,26 +439,43 @@ export default function MusteriApp() {
     birthDate: '',
   });
   const [ocrStatus, setOcrStatus] = useState('');
-  const [scannedIdFile, setScannedIdFile] = useState(null);
   const [checkinDone, setCheckinDone] = useState(false);
   const [checkinResult, setCheckinResult] = useState(null);
   const [checkinErr, setCheckinErr] = useState('');
   const [guestAmenities, setGuestAmenities] = useState([]);
-  const [roomTemp, setRoomTemp] = useState(22);
 
   // Google Yorum
   const [privateNote, setPrivateNote] = useState('');
 
   useEffect(() => {
+    let active = true;
+    setMenuStatus('loading');
     supabase
       .from('cafe_menu_items')
       .select('*')
       .eq('active', true)
       .order('code')
-      .then(({ data }) => {
-        if (data) setMenuItems(data);
-      });
-  }, []);
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error || !Array.isArray(data)) { setMenuStatus('error'); return; }
+        setMenuItems(data);
+        setMenuStatus('ok');
+      }, () => { if (active) setMenuStatus('error'); });
+    return () => { active = false; };
+  }, [menuReload]);
+
+  // Bildirim / hata çıkınca sayfa başına kaydır (mesaj üstte gösterilir)
+  useEffect(() => {
+    if (orderNotice || orderError || lastOrder) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [orderNotice, orderError, lastOrder]);
+
+  // Rezervasyon kartı için gerçek QR (rezervasyon kodu)
+  useEffect(() => {
+    if (!tableBooked?.code) { setTableQr(''); return undefined; }
+    let active = true;
+    QRCode.toDataURL(tableBooked.code, { width: 160, margin: 1 }).then((u) => { if (active) setTableQr(u); }).catch(() => {});
+    return () => { active = false; };
+  }, [tableBooked]);
 
   useEffect(() => {
     if (!hotelSession?.reservation_code) return;
@@ -356,24 +484,26 @@ export default function MusteriApp() {
     });
     if (hotelSession.room_number) {
       supabase
-        .from('folio_orders')
-        .select('id, order_code, total_amount, status, payment_method, created_at')
-        .eq('room_id', Number(hotelSession.room_number))
-        .order('created_at', { ascending: false })
-        .limit(8)
-        .then(({ data }) => {
+        .rpc('guest_my_orders', { p_room: String(hotelSession.room_number), p_reservation_code: hotelSession.reservation_code })
+        .then(({ data, error }) => {
+          setRoomOrdersFailed(Boolean(error));
           if (data) setMyRoomOrders(data);
         });
     }
   }, [hotelSession]);
 
   useEffect(() => {
-    if (checkOutDate <= checkInDate) return;
+    if (!checkInDate || !checkOutDate || checkOutDate <= checkInDate) { setAvailableRooms([]); setAvailStatus('range'); return undefined; }
+    let active = true;
+    setAvailStatus('ok');
     supabase
       .rpc('get_room_availability', { p_check_in: checkInDate, p_check_out: checkOutDate })
-      .then(({ data }) => {
-        if (data) setAvailableRooms(data);
-      });
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error || !Array.isArray(data)) { setAvailableRooms([]); setAvailStatus('error'); return; }
+        setAvailableRooms(data);
+      }, () => { if (active) setAvailStatus('error'); });
+    return () => { active = false; };
   }, [checkInDate, checkOutDate]);
 
   const categories = ['Tümü', ...new Set(menuItems.map((i) => i.category))];
@@ -398,48 +528,63 @@ export default function MusteriApp() {
     } catch {}
   };
 
-  const sendRoomServiceRequest = async (statusType, noteText) => {
-    if (!activeRoomNum) {
-      setLoginModal('otel');
-      return;
-    }
+  // Giriş gerektiren işlemde otel giriş penceresini aç; girişten sonra aynı sekmeye dön
+  const requireLogin = (tab, msg) => {
+    setAuthMsg(msg || '');
+    setAfterLoginTab(tab);
+    setLoginModal('otel');
+  };
+
+  const sendRoomServiceRequest = async (kind, noteText) => {
+    if (roomLock.current) return;
+    if (!hotelSession?.reservation_code) { requireLogin(activeTab, L.loginForRequest); return; }
+    roomLock.current = true;
     setRoomRequestBusy(true);
     try {
-      const rmId = Number(activeRoomNum);
-      await supabase.from('housekeeping_logs').insert({
-        room_id: rmId,
-        status: statusType,
-        note: `Misafir Talebi (Oda ${rmId}): ${noteText}`,
-        staff_name: hotelSession?.full_name || `Oda ${rmId} Misafiri`,
+      const rmId = String(hotelSession.room_number);
+      const { data, error } = await supabase.rpc('guest_room_request', {
+        p_room: rmId,
+        p_reservation_code: hotelSession.reservation_code,
+        p_kind: kind,
+        p_note: noteText,
       });
-      await supabase.from('rooms').update({ housekeeping_status: statusType }).eq('id', rmId);
-      sendGuestPush(`🛎️ Oda ${rmId} Misafir Talebi`, `Oda ${rmId} • ${hotelSession?.full_name || 'Misafir'}: ${noteText}`, 'guest-hk', ['patron', 'developer', 'reception', 'housekeeping']);
-      setOrderNotice(`✅ Talebiniz resepsiyon ve kat hizmetleri ekranına iletildi: "${noteText}"`);
+      const fail = rpcFail(error, data);
+      if (fail) { setOrderError(fail); return; }
+      setOrderError('');
+      setOrderNotice(`✅ ${L.reqSent} "${noteText}"`);
+      sendGuestPush(`🛎️ Oda ${rmId} Misafir Talebi`, `Oda ${rmId}: ${noteText}`, 'guest-hk', ['patron', 'developer', 'reception', 'housekeeping'], 'guest_hk');
     } catch {
-      setOrderNotice(`✅ Talebiniz resepsiyona iletildi: "${noteText}"`);
+      setOrderError(L.netErr);
     } finally {
+      roomLock.current = false;
       setRoomRequestBusy(false);
     }
   };
 
   const submitPrivateFeedback = async () => {
     const note = privateNote.trim();
-    if (!note) return;
+    if (!note || feedbackLock.current) return;
+    feedbackLock.current = true;
+    setFeedbackBusy(true);
     try {
-      await supabase.from('automation_logs').insert({
-        job_name: 'guest_feedback',
-        status: 'mesaj',
-        details: {
-          unit: selectedUnit,
-          guest: hotelSession?.full_name || cafeSession?.full_name || 'Misafir',
-          note,
-          created_at: new Date().toISOString(),
-        },
+      const unit = selectedUnit || (activeRoomNum ? `Oda ${activeRoomNum}` : 'Belirtilmedi');
+      const { data, error } = await supabase.rpc('guest_submit_feedback', {
+        p_unit: unit,
+        p_note: note,
+        p_reservation_code: hotelSession?.reservation_code || null,
       });
-      sendGuestPush(`📩 Misafir Geri Bildirimi (${selectedUnit})`, note.slice(0, 120), 'guest-feedback', ['patron', 'developer'], 'guest_feedback');
-    } catch {}
-    setPrivateNote('');
-    setOrderNotice('📩 Geri bildiriminiz doğrudan İşletme Müdürüne iletildi. Teşekkür ederiz.');
+      const fail = rpcFail(error, data);
+      if (fail) { setOrderError(fail); return; }
+      setPrivateNote('');
+      setOrderError('');
+      setOrderNotice(`📩 ${L.fbSent}`);
+      sendGuestPush(`📩 Misafir Geri Bildirimi (${unit})`, note.slice(0, 120), 'guest-feedback', ['patron', 'developer'], 'guest_feedback');
+    } catch {
+      setOrderError(L.netErr);
+    } finally {
+      feedbackLock.current = false;
+      setFeedbackBusy(false);
+    }
   };
 
   const addToCart = (item) => {
@@ -458,80 +603,103 @@ export default function MusteriApp() {
     setCart((prev) => prev.map((c) => (c.id === id ? { ...c, qty: c.qty + delta } : c)).filter((c) => c.qty > 0));
   };
 
-  const subtotal = cart.reduce((s, c) => s + Number(c.price) * c.qty, 0);
-  const discount = isHotelGuest ? Math.round(subtotal * 0.1) : 0;
-  const afterDisc = subtotal - discount;
-  const tipAmt = Math.round(afterDisc * (tipPercent / 100));
-  const grandTotal = afterDisc + tipAmt;
+  // Gösterilen tutarlar tahmindir; kesin tutarı sunucu hesaplar
+  const discountEligible = Boolean(hotelSession?.reservation_code);
+  const subtotal = round2(cart.reduce((s, c) => s + Number(c.price) * c.qty, 0));
+  const discount = discountEligible ? round2(subtotal * 0.1) : 0;
+  const afterDisc = round2(subtotal - discount);
+  const tipAmt = round2(afterDisc * (tipPercent / 100));
+  const grandTotal = round2(afterDisc + tipAmt);
+
+  const unitType = deliveryMode === 'room' ? 'oda' : 'masa';
+  const unitNo = selectedUnit.replace(/^(Masa|Oda)\s*/i, '').trim();
 
   const submitOrder = async () => {
-    if (!cart.length) return;
-    const orderCode = `AB-${Date.now().toString().slice(-6)}`;
-    const { data: order, error } = await supabase
-      .from('folio_orders')
-      .insert({
-        order_code: orderCode,
-        source_type: urlRoom ? 'oda' : 'masa',
-        table_number: urlTable || null,
-        room_id: urlRoom ? Number(urlRoom) : null,
-        status: 'preparing',
-        subtotal,
-        discount_rate: isHotelGuest ? 10 : 0,
-        tip_amount: tipAmt,
-        total_amount: grandTotal,
-        payment_method: payMethod,
-        posted_to_folio: payMethod === 'oda_folyo',
-      })
-      .select()
-      .single();
-
-    if (!error && order) {
-      await supabase.from('folio_order_items').insert(
-        cart.map((c) => ({
-          order_id: order.id,
-          menu_item_id: c.id,
-          item_name: c.name,
-          quantity: c.qty,
-          unit_price: Number(c.price),
-          line_total: Number(c.price) * c.qty,
-        }))
-      );
+    if (!cart.length || orderLock.current) return;
+    setOrderError('');
+    if (!unitNo) { setOrderError(L.pickUnit); return; }
+    const viaFolio = payMethod === 'oda_folyo';
+    if (viaFolio && !hotelSession?.reservation_code) { requireLogin('odeme', L.loginForRoom); return; }
+    if (viaFolio && (unitType !== 'oda' || String(hotelSession.room_number) !== unitNo)) {
+      setOrderError(L.folioOwnRoom);
+      return;
+    }
+    orderLock.current = true;
+    setOrderBusy(true);
+    try {
+      const { data, error } = await supabase.rpc('guest_submit_order', {
+        p_unit_type: unitType,
+        p_unit: unitType === 'masa' ? unitNo.padStart(2, '0') : unitNo,
+        p_items: cart.map((c) => ({ menu_item_id: c.id, qty: c.qty })),
+        p_tip_percent: tipPercent,
+        p_payment_method: payMethod,
+        p_reservation_code: hotelSession?.reservation_code || null,
+        p_note: null,
+      });
+      const fail = rpcFail(error, data);
+      if (fail) {
+        setOrderError(fail);
+        if (viaFolio && !hotelSession) requireLogin('odeme', fail);
+        return;
+      }
       const itemsSummary = cart.map((c) => `${c.qty}x ${c.name}`).join(', ');
+      setLastOrder({ ...data, unit: selectedUnit, items: itemsSummary });
       setCart([]);
-      setOrderNotice(`Siparişiniz (#${orderCode}) mutfağa & oda folyonuza iletildi!`);
-      trackSiteEvent('cafe_order', { unit: selectedUnit, total: grandTotal, orderCode, items: itemsSummary }, uiLang);
-      sendGuestPush(`🍽️ Yeni Sipariş (${selectedUnit}) • ₺${grandTotal}`, `${selectedUnit} • ₺${grandTotal} • ${itemsSummary} (#${orderCode})`, 'guest-order', ['patron', 'developer', 'reception', 'kitchen'], 'guest_order');
-    } else {
-      setOrderNotice('Sipariş alınırken bir hata oluştu, lütfen personele bildirin.');
+      setOrderNotice('');
+      trackSiteEvent('cafe_order', { unit: selectedUnit, total: data.total, orderCode: data.order_code }, uiLang);
+      sendGuestPush(`🍽️ Yeni Sipariş (${selectedUnit}) • ₺${fmtTL(data.total)}`, `${selectedUnit} • ₺${fmtTL(data.total)} • ${itemsSummary} (#${data.order_code})`, 'guest-order', ['patron', 'developer', 'reception', 'kitchen'], 'guest_order');
+    } catch {
+      setOrderError(L.netErr);
+    } finally {
+      orderLock.current = false;
+      setOrderBusy(false);
     }
   };
 
   const submitTableReservation = async (e) => {
     e.preventDefault();
-    const { data, error } = await supabase
-      .from('table_reservations')
-      .insert({
-        guest_name: tableForm.guest_name,
-        phone: tableForm.phone,
-        guest_count: Number(tableForm.guest_count),
-        reserved_date: tableForm.reserved_date,
-        reserved_time: tableForm.reserved_time,
-        zone_preference: tableForm.zone_preference,
-      })
-      .select()
-      .single();
-    if (!error && data) {
-      setTableBookedCode(`#AB-${String(data.id).slice(0, 4).toUpperCase()}`);
-      trackSiteEvent('table_reservation', { guest: tableForm.guest_name, count: tableForm.guest_count, date: tableForm.reserved_date, zone: tableForm.zone_preference }, uiLang);
-      sendGuestPush(`🌿 Arka Bahçe Masa Rezervasyonu`, `${tableForm.guest_name} • ${tableForm.guest_count} kişi (${tableForm.reserved_date} ${tableForm.reserved_time})`, 'guest-table', ['patron', 'developer', 'reception'], 'table', String(data.id));
+    if (tableLock.current) return;
+    setTableErr('');
+    const now = new Date();
+    const today = todayLocal();
+    const nowHm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    if (!tableForm.reserved_date || tableForm.reserved_date < today || (tableForm.reserved_date === today && tableForm.reserved_time < nowHm)) {
+      setTableErr(L.pastDate);
+      return;
+    }
+    tableLock.current = true;
+    setTableBusy(true);
+    try {
+      const { data, error } = await supabase.rpc('guest_book_table', {
+        p_guest_name: tableForm.guest_name.trim(),
+        p_phone: tableForm.phone.trim(),
+        p_guest_count: Number(tableForm.guest_count),
+        p_date: tableForm.reserved_date,
+        p_time: tableForm.reserved_time,
+        p_zone: tableForm.zone_preference,
+        p_notes: tableForm.guest_type || null,
+      });
+      const fail = rpcFail(error, data);
+      if (fail) { setTableErr(fail); return; }
+      const code = data.booking_code || `#${String(data.id).slice(0, 4).toUpperCase()}`;
+      setTableBooked({ code, ...tableForm });
+      setTableForm((f) => ({ ...f, guest_name: '', phone: '' }));
+      trackSiteEvent('table_reservation', { count: tableForm.guest_count, date: tableForm.reserved_date, zone: tableForm.zone_preference }, uiLang);
+      sendGuestPush('🌿 Arka Bahçe Masa Rezervasyonu', `${tableForm.guest_name.trim()} • ${tableForm.guest_count} kişi (${tableForm.reserved_date} ${tableForm.reserved_time})`, 'guest-table', ['patron', 'developer', 'reception'], 'table', String(data.id));
+    } catch {
+      setTableErr(L.netErr);
+    } finally {
+      tableLock.current = false;
+      setTableBusy(false);
     }
   };
 
+  // OCR yalnız cihazda çalışır: fotoğraf hiçbir yere yüklenmez, kaydedilmez
   const handleIdScan = async (e) => {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
-    setScannedIdFile(file);
-    setOcrStatus('Kimlik / Pasaport taranıyor (tarayıcı içinde, 0 TL)...');
+    setOcrStatus('Kimlik / Pasaport yalnızca telefonunuzda okunuyor; fotoğraf hiçbir yere gönderilmez...');
     try {
       const { createWorker } = await import('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js');
       const worker = await createWorker('eng+tur');
@@ -551,50 +719,57 @@ export default function MusteriApp() {
     } catch {
       setOcrStatus('Otomatik tarama yüklenemedi; bilgileri elle girebilirsiniz.');
     }
+    try { input.value = ''; } catch {}
   };
 
   const handleCheckinSubmit = async (e) => {
     e.preventDefault();
+    if (checkinLock.current) return;
+    checkinLock.current = true;
+    setCheckinBusy(true);
     setCheckinErr('');
-    if (scannedIdFile && window.crypto?.subtle) {
-      try {
-        const buf = await scannedIdFile.arrayBuffer();
-        const key = await window.crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt']);
-        const iv = window.crypto.getRandomValues(new Uint8Array(12));
-        const enc = await window.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, buf);
-        const path = `${(checkinForm.reservationCode || 'walkin').replace(/[^a-zA-Z0-9_-]/g, '')}/${Date.now()}.enc`;
-        await supabase.storage.from('id_documents').upload(path, new Blob([iv, new Uint8Array(enc)]), { upsert: true });
-      } catch {
-        // Storage bucket henuz olusturulmamissa check-in devam eder
-      }
-    }
-    const { data, error } = await supabase.rpc('submit_self_checkin', {
-      p_reservation_code: checkinForm.reservationCode || null,
-      p_room_number: urlRoom ? Number(urlRoom) : null,
-      p_full_name: checkinForm.fullName,
-      p_id_type: checkinForm.idType,
-      p_id_number: checkinForm.idNumber,
-      p_nationality: checkinForm.nationality || 'TR',
-      p_phone: checkinForm.phone || null,
-      p_birth_date: checkinForm.birthDate || null,
-      p_gender: 'belirtilmedi',
-    });
-    if (error) {
-      setCheckinErr(error.message);
-      return;
-    }
-    setCheckinResult(data);
-    setCheckinDone(true);
-    if (data?.reservation_code) {
-      const { data: am } = await supabase.rpc('get_guest_digital_amenities', {
-        p_reservation_code: data.reservation_code,
+    try {
+      const code = checkinForm.reservationCode.trim();
+      const roomNo = Number(urlRoom);
+      const { data, error } = await supabase.rpc('submit_self_checkin', {
+        p_reservation_code: code || null,
+        p_room_number: urlRoom && Number.isFinite(roomNo) ? roomNo : null,
+        p_full_name: checkinForm.fullName,
+        p_id_type: checkinForm.idType,
+        p_id_number: checkinForm.idNumber,
+        p_nationality: checkinForm.nationality || 'TR',
+        p_phone: checkinForm.phone || null,
+        p_birth_date: checkinForm.birthDate || null,
+        p_gender: 'belirtilmedi',
       });
-      if (am) setGuestAmenities(am);
+      if (error) {
+        setCheckinErr(error.message);
+        return;
+      }
+      setCheckinResult(data);
+      setCheckinDone(true);
+      // Sunucu kodu yalnız biz gönderdiysek geri döner
+      if (code) {
+        const { data: am } = await supabase.rpc('get_guest_digital_amenities', { p_reservation_code: code });
+        if (Array.isArray(am)) setGuestAmenities(am);
+      }
+    } catch {
+      setCheckinErr('Bağlantı hatası, lütfen tekrar deneyin.');
+    } finally {
+      checkinLock.current = false;
+      setCheckinBusy(false);
     }
   };
 
   return (
-    <div className="relative min-h-screen bg-[#0c1427] text-stone-100 pb-24 overflow-x-hidden">
+    <div className="ms-musteri relative min-h-screen bg-[#0c1427] text-stone-100 pb-24 overflow-x-hidden">
+      {/* iOS yakınlaştırmayı önlemek için girişlerde 16px; dokunma hedefi en az 44px */}
+      <style>{`
+        .ms-musteri input:not([type=file]):not([type=checkbox]), .ms-musteri select, .ms-musteri textarea { font-size: 16px !important; }
+        .ms-musteri input:not([type=file]):not([type=checkbox]), .ms-musteri select { min-height: 44px; min-width: 0; }
+        .ms-musteri button { min-height: 44px; }
+        .ms-musteri button.w-7 { min-width: 44px; }
+      `}</style>
       {/* Ana Site ile Birebir Uyumlu Liquid Glass Arka Plan */}
       <div
         className="fixed inset-0 pointer-events-none z-0 bg-cover bg-center saturate-115 contrast-105"
@@ -650,7 +825,7 @@ export default function MusteriApp() {
                 </button>
               ))}
             </div>
-            <span className="px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/10 text-gray-200 text-xs font-medium flex items-center gap-2">
+            <span className="px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/10 text-gray-200 text-xs font-medium flex items-center gap-2 max-w-full break-words">
               <span className="w-2 h-2 rounded-full bg-emerald-400" />
               {unitLabel}
             </span>
@@ -699,7 +874,7 @@ export default function MusteriApp() {
                 {L.cafeLoginBtn}
               </button>
             )}
-            {isHotelGuest && (
+            {discountEligible && (
               <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-[11px] font-semibold">
                 ✨ %10 İndirim
               </span>
@@ -774,10 +949,35 @@ export default function MusteriApp() {
             </div>
           );
         })()}
+        {orderError && (
+          <div role="alert" className="rounded-2xl bg-rose-500/15 border border-rose-400/40 p-4 flex items-start gap-3 text-sm text-rose-200">
+            <span className="shrink-0">⚠️</span>
+            <span className="flex-1 break-words">{orderError}</span>
+            <button type="button" onClick={() => setOrderError('')} className="shrink-0 px-2 text-rose-100" aria-label="Kapat">✕</button>
+          </div>
+        )}
+        {lastOrder && (
+          <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-4 space-y-2 text-sm text-emerald-100">
+            <div className="flex items-center gap-2 font-bold text-emerald-300">
+              <CheckCircle2 className="w-5 h-5 shrink-0" />
+              <span className="flex-1">{L.orderThanks} • #{lastOrder.order_code}</span>
+              <button type="button" onClick={() => setLastOrder(null)} className="px-2 text-emerald-100" aria-label="Kapat">✕</button>
+            </div>
+            <div className="text-xs text-emerald-100/80 break-words">{lastOrder.unit} • {lastOrder.items}</div>
+            <div className="text-xs space-y-0.5">
+              <div className="flex justify-between"><span>{L.lblSubtotal}</span><span>₺{fmtTL(lastOrder.subtotal)}</span></div>
+              {Number(lastOrder.discount) > 0 && <div className="flex justify-between"><span>{L.lblDiscount}</span><span>-₺{fmtTL(lastOrder.discount)}</span></div>}
+              <div className="flex justify-between"><span>{L.lblTip}</span><span>₺{fmtTL(lastOrder.tip)}</span></div>
+              <div className="flex justify-between font-bold text-amber-300 text-sm pt-1 border-t border-white/10"><span>{L.lblTotal}</span><span>₺{fmtTL(lastOrder.total)}</span></div>
+            </div>
+            {lastOrder.posted_to_folio && <div className="text-xs text-amber-200">{L.folioPosted}</div>}
+          </div>
+        )}
         {orderNotice && (
           <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-4 flex items-center gap-3 text-sm text-emerald-200">
             <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-            <span>{orderNotice}</span>
+            <span className="flex-1 break-words">{orderNotice}</span>
+            <button type="button" onClick={() => setOrderNotice('')} className="shrink-0 px-2" aria-label="Kapat">✕</button>
           </div>
         )}
 
@@ -833,7 +1033,7 @@ export default function MusteriApp() {
                   <div className="text-[11px] text-stone-300 mt-0.5">Hızlı Kimlik &amp; Giriş</div>
                 </button>
                 <a
-                  href="https://wa.me/905350209063?text=Merhaba%20Moda%20Suit%20Resepsiyon%2C%20destek%20rica%20ediyorum."
+                  href="https://wa.me/905350209063?text=Merhaba%20Moda%20Suite%20Hotel%20Resepsiyon%2C%20destek%20rica%20ediyorum."
                   target="_blank"
                   rel="noopener noreferrer"
                   className="group p-3.5 rounded-2xl bg-gradient-to-br from-white/[0.12] to-slate-900/50 hover:from-white/[0.2] hover:to-slate-800/60 border border-white/25 shadow-[0_12px_30px_rgba(0,0,0,0.3)] hover:-translate-y-0.5 text-left transition-all duration-300 block"
@@ -1077,19 +1277,25 @@ export default function MusteriApp() {
                   />
                   <input
                     required
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
                     placeholder="Telefon (05xx...)"
                     value={tableForm.phone}
                     onChange={(e) => setTableForm({ ...tableForm, phone: e.target.value })}
                     className="rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-white"
                   />
                   <input
+                    required
                     type="date"
+                    min={todayLocal()}
                     value={tableForm.reserved_date}
                     onChange={(e) => setTableForm({ ...tableForm, reserved_date: e.target.value })}
                     className="rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-white"
                   />
                   <div className="grid grid-cols-2 gap-2">
                     <input
+                      required
                       type="time"
                       value={tableForm.reserved_time}
                       onChange={(e) => setTableForm({ ...tableForm, reserved_time: e.target.value })}
@@ -1106,61 +1312,68 @@ export default function MusteriApp() {
                     </select>
                   </div>
                 </div>
-                <button type="submit" className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-black font-bold text-sm">
-                  ✨ Dijital VIP Rezervasyon Kartı Oluştur
+                {tableErr && <div role="alert" className="rounded-xl bg-rose-500/15 border border-rose-400/40 p-3 text-xs text-rose-200">{tableErr}</div>}
+                {tableBooked && <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/40 p-3 text-xs text-emerald-200">{L.tableReceived}</div>}
+                <button type="submit" disabled={tableBusy} className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-black font-bold text-sm disabled:opacity-60">
+                  {tableBusy ? L.sending : L.bookBtn}
                 </button>
               </form>
 
               <div className="lg:col-span-5 rounded-3xl bg-gradient-to-br from-[#132042]/85 to-[#0a1226]/90 backdrop-blur-2xl border border-amber-400/35 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-6 flex flex-col justify-between space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-amber-300">Dijital Avlu Giriş Kartı</span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">{tableBookedCode}</span>
+                  <span className="text-xs font-bold uppercase tracking-wider text-amber-300">Masa Talebi Kartı</span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">{tableBooked ? tableBooked.code : '—'}</span>
                 </div>
-                <div className="flex items-center gap-4">
-                  <div
-                    className="w-28 h-28 rounded-2xl bg-white p-2 shrink-0 flex items-center justify-center"
-                    dangerouslySetInnerHTML={{ __html: buildVipQrSvg(`${tableBookedCode}-${tableForm.guest_name}-${tableForm.reserved_time}`) }}
-                  />
-                  <div className="space-y-1.5 text-xs">
-                    <div className="text-base font-bold text-white">{tableForm.guest_name || 'Değerli Misafirimiz'}</div>
-                    <div className="text-amber-300 font-semibold">{tableForm.zone_preference}</div>
-                    <div className="text-gray-300">{tableForm.guest_count} Kişi • {tableForm.reserved_date} • Saat {tableForm.reserved_time}</div>
-                    <div className="text-emerald-400 font-medium">{tableForm.guest_type}</div>
+                {tableBooked ? (
+                  <div className="flex items-center gap-4">
+                    {tableQr && <img src={tableQr} alt={`QR ${tableBooked.code}`} className="w-28 h-28 rounded-2xl bg-white p-2 shrink-0" />}
+                    <div className="space-y-1.5 text-xs min-w-0">
+                      <div className="text-base font-bold text-white break-words">{tableBooked.guest_name}</div>
+                      <div className="text-amber-300 font-semibold">{tableBooked.zone_preference}</div>
+                      <div className="text-gray-300">{tableBooked.guest_count} Kişi • {tableBooked.reserved_date} • Saat {tableBooked.reserved_time}</div>
+                      <div className="text-emerald-400 font-medium">Onay bekleniyor</div>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <p className="text-xs text-gray-400">Formu gönderdiğinizde talebiniz ve talep kodunuz burada görünür.</p>
+                )}
                 <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs text-gray-400">
                   <span>📍 Caferağa Mah. Moda Suite Avlusu</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(`Arka Bahçe VIP Giriş Kartı ${tableBookedCode} • ${tableForm.guest_name || 'Misafir'} • ${tableForm.reserved_date} ${tableForm.reserved_time} • ${tableForm.zone_preference}`);
-                      setOrderNotice(`Dijital VIP Kart (${tableBookedCode}) kopyalandı!`);
-                    }}
-                    className="text-amber-300 hover:underline font-semibold"
-                  >
-                    Kopyala
-                  </button>
+                  {tableBooked && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(`Arka Bahçe masa talebi ${tableBooked.code} • ${tableBooked.guest_name} • ${tableBooked.reserved_date} ${tableBooked.reserved_time} • ${tableBooked.zone_preference}`);
+                        setOrderNotice(`Talep kodu (${tableBooked.code}) kopyalandı!`);
+                      }}
+                      className="text-amber-300 hover:underline font-semibold"
+                    >
+                      Kopyala
+                    </button>
+                  )}
                 </div>
                 <div className="pt-3 border-t border-white/10 space-y-2 text-xs">
                   <div className="font-bold text-white flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-amber-300" /> Canlı Süit Müsaitlik (Supabase)
+                    <Calendar className="w-3.5 h-3.5 text-amber-300" /> Canlı Süit Müsaitlik
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    <input type="date" value={checkInDate} onChange={(e) => setCheckInDate(e.target.value)} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
-                    <input type="date" value={checkOutDate} onChange={(e) => setCheckOutDate(e.target.value)} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                    <input type="date" min={todayLocal()} value={checkInDate} onChange={(e) => setCheckInDate(e.target.value)} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
+                    <input type="date" min={checkInDate || todayLocal()} value={checkOutDate} onChange={(e) => setCheckOutDate(e.target.value)} className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white" />
                   </div>
+                  {availStatus === 'range' && <div className="text-amber-200">{L.availBadRange}</div>}
+                  {availStatus === 'error' && <div className="text-rose-300">{L.availFail}</div>}
                   <div className="max-h-28 overflow-y-auto space-y-1">
                     {availableRooms.map((r) => (
                       <div key={r.room_id} className="flex items-center justify-between rounded-lg bg-black/35 px-2.5 py-1.5 gap-2">
                         <span className="text-white truncate">{r.room_name}</span>
                         {r.is_available ? (
                           <a
-                            href={`https://wa.me/905350209063?text=${encodeURIComponent(`Merhaba Moda Suite, ${checkInDate} - ${checkOutDate} tarihleri için ${r.room_name} (₺${r.weekday_price}) rezervasyonu hakkında bilgi almak istiyorum.`)}`}
+                            href={`https://wa.me/905350209063?text=${encodeURIComponent(`Merhaba Moda Suite, ${checkInDate} - ${checkOutDate} tarihleri için ${r.room_name} (₺${fmtTL(r.weekday_price)}) rezervasyonu hakkında bilgi almak istiyorum.`)}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-emerald-300 hover:text-emerald-200 font-bold shrink-0 underline underline-offset-2"
                           >
-                            Müsait (₺{r.weekday_price}) →
+                            Müsait (₺{fmtTL(r.weekday_price)}) →
                           </a>
                         ) : (
                           <span className="text-rose-400 shrink-0">Dolu</span>
@@ -1260,10 +1473,10 @@ export default function MusteriApp() {
           <section className="space-y-5">
             <div className="rounded-2xl bg-[#0f1a36]/80 backdrop-blur-2xl border border-white/15 p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <button type="button" onClick={() => { setDeliveryMode('garden'); setSelectedUnit('Masa 04'); }} className={`px-3.5 py-2 rounded-xl text-xs font-bold ${deliveryMode === 'garden' ? 'bg-emerald-500 text-black' : 'bg-white/5 text-gray-300 border border-white/10'}`}>
+                <button type="button" onClick={() => { setDeliveryMode('garden'); setSelectedUnit(urlTable ? `Masa ${urlTable.padStart(2, '0')}` : ''); }} className={`px-3.5 py-2 rounded-xl text-xs font-bold ${deliveryMode === 'garden' ? 'bg-emerald-500 text-black' : 'bg-white/5 text-gray-300 border border-white/10'}`}>
                   🌿 Bahçe Masa Servisi
                 </button>
-                <button type="button" onClick={() => { setDeliveryMode('room'); setSelectedUnit(`Oda ${activeRoomNum || '6'}`); }} className={`px-3.5 py-2 rounded-xl text-xs font-bold ${deliveryMode === 'room' ? 'bg-amber-400 text-black' : 'bg-white/5 text-gray-300 border border-white/10'}`}>
+                <button type="button" onClick={() => { setDeliveryMode('room'); setSelectedUnit(activeRoomNum ? `Oda ${activeRoomNum}` : ''); }} className={`px-3.5 py-2 rounded-xl text-xs font-bold ${deliveryMode === 'room' ? 'bg-amber-400 text-black' : 'bg-white/5 text-gray-300 border border-white/10'}`}>
                   🛎️ Otel Oda Servisi (%10 İndirim)
                 </button>
               </div>
@@ -1274,14 +1487,15 @@ export default function MusteriApp() {
                     value={menuQuery}
                     onChange={(e) => setMenuQuery(e.target.value)}
                     placeholder="Menüde ara (kahve, tost...)"
-                    className="pl-8 pr-3 py-1.5 rounded-xl bg-black/60 border border-white/15 text-white placeholder:text-gray-500"
+                    className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-black/60 border border-white/15 text-white placeholder:text-gray-500"
                   />
                 </div>
                 <span className="text-gray-400">Teslimat:</span>
                 <select value={selectedUnit} onChange={(e) => setSelectedUnit(e.target.value)} className="px-3 py-1.5 rounded-xl bg-black/60 border border-white/15 font-bold text-white">
+                  <option value="">{L.unitPlaceholder}</option>
                   {deliveryMode === 'garden'
                     ? Array.from({ length: 12 }, (_, i) => `Masa ${String(i + 1).padStart(2, '0')}`).map((u) => <option key={u} value={u}>{u}</option>)
-                    : Array.from({ length: 10 }, (_, i) => `Oda ${i + 1}`).map((u) => <option key={u} value={u}>{u}</option>)}
+                    : Array.from({ length: 9 }, (_, i) => `Oda ${i + 2}`).map((u) => <option key={u} value={u}>{u}</option>)}
                 </select>
               </div>
             </div>
@@ -1301,9 +1515,18 @@ export default function MusteriApp() {
               ))}
             </div>
 
+            {menuStatus === 'loading' && <p className="text-sm text-gray-300">{L.menuLoading}</p>}
+            {menuStatus === 'error' && (
+              <div className="rounded-2xl bg-rose-500/15 border border-rose-400/40 p-4 text-sm text-rose-200 flex flex-wrap items-center gap-3">
+                <span>{L.menuError}</span>
+                <button type="button" onClick={() => setMenuReload((n) => n + 1)} className="px-3 py-1.5 rounded-xl bg-white/15 text-white font-bold text-xs">{L.menuRetry}</button>
+              </div>
+            )}
+            {menuStatus === 'ok' && menuItems.length === 0 && <p className="text-sm text-gray-300">{L.menuEmpty}</p>}
+            {menuStatus === 'ok' && menuItems.length > 0 && visibleMenu.length === 0 && <p className="text-sm text-gray-300">{L.menuNoMatch}</p>}
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {visibleMenu.map((item) => {
-                const discountedPrice = isHotelGuest ? Math.round(Number(item.price) * 0.9) : Number(item.price);
+                const discountedPrice = discountEligible ? round2(Number(item.price) * 0.9) : Number(item.price);
                 return (
                   <div key={item.id} className="rounded-2xl bg-gradient-to-br from-[#131d18]/90 to-[#0b110e]/95 border border-white/10 hover:border-amber-400/35 p-4 flex flex-col justify-between gap-3 shadow-lg shadow-black/25 transition-all duration-200 hover:-translate-y-0.5">
                     <div>
@@ -1316,15 +1539,15 @@ export default function MusteriApp() {
                     </div>
                     <div className="flex items-center justify-between pt-2 border-t border-white/10">
                       <div className="flex items-baseline gap-2">
-                        <span className="text-lg font-bold text-amber-300">₺{discountedPrice}</span>
-                        {isHotelGuest && <span className="text-xs line-through text-gray-500">₺{item.price}</span>}
+                        <span className="text-lg font-bold text-amber-300">₺{fmtTL(discountedPrice)}</span>
+                        {discountEligible && <span className="text-xs line-through text-gray-500">₺{fmtTL(item.price)}</span>}
                       </div>
                       <button
                         type="button"
                         onClick={() => addToCart(item)}
                         className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs flex items-center gap-1"
                       >
-                        <Plus className="w-3.5 h-3.5" /> Ekle
+                        <Plus className="w-3.5 h-3.5" /> {L.addBtn}
                       </button>
                     </div>
                   </div>
@@ -1335,12 +1558,12 @@ export default function MusteriApp() {
             {/* Alt Hızlı Sipariş Çubuğu */}
             <div className="rounded-2xl bg-gradient-to-br from-[#132042]/90 to-[#0a1226]/95 backdrop-blur-2xl border border-amber-400/35 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div>
-                <span className="text-gray-300">Aktif Adisyon ({selectedUnit}):</span>{' '}
-                <strong className="text-white">{cart.reduce((s, c) => s + c.qty, 0)} Ürün • ₺{grandTotal}</strong>
+                <span className="text-gray-300">Aktif Adisyon ({selectedUnit || '—'}):</span>{' '}
+                <strong className="text-white">{cart.reduce((s, c) => s + c.qty, 0)} Ürün • ~₺{fmtTL(grandTotal)}</strong>
               </div>
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={submitOrder} className="px-4 py-2 rounded-xl bg-amber-400 text-black font-bold">
-                  👨‍🍳 Mutfağa Gönder (KDS)
+                <button type="button" onClick={submitOrder} disabled={orderBusy || cart.length === 0} className="px-4 py-2 rounded-xl bg-amber-400 text-black font-bold disabled:opacity-50">
+                  {orderBusy ? L.sending : L.sendKitchen}
                 </button>
                 <button type="button" onClick={() => setActiveTab('odeme')} className="px-4 py-2 rounded-xl bg-emerald-500 text-black font-bold">
                   💳 Ödemeye Geç →
@@ -1355,13 +1578,12 @@ export default function MusteriApp() {
           <section className="rounded-3xl bg-[#0f1a36]/80 backdrop-blur-2xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-5 sm:p-7 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-serif text-2xl font-bold text-white">🧾 Canlı Adisyon &amp; Hesap Bölüşme</h2>
-              <span className="text-xs font-bold text-amber-300">{selectedUnit}</span>
+              <span className="text-xs font-bold text-amber-300">{selectedUnit || '—'}</span>
             </div>
-            <div className="grid grid-cols-3 gap-2 text-xs">
+            <div className="grid grid-cols-2 gap-2 text-xs">
               {[
                 { id: 'full', label: 'Tamamını Öde' },
                 { id: 'equal', label: 'Eşit Böl' },
-                { id: 'items', label: 'Alman Usulü' },
               ].map((sm) => (
                 <button key={sm.id} type="button" onClick={() => setSplitMode(sm.id)} className={`py-2 px-3 rounded-xl font-bold ${splitMode === sm.id ? 'bg-emerald-500 text-black' : 'bg-white/5 text-gray-300 border border-white/10'}`}>
                   {sm.label}
@@ -1374,13 +1596,13 @@ export default function MusteriApp() {
               <>
                 <div className="space-y-2">
                   {cart.map((c) => (
-                    <div key={c.id} className="flex items-center justify-between rounded-xl bg-black/40 border border-white/10 px-4 py-2.5 text-sm">
-                      <span className="font-medium text-white">{c.name}</span>
-                      <div className="flex items-center gap-3">
-                        <button type="button" onClick={() => updateQty(c.id, -1)} className="p-1 rounded bg-white/10"><Minus className="w-3.5 h-3.5" /></button>
+                    <div key={c.id} className="flex items-center justify-between gap-2 rounded-xl bg-black/40 border border-white/10 px-3 py-2.5 text-sm">
+                      <span className="font-medium text-white min-w-0 break-words">{c.name}</span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button type="button" aria-label="-" onClick={() => updateQty(c.id, -1)} className="px-3 rounded bg-white/10 flex items-center justify-center"><Minus className="w-3.5 h-3.5" /></button>
                         <span className="font-bold">{c.qty}</span>
-                        <button type="button" onClick={() => updateQty(c.id, 1)} className="p-1 rounded bg-white/10"><Plus className="w-3.5 h-3.5" /></button>
-                        <span className="w-16 text-right font-bold text-amber-300">₺{Number(c.price) * c.qty}</span>
+                        <button type="button" aria-label="+" onClick={() => updateQty(c.id, 1)} className="px-3 rounded bg-white/10 flex items-center justify-center"><Plus className="w-3.5 h-3.5" /></button>
+                        <span className="w-16 text-right font-bold text-amber-300">₺{fmtTL(round2(Number(c.price) * c.qty))}</span>
                       </div>
                     </div>
                   ))}
@@ -1406,11 +1628,12 @@ export default function MusteriApp() {
                 </div>
 
                 <div className="rounded-2xl bg-black/45 p-4 space-y-1 text-sm">
-                  <div className="flex justify-between text-gray-300"><span>Ara Toplam</span><span>₺{subtotal}</span></div>
-                  {discount > 0 && <div className="flex justify-between text-emerald-400"><span>Otel Misafiri %10 İndirimi</span><span>-₺{discount}</span></div>}
-                  <div className="flex justify-between text-gray-300"><span>Bahşiş (%{tipPercent})</span><span>₺{tipAmt}</span></div>
-                  <div className="flex justify-between text-lg font-bold text-amber-300 pt-2 border-t border-white/10"><span>Toplam</span><span>₺{grandTotal}</span></div>
-                  {splitPeople > 1 && <div className="flex justify-between text-xs text-emerald-300"><span>Kişi Başı Düşen</span><span>₺{Math.ceil(grandTotal / splitPeople)} / kişi</span></div>}
+                  <div className="flex justify-between text-gray-300"><span>{L.lblSubtotal}</span><span>₺{fmtTL(subtotal)}</span></div>
+                  {discount > 0 && <div className="flex justify-between text-emerald-400"><span>Otel Misafiri %10 İndirimi</span><span>-₺{fmtTL(discount)}</span></div>}
+                  <div className="flex justify-between text-gray-300"><span>{L.lblTip} (%{tipPercent})</span><span>₺{fmtTL(tipAmt)}</span></div>
+                  <div className="flex justify-between text-lg font-bold text-amber-300 pt-2 border-t border-white/10"><span>{L.lblTotal}</span><span>~₺{fmtTL(grandTotal)}</span></div>
+                  {splitMode === 'equal' && splitPeople > 1 && <div className="flex justify-between text-xs text-emerald-300"><span>Kişi Başı Düşen</span><span>~₺{fmtTL(Math.ceil(grandTotal / splitPeople))} / kişi</span></div>}
+                  <p className="text-[11px] text-gray-400 pt-1">{L.estNote}</p>
                 </div>
 
                 <div className="flex flex-wrap gap-2">
@@ -1424,8 +1647,8 @@ export default function MusteriApp() {
                   ))}
                 </div>
 
-                <button type="button" onClick={submitOrder} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-black font-bold text-sm">
-                  Siparişi Mutfağa Gönder &amp; Onayla
+                <button type="button" onClick={submitOrder} disabled={orderBusy} className="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-black font-bold text-sm disabled:opacity-60">
+                  {orderBusy ? L.sending : 'Siparişi Mutfağa Gönder & Onayla'}
                 </button>
               </>
             )}
@@ -1438,7 +1661,7 @@ export default function MusteriApp() {
             <div className="rounded-3xl bg-gradient-to-br from-[#132042]/85 to-[#0a1226]/90 backdrop-blur-2xl border border-sky-300/30 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-5 sm:p-7 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <span className="text-[11px] uppercase tracking-widest text-sky-300 font-bold">MODA SUİT OTEL SAKİNLERİ &amp; ARKA BAHÇE FİBER AĞLARI</span>
+                  <span className="text-[11px] uppercase tracking-widest text-sky-300 font-bold">MODA SUITE HOTEL MİSAFİRLERİ &amp; ARKA BAHÇE FİBER AĞLARI</span>
                   <h2 className="font-serif text-2xl font-bold text-white mt-0.5">🏨 Odam, Fiber Wi-Fi &amp; Konsiyerj Merkezi</h2>
                 </div>
                 {!hotelSession && (
@@ -1506,13 +1729,15 @@ export default function MusteriApp() {
                         <span className="font-mono text-white">{am.account_email} • {am.account_secret}</span>
                       </div>
                     ))}
-                    {myRoomOrders.length === 0 ? (
+                    {roomOrdersFailed && myRoomOrders.length === 0 ? (
+                      <p className="text-gray-400">{L.ordersFail}</p>
+                    ) : myRoomOrders.length === 0 ? (
                       <p className="text-gray-400">Henüz oda servisi siparişiniz yok. QR Menüden %10 indirimli sipariş verebilirsiniz.</p>
                     ) : (
                       <div className="space-y-1.5 max-h-32 overflow-y-auto">
                         {myRoomOrders.map((o) => (
                           <div key={o.id} className="flex justify-between rounded-lg bg-white/5 px-2.5 py-1.5">
-                            <span className="text-white font-semibold">#{o.order_code} • ₺{o.total_amount}</span>
+                            <span className="text-white font-semibold">#{o.order_code} • ₺{fmtTL(o.total_amount)}</span>
                             <span className="text-emerald-300 capitalize">{o.status || 'alindi'}</span>
                           </div>
                         ))}
@@ -1531,7 +1756,7 @@ export default function MusteriApp() {
             <div className="rounded-3xl bg-gradient-to-br from-[#132042]/85 to-[#0a1226]/90 backdrop-blur-2xl border border-amber-400/30 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-5 sm:p-7 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <span className="text-[11px] uppercase tracking-widest text-amber-300 font-semibold">0 TL TARAYICI İÇİ OCR • KVKK AES-256 ŞİFRELİ</span>
+                  <span className="text-[11px] uppercase tracking-widest text-amber-300 font-semibold">TARAYICI İÇİ OKUMA • KİMLİK FOTOĞRAFI TELEFONUNUZDAN ÇIKMAZ</span>
                   <h2 className="font-serif text-2xl font-bold text-white mt-0.5">Online Self Check-in &amp; Kimlik Tarama</h2>
                 </div>
                 <label className="px-4 py-2.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-amber-200 text-xs font-bold cursor-pointer flex items-center gap-2">
@@ -1541,17 +1766,20 @@ export default function MusteriApp() {
                 </label>
               </div>
 
+              <p className="text-[11px] text-gray-400">Kimlik / pasaport fotoğrafı yalnızca telefonunuzda okunarak formu doldurmanıza yardım eder; hiçbir yere gönderilmez ve kaydedilmez. Form bilgilerini kontrol edip kendiniz onaylarsınız.</p>
               {ocrStatus && <div className="rounded-xl bg-sky-500/15 border border-sky-400/30 p-3 text-xs text-sky-200">{ocrStatus}</div>}
 
               {checkinDone ? (
                 <div className="space-y-4">
                   <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-5 space-y-3 text-sm">
                     <div className="font-bold text-emerald-300 flex items-center gap-2">
-                      <CheckCircle2 className="w-5 h-5" /> Self Check-in Kaydınız Emniyet KBS Sistemine Alındı!
+                      <CheckCircle2 className="w-5 h-5" /> Self Check-in kaydınız alındı!
                     </div>
-                    {checkinResult && (
+                    {checkinResult && (checkinResult.reservation_code || checkinResult.room_number) && (
                       <div className="text-xs text-gray-200">
-                        Rezervasyon: <strong className="text-amber-300">{checkinResult.reservation_code}</strong> • Oda <strong>{checkinResult.room_number}</strong> ({checkinResult.check_in} → {checkinResult.check_out})
+                        {checkinResult.reservation_code && <>Rezervasyon: <strong className="text-amber-300">{checkinResult.reservation_code}</strong> • </>}
+                        {checkinResult.room_number && <>Oda <strong>{checkinResult.room_number}</strong></>}
+                        {checkinResult.check_in && <> ({checkinResult.check_in} → {checkinResult.check_out})</>}
                       </div>
                     )}
                     <div className="grid sm:grid-cols-2 gap-3 text-xs text-gray-200">
@@ -1576,18 +1804,10 @@ export default function MusteriApp() {
                   </div>
 
                   {/* Oda İçi Akıllı Tablet */}
-                  <div className="rounded-2xl bg-black/45 border border-white/10 p-5 grid sm:grid-cols-3 gap-3 text-center text-xs">
-                    <div className="p-3 rounded-xl bg-white/5 space-y-2">
-                      <div className="text-gray-400">❄️ Oda Kliması</div>
-                      <div className="flex items-center justify-center gap-3">
-                        <button type="button" onClick={() => setRoomTemp((t) => Math.max(17, t - 1))} className="w-7 h-7 rounded bg-white/10 font-bold">-</button>
-                        <span className="font-serif text-xl font-bold text-emerald-400">{roomTemp}°C</span>
-                        <button type="button" onClick={() => setRoomTemp((t) => Math.min(28, t + 1))} className="w-7 h-7 rounded bg-white/10 font-bold">+</button>
-                      </div>
-                    </div>
+                  <div className="rounded-2xl bg-black/45 border border-white/10 p-5 grid sm:grid-cols-2 gap-3 text-center text-xs">
                     <div className="p-3 rounded-xl bg-white/5 space-y-2">
                       <div className="text-gray-400">🧹 Kat Hizmetleri</div>
-                      <button type="button" onClick={() => setOrderNotice('Odanız için temizlik talebi housekeeping ekranına iletildi!')} className="w-full py-2 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">Odamı Temizle</button>
+                      <button type="button" disabled={roomRequestBusy} onClick={() => sendRoomServiceRequest('dirty', 'Oda Temizliği İstendi')} className="w-full py-2 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold disabled:opacity-60">Odamı Temizle</button>
                     </div>
                     <div className="p-3 rounded-xl bg-white/5 space-y-2">
                       <div className="text-gray-400">🍽️ Oda Servisi</div>
@@ -1608,8 +1828,8 @@ export default function MusteriApp() {
                   <input required placeholder="T.C. Kimlik / Pasaport No" value={checkinForm.idNumber} onChange={(e) => setCheckinForm({ ...checkinForm, idNumber: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-white" />
                   <input placeholder="Uyruk (TR, DE, RU...)" value={checkinForm.nationality} onChange={(e) => setCheckinForm({ ...checkinForm, nationality: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-white" />
                   <input placeholder="Telefon (05xx...)" value={checkinForm.phone} onChange={(e) => setCheckinForm({ ...checkinForm, phone: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-white" />
-                  <button type="submit" className="sm:col-span-2 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-black font-bold">
-                    Kimliği Doğrula &amp; Giriş Bilgilerini Al
+                  <button type="submit" disabled={checkinBusy} className="sm:col-span-2 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-black font-bold disabled:opacity-60">
+                    {checkinBusy ? L.sending : 'Kimliği Doğrula & Giriş Bilgilerini Al'}
                   </button>
                 </form>
               )}
@@ -1617,28 +1837,13 @@ export default function MusteriApp() {
               {/* MODÜL 11: ODA İÇİ AKILLI TABLET & NFC KAPI OTOMASYONU */}
               <div className="pt-4 border-t border-white/10 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase text-amber-300">📱 Oda İçi Konsiyerj Tableti &amp; NFC Kapı Otomasyonu</span>
-                  <button
-                    type="button"
-                    onClick={() => setOrderNotice(`NFC Kapı doğrulandı! Oda ${activeRoomNum || '6'} Wi-Fi: MODASUITKAT1 / KAT2 (modasuit34) & %10 indirimli menü aktif.`)}
-                    className="px-3 py-1 rounded-lg bg-amber-400/20 text-amber-200 text-xs font-bold"
-                  >
-                    📡 NFC Kapı Okutmasını Simüle Et
-                  </button>
-                </div>
-                <div className="grid sm:grid-cols-4 gap-3 text-center text-xs">
-                  <div className="p-3 rounded-xl bg-black/45 border border-white/10 space-y-2">
-                    <div className="text-gray-400">❄️ Oda Kliması</div>
-                    <div className="flex items-center justify-center gap-3">
-                      <button type="button" onClick={() => setRoomTemp((t) => Math.max(17, t - 1))} className="w-7 h-7 rounded bg-white/10 font-bold">-</button>
-                      <span className="font-serif text-xl font-bold text-emerald-400">{roomTemp}°C</span>
-                      <button type="button" onClick={() => setRoomTemp((t) => Math.min(28, t + 1))} className="w-7 h-7 rounded bg-white/10 font-bold">+</button>
-                    </div>
-                  </div>
+                  <span className="text-xs font-bold uppercase text-amber-300">📱 Oda İçi Konsiyerj</span>
+</div>
+                <div className="grid sm:grid-cols-3 gap-3 text-center text-xs">
                   <div className="p-3 rounded-xl bg-black/45 border border-white/10 space-y-1.5">
                     <div className="text-gray-400">🧹 Kat Hizmetleri</div>
-                    <button type="button" onClick={() => sendRoomServiceRequest('dirty', 'Oda Temizliği İstendi')} className="w-full py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">Odamı Temizle</button>
-                    <button type="button" onClick={() => sendRoomServiceRequest('inspecting', 'Rahatsız Etmeyin (DND)')} className="w-full py-1 rounded-lg bg-white/5 text-gray-300 text-[11px]">⛔ Rahatsız Etmeyin</button>
+                    <button type="button" disabled={roomRequestBusy} onClick={() => sendRoomServiceRequest('dirty', 'Oda Temizliği İstendi')} className="w-full py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold disabled:opacity-60">Odamı Temizle</button>
+                    <button type="button" disabled={roomRequestBusy} onClick={() => sendRoomServiceRequest('inspecting', 'Rahatsız Etmeyin (DND)')} className="w-full py-1 rounded-lg bg-white/5 text-gray-300 text-[11px] disabled:opacity-60">⛔ Rahatsız Etmeyin</button>
                   </div>
                   <div className="p-3 rounded-xl bg-black/45 border border-white/10 space-y-1.5">
                     <div className="text-gray-400">📶 Fiber Wi-Fi</div>
@@ -1747,8 +1952,8 @@ export default function MusteriApp() {
                   Bir eksik, öneri veya teşekkür mü var? Doğrudan bize iletin, hemen ilgilenelim.
                 </p>
                 <textarea rows={3} placeholder="Oda/Masa numaranız ve mesajınız..." value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} className="w-full p-3 rounded-xl bg-black/60 border border-white/15 text-xs text-white" />
-                <button type="button" onClick={submitPrivateFeedback} className="w-full px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs">
-                  Gönder
+                <button type="button" onClick={submitPrivateFeedback} disabled={feedbackBusy || !privateNote.trim()} className="w-full px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs disabled:opacity-50">
+                  {feedbackBusy ? L.sending : 'Gönder'}
                 </button>
               </div>
             </div>
@@ -1764,8 +1969,10 @@ export default function MusteriApp() {
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div
+            role="dialog"
+            aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="max-w-md w-full rounded-3xl bg-gradient-to-br from-[#132042] to-[#0a1226] backdrop-blur-2xl border border-amber-400/35 p-6 space-y-4 text-xs shadow-[0_28px_70px_rgba(0,0,0,0.7)]"
+            className="max-w-md w-full max-h-[92vh] overflow-y-auto rounded-3xl bg-gradient-to-br from-[#132042] to-[#0a1226] backdrop-blur-2xl border border-amber-400/35 p-6 space-y-4 text-xs shadow-[0_28px_70px_rgba(0,0,0,0.7)]"
           >
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div className="flex gap-2">
@@ -1781,20 +1988,30 @@ export default function MusteriApp() {
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
+                  if (loginBusy) return;
                   setAuthMsg('');
-                  const { data, error } = await supabase.rpc('hotel_guest_login', {
-                    p_id_number: hotelAuth.idNumber,
-                    p_password: hotelAuth.password,
-                  });
-                  if (error) { setAuthMsg(error.message); return; }
-                  try { sessionStorage.setItem('ms_hotel_guest_session', JSON.stringify(data)); } catch {}
-                  setHotelSession(data);
-                  setPayMethod('oda_folyo');
-                  setLoginModal('');
-                  setActiveTab('odam');
-                  setOrderNotice(`Hoş geldiniz ${data.full_name}! Oda ${data.room_number} (%10 indirim & Odam Merkezi) açıldı.`);
-                  const { data: am } = await supabase.rpc('get_guest_digital_amenities', { p_reservation_code: data.reservation_code });
-                  if (am) setGuestAmenities(am);
+                  setLoginBusy(true);
+                  try {
+                    const { data, error } = await supabase.rpc('hotel_guest_login', {
+                      p_id_number: hotelAuth.idNumber,
+                      p_password: hotelAuth.password,
+                    });
+                    if (error || !data) { setAuthMsg(error?.message || L.netErr); return; }
+                    try { sessionStorage.setItem('ms_hotel_guest_session', JSON.stringify(data)); } catch {}
+                    setHotelSession(data);
+                    setPayMethod('oda_folyo');
+                    if (deliveryMode === 'room') setSelectedUnit(`Oda ${data.room_number}`);
+                    setLoginModal('');
+                    setActiveTab(afterLoginTab);
+                    setAfterLoginTab('odam');
+                    setOrderNotice(`Hoş geldiniz ${data.full_name}! Oda ${data.room_number} (%10 indirim & Odam Merkezi) açıldı.`);
+                    const { data: am } = await supabase.rpc('get_guest_digital_amenities', { p_reservation_code: data.reservation_code });
+                    if (Array.isArray(am)) setGuestAmenities(am);
+                  } catch {
+                    setAuthMsg(L.netErr);
+                  } finally {
+                    setLoginBusy(false);
+                  }
                 }}
                 className="space-y-3"
               >
@@ -1806,7 +2023,7 @@ export default function MusteriApp() {
                 </div>
                 <input required placeholder={hotelAuth.docKind === 'TC' ? 'T.C. Kimlik Numaranız' : hotelAuth.docKind === 'EHLIYET' ? 'Ehliyet / T.C. Kimlik No' : 'Pasaport veya Yabancı ID No'} value={hotelAuth.idNumber} onChange={(e) => setHotelAuth({ ...hotelAuth, idNumber: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
                 <input required type="password" inputMode="numeric" placeholder="Oda Numaranız / Room No (örn. 6)" value={hotelAuth.password} onChange={(e) => setHotelAuth({ ...hotelAuth, password: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
-                <button type="submit" className="w-full py-2.5 rounded-xl bg-amber-400 text-black font-bold">{L.hotelModalBtn}</button>
+                <button type="submit" disabled={loginBusy} className="w-full py-2.5 rounded-xl bg-amber-400 text-black font-bold disabled:opacity-60">{loginBusy ? L.sending : L.hotelModalBtn}</button>
               </form>
             ) : (
               <div className="space-y-3">
@@ -1913,7 +2130,7 @@ export default function MusteriApp() {
             <ShoppingBag className="w-3.5 h-3.5" /> ({cart.reduce((s, c) => s + c.qty, 0)})
           </button>
           <a
-            href="https://wa.me/905350209063?text=Merhaba%20Moda%20Suit%20Concierge%2C%20destek%20rica%20ediyorum."
+            href="https://wa.me/905350209063?text=Merhaba%20Moda%20Suite%20Hotel%20Concierge%2C%20destek%20rica%20ediyorum."
             target="_blank"
             rel="noopener noreferrer"
             className="py-2 rounded-full bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 flex items-center justify-center gap-1 transition"

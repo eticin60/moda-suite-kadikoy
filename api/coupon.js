@@ -1,8 +1,9 @@
+import { verifyStaff } from './_lib/auth.js';
 // Kadıköy Moda Suite Hotel — Benzersiz QR Hediye Kartı & Kupon API (0 TL • Supabase automation_logs)
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   if (req.method === 'OPTIONS') return res.status(204).end();
 
   const baseUrl = process.env.VITE_SUPABASE_URL;
@@ -18,6 +19,20 @@ export default async function handler(req, res) {
     const p = normalizePhone10(raw);
     if (p.length < 10) return '';
     return `0${p.slice(0, 3)} *** ** ${p.slice(-2)}`;
+  };
+
+  // KVKK: bu uç nokta herkese açık. Dışarıya yalnız kartta görünen alanlar döner; kimlik no, telefon, e-posta,
+  // doğum tarihi, uyruk ve konaklama bilgisi ASLA dönmez.
+  const publicCoupon = (d = {}) => {
+    const p10 = normalizePhone10(d.phone || '');
+    return {
+      code: d.code, guest_name: d.guest_name, party_size: d.party_size, reward_title: d.reward_title,
+      discount_pct: d.discount_pct, free_drink: d.free_drink, issued_at: d.issued_at, expires_at: d.expires_at,
+      redeemed_at: d.redeemed_at, redeemed_by: d.redeemed_by, custom_gift_note: d.custom_gift_note,
+      did_instagram: d.did_instagram, did_insta_story: d.did_insta_story, did_tiktok: d.did_tiktok,
+      did_google_review: d.did_google_review,
+      phone_masked: p10.length >= 10 ? maskPhone(p10) : '', locked_to_guest: Boolean(p10) && d.transferable !== true,
+    };
   };
 
   // GET ?code=... -> Kupon doğrula veya rezervasyon kodundan misafiri tanı
@@ -43,52 +58,21 @@ export default async function handler(req, res) {
         }
       }
       const expired = row.details?.expires_at && new Date(row.details.expires_at).getTime() < Date.now();
-      const safeCoupon = {
-        ...row.details,
-        phone: undefined,
-        email: undefined,
-        id_number: undefined,
-        phone_masked: ownerPhone10 ? maskPhone(ownerPhone10) : '',
-        locked_to_guest: isLocked,
-      };
       return res.status(200).json({
         ok: true,
         id: row.id,
         status: expired && row.status === 'active' ? 'expired' : row.status,
-        coupon: safeCoupon,
+        coupon: publicCoupon(row.details),
       });
     }
-    if (req.query?.lookupGuest === '1' && code !== 'YENI') {
-      const resRows = await fetch(
-        `${baseUrl}/rest/v1/reservations?reservation_code=eq.${encodeURIComponent(code)}&limit=1&select=id,reservation_code,room_id,check_in,check_out,rooms(room_number,name),reservation_guests(full_name,phone,email,id_number,is_primary_guest)`,
-        { headers }
-      ).then((r) => r.json()).catch(() => []);
-      const resRow = Array.isArray(resRows) ? resRows[0] : null;
-      if (resRow) {
-        const gList = Array.isArray(resRow.reservation_guests) ? resRow.reservation_guests : [];
-        const primary = gList.find((g) => g.is_primary_guest) || gList[0] || {};
-        return res.status(200).json({
-          ok: true,
-          status: 'guest_found',
-          guest: {
-            fullName: primary.full_name || '',
-            phone: primary.phone || '',
-            email: primary.email || '',
-            idNumber: primary.id_number || '',
-            roomNumber: resRow.rooms?.room_number || resRow.room_id || '',
-            roomName: resRow.rooms?.name || '',
-            partySize: Math.max(1, gList.length || 2),
-            reservationCode: resRow.reservation_code,
-          },
-        });
-      }
-    }
+    // Rezervasyon kodundan misafir bilgisi döndürme KALDIRILDI (kod tahmin edilip kişisel veri çekilebiliyordu).
     return res.status(404).json({ ok: false, error: 'Kupon bulunamadı' });
   }
 
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   const body = req.body || {};
   const action = body.action || 'claim';
+  const gate = await verifyStaff(req, body);
 
   // Kupon Kullan (Resepsiyon / Mutfak / Web Rezervasyon)
   if (action === 'redeem') {
@@ -106,7 +90,7 @@ export default async function handler(req, res) {
     }
     const ownerPhone10 = normalizePhone10(row.details?.phone || '');
     const isLocked = Boolean(ownerPhone10) && row.details?.transferable !== true;
-    if (isLocked && body.staff_override !== true) {
+    if (isLocked && !(gate.ok && body.staff_override === true)) {
       const reqPhone10 = normalizePhone10(body.phone || '');
       if (!reqPhone10 || reqPhone10 !== ownerPhone10) {
         return res.status(403).json({
@@ -156,7 +140,18 @@ export default async function handler(req, res) {
 
   // Google kuralı: yorum karşılığında ödül verilemez. Hediye kartı konaklayan herkese koşulsuzdur;
   // Google yorumu hiçbir ödüle bağlanmaz (eski sayfadan gelen didGoogleReview yok sayılır).
-  if (!guestName.trim()) {
+  if (!gate.ok) {
+    // Herkese açık istek: saatlik sınır (toplu kart üretme ve başkasına e-posta yağdırma önlenir)
+    const since = new Date(Date.now() - 3600000).toISOString();
+    const recent = await fetch(`${baseUrl}/rest/v1/automation_logs?job_name=eq.guest_coupon&created_at=gte.${since}&select=details`, { headers })
+      .then((r) => r.json()).catch(() => []);
+    const list = Array.isArray(recent) ? recent : [];
+    const tel = normalizePhone10(phone);
+    const mail = String(email || '').trim().toLowerCase();
+    const same = list.filter((x) => (tel.length >= 10 && normalizePhone10(x.details?.phone) === tel) || (mail && String(x.details?.email || '').toLowerCase() === mail)).length;
+    if (list.length >= 30 || same >= 2) return res.status(429).json({ ok: false, error: 'Çok fazla istek. Lütfen daha sonra tekrar deneyin veya resepsiyona yazın.' });
+  }
+  if (!String(guestName).trim()) {
     return res.status(400).json({ ok: false, error: 'Lütfen Ad Soyad girin.' });
   }
 
@@ -165,7 +160,7 @@ export default async function handler(req, res) {
   const normDoc = (v = '') => String(v || '').trim().toUpperCase();
   const normName = (v = '') => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
   let matchedGuest = null;
-  try {
+  if (gate.ok) try { // yalnız doğrulanmış personel için: misafir kaydıyla otomatik eşleştirme
     const allGuests = await fetch(
       `${baseUrl}/rest/v1/reservation_guests?select=id,full_name,phone,email,id_number,id_type,nationality,birth_date,gender,reservation_id,reservations(reservation_code,check_in,check_out,room_id,rooms(room_number))&order=id.desc&limit=500`,
       { headers }
@@ -254,5 +249,5 @@ export default async function handler(req, res) {
     }).catch(() => {});
   }
 
-  return res.status(200).json({ ok: true, coupon: details });
+  return res.status(200).json({ ok: true, coupon: gate.ok ? details : publicCoupon(details) });
 }

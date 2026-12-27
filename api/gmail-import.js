@@ -92,6 +92,31 @@ function parseYearlessStay(text) {
   return n >= 1 && n <= 60 ? [ci, co] : [];
 }
 
+// Airbnb "rezervasyon değiştirmek istiyor" maili hem eski hem yeni tarihi gösterir:
+// "İLK TARİHLER 4 Oca 2027 - 6 Oca 2027 / İSTENEN TARİHLER 2 Oca 2027 - 6 Oca 2027".
+// Etiketsiz genel parser ilk geçen (eski) çifti alıp yanlış tarihe günceller — önce etiketli
+// "istenen/yeni" aralığı arıyoruz, yoksa "ilk/eski" bloğunu metinden silip genel parser'a bırakıyoruz.
+function extractLabeledDateRange(text, labelRe) {
+  const re = new RegExp(
+    `${labelRe.source}[\\s\\S]{0,15}?(\\d{1,2})\\s+([A-Za-zÇĞİÖŞÜçğıöşü]{3,9})\\.?\\s+(202\\d)\\s*[-–]\\s*(\\d{1,2})\\s+([A-Za-zÇĞİÖŞÜçğıöşü]{3,9})\\.?\\s+(202\\d)`,
+    labelRe.flags.includes('i') ? 'i' : '',
+  );
+  const m = text.match(re);
+  if (!m) return null;
+  const mm1 = MONTHS[m[2].toLocaleLowerCase('tr')];
+  const mm2 = MONTHS[m[5].toLocaleLowerCase('tr')];
+  if (!mm1 || !mm2) return null;
+  const ci = `${m[3]}-${mm1}-${String(m[1]).padStart(2, '0')}`;
+  const co = `${m[6]}-${mm2}-${String(m[4]).padStart(2, '0')}`;
+  return co > ci ? [ci, co] : null;
+}
+const OLD_DATE_LABEL = /(?:İLK|ESK[İI]|ORIJ?INAL|ORIGINAL|PREVIOUS)\s+TAR[İI]HLER/i;
+const NEW_DATE_LABEL = /(?:(?:İSTENEN|YEN[İI])\s+TAR[İI]HLER|REQUESTED\s+DATES|NEW\s+DATES)/i;
+const OLD_DATE_BLOCK = new RegExp(
+  `${OLD_DATE_LABEL.source}[\\s\\S]{0,15}?\\d{1,2}\\s+[A-Za-zÇĞİÖŞÜçğıöşü]{3,9}\\.?\\s+202\\d\\s*[-–]\\s*\\d{1,2}\\s+[A-Za-zÇĞİÖŞÜçğıöşü]{3,9}\\.?\\s+202\\d`,
+  'i',
+);
+
 function parseOtaEmail(subject = '', body = '') {
   const full = `${subject}\n${body}`;
   const lower = full.toLowerCase();
@@ -111,8 +136,12 @@ function parseOtaEmail(subject = '', body = '') {
 
   // Tarihler (YYYY-MM-DD veya DD.MM.YYYY / DD/MM/YYYY)
   // Airbnb/Expedia mailleri "11 Ara 2026", "Dec 11, 2026", "11.12.2026" gibi farklı biçimler kullanır.
-  let dates = parseDatesFlexible(full);
-  if (dates.length < 2) dates = parseYearlessStay(full);
+  let dates = extractLabeledDateRange(full, NEW_DATE_LABEL) || [];
+  if (dates.length < 2) {
+    const stripped = full.replace(OLD_DATE_BLOCK, ' ');
+    dates = parseDatesFlexible(stripped);
+    if (dates.length < 2) dates = parseYearlessStay(stripped);
+  }
   const check_in = dates[0] || null;
   const check_out = dates[1] || null;
 

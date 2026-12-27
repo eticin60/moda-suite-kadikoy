@@ -188,6 +188,95 @@ body {
   .winter-bulb { animation: none; }
 }
 
+/* === YILBAŞI 2027: sarkan süsler, peri ışıkları, açılış ekranı (yalnız transform/opacity) === */
+@keyframes nySway {
+  0% { transform: translate(-50%, 0) rotate(-5deg); }
+  100% { transform: translate(-50%, 0) rotate(5deg); }
+}
+.ny-hang {
+  position: absolute;
+  transform-origin: 50% 0;
+  transform: translate(-50%, 0);
+  animation: nySway 5s ease-in-out infinite alternate;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
+}
+.ny-fairy {
+  position: absolute;
+  width: 4px;
+  height: 6px;
+  border-radius: 50% 50% 55% 55%;
+  background: radial-gradient(circle at 35% 30%, #fff 0%, var(--bulb) 60%, rgba(0, 0, 0, 0.3) 100%);
+  box-shadow: 0 0 6px 1px var(--bulb);
+  transform: translate(-50%, 0);
+  animation: winterTwinkle 2.6s ease-in-out infinite;
+}
+
+@keyframes nyBulbOn {
+  0% { opacity: 0.1; transform: translate(-50%, 0) scale(0.7); }
+  60% { opacity: 1; transform: translate(-50%, 0) scale(1.25); }
+  100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+.ny-splash-bulb {
+  position: absolute;
+  width: 7px;
+  height: 10px;
+  border-radius: 50% 50% 55% 55%;
+  background: radial-gradient(circle at 35% 30%, #fff 0%, var(--bulb) 55%, rgba(0, 0, 0, 0.35) 100%);
+  box-shadow: 0 0 9px 2px var(--bulb), 0 0 20px 4px color-mix(in srgb, var(--bulb) 40%, transparent);
+  transform: translate(-50%, 0);
+  opacity: 0.1;
+  animation: nyBulbOn 0.45s ease-out var(--d, 0ms) both, winterTwinkle 2.6s ease-in-out calc(var(--d, 0ms) + 1.4s) infinite;
+}
+
+@keyframes nyStar {
+  0%, 100% { opacity: 0.15; transform: scale(0.8); }
+  50% { opacity: 0.85; transform: scale(1.15); }
+}
+.ny-star {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 9999px;
+  background: #fff7e0;
+  animation: nyStar 2.4s ease-in-out infinite;
+}
+
+@keyframes nyRise {
+  0% { opacity: 0; transform: translateY(12px) scale(0.92); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes nyFadeUp {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes nySweep {
+  0% { transform: translateX(0) skewX(-18deg); }
+  100% { transform: translateX(440px) skewX(-18deg); }
+}
+@keyframes nyProgress {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+@keyframes nySplashOut {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.ny-year-wrap { animation: nyRise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.6s both; }
+.ny-greet { animation: nyFadeUp 0.7s ease-out 1.05s both; }
+.ny-sub { animation: nyFadeUp 0.7s ease-out 1.4s both; }
+.ny-sweep { animation: nySweep 0.95s ease-in-out 1.35s both; }
+.ny-progress { transform-origin: 0 50%; animation: nyProgress var(--ny-dur, 3000ms) linear forwards; }
+.ny-splash-out { animation: nySplashOut 0.35s ease-in forwards; }
+
+/* Hareket azaltma: ışıklar yanık, her şey sabit; ekran yalnızca kısa bir solma ile açılır */
+@media (prefers-reduced-motion: reduce) {
+  .ny-hang, .ny-fairy, .ny-star, .ny-sweep { animation: none; }
+  .ny-splash-bulb { animation: none; opacity: 1; }
+  .ny-year-wrap, .ny-greet, .ny-sub { animation: nyFadeUp 0.4s ease-out both; }
+  .ny-progress { animation: nyProgress var(--ny-dur, 1500ms) linear forwards; }
+}
+
 .liquid-glass-pill {
   background: linear-gradient(
     180deg,

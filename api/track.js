@@ -28,6 +28,9 @@ export default async function handler(req, res) {
     consent = 'pending',
   } = req.body || {};
 
+  // Herkese açık uç: serbest alanlar küçük ve düz tutulur
+  const small = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {}).slice(0, 12)
+    .map(([k, v]) => [String(k).slice(0, 40), typeof v === 'number' || typeof v === 'boolean' ? v : String(typeof v === 'object' ? JSON.stringify(v) : v ?? '').slice(0, 200)]));
   const country = req.headers['x-vercel-ip-country'] || '';
   const anon = consent !== 'all';
   const cityRaw = anon ? '' : decodeURIComponent(String(req.headers['x-vercel-ip-city'] || '')).replace(/\+/g, ' ');
@@ -45,12 +48,12 @@ export default async function handler(req, res) {
         status: String(event).slice(0, 60),
         details: {
           event: String(event).slice(0, 60),
-          lang,
-          consent,
+          lang: String(lang || '').slice(0, 8),
+          consent: String(consent || '').slice(0, 16),
           visitor_id: String(visitor_id || '').slice(0, 48),
           session_id: String(session_id || '').slice(0, 48),
           is_returning: Boolean(is_returning),
-          device,
+          device: String(device || '').slice(0, 24),
           os: String(os || '').slice(0, 24),
           browser: String(browser || '').slice(0, 32),
           screen: String(screen || '').slice(0, 24),
@@ -59,8 +62,8 @@ export default async function handler(req, res) {
           city: String(cityRaw || '').slice(0, 48),
           country: String(country || '').slice(0, 12),
           referrer: String(referrer || '').slice(0, 180),
-          utm: utm && typeof utm === 'object' ? utm : {},
-          meta,
+          utm: small(utm),
+          meta: small(meta),
           at: new Date().toISOString(),
         },
       }),

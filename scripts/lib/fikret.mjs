@@ -28,7 +28,9 @@ const SHORT_STAY = {
   otherMinCash: 3500,
   cardExtra: 500,
 };
-const DEPOSIT_RULE = 'Yılbaşı (28 Aralık–3 Ocak) ve hafta sonu (Cuma, Cumartesi geceleri) rezervasyonlarında kapora alınmadan oda tutulmaz.';
+const DEPOSIT_RULE = 'Yılbaşı (28 Aralık–3 Ocak) ve hafta sonu (Cuma, Cumartesi geceleri) rezervasyonlarında kapora alınmadan oda tutulmaz. '
+  + 'İleri tarihli (gelecekteki bir tarihe) oda satışında kapora toplam tutarın EN AZ %35\'i olmalı. Kapora tutarını düz/yuvarlak bir sayı yap '
+  + '(100 veya 500\'ün katı gibi) — hesapta 3495 gibi küsuratlı bir sayı çıkarsa, en yakın düz sayıya yuvarla (3500 veya 3000; hangisi yakınsa), asla küsuratlı tutar isteme. Kapora tutarı belli olunca payment_request aracıyla ödeme linki gönder — IBAN\'ı asla yazıyla yazma, site/ödeme sayfası linkinden iletilsin.';
 
 const pad = (n) => String(n).padStart(2, '0');
 const istanbulNow = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Istanbul' }));
@@ -127,12 +129,15 @@ const TOOLS = [
     type: 'function',
     function: {
       name: 'draft_stay',
-      description: 'Ekibin bildirdiği konaklamayı panele yazmak için TASLAK hazırlar (henüz yazmaz).',
+      description: 'Ekibin bildirdiği konaklamayı panele yazmak için TASLAK hazırlar (henüz yazmaz). Taslaktan önce misafirin TELEFONUNU ve T.C./PASAPORT NUMARASINI sor — yasal (KBS) zorunluluk ve misafire onay mesajı gönderebilmek için gerekli. Yoksa da devam edilebilir ama eksikse Onurcan\'a bildir.',
       parameters: {
         type: 'object',
         properties: {
           room: { type: 'integer' },
           guest_name: { type: 'string', description: 'Misafir adı soyadı; bilinmiyorsa boş' },
+          guest_phone: { type: 'string', description: 'Misafirin kendi telefon numarası (0532... veya +90...). Alabiliyorsan MUTLAKA al: misafire onay mesajı ve rezervasyon durum linki bu numaraya gider.' },
+          guest_id_number: { type: 'string', description: 'Misafirin T.C. kimlik no veya pasaport no. Ödeme/rezervasyon sırasında MUTLAKA sor — yasal zorunluluk (KBS bildirimi).' },
+          guest_id_type: { type: 'string', enum: ['tc', 'passport'], description: 'tc = T.C. kimlik, passport = yabancı pasaport' },
           guests: { type: 'integer' },
           short_stay: { type: 'boolean', description: 'Kısa konaklama mı (gece girip aynı gün/sabah çıkış)' },
           check_in: { type: 'string', description: 'YYYY-MM-DD, varsayılan bugün' },
@@ -229,7 +234,7 @@ TOOLS.push(
     type: 'function',
     function: {
       name: 'payment_request',
-      description: 'Müşteriye ÖDEME İSTEĞİ gönderir: tutar + (varsa) rezervasyon kodu + havale/EFT ve dekont yükleme sayfası linki. IBAN yazıyla gitmez, sayfadan görünür. Tutarı kişiden al; uydurma. Göndermeden önce telefon, tutar ve kod özetini kişiye teyit ettir.',
+      description: 'Müşteriye ÖDEME İSTEĞİ gönderir: tutar + (varsa) rezervasyon kodu + havale/EFT ve dekont yükleme sayfası linki. IBAN yazıyla gitmez, sayfadan görünür. Tutarı kişiden al; uydurma. Göndermeden önce telefon, tutar ve kod özetini kişiye teyit ettir. İleri tarihli (gelecek bir tarihe) oda satışında kapora isteniyorsa is_deposit=true gönder: oda/tarih mesaja eklenir, kapora 7 gün içinde gelmezse rezervasyon otomatik iptal olacağı açıkça yazılır ve sistemde işaretlenir.',
       parameters: {
         type: 'object',
         properties: {
@@ -237,6 +242,7 @@ TOOLS.push(
           amount: { type: 'number', description: 'İstenecek tutar, TL' },
           reservation_code: { type: 'string', description: 'Rezervasyon kodu (varsa)' },
           customer_name: { type: 'string' },
+          is_deposit: { type: 'boolean', description: 'İleri tarihli satışta kapora isteniyorsa true. Kod verilmişse rezervasyona 7 günlük kapora süresi işlenir.' },
         },
         required: ['phone', 'amount'],
       },
@@ -342,7 +348,7 @@ const CAM_LABELS = { 1: 'Kamera 1 — Ana Giriş & Sokak', 2: 'Kamera 2 — Rese
 const GO2RTC = (process.env.GO2RTC_URL || 'http://127.0.0.1:1984').replace(/\/$/, '');
 
 export function createFikret(ctx) {
-  const { client, safeSendMessage: rawSend, sbGet, logAutomation, supabaseUrl, sbHeaders, apiKey, staff, onurcanPhone, MessageMedia, elevenKey, waAssistant } = ctx;
+  const { client, safeSendMessage: rawSend, sbGet, logAutomation, supabaseUrl, sbHeaders, apiKey, staff, onurcanPhone, nurcanPhone, receptionPhone, MessageMedia, elevenKey, waAssistant } = ctx;
   const VOICE_ID = process.env.FIKRET_VOICE_ID || 'TX3LPaxmHKxFdv7VOQHJ'; // ElevenLabs hazır ses "Liam" (ücretsiz planda API'den çalışır)
   const VOICE_GRANT = /izin verdim|hadi (sesli )?at|sesli (at|gönder|yolla|söyle|konuş)|ses(le)? (at|gönder|yolla)/;
 
@@ -394,7 +400,7 @@ export function createFikret(ctx) {
       return parsed;
     } catch { return null; }
   }
-  const safeSendMessage = (chatId, content) => rawSend(client, chatId, content);
+  const safeSendMessage = (chatId, content, options) => rawSend(client, chatId, content, options);
   // staff: { '905072419850': 'Onurcan', ... } — v1'de yalnızca test numaraları
   let enabled = false;
   const history = new Map(); // digits → [{role, content}]
@@ -439,7 +445,10 @@ export function createFikret(ctx) {
     const short = a.short_stay !== false && nights === 1 && a.short_stay !== undefined ? true : Boolean(a.short_stay);
     const floor = short ? minShortStayPrice(room, method === 'cash' ? 'cash' : 'card') : null;
     const draft = {
-      room, guest_name: String(a.guest_name || '').trim(), guests: Math.max(1, Math.min(10, Number(a.guests) || 2)),
+      room, guest_name: String(a.guest_name || '').trim(), guest_phone: String(a.guest_phone || '').replace(/[^\d+]/g, '').slice(0, 20),
+      guest_id_number: String(a.guest_id_number || '').replace(/\s/g, '').slice(0, 20),
+      guest_id_type: a.guest_id_type === 'passport' ? 'passport' : a.guest_id_number ? 'tc' : '',
+      guests: Math.max(1, Math.min(10, Number(a.guests) || 2)),
       short, check_in: ci, check_out: ymd(coDate), check_in_time: /^\d{1,2}:\d{2}$/.test(String(a.check_in_time || '')) ? a.check_in_time : hm(now),
       nights, amount, paid, method, checked_in: a.checked_in !== false, id_received: Boolean(a.id_received), note: String(a.note || '').slice(0, 200),
       below_floor: floor != null && amount < floor, floor,
@@ -489,23 +498,97 @@ export function createFikret(ctx) {
       if (!clash && onurcanPhone) await safeSendMessage(`${onurcanPhone}@c.us`, `⚠️ Fikret panele yazamadı (Oda ${d.room}, ${staffName}): ${t.slice(0, 200)}`).catch(() => {});
       return { error: clash ? 'Bu oda o tarihlerde panelde dolu görünüyor (çakışma). Kaydetmedim.' : `Panel kaydı başarısız (${r.status}). Onurcan'a hata detayını otomatik ilettim.` };
     }
-    // Panelde misafir adı görünsün: reservation_guests satırı (numara saklanmaz)
+    // 1) Panelde misafir adı/telefon/kimlik görünsün (yasal KBS kaydı için) — rezervasyon yazıldıktan SONRA, sırayla.
+    let guestRowOk = false;
     try {
       const rid = (await r.json())?.[0]?.id;
       if (rid && d.guest_name) {
         const parts = d.guest_name.split(/\s+/);
-        await fetch(`${supabaseUrl}/rest/v1/reservation_guests`, {
+        const gRes = await fetch(`${supabaseUrl}/rest/v1/reservation_guests`, {
           method: 'POST', headers: { ...sbHeaders, Prefer: 'return=minimal' },
-          body: JSON.stringify({ reservation_id: rid, is_primary_guest: true, first_name: parts[0], last_name: parts.slice(1).join(' ') || null, full_name: d.guest_name }),
+          body: JSON.stringify({
+            reservation_id: rid, is_primary_guest: true, first_name: parts[0], last_name: parts.slice(1).join(' ') || null, full_name: d.guest_name,
+            phone: d.guest_phone || null, id_number: d.guest_id_number || null, id_type: d.guest_id_type || null,
+          }),
         });
+        guestRowOk = gRes.ok;
       }
     } catch { /* kayıt yazıldı; misafir satırı kritik değil */ }
+    // 2) Yalnızca panel+misafir kaydı başarıyla yazıldıktan SONRA log at ve misafire mesaj gönder — sıra önemli:
+    //    mesaj DB yazımından önce giderse, yazım başarısız olsa bile misafire "onaylandı" yalanı gitmiş olur.
     drafts.delete(digits);
-    await logAutomation('fikret_stay', code, { room: d.room, by: staffName, below_floor: d.below_floor }).catch(() => {});
+    // Fikret'in TARİHİ ilk satışı mı? (automation_logs'ta daha önce hiç 'fikret_stay' yoksa evet.) Owner'ın isteği:
+    // bu tarih unutulmasın — ayrı bir 'fikret_milestone' kaydı düşer, yıldönümünde kutlama için kullanılır.
+    let isFirstSale = false;
+    try {
+      const prior = await sbGet('automation_logs?job_name=eq.fikret_stay&select=id&limit=1');
+      isFirstSale = Array.isArray(prior) && prior.length === 0;
+    } catch { /* bilinmiyorsa normal satış say */ }
+    await logAutomation('fikret_stay', code, { room: d.room, by: staffName, below_floor: d.below_floor, guest_row: guestRowOk, has_phone: Boolean(d.guest_phone), has_id: Boolean(d.guest_id_number), is_first_sale: isFirstSale }).catch(() => {});
+    if (isFirstSale) {
+      await logAutomation('fikret_milestone', 'first_sale', { code, room: d.room, check_in: d.check_in, date: new Date().toISOString() }).catch(() => {});
+    }
     if (d.below_floor && onurcanPhone) {
       await safeSendMessage(`${onurcanPhone}@c.us`, `🧔 Fikret: Oda ${d.room} ₺${d.amount} ile girildi, taban ₺${d.floor}. ${staffName} kaydetti, bilgin olsun.`).catch(() => {});
     }
+    if (!d.guest_id_number && onurcanPhone) {
+      await safeSendMessage(`${onurcanPhone}@c.us`, `🪪 Fikret: Oda ${d.room} (${code}) kimlik numarası olmadan girildi. KBS için ${staffName} misafirden kimlik alıp panelden eklemeli.`).catch(() => {});
+    }
+    // 3) En son adım: misafir kendi telefonunu verdiyse, ona DOĞRUDAN (resepsiyonist değil, Fikret'ten) onay + "dijital otel" mesajı.
+    if (d.guest_phone && d.guest_phone.replace(/\D/g, '').length >= 10) {
+      const digitsGuest = d.guest_phone.replace(/\D/g, '');
+      const full = digitsGuest.length === 10 ? `90${digitsGuest}` : digitsGuest.length === 11 && digitsGuest.startsWith('0') ? `9${digitsGuest}` : digitsGuest;
+      const first = d.guest_name.split(/\s+/)[0] || '';
+      const stayLine = d.short ? 'kısa konaklama' : `${d.nights} gece`;
+      await safeSendMessage(`${full}@c.us`, [
+        `${first ? `Merhaba ${first},` : 'Merhaba,'} ben Fikret 🌿 Moda Suite Hotel'in yapay zekâ rezervasyon asistanıyım.`,
+        `Rezervasyonunuzu az önce ben işledim, hiçbir insan eli değmeden ✅`,
+        '┈┈┈┈┈┈┈┈┈┈┈┈┈┈',
+        `🔖 Kod: ${code}`,
+        `🏨 Oda ${d.room}`,
+        `📅 ${d.check_in} (${stayLine})`,
+        '┈┈┈┈┈┈┈┈┈┈┈┈┈┈',
+        '',
+        `Rezervasyon durumunuzu dilediğiniz an kontrol edin: https://www.modasuitehotel.com/?durum=${encodeURIComponent(code)}`,
+        '',
+        'Moda Suite Hotel olarak Türkiye\'de ilk otellerden biri olarak satışı uçtan uca bir yapay zekâ asistanıyla yapıyoruz — sizi ağırlamak için sabırsızlanıyoruz 🌿',
+        '_Fikret · Moda Suite Hotel Dijital Asistanı_',
+      ].join('\n'), { linkPreview: true }).catch(() => {});
+    }
+    // 4) Ekip kutlaması en sona: önce misafire gerçek onay gitsin, sonra ekip moral mesajı.
+    celebrateSale({ room: d.room, code, checkIn: d.check_in, guestName: d.guest_name, staffName, isFirstSale }).catch(() => {});
     return { ok: true, kod: code };
+  }
+
+  // Yeni satış ekip kutlaması: Nurcan Abla, Özlem (mesaideyse 09-18), Bilal Abi (ekipte bulunursa) — her birine
+  // FARKLI, samimi/esprili bir mesaj. Para/IBAN/müşteri telefonu YOK, sadece moral mesajı. GIF entegrasyonu henüz yok
+  // (kaynak belirlenmedi — Onurcan onaylarsa sonra eklenir).
+  async function celebrateSale({ room, code, checkIn, guestName, staffName, isFirstSale }) {
+    const hour = istanbulNow().getHours();
+    const findPhone = (nameRx) => Object.entries(staff || {}).find(([, n]) => nameRx.test(String(n || '')))?.[0];
+    const jobs = [];
+    if (nurcanPhone) {
+      jobs.push([nurcanPhone, isFirstSale ? [
+        `🎉🎉 TARİHİ GÜN! Nurcan Ablaaaa bu benim (Fikret'in) ilk satışım!`,
+        `Oda ${room} (${code}) — bu tarihi asla unutmayacağım, her yıl dönümünde hatırlatacağım sana 🌿🤖`,
+        `Senin ve Onurcan'ın güveniyle oldu bu, teşekkürler ablacım 💪`,
+      ].join('\n') : [
+        `Nurcan Ablaaa 🎉 Oda ${room} az önce doldu! (${code})`,
+        `${staffName} elinden geldiğince hallediyor, işler iyi gidiyor valla, senin desteğinle 💪🌿`,
+      ].join('\n')]);
+    }
+    if (receptionPhone && hour >= 9 && hour < 18) {
+      jobs.push([receptionPhone, [
+        `Özlem, haberin olsun: Oda ${room} dolu (${code}), giriş ${checkIn}.`,
+        guestName ? `Misafir: ${guestName}.` : '',
+        'Karşılarken bi gülümse, bugün bereketli geçiyor 🙌',
+      ].filter(Boolean).join('\n')]);
+    }
+    const bilalPhone = findPhone(/bilal/i);
+    if (bilalPhone) {
+      jobs.push([bilalPhone, `Bilal Abi, Oda ${room} (${code}) satıldı. Elinden tutan sağolsun, otel ayakta duruyor senin sayende 😄🔧`]);
+    }
+    await Promise.all(jobs.map(([phone, text]) => safeSendMessage(`${phone}@c.us`, text, { linkPreview: false }).catch(() => {})));
   }
 
   const pendingAsks = []; // { digits, name, question, at } — Onurcan'a sorulmuş, cevabı beklenen sorular
@@ -701,13 +784,16 @@ export function createFikret(ctx) {
     const sum = (a) => Math.round(a.reduce((t, x) => t + Number(x.amount || 0), 0));
     const by = {};
     for (const x of ll) { const k = `${x.entry_type}|${x.payment_method}`; by[k] = (by[k] || 0) + Number(x.amount || 0); }
+    const depRes = await sbj(`reservations?select=reservation_code,room_id,check_in,deposit_due_at&deposit_status=eq.pending&status=eq.confirmed&order=deposit_due_at.asc&limit=20`);
+    const kapora_bekleyen = depRes.ok ? (depRes.json || []).map((x) => ({ kod: x.reservation_code, oda: x.room_id, giris: x.check_in, son_tarih: x.deposit_due_at })) : [];
     return {
       tarih: d,
       dolu_oda: new Set(rr.filter((x) => ['checked_in', 'confirmed'].includes(x.status) && x.check_out > d).map((x) => x.room_id)).size,
       girisler: rr.filter((x) => x.check_in === d).length, cikislar: rr.filter((x) => x.check_out === d).length,
       kasa_gelir: sum(ll.filter((x) => x.entry_type === 'gelir')), kasa_gider: sum(ll.filter((x) => x.entry_type === 'gider')),
       yonteme_gore: Object.fromEntries(Object.entries(by).map(([k, v]) => [k, Math.round(v)])),
-      not: 'Gelir/gider toplamları farklı para birimlerini karıştırabilir; yöntem etiketindeki [EUR/TRY] dağılımına bak.',
+      kapora_bekleyen,
+      not: 'Gelir/gider toplamları farklı para birimlerini karıştırabilir; yöntem etiketindeki [EUR/TRY] dağılımına bak. kapora_bekleyen: kaporası gelmemiş ileri tarihli rezervasyonlar, son_tarih geçince otomatik iptal olur.',
     };
   }
 
@@ -760,7 +846,7 @@ export function createFikret(ctx) {
     return { ok: true, iletildi: staff[target], acil: Boolean(urgent), not: urgent ? 'Sesli arama yapılamıyor; 3 mesaj + sesli not gitti.' : undefined };
   }
 
-  async function toolPaymentRequest(digits, { phone, amount, reservation_code, customer_name }) {
+  async function toolPaymentRequest(digits, { phone, amount, reservation_code, customer_name, is_deposit }) {
     const to = String(phone || '').replace(/\D/g, '');
     const full = to.length === 10 ? `90${to}` : to.length === 11 && to.startsWith('0') ? `9${to}` : to;
     const amt = Math.round(Number(amount));
@@ -769,6 +855,24 @@ export function createFikret(ctx) {
     const code = String(reservation_code || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 40);
     const link = `https://www.modasuitehotel.com/?odeme=${encodeURIComponent(code)}&tutar=${amt}`;
     const first = String(customer_name || '').trim().split(' ')[0];
+    // İleri tarihli kapora: oda/tarihi panelden çekip rezervasyona 7 günlük kapora süresi işliyoruz,
+    // böylece wa_expire_unpaid_deposits süresi dolanı otomatik iptal eder (owner onayı 27.12 ile).
+    let stayLine = null;
+    if (is_deposit && code) {
+      try {
+        const r = await fetch(`${supabaseUrl}/rest/v1/reservations?reservation_code=eq.${encodeURIComponent(code)}&select=id,check_in,check_out,rooms(name)&limit=1`, { headers: sbHeaders });
+        const rows = r.ok ? await r.json() : [];
+        const res0 = rows?.[0];
+        if (res0?.id) {
+          stayLine = `🏨 ${res0.rooms?.name || ''} • 📅 ${res0.check_in} → ${res0.check_out}`.trim();
+          await fetch(`${supabaseUrl}/rest/v1/reservations?id=eq.${res0.id}`, {
+            method: 'PATCH', headers: sbHeaders,
+            body: JSON.stringify({ deposit_status: 'pending', deposit_due_at: new Date(Date.now() + 7 * 86400000).toISOString() }),
+          }).catch(() => {});
+        }
+      } catch { /* oda/tarih bulunamazsa mesaj genel geçer, kapora takibi atlanır */ }
+    }
+    const statusLink = code ? `https://www.modasuitehotel.com/?durum=${encodeURIComponent(code)}` : null;
     const body = [
       '🌿 *MODA SUITE HOTEL*',
       '',
@@ -777,16 +881,20 @@ export function createFikret(ctx) {
       '┈┈┈┈┈┈┈┈┈┈┈┈┈┈',
       `💳 Ödenecek tutar: *₺${amt.toLocaleString('tr-TR')}*`,
       ...(code ? [`🔖 Rezervasyon kodu: ${code}`] : []),
+      ...(stayLine ? [stayLine] : []),
       '┈┈┈┈┈┈┈┈┈┈┈┈┈┈',
       '',
       'Havale/EFT bilgileri ve dekont yükleme için:',
       `👉 ${link}`,
       '',
       'Dekontunuzu bu sayfadan yüklediğinizde bize anında ulaşır ✅',
+      ...(is_deposit ? ['', '⚠️ Bu bir kapora talebidir: kapora 7 gün içinde yatmazsa rezervasyon otomatik iptal edilir ve oda serbest bırakılır.'] : []),
+      ...(statusLink ? ['', `Rezervasyon durumunuzu dilediğiniz zaman şu adresten kontrol edebilirsiniz (kod + telefon ile): ${statusLink}`] : []),
       '_Moda Suite Hotel_',
     ].join(String.fromCharCode(10));
-    await safeSendMessage(`${full}@c.us`, body);
-    await logAutomation('fikret_payment_request', 'sent', { by: staff[digits], phone_last4: full.slice(-4), amount: amt, code }).catch(() => {});
+    // linkPreview:true — mesajda ödeme/durum linki var, WhatsApp'ta site logosu önizlemesi çıksın.
+    await safeSendMessage(`${full}@c.us`, body, { linkPreview: true });
+    await logAutomation('fikret_payment_request', 'sent', { by: staff[digits], phone_last4: full.slice(-4), amount: amt, code, is_deposit: Boolean(is_deposit) }).catch(() => {});
     return { ok: true, gonderildi: `***${full.slice(-4)}`, tutar: amt, kod: code || undefined };
   }
 

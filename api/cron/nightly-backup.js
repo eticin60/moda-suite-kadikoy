@@ -3,14 +3,14 @@ export default async function handler(req, res) {
   const auth = req.headers.authorization || '';
   // Vercel Cron yalnız CRON_SECRET'i gönderir; harici tetikleyiciler CRONJOB_SECRET kullanır.
   const tokens = [process.env.CRON_SECRET, process.env.CRONJOB_SECRET].filter(Boolean);
-  if (tokens.length && !tokens.some((t) => auth === `Bearer ${t}`)) {
+  if (!tokens.some((t) => auth === `Bearer ${t}`)) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
   const baseUrl = process.env.VITE_SUPABASE_URL;
   const secret = process.env.SUPABASE_SECRET_KEY;
   const resendKey = process.env.RESEND_API_KEY;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date(Date.now() + 3 * 3600000 - 6 * 3600000).toISOString().slice(0, 10); // TRT 03:00'te çalışır: biten günün raporu
 
   const [resData, ledgerData, ordersData] = await Promise.all([
     fetch(`${baseUrl}/rest/v1/reservations?check_out=gte.${today}&select=*`, {
@@ -27,14 +27,18 @@ export default async function handler(req, res) {
   const safeLedger = Array.isArray(ledgerData) ? ledgerData : [];
   const safeOrders = Array.isArray(ordersData) ? ordersData : [];
   const sumBy = (fn) => safeLedger.filter(fn).reduce((s, l) => s + Number(l.amount_try ?? l.amount ?? 0), 0);
-  const cashIn = sumBy((l) => l.entry_type === 'income' && l.payment_method === 'cash');
-  const posIn = sumBy((l) => l.entry_type === 'income' && l.payment_method === 'pos');
-  const sirketIban = sumBy((l) => l.entry_type === 'income' && l.payment_method === 'sirket_iban');
-  const sahisIban = sumBy((l) => l.entry_type === 'income' && (l.payment_method === 'sahis_iban' || l.payment_method === 'iban'));
-  const totalExp = sumBy((l) => l.entry_type === 'expense');
-  const gardenIn = sumBy((l) => l.entry_type === 'income' && String(l.category || l.description || '').toLowerCase().includes('bah'));
-  const roomSvcOrders = safeOrders.filter((o) => !String(o.table_or_room || '').toLowerCase().includes('masa') && o.status !== 'cancelled');
-  const gardenOrders = safeOrders.filter((o) => String(o.table_or_room || '').toLowerCase().includes('masa') && o.status !== 'cancelled');
+  // Kasada gerçek değerler Türkçe: entry_type 'gelir'/'gider', payment_method 'Nakit [TRY]', 'POS [TRY]', 'IBAN (Nurcan) [TRY]'...
+  const isIn = (l) => l.entry_type === 'gelir';
+  const pm = (l) => String(l.payment_method || '').toLocaleLowerCase('tr-TR');
+  const isTry = (l) => !/\[(eur|usd|gbp)\]/.test(pm(l));
+  const cashIn = sumBy((l) => isIn(l) && isTry(l) && pm(l).includes('nakit'));
+  const posIn = sumBy((l) => isIn(l) && isTry(l) && pm(l).includes('pos'));
+  const sirketIban = sumBy((l) => isIn(l) && isTry(l) && pm(l).includes('iban') && pm(l).includes('gulex'));
+  const sahisIban = sumBy((l) => isIn(l) && isTry(l) && pm(l).includes('iban') && !pm(l).includes('gulex'));
+  const totalExp = sumBy((l) => l.entry_type === 'gider' && isTry(l));
+  const gardenIn = sumBy((l) => isIn(l) && isTry(l) && String(l.category || l.description || '').toLowerCase().includes('bah'));
+  const roomSvcOrders = safeOrders.filter((o) => o.source_type !== 'masa' && o.status !== 'cancelled');
+  const gardenOrders = safeOrders.filter((o) => o.source_type === 'masa' && o.status !== 'cancelled');
 
   const backupJson = JSON.stringify({ date: today, activeReservations: resData, todayLedger: safeLedger, todayOrders: safeOrders }, null, 2);
 
@@ -52,7 +56,7 @@ export default async function handler(req, res) {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: 'Moda Suite PMS <onboarding@resend.dev>',
+      from: 'Moda Suite Hotel <rezervasyon@modasuitehotel.com>',
       to: ['iletisim@modasuitehotel.com'],
       subject: `Moda Suite Z-Raporu & Gece Yedeği — ${today} (${resData?.length || 0} Aktif Rezervasyon)`,
       text: [
@@ -76,13 +80,14 @@ export default async function handler(req, res) {
     }),
   });
 
+  const mailErr = mailResp.ok ? '' : (await mailResp.text().catch(() => '')).slice(0, 300);
   await fetch(`${baseUrl}/rest/v1/automation_logs`, {
     method: 'POST',
     headers: { apikey: secret, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       job_name: 'nightly-backup',
       status: mailResp.ok ? 'sent' : 'failed',
-      details: { date: today, reservations: resData?.length || 0 },
+      details: { date: today, reservations: resData?.length || 0, ...(mailErr ? { error: mailErr } : {}) },
     }),
   });
 

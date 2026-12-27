@@ -18,7 +18,6 @@ import {
   Ship,
   Car,
   Sparkles,
-  TreePine,
   Calendar,
   Users,
   CheckCircle2,
@@ -66,6 +65,17 @@ import { LANGUAGES, TRANSLATIONS } from './i18n/translations';
 import { SUITES_DATA } from './data/suites.js';
 import { HOLIDAY_RATE, holidayLabel, isHolidayNight, isWeekendNight } from './utils/pricing';
 import PaymentPanel from './components/PaymentPanel';
+import ReservationStatusPanel from './components/ReservationStatusPanel';
+import NewYearSplash from './components/NewYearSplash';
+import {
+  isNewYearSeason,
+  NewYearGarland,
+  NewYearCountdown,
+  NewYearDivider,
+  NewYearHeroOrnaments,
+  NewYearSprig,
+  NewYearCardLights,
+} from './components/NewYearKit';
 
 /**
  * MODA SUITE & ARKA BAHÇE — KADIKÖY, İSTANBUL
@@ -1043,88 +1053,6 @@ const WinterSnowCanvas = () => {
   );
 };
 
-// --- YILBAŞI: IŞIK GİRLANDI & GERERİ SAYIM ---
-const NewYearGarland = () => {
-  const garlandRef = useRef(null);
-
-  // Kaydırdıkça girlant yumuşakça kaybolur, en üste dönünce geri gelir (ref ile yazılır, re-render yok)
-  useEffect(() => {
-    const el = garlandRef.current;
-    if (!el) return undefined;
-    let ticking = false;
-    const apply = () => {
-      ticking = false;
-      const p = Math.min(1, (window.scrollY || 0) / 140);
-      el.style.opacity = String(1 - p);
-      el.style.transform = `translateY(${-14 * p}px)`;
-      el.style.visibility = p >= 1 ? 'hidden' : 'visible';
-    };
-    const onScroll = () => {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(apply);
-    };
-    apply();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  const SEGMENTS = 11;
-  const colors = ['#ef4444', '#fbbf24', '#22c55e', '#38bdf8', '#f472b6'];
-  const bulbs = [];
-  const peak = 11;
-  let d = 'M0 2';
-  for (let s = 0; s < SEGMENTS; s++) {
-    const x0 = (s / SEGMENTS) * 1100;
-    const x1 = ((s + 1) / SEGMENTS) * 1100;
-    d += ` Q ${(x0 + x1) / 2} ${2 + peak * 2} ${x1} 2`;
-    [0.28, 0.72].forEach((tt, k) => {
-      const y = 2 * ((1 - tt) * (1 - tt) + tt * tt) + (2 + peak * 2) * 2 * tt * (1 - tt);
-      bulbs.push({
-        left: ((s + tt) / SEGMENTS) * 100,
-        top: y,
-        color: colors[(s * 2 + k) % colors.length],
-        delay: ((s * 2 + k) * 0.37) % 2.4,
-      });
-    });
-  }
-  return (
-    <div ref={garlandRef} className="fixed top-0 left-0 right-0 h-[26px] z-[45] pointer-events-none" aria-hidden="true">
-      <svg viewBox="0 0 1100 26" preserveAspectRatio="none" className="absolute inset-0 w-full h-full">
-        <path d={d} fill="none" stroke="rgba(30,41,59,0.85)" strokeWidth="1.6" />
-      </svg>
-      {bulbs.map((b, i) => (
-        <span
-          key={i}
-          className="winter-bulb"
-          style={{ left: `${b.left}%`, top: `${b.top}px`, '--bulb': b.color, animationDelay: `${b.delay}s` }}
-        />
-      ))}
-    </div>
-  );
-};
-
-const NewYearCountdown = ({ lang }) => {
-  const now = new Date();
-  const target = new Date(now.getFullYear() + 1, 0, 1);
-  const days = Math.ceil((target.getTime() - now.getTime()) / 86400000);
-  if (now.getMonth() !== 11 || days < 1) return null;
-  const text =
-    lang === 'tr'
-      ? `Yılbaşına ${days} gün kaldı`
-      : lang === 'ru'
-      ? `До Нового года ${days} дн.`
-      : `${days} days until New Year`;
-  return (
-    <div className="fixed left-3 bottom-3 sm:left-5 sm:bottom-5 z-40 pointer-events-none">
-      <div className="winter-countdown flex items-center gap-2 px-3.5 py-2 rounded-full text-[11px] sm:text-xs font-semibold text-sky-50 liquid-glass-pill">
-        <TreePine className="w-4 h-4 text-emerald-300 shrink-0" aria-hidden="true" />
-        <span>{text}</span>
-        <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
-      </div>
-    </div>
-  );
-};
 
 // --- İKİ PARMAK YAKINLAŞTIRMA (PINCH-TO-ZOOM) + MASAÜSTÜ TEKERLEK YAKINLAŞTIRMA ---
 const usePinchZoom = (zoom, setZoom, min = 1, max = 3) => {
@@ -1607,6 +1535,34 @@ const useSmartPopover = (open, triggerRef, panelRef, preferredDropUp = false) =>
   return openUp;
 };
 
+// Global misafir telefon girişi: en çok görülen ülke/alan kodları önce, "Diğer" ile serbest giriş de mümkün.
+const COUNTRY_CODES = [
+  { value: '90', label: '🇹🇷 +90 Türkiye' },
+  { value: '49', label: '🇩🇪 +49 Almanya' },
+  { value: '44', label: '🇬🇧 +44 Birleşik Krallık' },
+  { value: '31', label: '🇳🇱 +31 Hollanda' },
+  { value: '33', label: '🇫🇷 +33 Fransa' },
+  { value: '7', label: '🇷🇺 +7 Rusya' },
+  { value: '380', label: '🇺🇦 +380 Ukrayna' },
+  { value: '994', label: '🇦🇿 +994 Azerbaycan' },
+  { value: '995', label: '🇬🇪 +995 Gürcistan' },
+  { value: '98', label: '🇮🇷 +98 İran' },
+  { value: '966', label: '🇸🇦 +966 Suudi Arabistan' },
+  { value: '971', label: '🇦🇪 +971 BAE' },
+  { value: '974', label: '🇶🇦 +974 Katar' },
+  { value: '965', label: '🇰🇼 +965 Kuveyt' },
+  { value: '359', label: '🇧🇬 +359 Bulgaristan' },
+  { value: '30', label: '🇬🇷 +30 Yunanistan' },
+  { value: '39', label: '🇮🇹 +39 İtalya' },
+  { value: '34', label: '🇪🇸 +34 İspanya' },
+  { value: '1', label: '🇺🇸 +1 ABD / Kanada' },
+  { value: '48', label: '🇵🇱 +48 Polonya' },
+  { value: '972', label: '🇮🇱 +972 İsrail' },
+  { value: '20', label: '🇪🇬 +20 Mısır' },
+  { value: '212', label: '🇲🇦 +212 Fas' },
+  { value: 'other', label: '🌍 Diğer (tam numarayı yazın)' },
+];
+
 const GlassSelect = ({ value, onChange, options, className = '' }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -2070,6 +2026,8 @@ export default function App() {
   const worldBgRotate = useTransform(smoothProgress, [0, 0.5, 1], [0, 1.2, -0.9]);
 
   const [showSplash, setShowSplash] = useState(true);
+  // Sezon içindeyse (1 Aralık – 6 Ocak, İstanbul) yılbaşı açılışı, değilse klasik açılış
+  const [nySplash] = useState(() => isNewYearSeason());
   useEffect(() => {
     const timer = setTimeout(() => setShowSplash(false), 3000);
     return () => clearTimeout(timer);
@@ -2139,6 +2097,12 @@ export default function App() {
         setBookingModalOpen(true);
         return;
       }
+      // ?durum veya ?durum=WEB-20270202-R6-325 → rezervasyon durumu sorgu penceresi (kod+telefon ile)
+      if (p.has('durum')) {
+        setStatusPrefillCode(String(p.get('durum') || '').trim().toUpperCase().slice(0, 40));
+        setStatusModalOpen(true);
+        return;
+      }
       if (!p.has('odeme')) return;
       setPaymentPrefillCode(String(p.get('odeme') || '').trim().toUpperCase().slice(0, 40));
       const tutar = Number(String(p.get('tutar') || '').replace(/[^\d]/g, ''));
@@ -2175,6 +2139,8 @@ export default function App() {
   const [includeArkaBahce, setIncludeArkaBahce] = useState(true);
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
+  const [guestCountryCode, setGuestCountryCode] = useState('90'); // varsayılan Türkiye; global misafirler için değiştirilebilir
+  const [guestPhoneLocal, setGuestPhoneLocal] = useState(''); // ülke kodu olmadan, misafirin yazdığı yerel numara
   const [guestIdType, setGuestIdType] = useState('TC_KIMLIK');
   const [guestIdNumber, setGuestIdNumber] = useState('');
   const [guestBirthDate, setGuestBirthDate] = useState('');
@@ -2191,6 +2157,8 @@ export default function App() {
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [paymentPrefillCode, setPaymentPrefillCode] = useState('');
   const [paymentPrefillTotal, setPaymentPrefillTotal] = useState(0);
+  const [statusModalOpen, setStatusModalOpen] = useState(false);
+  const [statusPrefillCode, setStatusPrefillCode] = useState('');
   const [legalModal, setLegalModal] = useState(null); // 'privacy' | 'terms' | 'refund' | null
 
   useEffect(() => {
@@ -2685,13 +2653,19 @@ export default function App() {
       />
 
       {/* Kış: Buzlu Pencere Vinyeti + Gerçekçi Kar Yağışı + Yılbaşı Işıkları */}
-      <div className="fixed inset-0 pointer-events-none z-[29] winter-vignette" aria-hidden="true" />
-      <WinterSnowCanvas />
+      {/* Kar ve buz yalnız Aralık–Şubat */}
+      {[11, 0, 1].includes(new Date().getMonth()) && (
+        <>
+          <div className="fixed inset-0 pointer-events-none z-[29] winter-vignette" aria-hidden="true" />
+          <WinterSnowCanvas />
+        </>
+      )}
       <NewYearGarland />
       <NewYearCountdown lang={lang} />
 
       {/* 3 Saniyelik Liquid Glass Açılış Animasyonu */}
-      {showSplash && (
+      {showSplash && nySplash && <NewYearSplash lang={lang} onDone={() => setShowSplash(false)} />}
+      {showSplash && !nySplash && (
         <div
           onClick={() => setShowSplash(false)}
           className="fixed inset-0 z-[200] flex items-center justify-center p-6 cursor-pointer select-none"
@@ -2992,14 +2966,7 @@ export default function App() {
           >
             <div className="relative overflow-hidden rounded-3xl bg-[#091122]/22 backdrop-blur-sm border border-amber-300/35 px-5 py-5 sm:px-9 sm:py-6 shadow-[0_18px_50px_rgba(0,0,0,0.38)]">
               {/* Hafif transparan yılbaşı köşe süslemeleri & ışıkları (sıfır kasma) */}
-              <div aria-hidden="true" className="pointer-events-none select-none absolute top-2 left-3 sm:left-5 flex items-center gap-1.5 opacity-25 text-3xl sm:text-5xl">
-                <span>🎄</span>
-                <span className="text-xl sm:text-2xl -mt-3">✨</span>
-              </div>
-              <div aria-hidden="true" className="pointer-events-none select-none absolute top-2 right-3 sm:right-5 flex items-center gap-1.5 opacity-25 text-3xl sm:text-5xl">
-                <span className="text-xl sm:text-2xl -mt-3">🎁</span>
-                <span>🎅</span>
-              </div>
+              <NewYearHeroOrnaments />
               <div aria-hidden="true" className="pointer-events-none select-none absolute top-0 left-12 right-12 flex justify-around opacity-55">
                 {['bg-amber-300', 'bg-rose-400', 'bg-emerald-400', 'bg-amber-300', 'bg-rose-400', 'bg-emerald-400', 'bg-amber-300', 'bg-rose-400'].map((c, i) => (
                   <span key={i} style={{ animationDelay: `${i * 220}ms` }} className={`w-1.5 h-1.5 rounded-full ${c} animate-pulse will-change-opacity`} />
@@ -3023,6 +2990,8 @@ export default function App() {
               <span>{t.hero.badge}</span>
             </motion.div>
 
+            {/* Yılbaşı gecesi satış düğmesi: 31 Aralık 2026 bitince kendiliğinden kalkar */}
+            {Date.now() < Date.parse('2027-01-01T00:00:00+03:00') && (
             <div className="mb-3 flex justify-center">
               <button
                 type="button"
@@ -3041,6 +3010,7 @@ export default function App() {
                 <ArrowUpRight className="w-3.5 h-3.5 text-amber-300" />
               </button>
             </div>
+            )}
 
             <motion.h1
               initial={{ opacity: 0, y: 36 }}
@@ -3205,6 +3175,7 @@ export default function App() {
       {/* =====================================================================
           BÖLÜM 2: İSTANBUL & KADIKÖY ŞEHİR YOLCULUĞU
       ===================================================================== */}
+      <NewYearDivider />
       <section id="rota" className="relative pt-10 pb-8 sm:pt-14 sm:pb-10 px-4 sm:px-8 z-20">
         <div className="max-w-7xl mx-auto">
           <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
@@ -3452,10 +3423,12 @@ export default function App() {
       {/* =====================================================================
           BÖLÜM 3: MODA SUITE 3D SÜİT KOLEKSİYONU & GERÇEK ODA GALERİSİ
       ===================================================================== */}
+      <NewYearDivider />
       <section id="suitler" className="relative pt-8 pb-16 sm:pt-10 sm:pb-24 px-4 sm:px-8 z-20">
         <div id="rezervasyon" className="absolute -top-24" />
         <div className="max-w-7xl mx-auto">
-          <div className="rounded-3xl bg-white/[0.08] backdrop-blur-xl border border-white/25 p-6 sm:p-8 mb-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="relative rounded-3xl bg-white/[0.08] backdrop-blur-xl border border-white/25 p-6 sm:p-8 mb-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <NewYearSprig />
             <div>
               <span className="text-xs uppercase tracking-[0.25em] text-amber-400 font-semibold">
                 {t.suitesSection.eyebrow}
@@ -3506,6 +3479,7 @@ export default function App() {
                         : 'border-white/25'
                     }`}
                   >
+                    <NewYearCardLights />
                     <div>
                       <div
                         onClick={() => setInspectSuite(suite)}
@@ -3659,6 +3633,7 @@ export default function App() {
       {/* =====================================================================
           BÖLÜM 4: ARKA BAHÇE KAFE & AVLU RESTORAN (ODALARIN HEMEN ALTINDA)
       ===================================================================== */}
+      <NewYearDivider />
       <section id="arkabahce" className="relative pt-2 pb-16 sm:pt-4 sm:pb-20 px-4 sm:px-8 z-20">
         <div className="max-w-7xl mx-auto">
           <div className="relative rounded-[2rem] overflow-hidden border border-emerald-400/30 bg-white/[0.06] backdrop-blur-xl shadow-[0_30px_100px_rgba(16,185,129,0.16)]">
@@ -3853,6 +3828,7 @@ export default function App() {
       {/* =====================================================================
           BÖLÜM 6: KONUM, İLETİŞİM & DOĞRUDAN REZERVASYON
       ===================================================================== */}
+      <NewYearDivider />
       <section id="iletisim" className="relative py-16 sm:py-24 px-4 sm:px-8 z-20 pb-20 lg:pb-24">
         <div className="max-w-7xl mx-auto">
           <div className="grid lg:grid-cols-12 gap-8 items-stretch">
@@ -4240,9 +4216,11 @@ export default function App() {
       {/* =====================================================================
           BÖLÜM 4: DOĞRULANMIŞ MİSAFİR DENEYİMLERİ & AIRBNB / GOOGLE VİTRİNİ
       ===================================================================== */}
+      <NewYearDivider />
       <section id="yorumlar" className="relative py-24 sm:py-32 px-4 sm:px-8 z-20">
         <div className="max-w-7xl mx-auto">
-          <div className="overflow-hidden rounded-3xl bg-white/[0.08] backdrop-blur-xl border border-white/25 p-4 sm:p-8 mb-10 flex flex-col xl:flex-row xl:items-center justify-between gap-5 sm:gap-6">
+          <div className="relative overflow-hidden rounded-3xl bg-white/[0.08] backdrop-blur-xl border border-white/25 p-4 sm:p-8 mb-10 flex flex-col xl:flex-row xl:items-center justify-between gap-5 sm:gap-6">
+            <NewYearSprig className="absolute top-0 right-4 w-14 h-[18px]" />
             <div className="flex items-center gap-4 sm:gap-5 min-w-0">
               <img
                 src="assets/logo-crest.png"
@@ -4331,9 +4309,11 @@ export default function App() {
       </section>
 
       {/* --- SIKÇA SORULAN SORULAR (GÖRÜNÜR SSS / FAQ BÖLÜMÜ) --- */}
+      <NewYearDivider />
       <section id="sss" className="relative z-20 py-10 sm:py-14 px-4 sm:px-8">
         <div className="max-w-5xl mx-auto">
           <div className="text-center mb-7">
+            <NewYearSprig className="mx-auto mb-1 block w-16 h-5" />
             <span className="inline-block px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/35 text-[11px] font-bold tracking-wider text-amber-300 uppercase">
               {lang === 'tr' ? 'Merak Edilenler' : 'Frequently Asked Questions'}
             </span>
@@ -4850,6 +4830,13 @@ export default function App() {
                       (Supabase, Vercel, GitHub, Cloudflare, Resend, Google, WhatsApp/Meta) sunucuları yurt dışında olduğundan
                       verileriniz hizmetin ifası için gerekli ölçüde KVKK m.9 kapsamında yurt dışına aktarılabilir; reklam/analitik
                       amaçlı aktarım yalnızca açık rızanızla yapılır.
+                    </li>
+                    <li>
+                      <strong className="text-white">Yapay Zekâ Destekli İşlemler:</strong> WhatsApp mesajlarına yanıt,
+                      sesli mesajı yazıya çevirme, kimlik ve dekont okuma işlemlerinde yapay zekâ destekli yardımcı
+                      kullanılır; ilgili mesaj veya görsel bu amaçla yurt dışındaki sağlayıcılara (Vercel, OpenAI, Google Gemini,
+                      ElevenLabs) iletilebilir. Ödeme onayı ve reddi kararını personelimiz verir. Kimliğinizi dilerseniz
+                      resepsiyonda elden ibraz edebilirsiniz.
                     </li>
                     <li>
                       <strong className="text-white">Saklama Süresi ve İmha:</strong> Yasal mevzuatta öngörülen süreler
@@ -5701,88 +5688,108 @@ export default function App() {
 
                   <div>
                     <label className="block text-xs text-stone-300 mb-1">{t.booking.phone}</label>
-                    <input
-                      type="tel"
-                      required
-                      placeholder="+90 5XX XXX XX XX"
-                      value={guestPhone}
-                      onChange={(e) => setGuestPhone(e.target.value)}
-                      className="w-full rounded-xl bg-white/5 border border-white/15 px-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
-                    />
+                    <div className="flex gap-2">
+                      <div className="w-[9.5rem] shrink-0">
+                        <GlassSelect
+                          value={guestCountryCode}
+                          onChange={(v) => {
+                            setGuestCountryCode(v);
+                            if (v !== 'other') setGuestPhone(`${v}${guestPhoneLocal.replace(/\D/g, '')}`);
+                          }}
+                          options={COUNTRY_CODES}
+                        />
+                      </div>
+                      <input
+                        type="tel"
+                        required
+                        placeholder={guestCountryCode === 'other' ? '+_ _ _ ...' : '5XX XXX XX XX'}
+                        value={guestCountryCode === 'other' ? guestPhone : guestPhoneLocal}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          if (guestCountryCode === 'other') {
+                            setGuestPhone(v);
+                          } else {
+                            setGuestPhoneLocal(v);
+                            setGuestPhone(`${guestCountryCode}${v.replace(/\D/g, '')}`);
+                          }
+                        }}
+                        className="flex-1 min-w-0 rounded-xl bg-white/5 border border-white/15 px-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+                      />
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs text-stone-300 mb-1">Kimlik Türü (İsteğe Bağlı)</label>
+                      <label className="block text-xs text-stone-300 mb-1">{t.booking.idType}</label>
                       <GlassSelect
                         value={guestIdType}
                         onChange={setGuestIdType}
                         options={[
-                          { value: 'TC_KIMLIK', label: 'T.C. Kimlik' },
-                          { value: 'PASAPORT', label: 'Pasaport / ID' },
+                          { value: 'TC_KIMLIK', label: t.booking.idTypeTc },
+                          { value: 'PASAPORT', label: t.booking.idTypePassport },
                         ]}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-stone-300 mb-1">T.C. / Pasaport No (İsteğe Bağlı)</label>
+                      <label className="block text-xs text-stone-300 mb-1">{t.booking.idNumber}</label>
                       <input
                         type="text"
-                        placeholder="İsteğe bağlı (girişte ibraz edilebilir)"
+                        placeholder={t.booking.idNumberPh}
                         value={guestIdNumber}
                         onChange={(e) => setGuestIdNumber(e.target.value)}
                         className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-amber-400"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-stone-300 mb-1">Doğum Tarihi (İsteğe Bağlı)</label>
+                      <label className="block text-xs text-stone-300 mb-1">{t.booking.birthDate}</label>
                       <GlassDatePicker
                         value={guestBirthDate}
                         onChange={setGuestBirthDate}
                         lang={lang}
-                        placeholder="gg.aa.yyyy"
+                        placeholder={t.booking.birthDatePh}
                         allowYearSelect
                         dropUp
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-stone-300 mb-1">Cinsiyet (İsteğe Bağlı)</label>
+                      <label className="block text-xs text-stone-300 mb-1">{t.booking.gender}</label>
                       <GlassSelect
                         value={guestGender}
                         onChange={setGuestGender}
                         options={[
-                          { value: 'belirtilmedi', label: 'Belirtmek İstemiyorum' },
-                          { value: 'kadin', label: 'Kadın' },
-                          { value: 'erkek', label: 'Erkek' },
+                          { value: 'belirtilmedi', label: t.booking.genderUnspecified },
+                          { value: 'kadin', label: t.booking.genderFemale },
+                          { value: 'erkek', label: t.booking.genderMale },
                         ]}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-stone-300 mb-1">Uyruk (İsteğe Bağlı)</label>
+                      <label className="block text-xs text-stone-300 mb-1">{t.booking.nationality}</label>
                       <input
                         type="text"
-                        placeholder="Örn: TÜRKİYE"
+                        placeholder={t.booking.nationalityPh}
                         value={guestNationality}
                         onChange={(e) => setGuestNationality(e.target.value)}
                         className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-stone-300 mb-1">Giriş Saati (Çıkış: 11:00)</label>
+                      <label className="block text-xs text-stone-300 mb-1">{t.booking.checkInTime}</label>
                       <GlassSelect
                         value={guestCheckInTime}
                         onChange={setGuestCheckInTime}
                         options={['12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00', '00:00', '01:00', '02:00', '03:00', '04:00', '05:00', '06:00', '07:00', '08:00', '09:00', '10:00'].map((hr) => ({
                           value: hr,
-                          label: hr === '12:00' ? '12:00 (Standart Giriş)' : hr,
+                          label: hr === '12:00' ? `12:00 ${t.booking.checkInTimeStd}` : hr,
                         }))}
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs text-stone-300 mb-1">Özel Not (İsteğe Bağlı)</label>
+                    <label className="block text-xs text-stone-300 mb-1">{t.booking.note}</label>
                     <input
                       type="text"
-                      placeholder="Örn: Erken giriş talebi, bebek yatağı..."
+                      placeholder={t.booking.notePh}
                       value={guestNote}
                       onChange={(e) => setGuestNote(e.target.value)}
                       className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
@@ -5790,11 +5797,11 @@ export default function App() {
                   </div>
 
                   <div className="rounded-xl bg-black/30 border border-emerald-400/25 p-3 space-y-2">
-                    <label className="block text-xs text-emerald-300 font-semibold">🎟️ VIP İndirim Kuponu (Varsa %5 İndirim Otomatik Uygulanır)</label>
+                    <label className="block text-xs text-emerald-300 font-semibold">{t.booking.couponLabel}</label>
                     <div className="flex gap-2">
                       <input
                         type="text"
-                        placeholder="Örn: MS-VIP-XXXXXX"
+                        placeholder={t.booking.couponPh}
                         value={couponCodeInput}
                         onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
                         className="flex-1 rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white font-mono uppercase focus:outline-none focus:border-emerald-400"
@@ -6053,6 +6060,53 @@ export default function App() {
               </div>
               <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6">
                 <PaymentPanel reservationCode={paymentPrefillCode} total={paymentPrefillTotal} lang={lang} />
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* =====================================================================
+          MODAL 3c: REZERVASYON DURUMU SORGU (?durum linki — kod + telefon ile güvenli sorgu)
+      ===================================================================== */}
+      <AnimatePresence>
+        {statusModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-md flex items-center justify-center p-2 sm:p-4"
+            onClick={() => setStatusModalOpen(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.94, y: 20, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.95, y: 14, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="status-modal-title"
+              className="relative max-w-lg w-full max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] flex flex-col rounded-3xl overflow-hidden bg-white/[0.12] backdrop-blur-xl border border-amber-400/45 shadow-[0_24px_70px_rgba(0,0,0,0.45)]"
+            >
+              <div className="flex items-center justify-between gap-3 px-4 sm:px-6 pt-4 pb-3 border-b border-white/10">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img src="assets/glass-emblem-logo.jpg" alt="" className="w-10 h-10 rounded-xl object-cover border border-amber-400/55 shrink-0" />
+                  <div className="min-w-0">
+                    <h2 id="status-modal-title" className="font-serif text-lg font-bold text-white leading-tight">{lang === 'tr' ? 'Rezervasyon durumu' : 'Booking status'}</h2>
+                    <p className="text-[11px] text-stone-400">{lang === 'tr' ? 'Kod ve telefon numaranızla sorgulayın' : 'Check with your code and phone number'}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStatusModalOpen(false)}
+                  aria-label={lang === 'tr' ? 'Kapat' : 'Close'}
+                  className="w-10 h-10 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-stone-200 hover:text-white shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6">
+                <ReservationStatusPanel prefillCode={statusPrefillCode} lang={lang} />
               </div>
             </motion.div>
           </motion.div>

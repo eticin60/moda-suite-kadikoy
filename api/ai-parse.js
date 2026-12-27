@@ -12,6 +12,7 @@ export default async function handler(req, res) {
   // Kimlik / pasaport fotoğrafı okuma (Hobby planı 12 fonksiyon sınırı nedeniyle burada)
   if ((req.body || {}).mode === 'id_scan') return handleIdScan(req, res);
   if ((req.body || {}).mode === 'agent') return handleAgent(req, res, gate);
+  if ((req.body || {}).mode === 'receipt_check') return handleReceiptCheck(req, res);
 
   const { text, mode = 'booking', today = new Date().toISOString().slice(0, 10) } = req.body || {};
   if (!text) return res.status(400).json({ error: 'Text required' });
@@ -116,6 +117,79 @@ Okuyamadığın alanı boş string bırak. Sadece şu JSON'u döndür:
     if (!aiResp.ok) return res.status(aiResp.status || 502).json({ error: data?.error?.message || `AI Gateway HTTP ${aiResp.status}` });
     const content = data?.choices?.[0]?.message?.content || '{}';
     return res.status(200).json({ ok: true, parsed: JSON.parse(content) });
+  } catch (err) {
+    return res.status(500).json({ error: String(err) });
+  }
+}
+
+// ── Dekont otomatik kontrolü (yasal/kurumsal güvence: tutar, alıcı hesap, gönderen isim) ────────────────
+// Yalnızca STAFF çağırır (verifyStaff gate üstte). Hiçbir şeyi otomatik onaylamaz/reddetmez — sadece
+// personele "bu alanlar uyuşmuyor" diye işaretler, son kararı insan verir (owner'ın standing kuralı).
+const normName = (s) => String(s || '')
+  .toLocaleLowerCase('tr-TR')
+  .replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c')
+  .normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .replace(/[^a-z\s]/g, '').replace(/\s+/g, ' ').trim();
+
+function namesLikelyMatch(a, b) {
+  const na = normName(a), nb = normName(b);
+  if (!na || !nb) return null; // karşılaştırılamadı
+  if (na === nb) return true;
+  const wa = na.split(' ').filter((w) => w.length > 1);
+  const wb = nb.split(' ').filter((w) => w.length > 1);
+  if (!wa.length || !wb.length) return false;
+  const common = wa.filter((w) => wb.includes(w)).length;
+  return common >= Math.min(wa.length, wb.length, 2); // en az ad+soyad kelimelerinin çoğu eşleşsin
+}
+
+async function handleReceiptCheck(req, res) {
+  const { receipt_url, expected } = req.body || {};
+  if (!receipt_url || !/^https?:\/\//.test(String(receipt_url))) return res.status(400).json({ error: 'receipt_url (imzalı URL) gerekli' });
+  if (!process.env.VERCEL_AI_GATEWAY_API_KEY && !process.env.GEMINI_API_KEY) return res.status(500).json({ error: 'AI anahtarı tanımlı değil' });
+
+  let dataUrl;
+  try {
+    const fileRes = await fetch(receipt_url);
+    if (!fileRes.ok) return res.status(502).json({ error: `Dekont indirilemedi (${fileRes.status})` });
+    const ct = (fileRes.headers.get('content-type') || 'image/jpeg').split(';')[0].trim();
+    if (ct === 'application/pdf') return res.status(200).json({ ok: true, skipped: 'pdf', note: 'PDF dekontlar şu an otomatik okunamıyor, elle kontrol edin.' });
+    const buf = Buffer.from(await fileRes.arrayBuffer());
+    if (buf.length > 8_000_000) return res.status(413).json({ error: 'Dekont dosyası çok büyük' });
+    dataUrl = `data:${ct};base64,${buf.toString('base64')}`;
+  } catch (err) {
+    return res.status(502).json({ error: `Dekont indirilemedi: ${String(err)}` });
+  }
+
+  const prompt = `Bu görsel bir banka havale/EFT dekontu veya ödeme ekran görüntüsü. Dekontta YAZANI aynen oku, tahmin etme.
+Sadece şu JSON'u döndür: {"sender_name":"(gönderen/hesap sahibi adı soyadı)","recipient_name":"(alıcı adı/unvanı)","recipient_iban_tail":"(alıcı IBAN'ının görünen son 4 hanesi, yoksa boş)","amount":(sayı, TL/EUR tutarı),"currency":"TRY|EUR|diğer","date":"(dekonttaki tarih, YYYY-MM-DD veya boş)","confidence":"high|medium|low","is_receipt":true|false}`;
+
+  try {
+    const aiResp = await llmFetch({
+      model: 'google/gemini-2.5-flash',
+      temperature: 0,
+      messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: dataUrl } }] }],
+      response_format: { type: 'json_object' },
+    });
+    const data = await aiResp.json();
+    if (!aiResp.ok) return res.status(aiResp.status || 502).json({ error: data?.error?.message || `AI Gateway HTTP ${aiResp.status}` });
+    const extracted = JSON.parse(data?.choices?.[0]?.message?.content || '{}');
+
+    const exp = expected || {};
+    const matches = {
+      is_receipt: extracted.is_receipt !== false,
+      amount: exp.amount > 0 && extracted.amount > 0 ? Math.abs(Number(extracted.amount) - Number(exp.amount)) <= 1 : null,
+      recipient: exp.bank_holder ? namesLikelyMatch(extracted.recipient_name, exp.bank_holder) : null,
+      recipient_iban_tail: exp.bank_iban_tail && extracted.recipient_iban_tail ? String(extracted.recipient_iban_tail).slice(-4) === String(exp.bank_iban_tail).slice(-4) : null,
+      sender_vs_guest: exp.guest_name ? namesLikelyMatch(extracted.sender_name, exp.guest_name) : null,
+    };
+    const warnings = [];
+    if (matches.is_receipt === false) warnings.push('Bu görsel bir dekonta benzemiyor.');
+    if (matches.amount === false) warnings.push(`Tutar uyuşmuyor: dekontta ₺${extracted.amount}, beklenen ₺${exp.amount}.`);
+    if (matches.recipient === false) warnings.push(`Alıcı adı uyuşmuyor: dekontta "${extracted.recipient_name}", hesap sahibi "${exp.bank_holder}".`);
+    if (matches.recipient_iban_tail === false) warnings.push('Alıcı IBAN son hanesi beklenenle uyuşmuyor.');
+    if (matches.sender_vs_guest === false) warnings.push(`Gönderen adı misafir adıyla uyuşmuyor: dekontta "${extracted.sender_name}", rezervasyonda "${exp.guest_name}". Başkası adına mı ödendi, sorun.`);
+
+    return res.status(200).json({ ok: true, extracted, matches, warnings });
   } catch (err) {
     return res.status(500).json({ error: String(err) });
   }

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
+import { parseTutar, periodRange, ciroSummary } from '../lib/kasaMath';
 
 // Kasa = paranın NEREDE durduğu. Her hareket bir hesaba yazılır:
 //   finance_ledger (gelir/gider)  +  kasa_hareket (borç, borç ödeme, virman, sayım, açılış)
@@ -47,13 +48,16 @@ const money = (n, cur = 'TRY') => {
 const fmtDate = (d) => { const [y, m, dd] = String(d || '').split('-'); return dd ? `${dd}.${m}.${y}` : '—'; };
 const todayIst = () => new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
 
-const inputCls = 'w-full rounded-lg bg-black/40 border border-white/15 px-2.5 py-2 text-white text-sm';
+const inputCls = 'w-full min-h-[44px] rounded-lg bg-black/40 border border-white/15 px-2.5 py-2 text-white text-base sm:text-sm';
 
 export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {}, setStatusMsg, recordStaffAction, onReload, staffName = 'Yönetici' }) {
   const [moves, setMoves] = useState([]);
   // Kasa defterini panelin genel önbelleğine bırakmadan doğrudan DB'den çek (eski/kısmi önbellek eksik veri gösteriyordu).
   const [freshLedger, setFreshLedger] = useState(null);
-  const ledger = freshLedger || ledgerProp;
+  // Boş gelen yanıt doğru veriyi asla ezmez (mobil PIN girişinde kasa bu yüzden 0 görünüyordu)
+  const ledger = freshLedger?.length ? freshLedger : ledgerProp;
+  const [loadState, setLoadState] = useState('loading'); // loading | ok | error
+  const [period, setPeriod] = useState('month');
   const [obligations, setObligations] = useState([]);
   const [obForm, setObForm] = useState(null);
   const [range, setRange] = useState({ from: START, to: todayIst() });
@@ -70,6 +74,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
   const eurRate = Number(fxRates.EUR || 0) || 0;
 
   const loadMoves = useCallback(async () => {
+    try {
     // Borç listesi için tüm hareketler (15.12 öncesi borçlar da); bakiye hesabı ayrıca START'tan itibaren yapılır.
     const [mv, lg, ob, rs, op] = await Promise.all([
       supabase.from('kasa_hareket').select('*').order('move_date').order('created_at'),
@@ -86,9 +91,16 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
       setPaidCodes(new Set((op.data || []).filter((x) => x.line_type !== 'payout' && x.confirmation_code).map((x) => String(x.confirmation_code).toUpperCase())));
       setPayoutsOnWay((op.data || []).filter((x) => x.line_type === 'payout' && x.arrival_date && x.arrival_date > todayIst() && Number(x.paid_out ?? x.amount ?? 0) > 0));
     }
-    if (mv.error || lg.error) setStatusMsg?.(`⚠️ Kasa verisi tam yüklenemedi: ${(mv.error || lg.error).message}`);
-  }, [setStatusMsg]);
-  useEffect(() => { void loadMoves(); }, [loadMoves]);
+    const bad = mv.error || lg.error || ob.error || rs.error || op.error;
+    if (bad) setStatusMsg?.(`⚠️ Kasa verisi tam yüklenemedi: ${bad.message}`);
+    setLoadState(bad ? 'error' : 'ok');
+    } catch (e) {
+      setLoadState('error');
+      setStatusMsg?.(`⚠️ Kasa verisi yüklenemedi: ${e?.message || 'bağlantı hatası'}`);
+    }
+  // setStatusMsg her çizimde yeni olabilir; yükleme fonksiyonu sabit kalmalı (gereksiz tekrar istek atmasın)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Panelde başka yerden tahsilat/gider girilince (ledger prop değişince) burayı da tazele
   useEffect(() => { void loadMoves(); }, [ledgerProp, loadMoves]);
 
@@ -194,7 +206,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
   const saveObPay = async () => {
     const f = obForm;
     const o = obligations.find((x) => x.key === f.key);
-    const amount = Number(String(f.amount || '').replace(/\./g, '').replace(',', '.'));
+    const amount = parseTutar(f.amount);
     if (!o) { setStatusMsg?.('Ödeme türünü seçin.'); return; }
     if (!(amount > 0)) { setStatusMsg?.('Tutar girin.'); return; }
     if (!f.account || f.account === 'belirsiz') { setStatusMsg?.('Hangi hesaptan ödendiğini seçin.'); return; }
@@ -226,8 +238,25 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
 
   const saveMove = async () => {
     const f = form;
-    const amount = Number(String(f.amount || '').replace(/\./g, '').replace(',', '.'));
+    const amount = parseTutar(f.amount);
     if (!(amount > 0)) { setStatusMsg?.('Tutar girin.'); return; }
+    if (f.kind === 'gelir' || f.kind === 'gider') {
+      if (!METHOD_OF[f.account]) { setStatusMsg?.('Hangi hesap olduğunu seçin.'); return; }
+      if (!String(f.note || '').trim()) { setStatusMsg?.('Kısa bir açıklama yazın (ör. Oda 4 ekstra, market).'); return; }
+      setBusy(true);
+      const { error } = await supabase.from('finance_ledger').insert({
+        entry_date: f.date || todayIst(), entry_type: f.kind, category: f.category || 'genel',
+        payment_method: METHOD_OF[f.account], amount, description: String(f.note).trim(),
+      });
+      setBusy(false);
+      if (error) { setStatusMsg?.(`❌ Kaydedilmedi: ${error.message}`); return; }
+      void recordStaffAction?.('KASA_HAREKET', KIND_LABEL[f.kind], `${money(amount, ACC[f.account]?.cur)} • ${ACC[f.account]?.label} • ${String(f.note).trim()}`);
+      setStatusMsg?.(`✅ ${KIND_LABEL[f.kind]} kaydedildi: ${money(amount, ACC[f.account]?.cur)}`);
+      setForm(null);
+      await loadMoves();
+      onReload?.();
+      return;
+    }
     if (['borc_alindi', 'borc_odeme'].includes(f.kind) && !String(f.counterparty || '').trim()) { setStatusMsg?.('Kimden / kime? (kişi adı) girin.'); return; }
     if (f.kind === 'virman' && (!f.from_account || !f.to_account || f.from_account === f.to_account)) { setStatusMsg?.('Virman için iki farklı hesap seçin.'); return; }
     const row = {
@@ -255,7 +284,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
 
   const saveSplit = async () => {
     const { row, parts } = split;
-    const entries = Object.entries(parts).map(([k, v]) => [k, Number(String(v || '').replace(/\./g, '').replace(',', '.')) || 0]).filter(([, v]) => v > 0);
+    const entries = Object.entries(parts).map(([k, v]) => [k, parseTutar(v)]).filter(([, v]) => v > 0);
     const total = entries.reduce((t, [, v]) => t + v, 0);
     const need = Math.abs(row.amount);
     if (Math.abs(total - need) > 0.5) { setStatusMsg?.(`Parçaların toplamı ${money(total)}; ${money(need)} olmalı.`); return; }
@@ -264,11 +293,15 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
     if (row.src === 'ledger') {
       const l = row.row;
       const [first, ...rest] = entries;
-      const r1 = await supabase.from('finance_ledger').update({ amount: first[1], payment_method: METHOD_OF[first[0]] }).eq('id', l.id).select('id');
-      err = r1.error || (!r1.data?.length ? { message: 'satır güncellenemedi (oturum?)' } : null);
-      if (!err && rest.length) {
-        const r2 = await supabase.from('finance_ledger').insert(rest.map(([k, v]) => ({ entry_date: l.entry_date, entry_type: l.entry_type, category: l.category, amount: v, payment_method: METHOD_OF[k], period: l.period || null, obligation_key: l.obligation_key || null, description: `${l.description || ''} (bölüm)`.trim() })));
-        err = r2.error;
+      let added = [];
+      if (rest.length) {
+        const r2 = await supabase.from('finance_ledger').insert(rest.map(([k, v]) => ({ entry_date: l.entry_date, entry_type: l.entry_type, category: l.category, amount: v, payment_method: METHOD_OF[k], period: l.period || null, obligation_key: l.obligation_key || null, description: `${l.description || ''} (bölüm)`.trim() }))).select('id');
+        err = r2.error; added = r2.data || [];
+      }
+      if (!err) {
+        const r1 = await supabase.from('finance_ledger').update({ amount: first[1], payment_method: METHOD_OF[first[0]] }).eq('id', l.id).select('id');
+        err = r1.error || (!r1.data?.length ? { message: 'satır güncellenemedi (oturum?)' } : null);
+        if (err && added.length) await supabase.from('finance_ledger').delete().in('id', added.map((x) => x.id));
       }
     } else {
       const m = row.row;
@@ -289,7 +322,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
     onReload?.();
   };
 
-  const formTitle = { borc_alindi: '➕ Borç aldım', borc_odeme: '➖ Borç ödedim', virman: '🔁 Hesaplar arası aktarım', sayim: '🧮 Kasa sayımı', acilis: '📌 Açılış bakiyesi' };
+  const formTitle = { gelir: '➕ Para girdi', gider: '➖ Para çıktı', borc_alindi: '➕ Borç aldım', borc_odeme: '➖ Borç ödedim', virman: '🔁 Hesaplar arası aktarım', sayim: '🧮 Kasa sayımı', acilis: '📌 Açılış bakiyesi' };
 
   // ── 1) Para şu an nerede: hesap başına Aralık toplamı + 16.12'den bu yana giren/çıkan + şu an ──
   const today = todayIst();
@@ -381,6 +414,20 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
   }, [resList, paidCodes, payoutsOnWay, eurRate, today]);
   const expTot = expected.reduce((t, g) => ({ cur: t.cur + g.cur, next: t.next + g.next, later: t.later + g.later, total: t.total + g.total }), { cur: 0, next: 0, later: 0, total: 0 });
 
+  // ── Ciro: alınan + alınacak = toplam ──
+  const SRC_OF_GROUP = { airbnb_banka: 'airbnb', airbnb_yolda: 'airbnb', airbnb_ileri: 'airbnb', expedia: 'expedia', misafir: 'otel', otel_ileri: 'otel' };
+  const PERIODS = [['today', 'Bugün'], ['week', 'Bu hafta'], ['month', mName(curM)], ['next', mName(nextM)], ['all', 'Tümü']];
+  const ciro = useMemo(() => ciroSummary({
+    ledger: ledger.filter((l) => String(l.entry_date || '') >= LEDGER_FROM),
+    expected: expected.flatMap((g) => g.items.map((it) => ({ source: SRC_OF_GROUP[g.key] || 'otel', date: it.date, amount: it.amount }))),
+    range: periodRange(period, today, LEDGER_FROM), today, fx: { EUR: eurRate, USD: Number(fxRates.USD || 0) },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [ledger, expected, period, today, eurRate]);
+  const ciroPct = ciro.toplam > 0 ? Math.round((ciro.alinan / ciro.toplam) * 100) : 0;
+  const SRC_LABEL = { otel: '🏨 Otel (nakit, POS, havale)', airbnb: '🏠 Airbnb', expedia: '✈️ Expedia', booking: '🅱️ Booking' };
+  const lateCount = expected.find((g) => g.key === 'misafir')?.items.length || 0;
+  const firstLoad = loadState === 'loading' && !ledger.length;
+
   const th = 'px-2 py-1.5 font-semibold text-gray-400 text-right whitespace-nowrap';
   const td = 'px-2 py-1.5 text-right tabular-nums whitespace-nowrap';
   const box = 'rounded-2xl bg-black/25 border border-white/10 overflow-hidden';
@@ -388,20 +435,105 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
 
   return (
     <section className="rounded-3xl bg-[#13244a] border border-amber-400/30 p-3 sm:p-5 space-y-3 text-sm">
-      <header className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 className="font-serif text-lg sm:text-xl font-bold text-white">💼 Kasa</h2>
-          <p className="text-[11px] text-gray-400">📌 {RESET_NOTE}</p>
-        </div>
-        <div className="text-right">
-          <div className="text-[11px] text-gray-400">Şu an elde olması gereken</div>
-          <div className="text-xl sm:text-2xl font-bold text-white tabular-nums">{money(sumKey('now'))}{acct.nakit_eur?.now ? <span className="text-base text-gray-300"> + {money(acct.nakit_eur.now, 'EUR')}</span> : null}</div>
-        </div>
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-serif text-lg sm:text-xl font-bold text-white">💼 Kasa</h2>
+        <button type="button" onClick={() => { setLoadState('loading'); void loadMoves(); onReload?.(); }} className="min-h-[40px] px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white text-[12px] font-semibold">{loadState === 'loading' ? 'Yükleniyor…' : '🔄 Yenile'}</button>
       </header>
+
+      {loadState === 'error' && (
+        <div role="alert" className="rounded-xl bg-rose-500/15 border border-rose-400/50 px-3 py-2 text-[12px] text-rose-100">Kasanın bir kısmı yüklenemedi. Aşağıdaki rakamlar eksik olabilir; “Yenile”ye dokunun.</div>
+      )}
+
+      {/* 0) Ciro: alınan / alınacak / toplam */}
+      <div className="rounded-2xl bg-black/25 border border-white/10 p-3 space-y-3">
+        <div className="flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Dönem">
+          {PERIODS.map(([k, l]) => (
+            <button key={k} type="button" role="tab" aria-selected={period === k} onClick={() => setPeriod(k)} className={`shrink-0 min-h-[40px] px-3.5 rounded-xl text-[12.5px] font-bold border ${period === k ? 'bg-amber-400 text-black border-amber-300' : 'bg-white/5 text-gray-200 border-white/15'}`}>{l}</button>
+          ))}
+        </div>
+        {firstLoad ? (
+          <div className="py-8 text-center text-gray-300 text-[13px]">Kasa yükleniyor…</div>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/40 p-3">
+                <div className="text-[12px] font-semibold text-emerald-200">Alınan ciro</div>
+                <div className="text-lg sm:text-2xl font-bold text-white tabular-nums leading-tight mt-0.5">{money(ciro.alinan)}</div>
+                <div className="text-[11px] text-emerald-200/80">kasaya / bankaya giren</div>
+              </div>
+              <div className="rounded-xl bg-amber-500/15 border border-amber-400/40 p-3">
+                <div className="text-[12px] font-semibold text-amber-200">Alınacak ciro</div>
+                <div className="text-lg sm:text-2xl font-bold text-white tabular-nums leading-tight mt-0.5">{money(ciro.alinacak)}</div>
+                <div className="text-[11px] text-amber-200/80">beklenen ödemeler</div>
+              </div>
+              <div className="col-span-2 sm:col-span-1 rounded-xl bg-sky-500/15 border border-sky-400/40 p-3">
+                <div className="text-[12px] font-semibold text-sky-200">Toplam ciro</div>
+                <div className="text-xl sm:text-2xl font-bold text-white tabular-nums leading-tight mt-0.5">{money(ciro.toplam)}</div>
+                <div className="text-[11px] text-sky-200/80">alınan + alınacak</div>
+              </div>
+            </div>
+            <div className="h-2.5 rounded-full bg-amber-400/30 overflow-hidden" role="img" aria-label={`Cironun yüzde ${ciroPct} kadarı alındı`}><div className="h-full bg-emerald-400" style={{ width: `${ciroPct}%` }} /></div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-gray-200 tabular-nums">
+              <span>Alınan: <b className="text-emerald-300">%{ciroPct}</b></span>
+              <span>Gider: <b className="text-rose-300">{money(ciro.gider)}</b></span>
+              <span>Kalan (alınan − gider): <b className={ciro.net >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{money(ciro.net)}</b></span>
+              {ciro.eur > 0 && <span className="text-gray-400">alınanın {money(ciro.eur, 'EUR')} kadarı euro</span>}
+            </div>
+            {ciro.kurEksik && <div className="text-[11px] text-amber-300">Euro/dolar kuru yüklenmedi; dövizli tahsilatlar ₺ toplamına katılmadı.</div>}
+            <table className="w-full text-[12px]">
+              <thead><tr className="border-b border-white/10"><th className="px-1.5 py-1.5 text-left font-semibold text-gray-400">Nereden</th><th className="px-1.5 py-1.5 text-right font-semibold text-emerald-300">Alınan</th><th className="px-1.5 py-1.5 text-right font-semibold text-amber-300">Alınacak</th><th className="px-1.5 py-1.5 text-right font-semibold text-white">Toplam</th></tr></thead>
+              <tbody>
+                {Object.entries(SRC_LABEL).filter(([k]) => ciro.kaynak[k]).map(([k, l]) => (
+                  <tr key={k} className="border-b border-white/5"><td className="px-1.5 py-2 text-gray-100">{l}</td><td className="px-1.5 py-2 text-right tabular-nums text-gray-100">{ciro.kaynak[k].alinan ? money(ciro.kaynak[k].alinan) : '—'}</td><td className="px-1.5 py-2 text-right tabular-nums text-gray-100">{ciro.kaynak[k].alinacak ? money(ciro.kaynak[k].alinacak) : '—'}</td><td className="px-1.5 py-2 text-right tabular-nums font-bold text-white">{money(ciro.kaynak[k].alinan + ciro.kaynak[k].alinacak)}</td></tr>
+                ))}
+                {!Object.keys(ciro.kaynak).length && <tr><td colSpan={4} className="px-1.5 py-3 text-center text-gray-400">Bu dönemde kayıt yok.</td></tr>}
+              </tbody>
+            </table>
+            {lateCount > 0 && <button type="button" onClick={() => { setOpenExp('misafir'); document.getElementById('kasa-gelecek')?.scrollIntoView({ behavior: 'smooth' }); }} className="w-full min-h-[40px] text-left rounded-xl bg-rose-500/10 border border-rose-400/40 px-3 text-[12px] text-rose-100">⚠️ {lateCount} konaklamanın ödemesi eksik. Listeyi göster</button>}
+          </>
+        )}
+      </div>
+
+      {/* Hızlı işlemler */}
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+        {Object.entries(formTitle).map(([k, t]) => (
+          <button key={k} type="button" onClick={() => setForm({ kind: k, date: todayIst(), account: ['sayim', 'gelir', 'gider'].includes(k) ? 'nakit_try' : 'belirsiz', category: k === 'gider' ? 'tedarik' : 'konaklama', from_account: 'pos', to_account: 'gulex' })} className={`min-h-[44px] px-3 rounded-xl border font-bold text-[12.5px] ${k === 'gelir' ? 'bg-emerald-500 text-black border-emerald-300' : k === 'gider' ? 'bg-rose-500 text-white border-rose-300' : 'bg-white/10 text-white border-white/15'}`}>{t}</button>
+        ))}
+      </div>
+      {form && (
+        <div className="rounded-2xl bg-black/40 border border-white/20 p-3 space-y-2">
+          <div className="font-bold text-white text-[13px]">{formTitle[form.kind]}</div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-gray-300">
+            <label className="space-y-1"><span>Tarih</span><input type="date" className={inputCls} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
+            <label className="space-y-1"><span>{form.kind === 'sayim' ? 'Sayılan tutar' : 'Tutar'}</span><input inputMode="decimal" className={inputCls} value={form.amount || ''} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0" /></label>
+            {form.kind === 'virman' ? (
+              <>
+                <label className="space-y-1"><span>Nereden</span><select className={inputCls} value={form.from_account} onChange={(e) => setForm({ ...form, from_account: e.target.value })}>{REAL_ACCOUNTS.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
+                <label className="space-y-1"><span>Nereye</span><select className={inputCls} value={form.to_account} onChange={(e) => setForm({ ...form, to_account: e.target.value })}>{REAL_ACCOUNTS.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
+              </>
+            ) : (
+              <label className="space-y-1"><span>{form.kind === 'borc_odeme' || form.kind === 'gider' ? 'Hangi hesaptan çıktı' : form.kind === 'gelir' ? 'Hangi hesaba girdi' : form.kind === 'sayim' ? 'Sayılan hesap' : 'Hangi hesaba girdi'}</span><select className={inputCls} value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value })}>{(form.kind === 'gelir' || form.kind === 'gider' ? REAL_ACCOUNTS : ACCOUNTS).map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
+            )}
+            {(form.kind === 'gelir' || form.kind === 'gider') && (
+              <label className="space-y-1"><span>Ne için</span><select className={inputCls} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{(form.kind === 'gelir' ? [['konaklama', 'Konaklama'], ['bahce', 'Arka Bahçe'], ['oda_ekstra', 'Oda ekstrası'], ['genel', 'Diğer']] : [['tedarik', 'Market / mutfak'], ['temizlik', 'Temizlik'], ['bakim', 'Bakım / onarım'], ['fatura', 'Fatura'], ['maas', 'Maaş / avans'], ['genel', 'Diğer']]).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+            )}
+            {['borc_alindi', 'borc_odeme'].includes(form.kind) && (
+              <label className="space-y-1"><span>Kişi</span><input className={inputCls} list="kasa-debtors" value={form.counterparty || ''} onChange={(e) => setForm({ ...form, counterparty: e.target.value })} placeholder="ör. Bilal abi" /></label>
+            )}
+            <label className="space-y-1 col-span-2 sm:col-span-4"><span>Not</span><input className={inputCls} value={form.note || ''} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder={form.kind === 'gelir' ? 'ör. Oda 4 minibar' : form.kind === 'gider' ? 'ör. market alışverişi' : 'Açıklama'} /></label>
+          </div>
+          <datalist id="kasa-debtors">{debts.map((d) => <option key={d.name} value={d.name} />)}</datalist>
+          {form.kind === 'sayim' && <div className="text-[11px] text-gray-300">Sistem bakiyesi: <b className="tabular-nums">{money(acct[form.account]?.now || 0, ACC[form.account]?.cur)}</b> — farkı otomatik kaydederim.</div>}
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setForm(null)} className="px-3 py-1.5 rounded-lg bg-white/10 text-white text-xs">Vazgeç</button>
+            <button type="button" disabled={busy} onClick={saveMove} className="px-4 py-1.5 rounded-lg bg-emerald-500 text-black font-bold text-xs disabled:opacity-50">Kaydet</button>
+          </div>
+        </div>
+      )}
 
       {/* 1) Para şu an nerede */}
       <div className={box}>
-        <div className={boxHead}><span className="font-bold text-white text-[13px]">Para şu an nerede</span><span className="text-[10.5px] text-gray-400">Toplam = 1 Aralık'tan beri giren • sonrası 16 Aralık'tan beri</span></div>
+        <div className={boxHead}><span className="font-bold text-white text-[13px]">Para şu an nerede: {money(sumKey('now'))}{acct.nakit_eur?.now ? ` + ${money(acct.nakit_eur.now, 'EUR')}` : ''}</span><span className="text-[10.5px] text-gray-400">{RESET_NOTE}</span></div>
         <div className="overflow-x-auto">
           <table className="w-full text-[12px]">
             <thead><tr className="border-b border-white/10"><th className={`${th} text-left`}>Hesap</th><th className={`${th} hidden sm:table-cell`}>Toplam giren</th><th className={th}>Giren</th><th className={th}>Çıkan</th><th className={`${th} text-white`}>Şu an</th></tr></thead>
@@ -451,7 +583,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
             ))}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-gray-300 tabular-nums">Girilen: {money(Object.values(split.parts).reduce((t, v) => t + (Number(String(v || '').replace(/\./g, '').replace(',', '.')) || 0), 0))} / {money(Math.abs(split.row.amount))}</span>
+            <span className="text-gray-300 tabular-nums">Girilen: {money(Object.values(split.parts).reduce((t, v) => t + (parseTutar(v)), 0))} / {money(Math.abs(split.row.amount))}</span>
             <div className="flex gap-2">
               <button type="button" onClick={() => setSplit(null)} className="px-3 py-1.5 rounded-lg bg-white/10 text-white">Vazgeç</button>
               <button type="button" disabled={busy} onClick={saveSplit} className="px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-bold disabled:opacity-50">Kaydet</button>
@@ -462,8 +594,8 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
 
       {/* 2) Gelecek para */}
       {expected.length > 0 && (
-        <div className={box}>
-          <div className={boxHead}><span className="font-bold text-white text-[13px]">Gelecek para</span><span className="text-[10.5px] text-gray-400">ödeme gününe göre • satıra dokun → liste{expected.some((g) => g.est) ? ' • ~ tahmini net' : ''}</span></div>
+        <div id="kasa-gelecek" className={`${box} scroll-mt-24`}>
+          <div className={boxHead}><span className="font-bold text-white text-[13px]">Alınacak para (ayrıntı)</span><span className="text-[10.5px] text-gray-400">ödeme gününe göre • satıra dokun → liste{expected.some((g) => g.est) ? ' • ~ tahmini net' : ''}</span></div>
           <div className="overflow-x-auto">
             <table className="w-full text-[12px]">
               <thead><tr className="border-b border-white/10"><th className={`${th} text-left`}>Kaynak</th><th className={th}>{mName(curM)}</th><th className={th}>{mName(nextM)}</th><th className={th}>Sonrası</th><th className={`${th} text-white`}>Toplam</th></tr></thead>
@@ -551,41 +683,6 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
         </div>
       )}
 
-      {/* İşlemler */}
-      <div className="flex flex-wrap gap-1.5">
-        {Object.entries(formTitle).map(([k, t]) => (
-          <button key={k} type="button" onClick={() => setForm({ kind: k, date: todayIst(), account: k === 'sayim' ? 'nakit_try' : 'belirsiz', from_account: 'pos', to_account: 'gulex' })} className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-white font-semibold text-[11.5px]">{t}</button>
-        ))}
-      </div>
-
-      {form && (
-        <div className="rounded-2xl bg-black/40 border border-white/20 p-3 space-y-2">
-          <div className="font-bold text-white text-[13px]">{formTitle[form.kind]}</div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-gray-300">
-            <label className="space-y-1"><span>Tarih</span><input type="date" className={inputCls} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
-            <label className="space-y-1"><span>{form.kind === 'sayim' ? 'Sayılan tutar' : 'Tutar'}</span><input inputMode="decimal" className={inputCls} value={form.amount || ''} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0" /></label>
-            {form.kind === 'virman' ? (
-              <>
-                <label className="space-y-1"><span>Nereden</span><select className={inputCls} value={form.from_account} onChange={(e) => setForm({ ...form, from_account: e.target.value })}>{REAL_ACCOUNTS.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
-                <label className="space-y-1"><span>Nereye</span><select className={inputCls} value={form.to_account} onChange={(e) => setForm({ ...form, to_account: e.target.value })}>{REAL_ACCOUNTS.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
-              </>
-            ) : (
-              <label className="space-y-1"><span>{form.kind === 'borc_odeme' ? 'Hangi hesaptan ödendi' : form.kind === 'sayim' ? 'Sayılan hesap' : 'Hangi hesaba girdi'}</span><select className={inputCls} value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value })}>{ACCOUNTS.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
-            )}
-            {['borc_alindi', 'borc_odeme'].includes(form.kind) && (
-              <label className="space-y-1"><span>Kişi</span><input className={inputCls} list="kasa-debtors" value={form.counterparty || ''} onChange={(e) => setForm({ ...form, counterparty: e.target.value })} placeholder="ör. Bilal abi" /></label>
-            )}
-            <label className="space-y-1 col-span-2 sm:col-span-4"><span>Not</span><input className={inputCls} value={form.note || ''} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="Açıklama" /></label>
-          </div>
-          <datalist id="kasa-debtors">{debts.map((d) => <option key={d.name} value={d.name} />)}</datalist>
-          {form.kind === 'sayim' && <div className="text-[11px] text-gray-300">Sistem bakiyesi: <b className="tabular-nums">{money(acct[form.account]?.now || 0, ACC[form.account]?.cur)}</b> — farkı otomatik kaydederim.</div>}
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setForm(null)} className="px-3 py-1.5 rounded-lg bg-white/10 text-white text-xs">Vazgeç</button>
-            <button type="button" disabled={busy} onClick={saveMove} className="px-4 py-1.5 rounded-lg bg-emerald-500 text-black font-bold text-xs disabled:opacity-50">Kaydet</button>
-          </div>
-        </div>
-      )}
-
       {/* 5) Hareket dökümü (kapalı) */}
       <details className="rounded-2xl bg-black/25 border border-white/10 group">
         <summary className="cursor-pointer select-none px-3 py-2 font-bold text-white text-[13px] flex items-center justify-between gap-2">
@@ -613,8 +710,8 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
                   {days.length === 0 && <tr><td colSpan={4} className="px-3 py-5 text-center text-gray-400">Bu aralıkta hareket yok.</td></tr>}
                   {days.map((d) => {
                     const rows = byDay[d];
-                    const dIn = rows.filter((x) => x.amount > 0 && x.kind !== 'virman').reduce((t, x) => t + x.amount, 0);
-                    const dOut = rows.filter((x) => x.amount < 0 && x.kind !== 'virman').reduce((t, x) => t - x.amount, 0);
+                    const dIn = rows.filter((x) => x.amount > 0 && x.kind !== 'virman').reduce((t, x) => t + x.amount * (fxOf(x.cur) || 0), 0);
+                    const dOut = rows.filter((x) => x.amount < 0 && x.kind !== 'virman').reduce((t, x) => t - x.amount * (fxOf(x.cur) || 0), 0);
                     return (
                       <React.Fragment key={d}>
                         <tr className="bg-white/[0.06]"><td colSpan={4} className="px-2 py-1 text-gray-200 font-bold">{fmtDate(d)} <span className="font-normal text-gray-400">• +<b className="text-emerald-300 tabular-nums">{money(dIn)}</b> • −<b className="text-rose-300 tabular-nums">{money(dOut)}</b></span></td></tr>

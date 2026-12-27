@@ -3,6 +3,7 @@
 // iletişim, plaka ve toplam harcaması tek kartta. Türkçe karakter duyarsız anında arama.
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
+import { formatPhoneDisplay } from '../utils/phone';
 
 const TAKEOVER = '2026-12-01';
 
@@ -226,7 +227,7 @@ export default function GuestDirectoryPanel({ rooms = [], fallbackReservations =
                     </div>
                     <div className="text-[11px] text-gray-400">
                       {p.nationality || 'Uyruk ?'} • {p.idType || 'kimlik'} {p.ids.size ? maskId([...p.ids][0]) : <span className="text-amber-300">yok</span>}
-                      {p.phones.size > 0 && <> • 📞 {[...p.phones][0]}</>}
+                      {p.phones.size > 0 && <> • 📞 {formatPhoneDisplay([...p.phones][0])}</>}
                     </div>
                   </div>
                   <div className="text-[11px] text-gray-300">Oda: <strong className="text-white">{p.roomsSet.join(', ') || '—'}</strong></div>

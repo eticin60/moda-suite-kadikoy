@@ -410,15 +410,35 @@
   </head>
   <body class="bg-[#12192b] text-stone-100 antialiased selection:bg-amber-400 selection:text-stone-950">
     <div id="root">
-      <div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#12192b url('/assets/69258.jpg') center/cover no-repeat;">
-        <div style="position:absolute;inset:0;background:radial-gradient(circle at 30% 20%,rgba(245,158,11,0.16),transparent 55%),rgba(10,16,32,0.52);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);"></div>
-        <div style="position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 34px;border-radius:28px;background:rgba(255,255,255,0.1);border:1px solid rgba(251,191,36,0.42);box-shadow:0 24px 60px rgba(0,0,0,0.45);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);text-align:center;">
-          <img src="/assets/glass-emblem-logo.jpg" alt="Moda Suite Hotel" style="width:92px;height:92px;border-radius:9999px;object-fit:cover;border:2px solid rgba(251,191,36,0.65);box-shadow:0 10px 28px rgba(245,158,11,0.28);" />
-          <div style="font-family:'Cormorant Garamond',Georgia,serif;font-size:22px;font-weight:700;letter-spacing:0.22em;color:#ffffff;">MODA SUITE</div>
-          <div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#fcd34d;">Boutique Suites &amp; Arka Bahçe</div>
+      <div id="ms-boot" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;">
+        <div id="ms-boot-glow" style="position:absolute;inset:0;"></div>
+        <div id="ms-boot-card" style="position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;">
+          <img src="/assets/glass-emblem-logo.jpg" alt="Moda Suite Hotel" style="width:96px;height:96px;border-radius:9999px;object-fit:cover;border:2px solid rgba(251,191,36,0.7);box-shadow:0 10px 34px rgba(245,158,11,0.32);" />
+          <div style="font-family:'Cormorant Garamond',Georgia,serif;font-size:22px;font-weight:700;letter-spacing:0.22em;color:#ffffff;">MODA SUITE HOTEL</div>
         </div>
       </div>
     </div>
+    <script>
+      // Açılış öncesi yükleyici: 1 Aralık – 6 Ocak (İstanbul) gece mavisi + altın, sonrası klasik görünüm
+      (function () {
+        var el = document.getElementById('ms-boot');
+        var glow = document.getElementById('ms-boot-glow');
+        if (!el || !glow) return;
+        var d = new Date(Date.now() + 3 * 3600 * 1000);
+        var m = d.getUTCMonth() + 1;
+        var season = m === 12 || (m === 1 && d.getUTCDate() <= 6);
+        if (season) {
+          el.style.background = 'linear-gradient(180deg,#0a1226 0%,#101c3a 55%,#0b1428 100%)';
+          glow.style.background = 'radial-gradient(ellipse 70% 50% at 50% 55%,rgba(251,191,36,0.16),transparent 70%)';
+        } else {
+          el.style.background = "#12192b url('/assets/69258.jpg') center/cover no-repeat";
+          glow.style.background = 'radial-gradient(circle at 30% 20%,rgba(245,158,11,0.16),transparent 55%),rgba(10,16,32,0.52)';
+          glow.style.backdropFilter = glow.style.webkitBackdropFilter = 'blur(18px)';
+          var card = document.getElementById('ms-boot-card');
+          if (card) card.style.cssText += ';padding:28px 34px;border-radius:28px;background:rgba(255,255,255,0.1);border:1px solid rgba(251,191,36,0.42);box-shadow:0 24px 60px rgba(0,0,0,0.45);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)';
+        }
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

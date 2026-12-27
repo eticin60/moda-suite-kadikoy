@@ -23,6 +23,12 @@ import QRCode from 'qrcode';
 import { supabase } from '../lib/supabaseClient';
 
 const COUPON_API = 'https://panel.modasuitehotel.com/api/coupon';
+// Personel işlemleri doğrulama ister: patron oturumu (Bearer) veya PIN bilgisi (apiAuth üst bileşenden gelir).
+const couponAuth = async (apiAuth) => {
+  if (apiAuth) return apiAuth();
+  const token = (await supabase.auth.getSession())?.data?.session?.access_token || '';
+  return { headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, creds: {} };
+};
 
 const SUITE_MEDIA_MAP = {
   '1': { name: 'Oda 1 — Uzun Dönem / Standart Süit', cover: '/og-preview.jpg' },
@@ -82,7 +88,7 @@ function findMatchedGuestForRecord(details = {}, reservations = [], rooms = []) 
   );
 }
 
-export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms = [], onCouponChanged }) {
+export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms = [], onCouponChanged, apiAuth }) {
   const [coupons, setCoupons] = useState([]);
   const [sentInvites, setSentInvites] = useState([]);
   const [searchCode, setSearchCode] = useState('');
@@ -232,10 +238,11 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
 
   const handleRedeem = async (code) => {
     setMsg('');
+    const { headers, creds } = await couponAuth(apiAuth);
     const r = await fetch(COUPON_API, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'redeem', code, staff_name: staffName }),
+      headers,
+      body: JSON.stringify({ action: 'redeem', code, staff_name: staffName, staff_override: true, ...creds }),
     });
     const d = await r.json();
     if (!r.ok || !d.ok) { setMsg(`⚠️ ${d.error || 'İşlem başarısız'}`); return; }
@@ -318,10 +325,11 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
     setCreating(true);
     setMsg('');
     try {
+      const { headers, creds } = await couponAuth(apiAuth);
       const r = await fetch(COUPON_API, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        headers,
+        body: JSON.stringify({ ...form, ...creds }),
       });
       const d = await r.json();
       if (!r.ok || !d.ok) { setMsg(`⚠️ ${d.error || 'Kupon oluşturulamadı'}`); return; }
@@ -541,7 +549,8 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
                   </span>
                 </div>
                 <div className="text-emerald-300 font-bold mt-1">{verifiedCard.coupon.reward_title}</div>
-                <div className="text-[11px] text-gray-300 mt-0.5">Tel: {verifiedCard.coupon.phone || '—'} • TC/Pas: {verifiedCard.coupon.id_number || '—'} • Son Oda: {verifiedCard.coupon.last_room_number || '—'}</div>
+                {(() => { const full = coupons.find((c) => c.details?.code === verifiedCard.coupon.code)?.details || verifiedCard.coupon; return (
+                <div className="text-[11px] text-gray-300 mt-0.5">Tel: {full.phone || full.phone_masked || '—'} • TC/Pas: {full.id_number || '—'} • Son Oda: {full.last_room_number || '—'}</div>); })()}
               </div>
               {verifiedCard.status === 'active' && (
                 <button type="button" onClick={() => handleRedeem(verifiedCard.coupon.code)} className="px-4 py-2 rounded-xl bg-emerald-400 text-slate-950 font-extrabold">✅ Kullanıldı İşaretle</button>

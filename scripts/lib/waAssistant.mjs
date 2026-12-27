@@ -696,7 +696,8 @@ ${text}`;
         text = text.split('\n').map((ln) => (BAD.test(ln) ? ln.split(/(?<=[.!?])\s+/).filter((x) => !BAD.test(x)).join(' ') : ln)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
       }
       if (text) {
-        const sent = await safeSendMessage(client, chatId, text, { linkPreview: false });
+        // linkPreview:true — ödeme/durum linki yollarsak WhatsApp'ta site logosu/önizlemesi görünsün (index.html OG etiketleri).
+        const sent = await safeSendMessage(client, chatId, text, { linkPreview: true });
         if (sent?.id?._serialized) markBotSent(sent.id._serialized);
       }
       await logAutomation('wa_ai_reply', digits, { tools: used, handed_off: handedOff || emptyHandoff, empty_ai: emptyHandoff, chars: (rawText || '').length, via: handoff ? 'meta_handoff' : opaque ? 'meta_opaque' : 'fallback' });

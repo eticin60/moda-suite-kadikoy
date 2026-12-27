@@ -26,6 +26,17 @@ body {
   max-width: 100%;
 }
 
+/* Telefonda bulanık cam efekti her tuşta tüm ekranı yeniden boyatıp donduruyordu; koyu zemin aynı görünümü verir */
+@media (max-width: 1024px) {
+  #root [class*='backdrop-blur'] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  #root .fixed.inset-0[class*='backdrop-blur'] {
+    background-color: rgb(8 14 28 / 0.94);
+  }
+}
+
 @media (max-width: 640px) {
   /* Küçük yazılar telefonda okunur boyuta çıkar */
   #root .text-\[9px\] {

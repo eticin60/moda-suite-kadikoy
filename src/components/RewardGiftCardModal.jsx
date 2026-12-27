@@ -70,18 +70,11 @@ export default function RewardGiftCardModal({ onClose, initialCode = '' }) {
   useEffect(() => {
     const code = String(initialCode || '').trim();
     if (!code || code.toLowerCase() === 'yeni') return;
-    fetch(`${COUPON_API}?code=${encodeURIComponent(code)}&lookupGuest=1`)
+    fetch(`${COUPON_API}?code=${encodeURIComponent(code)}`)
       .then((r) => r.json())
       .then((d) => {
         if (d?.ok && d.coupon) {
           setCoupon(d.coupon);
-        } else if (d?.ok && d.status === 'guest_found' && d.guest) {
-          setRecognizedGuest(d.guest);
-          if (d.guest.fullName) setGuestName(d.guest.fullName);
-          if (d.guest.phone) setPhone(d.guest.phone);
-          if (d.guest.email) setEmail(d.guest.email);
-          if (d.guest.idNumber) setIdNumber(d.guest.idNumber);
-          if (d.guest.partySize) setPartySize(d.guest.partySize >= 2 ? 2 : 1);
         }
       })
       .catch(() => {});

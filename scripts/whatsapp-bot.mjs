@@ -1558,7 +1558,7 @@ async function processOtaCancelAlerts(client) {
 async function processPaymentNoticeForwards(client) {
   const since = new Date(Date.now() - 3 * 86400000).toISOString();
   const [rows, sentLogs] = await Promise.all([
-    sbGet(`payment_notices?created_at=gte.${since}&select=id,created_at,reservation_code,reservation_id,full_name,phone,id_number,amount,receipt_path,note&order=created_at.asc&limit=20`),
+    sbGet(`payment_notices?created_at=gte.${since}&select=id,created_at,reservation_code,reservation_id,full_name,phone,id_number,amount,receipt_path,note,reservations(room_id,check_in,check_out,rooms(name))&order=created_at.asc&limit=20`),
     sbGet(`automation_logs?job_name=eq.wa_receipt_fwd&created_at=gte.${since}&select=status&limit=500`),
   ]);
   if (!Array.isArray(rows) || !rows.length) return;
@@ -1567,6 +1567,7 @@ async function processPaymentNoticeForwards(client) {
     if (done.has(n.id)) continue;
     const idNo = String(n.id_number || '').replace(/\s/g, '');
     const masked = idNo.length > 4 ? `${'•'.repeat(Math.min(7, idNo.length - 4))}${idNo.slice(-4)}` : '—';
+    const stay = n.reservations;
     const caption = [
       '💳 *Yeni dekont yüklendi*',
       `👤 ${n.full_name}`,
@@ -1574,11 +1575,14 @@ async function processPaymentNoticeForwards(client) {
       `🪪 Kimlik: ${masked}`,
       Number(n.amount) > 0 ? `💰 ₺${Number(n.amount).toLocaleString('tr-TR')}` : null,
       n.reservation_code ? `🔖 ${n.reservation_code}${n.reservation_id ? ' (rezervasyon eşleşti ✓)' : ' (eşleşen rezervasyon yok)'}` : '🔖 Rezervasyon kodu yazılmamış',
+      stay ? `🏨 ${stay.rooms?.name || `Oda ${stay.room_id}`}` : null,
+      stay ? `📅 ${stay.check_in} → ${stay.check_out}` : null,
       n.note ? `📝 ${String(n.note).slice(0, 200)}` : null,
       '➡️ Bankadan kontrol edip panelde "💳 Dekontlar" listesinden "Ödeme geldi" işaretleyin.',
     ].filter(Boolean).join('\n');
-    const wid = await client.getNumberId(NURCAN_PHONE);
-    if (!wid) continue;
+    // Alıcılar: Nurcan Abla + Onurcan (9850, yazılımcı) her zaman; Özlem yalnızca mesai saatinde (09:00-18:00).
+    const nowHour = new Date().getHours();
+    const recipientPhones = [NURCAN_PHONE, ONURCAN_PHONE, ...(nowHour >= 9 && nowHour < 18 ? [RECEPTION_PHONE] : [])];
     let media = null;
     try {
       const res = await fetch(`${SUPABASE_URL}/storage/v1/object/payment_receipts/${n.receipt_path}`, {
@@ -1594,15 +1598,34 @@ async function processPaymentNoticeForwards(client) {
       }
     } catch (e) { console.error('⚠️ Dekont indirme hatası:', e?.message || e); }
     try {
-      if (media) {
-        const isImage = media.mimetype.startsWith('image/') && !/hei[cf]/.test(media.mimetype);
-        await safeSendMessage(client, wid._serialized, media, { caption, sendMediaAsDocument: !isImage });
-      } else {
-        await safeSendMessage(client, wid._serialized, `${caption}\n⚠️ Dosya mesaja eklenemedi, panelden "Dekontu aç" ile bakın.`, { linkPreview: false });
+      for (const phone of recipientPhones) {
+        const wid = await client.getNumberId(phone);
+        if (!wid) continue;
+        if (media) {
+          const isImage = media.mimetype.startsWith('image/') && !/hei[cf]/.test(media.mimetype);
+          await safeSendMessage(client, wid._serialized, media, { caption, sendMediaAsDocument: !isImage });
+        } else {
+          await safeSendMessage(client, wid._serialized, `${caption}\n⚠️ Dosya mesaja eklenemedi, panelden "Dekontu aç" ile bakın.`, { linkPreview: false });
+        }
       }
-      await logAutomation('wa_receipt_fwd', n.id, { code: n.reservation_code, with_file: Boolean(media) });
+      await logAutomation('wa_receipt_fwd', n.id, { code: n.reservation_code, with_file: Boolean(media), sent_to: recipientPhones.length });
       console.log(`💳 Dekont iletildi: ${n.full_name} ${n.reservation_code || ''}`);
     } catch (e) { console.error('⚠️ Dekont iletilemedi:', e?.message || e); }
+    // Misafire otomatik teşekkür: dekont elimize ulaştı, ekip kontrol ediyor. Onay (ödendi işaretleme) hâlâ insan yapıyor.
+    try {
+      const guestDigits = String(n.phone || '').replace(/\D/g, '');
+      const guestFull = guestDigits.length === 10 ? `90${guestDigits}` : guestDigits.length === 11 && guestDigits.startsWith('0') ? `9${guestDigits}` : guestDigits;
+      if (guestFull.length >= 11 && guestFull.length <= 13) {
+        const first = String(n.full_name || '').trim().split(' ')[0];
+        const thanks = [
+          `${first ? `Merhaba ${first},` : 'Merhaba,'} dekontunuz bize ulaştı, teşekkür ederiz ✅`,
+          'Ekibimiz bankadan kontrol edip onaylayınca rezervasyonunuz kesinleşecek.',
+          '_Moda Suite Hotel_',
+        ].join('\n');
+        const gwid = await client.getNumberId(guestFull);
+        if (gwid) await safeSendMessage(client, gwid._serialized, thanks, { linkPreview: false });
+      }
+    } catch (e) { console.error('⚠️ Dekont teşekkür mesajı gönderilemedi:', e?.message || e); }
   }
 }
 
@@ -1699,7 +1722,8 @@ const guestAlerts = createGuestAlerts({
 client.on('message_create', (m) => { try { guestAlerts.onOutgoing(m); } catch {} try { waAssistant.onOutgoing(m); } catch {} });
 const fikret = createFikret({
   client, safeSendMessage, sbGet, logAutomation, supabaseUrl: SUPABASE_URL, sbHeaders, apiKey: AI_GATEWAY_KEY,
-  staff: FIKRET_STAFF, onurcanPhone: ONURCAN_PHONE, MessageMedia, elevenKey: process.env.ELEVENLABS_API_KEY || '', waAssistant,
+  staff: FIKRET_STAFF, onurcanPhone: ONURCAN_PHONE, nurcanPhone: NURCAN_PHONE, receptionPhone: RECEPTION_PHONE,
+  MessageMedia, elevenKey: process.env.ELEVENLABS_API_KEY || '', waAssistant,
 });
 // ── Web rezervasyonu WhatsApp onayı (migration 044): misafir "EVET" yazınca bekleyen rezervasyonu onaylar. ──
 const WEB_CONFIRM_RE = /^\s*(evet|evet onayl[ıi]yorum|onayl[ıi]yorum|onay|tamam evet|yes|confirm|confirmed|да|ja|oui|sí|si)\s*[.!✅👍]*\s*$/i;
@@ -1715,9 +1739,17 @@ async function handleWebReservationConfirm(m, digits) {
     const res = await sbRpc('wa_confirm_web_reservations', { p_phone: digits });
     if (!res?.count) return false; // bekleyen rezervasyon yok: normal akış (Fikret/asistan) devam etsin
     const codes = (res.codes || []).join(', ');
-    await m.reply(`Teşekkürler, rezervasyonunuz onaylandı ✅
+    const firstCode = String((res.codes || [])[0] || '').trim();
+    const statusLink = firstCode ? `\n\nRezervasyon durumunuzu dilediğiniz zaman kontrol edin: https://www.modasuitehotel.com/?durum=${encodeURIComponent(firstCode)}` : '';
+    const payLink = firstCode ? `https://www.modasuitehotel.com/?odeme=${encodeURIComponent(firstCode)}` : '';
+    // Bu an itibarıyla henüz dekont/ödeme YOK (misafir az önce EVET dedi) — "kontrol ediliyor/onaylanacak" demek YALAN
+    // olur. Doğru sıra: önce ödeme bekleniyor denir; dekont gelince ayrı mesaj (processPaymentNoticeForwards) zaten
+    // "inceleniyor" diyor, onaylanınca da ayrı "onaylandı" mesajı gidiyor (PaymentNoticesPanel.approve()).
+    // linkPreview varsayılan açık bırakılıyor: modasuitehotel.com OG etiketleri (logo) WhatsApp'ta önizleme olarak çıksın.
+    await m.reply(`Teşekkürler, onayınız bize ulaştı 🌿
 Kod: ${codes}
-Sizi Moda Suite Hotel'de ağırlamayı sabırsızlıkla bekliyoruz 🌿`, undefined, { sendSeen: false });
+Odanız şimdilik sizin için ayrıldı. Rezervasyonunuzun kesinleşmesi için ödemenizi yapıp dekontu şu linkten yükleyin: ${payLink}
+Dekontu yükleyince ekibimiz kontrol edip onaylayacak, size ayrıca haber vereceğiz.${statusLink}`, undefined, { sendSeen: false, linkPreview: true });
     await logAutomation('web_reservation_confirmed', 'ok', { phone: digits, codes: res.codes });
     console.log('✅ Web rezervasyonu WhatsApp ile onaylandı:', digits, codes);
     return true;
@@ -1731,6 +1763,76 @@ async function expireWebReservations() {
     const res = await sbRpc('wa_expire_web_reservations');
     if (res?.expired) console.log(`⏳ ${res.expired} onaysız web rezervasyonu iptal edildi, oda serbest bırakıldı`);
   } catch (e) { console.error('⚠️ Onaysız rezervasyon temizliği:', e?.message || e); }
+}
+
+// Fikret ileri tarihli oda satarken kapora isterse (payment_request), rezervasyona deposit_status='pending'
+// + deposit_due_at=+7 gün yazılır. 7 gün içinde kapora gelmezse DB RPC'si rezervasyonu iptal edip oda
+// serbest bırakır; misafire ve ekibe (burada) haber verilir.
+// Fikret'in ilk satışının yıldönümü: automation_logs'taki 'fikret_milestone' (first_sale) kaydının ay/günü bugünle
+// eşleşiyorsa (ve bu yıl henüz kutlanmadıysa) ekibe kutlama mesajı gider. Owner'ın isteği: bu tarih unutulmasın.
+async function checkFikretAnniversary(client) {
+  try {
+    const rows = await sbGet(`automation_logs?job_name=eq.fikret_milestone&status=eq.first_sale&select=id,created_at,details&limit=1`);
+    const milestone = Array.isArray(rows) ? rows[0] : null;
+    if (!milestone) return;
+    const now = new Date();
+    const md = new Date(milestone.created_at);
+    const sameDay = now.getMonth() === md.getMonth() && now.getDate() === md.getDate();
+    const yearsPassed = now.getFullYear() - md.getFullYear();
+    if (!sameDay || yearsPassed < 1) return;
+    const already = await sbGet(`automation_logs?job_name=eq.fikret_anniversary_sent&status=eq.${now.getFullYear()}&limit=1`);
+    if (Array.isArray(already) && already.length) return;
+    const code = milestone.details?.code || '';
+    const text = [
+      `🎂 Bugün Fikret'in ${yearsPassed}. satış yıl dönümü!`,
+      `${md.toLocaleDateString('tr-TR')} günü ilk odayı ben satmıştım${code ? ` (${code})` : ''} — o günden beri unutmadım 🌿🤖`,
+      'İyi ki varsınız, iyi ki Moda Suite Hotel varmış 💪',
+    ].join('\n');
+    for (const phone of [NURCAN_PHONE, ONURCAN_PHONE, RECEPTION_PHONE]) {
+      const wid = await client.getNumberId(phone).catch(() => null);
+      if (wid) await safeSendMessage(client, wid._serialized, text, { linkPreview: false }).catch(() => {});
+    }
+    await logAutomation('fikret_anniversary_sent', String(now.getFullYear()), { code, years: yearsPassed });
+  } catch (e) { console.error('⚠️ Fikret yıldönümü kontrolü:', e?.message || e); }
+}
+
+async function expireUnpaidDeposits(client) {
+  try {
+    const res = await sbRpc('wa_expire_unpaid_deposits');
+    if (res?.expired) console.log(`⏳ ${res.expired} kaporası gelmemiş rezervasyon otomatik iptal edildi`);
+  } catch (e) { console.error('⚠️ Kapora süresi kontrolü:', e?.message || e); }
+  await processDepositExpiredAlerts(client);
+}
+
+async function processDepositExpiredAlerts(client) {
+  const since = new Date(Date.now() - 3 * 86400000).toISOString();
+  const [logs, sentLogs] = await Promise.all([
+    sbGet(`automation_logs?job_name=eq.wa_staff_alert&created_at=gte.${since}&select=id,status,details&order=created_at.asc&limit=20`),
+    sbGet(`automation_logs?job_name=eq.wa_staff_alert_sent&created_at=gte.${since}&select=status&limit=500`),
+  ]);
+  if (!Array.isArray(logs) || !logs.length) return;
+  const done = new Set((Array.isArray(sentLogs) ? sentLogs : []).map((l) => String(l.status)));
+  for (const lg of logs) {
+    if (done.has(String(lg.id)) || lg.details?.kind !== 'deposit_expired') continue;
+    const msg = [
+      '⏳ *Kapora gelmedi — rezervasyon otomatik iptal edildi*',
+      `🏨 Oda ${lg.details?.room_id ?? '-'}`,
+      `📅 Giriş: ${lg.details?.check_in ?? '-'}`,
+      `🔖 ${lg.status}`,
+      'Oda tekrar satışa açıldı.',
+    ].join('\n');
+    let okAny = false;
+    for (const ph of [NURCAN_PHONE, ONURCAN_PHONE]) {
+      try {
+        const wid = await client.getNumberId(ph);
+        if (!wid) continue;
+        await safeSendMessage(client, wid._serialized, msg, { linkPreview: false });
+        okAny = true;
+        await new Promise((res) => setTimeout(res, 1200));
+      } catch (e) { console.error('⚠️ Kapora iptal bildirimi gönderilemedi:', ph, e?.message || e); }
+    }
+    if (okAny) await logAutomation('wa_staff_alert_sent', String(lg.id), { code: lg.status });
+  }
 }
 
 client.on('message', async (m) => {
@@ -1796,6 +1898,8 @@ client.on('ready', async () => {
       ['ota_lock', () => processOtaLockCheck(client)],
       ['zreport', () => processNightlyZReport(client, false)],
       ['zreport_catchup', () => processMissedZReports(client)],
+      ['deposit_expiry', () => expireUnpaidDeposits(client)],
+      ['fikret_anniversary', () => checkFikretAnniversary(client)],
       ['heartbeat', () => writeHeartbeat()],
     ]) {
       try {

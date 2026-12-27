@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, Copy, CreditCard, Landmark, Lock, Upload, FileText, Loader2 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 
@@ -34,6 +34,8 @@ const TEXT = {
     consent: 'Ad, telefon, kimlik numarası ve dekontumun 6698 sayılı KVKK kapsamında yalnızca rezervasyon, ödeme kontrolü ve yasal KBS bildirimi için işlenmesini kabul ediyorum.',
     consentLink: 'Aydınlatma metni', sending: 'Gönderiliyor…', send: 'Dekontu gönder',
     privacy: 'Dekontunuz gizli bir alanda saklanır; yalnızca otel yönetimi görür.',
+    identityTitle: 'Önce kimlik bilgilerinizi alalım', identityNote: 'Türkiye\'de konaklama yapan her misafirin yasal bildirimi (KBS) zorunludur. Hesap bilgilerini bu adımdan sonra göstereceğiz.',
+    continueBtn: 'Devam — Ödeme Bilgilerini Göster', editIdentity: '✏️ Bilgileri düzenle',
   },
   en: {
     copy: 'Copy', copied: 'Copied', copyAria: 'copy',
@@ -58,6 +60,8 @@ const TEXT = {
     consent: 'I agree that my name, phone, ID number and receipt are processed under Turkish data protection law (KVKK) only for my booking, payment check and the legal guest registration.',
     consentLink: 'Privacy notice', sending: 'Sending…', send: 'Send receipt',
     privacy: 'Your receipt is stored privately and only the hotel management can see it.',
+    identityTitle: 'First, let\'s get your identity details', identityNote: 'Every guest staying in Turkey must be legally registered (KBS). We will show the account details after this step.',
+    continueBtn: 'Continue — Show Payment Details', editIdentity: '✏️ Edit details',
   },
 };
 
@@ -135,8 +139,22 @@ export default function PaymentPanel({ reservationCode = '', total = 0, defaultN
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  // Kurumsal/yasal akış: TC kimlik/pasaport + ad + telefon alınmadan IBAN/ödeme bilgisi EKRANA GELMEZ.
+  const [identityConfirmed, setIdentityConfirmed] = useState(
+    defaultName.trim().length >= 3 && defaultPhone.replace(/\D/g, '').length >= 10 && defaultIdNumber.replace(/\s/g, '').length >= 5
+  );
+  const [identityError, setIdentityError] = useState('');
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const confirmIdentity = (e) => {
+    e.preventDefault();
+    setIdentityError('');
+    if (form.name.trim().length < 3) return setIdentityError(T.errName);
+    if (form.phone.replace(/\D/g, '').length < 10) return setIdentityError(T.errPhone);
+    if (form.idNumber.replace(/\s/g, '').length < 5) return setIdentityError(T.errId);
+    setIdentityConfirmed(true);
+  };
   const descriptionText = form.code || reservationCode || `${(form.name || T.name).trim()} ${T.descFallback}`;
 
   const onFile = (e) => {
@@ -230,6 +248,46 @@ export default function PaymentPanel({ reservationCode = '', total = 0, defaultN
         </div>
       )}
 
+      {!identityConfirmed ? (
+        <form onSubmit={confirmIdentity} className="rounded-2xl bg-gradient-to-br from-white/[0.1] via-[#1b2b4d]/30 to-white/[0.04] backdrop-blur-xl border border-amber-400/30 p-4 space-y-3" noValidate>
+          <div className="flex items-center gap-2 text-sm font-bold text-white">
+            <Lock className="w-4 h-4 text-amber-300" /> {T.identityTitle}
+          </div>
+          <p className="text-[11px] text-stone-400 leading-relaxed">{T.identityNote}</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={T.name} required>
+              <input className={inputCls} value={form.name} onChange={set('name')} autoComplete="name" />
+            </Field>
+            <Field label={T.phone} required>
+              <input className={inputCls} type="tel" value={form.phone} onChange={set('phone')} autoComplete="tel" placeholder="+90 5XX XXX XX XX" />
+            </Field>
+            <Field label={T.idNo} required hint={T.idHint}>
+              <input className={`${inputCls} font-mono`} value={form.idNumber} onChange={set('idNumber')} inputMode="text" autoComplete="off" />
+            </Field>
+          </div>
+          {identityError && (
+            <div className="rounded-xl bg-rose-500/20 border border-rose-400/50 px-3.5 py-2.5 text-xs font-semibold text-rose-200" role="alert">
+              {identityError}
+            </div>
+          )}
+          <button
+            type="submit"
+            className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-bold text-sm shadow-lg hover:brightness-110 flex items-center justify-center gap-2"
+          >
+            <Lock className="w-4 h-4" /> {T.continueBtn}
+          </button>
+          <p className="text-[10px] text-stone-400 flex items-center gap-1.5">
+            <Lock className="w-3 h-3" /> {T.privacy}
+          </p>
+        </form>
+      ) : (
+      <>
+      <div className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.05] border border-white/10 px-3.5 py-2">
+        <div className="text-xs text-stone-300 truncate">
+          <span className="text-emerald-300 font-bold">✓</span> {form.name} · {form.phone} · <span className="font-mono">{form.idNumber}</span>
+        </div>
+        <button type="button" onClick={() => setIdentityConfirmed(false)} className="shrink-0 text-[11px] text-amber-300 underline">{T.editIdentity}</button>
+      </div>
       {/* Ödeme yöntemi */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup" aria-label={T.methodAria}>
         <div
@@ -323,15 +381,6 @@ export default function PaymentPanel({ reservationCode = '', total = 0, defaultN
             <FileText className="w-4 h-4 text-amber-300" /> {T.formTitle}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label={T.name} required>
-              <input className={inputCls} value={form.name} onChange={set('name')} autoComplete="name" />
-            </Field>
-            <Field label={T.phone} required>
-              <input className={inputCls} type="tel" value={form.phone} onChange={set('phone')} autoComplete="tel" placeholder="+90 5XX XXX XX XX" />
-            </Field>
-            <Field label={T.idNo} required hint={T.idHint}>
-              <input className={`${inputCls} font-mono`} value={form.idNumber} onChange={set('idNumber')} inputMode="text" autoComplete="off" />
-            </Field>
             <Field label={T.amount} required>
               <input className={inputCls} inputMode="decimal" value={form.amount} onChange={set('amount')} placeholder={T.amountPh} />
             </Field>
@@ -379,6 +428,8 @@ export default function PaymentPanel({ reservationCode = '', total = 0, defaultN
             <Lock className="w-3 h-3" /> {T.privacy}
           </p>
         </form>
+      )}
+      </>
       )}
     </div>
   );
