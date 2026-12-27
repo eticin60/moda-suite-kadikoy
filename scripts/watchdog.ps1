@@ -8,7 +8,7 @@ $botUp = $procs | Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -lik
 $botTask = Get-ScheduledTask -TaskName "ModaSuite-WhatsApp-Bot"
 if (-not $botUp -and $botTask) {
   # Döngü betiği çalışıyorsa (30 sn bekleme arası) dokunma
-  $loopUp = $procs | Where-Object { $_.Name -eq 'powershell.exe' -and $_.CommandLine -like '*start_whatsapp_bot.ps1*' }
+  $loopUp = $procs | Where-Object { $_.Name -eq 'powershell.exe' -and ($_.CommandLine -like '*start_whatsapp_bot.ps1*' -or $_.CommandLine -like '*update-bot.ps1*') }
   if (-not $loopUp) {
     Start-ScheduledTask -TaskName "ModaSuite-WhatsApp-Bot"
     Write-Log "WhatsApp botu kapalıydı -> yeniden başlatıldı"
@@ -25,6 +25,7 @@ if ($camTask) {
   # Yeni başlatılmışsa (10 dk) dokunma: açılış sürerken öldürüp döngüye sokmayalım.
   if ($startedMinAgo -ge 10 -and (-not $go2rtc -or -not $cf -or -not $proxy)) {
     Stop-ScheduledTask -TaskName "ModaSuiteCameraBridge"
+    Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*setup_permanent_cam_tunnel.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
     Stop-Process -Name cloudflared -Force
     Stop-Process -Name go2rtc -Force
     $proxy | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
