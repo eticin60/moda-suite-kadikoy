@@ -392,8 +392,10 @@ const faqBlock = (items) => ({
 const BASE_FAQ = [
   ['Moda Suite Hotel nerede?', `${H.street}, ${H.district} adresindeyiz — Moda’nın kalbinde, Bahariye ve Kadife Sokak’a birkaç dakika, Kadıköy iskelesine yürüme mesafesinde.`],
   ['Giriş ve çıkış saatleri nedir?', `Giriş ${H.checkIn}, çıkış ${H.checkOut}. Erken giriş / geç çıkış müsaitliğe göre WhatsApp’tan ayarlanır.`],
-  ['Kahvaltı var mı?', `Evet. Otelin içindeki Arka Bahçe’de her gün ${H.breakfast} arası kahvaltı servisi vardır (oda fiyatına dahil değilse ayrıca ücretlendirilir).`],
+  ['Kahvaltı var mı?', `Evet. Otelin içindeki Arka Bahçe’de her gün ${H.breakfast} arası kahvaltı servisi vardır; kişi başı 400₺, istenirse odaya da getirilir. Oda fiyatına dahil değildir.`],
   ['Doğrudan rezervasyon nasıl yapılır?', `Sitemizden tarih seçerek ya da WhatsApp (${H.waPretty}) / telefon (${H.phone}) üzerinden doğrudan rezervasyon yapabilirsiniz. Doğrudan rezervasyonda platform komisyonu yoktur.`],
+  ['Otopark var mı?', 'Otelin kendi otoparkı yok. Hemen bitişikte 7/24 açık, güvenlikli özel bir otopark var; ücreti otoparka ödenir.'],
+  ['Evcil hayvan kabul ediyor musunuz?', 'Evet, evcil hayvanınızla konaklayabilirsiniz. Rezervasyon sırasında haber vermeniz yeterli.'],
   ['Mutfaklı oda / daire var mı?', 'Evet. Oda 5, 6, 7 ve 8 mutfaklı 1+1 ve 2+1 süitlerdir; günlük ve uzun süreli konaklamaya uygundur.'],
 ];
 
@@ -546,7 +548,7 @@ for (const t of TOPICS) {
 <li>Turizm İşletmesi Belgeli &amp; 1774 KBS uyumlu güvenli tesis</li>
 <li>Nostaljik Moda Tramvayı kapıda, Vapur İskelesi &amp; Metro 4–6 dk</li>
 <li>1 Gbps Fiber Wi-Fi, 4K Smart TV ve sessiz iklimlendirme</li>
-<li>Arka Bahçe’de her gün 09:30–11:30 kahvaltı, 09:30–00:30 kafe &amp; oda servisi</li>
+<li>Arka Bahçe’de her gün 09:30–11:30 kahvaltı, 09:30–02:00 kafe &amp; oda servisi</li>
 <li>Evcil hayvan dostu (Pet-Friendly) &amp; bitişikte ücretli özel otopark</li>
 <li>Doğrudan rezervasyonda aracı komisyonsuz en iyi fiyat garantisi</li>
 </ul>
@@ -757,6 +759,28 @@ ${enKadikoyFq.html}`,
     ld: [{ ...hotelLd(), description: 'Апартаменты с кухней в Кадыкёе, Стамбул.' }],
     alternates: [['ru', '/ru/apartments/'], ['en', '/en/apartments-with-kitchen/'], ['tr', '/kadikoy-gunluk-kiralik-daire/'], ['x-default', '/kadikoy-gunluk-kiralik-daire/']],
   }));
+}
+
+// ---------- Ana sayfa: yapay zeka ve arama botları için okunabilir metin ----------
+// ChatGPT, Claude ve Perplexity botları JavaScript çalıştırmaz; React yüklenmeden ana sayfa onlara boş görünüyordu.
+// Metin, ziyaretçinin gördüğü bilgilerin aynısıdır ve React açılınca yerini gerçek sayfaya bırakır.
+{
+  const file = join(DIST, 'index.html');
+  const page = readFileSync(file, 'utf8');
+  const root = '<div id="root">';
+  if (!page.includes(root)) throw new Error('index.html içinde #root bulunamadı');
+  const links = [['/odalar/', 'Tüm odalar'], ['/kadikoy-otel/', 'Kadıköy otel'], ['/moda-otel/', 'Moda otel'], ['/kadikoy-jakuzili-otel/', 'Jakuzili süit'], ['/kadikoy-gunluk-kiralik-daire/', 'Mutfaklı günlük daire'], ['/kadikoy-semtleri-ve-ulasim/', 'Semtler ve ulaşım'], ['/galeri/', 'Galeri'], ['/hakkimizda/', 'Hakkımızda'], ['/en/', 'English'], ['/ru/', 'Русский'], ['/de/', 'Deutsch']];
+  const text = `<main id="ms-static" style="max-width:860px;margin:0 auto;padding:32px 20px;line-height:1.6">
+<h1>Kadıköy Moda’da butik otel: Moda Suite Hotel &amp; Arka Bahçe</h1>
+<p>Moda Suite Hotel, İstanbul Kadıköy’de, Moda semtinde (${esc(H.street)}, ${H.postal}) ${SUITES_DATA.length} süitle hizmet veren bağımsız bir butik oteldir. Süreyya Operası ve Bahariye Caddesi 3–5 dakika, Moda sahili 7–8 dakika, Kadıköy vapur iskelesi 12–15 dakika yürüme mesafesindedir. Çiftler için butik odalar, aileler için mutfaklı 1+1 ve 2+1 süitler, özel günler için jakuzili teras süit bulunur. Giriş ${H.checkIn}, çıkış ${H.checkOut}; resepsiyon ve WhatsApp hattı 7/24 açıktır. Google’da ${H.reviews} yorumda ${H.rating} puanı vardır.</p>
+<p>Rezervasyon: <a href="${H.phoneHref}">${H.phone}</a> · WhatsApp <a href="https://wa.me/${H.wa}">${H.waPretty}</a> · <a href="mailto:${H.mail}">${H.mail}</a></p>
+<h2>Odalar ve süitler</h2><ul>${SUITES_DATA.map((s) => `<li><a href="${roomUrl(s)}">${esc(s.name)}</a>: ${esc(s.area)}, ${esc(s.capacity)}, ${esc(s.beds)}. ${esc(s.tagline)}.</li>`).join('')}</ul>
+<h2>Arka Bahçe kafe</h2><p>Otelin içindeki Arka Bahçe her gün 09:30–02:00 arası açıktır. Kahvaltı ${H.breakfast} arasında, kişi başı 400₺’dir; odaya da servis edilir.</p>
+<h2>Konum ve ulaşım</h2><ul>${NEARBY.map(([a, b]) => `<li>${esc(a)}: ${esc(b)}</li>`).join('')}</ul>
+<h2>Sık sorulan sorular</h2>${BASE_FAQ.map(([q, a]) => `<h3>${esc(q)}</h3><p>${a}</p>`).join('')}
+<nav aria-label="Sayfalar">${links.map(([u, n]) => `<a href="${u}">${n}</a>`).join(' · ')}</nav>
+</main><noscript><style>#ms-boot{display:none!important}</style></noscript>`;
+  if (!page.includes('id="ms-static"')) writeFileSync(file, page.replace(root, `${root}\n${text}`));
 }
 
 // ---------- Yaz ----------

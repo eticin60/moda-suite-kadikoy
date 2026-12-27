@@ -1980,7 +1980,7 @@ const ARKA_BAHCE_HIGHLIGHTS = [
   },
   {
     title: 'Restoran Lezzetleri, Taş Fırın & İçecekler',
-    time: '09:30 – 00:30',
+    time: '09:30 – 02:00',
     desc: 'Ege & dünya mutfağından ana yemekler, taş fırın pideler, el yapımı tatlılar, sıcak-soğuk kahveler ve günün tüm saatlerinde tesis içi servis kapsamında sunulan seçkin içecek çeşitleriyle bağımsız bir kafe-restoran deneyimi.',
   },
   {
@@ -3136,7 +3136,7 @@ export default function App() {
                 },
                 {
                   img: 'assets/hotel/arka-bahce/arka-bahce1 (1).webp',
-                  tag: '09:30 – 00:30',
+                  tag: '09:30 – 02:00',
                   title: 'Arka Bahçe',
                   target: 'arkabahce',
                   tilt: 'lg:[transform:rotateY(-6deg)]',
@@ -3403,7 +3403,7 @@ export default function App() {
               },
               {
                 img: 'assets/hotel/arka-bahce/arka-bahce1 (3).webp',
-                badge: '09:30 – 00:30',
+                badge: '09:30 – 02:00',
                 title: t.bahceSection.title2,
                 sub: t.bahceSection.overlayBadge,
                 tilt: 'lg:[transform:rotateY(-5deg)]',
@@ -4378,7 +4378,7 @@ export default function App() {
                   },
                   {
                     q: '🍽️ Oda servisi ve Arka Bahçe kafe saatleri nedir?',
-                    a: 'Arka Bahçe Kafe & Restoran her gün 09:30 – 00:30 arası açıktır; QR menü üzerinden doğrudan süitinize oda servisi siparişi verebilirsiniz.',
+                    a: 'Arka Bahçe Kafe & Restoran her gün 09:30 – 02:00 arası açıktır; QR menü üzerinden doğrudan süitinize oda servisi siparişi verebilirsiniz.',
                   },
                   {
                     q: '💳 Hangi ödeme yöntemleri ve fatura seçenekleri geçerli?',
@@ -4420,7 +4420,7 @@ export default function App() {
                   },
                   {
                     q: '🍽️ What are the room service and Arka Bahçe cafe hours?',
-                    a: 'Arka Bahçe Cafe & Restaurant is open daily 09:30 – 00:30, with direct QR room service to your suite.',
+                    a: 'Arka Bahçe Cafe & Restaurant is open daily 09:30 – 02:00, with direct QR room service to your suite.',
                   },
                   {
                     q: '💳 Which payment methods are accepted?',
