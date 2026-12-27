@@ -12143,15 +12143,17 @@ function syncModaSuiteOtaEmails() {
                     {/* 🌙 GEÇ ÇIKIŞ: 14:00'e kadar uzatma, otomatik ₺500 */}
                     {(() => {
                       const LATE_FEE = 500;
-                      const already = Number(activeRes.late_checkout_fee || 0) > 0;
+                      const foreignCur = (activeRes.currency || 'TRY') !== 'TRY';
+                      const already = Number(activeRes.late_checkout_fee || 0) > 0 || /\[🌙 Geç Çıkış 14:00/.test(activeRes.notes || '');
                       const nextGuest = reservations.find((x) => x.id !== activeRes.id && x.room_id === activeRes.room_id && x.status !== 'cancelled' && x.status !== 'checked_out' && String(x.check_in) === String(activeRes.check_out));
                       const addLateCheckout = async (payMethod) => {
                         const paidPos = Boolean(payMethod);
                         if (already) { setStatusMsg('Bu rezervasyonda geç çıkış zaten ekli.'); return; }
                         if (nextGuest) { setStatusMsg(`⚠️ Oda ${rm?.room_number}: aynı gün yeni misafir girişi var, geç çıkış verilemez.`); return; }
-                        const nextPaid = paidPos ? Number(activeRes.paid_amount || 0) + LATE_FEE : Number(activeRes.paid_amount || 0);
+                        // EUR/USD rezervasyonlarda ₺500 tutarı rezervasyon toplamına/ödenene karıştırılmaz (para birimi karışır); yalnızca not + kasa.
+                        const nextPaid = paidPos && !foreignCur ? Number(activeRes.paid_amount || 0) + LATE_FEE : Number(activeRes.paid_amount || 0);
                         const nextNotes = `${activeRes.notes || ''} [🌙 Geç Çıkış 14:00 ₺${LATE_FEE}${paidPos ? ` (${payMethod})` : ''}]`.trim();
-                        const patch = { late_checkout_fee: LATE_FEE, ...(paidPos ? { paid_amount: nextPaid } : {}), notes: nextNotes };
+                        const patch = foreignCur ? { notes: nextNotes } : { late_checkout_fee: LATE_FEE, ...(paidPos ? { paid_amount: nextPaid } : {}), notes: nextNotes };
                         const pRes = await portalExec('update_res_details', { reservation_id: activeRes.id, ...patch });
                         if (pRes?.error) { setStatusMsg(`Geç çıkış hatası: ${pRes.error.message}`); return; }
                         if (!pRes) {
