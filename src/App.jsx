@@ -3403,7 +3403,7 @@ export default function App() {
                 img: 'assets/hotel/2-numara/yatak-odasi.avif',
                 badge: 'ODA 2 – ODA 10',
                 title: t.suitesSection.filters.all,
-                sub: '₺4.000+',
+                sub: '9 süit',
                 tilt: 'lg:[transform:rotateY(-2deg)]',
                 action: () => scrollToSection('suitler'),
               },

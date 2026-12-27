@@ -42,6 +42,8 @@ const H = {
 const tl = (n) => '₺' + Number(n).toLocaleString('tr-TR');
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const img = (p) => '/' + p.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
+const FROM_ROOMS = new Set(['oda-3', 'oda-4', 'oda-9']);
+const fromPriceTxt = (s) => (FROM_ROOMS.has(s.id) ? '2.500₺ başlayan fiyatlarla' : '');
 const minPrice = Math.min(...SUITES_DATA.map((s) => s.price));
 const maxPrice = Math.max(...SUITES_DATA.map((s) => s.weekendPrice));
 const wa = (text) => `https://wa.me/${H.wa}?text=${encodeURIComponent(text)}`;
@@ -183,13 +185,12 @@ const hotelLd = () => ({
   '@type': ['Hotel', 'LodgingBusiness'],
   '@id': `${SITE}/#hotel`,
   name: H.name,
-  alternateName: ['Moda Suite Hotel', 'Moda Suite', 'Kadıköy Moda Suite', 'Moda Suite Otel', 'Moda Pansiyon'],
+  alternateName: ['Moda Suite Hotel', 'Moda Suite', 'Kadıköy Moda Suite', 'Moda Suite Otel'],
   url: `${SITE}/`,
   telephone: H.phone,
   email: H.mail,
   image: [`${SITE}/og-preview.jpg`, `${SITE}${img(SUITES_DATA[8].cover)}`],
   logo: `${SITE}/assets/glass-emblem-logo.jpg`,
-  priceRange: `${tl(minPrice)} – ${tl(maxPrice)}`,
   numberOfRooms: SUITES_DATA.length,
   checkinTime: H.checkIn,
   checkoutTime: H.checkOut,
@@ -364,7 +365,7 @@ var n=new Date(),dd=Math.ceil((new Date(n.getFullYear()+1,0,1)-n)/864e5);if(n.ge
 const roomCard = (s, lang = 'tr', nameOverride) => `<article class="card"><a href="${roomUrl(s)}"><img src="${img(s.cover)}" alt="${esc(s.name)} — Moda Suite Kadıköy" loading="lazy" width="600" height="450"></a><div class="b">
 <h3><a href="${roomUrl(s)}">${esc(nameOverride || s.name)}</a></h3>
 <p class="m">${esc(s.area)} · ${esc(LANG_CAP[lang](s))}</p>
-<p style="margin:0"><span class="price">${tl(s.price)}</span> <span class="m">${{ tr: '/ gece’den başlayan', en: '/ night from', ru: '/ ночь, от', de: '/ Nacht ab' }[lang]}</span></p>
+${fromPriceTxt(s) && lang === 'tr' ? `<p style="margin:0"><span class="m">${fromPriceTxt(s)}</span></p>` : ''}
 </div></article>`;
 
 const LANG_CAP = {
@@ -379,7 +380,7 @@ const nearbyTable = () => `<table>${NEARBY.map(([a, b]) => `<tr><td>${esc(a)}</t
 
 const facts = () => `<ul class="facts">
 <li>📍 ${esc(H.street)}, ${esc(H.district)}</li><li>🛏 ${SUITES_DATA.length} süit · 1+1, 2+1, bahçe, jakuzili teras</li>
-<li>💰 ${tl(minPrice)} – ${tl(maxPrice)} / gece</li><li>⭐ Google ${H.rating} · ${H.reviews} yorum</li>
+<li>⭐ Google ${H.rating} · ${H.reviews} yorum</li>
 <li>🕛 Giriş ${H.checkIn} · Çıkış ${H.checkOut}</li><li>☕ Kahvaltı ${H.breakfast} (Arka Bahçe)</li>
 <li>📶 Fiber Wi-Fi · Smart TV · Klima</li><li>💬 7/24 WhatsApp destek</li></ul>`;
 
@@ -403,7 +404,7 @@ const add = (p, html) => pages.push([p, html]);
 {
   const body = `<h2>Tüm süitler</h2><p>Moda Suite’te ${SUITES_DATA.length} süit var: bahçeye açılan odalar, mutfaklı 1+1 ve 2+1 daireler, üst kat deluxe oda ve jakuzili teraslı süit. Fiyatlar tarihe göre değişir; güncel fiyat ve müsaitlik için oda sayfasından rezervasyona geçebilirsiniz.</p>
 <div class="grid">${SUITES_DATA.map((s) => roomCard(s)).join('')}</div>${facts()}`;
-  add('/odalar/', layout({ path: '/odalar/', title: 'Odalar & Süitler | Moda Suite Hotel Kadıköy', desc: `Kadıköy Moda’da ${SUITES_DATA.length} butik süit: bahçeli oda, mutfaklı 1+1 ve 2+1 daire, jakuzili teras süit. ${tl(minPrice)}’den başlayan fiyatlarla doğrudan rezervasyon.`, h1: 'Odalar & Süitler', crumbs: [], heroImg: SUITES_DATA[8].gallery[0] || SUITES_DATA[8].cover, lead: 'Ailenize, iş seyahatinize ya da kaçamağınıza uygun süiti seçin.', body, ld: [hotelLd()] }));
+  add('/odalar/', layout({ path: '/odalar/', title: 'Odalar & Süitler | Moda Suite Hotel Kadıköy', desc: `Kadıköy Moda’da ${SUITES_DATA.length} butik süit: bahçeli oda, mutfaklı 1+1 ve 2+1 daire, jakuzili teras süit. Doğrudan rezervasyon.`, h1: 'Odalar & Süitler', crumbs: [], heroImg: SUITES_DATA[8].gallery[0] || SUITES_DATA[8].cover, lead: 'Ailenize, iş seyahatinize ya da kaçamağınıza uygun süiti seçin.', body, ld: [hotelLd()] }));
 }
 
 // ---------- Her oda ----------
@@ -413,7 +414,7 @@ for (const s of SUITES_DATA) {
   const body = `<!--raw--><div class="two">
 <section class="glass box"><p class="eyebrow">Oda ${esc(s.roomNum)} hakkında</p><h2>${esc(s.tagline)}</h2><p>${esc(s.spatialNote)}</p>
 <ul class="chips"><li>📐 <b>${esc(s.area)}</b></li><li>👥 ${esc(s.capacity)}</li><li>🛏 ${esc(s.beds)}</li></ul>
-<div class="pricebox"><div><span>Hafta içi</span><div class="price">${tl(s.price)}</div></div><div><span>Hafta sonu</span><div class="price">${tl(s.weekendPrice)}</div></div><span class="nt">gecelik, tarihe göre değişir</span></div>
+${fromPriceTxt(s) ? `<p class="m" style="margin-top:16px;font-weight:600">${fromPriceTxt(s)}</p>` : ''}
 <div class="cta"><a class="btn gold" href="${bookUrl(s)}">Bu odayı rezerve et</a><a class="btn wa" href="${wa(`Merhaba, ${s.name} için müsaitlik sormak istiyorum.`)}" rel="nofollow">WhatsApp’tan sor</a></div></section>
 <section class="glass box"><p class="eyebrow">Odada neler var</p><h2>Olanaklar</h2><ul class="feat">${s.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul></section>
 </div>
@@ -424,10 +425,9 @@ for (const s of SUITES_DATA) {
     '@context': 'https://schema.org', '@type': 'HotelRoom', name: s.name, description: s.spatialNote,
     image: pics.slice(0, 4).map((p) => SITE + img(p)), floorSize: { '@type': 'QuantitativeValue', value: parseInt(s.area), unitCode: 'MTK' },
     occupancy: { '@type': 'QuantitativeValue', maxValue: Number(capNum(s)) }, bed: s.beds, containedInPlace: { '@id': `${SITE}/#hotel` },
-    offers: { '@type': 'Offer', price: s.price, priceCurrency: 'TRY', url: SITE + bookUrl(s), availability: 'https://schema.org/InStock' },
   };
   const ogRoomImg = pics.find((p) => /\.(jpe?g|png)$/i.test(p)) || '/og-preview.jpg';
-  add(roomUrl(s), layout({ path: roomUrl(s), title: `${s.name} | Kadıköy Moda Suite Hotel`, desc: `${s.name}: ${s.tagline}. ${s.area}, ${s.capacity}. ${tl(s.price)}’den başlayan fiyat. Kadıköy Moda, Caferağa — doğrudan rezervasyon.`, h1: s.name, crumbs: [['/odalar/', 'Odalar']], heroImg: s.cover, ogImg: ogRoomImg, lead: esc(s.tagline), badge: s.badge, book: bookUrl(s), body, ld: [ld, hotelLd()] }));
+  add(roomUrl(s), layout({ path: roomUrl(s), title: `${s.name} | Kadıköy Moda Suite Hotel`, desc: `${s.name}: ${s.tagline}. ${s.area}, ${s.capacity}. ${fromPriceTxt(s) ? fromPriceTxt(s) + '. ' : ''}Kadıköy Moda, Caferağa — doğrudan rezervasyon.`, h1: s.name, crumbs: [['/odalar/', 'Odalar']], heroImg: s.cover, ogImg: ogRoomImg, lead: esc(s.tagline), badge: s.badge, book: bookUrl(s), body, ld: [ld, hotelLd()] }));
 }
 
 // ---------- Konu sayfaları (TR) ----------
@@ -435,7 +435,7 @@ const byIds = (...n) => n.map((x) => SUITES_DATA.find((s) => s.roomNum === Strin
 const TOPICS = [
   {
     path: '/kadikoy-otel/', kw: 'Kadıköy otel',
-    title: `Kadıköy Otel — Moda’da Butik Süitler | ${tl(minPrice)}’den | Moda Suite Hotel`,
+    title: `Kadıköy Otel — Moda’da Butik Süitler | Moda Suite Hotel`,
     desc: `Kadıköy’de otel mi arıyorsunuz? Moda’nın kalbinde ${SUITES_DATA.length} butik süit, Arka Bahçe kahvaltısı, iskele ve Bahariye’ye yürüme mesafesi. Google’da ${H.rating}★ (${H.reviews} yorum). Doğrudan rezervasyon.`,
     h1: 'Kadıköy’de Otel: Moda Suite Hotel', hero: 'assets/hotel/10-numara/teras.jpg',
     lead: 'Kadıköy’ün en yaşanası semti Moda’da, kafelere, sahile ve vapura yürüme mesafesinde butik süitler.',
@@ -453,7 +453,7 @@ const TOPICS = [
     intro: `<p>Moda; Kadıköy’ün sahil kenarındaki, kafeleri, sahafları, dondurmacıları ve gün batımıyla bilinen semti. Moda Suite Hotel, tarihi bir binada, Moda’nın en canlı sokaklarına yürüme mesafesinde. Moda Parkı ve sahil yürüyüş yolu, Moda Caddesi’ndeki kafeler, Kadife Sokak’taki barlar ve Süreyya Operası’ndaki gösteriler kapınızın önünde.</p>
 <p>Odalarımız standart otel odasından büyük: çoğu ayrı salonlu, bir kısmı mutfaklı. Uzun konaklamalar ve aileler için idealdir.</p>`,
     rooms: SUITES_DATA,
-    faq: [['Moda’da otel fiyatları ne kadar?', `Moda Suite’te süit fiyatları gecelik ${tl(minPrice)}’den başlar; tarih, kişi sayısı ve odaya göre değişir.`], ...BASE_FAQ],
+    faq: [['Moda’da otel fiyatları ne kadar?', `Fiyatlar tarihe, kişi sayısına ve odaya göre değişir. Güncel fiyat ve müsaitlik için WhatsApp’tan yazın veya sitemizden rezervasyon talebi oluşturun.`], ...BASE_FAQ],
   },
   {
     path: '/kadikoy-gunluk-kiralik-daire/', kw: 'Kadıköy günlük kiralık daire',
@@ -819,7 +819,7 @@ const pageImgsFor = (u) => {
     return list.map((p, i) => [p, `${s.name} — Fotoğraf ${i + 1}`, `${s.name} (${s.area}, ${s.capacity}) — Kadıköy Moda Suite Hotel`]);
   }
   if (u === '/odalar/') {
-    return SUITES_DATA.map((s) => [s.cover, `${s.name} — Moda Suite Hotel Kadıköy`, `${s.name} (${s.area}) — gecelik ${tl(s.price)} başlayan fiyatlarla`]);
+    return SUITES_DATA.map((s) => [s.cover, `${s.name} — Moda Suite Hotel Kadıköy`, `${s.name} (${s.area})${fromPriceTxt(s) ? ' — ' + fromPriceTxt(s) : ''}`]);
   }
   if (u === '/galeri/') {
     return allAssetImgs
