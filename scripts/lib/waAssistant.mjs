@@ -580,8 +580,9 @@ export function createWaAssistant(ctx) {
     if (busy.has(chatId)) { schedule(chatId, digits, DEBOUNCE_MS, mode); return; }
     busy.add(chatId);
     try {
-      if (!enabled || !apiKey) return;
-      if ((pausedUntil.get(digits) || 0) > Date.now()) return;
+      const force = mode === 'force'; // patron/Fikret "bu müşteriyle konuş" dedi: açma/duraklatma/personel-yazdı kontrolleri atlanır
+      if ((!enabled && !force) || !apiKey) return;
+      if (!force && (pausedUntil.get(digits) || 0) > Date.now()) return;
       const chat = await client.getChatById(chatId);
       const msgs = await chat.fetchMessages({ limit: 16 });
       if (!msgs.length) return;
@@ -594,9 +595,9 @@ export function createWaAssistant(ctx) {
       const promise = last.fromMe && (isBotSent(last.id?._serialized) || FIKRET_RE.test(String(last.body || ''))) && PROMISE_RE.test(String(last.body || '')) && Date.now() - last.timestamp * 1000 < 6 * 3600000;
       if (promise && mode !== 'promise') { schedule(chatId, digits, 20000, 'promise'); return; }
       if (opaque && mode !== 'opaque') { schedule(chatId, digits, OPAQUE_DELAY_MS, 'opaque'); return; }
-      if (last.fromMe && !handoff && !opaque && !promise) { logAutomation('wa_ai_skip', digits, { why: 'staff_replied', mode }).catch(() => {}); return; } // biri zaten cevap verdi
+      if (last.fromMe && !handoff && !opaque && !promise && !force) { logAutomation('wa_ai_skip', digits, { why: 'staff_replied', mode }).catch(() => {}); return; } // biri zaten cevap verdi
       const humanMsgs = msgs.filter((m) => m.fromMe && !isOpaque(m) && !isBotSent(m.id?._serialized) && !AUTO_GREETING_RE.test(String(m.body || '')) && !FIKRET_RE.test(String(m.body || '')) && !HANDOFF_RE.test(String(m.body || '')) && Date.now() - m.timestamp * 1000 < HUMAN_QUIET_MS);
-      if (!handoff && humanMsgs.length) { // personel yakın zamanda yazdı: sessizlik dolunca tekrar bak
+      if (!handoff && !force && humanMsgs.length) { // personel yakın zamanda yazdı: sessizlik dolunca tekrar bak
         logAutomation('wa_ai_skip', digits, { why: 'staff_recent', mode }).catch(() => {});
         const lastHuman = Math.max(...humanMsgs.map((m) => m.timestamp * 1000));
         schedule(chatId, digits, lastHuman + HUMAN_QUIET_MS + 5000 - Date.now());
@@ -610,7 +611,8 @@ export function createWaAssistant(ctx) {
       const history = toHistory(msgs);
       if (!history.length) return;
       // Son mesaj asistan (Meta/personel) ise bazı modeller boş döner: açık bir cevap görevi ver.
-      if (history[history.length - 1].role === 'assistant') history.push({ role: 'user', content: '[Otel içi not — misafir yazmadı] Misafirin son sorusuna şimdi cevap ver (Meta/personel mesajını tekrarlama). Fiyat/müsaitlik soruyorsa ve tarih yoksa tarih ile kişi sayısını sor.' });
+      if (force) history.push({ role: 'user', content: '[Otel içi not — misafir yazmadı] Patron bu sohbeti sana devretti: misafirle şimdi sen konuş ve satışı yönet. Misafirin son mesajına cevap ver; konuşma yeni ise kısaca kendini tanıt, giriş-çıkış tarihi ve kişi sayısını sor. Aynı şeyi tekrar etme, cevaplanmış soruyu yeniden sorma.' });
+      else if (history[history.length - 1].role === 'assistant') history.push({ role: 'user', content: '[Otel içi not — misafir yazmadı] Misafirin son sorusuna şimdi cevap ver (Meta/personel mesajını tekrarlama). Fiyat/müsaitlik soruyorsa ve tarih yoksa tarih ile kişi sayısını sor.' });
       if (opaque) {
         history.push({ role: 'user', content: `[Otel içi not — misafir yazmadı] Meta'nın otomatik asistanı misafire cevap verdi ama içeriği sana görünmüyor.
 ÖNCELİKLE misafirin SON mesajına bak:
@@ -747,5 +749,15 @@ ${text}`;
     return n;
   }
 
-  return { loadState, onMessage, onOutgoing, catchUp, isEnabled: () => enabled, _test: { HANDOFF_RE }, _handle: handleChat, _answer: answer };
+  // Fikret (ekip içi) "bu müşteriyle konuş" dediğinde: müşteri asistanını zorla çalıştırır, gönderilen cevabı döner.
+  async function engage(chatId, digits) {
+    const since = Date.now() / 1000 - 3;
+    await handleChat(chatId, digits, 'force');
+    const chat = await client.getChatById(chatId);
+    const msgs = await chat.fetchMessages({ limit: 4 });
+    const sent = [...msgs].reverse().find((x) => x.fromMe && isBotSent(x.id?._serialized) && x.timestamp >= since);
+    return sent ? { sent: true, text: String(sent.body || '').slice(0, 500) } : { sent: false };
+  }
+
+  return { loadState, onMessage, onOutgoing, catchUp, engage, isEnabled: () => enabled, _test: { HANDOFF_RE }, _handle: handleChat, _answer: answer };
 }

@@ -94,6 +94,9 @@ KİŞİLİK (ekip içi):
 - WhatsApp'tan sesli ARAMA yapamazsın; uyandırma için message_staff urgent kullan ve bunu kısaca söyle.
 - ÖDEME İSTEĞİ: ekipten biri "şu numaraya X TL ödeme isteği/linki at" derse payment_request aracını kullan (tutar + telefon + varsa rezervasyon kodu).
   Eksik bilgiyi (tutar, telefon) iste, uydurma. Göndermeden önce tek cümleyle teyit al; "onay/evet" gelince gönder. IBAN'ı yazıyla ASLA yazma, araç sayfaya yönlendirir.
+- MÜŞTERİ SOHBETİ: "yeni yazan müşteriye cevap ver", "şu kişiye bak/konuş/satış yap" gibi emirde HİÇ detay SORMA ve "mesajı göremiyorum" deme:
+  handle_customer_chat aracını hemen çağır (sohbeti araç okur, cevabı yazar ve gönderir). Sonucu kısaca söyle.
+  Müşteri bulunamazsa (araç hata verirse) tek cümleyle söyle: WhatsApp'ta yok, Instagram/başka kanal olabilir.
 - İptal, iade, para transferi işlerini sen yapmazsın; Onurcan'a sor.
 - Bilmediğin / emin olmadığın her şeyi ask_onurcan ile sor ve kişiye "Onur'a sordum" de.
 
@@ -232,6 +235,14 @@ TOOLS.push(
   {
     type: 'function',
     function: {
+      name: 'handle_customer_chat',
+      description: 'Müşteri sohbetini DEVRALIR: sohbeti okur, müşteri asistanı gibi cevap yazar ve müşteriye gönderir (satış). "Yeni yazan müşteriye cevap ver" → who boş bırak (en son cevapsız müşteri). "Şu kişiyle konuş" → who = adı/numarası. Detay sorma, önce bu aracı çağır.',
+      parameters: { type: 'object', properties: { who: { type: 'string', description: 'Müşterinin adı, WhatsApp adı veya telefon numarası. Boşsa en son yazan cevapsız müşteri.' } } },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'message_staff',
       description: 'Ekipten birine (Onurcan, Nurcan, Özlem…) WhatsApp mesajı atar. urgent=true ise uyandırmak için arka arkaya 3 mesaj + sesli not gönderir.',
       parameters: {
@@ -250,7 +261,7 @@ const CAM_LABELS = { 1: 'Kamera 1 — Ana Giriş & Sokak', 2: 'Kamera 2 — Rese
 const GO2RTC = (process.env.GO2RTC_URL || 'http://127.0.0.1:1984').replace(/\/$/, '');
 
 export function createFikret(ctx) {
-  const { client, safeSendMessage: rawSend, sbGet, logAutomation, supabaseUrl, sbHeaders, apiKey, staff, onurcanPhone, MessageMedia, elevenKey } = ctx;
+  const { client, safeSendMessage: rawSend, sbGet, logAutomation, supabaseUrl, sbHeaders, apiKey, staff, onurcanPhone, MessageMedia, elevenKey, waAssistant } = ctx;
   const VOICE_ID = process.env.FIKRET_VOICE_ID || 'TX3LPaxmHKxFdv7VOQHJ'; // ElevenLabs hazır ses "Liam" (ücretsiz planda API'den çalışır)
   const VOICE_GRANT = /izin verdim|hadi (sesli )?at|sesli (at|gönder|yolla|söyle|konuş)|ses(le)? (at|gönder|yolla)/;
 
@@ -470,6 +481,36 @@ export function createFikret(ctx) {
     return { ok: true, bekci: on ? 'AÇIK' : 'KAPALI', kameralar: camList, bildirim: phones.map((d) => staff[d]), not: 'Servis 1 dk içinde ayarı alır.' };
   }
 
+  // Müşteri sohbetini devral: who boşsa en son cevapsız müşteri, doluysa ad/numara eşleşmesi.
+  async function toolCustomerChat(digits, { who }) {
+    if (!waAssistant?.engage) return { error: 'müşteri asistanı bağlı değil' };
+    const q = String(who || '').replace(/^@/, '').toLocaleLowerCase('tr-TR').trim();
+    const qd = q.replace(/\D/g, '');
+    const chats = await client.getChats();
+    let pick = null;
+    for (const chat of chats.slice(0, 120)) {
+      const id = chat.id?._serialized || '';
+      if (chat.isGroup || id.endsWith('@g.us') || id.endsWith('@broadcast') || id === 'status@broadcast') continue;
+      const user = String(chat.id?.user || '');
+      if (staff[user] || user === onurcanPhone) continue;
+      if (q) {
+        const name = String(chat.name || '').toLocaleLowerCase('tr-TR');
+        let ct = null; try { ct = await chat.getContact(); } catch {}
+        const hay = `${name} ${String(ct?.pushname || '').toLocaleLowerCase('tr-TR')} ${String(ct?.name || '').toLocaleLowerCase('tr-TR')} ${ct?.number || ''} ${user}`;
+        if (hay.includes(q) || (qd.length >= 7 && hay.includes(qd))) { pick = { chat, ct }; break; }
+      } else {
+        const last = chat.lastMessage;
+        if (last && !last.fromMe && Date.now() - last.timestamp * 1000 < 12 * 3600000) { pick = { chat }; break; }
+      }
+    }
+    if (!pick) return { error: q ? `"${who}" adlı müşteriyi WhatsApp sohbetlerinde bulamadım (Instagram/başka kanal olabilir)` : 'Son 12 saatte cevap bekleyen WhatsApp müşterisi yok' };
+    let ct = pick.ct; if (!ct) { try { ct = await pick.chat.getContact(); } catch {} }
+    const cDigits = String(ct?.number || pick.chat.id?.user || '').replace(/\D/g, '');
+    const res = await waAssistant.engage(pick.chat.id._serialized, cDigits);
+    await logAutomation('fikret_customer_chat', res.sent ? 'sent' : 'none', { by: staff[digits], phone_last4: cDigits.slice(-4) }).catch(() => {});
+    return { ok: res.sent, musteri: ct?.pushname || ct?.name || pick.chat.name || `***${cDigits.slice(-4)}`, gonderilen_cevap: res.text, not: res.sent ? undefined : 'Cevap gönderilmedi (asistan boş döndü/bekletildi/müşteri yazışmayı bitirmiş olabilir).' };
+  }
+
   async function toolMessageStaff(digits, { to, text, urgent }) {
     const target = findStaff(to);
     if (!target) return { error: `${to} ekipte bulunamadı` };
@@ -626,6 +667,8 @@ export function createFikret(ctx) {
           else if (n === 'payment_request') result = await toolPaymentRequest(digits, args);
           else if (n === 'relay_answer') result = await toolRelay(args);
           else if (['camera_snapshot', 'night_guard', 'message_staff'].includes(n) && !ADMINS.has(staffName)) result = { error: 'Bu işi yalnızca Onurcan veya Nurcan Abla isteyebilir; ask_onurcan ile bildir.' };
+          else if (n === 'handle_customer_chat' && !RECORDERS.has(staffName)) result = { error: 'Müşteri sohbetini yalnızca Onurcan, Nurcan Abla veya Özlem devrettirebilir.' };
+          else if (n === 'handle_customer_chat') result = await toolCustomerChat(digits, args);
           else if (n === 'camera_snapshot') result = await toolSnapshot(digits, args);
           else if (n === 'night_guard') result = await toolGuard(digits, args);
           else if (n === 'message_staff') result = await toolMessageStaff(digits, args);
