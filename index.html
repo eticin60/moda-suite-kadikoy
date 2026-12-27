@@ -52,7 +52,8 @@
         var to = null;
         if (/^tel:/i.test(h)) to = 'AW-18606224749/HusFCM71vModEO3qkahF';
         else if (/wa\.me\/\d|api\.whatsapp\.com\/send\?phone=|whatsapp:\/\/send\?phone=/i.test(h)) to = 'AW-18606224749/nuC6CMv1vModEO3qkahF';
-        if (to) gtag('event', 'conversion', { send_to: to, value: 1.0, currency: 'TRY' });
+        // Sayfanın engellediği tıklama (preventDefault) dönüşüm sayılmaz
+        if (to) setTimeout(function () { if (!e.defaultPrevented) gtag('event', 'conversion', { send_to: to, value: 1.0, currency: 'TRY' }); }, 0);
       }, true);
     </script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18606224749"></script>

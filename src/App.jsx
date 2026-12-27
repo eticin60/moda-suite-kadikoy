@@ -2638,8 +2638,7 @@ export default function App() {
       confirmedBookingInfo?.code ? `• Rez. Kodu: ${confirmedBookingInfo.code}` : '',
       guestName.trim() ? `• Ad Soyad: ${guestName.trim()}` : '',
       guestPhone.trim() ? `• Telefon: ${guestPhone.trim()}` : '',
-      guestIdNumber.trim() ? `• ${guestIdType}: ${guestIdNumber.trim()}` : '',
-      guestBirthDate ? `• Doğum Tarihi: ${fmtD(guestBirthDate)}` : '',
+      // Kimlik no ve doğum tarihi WhatsApp'a yazılmaz (KVKK); yalnız rezervasyon kaydında durur.
       guestNationality.trim() ? `• Uyruk: ${guestNationality.trim()}` : '',
       guestNote.trim() ? `• Not: ${guestNote.trim()}` : '',
     ].filter(Boolean);
@@ -5904,20 +5903,11 @@ export default function App() {
                         href={whatsappBookingHref}
                         target="_blank"
                         rel="noreferrer"
-                        onClick={(e) => {
-                          if (!bookingConfirmed) {
-                            if (String(guestName || '').trim().length < 2) {
-                              e.preventDefault();
-                              setBookingError(lang === 'tr' ? 'WhatsApp ile talep göndermek için lütfen Ad Soyad alanını girin.' : 'Please enter your full name before sending via WhatsApp.');
-                              trackSiteEvent('booking_error', { reason: 'wa_missing_name' }, lang);
-                              return;
-                            }
-                            if (String(guestPhone || '').replace(/\D/g, '').length < 10) {
-                              e.preventDefault();
-                              setBookingError(lang === 'tr' ? 'WhatsApp ile talep göndermek için lütfen geçerli bir telefon numarası girin (en az 10 hane).' : 'Please enter a valid phone number (at least 10 digits) before sending via WhatsApp.');
-                              trackSiteEvent('booking_error', { reason: 'wa_invalid_phone' }, lang);
-                              return;
-                            }
+                        onClick={() => {
+                          // WhatsApp'a yazmak isteyen engellenmez. İsim ve telefon doluysa talep ayrıca kaydedilir,
+                          // boşsa sohbet oda ve tarihle açılır, bilgileri WhatsApp'ta alırız.
+                          const ready = String(guestName || '').trim().length >= 2 && String(guestPhone || '').replace(/\D/g, '').length >= 10;
+                          if (!bookingConfirmed && ready) {
                             saveBookingRecord();
                           }
                         }}

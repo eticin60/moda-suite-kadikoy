@@ -178,7 +178,7 @@ export function trackSiteEvent(event, meta = {}, lang = 'tr') {
       // Telefon/WhatsApp dönüşümleri index.html'deki tıklama dinleyicisi tarafından gönderilir.
       window.gtag('event', 'conversion', {
         send_to: 'AW-18606224749/a9FFCK_Ej8cdEO3qkahF',
-        value: 1.0,
+        value: Number(meta?.rate) > 0 ? Number(meta.rate) * Math.max(1, Number(meta.nights) || 1) : 1.0,
         currency: 'TRY',
       });
     }
