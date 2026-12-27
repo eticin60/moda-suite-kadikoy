@@ -3707,6 +3707,7 @@ export default function YonetimApp() {
   const dirtyCount = rooms.filter((rm) => rm.housekeeping_status && rm.housekeeping_status !== 'clean').length;
   const todayInCount = reservations.filter((r) => !['cancelled', 'blocked', 'no_show'].includes(r.status) && r.check_in === todayStr).length;
   const todayOutCount = reservations.filter((r) => !['cancelled', 'blocked', 'no_show'].includes(r.status) && (r.check_out === todayStr || r.payment_breakdown?.actual_check_out_date === todayStr)).length;
+  const todayOutDebtCount = reservations.filter((r) => !['cancelled', 'blocked', 'no_show'].includes(r.status) && (r.check_out === todayStr || r.payment_breakdown?.actual_check_out_date === todayStr)).filter((r) => r.status !== 'checked_out' && Number(r.remaining_balance || 0) > 0).length;
   // A7: Kasa defterindeki gerçek bugünkü TL gelirleri; Arka Bahçe tahsilatları Otel Gelirinden ayrı tutulur
   const isBahceLedgerRow = (l) => l?.category === 'bahce' || /arka bahçe|bahçe|bahce|kafe|masa/i.test(l?.description || '');
   const ledgerTodayHotelTry = ledger.filter((l) => l.entry_date === todayStr && l.entry_type === 'gelir' && !isBahceLedgerRow(l) && parseLedgerCurrency(l) === 'TRY').reduce((s, l) => s + Number(l.amount || 0), 0);
@@ -4467,6 +4468,7 @@ export default function YonetimApp() {
               >
                 <div className="text-gray-400 flex justify-between items-center"><span>Bugün Çıkış</span><span className="text-[10px] text-sky-300">Detay →</span></div>
                 <div className="font-serif text-xl font-bold text-sky-300 mt-1 whitespace-nowrap">{todayOutCount} Çıkış</div>
+                {todayOutDebtCount > 0 && <div className="text-[11px] font-bold text-rose-300 mt-0.5">💰 {todayOutDebtCount} odada ödeme kalmış</div>}
               </button>
               <button
                 type="button"
@@ -13754,9 +13756,15 @@ function syncModaSuiteOtaEmails() {
                                       {pb.door_code ? ` • 🔑 ${pb.door_code}` : ''}
                                     </div>
                                   </td>
-                                  <td className="py-2.5 px-3 font-bold text-rose-300 whitespace-nowrap">
-                                {currencySymbol(r.currency)}{r.remaining_balance}
-                                {(r.currency === 'EUR' || r.currency === 'USD') && Number(r.folio_extras_total || 0) > 0 ? ` + ₺${r.folio_extras_total}` : ''}
+                                  <td className="py-2.5 px-3 font-bold whitespace-nowrap">
+                                {Number(r.remaining_balance || 0) > 0 ? (
+                                  <span className="inline-block px-2 py-1 rounded-lg bg-rose-500/20 border border-rose-400/50 text-rose-200">
+                                    ⚠️ Alınacak: {currencySymbol(r.currency)}{r.remaining_balance}
+                                    {(r.currency === 'EUR' || r.currency === 'USD') && Number(r.folio_extras_total || 0) > 0 ? ` + ₺${r.folio_extras_total}` : ''}
+                                  </span>
+                                ) : (
+                                  <span className="text-emerald-300">✓ Ödendi</span>
+                                )}
                               </td>
                                   <td className="py-2.5 px-3 text-right whitespace-nowrap">
                                     {r.status === 'checked_out' ? (
