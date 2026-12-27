@@ -463,6 +463,10 @@ export function createWaAssistant(ctx) {
   }
 
   // ── Model çağrısı ──
+  // Türkçe mi? Aksansız yazılmış Türkçe ("musaitlik ogrenebilir miyim") İngilizce sayılmasın.
+  const TR_WORDS = /\b(merhaba|selam|fiyat\w*|oda\w*|gece|kisi|rezervasyon\w*|musait\w*|miyim|misiniz|musunuz|lutfen|icin|kac|var|mi|mu|ogren\w*|tesekkur\w*|nasil|nerede|bilgi\w*|ucret\w*|mutfakli|suit|tarih\w*|yarin|bugun|aksam|ne kadar|kalmak|konaklama|jakuzi\w*)\b/i;
+  function isTurkishText(s) { return /[çğışöüÇĞİŞÖÜ]/.test(String(s || '')) || TR_WORDS.test(String(s || '')); }
+
   async function callModel(messages, model = MODEL, extra = {}) {
     const r = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
       method: 'POST',
@@ -605,6 +609,8 @@ export function createWaAssistant(ctx) {
       try { const ct = await lastCustomer.getContact(); contactName = ct?.pushname || ct?.name || ''; } catch {}
       const history = toHistory(msgs);
       if (!history.length) return;
+      // Son mesaj asistan (Meta/personel) ise bazı modeller boş döner: açık bir cevap görevi ver.
+      if (history[history.length - 1].role === 'assistant') history.push({ role: 'user', content: '[Otel içi not — misafir yazmadı] Misafirin son sorusuna şimdi cevap ver (Meta/personel mesajını tekrarlama). Fiyat/müsaitlik soruyorsa ve tarih yoksa tarih ile kişi sayısını sor.' });
       if (opaque) {
         history.push({ role: 'user', content: `[Otel içi not — misafir yazmadı] Meta'nın otomatik asistanı misafire cevap verdi ama içeriği sana görünmüyor.
 ÖNCELİKLE misafirin SON mesajına bak:
@@ -634,13 +640,14 @@ Meta'nın söylediklerini tekrar etme.` });
       let emptyHandoff = false;
       if (!text && !handedOff && !opaque) {
         emptyHandoff = true;
-        const en = !/[çğışöüÇĞİŞÖÜ]|(merhaba|selam|fiyat|oda|gece|kişi|rezervasyon)/i.test(String(lastCustomer.body || ''));
+        const en = !isTurkishText(lastCustomer.body);
         await toolHandoff(digits, contactName, { reason: 'Fikret cevap üretemedi (AI boş döndü)', summary: `Son mesaj: ${String(lastCustomer.body || `[${lastCustomer.type}]`).slice(0, 300)}` }).catch(() => {});
-        text = en ? 'Thank you for your message 🙂 Our team will get back to you shortly.' : 'Mesajınız için teşekkürler 🙂 Ekibimiz en kısa sürede size dönüş yapacak.';
+        // Meta zaten "ekibimize bağladım" dediyse aynı şeyi tekrarlama: tarih/kişi sor.
+        text = en ? 'Which dates and how many guests should I check for? 🙂' : 'Hangi tarihler ve kaç kişi için bakalım? 🙂';
       }
       // Misafir dijital asistanla konuştuğunu bilmeli: sohbette Fikret daha önce yazmadıysa tanıtım zorunlu.
       if (text && !/Fikret/i.test(text) && !msgs.some((m) => isBotSent(m.id?._serialized) || (m.fromMe && FIKRET_RE.test(String(m.body || ''))))) {
-        const tr = /[çğışöüÇĞİŞÖÜ]|(merhaba|fiyat|oda|gece|kişi)/i.test(`${text} ${lastCustomer.body || ''}`);
+        const tr = isTurkishText(`${text} ${lastCustomer.body || ""}`);
         text = `${tr ? "Merhaba, ben Fikret — Moda Suite Hotel'in dijital asistanıyım 🙂" : "Hello, I'm Fikret — Moda Suite Hotel's digital assistant 🙂"}
 
 ${text}`;
