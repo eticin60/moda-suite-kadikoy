@@ -481,10 +481,20 @@ export function createWaAssistant(ctx) {
     return data.choices?.[0]?.message;
   }
 
-  async function answer(history, digits, contactName) {
+  async function answer(history, digits, contactName, imageUrl = '') {
     const now = istanbulNow();
     const weekday = now.toLocaleDateString('tr-TR', { weekday: 'long' });
     const messages = [{ role: 'system', content: SYSTEM(ymd(now), weekday) }, ...history];
+    // Misafir fotoğraf attıysa modele görselin kendisini göster (son kullanıcı mesajına eklenir).
+    if (imageUrl) {
+      for (let i = messages.length - 1; i > 0; i -= 1) {
+        if (messages[i].role === 'user' && typeof messages[i].content === 'string') {
+          messages[i] = { role: 'user', content: [{ type: 'text', text: messages[i].content }, { type: 'image_url', image_url: { url: imageUrl } }] };
+          break;
+        }
+      }
+      messages.splice(1, 0, { role: 'system', content: 'Misafir bir FOTOĞRAF gönderdi ve sen onu görüyorsun; "göremiyorum" deme, ne olduğunu anlayıp isteğine yardımcı ol (oda/arıza/ürün/yer/menü vb.). Kimlik, pasaport veya kart ise: numaraları/bilgileri ASLA tekrar yazma; "Kimlik bilgileri girişte resepsiyonda alınır, buradan göndermenize gerek yok 🙂" de. Dekont/ödeme görseliyse: "Dekontunuzu aldık, ekibimiz kontrol edip dönecek" de ve handoff_to_staff ile ilet.' });
+    }
     // Konaklayan misafir tespiti: numara aktif (checked_in) bir rezervasyona aitse tanıtım/satış yapma, odadaki isteği çöz.
     try {
       const mine = await toolMyReservation(digits);
@@ -632,7 +642,15 @@ export function createWaAssistant(ctx) {
 Meta'nın söylediklerini tekrar etme.` });
       }
       await chat.sendStateTyping().catch(() => {});
-      const { text: rawText, used, handedOff } = await answer(history, digits, contactName);
+      // Son müşteri mesajı fotoğrafsa (son 15 dk) görseli de modele ver (4 MB üstü atlanır).
+      let imageUrl = '';
+      try {
+        if (lastCustomer.type === 'image' && Date.now() - lastCustomer.timestamp * 1000 < 15 * 60000) {
+          const media = await lastCustomer.downloadMedia();
+          if (media?.data && /^image\//.test(media.mimetype || '') && media.data.length < 5_500_000) imageUrl = `data:${media.mimetype};base64,${media.data}`;
+        }
+      } catch {}
+      const { text: rawText, used, handedOff } = await answer(history, digits, contactName, imageUrl);
       // Cevap hazırlanırken personel yazdıysa gönderme
       const fresh = await chat.fetchMessages({ limit: 3 });
       if (fresh.some((m) => m.fromMe && !isOpaque(m) && !isBotSent(m.id?._serialized) && m.timestamp >= last.timestamp && m.id?._serialized !== last.id?._serialized)) return;
