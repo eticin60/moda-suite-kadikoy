@@ -25,3 +25,9 @@ docs/PROJE-HARITASI.md
 scripts/watchdog.log
 scripts/cam-guard.log
 belgeler-resmi/
+
+# yerel/özel dosyalar (parola, büyük ikili) — asla commit etme
+scripts/go2rtc.local.yaml
+scripts/cloudflared.exe
+scripts/go2rtc.exe
+scripts/instagram-grid/

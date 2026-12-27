@@ -24,7 +24,7 @@ const BANK = { holder: 'Gulex Turizm Otelcilik Limited Şirketi', iban: 'TR74 00
 // Önce Meta'nın WhatsApp yapay zekası genel bilgiyi verir. Meta "resepsiyonumuz / dijital asistanımız size dönecek" deyince
 // (HANDOFF_RE) Fikret ~45 sn sonra devreye girer: kendini tanıtır, canlı takvimden net fiyat + müsaitlik verir.
 // Yedek: müşterinin son mesajı 10 dk kimseden cevap almazsa da Fikret girer.
-const HANDOFF_RE = /(resepsiyon(umuz)?|ekibimiz|dijital asistan(ımız)?|asistanımız|yetkili(miz)?|arkadaşlarımız)[^.!?\n]{0,60}(dön(üş)?|ulaş|iletişime geç|yazacak|bilgi verecek|yardımcı olacak)|(reception|our team|assistant)[^.!?\n]{0,40}(get back|contact you|reach out|follow up)/i;
+const HANDOFF_RE = /(resepsiyon(umuz)?|ekibimiz|dijital asistan(ımız)?|asistanımız|yetkili(miz)?|arkadaşlarımız)[^.!?\n]{0,60}(dön(üş)?|ulaş|iletişime geç|yazacak|bilgi verecek|yardımcı olacak|paylaşacak|bilgilendirecek)|(ekibimize|resepsiyona|yetkilimize) bağla(dım|ndı)|(reception|our team|assistant)[^.!?\n]{0,40}(get back|contact you|reach out|follow up)/i;
 const HANDOFF_DELAY_MS = 45000;
 const OPAQUE_DELAY_MS = 120000;
 // Meta Business Agent mesajları WhatsApp Web'de "desteklenmiyor" olarak gelebilir (gövde boş). Bunlara "opak" deriz.

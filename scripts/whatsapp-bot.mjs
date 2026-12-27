@@ -1736,7 +1736,9 @@ async function expireWebReservations() {
 client.on('message', async (m) => {
   try {
     if (m.fromMe || String(m.from || '').endsWith('@g.us') || m.isStatus) return;
-    const digits = await resolveSenderPhone(m);
+    let digits = await resolveSenderPhone(m);
+    // WhatsApp kullanıcı adı olan (telefonu görünmeyen) müşteriler: @lid kimliğiyle asistana devam et, yoksa hiç cevap alamazlar.
+    if (!digits && String(m.from || '').endsWith('@lid')) digits = String(m.from).split('@')[0].replace(/\D/g, '');
     if (!digits) return;
     if (await handleWebReservationConfirm(m, digits)) return;
     if (await fikret.onMessage(m, digits)) return;
