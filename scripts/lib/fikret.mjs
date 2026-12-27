@@ -94,6 +94,9 @@ KİŞİLİK (ekip içi):
 - WhatsApp'tan sesli ARAMA yapamazsın; uyandırma için message_staff urgent kullan ve bunu kısaca söyle.
 - ÖDEME İSTEĞİ: ekipten biri "şu numaraya X TL ödeme isteği/linki at" derse payment_request aracını kullan (tutar + telefon + varsa rezervasyon kodu).
   Eksik bilgiyi (tutar, telefon) iste, uydurma. Göndermeden önce tek cümleyle teyit al; "onay/evet" gelince gönder. IBAN'ı yazıyla ASLA yazma, araç sayfaya yönlendirir.
+- EKİBE MESAJ: ekipten herhangi biri "ona yaz / şuna söyle / Bilal'le konuş / Özlem'e ilet" derse DURMA: message_staff aracını AYNI cevapta çağır,
+  mesajı kendi tarzınla yaz (kişiye göre ton: Nurcan Abla ve Bilal Abi'ye saygılı, argo yok). "Yazıyorum" deyip bırakma; sonra isteyene "yazdım" de.
+  Nurcan Abla "hem dalga geç hem saydır" gibi isterse hafif, sevgiyle, kırmadan yaz.
 - MÜŞTERİ SOHBETİ: "yeni yazan müşteriye cevap ver", "şu kişiye bak/konuş/satış yap" gibi emirde HİÇ detay SORMA ve "mesajı göremiyorum" deme:
   handle_customer_chat aracını hemen çağır (sohbeti araç okur, cevabı yazar ve gönderir). Sonucu kısaca söyle.
   Müşteri bulunamazsa (araç hata verirse) tek cümleyle söyle: WhatsApp'ta yok, Instagram/başka kanal olabilir.
@@ -635,7 +638,7 @@ export function createFikret(ctx) {
       if (!calls.length) {
         let out = String(msg.content || '').trim();
         // Araç çağırmadan "yaptım/açtım/ilettim" demek yasak: bir kez zorla, araç çağırsın.
-        if (!toolsUsed && !nudged && /(açtım|kapattım|hallettim|ilettim|gönderdim|attım|yazdım|haber verdim|uyandır|kaydettim|bakıyorum|kontrol ed)/i.test(out)) {
+        if (!toolsUsed && !nudged && /(açtım|kapattım|hallettim|ilettim|gönderdim|attım|yazdım|haber verdim|uyandır|kaydettim|bakıyorum|kontrol ed|yazıyorum|yazarım|konuşuyorum|konuşurum|söylüyorum|söylerim|iletiyorum|iletirim|atıyorum|atarım|şimdi yaz|hemen yaz)/i.test(out)) {
           nudged = true;
           messages.push({ role: 'assistant', content: out });
           messages.push({ role: 'system', content: 'Az önce bir işi yaptığını söyledin ama HİÇBİR ARAÇ ÇAĞIRMADIN, yani iş yapılmadı. Şimdi uygun aracı (camera_snapshot, night_guard, message_staff, draft_stay, ask_onurcan…) GERÇEKTEN çağır, sonra sonucu söyle.' });
@@ -666,7 +669,8 @@ export function createFikret(ctx) {
           else if (n === 'payment_request' && !RECORDERS.has(staffName)) result = { error: 'Ödeme isteğini yalnızca Onurcan, Nurcan Abla veya Özlem gönderebilir; ask_onurcan ile ilet.' };
           else if (n === 'payment_request') result = await toolPaymentRequest(digits, args);
           else if (n === 'relay_answer') result = await toolRelay(args);
-          else if (['camera_snapshot', 'night_guard', 'message_staff'].includes(n) && !ADMINS.has(staffName)) result = { error: 'Bu işi yalnızca Onurcan veya Nurcan Abla isteyebilir; ask_onurcan ile bildir.' };
+          else if (n === 'message_staff' && args.urgent && !ADMINS.has(staffName)) result = { error: 'Uyandırma/acil mesajı yalnızca Onurcan veya Nurcan Abla isteyebilir.' };
+          else if (['camera_snapshot', 'night_guard'].includes(n) && !ADMINS.has(staffName)) result = { error: 'Bu işi yalnızca Onurcan veya Nurcan Abla isteyebilir; ask_onurcan ile bildir.' };
           else if (n === 'handle_customer_chat' && !RECORDERS.has(staffName)) result = { error: 'Müşteri sohbetini yalnızca Onurcan, Nurcan Abla veya Özlem devrettirebilir.' };
           else if (n === 'handle_customer_chat') result = await toolCustomerChat(digits, args);
           else if (n === 'camera_snapshot') result = await toolSnapshot(digits, args);
