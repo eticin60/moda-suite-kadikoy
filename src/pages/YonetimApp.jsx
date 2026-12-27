@@ -12145,11 +12145,12 @@ function syncModaSuiteOtaEmails() {
                       const LATE_FEE = 500;
                       const already = Number(activeRes.late_checkout_fee || 0) > 0;
                       const nextGuest = reservations.find((x) => x.id !== activeRes.id && x.room_id === activeRes.room_id && x.status !== 'cancelled' && x.status !== 'checked_out' && String(x.check_in) === String(activeRes.check_out));
-                      const addLateCheckout = async (paidPos) => {
+                      const addLateCheckout = async (payMethod) => {
+                        const paidPos = Boolean(payMethod);
                         if (already) { setStatusMsg('Bu rezervasyonda geç çıkış zaten ekli.'); return; }
                         if (nextGuest) { setStatusMsg(`⚠️ Oda ${rm?.room_number}: aynı gün yeni misafir girişi var, geç çıkış verilemez.`); return; }
                         const nextPaid = paidPos ? Number(activeRes.paid_amount || 0) + LATE_FEE : Number(activeRes.paid_amount || 0);
-                        const nextNotes = `${activeRes.notes || ''} [🌙 Geç Çıkış 14:00 ₺${LATE_FEE}${paidPos ? ' (POS)' : ''}]`.trim();
+                        const nextNotes = `${activeRes.notes || ''} [🌙 Geç Çıkış 14:00 ₺${LATE_FEE}${paidPos ? ` (${payMethod})` : ''}]`.trim();
                         const patch = { late_checkout_fee: LATE_FEE, ...(paidPos ? { paid_amount: nextPaid } : {}), notes: nextNotes };
                         const pRes = await portalExec('update_res_details', { reservation_id: activeRes.id, ...patch });
                         if (pRes?.error) { setStatusMsg(`Geç çıkış hatası: ${pRes.error.message}`); return; }
@@ -12158,9 +12159,9 @@ function syncModaSuiteOtaEmails() {
                           if (error) { setStatusMsg(`Geç çıkış hatası: ${error.message}`); return; }
                         }
                         if (paidPos) {
-                          await addLedger({ entry_date: todayStr, entry_type: 'gelir', category: 'oda_ekstra', payment_method: 'POS [TRY]', amount: LATE_FEE, description: `Oda ${rm?.room_number} • Geç Çıkış (${activeRes.reservation_code})` });
+                          await addLedger({ entry_date: todayStr, entry_type: 'gelir', category: 'oda_ekstra', payment_method: `${payMethod} [TRY]`, amount: LATE_FEE, description: `Oda ${rm?.room_number} • Geç Çıkış (${activeRes.reservation_code})` });
                         }
-                        await recordStaffAction('GEC_CIKIS', activeRes.reservation_code, `Oda ${rm?.room_number} • 14:00'e kadar geç çıkış ₺${LATE_FEE}${paidPos ? ' (POS tahsil)' : ''}`);
+                        await recordStaffAction('GEC_CIKIS', activeRes.reservation_code, `Oda ${rm?.room_number} • 14:00'e kadar geç çıkış ₺${LATE_FEE}${paidPos ? ` (${payMethod} tahsil)` : ''}`);
                         setStatusMsg(`🌙 Oda ${rm?.room_number}: geç çıkış (14:00) ₺${LATE_FEE} eklendi.`);
                         loadAll();
                       };
@@ -12172,9 +12173,11 @@ function syncModaSuiteOtaEmails() {
                           ) : nextGuest ? (
                             <span className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-200 text-[11px] font-bold">Aynı gün giriş var, müsait değil</span>
                           ) : (
-                            <div className="flex gap-1.5">
-                              <button type="button" onClick={() => addLateCheckout(false)} className="px-3 py-1.5 rounded-xl bg-indigo-400 hover:bg-indigo-300 text-slate-950 font-extrabold text-[11px]">+ Ekle (ödenmedi)</button>
-                              <button type="button" onClick={() => addLateCheckout(true)} className="px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-[11px]">+ Ekle • POS ödendi</button>
+                            <div className="flex flex-wrap gap-1.5">
+                              <button type="button" onClick={() => addLateCheckout('')} className="px-3 py-1.5 rounded-xl bg-indigo-400 hover:bg-indigo-300 text-slate-950 font-extrabold text-[11px]">+ Ekle (borç)</button>
+                              {[['Nakit', '💵 Nakit'], ['POS', '💳 POS'], ['IBAN (Gulex Şirket)', '🏢 Şirket IBAN'], ['IBAN (Nurcan)', '👤 Şahıs IBAN']].map(([m, lbl]) => (
+                                <button key={m} type="button" onClick={() => addLateCheckout(m)} className="px-2.5 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-[11px]">{lbl} ödendi</button>
+                              ))}
                             </div>
                           )}
                         </div>
