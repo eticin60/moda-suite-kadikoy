@@ -24,6 +24,7 @@ import { savedFx } from '../lib/kasaMath';
 import { LiveClock, FreezeWhile } from '../components/PanelPerf';
 import { scanIdDocument, scanIdDocuments, parseGuestImages } from '../lib/idScanner';
 import { downloadCsv, printHtmlReport } from '../lib/exportUtils';
+import { WifiNetworksCard, CafeMembersCard } from '../components/WifiAndMembersCards';
 import { buildWelcomeUpsellMessage, buildMorningBreakfastMessage, buildEveningGardenMessage, detectGuestLanguage, buildZReportData, renderZReportJpeg, Z_REPORT_WHATSAPP_NUMBER } from '../lib/automationUtils';
 import { CouponsPanel, SiteAnalyticsPanel } from '../components/CouponsAndAnalyticsPanel';
 import { getKbsCountryCode } from '../lib/kbsCountryMap';
@@ -299,9 +300,6 @@ export default function YonetimApp() {
   });
   const [wifiRawPaste, setWifiRawPaste] = useState('');
   const [wifiManual, setWifiManual] = useState({ name: '', model: '', guest_room: '', ip: '', mac: '' });
-  const [wifiCreds, setWifiCreds] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('modasuite_wifi_creds_v1') || '{"ssid":"ModaSuite_Guest","pass":"ModaSuite2026"}'); } catch { return { ssid: 'ModaSuite_Guest', pass: 'ModaSuite2026' }; }
-  });
   const [histSearch, setHistSearch] = useState('');
   const [histMode, setHistMode] = useState('people'); // 'people' (kişi bazlı rehber) | 'stays' (konaklama kartları)
   const [histPeriod, setHistPeriod] = useState('all');
@@ -10369,7 +10367,8 @@ function syncModaSuiteOtaEmails() {
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
-                    await supabase.from('hotel_digital_accounts').insert(newAcc);
+                    const { error: accErr } = await supabase.from('hotel_digital_accounts').insert(newAcc);
+                    if (accErr) { setStatusMsg(`⚠️ Hesap kaydedilemedi: ${accErr.message}`); return; }
                     setNewAcc({ service_name: 'Netflix', account_email: '', account_secret: '', share_with_checked_in: true, notes: '' });
                     setStatusMsg('Dijital hesap kasaya eklendi.');
                     loadAll();
@@ -10385,7 +10384,7 @@ function syncModaSuiteOtaEmails() {
                 {digitalAccounts.map((acc) => (
                   <div key={acc.id} className="rounded-lg bg-white/[0.06] p-2 flex items-center justify-between gap-2">
                     <span className="truncate"><strong className="text-amber-300">{acc.service_name}</strong> • {acc.account_email} / <span className="font-mono">{acc.account_secret}</span></span>
-                    <button type="button" onClick={async () => { await supabase.from('hotel_digital_accounts').update({ share_with_checked_in: !acc.share_with_checked_in }).eq('id', acc.id); loadAll(); }} className={`px-2 py-0.5 rounded text-[10px] font-bold ${acc.share_with_checked_in ? 'bg-emerald-500/20 text-emerald-200' : 'bg-stone-500/20 text-gray-300'}`}>{acc.share_with_checked_in ? 'Misafire Açık' : 'Gizli'}</button>
+                    <button type="button" onClick={async () => { const { error: e } = await supabase.from('hotel_digital_accounts').update({ share_with_checked_in: !acc.share_with_checked_in }).eq('id', acc.id); if (e) setStatusMsg(`⚠️ Değiştirilemedi: ${e.message}`); loadAll(); }} className={`px-2 py-0.5 rounded text-[10px] font-bold ${acc.share_with_checked_in ? 'bg-emerald-500/20 text-emerald-200' : 'bg-stone-500/20 text-gray-300'}`}>{acc.share_with_checked_in ? 'Misafire Açık' : 'Gizli'}</button>
                   </div>
                 ))}
               </div>
@@ -11206,44 +11205,10 @@ function syncModaSuiteOtaEmails() {
                   </div>
                 </div>
 
-                {/* Otel Wi-Fi Bilgileri (Misafirle Paylaşım) */}
-                <div className="rounded-2xl bg-black/35 border border-white/10 p-3 flex flex-wrap items-end gap-2">
-                  <div>
-                    <label className="block text-[10px] text-gray-400 mb-0.5">Wi-Fi Adı (SSID)</label>
-                    <input
-                      value={wifiCreds.ssid}
-                      onChange={(e) => {
-                        const next = { ...wifiCreds, ssid: e.target.value };
-                        setWifiCreds(next);
-                        try { localStorage.setItem('modasuite_wifi_creds_v1', JSON.stringify(next)); } catch {}
-                      }}
-                      className="rounded-xl bg-[#0e1933] border border-white/15 px-3 py-1.5 text-white font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] text-gray-400 mb-0.5">Wi-Fi Şifresi</label>
-                    <input
-                      value={wifiCreds.pass}
-                      onChange={(e) => {
-                        const next = { ...wifiCreds, pass: e.target.value };
-                        setWifiCreds(next);
-                        try { localStorage.setItem('modasuite_wifi_creds_v1', JSON.stringify(next)); } catch {}
-                      }}
-                      className="rounded-xl bg-[#0e1933] border border-amber-400/35 px-3 py-1.5 text-amber-300 font-bold"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(`Kadıköy Moda Suite Wi-Fi\nAğ Adı: ${wifiCreds.ssid}\nŞifre: ${wifiCreds.pass}`);
-                      setStatusMsg('📶 Wi-Fi adı ve şifresi panoya kopyalandı!');
-                    }}
-                    className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold"
-                  >
-                    📋 Wi-Fi Bilgisini Kopyala
-                  </button>
-                </div>
+                {isPatron && <WifiNetworksCard accounts={digitalAccounts} onSaved={loadAll} notify={setStatusMsg} />}
               </div>
+
+              {isPatron && <CafeMembersCard notify={setStatusMsg} />}
 
               {/* Modem / DHCP Listesi İçe Aktar & Manuel Cihaz Ekle */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -11773,7 +11738,7 @@ function syncModaSuiteOtaEmails() {
                                   const gName = tg.full_name || '';
                                   const gNat = tg.nationality || '';
                                   const autoLang = detectGuestLanguage({ phone: gPhone, nationality: gNat });
-                                  const msgAuto = buildWelcomeUpsellMessage({ guestName: gName, roomNumber: rm?.room_number, lang: autoLang });
+                                  const msgAuto = buildWelcomeUpsellMessage({ guestName: gName, roomNumber: rm?.room_number, lang: autoLang, accounts: digitalAccounts });
                                   const msgBreakfast = buildMorningBreakfastMessage({ guestName: gName, roomNumber: rm?.room_number, lang: autoLang });
                                   const msgEvening = buildEveningGardenMessage({ guestName: gName, roomNumber: rm?.room_number, lang: autoLang });
                                   const waTarget = gPhone || '905350209063';
@@ -11815,7 +11780,7 @@ function syncModaSuiteOtaEmails() {
                                     const tg = targets[0] || {};
                                     const gPhone = (tg.phone || '').replace(/\D/g, '');
                                     const autoLang = detectGuestLanguage({ phone: gPhone, nationality: tg.nationality || '' });
-                                    const msgAuto = buildWelcomeUpsellMessage({ guestName: tg.full_name || '', roomNumber: rm?.room_number, lang: autoLang });
+                                    const msgAuto = buildWelcomeUpsellMessage({ guestName: tg.full_name || '', roomNumber: rm?.room_number, lang: autoLang, accounts: digitalAccounts });
                                     try { await navigator.clipboard.writeText(msgAuto); } catch {}
                                     setStatusMsg(`Hoş Geldin & Ek Satış (${autoLang.toUpperCase()}) mesajı panoya kopyalandı!`);
                                   }}

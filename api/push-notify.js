@@ -130,6 +130,7 @@ export default async function handler(req, res) {
       table: { title: '🌿 Arka Bahçe masa rezervasyonu', roles: ['patron', 'developer', 'reception'] },
       guest_hk: { title: '🛎️ Misafir talebi', roles: ['patron', 'developer', 'reception', 'housekeeping'] },
       guest_order: { title: '🍽️ Yeni sipariş', roles: ['patron', 'developer', 'reception', 'kitchen'] },
+      guest_checkin: { title: '🪪 Online giriş bilgisi geldi', roles: ['patron', 'developer', 'reception'] },
       guest_feedback: { title: '📩 Misafir geri bildirimi', roles: ['patron', 'developer'] },
     };
     const b = req.body || {};

@@ -1,12 +1,12 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import MusteriApp from './pages/MusteriApp.jsx';
+import { supabase } from './lib/supabaseClient';
 import './index.css';
 
-// BAKIM MODU (16.12.2026, sahibi istedi): Arka Bahçe / otel misafiri girişi güncelleme bitene kadar kapalı.
-// Misafirlere gönderilmiş linkler çalışmaya devam eder: masa QR menüsü (?masa), oda QR (?oda),
-// online check-in (?checkin) ve hediye kartı (?odul). Açmak için PORTAL_MAINTENANCE = false.
-const PORTAL_MAINTENANCE = true;
+// BAKIM EKRANI (16.12.2026, sahibi istedi): üye/misafir girişi, yeni giriş sistemi veritabanına kurulana kadar kapalı.
+// 052_after_publish_guest_sessions.sql çalışınca guest_session_info bulunur ve sayfa kendiliğinden açılır.
+// Misafirlere gönderilmiş linkler her durumda çalışır: ?masa, ?oda, ?checkin, ?odul.
 const params = new URLSearchParams(window.location.search);
 const allowedLink = ['masa', 'oda', 'checkin', 'odul'].some((k) => params.get(k));
 
@@ -28,8 +28,20 @@ function Maintenance() {
   );
 }
 
+function Portal() {
+  const [state, setState] = useState(allowedLink ? 'open' : 'checking');
+  useEffect(() => {
+    if (state !== 'checking') return;
+    // PGRST202: işlev veritabanında yok (052 henüz çalışmadı). Bağlantı hatasında sayfa kapatılmaz.
+    supabase.rpc('guest_session_info', { p_token: '' })
+      .then(({ error }) => setState(error?.code === 'PGRST202' ? 'closed' : 'open'), () => setState('open'));
+  }, [state]);
+  if (state === 'checking') return <main className="min-h-screen bg-[#0b1426]" aria-busy="true" />;
+  return state === 'closed' ? <Maintenance /> : <MusteriApp />;
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    {PORTAL_MAINTENANCE && !allowedLink ? <Maintenance /> : <MusteriApp />}
+    <Portal />
   </React.StrictMode>
 );

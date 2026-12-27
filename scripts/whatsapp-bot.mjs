@@ -407,6 +407,7 @@ async function renderCouponQrJpegBuffer(client, { guestName = '', rewardUrl = ''
 
 async function processWelcomeMessages(client) {
   const today = toLocalDateStr();
+  const wifiRows = await sbGet('hotel_digital_accounts?service_name=ilike.Wi-Fi*&share_with_checked_in=eq.true&select=service_name,account_email,account_secret&order=service_name').catch(() => []);
   const [checkedInRes, sentLogs] = await Promise.all([
     sbGet(`reservations?status=eq.checked_in&check_out=gte.${today}&select=id,room_id,reservation_code,check_in,created_at,updated_at,notes,raw_excel_text,rooms(room_number),reservation_guests(full_name,phone,nationality,arrival_at)`),
     sbGet(`automation_logs?job_name=eq.wa_welcome_sent&order=created_at.desc&limit=200&select=status`),
@@ -425,7 +426,7 @@ async function processWelcomeMessages(client) {
       // geldiyse ret kaydı kalkar, hoş geldin ve bu konaklamanın mesajları gider. Bu konaklamada durdurduysa gitmez.
       await resetOptOutForNewStay(found.digits, r);
       const lang = detectGuestLanguage({ phone: found.digits, nationality: found.guest?.nationality || '' });
-      const msg = buildWelcomeUpsellMessage({ guestName: found.guest?.full_name || '', roomNumber: r.rooms?.room_number || r.room_id, lang });
+      const msg = buildWelcomeUpsellMessage({ guestName: found.guest?.full_name || '', roomNumber: r.rooms?.room_number || r.room_id, lang, accounts: wifiRows });
 
       try {
         const wid = await client.getNumberId(found.digits);

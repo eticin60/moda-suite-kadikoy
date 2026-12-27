@@ -9,7 +9,7 @@ const MANAGER = {
   finance_ledger: 'SIUD', kasa_hareket: 'SIU', kasa_yukumluluk: 'S', ota_payouts: 'SIU', payment_notices: 'SU',
   folio_orders: 'SU', folio_order_items: 'S', table_reservations: 'SU', garden_tables: 'S',
   cafe_menu_items: 'SIUD', cafe_inventory: 'SIU', housekeeping_logs: 'SI', ical_feeds: 'SIUD',
-  social_posts_queue: 'SIU', hotel_digital_accounts: 'SIU', cameras: 'S', automation_logs: 'SI',
+  social_posts_queue: 'SIU', hotel_digital_accounts: 'SIU', cafe_customers: 'SU', cameras: 'S', automation_logs: 'SI',
   staff_action_logs: 'S', staff_messages: 'SD',
 };
 const FRONT = {

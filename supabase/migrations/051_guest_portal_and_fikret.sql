@@ -225,6 +225,20 @@ begin
   if v_res.id is null then perform pg_sleep(1); raise exception 'Eşleşen aktif rezervasyon bulunamadı. Lütfen rezervasyon kodunuzu kontrol edin.'; end if;
 
   select id into v_dup from public.reservation_guests where reservation_id = v_res.id and upper(trim(coalesce(id_number, ''))) = v_id limit 1;
+  -- Rezervasyonda kimliği boş duran aynı isimli kişi varsa yeni kişi açılmaz, onun kaydı tamamlanır
+  if v_dup is null then
+    update public.reservation_guests g set
+        id_type = case when p_id_type in ('TC_KIMLIK', 'PASAPORT', 'EHLIYET') then p_id_type else 'TC_KIMLIK' end,
+        id_number = left(v_id, 30), nationality = upper(left(coalesce(nullif(trim(p_nationality), ''), 'TR'), 40)),
+        phone = coalesce(nullif(trim(g.phone), ''), nullif(left(trim(coalesce(p_phone, '')), 25), '')),
+        birth_date = coalesce(g.birth_date, p_birth_date)
+     where g.id = (select x.id from public.reservation_guests x
+                    where x.reservation_id = v_res.id and coalesce(trim(x.id_number), '') = ''
+                      and lower(translate(regexp_replace(trim(x.full_name), '\s+', ' ', 'g'), 'İIıŞşĞğÜüÖöÇç', 'iiissgguuoocc'))
+                        = lower(translate(regexp_replace(trim(p_full_name), '\s+', ' ', 'g'), 'İIıŞşĞğÜüÖöÇç', 'iiissgguuoocc'))
+                    order by x.is_primary_guest desc limit 1)
+    returning g.id into v_dup;
+  end if;
   if v_dup is null then
     if (select count(*) from public.reservation_guests where reservation_id = v_res.id) >= greatest(coalesce(v_res.guest_count, 1), 1) + 4 then
       raise exception 'Bu rezervasyon için kişi sınırına ulaşıldı. Lütfen resepsiyona başvurun.';

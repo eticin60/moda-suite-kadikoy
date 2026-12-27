@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import {
   Coffee,
@@ -17,8 +17,6 @@ import {
   Compass,
   Search,
   LogOut,
-  Download,
-  Copy,
   BedDouble,
   Utensils,
   Camera,
@@ -28,15 +26,9 @@ import {
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { trackSiteEvent } from '../utils/siteAnalytics';
+import { AreaChooser, CafeLoginDialog, HotelLoginDialog, WifiPanel, accessTexts, splitAccounts } from '../components/GuestAccess';
 import RewardGiftCardModal from '../components/RewardGiftCardModal';
 import Moda3DTouristGuide from '../components/Moda3DTouristGuide';
-
-const HOTEL_WIFI_NETWORKS = [
-  { id: 'kat1', ssid: 'MODASUITKAT1', pass: 'modasuit34', zone: '1. Kat & Lobi', band: '2.4 GHz' },
-  { id: 'kat1_5g', ssid: 'MODASUITKAT1 5ghz', pass: 'modasuit34', zone: '1. Kat Yüksek Hız', band: '5 GHz' },
-  { id: 'kat2', ssid: 'MODASUITKAT2', pass: 'modasuit34', zone: '2. Kat Süitler', band: '2.4 / 5 GHz' },
-  { id: 'bahce', ssid: 'MODA SUİT BAHÇE', pass: 'Modasuit34', zone: 'Arka Bahçe Avlu', band: 'Avlu Fiber' },
-];
 
 const ARKA_BAHCE_PHOTOS = [
   'assets/hotel/arka-bahce/arka-bahce1 (1).webp',
@@ -49,39 +41,6 @@ const ARKA_BAHCE_PHOTOS = [
   'assets/hotel/arka-bahce/arka-bahce1 (8).webp',
   'assets/hotel/arka-bahce/arka-bahce1 (9).webp',
 ];
-
-function downloadWifiMobileConfig(ssid, pass) {
-  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const uuid1 = `ms-wifi-${ssid.replace(/[^a-zA-Z0-9]/g, '')}-cfg`;
-  const uuid2 = `ms-wifi-${ssid.replace(/[^a-zA-Z0-9]/g, '')}-top`;
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>PayloadContent</key><array><dict>
-    <key>AutoJoin</key><true/>
-    <key>EncryptionType</key><string>WPA</string>
-    <key>HIDDEN_NETWORK</key><false/>
-    <key>Password</key><string>${esc(pass)}</string>
-    <key>PayloadDisplayName</key><string>${esc(ssid)}</string>
-    <key>PayloadIdentifier</key><string>com.modasuitehotel.wifi.${esc(uuid1)}</string>
-    <key>PayloadType</key><string>com.apple.wifi.managed</string>
-    <key>PayloadUUID</key><string>${esc(uuid1)}</string>
-    <key>PayloadVersion</key><integer>1</integer>
-    <key>SSID_STR</key><string>${esc(ssid)}</string>
-  </dict></array>
-  <key>PayloadDisplayName</key><string>Moda Suite Wi-Fi (${esc(ssid)})</string>
-  <key>PayloadIdentifier</key><string>com.modasuitehotel.profile.${esc(uuid2)}</string>
-  <key>PayloadType</key><string>Configuration</string>
-  <key>PayloadUUID</key><string>${esc(uuid2)}</string>
-  <key>PayloadVersion</key><integer>1</integer>
-</dict></plist>`;
-  const blob = new Blob([xml], { type: 'application/x-apple-aspen-config' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `${ssid.replace(/\s+/g, '_')}.mobileconfig`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-}
 
 const UI_I18N = {
   tr: {
@@ -230,6 +189,26 @@ const fmtTL = (n) => {
 const round2 = (n) => Math.round(Number(n) * 100) / 100;
 const todayLocal = () => new Date().toLocaleDateString('sv-SE');
 const TAB_IDS = ['vitrin', 'kahvalti', 'menu', 'odeme', 'odam', 'checkin', 'galeri', 'yorum', 'rehber'];
+// Sayfanın iki ayrı bölümü; menü ve hesap ikisinde de var
+const AREA_TABS = {
+  otel: ['odam', 'checkin', 'menu', 'odeme', 'rehber', 'yorum'],
+  bahce: ['vitrin', 'menu', 'kahvalti', 'odeme', 'galeri', 'yorum'],
+};
+const HOTEL_KEY = 'ms_otel_oturum';
+const CAFE_KEY = 'ms_bahce_oturum';
+// Yalnız sunucudan anahtar almış oturum saklanır; eski (anahtarsız) kayıtlar yok sayılır
+const readSession = (key) => {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || 'null');
+    return v?.token ? v : null;
+  } catch { return null; }
+};
+const writeSession = (key, v) => {
+  try {
+    if (v?.token) localStorage.setItem(key, JSON.stringify(v));
+    else localStorage.removeItem(key);
+  } catch {}
+};
 
 // RPC iki şekilde hata verir: error nesnesi veya {ok:false, error}. Başarıda null döner.
 function rpcFail(error, data) {
@@ -252,82 +231,6 @@ function parseMrzText(raw) {
   return { fullName, idNumber: docNo };
 }
 
-function WifiConnectPanel({ onNotice, compact = false }) {
-  const [qrMap, setQrMap] = useState({});
-
-  useEffect(() => {
-    let active = true;
-    Promise.all(
-      HOTEL_WIFI_NETWORKS.map(async (net) => {
-        const payload = `WIFI:T:WPA;S:${net.ssid};P:${net.pass};;`;
-        try {
-          const url = await QRCode.toDataURL(payload, { width: 140, margin: 1, color: { dark: '#080c0a', light: '#ffffff' } });
-          return [net.id, url];
-        } catch {
-          return [net.id, ''];
-        }
-      })
-    ).then((entries) => {
-      if (active) setQrMap(Object.fromEntries(entries));
-    });
-    return () => { active = false; };
-  }, []);
-
-  return (
-    <div className={`grid gap-3 ${compact ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-4'}`}>
-      {HOTEL_WIFI_NETWORKS.map((net) => (
-        <div
-          key={net.id}
-          className="rounded-2xl bg-black/45 border border-sky-300/20 hover:border-sky-300/45 p-3.5 flex flex-col justify-between gap-2.5 text-xs transition"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <div className="font-bold text-white flex items-center gap-1.5">
-                <Wifi className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-                <span>{net.ssid}</span>
-              </div>
-              <div className="text-[11px] text-gray-400 mt-0.5">{net.zone} • {net.band}</div>
-            </div>
-            {qrMap[net.id] && (
-              <img
-                src={qrMap[net.id]}
-                alt={`${net.ssid} Wi-Fi QR`}
-                className="w-14 h-14 rounded-lg bg-white p-0.5 shrink-0"
-              />
-            )}
-          </div>
-          <div className="rounded-xl bg-white/[0.04] border border-white/10 px-2.5 py-1.5 flex items-center justify-between">
-            <span className="text-gray-400">Şifre:</span>
-            <span className="font-mono font-bold text-amber-300">{net.pass}</span>
-          </div>
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                navigator.clipboard?.writeText(net.pass);
-                onNotice?.(`✅ ${net.ssid} şifresi kopyalandı: ${net.pass}`);
-              }}
-              className="py-1.5 px-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-bold text-[11px] flex items-center justify-center gap-1"
-            >
-              <Copy className="w-3 h-3" /> Şifre Kopyala
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                downloadWifiMobileConfig(net.ssid, net.pass);
-                onNotice?.(`🍏 ${net.ssid} Apple Wi-Fi profili indirildi — Ayarlar > Profil İndirildi'den yükleyin.`);
-              }}
-              className="py-1.5 px-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/35 text-sky-200 font-bold text-[11px] flex items-center justify-center gap-1"
-            >
-              <Download className="w-3 h-3" /> iOS Otomatik
-            </button>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export default function MusteriApp() {
   const params = new URLSearchParams(window.location.search);
   const urlTable = params.get('masa');
@@ -342,24 +245,25 @@ export default function MusteriApp() {
   });
   const L = UI_I18N[uiLang] || UI_I18N.tr;
 
-  const [hotelSession, setHotelSession] = useState(() => {
-    try { return JSON.parse(sessionStorage.getItem('ms_hotel_guest_session') || 'null'); } catch { return null; }
-  });
-  const [cafeSession, setCafeSession] = useState(() => {
-    try { return JSON.parse(sessionStorage.getItem('ms_cafe_member_session') || 'null'); } catch { return null; }
-  });
-  const [loginModal, setLoginModal] = useState(urlTip === 'otel' || urlTip === 'kafe' ? urlTip : '');
-  const [hotelAuth, setHotelAuth] = useState({ docKind: 'TC', idNumber: '', password: '' });
-  const [cafeAuthMode, setCafeAuthMode] = useState('login');
-  const [cafeAuth, setCafeAuth] = useState({ identifier: '', fullName: '', phone: '', email: '' });
-  const [authMsg, setAuthMsg] = useState('');
+  const A = accessTexts(uiLang);
 
-  useEffect(() => {
-    if (!loginModal) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape') setLoginModal(''); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [loginModal]);
+  const [hotelSession, setHotelSession] = useState(() => readSession(HOTEL_KEY));
+  const [cafeSession, setCafeSession] = useState(() => readSession(CAFE_KEY));
+  const [area, setArea] = useState(() => {
+    if (urlTip === 'otel' || urlRoom || urlCheckin) return 'otel';
+    if (urlTip === 'kafe' || urlTable) return 'bahce';
+    if (TAB_IDS.includes(urlTab)) return AREA_TABS.bahce.includes(urlTab) ? 'bahce' : 'otel';
+    if (readSession(HOTEL_KEY)) return 'otel';
+    if (readSession(CAFE_KEY)) return 'bahce';
+    return '';
+  });
+  const [loginModal, setLoginModal] = useState(() => (
+    (urlTip === 'otel' && !readSession(HOTEL_KEY)) || (urlTip === 'kafe' && !readSession(CAFE_KEY)) ? urlTip : ''));
+  const [cafeAuthMode, setCafeAuthMode] = useState('login');
+  const [authMsg, setAuthMsg] = useState('');
+  const closeLogin = useCallback(() => setLoginModal(''), []);
+  const openHotelLogin = () => { setAuthMsg(''); setLoginModal('otel'); };
+  const openCafeLogin = (mode) => { setCafeAuthMode(mode); setLoginModal('kafe'); };
 
   useEffect(() => {
     if (!loginModal) setAfterLoginTab('odam');
@@ -367,18 +271,27 @@ export default function MusteriApp() {
 
   const activeRoomNum = hotelSession?.room_number || urlRoom;
   const isHotelGuest = Boolean(activeRoomNum);
-  const unitLabel = hotelSession
-    ? `${hotelSession.full_name} • Oda ${hotelSession.room_number} (%10 İndirim)`
-    : cafeSession
-    ? `🌿 ${cafeSession.full_name} (Arka Bahçe Üyesi)`
-    : urlRoom
-    ? `Oda ${urlRoom} (Moda Suite Hotel)`
-    : urlTable
+  const unitLabel = area === 'otel' && hotelSession
+    ? `${hotelSession.full_name} • Oda ${hotelSession.room_number}`
+    : area === 'bahce' && cafeSession
+    ? `🌿 ${cafeSession.full_name}`
+    : urlRoom && area !== 'bahce'
+    ? `Oda ${urlRoom}`
+    : urlTable && area !== 'otel'
     ? `Bahçe Masa ${urlTable.padStart(2, '0')}`
-    : 'Arka Bahçe @ Moda Suite';
+    : area === 'otel' ? 'Moda Suite Hotel' : 'Arka Bahçe @ Moda Suite';
 
   // QR ile gelen (masa/oda) misafir doğrudan menüye düşer
-  const [activeTab, setActiveTab] = useState(urlCheckin ? 'checkin' : TAB_IDS.includes(urlTab) ? urlTab : (urlRoom || urlTable) ? 'menu' : 'vitrin');
+  const [activeTab, setTab] = useState(urlCheckin ? 'checkin' : TAB_IDS.includes(urlTab) ? urlTab : (urlRoom || urlTable) ? 'menu' : area === 'otel' ? 'odam' : 'vitrin');
+  // Sekme öteki bölüme aitse bölüm de değişir
+  const setActiveTab = (tab) => {
+    setTab(tab);
+    if (!AREA_TABS[area]?.includes(tab)) setArea(AREA_TABS.otel.includes(tab) ? 'otel' : 'bahce');
+  };
+  const pickArea = (next) => {
+    setArea(next);
+    if (!area || !AREA_TABS[next].includes(activeTab)) setTab(AREA_TABS[next][0]);
+  };
   const [deliveryMode, setDeliveryMode] = useState(urlRoom ? 'room' : 'garden');
   const [selectedUnit, setSelectedUnit] = useState(urlRoom ? `Oda ${urlRoom}` : urlTable ? `Masa ${urlTable.padStart(2, '0')}` : '');
   const [splitMode, setSplitMode] = useState('full');
@@ -443,6 +356,8 @@ export default function MusteriApp() {
   const [checkinResult, setCheckinResult] = useState(null);
   const [checkinErr, setCheckinErr] = useState('');
   const [guestAmenities, setGuestAmenities] = useState([]);
+  const [cafeOrders, setCafeOrders] = useState([]);
+  const { wifi: wifiNetworks, others: tvAccounts } = splitAccounts(guestAmenities);
 
   // Google Yorum
   const [privateNote, setPrivateNote] = useState('');
@@ -477,20 +392,80 @@ export default function MusteriApp() {
     return () => { active = false; };
   }, [tableBooked]);
 
+  const closeHotelSession = (message) => {
+    writeSession(HOTEL_KEY, null);
+    setHotelSession(null);
+    setGuestAmenities([]);
+    setMyRoomOrders([]);
+    setPayMethod('pos_kart');
+    if (message) setOrderNotice(message);
+  };
+
+  // Otel oturumu canlı doğrulanır: çıkış yapılınca kapanır, odaya giriş yapılınca Wi-Fi ve hesaplar kendiliğinden açılır
+  const hotelToken = hotelSession?.token;
   useEffect(() => {
-    if (!hotelSession?.reservation_code) return;
-    supabase.rpc('get_guest_digital_amenities', { p_reservation_code: hotelSession.reservation_code }).then(({ data }) => {
-      if (data) setGuestAmenities(data);
-    });
-    if (hotelSession.room_number) {
-      supabase
-        .rpc('guest_my_orders', { p_room: String(hotelSession.room_number), p_reservation_code: hotelSession.reservation_code })
-        .then(({ data, error }) => {
-          setRoomOrdersFailed(Boolean(error));
-          if (data) setMyRoomOrders(data);
-        });
-    }
-  }, [hotelSession]);
+    if (!hotelToken) return undefined;
+    let active = true;
+    const check = async () => {
+      const { data, error } = await supabase.rpc('guest_session_info', { p_token: hotelToken }).then((r) => r, () => ({ error: true }));
+      if (!active || error || !data) return; // bağlantı yoksa oturum korunur
+      if (data.ok !== true) { closeHotelSession(accessTexts(uiLang).sessionEnded); return; }
+      const { accounts, ok, ...stay } = data;
+      setGuestAmenities(accounts || []);
+      setHotelSession((prev) => {
+        if (prev?.token !== hotelToken || Object.keys(stay).every((k) => prev[k] === stay[k])) return prev;
+        const next = { ...prev, ...stay };
+        writeSession(HOTEL_KEY, next);
+        return next;
+      });
+    };
+    const onShow = () => { if (document.visibilityState === 'visible') check(); };
+    check();
+    const timer = setInterval(onShow, 60000);
+    document.addEventListener('visibilitychange', onShow);
+    return () => { active = false; clearInterval(timer); document.removeEventListener('visibilitychange', onShow); };
+  }, [hotelToken]);
+
+  useEffect(() => {
+    if (!hotelSession?.checked_in || !hotelSession.room_number) return;
+    supabase
+      .rpc('guest_my_orders', { p_room: String(hotelSession.room_number), p_reservation_code: hotelSession.reservation_code })
+      .then(({ data, error }) => {
+        setRoomOrdersFailed(Boolean(error));
+        if (data) setMyRoomOrders(data);
+      });
+  }, [hotelSession, lastOrder]);
+
+  // Arka Bahçe üyesi: önceki siparişler gelir, masa formunda ad ve telefon hazır olur
+  const cafeToken = cafeSession?.token;
+  useEffect(() => {
+    if (!cafeToken) { setCafeOrders([]); return undefined; }
+    let active = true;
+    supabase.rpc('cafe_member_info', { p_token: cafeToken }).then(({ data, error }) => {
+      if (!active || error || !data) return;
+      if (data.ok !== true) {
+        writeSession(CAFE_KEY, null);
+        setCafeSession(null);
+        setOrderNotice(accessTexts(uiLang).gardenEnded);
+        return;
+      }
+      setCafeOrders(data.orders || []);
+      setTableForm((f) => ({ ...f, guest_name: f.guest_name || data.full_name || '', phone: f.phone || data.phone || '' }));
+    }, () => {});
+    return () => { active = false; };
+  }, [cafeToken, lastOrder]);
+
+  // Kimlik no + oda no ile giriş; online giriş formundan sonra da çağrılır. Hata metni ya da null döner.
+  const loginHotel = async (idNumber, room, tab) => {
+    const { data, error } = await supabase.rpc('hotel_guest_login', { p_id_number: idNumber, p_password: String(room) });
+    if (error || !data || data.ok === false) return data?.error || error?.message || L.netErr;
+    writeSession(HOTEL_KEY, data);
+    setHotelSession(data);
+    if (data.checked_in) setPayMethod('oda_folyo');
+    if (deliveryMode === 'room') setSelectedUnit(`Oda ${data.room_number}`);
+    if (tab) setActiveTab(tab);
+    return null;
+  };
 
   useEffect(() => {
     if (!checkInDate || !checkOutDate || checkOutDate <= checkInDate) { setAvailableRooms([]); setAvailStatus('range'); return undefined; }
@@ -604,7 +579,7 @@ export default function MusteriApp() {
   };
 
   // Gösterilen tutarlar tahmindir; kesin tutarı sunucu hesaplar
-  const discountEligible = Boolean(hotelSession?.reservation_code);
+  const discountEligible = Boolean(hotelSession?.checked_in);
   const subtotal = round2(cart.reduce((s, c) => s + Number(c.price) * c.qty, 0));
   const discount = discountEligible ? round2(subtotal * 0.1) : 0;
   const afterDisc = round2(subtotal - discount);
@@ -643,6 +618,8 @@ export default function MusteriApp() {
         return;
       }
       const itemsSummary = cart.map((c) => `${c.qty}x ${c.name}`).join(', ');
+      // Üye siparişi kendi geçmişine bağlanır (bağlanmazsa sipariş yine geçerlidir)
+      if (cafeToken && !hotelSession) await supabase.rpc('cafe_member_link_order', { p_token: cafeToken, p_order_code: data.order_code }).then(() => {}, () => {});
       setLastOrder({ ...data, unit: selectedUnit, items: itemsSummary });
       setCart([]);
       setOrderNotice('');
@@ -683,7 +660,7 @@ export default function MusteriApp() {
       if (fail) { setTableErr(fail); return; }
       const code = data.booking_code || `#${String(data.id).slice(0, 4).toUpperCase()}`;
       setTableBooked({ code, ...tableForm });
-      setTableForm((f) => ({ ...f, guest_name: '', phone: '' }));
+      setTableForm((f) => ({ ...f, guest_name: cafeSession?.full_name || '', phone: cafeSession?.phone || '' }));
       trackSiteEvent('table_reservation', { count: tableForm.guest_count, date: tableForm.reserved_date, zone: tableForm.zone_preference }, uiLang);
       sendGuestPush('🌿 Arka Bahçe Masa Rezervasyonu', `${tableForm.guest_name.trim()} • ${tableForm.guest_count} kişi (${tableForm.reserved_date} ${tableForm.reserved_time})`, 'guest-table', ['patron', 'developer', 'reception'], 'table', String(data.id));
     } catch {
@@ -748,11 +725,9 @@ export default function MusteriApp() {
       }
       setCheckinResult(data);
       setCheckinDone(true);
-      // Sunucu kodu yalnız biz gönderdiysek geri döner
-      if (code) {
-        const { data: am } = await supabase.rpc('get_guest_digital_amenities', { p_reservation_code: code });
-        if (Array.isArray(am)) setGuestAmenities(am);
-      }
+      sendGuestPush('🪪 Online giriş', `Oda ${data?.room_number || urlRoom || '?'} • ${checkinForm.fullName} online giriş bilgilerini gönderdi`, 'guest-checkin', ['patron', 'developer', 'reception'], 'guest_checkin');
+      // Aynı bilgilerle misafir oturumu açılır; resepsiyon girişi yapınca Wi-Fi bu ekranda görünür
+      if (data?.room_number && !hotelSession) await loginHotel(checkinForm.idNumber, data.room_number);
     } catch {
       setCheckinErr('Bağlantı hatası, lütfen tekrar deneyin.');
     } finally {
@@ -829,49 +804,35 @@ export default function MusteriApp() {
               <span className="w-2 h-2 rounded-full bg-emerald-400" />
               {unitLabel}
             </span>
-            {hotelSession ? (
+            {area && (
+              <div role="group" className="flex items-center rounded-full bg-black/30 border border-white/15 p-0.5 text-xs">
+                {[['otel', A.switchHotel, 'bg-amber-400'], ['bahce', A.switchGarden, 'bg-emerald-500']].map(([id, label, on]) => (
+                  <button key={id} type="button" aria-pressed={area === id} onClick={() => pickArea(id)} className={`px-3 rounded-full font-bold transition ${area === id ? `${on} text-black` : 'text-stone-300'}`}>{label}</button>
+                ))}
+              </div>
+            )}
+            {(area === 'otel' ? hotelSession : area === 'bahce' && cafeSession) ? (
               <button
                 type="button"
                 onClick={() => {
-                  try { sessionStorage.removeItem('ms_hotel_guest_session'); } catch {}
-                  setHotelSession(null);
-                  setGuestAmenities([]);
-                  setMyRoomOrders([]);
-                  setPayMethod('pos_kart');
-                  setOrderNotice('Otel misafir oturumundan çıkış yapıldı.');
+                  const token = area === 'otel' ? hotelToken : cafeToken;
+                  if (token) supabase.rpc('guest_session_end', { p_token: token }).then(() => {}, () => {});
+                  if (area === 'otel') { closeHotelSession(''); return; }
+                  writeSession(CAFE_KEY, null);
+                  setCafeSession(null);
+                  setTableForm((f) => ({ ...f, guest_name: '', phone: '' }));
                 }}
-                className="px-3 py-1.5 rounded-full bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 text-xs font-semibold flex items-center gap-1 transition"
+                className="px-3 py-1.5 rounded-full bg-rose-500/15 border border-rose-400/35 text-rose-200 text-xs font-semibold flex items-center gap-1"
               >
                 <LogOut className="w-3 h-3" /> {L.logoutBtn}
               </button>
-            ) : (
+            ) : area && (
               <button
                 type="button"
-                onClick={() => { setAuthMsg(''); setLoginModal('otel'); }}
-                className="px-3 py-1.5 rounded-full bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-amber-200 text-xs font-semibold transition"
+                onClick={() => (area === 'otel' ? openHotelLogin() : openCafeLogin('login'))}
+                className={`px-3 py-1.5 rounded-full border text-xs font-semibold ${area === 'otel' ? 'bg-amber-400/15 border-amber-400/35 text-amber-200' : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'}`}
               >
-                {L.hotelLoginBtn}
-              </button>
-            )}
-            {cafeSession ? (
-              <button
-                type="button"
-                onClick={() => {
-                  try { sessionStorage.removeItem('ms_cafe_member_session'); } catch {}
-                  setCafeSession(null);
-                  setOrderNotice('Arka Bahçe Kafe oturumundan çıkış yapıldı.');
-                }}
-                className="px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 text-xs font-semibold flex items-center gap-1 transition"
-              >
-                <LogOut className="w-3 h-3" /> {cafeSession.full_name?.split(' ')[0] || 'Üye'} ({cafeSession.loyalty_points || 0}p)
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => { setAuthMsg(''); setCafeAuthMode('login'); setLoginModal('kafe'); }}
-                className="px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/10 border border-white/10 text-emerald-300 text-xs font-semibold transition"
-              >
-                {L.cafeLoginBtn}
+                🔑 {area === 'otel' ? A.login : `${A.login} / ${A.register}`}
               </button>
             )}
             {discountEligible && (
@@ -904,7 +865,7 @@ export default function MusteriApp() {
             { id: 'galeri', label: L.tabGaleri, icon: Camera },
             { id: 'yorum', label: L.tabYorum, icon: Star },
             { id: 'rehber', label: L.tabRehber, icon: Compass },
-          ].map((tab) => {
+          ].filter((tab) => AREA_TABS[area]?.includes(tab.id)).sort((x, y) => AREA_TABS[area].indexOf(x.id) - AREA_TABS[area].indexOf(y.id)).map((tab) => {
             const active = activeTab === tab.id;
             return (
               <button
@@ -925,8 +886,9 @@ export default function MusteriApp() {
       </header>
 
       <main className="relative z-10 max-w-6xl mx-auto px-4 pt-5 pb-28 space-y-6">
+        {!area && <AreaChooser lang={uiLang} onPick={pickArea} />}
         {/* Saat Bazlı Akıllı Dijital Konsiyerj Karşılama Şeridi */}
-        {(() => {
+        {area && (() => {
           const hr = new Date().getHours();
           const slot = hr >= 6 && hr < 12
             ? { badge: 'Günaydın • 09:30–11:30', text: 'Arka Bahçe’de Ege Serpme Kahvaltı & taze demleme çay saati.', cta: 'Kahvaltıyı Gör →', tab: 'kahvalti' }
@@ -982,7 +944,7 @@ export default function MusteriApp() {
         )}
 
         {/* TAB 1: ARKA BAHÇE VİTRİN, AVLU İLLÜSTRASYONU & DİJİTAL VIP KART */}
-        {activeTab === 'vitrin' && (
+        {area && activeTab === 'vitrin' && (
           <div className="space-y-6">
             <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-white/[0.13] via-white/[0.06] to-[#0a1226]/80 backdrop-blur-2xl border border-amber-300/35 shadow-[0_30px_80px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.28)] p-6 sm:p-8 space-y-7">
               <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-amber-400/15 blur-3xl" aria-hidden="true" />
@@ -1048,36 +1010,21 @@ export default function MusteriApp() {
                   <div className="text-[11px] text-stone-300 mt-0.5">Taksi &amp; WhatsApp Destek</div>
                 </a>
               </div>
-              {/* Misafir & Sadakat Üyeliği Hızlı Giriş Şeridi */}
-              {!hotelSession && !cafeSession && (
-                <div className="relative z-10 rounded-2xl bg-[#0a1328]/75 border border-white/12 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                  <div className="text-xs text-stone-200">
-                    <strong className="text-amber-300">Otel &amp; Kafe Üye Girişi:</strong>{' '}
-                    Otel konuklarına <span className="text-emerald-300 font-semibold">%10 indirim &amp; oda folyosu</span>, kafe üyelerine sadakat puanı.
+              {/* Arka Bahçe üyeliği (otel girişinden ayrı) */}
+              {!cafeSession ? (
+                <div className="relative z-10 rounded-2xl bg-[#0a1328]/75 border border-emerald-300/25 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+                  <p className="text-stone-200 flex-1 min-w-[200px]"><strong className="text-emerald-300">{A.gardenTitle}:</strong> {A.gardenHint}</p>
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => openCafeLogin('login')} className="px-4 rounded-xl bg-white/10 border border-white/20 text-white font-bold">{A.login}</button>
+                    <button type="button" onClick={() => openCafeLogin('register')} className="px-4 rounded-xl bg-emerald-500 text-black font-bold">{A.register}</button>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => { setAuthMsg(''); setLoginModal('otel'); }}
-                      className="px-3 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 text-amber-200 font-bold transition"
-                    >
-                      🏨 Otel Misafiri Girişi
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setAuthMsg(''); setCafeAuthMode('login'); setLoginModal('kafe'); }}
-                      className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold transition"
-                    >
-                      🔑 Kafe Giriş
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setAuthMsg(''); setCafeAuthMode('register'); setLoginModal('kafe'); }}
-                      className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold transition"
-                    >
-                      ✨ Ücretsiz Üye Ol
-                    </button>
-                  </div>
+                </div>
+              ) : (
+                <div className="relative z-10 rounded-2xl bg-[#0a1328]/75 border border-emerald-300/25 px-4 py-3 space-y-2 text-sm">
+                  <div className="font-bold text-emerald-300">{A.myOrders}</div>
+                  {cafeOrders.length === 0 ? <p className="text-stone-300">{A.noOrders}</p> : cafeOrders.map((o) => (
+                    <div key={o.order_code} className="flex justify-between gap-3 text-stone-200"><span>{String(o.created_at).slice(0, 10)} • #{o.order_code}</span><strong>₺{fmtTL(o.total_amount)}</strong></div>
+                  ))}
                 </div>
               )}
 
@@ -1388,7 +1335,7 @@ export default function MusteriApp() {
         )}
 
         {/* TAB 2: KAHVALTI & ETKİNLİKLER (YENİ) */}
-        {activeTab === 'kahvalti' && (
+        {area && activeTab === 'kahvalti' && (
           <section className="space-y-6">
             <div className="rounded-3xl bg-gradient-to-br from-[#132042]/85 to-[#0a1226]/90 backdrop-blur-2xl border border-emerald-400/30 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-6 sm:p-8 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1469,7 +1416,7 @@ export default function MusteriApp() {
         )}
 
         {/* TAB 3: QR MENÜ & ODA SERVİSİ */}
-        {activeTab === 'menu' && (
+        {area && activeTab === 'menu' && (
           <section className="space-y-5">
             <div className="rounded-2xl bg-[#0f1a36]/80 backdrop-blur-2xl border border-white/15 p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
@@ -1574,7 +1521,7 @@ export default function MusteriApp() {
         )}
 
         {/* TAB 3: ADİSYON & HESAP BÖLÜŞME */}
-        {activeTab === 'odeme' && (
+        {area && activeTab === 'odeme' && (
           <section className="rounded-3xl bg-[#0f1a36]/80 backdrop-blur-2xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-5 sm:p-7 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-serif text-2xl font-bold text-white">🧾 Canlı Adisyon &amp; Hesap Bölüşme</h2>
@@ -1656,18 +1603,18 @@ export default function MusteriApp() {
         )}
 
         {/* TAB 5: OTEL MİSAFİRİ MERKEZİ — ODAM, 4 AĞLI FİBER WI-FI & KONSİYERJ */}
-        {activeTab === 'odam' && (
+        {area && activeTab === 'odam' && (
           <section className="space-y-6">
             <div className="rounded-3xl bg-gradient-to-br from-[#132042]/85 to-[#0a1226]/90 backdrop-blur-2xl border border-sky-300/30 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-5 sm:p-7 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <span className="text-[11px] uppercase tracking-widest text-sky-300 font-bold">MODA SUITE HOTEL MİSAFİRLERİ &amp; ARKA BAHÇE FİBER AĞLARI</span>
+                  <span className="text-[11px] uppercase tracking-widest text-sky-300 font-bold">MODA SUITE HOTEL MİSAFİRLERİ</span>
                   <h2 className="font-serif text-2xl font-bold text-white mt-0.5">🏨 Odam, Fiber Wi-Fi &amp; Konsiyerj Merkezi</h2>
                 </div>
                 {!hotelSession && (
                   <button
                     type="button"
-                    onClick={() => { setAuthMsg(''); setLoginModal('otel'); }}
+                    onClick={openHotelLogin}
                     className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs"
                   >
                     🔑 T.C. Kimlik / Pasaport ile Giriş Yap
@@ -1695,22 +1642,22 @@ export default function MusteriApp() {
                   <div className="rounded-2xl bg-black/45 border border-emerald-400/30 p-3.5">
                     <div className="text-gray-400">Otel Ayrıcalığı</div>
                     <div className="font-bold text-emerald-300">%10 Arka Bahçe İndirimi</div>
-                    <div className="text-gray-300">Oda hesabına yansıtma aktif</div>
+                    <div className="text-gray-300">{hotelSession.checked_in ? 'Oda hesabına yansıtma aktif' : 'Odaya girişinizle başlar'}</div>
                   </div>
                 </div>
               ) : (
                 <div className="rounded-2xl bg-amber-500/10 border border-amber-400/30 p-4 text-xs text-amber-100 flex flex-wrap items-center justify-between gap-3">
                   <span>Odanıza özel dijital TV hesapları, canlı oda folyosu ve kat hizmetleri talepleri için resepsiyona kayıtlı <strong>T.C. Kimlik / Pasaport</strong> numaranızla giriş yapın.</span>
-                  <button type="button" onClick={() => setLoginModal('otel')} className="px-3.5 py-1.5 rounded-lg bg-amber-400 text-black font-bold shrink-0">Giriş Yap →</button>
+                  <button type="button" onClick={openHotelLogin} className="px-3.5 py-1.5 rounded-lg bg-amber-400 text-black font-bold shrink-0">Giriş Yap →</button>
                 </div>
               )}
 
               <div className="space-y-2.5">
-                <div className="text-xs font-bold uppercase tracking-wider text-sky-300">📶 Tek Tık / QR Fiber Wi-Fi Bağlantısı (Katınıza En Yakın Ağı Seçin)</div>
-                <WifiConnectPanel onNotice={setOrderNotice} />
+                <div className="text-sm font-bold text-sky-300">📶 Wi-Fi</div>
+                <WifiPanel lang={uiLang} session={hotelSession} networks={wifiNetworks} onNotice={setOrderNotice} onLogin={openHotelLogin} />
               </div>
 
-              {hotelSession && (
+              {hotelSession?.checked_in && (
                 <div className="grid lg:grid-cols-2 gap-4 pt-2 border-t border-white/10 text-xs">
                   <div className="rounded-2xl bg-black/40 border border-white/10 p-4 space-y-2.5">
                     <div className="font-bold text-amber-300">🧹 Canlı Kat Hizmetleri &amp; Resepsiyon Talebi</div>
@@ -1723,7 +1670,7 @@ export default function MusteriApp() {
                   </div>
                   <div className="rounded-2xl bg-black/40 border border-white/10 p-4 space-y-2">
                     <div className="font-bold text-emerald-300">🧾 Oda Siparişleriniz &amp; Dijital Hesaplar</div>
-                    {guestAmenities.length > 0 && guestAmenities.map((am, idx) => (
+                    {tvAccounts.map((am, idx) => (
                       <div key={idx} className="rounded-xl bg-white/5 px-3 py-2 flex flex-wrap justify-between gap-2">
                         <span className="font-bold text-amber-300 flex items-center gap-1"><Tv className="w-3.5 h-3.5" /> {am.service_name}</span>
                         <span className="font-mono text-white">{am.account_email} • {am.account_secret}</span>
@@ -1751,7 +1698,7 @@ export default function MusteriApp() {
         )}
 
         {/* TAB 6: SELF CHECK-IN, KİMLİK OCR & ODA İÇİ AKILLI TABLET */}
-        {activeTab === 'checkin' && (
+        {area && activeTab === 'checkin' && (
           <section className="space-y-6">
             <div className="rounded-3xl bg-gradient-to-br from-[#132042]/85 to-[#0a1226]/90 backdrop-blur-2xl border border-amber-400/30 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-5 sm:p-7 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1773,7 +1720,7 @@ export default function MusteriApp() {
                 <div className="space-y-4">
                   <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-5 space-y-3 text-sm">
                     <div className="font-bold text-emerald-300 flex items-center gap-2">
-                      <CheckCircle2 className="w-5 h-5" /> Self Check-in kaydınız alındı!
+                      <CheckCircle2 className="w-5 h-5" /> Bilgileriniz resepsiyona ulaştı. Girişte kimliğinizi göstermeniz yeterli.
                     </div>
                     {checkinResult && (checkinResult.reservation_code || checkinResult.room_number) && (
                       <div className="text-xs text-gray-200">
@@ -1784,17 +1731,13 @@ export default function MusteriApp() {
                     )}
                     <div className="grid sm:grid-cols-2 gap-3 text-xs text-gray-200">
                       <div className="rounded-xl bg-black/40 p-3 flex items-center gap-2">
-                        <Wifi className="w-4 h-4 text-amber-400 shrink-0" />
-                        <span>Wi-Fi: <strong>MODASUITKAT1 / KAT2</strong> • Şifre: <strong className="text-amber-300">modasuit34</strong></span>
-                      </div>
-                      <div className="rounded-xl bg-black/40 p-3 flex items-center gap-2">
                         <Clock className="w-4 h-4 text-emerald-400 shrink-0" />
                         <span>Arka Bahçe Kahvaltı: <strong>09:30 – 11:30</strong> (Check-out: 11:00)</span>
                       </div>
                       <div className="sm:col-span-2">
-                        <WifiConnectPanel onNotice={setOrderNotice} compact />
+                        <WifiPanel lang={uiLang} session={hotelSession} networks={wifiNetworks} onNotice={setOrderNotice} onLogin={openHotelLogin} />
                       </div>
-                      {guestAmenities.map((am, idx) => (
+                      {tvAccounts.map((am, idx) => (
                         <div key={idx} className="rounded-xl bg-black/40 p-3 sm:col-span-2 flex flex-wrap justify-between gap-2">
                           <span className="font-bold text-amber-300 flex items-center gap-1.5"><Tv className="w-4 h-4" /> {am.service_name}</span>
                           <span className="font-mono text-white">{am.account_email} • Şifre: {am.account_secret}</span>
@@ -1829,7 +1772,7 @@ export default function MusteriApp() {
                   <input placeholder="Uyruk (TR, DE, RU...)" value={checkinForm.nationality} onChange={(e) => setCheckinForm({ ...checkinForm, nationality: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-white" />
                   <input placeholder="Telefon (05xx...)" value={checkinForm.phone} onChange={(e) => setCheckinForm({ ...checkinForm, phone: e.target.value })} className="rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-white" />
                   <button type="submit" disabled={checkinBusy} className="sm:col-span-2 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-black font-bold disabled:opacity-60">
-                    {checkinBusy ? L.sending : 'Kimliği Doğrula & Giriş Bilgilerini Al'}
+                    {checkinBusy ? L.sending : 'Bilgilerimi Resepsiyona Gönder'}
                   </button>
                 </form>
               )}
@@ -1847,8 +1790,8 @@ export default function MusteriApp() {
                   </div>
                   <div className="p-3 rounded-xl bg-black/45 border border-white/10 space-y-1.5">
                     <div className="text-gray-400">📶 Fiber Wi-Fi</div>
-                    <div className="font-mono text-amber-300 font-bold">modasuit34</div>
-                    <button type="button" onClick={() => setActiveTab('odam')} className="w-full py-1.5 rounded-lg bg-amber-400 text-black font-bold">4 Ağ &amp; QR Aç</button>
+                    <div className="text-gray-300">{hotelSession?.checked_in ? 'Şifreniz hazır' : 'Odaya girişten sonra açılır'}</div>
+                    <button type="button" onClick={() => setActiveTab('odam')} className="w-full py-1.5 rounded-lg bg-amber-400 text-black font-bold">Wi-Fi Bilgisi</button>
                   </div>
                   <div className="p-3 rounded-xl bg-black/45 border border-white/10 space-y-1.5">
                     <div className="text-gray-400">☎️ Konsiyerj</div>
@@ -1862,7 +1805,7 @@ export default function MusteriApp() {
         )}
 
         {/* TAB 7: AVLU GALERİ & SIK SORULAN SORULAR (YENİ) */}
-        {activeTab === 'galeri' && (
+        {area && activeTab === 'galeri' && (
           <section className="space-y-6">
             <div className="rounded-3xl bg-gradient-to-br from-[#132042]/85 to-[#0a1226]/90 backdrop-blur-2xl border border-emerald-400/30 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-5 sm:p-7 space-y-5">
               <div>
@@ -1910,7 +1853,7 @@ export default function MusteriApp() {
               <div className="grid sm:grid-cols-2 gap-3 pt-4 border-t border-white/10 text-xs">
                 {[
                   ['⏰ Giriş – Çıkış & Kahvaltı Saatleri', 'Otel girişi 12:00, çıkış 11:00’dir (müsaitliğe göre geç çıkış planlanır). Arka Bahçe 08:30–23:30 açık; Ege Serpme Kahvaltı 09:30–11:30 servis edilir.'],
-                  ['📶 500 Mbps Fiber Wi-Fi & Çalışma', 'Avlu için MODA SUİT BAHÇE (Şifre: Modasuit34), odalar için kat ağları (modasuit34) aktiftir. Odam & Wi-Fi sekmesinden tek tıkla bağlanabilirsiniz.'],
+                  ['📶 500 Mbps Fiber Wi-Fi & Çalışma', 'Bahçede ve odalarda hızlı Wi-Fi vardır. Bahçe misafirlerimiz şifreyi personelimizden alır; otel misafirleri odaya giriş yaptıktan sonra Otel bölümünde görür.'],
                   ['🐾 Evcil Hayvan & %10 Otel İndirimi', 'Arka Bahçe avlusu evcil hayvan dostudur. Otel misafirlerimize tüm kafe-restoran ve oda servisi harcamalarında %10 indirim uygulanır.'],
                   ['🚗 Ulaşım & Bitişik Otopark', 'Kadıköy Rıhtım Vapur, Metro ve Tramvaya 5–6 dk yürüme mesafesindedir; binamızın hemen bitişiğinde ücretli otopark bulunur.'],
                   ['🛁 Özel Jakuzi & Türk Hamamı', 'Oda 10’da özel jakuzi ve deniz manzaralı çatı terası, Oda 2’de ise odaya özel mermer Türk hamamı ve bahçe oturma alanı yer alır.'],
@@ -1929,7 +1872,7 @@ export default function MusteriApp() {
         )}
 
         {/* TAB 8: GOOGLE YORUM & GÖRÜŞ (puana göre yönlendirme yok) */}
-        {activeTab === 'yorum' && (
+        {area && activeTab === 'yorum' && (
           <section className="rounded-3xl bg-gradient-to-br from-[#132042]/85 to-[#0a1226]/90 backdrop-blur-2xl border border-amber-400/30 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-6 sm:p-8 text-center max-w-3xl mx-auto space-y-5">
             <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 text-xs font-bold">
               ⭐ Arka Bahçe &amp; Moda Suite Misafir Memnuniyeti
@@ -1959,154 +1902,45 @@ export default function MusteriApp() {
             </div>
           </section>
         )}
-        {activeTab === 'rehber' && <Moda3DTouristGuide />}
+        {area && activeTab === 'rehber' && <Moda3DTouristGuide />}
       </main>
 
-      {/* OTEL & KAFE MÜŞTERİ GİRİŞ MODALI */}
-      {loginModal && (
-        <div
-          onClick={() => setLoginModal('')}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-            className="max-w-md w-full max-h-[92vh] overflow-y-auto rounded-3xl bg-gradient-to-br from-[#132042] to-[#0a1226] backdrop-blur-2xl border border-amber-400/35 p-6 space-y-4 text-xs shadow-[0_28px_70px_rgba(0,0,0,0.7)]"
-          >
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <div className="flex gap-2">
-                <button type="button" onClick={() => { setAuthMsg(''); setLoginModal('otel'); }} className={`px-3 py-1.5 rounded-lg font-bold ${loginModal === 'otel' ? 'bg-amber-400 text-black' : 'bg-white/10 text-gray-300'}`}>🏨 Otel Misafiri</button>
-                <button type="button" onClick={() => { setAuthMsg(''); setLoginModal('kafe'); }} className={`px-3 py-1.5 rounded-lg font-bold ${loginModal === 'kafe' ? 'bg-emerald-500 text-black' : 'bg-white/10 text-gray-300'}`}>🌿 Arka Bahçe Kafe</button>
-              </div>
-              <button type="button" onClick={() => setLoginModal('')} className="w-7 h-7 rounded-full bg-white/10 text-white font-bold">✕</button>
-            </div>
-
-            {authMsg && <div className="rounded-xl bg-rose-500/15 border border-rose-400/35 p-2.5 text-rose-200">{authMsg}</div>}
-
-            {loginModal === 'otel' ? (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (loginBusy) return;
-                  setAuthMsg('');
-                  setLoginBusy(true);
-                  try {
-                    const { data, error } = await supabase.rpc('hotel_guest_login', {
-                      p_id_number: hotelAuth.idNumber,
-                      p_password: hotelAuth.password,
-                    });
-                    if (error || !data) { setAuthMsg(error?.message || L.netErr); return; }
-                    try { sessionStorage.setItem('ms_hotel_guest_session', JSON.stringify(data)); } catch {}
-                    setHotelSession(data);
-                    setPayMethod('oda_folyo');
-                    if (deliveryMode === 'room') setSelectedUnit(`Oda ${data.room_number}`);
-                    setLoginModal('');
-                    setActiveTab(afterLoginTab);
-                    setAfterLoginTab('odam');
-                    setOrderNotice(`Hoş geldiniz ${data.full_name}! Oda ${data.room_number} (%10 indirim & Odam Merkezi) açıldı.`);
-                    const { data: am } = await supabase.rpc('get_guest_digital_amenities', { p_reservation_code: data.reservation_code });
-                    if (Array.isArray(am)) setGuestAmenities(am);
-                  } catch {
-                    setAuthMsg(L.netErr);
-                  } finally {
-                    setLoginBusy(false);
-                  }
-                }}
-                className="space-y-3"
-              >
-                <p className="text-gray-300">{L.hotelModalHint}</p>
-                <div className="grid grid-cols-3 gap-1.5">
-                  <button type="button" onClick={() => setHotelAuth({ ...hotelAuth, docKind: 'TC' })} className={`py-2 rounded-lg font-bold border ${hotelAuth.docKind === 'TC' ? 'bg-amber-400/20 border-amber-400 text-amber-200' : 'bg-black/40 border-white/10 text-gray-400'}`}>🇹🇷 T.C. Kimlik</button>
-                  <button type="button" onClick={() => setHotelAuth({ ...hotelAuth, docKind: 'EHLIYET' })} className={`py-2 rounded-lg font-bold border ${hotelAuth.docKind === 'EHLIYET' ? 'bg-amber-400/20 border-amber-400 text-amber-200' : 'bg-black/40 border-white/10 text-gray-400'}`}>🪪 Ehliyet</button>
-                  <button type="button" onClick={() => setHotelAuth({ ...hotelAuth, docKind: 'PASSPORT' })} className={`py-2 rounded-lg font-bold border ${hotelAuth.docKind === 'PASSPORT' ? 'bg-amber-400/20 border-amber-400 text-amber-200' : 'bg-black/40 border-white/10 text-gray-400'}`}>🌍 Pasaport / ID</button>
-                </div>
-                <input required placeholder={hotelAuth.docKind === 'TC' ? 'T.C. Kimlik Numaranız' : hotelAuth.docKind === 'EHLIYET' ? 'Ehliyet / T.C. Kimlik No' : 'Pasaport veya Yabancı ID No'} value={hotelAuth.idNumber} onChange={(e) => setHotelAuth({ ...hotelAuth, idNumber: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
-                <input required type="password" inputMode="numeric" placeholder="Oda Numaranız / Room No (örn. 6)" value={hotelAuth.password} onChange={(e) => setHotelAuth({ ...hotelAuth, password: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
-                <button type="submit" disabled={loginBusy} className="w-full py-2.5 rounded-xl bg-amber-400 text-black font-bold disabled:opacity-60">{loginBusy ? L.sending : L.hotelModalBtn}</button>
-              </form>
-            ) : (
-              <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-2 rounded-xl bg-black/40 p-1 border border-white/10">
-                  <button
-                    type="button"
-                    onClick={() => { setAuthMsg(''); setCafeAuthMode('login'); }}
-                    className={`py-2 rounded-lg font-bold transition ${cafeAuthMode === 'login' ? 'bg-emerald-500 text-black' : 'text-gray-300 hover:text-white'}`}
-                  >
-                    🔑 Giriş Yap
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setAuthMsg(''); setCafeAuthMode('register'); }}
-                    className={`py-2 rounded-lg font-bold transition ${cafeAuthMode === 'register' ? 'bg-emerald-500 text-black' : 'text-gray-300 hover:text-white'}`}
-                  >
-                    ✨ Kayıt Ol
-                  </button>
-                </div>
-
-                {cafeAuthMode === 'login' ? (
-                  <form
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      setAuthMsg('');
-                      const { data, error } = await supabase.rpc('cafe_customer_login', {
-                        p_identifier: cafeAuth.identifier,
-                      });
-                      if (error) { setAuthMsg(error.message); return; }
-                      try { sessionStorage.setItem('ms_cafe_member_session', JSON.stringify(data)); } catch {}
-                      setCafeSession(data);
-                      setLoginModal('');
-                      setOrderNotice(`Hoş geldiniz ${data.full_name}! Arka Bahçe Kafe hesabınız aktif (${data.loyalty_points || 0} puan).`);
-                    }}
-                    className="space-y-3"
-                  >
-                    <p className="text-gray-300">Kayıtlı <strong>telefon numaranız</strong> veya <strong>e-posta</strong> adresinizle hızlıca giriş yapın.</p>
-                    <input required placeholder="Telefon (05xx...) veya E-posta" value={cafeAuth.identifier} onChange={(e) => setCafeAuth({ ...cafeAuth, identifier: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
-                    <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-bold">🔑 Arka Bahçe&apos;ye Giriş Yap</button>
-                  </form>
-                ) : (
-                  <form
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      setAuthMsg('');
-                      let { data, error } = await supabase.rpc('cafe_customer_register', {
-                        p_full_name: cafeAuth.fullName,
-                        p_phone: cafeAuth.phone,
-                        p_email: cafeAuth.email,
-                      });
-                      if (error && /could not find the function|does not exist/i.test(error.message || '')) {
-                        ({ data, error } = await supabase.rpc('cafe_customer_auth', {
-                          p_full_name: cafeAuth.fullName,
-                          p_phone: cafeAuth.phone,
-                          p_email: cafeAuth.email,
-                        }));
-                      }
-                      if (error) { setAuthMsg(error.message); return; }
-                      try { sessionStorage.setItem('ms_cafe_member_session', JSON.stringify(data)); } catch {}
-                      setCafeSession(data);
-                      setLoginModal('');
-                      setOrderNotice(`Aramıza hoş geldiniz ${data.full_name}! Arka Bahçe üyeliğiniz oluşturuldu.`);
-                    }}
-                    className="space-y-3"
-                  >
-                    <p className="text-gray-300">Arka Bahçe Kafe ayrıcalıkları ve sadakat puanları için ücretsiz üye olun.</p>
-                    <input required placeholder="Ad Soyad" value={cafeAuth.fullName} onChange={(e) => setCafeAuth({ ...cafeAuth, fullName: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
-                    <input required placeholder="Telefon Numarası (05xx...)" value={cafeAuth.phone} onChange={(e) => setCafeAuth({ ...cafeAuth, phone: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
-                    <input required type="email" placeholder="E-posta Adresi" value={cafeAuth.email} onChange={(e) => setCafeAuth({ ...cafeAuth, email: e.target.value })} className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2.5 text-white" />
-                    <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-bold">✨ Arka Bahçe&apos;ye Kayıt Ol</button>
-                  </form>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
+      {/* İki ayrı giriş penceresi: otel misafiri ve Arka Bahçe üyesi */}
+      {loginModal === 'otel' && (
+        <HotelLoginDialog
+          lang={uiLang}
+          message={authMsg}
+          busy={loginBusy}
+          onClose={closeLogin}
+          onSubmit={async (idNumber, room) => {
+            if (loginBusy) return;
+            setAuthMsg('');
+            setLoginBusy(true);
+            const fail = await loginHotel(idNumber, room, afterLoginTab).catch(() => L.netErr);
+            setLoginBusy(false);
+            if (fail) setAuthMsg(fail);
+            else closeLogin();
+          }}
+        />
+      )}
+      {loginModal === 'kafe' && (
+        <CafeLoginDialog
+          lang={uiLang}
+          initialMode={cafeAuthMode}
+          onClose={closeLogin}
+          onDone={(data) => {
+            writeSession(CAFE_KEY, data);
+            setCafeSession(data);
+            closeLogin();
+          }}
+        />
       )}
       {showRewardModal && (
         <RewardGiftCardModal initialCode={urlOdul || ''} onClose={() => setShowRewardModal(false)} />
       )}
 
       {/* Alt Yüzen Liquid Glass Hızlı Konsiyerj Dock'u */}
-      <div className="fixed bottom-3 inset-x-0 z-40 px-3 pointer-events-none safe-bottom">
+      {area && <div className="fixed bottom-3 inset-x-0 z-40 px-3 pointer-events-none safe-bottom">
         <div className="max-w-lg mx-auto pointer-events-auto rounded-full bg-[#0a1224]/85 backdrop-blur-2xl border border-amber-300/35 shadow-[0_18px_45px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.2)] px-2 py-1.5 grid grid-cols-4 gap-1 text-[11px] font-bold">
           <button
             type="button"
@@ -2117,10 +1951,10 @@ export default function MusteriApp() {
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('odam')}
-            className={`py-2 rounded-full flex items-center justify-center gap-1.5 transition ${activeTab === 'odam' ? 'bg-amber-400 text-black' : 'text-stone-200 hover:bg-white/10'}`}
+            onClick={() => setActiveTab(area === 'bahce' ? 'vitrin' : 'odam')}
+            className={`py-2 rounded-full flex items-center justify-center gap-1.5 transition ${['odam', 'vitrin'].includes(activeTab) ? 'bg-amber-400 text-black' : 'text-stone-200 hover:bg-white/10'}`}
           >
-            <Wifi className="w-3.5 h-3.5" /> Wi-Fi
+            {area === 'bahce' ? <><Sparkles className="w-3.5 h-3.5" /> Bahçe</> : <><BedDouble className="w-3.5 h-3.5" /> Odam</>}
           </button>
           <button
             type="button"
@@ -2138,7 +1972,7 @@ export default function MusteriApp() {
             <Sparkles className="w-3.5 h-3.5" /> Destek
           </a>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }
