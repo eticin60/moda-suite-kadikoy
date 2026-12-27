@@ -12140,6 +12140,47 @@ function syncModaSuiteOtaEmails() {
                       );
                     })()}
 
+                    {/* 🌙 GEÇ ÇIKIŞ: 14:00'e kadar uzatma, otomatik ₺500 */}
+                    {(() => {
+                      const LATE_FEE = 500;
+                      const already = Number(activeRes.late_checkout_fee || 0) > 0;
+                      const nextGuest = reservations.find((x) => x.id !== activeRes.id && x.room_id === activeRes.room_id && x.status !== 'cancelled' && x.status !== 'checked_out' && String(x.check_in) === String(activeRes.check_out));
+                      const addLateCheckout = async (paidPos) => {
+                        if (already) { setStatusMsg('Bu rezervasyonda geç çıkış zaten ekli.'); return; }
+                        if (nextGuest) { setStatusMsg(`⚠️ Oda ${rm?.room_number}: aynı gün yeni misafir girişi var, geç çıkış verilemez.`); return; }
+                        const nextPaid = paidPos ? Number(activeRes.paid_amount || 0) + LATE_FEE : Number(activeRes.paid_amount || 0);
+                        const nextNotes = `${activeRes.notes || ''} [🌙 Geç Çıkış 14:00 ₺${LATE_FEE}${paidPos ? ' (POS)' : ''}]`.trim();
+                        const patch = { late_checkout_fee: LATE_FEE, ...(paidPos ? { paid_amount: nextPaid } : {}), notes: nextNotes };
+                        const pRes = await portalExec('update_res_details', { reservation_id: activeRes.id, ...patch });
+                        if (pRes?.error) { setStatusMsg(`Geç çıkış hatası: ${pRes.error.message}`); return; }
+                        if (!pRes) {
+                          const { error } = await supabase.from('reservations').update(patch).eq('id', activeRes.id);
+                          if (error) { setStatusMsg(`Geç çıkış hatası: ${error.message}`); return; }
+                        }
+                        if (paidPos) {
+                          await addLedger({ entry_date: todayStr, entry_type: 'gelir', category: 'oda_ekstra', payment_method: 'POS [TRY]', amount: LATE_FEE, description: `Oda ${rm?.room_number} • Geç Çıkış (${activeRes.reservation_code})` });
+                        }
+                        await recordStaffAction('GEC_CIKIS', activeRes.reservation_code, `Oda ${rm?.room_number} • 14:00'e kadar geç çıkış ₺${LATE_FEE}${paidPos ? ' (POS tahsil)' : ''}`);
+                        setStatusMsg(`🌙 Oda ${rm?.room_number}: geç çıkış (14:00) ₺${LATE_FEE} eklendi.`);
+                        loadAll();
+                      };
+                      return (
+                        <div className="rounded-2xl bg-indigo-500/10 border border-indigo-400/30 p-3 flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-indigo-200 text-xs">🌙 Geç Çıkış (14:00'e kadar) • ₺{LATE_FEE}</span>
+                          {already ? (
+                            <span className="px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-200 text-[11px] font-bold">✓ Eklendi ₺{Number(activeRes.late_checkout_fee).toLocaleString('tr-TR')}</span>
+                          ) : nextGuest ? (
+                            <span className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-200 text-[11px] font-bold">Aynı gün giriş var, müsait değil</span>
+                          ) : (
+                            <div className="flex gap-1.5">
+                              <button type="button" onClick={() => addLateCheckout(false)} className="px-3 py-1.5 rounded-xl bg-indigo-400 hover:bg-indigo-300 text-slate-950 font-extrabold text-[11px]">+ Ekle (ödenmedi)</button>
+                              <button type="button" onClick={() => addLateCheckout(true)} className="px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-[11px]">+ Ekle • POS ödendi</button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+
                     {/* B3: Depozito (Güvence) & Logolu Folio Makbuz Çıktısı */}
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-[11px]">
                       <div className="flex flex-wrap items-center gap-2">
