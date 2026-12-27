@@ -99,7 +99,7 @@ test('T.C. no, pasaport satırı, ödeme sınırı, sayı okuma', () => {
   assert.equal(F.numIn('3.000', 1, 1e6), null); assert.equal(F.numIn(3000, 1, 1e6), 3000); assert.equal(F.numIn('abc', 0, 9), null);
 });
 test('fiyat tabanı: altı reddedilir, üstü listeye iner', () => {
-  const q = W.quoteStay({ weekday: 4000, weekend: 5000, checkIn: '2027-02-09', nights: 2 }); assert.equal(q.list, 8000);
+  const q = W.quoteStay({ weekday: 4000, weekend: 5000, checkIn: '2027-02-09', nights: 2, empty: 0.7 }); assert.equal(q.list, 8000);
   assert.ok(!W.checkAgreedPrice(q, q.cashFloor - 1, 'cash').ok); assert.ok(W.checkAgreedPrice(q, q.cashFloor, 'cash').ok);
   assert.ok(!W.checkAgreedPrice(q, q.cashFloor, 'iban').ok); assert.equal(W.checkAgreedPrice(q, 99999, 'card').total, 8000); assert.equal(W.checkAgreedPrice(q, null, 'card').total, 8000);
 });
@@ -224,12 +224,12 @@ function makeW() {
 }
 let wd = 7; while (![1, 2, 3].includes(new Date(`${plus(wd)}T12:00:00Z`).getUTCDay()) || /-(12-(2[4-9]|3\d)|01-0\d)$/.test(plus(wd))) wd += 1;
 const book = { room_number: '5', check_in: plus(wd), nights: 1, guests: 2, full_name: 'Şule Işık', pay_method: 'cash', id_type: 'tc', id_number: TC };
-test('book_room: kimlik ve taban olmadan kayıt ve link yok', async () => {
+test('book_room: taban altı ya da hatalı istekte kayıt ve link yok; kimlik no istenmez', async () => {
   const { db, w } = makeW(); const B = (a) => w._test.toolBookRoom(GUEST, { ...book, ...a });
-  for (const a of [{ id_number: '' }, { id_number: BAD_TC }, { id_type: 'passport', id_number: 'U1234567' }, { agreed_total: 2000 }, { agreed_total: 3200, pay_method: 'iban' }, { nights: 40 }, { guests: 99 }, { full_name: 'Şule' }, { check_in: '2020-01-01' }, { room_number: '11' }]) { const r = await B(a); assert.ok(r.error, JSON.stringify(a)); assert.ok(!r.payment_link); }
+  for (const a of [{ agreed_total: 2000 }, { agreed_total: 3400, pay_method: 'iban' }, { nights: 40 }, { guests: 99 }, { full_name: 'Şule' }, { check_in: '2020-01-01' }, { room_number: '11' }]) { const r = await B(a); assert.ok(r.error, JSON.stringify(a)); assert.ok(!r.payment_link); }
   db.busy = [5]; assert.match((await B({})).error, /dolu/); db.busy = []; assert.equal(db.t.reservations.length, 0);
   const ok = await B({}); assert.ok(ok.ok, ok.error); assert.match(ok.code, /-SULE\d{3}$/); assert.ok(!JSON.stringify(ok).includes(TC));
-  const r = db.t.reservations[0]; assert.deepEqual([r.status, r.paid_amount, r.deposit_status, r.payment_breakdown.source], ['confirmed', 0, 'pending', 'fikret']); assert.equal(db.t.reservation_guests[0].id_number, TC); assert.equal(db.t.finance_ledger.length, 0);
+  const r = db.t.reservations[0]; assert.deepEqual([r.status, r.paid_amount, r.deposit_status, r.payment_breakdown.source], ['confirmed', 0, 'pending', 'fikret']); assert.equal(db.t.reservation_guests[0].id_number, undefined); assert.equal(db.t.finance_ledger.length, 0);
   assert.ok((await B({})).zaten_kayitli); assert.equal(db.t.reservations.length, 1); assert.ok(!db.sent.some((s) => s.text.includes(TC)));
 });
 test('bekletme mesajı misafire ve ekibe bir kez', async () => {
@@ -250,4 +250,18 @@ test('müşteri sohbeti uçtan uca: book_room sonrası link ve kod, numara tekra
   const { db, w } = makeW(); chatOf(db, `Oda 5 tamam, kimliğim ${TC}`); const n = once('book_room', book, `Ben Fikret. Kimliğiniz ${TC} alındı, rezervasyonunuz oluşturuldu.`); db.ai = n; await w._handle(`${GUEST}@c.us`, GUEST, 'force');
   const t = db.sent.filter((s) => s.id.startsWith(GUEST)).at(-1).text; assert.match(t, /\?odeme=MS-/); assert.ok(!t.includes(TC)); assert.equal(db.t.reservations.length, 1);
   const y = makeW(); chatOf(y.db, 'oda 5 ayır'); y.db.ai = () => ({ content: 'Ben Fikret, rezervasyonunuz oluşturuldu!' }); await y.w._handle(`${GUEST}@c.us`, GUEST, 'force'); assert.ok(!y.db.sent.some((s) => s.id.startsWith(GUEST) && /oluşturuldu/.test(s.text))); assert.equal(y.db.t.reservations.length, 0);
+});
+
+test('price_offer: tek fiyat döner, sınır ve doluluk sızmaz; verilen fiyatla kayıt olur', async () => {
+  const { db, w } = makeW(); const A = { room_number: '5', check_in: plus(wd), nights: 1, guests: 2, pay_method: 'cash' };
+  const av = await w._test.toolCheckAvailability({ check_in: plus(wd), nights: 1, guests: 2 }); const j = JSON.stringify(av);
+  assert.ok(!/en_dusuk|floor|bos_oda|steps/i.test(j)); assert.ok(av._floor > 0); assert.ok(av.available_rooms[0].nakit_fiyat);
+  const o1 = await w._test.toolPriceOffer(GUEST, A); const o2 = await w._test.toolPriceOffer(GUEST, A); const n = (x) => Number(x.fiyat.replace(/\D/g, ''));
+  assert.ok(n(o2) <= n(o1) && n(o1) < 4000 && n(o2) >= 3400); assert.ok(!/floor|en_dusuk|doluluk/i.test(JSON.stringify(o1)));
+  db.busy = [2, 3, 4, 6, 7, 8, 9, 10]; const r = await w._test.toolBookRoom(GUEST, { ...book, agreed_total: n(o2) }); assert.ok(r.ok, r.error);
+  assert.equal(db.t.reservations[0].guest_paid_total, n(o2));
+});
+test('müdüre sormadan "soruyorum" denmez: araç çağrılır, ekibe gider', async () => {
+  const { db, w } = makeW(); let n = 0; db.ai = () => { n += 1; return n === 1 ? { content: 'Müdürümüze soruyorum, birkaç dakika içinde geri döneceğim.' } : n === 2 ? tool('ask_manager', { summary: 'Oda 5, 3000 istiyor', customer_offer: 3000 }) : { content: 'Ben Fikret, müdürümüze sordum, birkaç dakika içinde dönüyoruz.' }; };
+  const a = await w._answer([{ role: 'user', content: '3000 yapalım' }], GUEST, 'Ali'); assert.ok(a.handedOff); assert.ok(db.sent.some((s) => /pazarlık onayı/.test(s.text)));
 });

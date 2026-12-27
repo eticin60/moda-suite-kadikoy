@@ -15,7 +15,8 @@
 // - Yaptığı her yazma staff_action_logs'a "Fikret (AI)" olarak, isteyenin adıyla düşer.
 // - Mesaj içerikleri veritabanına yazılmaz (KVKK); yalnızca kayıt sonucu loglanır.
 
-import { KNOWLEDGE, EMPTY_SHARE, FIKRET_ACTOR, cleanLine, createFikretLogger, isValidTckn, isValidYmd, phoneDigits, quoteStay, wrapUntrusted } from './waAssistant.mjs';
+import { loadEmptyShares } from './pazarlik.mjs';
+import { KNOWLEDGE, FIKRET_ACTOR, cleanLine, createFikretLogger, isValidTckn, isValidYmd, phoneDigits, quoteStay, wrapUntrusted } from './waAssistant.mjs';
 import { isHolidayDate } from '../../src/utils/pricing.js';
 
 // Vercel AI Gateway ücretsiz katmanı Claude modellerini açmıyor (23 Ara 2026); kredi alınırsa env ile değiştirilir.
@@ -1776,18 +1777,19 @@ export function createFikret(ctx) {
     const rows = r.json;
     if (!r.ok || !Array.isArray(rows)) return { error: 'Panele ulaşılamadı' };
     const sellable = rows.filter((x) => Number(x.weekday_price) > 0);
-    const emptyNight = sellable.length > 0 && sellable.filter((x) => x.is_available).length / sellable.length >= EMPTY_SHARE;
+    const now = istanbulNow();
+    const empty = await loadEmptyShares(sbGet, { checkIn: d0, nights: n, sellableIds: sellable.map((x) => Number(x.room_number)), fallback: sellable.length ? sellable.filter((x) => x.is_available).length / sellable.length : 0 });
     const list = sellable
       .filter((x) => !room || Number(x.room_number) === Number(room))
       .sort((a, b) => Number(a.room_number) - Number(b.room_number))
       .map((x) => {
-        const no = Number(x.room_number); const q = quoteStay({ weekday: x.weekday_price, weekend: x.weekend_price, checkIn: d0, nights: n, emptyNight });
+        const no = Number(x.room_number); const q = quoteStay({ weekday: x.weekday_price, weekend: x.weekend_price, checkIn: d0, nights: n, empty, today: ymd(now), hour: now.getHours() });
         return {
           oda: no, musait: Boolean(x.is_available), site_fiyati: q.list, nakit_en_dusuk: q.cashFloor, kart_en_dusuk: q.cardFloor,
           kisa_konaklama: { nakit_baslangic: minShortStayPrice(no) + 500, nakit_taban: minShortStayPrice(no), kart_taban: minShortStayPrice(no, 'card') },
         };
       });
-    return { giris: d0, gece: n, yilbasi_donemi: isHolidayDate(new Date(`${d0}T12:00:00`)), not: 'Yılbaşı ve hafta sonu kapora alınır.', odalar: list };
+    return { giris: d0, gece: n, yilbasi_donemi: isHolidayDate(new Date(`${d0}T12:00:00`)), bos_oda_orani: empty.map((e) => `%${Math.round(e * 100)}`), not: 'İndirim payı geceye göre: otel %60+ boşsa nakit en çok %15 / kart %12; doldukça azalır, doluysa yok. Yılbaşı ve hafta sonu kapora alınır.', odalar: list };
   }
 
   // ── Araç yürütücü: yetki, doğrulama ve gerekiyorsa onay bekletme burada ──
