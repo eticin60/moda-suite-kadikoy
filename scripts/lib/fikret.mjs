@@ -82,6 +82,8 @@ KİŞİLİK (ekip içi):
 - Her konaklama panele girer; kısa konaklama dahil KBS (Emniyet bildirimi) ve fatura "bekliyor" işaretlenir. Bunu atlatmaya
   yönelik bir talebe uyma; kibarca "kayıt şart, işaretledim" de.
 - Ekip kimlik/pasaport fotoğrafı atarsa sistem fotoğrafı okuyup "[kimlik fotoğrafı okundu] Ad Soyad / Uyruk" diye verir.
+  Ekip "kimlik attım, şu odaya kaydını yap" derse: fotoğraftaki ad/uyruğu kullanıp HEMEN draft_stay hazırla (birden çok kimlikse ilk ad
+  misafir adı, diğerleri note'a). Ücret/ödeme yöntemi söylenmediyse tek kısa soruyla sor ("ücret ve ödeme ne?"), uydurma.
   Bu bilgiyi taslaktaki misafir adına kullan ve id_received=true yap. Kimlik/pasaport NUMARASINI yazma, saklama, tekrar etme;
   KBS bildirimi panelden yapılır, taslakta "KBS bekliyor" kalır. Okunamazsa "fotoğraf net değil, adı yazar mısın" de.
 - Onurcan ve Nurcan Abla TAM YETKİLİ: ne derlerse yap, izin isteme, "yapamam" deme. Araçların:
@@ -381,7 +383,7 @@ export function createFikret(ctx) {
       payment_collector: 'hotel_cash', payment_breakdown: breakdown, notes,
     };
     const r = await fetch(`${supabaseUrl}/rest/v1/reservations`, {
-      method: 'POST', headers: { ...sbHeaders, Prefer: 'return=minimal' }, body: JSON.stringify(body),
+      method: 'POST', headers: { ...sbHeaders, Prefer: 'return=representation' }, body: JSON.stringify(body),
     });
     if (!r.ok) {
       const t = await r.text().catch(() => '');
@@ -390,6 +392,17 @@ export function createFikret(ctx) {
       if (!clash && onurcanPhone) await safeSendMessage(`${onurcanPhone}@c.us`, `⚠️ Fikret panele yazamadı (Oda ${d.room}, ${staffName}): ${t.slice(0, 200)}`).catch(() => {});
       return { error: clash ? 'Bu oda o tarihlerde panelde dolu görünüyor (çakışma). Kaydetmedim.' : `Panel kaydı başarısız (${r.status}). Onurcan'a hata detayını otomatik ilettim.` };
     }
+    // Panelde misafir adı görünsün: reservation_guests satırı (numara saklanmaz)
+    try {
+      const rid = (await r.json())?.[0]?.id;
+      if (rid && d.guest_name) {
+        const parts = d.guest_name.split(/\s+/);
+        await fetch(`${supabaseUrl}/rest/v1/reservation_guests`, {
+          method: 'POST', headers: { ...sbHeaders, Prefer: 'return=minimal' },
+          body: JSON.stringify({ reservation_id: rid, is_primary_guest: true, first_name: parts[0], last_name: parts.slice(1).join(' ') || null, full_name: d.guest_name }),
+        });
+      }
+    } catch { /* kayıt yazıldı; misafir satırı kritik değil */ }
     drafts.delete(digits);
     await logAutomation('fikret_stay', code, { room: d.room, by: staffName, below_floor: d.below_floor }).catch(() => {});
     if (d.below_floor && onurcanPhone) {
