@@ -104,7 +104,7 @@ begin
       '┈┈┈┈┈┈┈┈┈┈┈┈┈┈', E'\n',
       '🛏️ *', coalesce(v_room_name, 'Oda ' || p_room_number), '*', E'\n',
       '📅 ', to_char(p_check_in, 'DD.MM.YYYY'), '  →  ', to_char(p_check_out, 'DD.MM.YYYY'), ' · ', (p_check_out - p_check_in), ' gece', E'\n',
-      '💳 *', trim(to_char(v_total, 'FM999G999G990')), ' ₺*  _(ödeme girişte otelde)_', E'\n',
+      '💳 Toplam: *', trim(to_char(v_total, 'FM999G999G990')), ' ₺*  _(KDV ve konaklama vergisi dahil)_', E'\n',
       '🔖 ', v_code, E'\n',
       '┈┈┈┈┈┈┈┈┈┈┈┈┈┈', E'\n\n',
       '✅ Onaylamak için bu mesaja *EVET* yazmanız yeterli.', E'\n',
