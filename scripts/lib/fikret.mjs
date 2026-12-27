@@ -100,10 +100,14 @@ KİŞİLİK (ekip içi):
 - EKİBE MESAJ: ekipten herhangi biri "ona yaz / şuna söyle / Bilal'le konuş / Özlem'e ilet" derse DURMA: message_staff aracını AYNI cevapta çağır,
   mesajı kendi tarzınla yaz (kişiye göre ton: Nurcan Abla ve Bilal Abi'ye saygılı, argo yok). "Yazıyorum" deyip bırakma; sonra isteyene "yazdım" de.
   Nurcan Abla "hem dalga geç hem saydır" gibi isterse hafif, sevgiyle, kırmadan yaz.
+- EKİP İŞLEMLERİ: oda taşıma (move_room), çıkış (check_out), rezervasyon arama/düzenleme (find_reservation/edit_reservation), iptal (cancel_reservation),
+  kasa kaydı (ledger_entry), gün özeti (daily_summary) araçların. Emir açıksa HEMEN aracı çağır, bilgi eksikse tek kısa soru sor. Tutar/para/iptal içeren
+  işlerde (edit_reservation, cancel_reservation, ledger_entry) önce özet çıkar ve "onaylıyor musun?" diye sor; "evet" gelince confirmed=true ile çağır.
+  Araç sonucu gelmeden "yaptım" deme; hata dönerse nedenini kısaca söyle. İade/para göndermek yok: iade yalnızca kasa kaydıdır (Onurcan/Nurcan Abla).
 - MÜŞTERİ SOHBETİ: "yeni yazan müşteriye cevap ver", "şu kişiye bak/konuş/satış yap" gibi emirde HİÇ detay SORMA ve "mesajı göremiyorum" deme:
   handle_customer_chat aracını hemen çağır (sohbeti araç okur, cevabı yazar ve gönderir). Sonucu kısaca söyle.
   Müşteri bulunamazsa (araç hata verirse) tek cümleyle söyle: WhatsApp'ta yok, Instagram/başka kanal olabilir.
-- İptal, iade, para transferi işlerini sen yapmazsın; Onurcan'a sor.
+- Para transferi (havale/EFT gönderme) yapmazsın; Onurcan'a sor. İptal/iade kaydını yalnızca Onurcan/Nurcan Abla yaptırabilir.
 - Bilmediğin / emin olmadığın her şeyi ask_onurcan ile sor ve kişiye "Onur'a sordum" de.
 
 OTEL BİLGİSİ:
@@ -244,6 +248,77 @@ TOOLS.push(
       name: 'handle_customer_chat',
       description: 'Müşteri sohbetini DEVRALIR: sohbeti okur, müşteri asistanı gibi cevap yazar ve müşteriye gönderir (satış). "Yeni yazan müşteriye cevap ver" → who boş bırak (en son cevapsız müşteri). "Şu kişiyle konuş" → who = adı/numarası. Detay sorma, önce bu aracı çağır.',
       parameters: { type: 'object', properties: { who: { type: 'string', description: 'Müşterinin adı, WhatsApp adı veya telefon numarası. Boşsa en son yazan cevapsız müşteri.' } } },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'move_room',
+      description: 'Bugünkü/aktif konaklamayı başka odaya taşır (ör. Oda 4 → Oda 8). Oda dolu/çakışıyorsa DB reddeder. Eski oda temizlik bekler.',
+      parameters: { type: 'object', properties: { room_from: { type: 'number' }, room_to: { type: 'number' }, reservation_code: { type: 'string', description: 'Varsa rezervasyon kodu (room_from yerine)' } }, required: ['room_to'] },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'check_out',
+      description: 'Odanın bugünkü konaklamasını çıkış yapar (durum=checked_out, oda temizlik bekliyor).',
+      parameters: { type: 'object', properties: { room: { type: 'number' }, reservation_code: { type: 'string' } } },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'find_reservation',
+      description: 'Rezervasyon arar: oda numarası, rezervasyon kodu veya misafir adıyla. Tarihleri, tutarı, ödenen ve kalan tutarı, durumu döner.',
+      parameters: { type: 'object', properties: { room: { type: 'number' }, code: { type: 'string' }, name: { type: 'string' } } },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'edit_reservation',
+      description: 'Rezervasyonu düzenler: kişi sayısı, toplam tutar, çıkış tarihi, ödenen tutar, not ekleme. Önce kişiye değişikliği özetle; "evet/onay" gelince confirmed=true ile çağır.',
+      parameters: {
+        type: 'object',
+        properties: {
+          room: { type: 'number' }, reservation_code: { type: 'string' },
+          guest_count: { type: 'number' }, total_amount: { type: 'number' }, check_out: { type: 'string', description: 'YYYY-MM-DD' },
+          paid_amount: { type: 'number' }, add_note: { type: 'string' }, confirmed: { type: 'boolean' },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'cancel_reservation',
+      description: 'Rezervasyonu İPTAL eder (yalnızca Onurcan/Nurcan Abla). Önce özetleyip onay al; "evet" gelince confirmed=true. Kayıt silinmez, durum cancelled olur.',
+      parameters: { type: 'object', properties: { room: { type: 'number' }, reservation_code: { type: 'string' }, reason: { type: 'string' }, confirmed: { type: 'boolean' } } },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'ledger_entry',
+      description: 'Kasaya gelir/gider/iade kaydı yazar. Önce tutar-kategori-yöntemi özetleyip onay al; "evet" gelince confirmed=true. Kategori örnekleri: konaklama, ekstra, GIDA, TEMİZLİK, TADİLAT, MARKET, MUTFAK, maas, iade. İade yalnızca Onurcan/Nurcan Abla.',
+      parameters: {
+        type: 'object',
+        properties: {
+          type: { type: 'string', enum: ['gelir', 'gider'] }, amount: { type: 'number' }, category: { type: 'string' },
+          method: { type: 'string', description: 'Nakit, POS, IBAN...' }, currency: { type: 'string', description: 'TRY (varsayılan) / EUR' },
+          description: { type: 'string' }, confirmed: { type: 'boolean' },
+        },
+        required: ['type', 'amount', 'description'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'daily_summary',
+      description: 'Günün özeti: giriş/çıkış sayıları, doluluk, kasa gelir-gider toplamı ve ödeme yöntemine göre dağılım. date boşsa bugün.',
+      parameters: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD' } } },
     },
   },
   {
@@ -492,6 +567,150 @@ export function createFikret(ctx) {
     return { ok: true, bekci: on ? 'AÇIK' : 'KAPALI', kameralar: camList, bildirim: phones.map((d) => staff[d]), not: 'Servis 1 dk içinde ayarı alır.' };
   }
 
+
+  // ── Ekip işlem araçları (oda taşıma, çıkış, arama, düzenleme, iptal, kasa, özet) ──
+  async function sbj(path, init = {}) {
+    const r = await fetch(`${supabaseUrl}/rest/v1/${path}`, { ...init, headers: { ...sbHeaders, ...(init.headers || {}) } });
+    const t = await r.text();
+    let j = null; try { j = t ? JSON.parse(t) : null; } catch {}
+    return { ok: r.ok, status: r.status, json: j, text: t };
+  }
+  const RES_SEL = 'id,reservation_code,room_id,check_in,check_out,status,guest_count,guest_paid_total,paid_amount,remaining_balance,currency,channel,notes,reservation_guests(full_name)';
+  async function findRes({ room, reservation_code }) {
+    const code = String(reservation_code || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    const today = ymd(istanbulNow());
+    const q = code
+      ? `reservations?reservation_code=eq.${code}&select=${RES_SEL}&limit=2`
+      : `reservations?room_id=eq.${Number(room)}&check_in=lte.${today}&check_out=gte.${today}&status=in.(checked_in,confirmed)&select=${RES_SEL}&order=status.asc&limit=3`;
+    const r = await sbj(q);
+    if (!r.ok || !Array.isArray(r.json)) return { error: `Panele ulaşılamadı (${r.status})` };
+    if (!r.json.length) return { error: code ? `${code} kodlu rezervasyon yok` : `Oda ${room} için bugün aktif/bekleyen kayıt yok` };
+    return { res: r.json[0], extra: r.json.length > 1 };
+  }
+  const briefRes = (x) => ({ kod: x.reservation_code, oda: x.room_id, giris: x.check_in, cikis: x.check_out, durum: x.status, kisi: x.guest_count, misafirler: (x.reservation_guests || []).map((g) => g.full_name), toplam: Number(x.guest_paid_total), odenen: Number(x.paid_amount), kalan: Number(x.remaining_balance), para: x.currency, kanal: x.channel });
+
+  async function toolMoveRoom(staffName, { room_from, room_to, reservation_code }) {
+    const to = Number(room_to);
+    if (!(to >= 1 && to <= 10)) return { error: 'Hedef oda 1-10 arası olmalı' };
+    const f = await findRes({ room: room_from, reservation_code });
+    if (f.error) return f;
+    const x = f.res;
+    if (Number(x.room_id) === to) return { error: `Zaten Oda ${to}'te` };
+    const note = `${x.notes || ''} • ${ymd(istanbulNow())}: Oda ${x.room_id} → Oda ${to}'e taşındı (${staffName}, Fikret)`.trim();
+    const r = await sbj(`reservations?id=eq.${x.id}&room_id=eq.${x.room_id}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ room_id: to, notes: note }) });
+    if (!r.ok) return { error: /exclu|overlap|conflict|23P01/i.test(r.text) ? `Oda ${to} o tarihlerde dolu (çakışma). Taşımadım.` : `Taşıma başarısız (${r.status})` };
+    if (x.status === 'checked_in') await sbj(`rooms?id=eq.${x.room_id}`, { method: 'PATCH', body: JSON.stringify({ housekeeping_status: 'dirty' }) }).catch(() => {});
+    await logAutomation('fikret_move_room', x.reservation_code, { by: staffName, from: x.room_id, to }).catch(() => {});
+    return { ok: true, kod: x.reservation_code, eski_oda: x.room_id, yeni_oda: to, not: `Eski oda (${x.room_id}) temizlik bekliyor işaretlendi` };
+  }
+
+  async function toolCheckOut(staffName, { room, reservation_code }) {
+    const f = await findRes({ room, reservation_code });
+    if (f.error) return f;
+    const x = f.res;
+    if (x.status !== 'checked_in') return { error: `Durum ${x.status}; yalnızca girişi yapılmış konaklama çıkış yapılır` };
+    const now = istanbulNow();
+    const today = ymd(now);
+    const patch = { status: 'checked_out', check_out_time: hm(now), ...(x.check_out > today && today > x.check_in ? { check_out: today } : {}) };
+    const r = await sbj(`reservations?id=eq.${x.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(patch) });
+    if (!r.ok) return { error: `Çıkış yazılamadı (${r.status})` };
+    await sbj(`rooms?id=eq.${x.room_id}`, { method: 'PATCH', body: JSON.stringify({ housekeeping_status: 'dirty' }) }).catch(() => {});
+    await logAutomation('fikret_checkout', x.reservation_code, { by: staffName, room: x.room_id }).catch(() => {});
+    const kalan = Number(x.remaining_balance) || 0;
+    return { ok: true, kod: x.reservation_code, oda: x.room_id, kalan_borc: kalan > 0 ? kalan : undefined, uyari: kalan > 0 ? `Kalan ${kalan} ${x.currency || 'TRY'} tahsil edilmemiş görünüyor, hatırlat` : undefined };
+  }
+
+  async function toolFindRes({ room, code, name }) {
+    const sel = RES_SEL;
+    let q;
+    if (code) q = `reservations?reservation_code=ilike.*${encodeURIComponent(String(code).replace(/[^A-Za-z0-9-]/g, ''))}*&select=${sel}&order=check_in.desc&limit=5`;
+    else if (room) q = `reservations?room_id=eq.${Number(room)}&select=${sel}&order=check_in.desc&limit=5`;
+    else if (name) {
+      const g = await sbj(`reservation_guests?full_name=ilike.*${encodeURIComponent(String(name).replace(/[*%,()]/g, ' ').trim())}*&select=reservation_id&limit=10`);
+      const ids = [...new Set((g.json || []).map((x) => x.reservation_id))];
+      if (!ids.length) return { error: `"${name}" adlı misafir bulunamadı` };
+      q = `reservations?id=in.(${ids.join(',')})&select=${sel}&order=check_in.desc&limit=5`;
+    } else return { error: 'oda, kod veya isim ver' };
+    const r = await sbj(q);
+    if (!r.ok || !Array.isArray(r.json)) return { error: `Panele ulaşılamadı (${r.status})` };
+    return { sonuc: r.json.map(briefRes) };
+  }
+
+  async function toolEditRes(staffName, a) {
+    const f = await findRes({ room: a.room, reservation_code: a.reservation_code });
+    if (f.error) return f;
+    const x = f.res;
+    const patch = {};
+    if (a.guest_count != null) patch.guest_count = Math.max(1, Math.min(10, Number(a.guest_count)));
+    if (a.total_amount != null) patch.guest_paid_total = Math.max(0, Number(a.total_amount));
+    if (a.paid_amount != null) patch.paid_amount = Math.max(0, Number(a.paid_amount));
+    if (a.check_out) { if (!/^\d{4}-\d{2}-\d{2}$/.test(a.check_out) || a.check_out <= x.check_in) return { error: 'Çıkış tarihi giriş tarihinden sonra olmalı (YYYY-MM-DD)' }; patch.check_out = a.check_out; }
+    const noteAdd = String(a.add_note || '').slice(0, 200);
+    if (!Object.keys(patch).length && !noteAdd) return { error: 'Değişecek alan yok' };
+    const summary = { kod: x.reservation_code, eski: briefRes(x), degisecek: { ...patch, not: noteAdd || undefined } };
+    if (!a.confirmed) return { onay_gerekli: true, ozet: summary, not: 'Kişiye özetle ve "onaylıyor musun?" diye sor; evet gelince confirmed=true ile tekrar çağır.' };
+    patch.notes = `${x.notes || ''} • ${ymd(istanbulNow())}: düzenlendi (${staffName}, Fikret)${noteAdd ? ` — ${noteAdd}` : ''}`.trim();
+    if (patch.paid_amount != null || patch.guest_paid_total != null) {
+      const total = patch.guest_paid_total ?? Number(x.guest_paid_total); const paid = patch.paid_amount ?? Number(x.paid_amount);
+      patch.payment_status = paid >= total && total > 0 ? 'paid' : paid > 0 ? 'partial' : 'unpaid';
+    }
+    const r = await sbj(`reservations?id=eq.${x.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(patch) });
+    if (!r.ok) return { error: /exclu|overlap|conflict|23P01/i.test(r.text) ? 'Bu değişiklik başka rezervasyonla çakışıyor' : `Düzenleme başarısız (${r.status})` };
+    await logAutomation('fikret_edit_res', x.reservation_code, { by: staffName, fields: Object.keys(patch).filter((k) => k !== 'notes') }).catch(() => {});
+    return { ok: true, kod: x.reservation_code, yazilan: Object.keys(patch).filter((k) => k !== 'notes') };
+  }
+
+  async function toolCancelRes(staffName, a) {
+    const f = await findRes({ room: a.room, reservation_code: a.reservation_code });
+    if (f.error) return f;
+    const x = f.res;
+    if (['cancelled', 'checked_out'].includes(x.status)) return { error: `Durum ${x.status}; iptal edilemez` };
+    if (!a.confirmed) return { onay_gerekli: true, ozet: briefRes(x), sebep: a.reason, not: 'İptal geri alınması zor bir iş: kişiye kod, misafir ve tutarı yaz, "iptal edeyim mi?" diye sor; evet gelince confirmed=true.' };
+    const notes = `${x.notes || ''} • ${ymd(istanbulNow())}: İPTAL (${staffName}, Fikret)${a.reason ? ` — ${String(a.reason).slice(0, 150)}` : ''}`.trim();
+    const r = await sbj(`reservations?id=eq.${x.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'cancelled', notes }) });
+    if (!r.ok) return { error: `İptal başarısız (${r.status})` };
+    await logAutomation('fikret_cancel_res', x.reservation_code, { by: staffName }).catch(() => {});
+    return { ok: true, kod: x.reservation_code, not: 'Kayıt silinmedi, durum cancelled. Para iadesi varsa ledger_entry (iade) ayrıca gerekir; iade yapılmadı.' };
+  }
+
+  async function toolLedger(staffName, a) {
+    const type = a.type === 'gelir' ? 'gelir' : 'gider';
+    const amount = Math.round(Number(a.amount) * 100) / 100;
+    if (!(amount > 0) || amount > 1000000) return { error: 'tutar geçersiz' };
+    const category = String(a.category || (type === 'gelir' ? 'ekstra' : 'genel')).trim().slice(0, 40);
+    if (/iade/i.test(category) && !ADMINS.has(staffName)) return { error: 'İade kaydını yalnızca Onurcan veya Nurcan Abla girebilir.' };
+    const cur = /^EUR$/i.test(a.currency || '') ? 'EUR' : 'TRY';
+    const payment_method = `${String(a.method || 'Nakit').trim().slice(0, 30)} [${cur}]`;
+    const description = `${String(a.description).slice(0, 160)} — Fikret (${staffName})`;
+    const row = { entry_date: ymd(istanbulNow()), entry_type: type, category, payment_method, amount, description };
+    if (!a.confirmed) return { onay_gerekli: true, ozet: row, not: 'Kişiye özetle, "kasaya yazayım mı?" diye sor; evet gelince confirmed=true ile tekrar çağır.' };
+    const r = await sbj('finance_ledger', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(row) });
+    if (!r.ok) return { error: `Kasa kaydı yazılamadı (${r.status})` };
+    await logAutomation('fikret_ledger', type, { by: staffName, amount, category }).catch(() => {});
+    return { ok: true, yazilan: row };
+  }
+
+  async function toolDaily({ date }) {
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? date : ymd(istanbulNow());
+    const [res, led] = await Promise.all([
+      sbj(`reservations?select=room_id,status,check_in,check_out,guest_paid_total,paid_amount&check_in=lte.${d}&check_out=gte.${d}&status=neq.cancelled`),
+      sbj(`finance_ledger?entry_date=eq.${d}&select=entry_type,category,payment_method,amount&limit=500`),
+    ]);
+    if (!res.ok || !led.ok) return { error: 'Panele ulaşılamadı' };
+    const rr = res.json || []; const ll = led.json || [];
+    const sum = (a) => Math.round(a.reduce((t, x) => t + Number(x.amount || 0), 0));
+    const by = {};
+    for (const x of ll) { const k = `${x.entry_type}|${x.payment_method}`; by[k] = (by[k] || 0) + Number(x.amount || 0); }
+    return {
+      tarih: d,
+      dolu_oda: new Set(rr.filter((x) => ['checked_in', 'confirmed'].includes(x.status) && x.check_out > d).map((x) => x.room_id)).size,
+      girisler: rr.filter((x) => x.check_in === d).length, cikislar: rr.filter((x) => x.check_out === d).length,
+      kasa_gelir: sum(ll.filter((x) => x.entry_type === 'gelir')), kasa_gider: sum(ll.filter((x) => x.entry_type === 'gider')),
+      yonteme_gore: Object.fromEntries(Object.entries(by).map(([k, v]) => [k, Math.round(v)])),
+      not: 'Gelir/gider toplamları farklı para birimlerini karıştırabilir; yöntem etiketindeki [EUR/TRY] dağılımına bak.',
+    };
+  }
+
   // Müşteri sohbetini devral: who boşsa en son cevapsız müşteri, doluysa ad/numara eşleşmesi.
   async function toolCustomerChat(digits, { who }) {
     if (!waAssistant?.engage) return { error: 'müşteri asistanı bağlı değil' };
@@ -681,6 +900,15 @@ export function createFikret(ctx) {
           else if (n === 'relay_answer') result = await toolRelay(args);
           else if (n === 'message_staff' && args.urgent && !ADMINS.has(staffName)) result = { error: 'Uyandırma/acil mesajı yalnızca Onurcan veya Nurcan Abla isteyebilir.' };
           else if (['camera_snapshot', 'night_guard'].includes(n) && !ADMINS.has(staffName)) result = { error: 'Bu işi yalnızca Onurcan veya Nurcan Abla isteyebilir; ask_onurcan ile bildir.' };
+          else if (['move_room', 'check_out', 'edit_reservation', 'ledger_entry'].includes(n) && !RECORDERS.has(staffName)) result = { error: 'Bu işlemi yalnızca Onurcan, Nurcan Abla veya Özlem yaptırabilir; ask_onurcan ile ilet.' };
+          else if (n === 'cancel_reservation' && !ADMINS.has(staffName)) result = { error: 'İptali yalnızca Onurcan veya Nurcan Abla yaptırabilir; ask_onurcan ile ilet.' };
+          else if (n === 'move_room') result = await toolMoveRoom(staffName, args);
+          else if (n === 'check_out') result = await toolCheckOut(staffName, args);
+          else if (n === 'find_reservation') result = await toolFindRes(args);
+          else if (n === 'edit_reservation') result = await toolEditRes(staffName, args);
+          else if (n === 'cancel_reservation') result = await toolCancelRes(staffName, args);
+          else if (n === 'ledger_entry') result = await toolLedger(staffName, args);
+          else if (n === 'daily_summary') result = await toolDaily(args);
           else if (n === 'handle_customer_chat' && !RECORDERS.has(staffName)) result = { error: 'Müşteri sohbetini yalnızca Onurcan, Nurcan Abla veya Özlem devrettirebilir.' };
           else if (n === 'handle_customer_chat') result = await toolCustomerChat(digits, args);
           else if (n === 'camera_snapshot') result = await toolSnapshot(digits, args);
