@@ -58,6 +58,7 @@ import {
   loadSyncedBookings,
   getSuiteAvailability,
   isRoomAvailable,
+  addDays,
   createWebReservation,
   refreshPublicOccupiedDates,
 } from './utils/bookingSync';
@@ -5913,19 +5914,51 @@ export default function App() {
                 </form>
               ) : (
                 <div className="py-4 space-y-4">
-                  <div className="text-center space-y-3">
-                    <div className="w-14 h-14 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center mx-auto text-emerald-400">
-                      <CheckCircle2 className="w-8 h-8" />
+                  <div className="relative overflow-hidden rounded-3xl border border-amber-300/40 bg-gradient-to-br from-emerald-500/15 via-white/[0.06] to-amber-400/10 shadow-[0_18px_50px_rgba(0,0,0,0.35)]">
+                    <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full bg-amber-300/15 blur-3xl pointer-events-none" aria-hidden="true" />
+                    <div className="relative px-5 pt-6 pb-4 text-center space-y-2.5">
+                      <div className="w-14 h-14 rounded-full bg-emerald-500/20 border border-emerald-300/50 flex items-center justify-center mx-auto text-emerald-300 shadow-[0_0_30px_rgba(52,211,153,0.35)]">
+                        <CheckCircle2 className="w-8 h-8" />
+                      </div>
+                      <div className="text-[11px] uppercase tracking-[0.28em] text-amber-300 font-semibold">
+                        {lang === 'tr' ? 'Talebiniz alındı' : 'Request received'}
+                      </div>
+                      <h3 className="font-serif text-2xl font-bold text-white leading-tight">
+                        {lang === 'tr' ? `Odanız ayrıldı, ${String(guestName || '').trim().split(' ')[0] || 'değerli misafirimiz'}` : `Your room is held, ${String(guestName || '').trim().split(' ')[0] || 'dear guest'}`}
+                      </h3>
                     </div>
-                    <h3 className="font-serif text-2xl font-bold text-white">
-                      {lang === 'tr' ? `Odanız ayrıldı, ${guestName || 'değerli misafirimiz'}` : `Your room is reserved, ${guestName || 'dear guest'}`}
-                    </h3>
-                    <p className="text-sm text-stone-300 leading-relaxed">
-                      <strong>{t.suites[bookingSuite.id]?.name || bookingSuite.name}</strong> {confirmedRoomNum ? `(${lang === 'tr' ? 'Oda' : 'Room'} ${confirmedRoomNum})` : ''} • {checkInDate} • {nights} {t.booking.nightUnit}.{' '}
-                      {lang === 'tr'
-                        ? 'Ödemenizi havale/EFT ile yapıp dekontu aşağıdan yüklediğinizde rezervasyonunuz kesinleşir.'
-                        : 'Your booking is confirmed once you pay by bank transfer and upload the receipt below.'}
-                    </p>
+                    <div className="relative mx-4 rounded-2xl bg-[#0b1324]/70 border border-white/10 divide-y divide-white/10 text-sm">
+                      <div className="px-4 py-3 flex items-start justify-between gap-3">
+                        <span className="text-stone-400 text-xs">{lang === 'tr' ? 'Oda' : 'Room'}</span>
+                        <span className="text-right font-semibold text-white">{t.suites[bookingSuite.id]?.name || bookingSuite.name}{confirmedRoomNum ? ` · ${lang === 'tr' ? 'Oda' : 'Room'} ${confirmedRoomNum}` : ''}</span>
+                      </div>
+                      <div className="px-4 py-3 flex items-start justify-between gap-3">
+                        <span className="text-stone-400 text-xs">{lang === 'tr' ? 'Tarih' : 'Dates'}</span>
+                        <span className="text-right font-semibold text-white">
+                          {checkInDate} → {addDays(checkInDate, Number(nights || 1))} · {nights} {t.booking.nightUnit}
+                        </span>
+                      </div>
+                      <div className="px-4 py-3 flex items-start justify-between gap-3">
+                        <span className="text-stone-400 text-xs">{lang === 'tr' ? 'Toplam' : 'Total'}</span>
+                        <span className="text-right font-bold text-amber-300 text-base">₺{Number(confirmedBookingInfo.total || discountedTotal || 0).toLocaleString('tr-TR')}</span>
+                      </div>
+                      {confirmedBookingInfo.code && (
+                        <div className="px-4 py-3 flex items-center justify-between gap-3">
+                          <span className="text-stone-400 text-xs">{lang === 'tr' ? 'Rezervasyon kodu' : 'Booking code'}</span>
+                          <span className="font-mono text-[13px] tracking-wider text-white bg-white/10 rounded-lg px-2.5 py-1">{confirmedBookingInfo.code}</span>
+                        </div>
+                      )}
+                    </div>
+                    <ol className="relative px-5 py-4 space-y-2.5 text-[13px] text-stone-200 leading-snug">
+                      <li className="flex gap-2.5">
+                        <span className="w-5 h-5 shrink-0 rounded-full bg-amber-400 text-stone-950 text-[11px] font-bold flex items-center justify-center mt-0.5">1</span>
+                        <span>{lang === 'tr' ? <>WhatsApp'a gelen mesaja <strong className="text-white">EVET</strong> yazın; rezervasyonunuz onaylansın. 2 saat içinde onay gelmezse oda serbest kalır.</> : <>Reply <strong className="text-white">YES</strong> to our WhatsApp message to confirm. Without a reply within 2 hours the room is released.</>}</span>
+                      </li>
+                      <li className="flex gap-2.5">
+                        <span className="w-5 h-5 shrink-0 rounded-full bg-amber-400 text-stone-950 text-[11px] font-bold flex items-center justify-center mt-0.5">2</span>
+                        <span>{lang === 'tr' ? 'Aşağıdaki hesaba havale/EFT yapıp dekontu yükleyin; rezervasyonunuz kesinleşir.' : 'Pay by bank transfer to the account below and upload the receipt to finalise.'}</span>
+                      </li>
+                    </ol>
                   </div>
                   <PaymentPanel
                     reservationCode={confirmedBookingInfo.code}
