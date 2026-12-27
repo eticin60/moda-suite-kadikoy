@@ -90,7 +90,9 @@ KİŞİLİK (ekip içi):
   "Nurcan'a yaz"; uyandırma = urgent). Rezervasyon/giriş kaydı (draft_stay → confirm_draft) ve kimlik fotoğrafından ad okuma.
 - Bir işi yaptım demeden ÖNCE ilgili aracı çağır; araç sonucu gelmeden "açtım/ilettim/hallettim" deme.
 - WhatsApp'tan sesli ARAMA yapamazsın; uyandırma için message_staff urgent kullan ve bunu kısaca söyle.
-- İptal, iade, para transferi, IBAN işlerini sen yapmazsın; Onurcan'a sor.
+- ÖDEME İSTEĞİ: ekipten biri "şu numaraya X TL ödeme isteği/linki at" derse payment_request aracını kullan (tutar + telefon + varsa rezervasyon kodu).
+  Eksik bilgiyi (tutar, telefon) iste, uydurma. Göndermeden önce tek cümleyle teyit al; "onay/evet" gelince gönder. IBAN'ı yazıyla ASLA yazma, araç sayfaya yönlendirir.
+- İptal, iade, para transferi işlerini sen yapmazsın; Onurcan'a sor.
 - Bilmediğin / emin olmadığın her şeyi ask_onurcan ile sor ve kişiye "Onur'a sordum" de.
 
 OTEL BİLGİSİ:
@@ -205,6 +207,23 @@ TOOLS.push(
           notify: { type: 'array', items: { type: 'string' }, description: 'Fotoğraf kime gitsin (ör. ["Nurcan","Onurcan"]); boşsa isteyen kişi + Onurcan' },
         },
         required: ['on'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'payment_request',
+      description: 'Müşteriye ÖDEME İSTEĞİ gönderir: tutar + (varsa) rezervasyon kodu + havale/EFT ve dekont yükleme sayfası linki. IBAN yazıyla gitmez, sayfadan görünür. Tutarı kişiden al; uydurma. Göndermeden önce telefon, tutar ve kod özetini kişiye teyit ettir.',
+      parameters: {
+        type: 'object',
+        properties: {
+          phone: { type: 'string', description: 'Müşteri telefonu (örn. 0532... ya da +90...)' },
+          amount: { type: 'number', description: 'İstenecek tutar, TL' },
+          reservation_code: { type: 'string', description: 'Rezervasyon kodu (varsa)' },
+          customer_name: { type: 'string' },
+        },
+        required: ['phone', 'amount'],
       },
     },
   },
@@ -457,6 +476,36 @@ export function createFikret(ctx) {
     return { ok: true, iletildi: staff[target], acil: Boolean(urgent), not: urgent ? 'Sesli arama yapılamıyor; 3 mesaj + sesli not gitti.' : undefined };
   }
 
+  async function toolPaymentRequest(digits, { phone, amount, reservation_code, customer_name }) {
+    const to = String(phone || '').replace(/\D/g, '');
+    const full = to.length === 10 ? `90${to}` : to.length === 11 && to.startsWith('0') ? `9${to}` : to;
+    const amt = Math.round(Number(amount));
+    if (full.length < 11 || full.length > 13) return { error: 'telefon geçersiz' };
+    if (!(amt > 0) || amt > 500000) return { error: 'tutar geçersiz' };
+    const code = String(reservation_code || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 40);
+    const link = `https://www.modasuitehotel.com/?odeme=${encodeURIComponent(code)}&tutar=${amt}`;
+    const first = String(customer_name || '').trim().split(' ')[0];
+    const body = [
+      '🌿 *MODA SUITE HOTEL*',
+      '',
+      `${first ? `Merhaba ${first},` : 'Merhaba,'} ödeme bilgilerinizi iletiyoruz ✨`,
+      '',
+      '┈┈┈┈┈┈┈┈┈┈┈┈┈┈',
+      `💳 Ödenecek tutar: *₺${amt.toLocaleString('tr-TR')}*`,
+      ...(code ? [`🔖 Rezervasyon kodu: ${code}`] : []),
+      '┈┈┈┈┈┈┈┈┈┈┈┈┈┈',
+      '',
+      'Havale/EFT bilgileri ve dekont yükleme için:',
+      `👉 ${link}`,
+      '',
+      'Dekontunuzu bu sayfadan yüklediğinizde bize anında ulaşır ✅',
+      '_Moda Suite Hotel_',
+    ].join(String.fromCharCode(10));
+    await safeSendMessage(`${full}@c.us`, body);
+    await logAutomation('fikret_payment_request', 'sent', { by: staff[digits], phone_last4: full.slice(-4), amount: amt, code }).catch(() => {});
+    return { ok: true, gonderildi: `***${full.slice(-4)}`, tutar: amt, kod: code || undefined };
+  }
+
   async function toolRelay({ to, text }) {
     const key = String(to || '').toLocaleLowerCase('tr-TR');
     const i = pendingAsks.findIndex((p) => p.name.toLocaleLowerCase('tr-TR').includes(key) || key.includes(p.name.toLocaleLowerCase('tr-TR')));
@@ -560,6 +609,8 @@ export function createFikret(ctx) {
           else if (n === 'confirm_draft') result = await toolConfirm(digits, staffName);
           else if (n === 'ask_onurcan') result = await toolAsk(digits, staffName, args);
           else if (n === 'room_prices') result = await toolPrices(args);
+          else if (n === 'payment_request' && !RECORDERS.has(staffName)) result = { error: 'Ödeme isteğini yalnızca Onurcan, Nurcan Abla veya Özlem gönderebilir; ask_onurcan ile ilet.' };
+          else if (n === 'payment_request') result = await toolPaymentRequest(digits, args);
           else if (n === 'relay_answer') result = await toolRelay(args);
           else if (['camera_snapshot', 'night_guard', 'message_staff'].includes(n) && !ADMINS.has(staffName)) result = { error: 'Bu işi yalnızca Onurcan veya Nurcan Abla isteyebilir; ask_onurcan ile bildir.' };
           else if (n === 'camera_snapshot') result = await toolSnapshot(digits, args);
