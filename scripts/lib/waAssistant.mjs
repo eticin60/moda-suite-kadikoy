@@ -17,9 +17,9 @@ import { nightlyPrice, isHolidayDate, isWeekendDate, HOLIDAY_RATE } from '../../
 
 const SITE = 'https://www.modasuitehotel.com/';
 // Ücretsiz katman: Claude yok (23 Ara 2026). Kredi alınırsa WA_AI_MODEL=anthropic/claude-sonnet-5.5.
-const MODEL = process.env.WA_AI_MODEL || 'google/gemini-2.5-flash';
+const MODEL = process.env.WA_AI_MODEL || 'openai/gpt-5-mini';
 // gpt-5-mini ücretsiz katmanda dakikada 5 istek sınırına takılıyordu → yedek gemini-2.5-flash-lite
-const FALLBACK_MODEL = process.env.WA_AI_FALLBACK_MODEL || 'google/gemini-2.5-flash-lite';
+const FALLBACK_MODEL = process.env.WA_AI_FALLBACK_MODEL || 'google/gemini-2.5-flash';
 const BANK = { holder: 'Gulex Turizm Otelcilik Limited Şirketi', iban: 'TR74 0001 5001 5800 7334 9651 74' };
 // Önce Meta'nın WhatsApp yapay zekası genel bilgiyi verir. Meta "resepsiyonumuz / dijital asistanımız size dönecek" deyince
 // (HANDOFF_RE) Fikret ~45 sn sonra devreye girer: kendini tanıtır, canlı takvimden net fiyat + müsaitlik verir.

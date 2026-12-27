@@ -16,7 +16,7 @@ import { KNOWLEDGE } from './waAssistant.mjs';
 import { nightlyPrice, isHolidayDate, isWeekendDate } from '../../src/utils/pricing.js';
 
 // Vercel AI Gateway ücretsiz katmanı Claude modellerini açmıyor (23 Ara 2026); kredi alınırsa env ile değiştirilir.
-const MODEL = process.env.FIKRET_MODEL || 'google/gemini-2.5-flash';
+const MODEL = process.env.FIKRET_MODEL || 'openai/gpt-5';
 const FALLBACK_MODEL = process.env.FIKRET_FALLBACK_MODEL || 'openai/gpt-5-mini';
 const HISTORY_MAX = 24;
 const MAX_PER_DAY = 300;
