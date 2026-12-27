@@ -11237,7 +11237,7 @@ function syncModaSuiteOtaEmails() {
                     {['airbnb', 'expedia', 'booking', 'hotels_com'].includes(String(activeRes.channel || '').toLowerCase()) && (() => {
                       const om = getOtaMoney(activeRes);
                       const sym = currencySymbol(activeRes.currency);
-                      const f = (n) => `${sym}${Math.round(n).toLocaleString('tr-TR')}`;
+                      const f = (n) => `${sym}${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: Number.isInteger(Math.round(Number(n)*100)/100) ? 0 : 2, maximumFractionDigits: 2 })}`;
                       const chName = getChannelLabel(activeRes.channel);
                       return (
                         <div className="rounded-xl bg-white/[0.04] border border-emerald-400/25 p-3 space-y-2">
