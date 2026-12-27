@@ -1,5 +1,5 @@
 -- 051: Misafir sayfası (Arka Bahçe QR) işlemleri + Fikret personel kaydı.
--- Tekrar çalıştırılabilir. Supabase SQL Editor'da bir kez çalıştırın.
+-- Tekrar çalıştırılabilir. Supabase SQL Editor'da bir kez çalıştırın (site yayınından önce ya da sonra olabilir).
 begin;
 
 drop function if exists public.lookup_reservation_prefill(text);
@@ -260,14 +260,10 @@ grant execute on function public.guest_book_table(text, text, int, date, text, t
 revoke execute on function public.staff_pin_hash_trigger() from public, anon, authenticated;
 drop policy if exists anon_insert_id_docs on storage.objects; -- misafir sayfası artık kimlik fotoğrafı yüklemez
 update storage.buckets set file_size_limit = 10485760 where id = 'id_documents' and file_size_limit is null;
--- Odaların herkese açık alanları: takvim anahtarı ve iç notlar hariç
-revoke select on public.rooms from anon;
-grant select (id, room_number, slug, name, category, area_m2, capacity, weekday_price, weekend_price, is_public, active,
-              created_at, updated_at, housekeeping_status) on public.rooms to anon;
 
--- 8) Fikret: panelde kendi personel kaydı. PIN rastgele üretilir ve kimseye gösterilmez (bot PIN kullanmaz). ------
+-- 8) Fikret: panelde kendi personel kaydı. PIN'i yoktur: kilitli değer hiçbir PIN ile eşleşmez (bot PIN kullanmaz). --
 insert into public.staff_members (staff_code, full_name, role, pin_code, active)
-values ('FIKRET01', 'Fikret (AI)', 'developer', replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), true)
+values ('FIKRET01', 'Fikret (AI)', 'developer', 'h1$kilitli-' || replace(gen_random_uuid()::text, '-', ''), true)
 on conflict (staff_code) do nothing;
 
 commit;

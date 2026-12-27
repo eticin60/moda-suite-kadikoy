@@ -1654,7 +1654,7 @@ const GlassSelect = ({ value, onChange, options, className = '' }) => {
   );
 };
 
-const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '', placeholder = '', allowYearSelect = false, dropUp = false }) => {
+const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '', placeholder = '', allowYearSelect = false, dropUp = false, min = '', max = '', rangeStart = '', label = '', alignRight = false }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const panelRef = useRef(null);
@@ -1662,6 +1662,14 @@ const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '', placeho
   const parsed = value ? new Date(`${value}T12:00:00`) : new Date(allowYearSelect ? '1995-01-01T12:00:00' : Date.now());
   const [viewYear, setViewYear] = useState(parsed.getFullYear());
   const [viewMonth, setViewMonth] = useState(parsed.getMonth());
+  // Takvim her zaman seçili tarihin ayında açılır (giriş değişince çıkış takvimi eski ayda kalmasın)
+  const toggle = () => {
+    if (!open) {
+      setViewYear(parsed.getFullYear());
+      setViewMonth(parsed.getMonth());
+    }
+    setOpen(!open);
+  };
 
   useEffect(() => {
     const close = (e) => {
@@ -1689,10 +1697,11 @@ const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '', placeho
         year: 'numeric',
       }).format(parsed));
 
-  const minIso = (() => {
+  const todayIso = (() => {
     const n = new Date();
     return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
   })();
+  const minIso = min > todayIso ? min : todayIso;
   const firstDay = new Date(viewYear, viewMonth, 1).getDay();
   const offset = (firstDay + 6) % 7; // Monday first
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
@@ -1716,10 +1725,14 @@ const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '', placeho
     <div ref={ref} className={`relative min-w-0 w-full ${className}`}>
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={toggle}
+        aria-label={label ? `${label}: ${displayDate}` : undefined}
         className="w-full rounded-xl bg-white/[0.08] hover:bg-white/[0.12] backdrop-blur-md border border-white/20 focus:border-amber-400 px-3.5 py-2.5 text-left text-xs sm:text-sm text-white flex items-center justify-between gap-2 transition"
       >
-        <span className={value ? 'text-white' : 'text-stone-400'}>{displayDate}</span>
+        <span className="min-w-0">
+          {label && <span className="block text-[10px] leading-tight text-stone-400">{label}</span>}
+          <span className={value ? 'text-white' : 'text-stone-400'}>{displayDate}</span>
+        </span>
         <Calendar className="w-4 h-4 text-amber-300 shrink-0" />
       </button>
       <AnimatePresence>
@@ -1730,7 +1743,7 @@ const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '', placeho
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: openUp ? 4 : -4, scale: 0.98 }}
             transition={{ duration: 0.15 }}
-            className={`absolute left-0 right-0 sm:right-auto ${openUp ? 'bottom-full mb-1.5' : 'mt-1.5'} z-50 sm:w-72 max-w-[calc(100vw-2rem)] rounded-2xl overflow-hidden bg-[#0f1a33]/85 backdrop-blur-2xl border border-amber-400/40 shadow-[0_24px_60px_rgba(0,0,0,0.75)] p-3 sm:p-3.5`}
+            className={`absolute ${label ? `w-72 ${alignRight ? 'right-0 sm:right-auto sm:left-0' : 'left-0'}` : 'left-0 right-0 sm:right-auto'} ${openUp ? 'bottom-full mb-1.5' : 'mt-1.5'} z-50 sm:w-72 max-w-[calc(100vw-2rem)] rounded-2xl overflow-hidden bg-[#0f1a33]/85 backdrop-blur-2xl border border-amber-400/40 shadow-[0_24px_60px_rgba(0,0,0,0.75)] p-3 sm:p-3.5`}
             style={{
               backgroundImage: 'linear-gradient(rgba(12, 20, 39, 0.84), rgba(12, 20, 39, 0.9)), url(assets/69258.jpg)',
               backgroundSize: 'cover',
@@ -1789,7 +1802,8 @@ const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '', placeho
                 const iso = `${viewYear}-${m}-${d}`;
                 const isSelected = iso === value;
                 // Rezervasyon tarihlerinde (doğum tarihi hariç) geçmiş günler seçilemez
-                const isPast = !allowYearSelect && iso < minIso;
+                const isPast = !allowYearSelect && (iso < minIso || Boolean(max && iso > max));
+                const inRange = Boolean(rangeStart && value) && iso >= rangeStart && iso < value;
                 return (
                   <button
                     key={day}
@@ -1798,10 +1812,12 @@ const GlassDatePicker = ({ value, onChange, lang = 'tr', className = '', placeho
                     aria-disabled={isPast}
                     onClick={() => !isPast && selectDay(day)}
                     className={`h-8 rounded-lg text-xs font-medium transition ${
-                      isPast
+                      isPast && !inRange
                         ? 'text-stone-600 line-through cursor-not-allowed opacity-40'
                         : isSelected
                         ? 'bg-amber-400 text-stone-950 font-bold shadow-md'
+                        : inRange
+                        ? 'bg-amber-400/25 text-amber-100'
                         : 'text-stone-200 hover:bg-white/15 hover:text-white'
                     }`}
                   >
@@ -2066,6 +2082,12 @@ export default function App() {
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [bookingSuite, setBookingSuite] = useState(SUITES_DATA[0]);
   const [nights, setNights] = useState(1);
+  const MAX_NIGHTS = 30;
+  // Çıkış tarihi seçilir, gece sayısı kendiliğinden hesaplanır
+  const pickCheckOut = (iso) => {
+    const n = Math.round((new Date(`${iso}T12:00:00Z`) - new Date(`${checkInDate}T12:00:00Z`)) / 86400000);
+    setNights(Math.max(1, Math.min(MAX_NIGHTS, n)));
+  };
   const [guests, setGuests] = useState(2);
 
   useEffect(() => {
@@ -2472,6 +2494,7 @@ export default function App() {
     trackSiteEvent('booking_modal_open', { suiteId: chosen.id, roomNum: chosen.roomNum, checkInDate: targetDate, nights, guests }, lang);
   };
 
+  const checkOutDate = addDays(checkInDate, nights);
   const stayPricing = calculateStayPricing(bookingSuite, checkInDate, nights);
   const activeDiscountPct = couponInfo?.valid ? Number(couponInfo.discountPct || 0) : 0;
   const discountedTotal = activeDiscountPct > 0 ? Math.round(stayPricing.total * (1 - activeDiscountPct / 100)) : stayPricing.total;
@@ -4056,15 +4079,16 @@ export default function App() {
 
                     <div>
                       <label className="block text-xs text-stone-300 mb-1.5 flex items-center gap-1.5">
-                        <Moon className="w-3.5 h-3.5 text-amber-400" /> {t.booking.duration}
+                        <Moon className="w-3.5 h-3.5 text-amber-400" /> {t.booking.checkOut}
+                        <span className="ml-auto text-amber-300 font-semibold">{nights} {t.booking.nightUnit}</span>
                       </label>
-                      <GlassSelect
-                        value={nights}
-                        onChange={(v) => setNights(Number(v))}
-                        options={[...new Set([1, 2, 3, 4, 5, 7, 10, 14, nights])].sort((a, b) => a - b).map((n) => ({
-                          value: n,
-                          label: `${n} ${t.booking.nightUnit}`,
-                        }))}
+                      <GlassDatePicker
+                        value={checkOutDate}
+                        onChange={pickCheckOut}
+                        min={addDays(checkInDate, 1)}
+                        max={addDays(checkInDate, MAX_NIGHTS)}
+                        rangeStart={checkInDate}
+                        lang={lang}
                       />
                     </div>
 
@@ -5579,20 +5603,23 @@ export default function App() {
                         })}
                       />
                       <GlassDatePicker
-                        className="col-span-2 sm:col-span-1"
+                        label={t.booking.checkIn}
                         value={checkInDate}
                         onChange={setCheckInDate}
                         lang={lang}
                       />
-                      <GlassSelect
-                        value={nights}
-                        onChange={(v) => setNights(Number(v))}
-                        options={[...new Set([1, 2, 3, 4, 5, 7, 10, 14, nights])].sort((a, b) => a - b).map((n) => ({
-                          value: n,
-                          label: `${n} ${t.booking.nightUnit}`,
-                        }))}
+                      <GlassDatePicker
+                        label={t.booking.checkOut}
+                        alignRight
+                        value={checkOutDate}
+                        onChange={pickCheckOut}
+                        min={addDays(checkInDate, 1)}
+                        max={addDays(checkInDate, MAX_NIGHTS)}
+                        rangeStart={checkInDate}
+                        lang={lang}
                       />
                       <GlassSelect
+                        className="col-span-2 sm:col-span-1"
                         value={guests}
                         onChange={(v) => setGuests(Number(v))}
                         options={[1, 2, 3, 4, 5].map((g) => ({
@@ -5602,7 +5629,7 @@ export default function App() {
                       />
                     </div>
                     <p className="text-xs text-stone-300 mt-2">
-                      {checkInDate} • {nights} {t.booking.nightUnit} • {guests} {t.booking.guestUnit} •{' '}
+                      {checkInDate.split('-').reverse().join('.')} → {checkOutDate.split('-').reverse().join('.')} • {nights} {t.booking.nightUnit} • {guests} {t.booking.guestUnit} •{' '}
                       <strong className="text-amber-300">
                         ₺{stayPricing.total.toLocaleString('tr-TR')}
                       </strong>{' '}
