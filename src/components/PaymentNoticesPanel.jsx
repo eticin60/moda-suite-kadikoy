@@ -2,6 +2,8 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { BANK_ACCOUNT } from './PaymentPanel';
 import ReceiptPreview from './ReceiptPreview';
+import { detectGuestLanguage } from '../lib/automationUtils';
+import { paymentApprovedText, receiptRejectedText } from '../lib/guestMessages';
 
 // Patron paneli: misafirlerin siteden yüklediği havale/EFT dekontları (tablo: payment_notices, bucket: payment_receipts).
 // Yalnızca patron oturumu (authenticated) okuyabilir; PIN'li personel göremez.
@@ -68,12 +70,12 @@ export default function PaymentNoticesPanel({ onPosted, apiAuth } = {}) {
 
   // Onay mesajını misafire wa_outbox üzerinden kuyruğa yazar; bot (whatsapp-bot.mjs processOutboxQueue) gönderir.
   // Bu mesaj aynı zamanda misafirin "oda fişi/folyosu" niteliğinde kanıtı: oda, tarih, kod, tutar, kalan bakiye.
-  const sendApprovalReceipt = async (phone, lines) => {
+  const sendApprovalReceipt = async (phone, message) => {
     const digits = String(phone || '').replace(/\D/g, '');
     if (digits.length < 10) return;
     await supabase.from('automation_logs').insert({
       job_name: 'wa_outbox', status: 'pending',
-      details: { phone: digits, source: 'payment_approved', message: lines.join('\n') },
+      details: { phone: digits, source: 'payment_approved', message },
     });
   };
 
@@ -81,13 +83,7 @@ export default function PaymentNoticesPanel({ onPosted, apiAuth } = {}) {
   const rejectNotice = async (r, reason) => {
     if (!(await setStatus(r.id, 'rejected'))) return;
     await supabase.from('payment_notices').update({ note: reason ? `${r.note || ''}\n[RED: ${reason}]` : r.note }).eq('id', r.id);
-    const first = String(r.full_name || '').trim().split(' ')[0];
-    await sendApprovalReceipt(r.phone, [
-      `${first ? `Merhaba ${first},` : 'Merhaba,'} yüklediğiniz dekontu inceledik ama onaylayamadık ❌`,
-      reason ? `Sebep: ${reason}` : 'Dekont bilgileri (tutar/hesap) rezervasyonla eşleşmedi.',
-      r.reservation_code ? `Lütfen doğru dekontu ${r.reservation_code} kodlu rezervasyonunuz için tekrar yükleyin: https://www.modasuitehotel.com/?odeme=${encodeURIComponent(r.reservation_code)}` : 'Lütfen doğru dekontu tekrar yükleyin.',
-      '', 'Sorularınız için bize yazabilirsiniz. _Moda Suite Hotel_',
-    ]);
+    await sendApprovalReceipt(r.phone, receiptRejectedText({ lang: detectGuestLanguage({ phone: r.phone }), name: r.full_name, reason, code: r.reservation_code }));
     setInfo('Dekont reddedildi, misafire bilgi gönderildi.');
   };
 
@@ -103,16 +99,7 @@ export default function PaymentNoticesPanel({ onPosted, apiAuth } = {}) {
       if (!r.reservation_id || amt <= 0) {
         if (await setStatus(r.id, 'approved')) {
           setInfo('Dekont onaylandı. Rezervasyon kodu eşleşmediği için tutarı ilgili rezervasyon kartından tahsilat olarak girin.');
-          const first = String(r.full_name || '').trim().split(' ')[0];
-          await sendApprovalReceipt(r.phone, [
-            '🌿 *MODA SUITE HOTEL*',
-            '',
-            `${first ? `Merhaba ${first},` : 'Merhaba,'} ödemeniz onaylandı ✅`,
-            `💳 Tutar: ₺${amt.toLocaleString('tr-TR')}`,
-            '',
-            'Sizi ağırlamayı sabırsızlıkla bekliyoruz 🌿',
-            '_Moda Suite Hotel_',
-          ]);
+          await sendApprovalReceipt(r.phone, paymentApprovedText({ lang: detectGuestLanguage({ phone: r.phone }), name: r.full_name, amount: amt }));
         }
         return;
       }
@@ -153,24 +140,10 @@ export default function PaymentNoticesPanel({ onPosted, apiAuth } = {}) {
       if (uErr) { setError(`⚠️ Kasaya yazıldı ama rezervasyona işlenemedi: ${uErr.message}. Rezervasyon kartından düzeltin.`); return; }
       setRows((rs) => rs.map((x) => (x.id === r.id ? { ...x, status: 'approved' } : x)));
       setInfo(`✅ ₺${amt.toLocaleString('tr-TR')} kasaya (IBAN Gulex) ve ${res.reservation_code} rezervasyonuna işlendi.`);
-      const first = String(r.full_name || '').trim().split(' ')[0];
-      await sendApprovalReceipt(r.phone, [
-        '🌿 *MODA SUITE HOTEL*',
-        '',
-        `${first ? `Merhaba ${first},` : 'Merhaba,'} ödemeniz onaylandı, rezervasyonunuz kesinleşti ✅`,
-        '┈┈┈┈┈┈┈┈┈┈┈┈┈┈',
-        `🔖 Rezervasyon kodu: ${res.reservation_code}`,
-        `🏨 ${res.rooms?.name || `Oda ${roomNo}`}`,
-        `📅 ${res.check_in} → ${res.check_out}`,
-        `💳 Bu ödeme: ₺${amt.toLocaleString('tr-TR')}`,
-        !fullyPaid ? `💰 Kalan bakiye: ₺${remainingAfter.toLocaleString('tr-TR')}` : '✅ Toplam bakiye kapandı',
-        '┈┈┈┈┈┈┈┈┈┈┈┈┈┈',
-        '',
-        `Rezervasyon durumunuzu dilediğiniz zaman kontrol edin: https://www.modasuitehotel.com/?durum=${encodeURIComponent(res.reservation_code)}`,
-        '',
-        'Sizi ağırlamayı sabırsızlıkla bekliyoruz 🌿',
-        '_Moda Suite Hotel_',
-      ]);
+      await sendApprovalReceipt(r.phone, paymentApprovedText({
+        lang: detectGuestLanguage({ phone: r.phone }), name: r.full_name, amount: amt, code: res.reservation_code,
+        roomName: res.rooms?.name, roomNo, checkIn: res.check_in, checkOut: res.check_out, remaining: fullyPaid ? 0 : remainingAfter,
+      }));
       if (typeof onPosted === 'function') onPosted();
     } finally {
       setBusyId(null);

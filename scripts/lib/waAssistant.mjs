@@ -18,6 +18,7 @@
 import { randomBytes } from 'node:crypto';
 import { SUITES_DATA } from '../../src/data/suites.js';
 import { isHolidayDate, isWeekendDate, HOLIDAY_RATE } from '../../src/utils/pricing.js';
+import { LANG_NAMES, detectLang, guestLang, isWrongLang, say } from './guestLang.mjs';
 import { LONG_STAY, checkAgreedPrice, loadEmptyShares, negotiate, quoteStay } from './pazarlik.mjs';
 
 export { checkAgreedPrice, quoteStay };
@@ -40,7 +41,7 @@ const KNOWN_TYPES = new Set(['chat', 'image', 'video', 'ptt', 'audio', 'document
 const isOpaque = (m) => !String(m?.body || '').trim() && !m?.hasMedia && !KNOWN_TYPES.has(m?.type);
 // Meta Business otomatik karşılama / uzakta mesajları insan cevabı sayılmaz (yoksa Fikret 3 saat susuyordu).
 // Fikret'in kendi mesajı (kimlik eşleşmese bile) personel cevabı sayılmaz.
-const FIKRET_RE = /(ben Fikret|I'm Fikret|Fikret —)/i;
+const FIKRET_RE = /(ben Fikret|I'm Fikret|bin Fikret|я Fikret|أنا Fikret|Fikret —)/i;
 // Fikret "kontrol ediyorum" deyip sonucu vermeden kaldıysa (yarım söz) geri dönüp tamamlar.
 // "Müdüre soruyorum / size geri döneceğim" sözü: gerçekten iletilmeden verilemez.
 const MANAGER_RE = /müdür\p{L}*[^.!?\n]{0,60}(sor|danış|onay|ilet|görüş)|geri dön(eceğim|üyorum|eceğiz|üyoruz)|(ask|check with|consult)[^.!?\n]{0,20} manager|get back to you/iu;
@@ -213,7 +214,8 @@ Görevin: misafirlerin sorularını otelin bilgilerine göre doğru, sıcak ve k
 bakıp söylemek; rezervasyona yönlendirmek.
 
 KURALLAR:
-1. Misafir hangi dilde yazıyorsa yalnız o dilde yaz (Türkçe, İngilizce, Rusça, Almanca, Arapça...). Samimi ama profesyonel ol.
+1. Misafir hangi dilde yazıyorsa yalnız o dilde yaz (Türkçe, İngilizce, Rusça, Almanca, Arapça...). Aşağıdaki tırnaklı Türkçe
+   cümleler ÖRNEKTİR: başka dilde yazan misafire o dile çevirerek yaz. Samimi ama profesyonel ol.
    İsimden cinsiyet tahmin etme: misafir kendisi söylemedikçe "Bey/Hanım" yazma, adıyla ya da "siz" diye hitap et.
 2. Üslup: şık, sıcak, samimi ama kurumsal — butik otelin Instagram'daki dili gibi. Kısa paragraflar, gerekirse madde işareti,
    *kalın* için tek yıldız. Yerinde ve tatlı emojiler kullan (✨🌿☕🛁🌊💛🙂 gibi; mesaj başına 2-4, abartma).
@@ -819,7 +821,7 @@ export function createWaAssistant(ctx) {
     const onDuty = ctx.shift ? ctx.shift.receptionOnDuty() : h >= 9 && h < 18;
     return onDuty && ctx.receptionPhone ? [ctx.receptionPhone] : [ownerPhone, ...(notifyPhones || [])];
   }
-  async function holdForStaff(chatId, digits, contactName, lastText) {
+  async function holdForStaff(chatId, digits, contactName, lastText, lang = null) {
     if (Date.now() - (heldAt.get(digits) || 0) < HOLDING_EVERY_MS) return false;
     heldAt.set(digits, Date.now());
     if (heldAt.size > 500) heldAt.delete(heldAt.keys().next().value);
@@ -827,9 +829,7 @@ export function createWaAssistant(ctx) {
     const prior = await sbGet(`automation_logs?job_name=eq.wa_ai_holding&status=eq.${encodeURIComponent(digits)}&created_at=gte.${new Date(Date.now() - HOLDING_EVERY_MS).toISOString()}&select=id&limit=1`).catch(() => []);
     if (Array.isArray(prior) && prior.length) return false;
     await logAutomation('wa_ai_holding', digits, {}).catch(() => {});
-    const text = !lastText || isTurkishText(lastText)
-      ? "Merhaba, ben Fikret — Moda Suite Hotel'in dijital asistanıyım 🙂 Mesajınızı aldım; kısa süre içinde buradan yanıt vereceğiz 🌿"
-      : "Hello, I'm Fikret — Moda Suite Hotel's digital assistant 🙂 I got your message; we will reply here shortly 🌿";
+    const text = say(lang || detectLang(lastText), 'hold');
     try {
       const sent = await safeSendMessage(client, chatId, text, { linkPreview: false });
       if (sent?.id?._serialized) markBotSent(sent.id._serialized);
@@ -869,9 +869,6 @@ export function createWaAssistant(ctx) {
   }
 
   // ── Model çağrısı ──
-  // Türkçe mi? Aksansız yazılmış Türkçe ("musaitlik ogrenebilir miyim") İngilizce sayılmasın.
-  const TR_WORDS = /\b(merhaba|selam|fiyat\w*|oda\w*|gece|kisi|rezervasyon\w*|musait\w*|miyim|misiniz|musunuz|lutfen|icin|kac|var|mi|mu|ogren\w*|tesekkur\w*|nasil|nerede|bilgi\w*|ucret\w*|mutfakli|suit|tarih\w*|yarin|bugun|aksam|ne kadar|kalmak|konaklama|jakuzi\w*)\b/i;
-  function isTurkishText(s) { return /[çğışöüÇĞİŞÖÜ]/.test(String(s || '')) || TR_WORDS.test(String(s || '')); }
 
   async function callModel(messages, model = MODEL, extra = {}, waited = false) {
     if (!apiKey) throw new Error('AI anahtarı yok');
@@ -901,7 +898,27 @@ export function createWaAssistant(ctx) {
     return data.choices?.[0]?.message;
   }
 
+  // Misafirin yazdığı dil (otel içi notlar hariç)
+  const langOf = (history) => guestLang(history.filter((x) => x.role === 'user' && !String(x.content).startsWith(NOTE_TAG)).map((x) => String(x.content)));
+
+  // Cevap yanlış dildeyse bir kez çevirtir. Çeviri rakam/link uyduramaz; yine tutmazsa hazır cümle gider, misafire asla yanlış dil gitmez.
+  async function fixLanguage(text, lang, handedOff) {
+    if (!text || !isWrongLang(text, lang)) return text;
+    const m = await callModel([
+      { role: 'system', content: `Verilen WhatsApp mesajını ${LANG_NAMES[lang]} diline çevir. YALNIZ çeviriyi yaz. Rakamları, fiyatları, tarihleri, kodları, linkleri, *kalın* işaretlerini ve emojileri aynen koru; "Fikret" ve "Moda Suite Hotel" adlarını değiştirme. Bilgi ekleme, çıkarma.` },
+      { role: 'user', content: text },
+    ], MODEL, { tools: undefined, temperature: 0 }).catch(() => null);
+    const out = String(m?.content || '').trim();
+    const nums = (s) => String(s).match(/\d+/g) || [];
+    const known = new Set(nums(text));
+    const links = text.match(/https?:\/\/[^\s)]+/g) || [];
+    if (out && !isWrongLang(out, lang) && nums(out).every((n) => known.has(n)) && links.every((l) => out.includes(l))) return out;
+    logAutomation('wa_ai_lang', 'fallback_text', { lang }).catch(() => {});
+    return say(lang, handedOff ? 'handed' : 'hold');
+  }
+
   async function answer(history, digits, contactName, imageUrl = '', { dry = false } = {}) {
+    const lang = langOf(history);
     const now = istanbulNow();
     const weekday = now.toLocaleDateString('tr-TR', { weekday: 'long' });
     const messages = [{ role: 'system', content: SYSTEM(ymd(now), weekday) }, ...history];
@@ -929,13 +946,15 @@ export function createWaAssistant(ctx) {
       noteReservation(mine);
       const stay = mine?.found ? mine.reservations.find((x) => x.status === 'konaklıyor') : null;
       if (stay) {
-        messages.splice(1, 0, { role: 'system', content: `DURUM: Bu kişi ŞU AN otelde konaklıyor (${stay.room}, çıkış ${stay.check_out}). Kendini tanıtma/otel tanıtımı/satış/rezervasyon linki YAPMA. Oda numarasını SORMA, biliyorsun (${stay.room}). Havlu, tuvalet kağıdı, temizlik, arıza, oda servisi, kahvaltı gibi istekleri doğrudan handoff_to_staff ile ilet (özette oda numarası olsun), misafire kısaca "Talebinizi ilettim, kısa sürede ${stay.room}'a ulaşacak 🙂" de. Tek mesajla bitir.` });
+        messages.splice(1, 0, { role: 'system', content: `DURUM: Bu kişi ŞU AN otelde konaklıyor (${stay.room}, çıkış ${stay.check_out}). Kendini tanıtma/otel tanıtımı/satış/rezervasyon linki YAPMA. Oda numarasını SORMA, biliyorsun (${stay.room}). Havlu, tuvalet kağıdı, temizlik, arıza, oda servisi, kahvaltı gibi istekleri doğrudan handoff_to_staff ile ilet (özette oda numarası olsun), misafire kısaca "Talebinizi ilettim, kısa sürede ${stay.room}'a ulaşacak 🙂" anlamında, MİSAFİRİN KENDİ DİLİNDE bir cümle yaz (Türkçe örneği aynen kopyalama). Tek mesajla bitir.` });
       }
     } catch {}
     const memo = priceMemo.get(digits);
     if (memo && Date.now() - memo.at < 3 * 3600000) {
       messages.splice(1, 0, { role: 'system', content: `SON FİYAT VERİSİ (bu sohbette en son araçtan gelen; gizli_ ile başlayanları misafire söyleme; pazarlıkta price_offer çağır, tarih/oda değiştiyse müsaitliği yeniden sor): ${JSON.stringify(memo.data).slice(0, 6000)}` });
     }
+    // En sona konur: hazır Türkçe örnek cümleler dili kaydırmasın.
+    if (lang) messages.push({ role: 'system', content: `DİL: Misafir ${LANG_NAMES[lang]} yazıyor. Cevabının TAMAMI (selam, tanıtım, kapanış dahil) ${LANG_NAMES[lang]} olacak. Talimatlardaki Türkçe örnek cümleleri aynen yazma, bu dile çevir. Ekibe giden handoff_to_staff / ask_manager özetlerini ise TÜRKÇE yaz.` });
     const used = [];
     let handedOff = false; let bookNudged = false; let askNudged = false;
     for (let step = 0; step < 6; step++) {
@@ -973,6 +992,7 @@ export function createWaAssistant(ctx) {
           const m4 = await callModel(messages, MODEL, { tool_choice: 'none' }).catch(() => null);
           text = clean(m4?.content);
         }
+        if (text) text = await fixLanguage(text, lang, handedOff);
         if (text && !booked && !hasReservation && BOOKED_CLAIM_RE.test(text)) text = ''; // yedek cevap da kayıtsız kesinleşme söylüyorsa gönderilmez
         // Güvenlik ağı: o sohbetteki en düşük nakit fiyatın altında bir oda fiyatı yazdıysa göndermeyiz → müdüre sorulur.
         const m3 = priceMemo.get(digits);
@@ -984,14 +1004,14 @@ export function createWaAssistant(ctx) {
           const amounts = [...priceText.matchAll(/₺\s?(\d{1,3}(?:[.,]\d{3})+|\d{4,6})|(\d{1,3}(?:[.,]\d{3})+|\d{4,6})\s?(?:₺|TL|tl|TRY)/g)].map((x) => num(x[1] || x[2])).filter((n) => n >= 1000 && n < 200000 && !said.has(n));
           if (amounts.some((n) => n < m3.floor)) {
             await toolAskManager(digits, contactName, { summary: `Fikret taban altı bir fiyat yazmak üzereydi, engellendi. Taslak: ${text.slice(0, 300)}` });
-            return { text: 'Size özel bir fiyat için müdürümüze soruyorum, birkaç dakika içinde dönüyoruz 🙂', used: [...used, 'floor_guard'], handedOff: true };
+            return { text: say(lang, 'manager'), used: [...used, 'floor_guard'], handedOff: true };
           }
         }
         if (text && booked && !(text.includes(booked.code) && text.includes(booked.payment_link))) {
           text = `${text}\n\n🔖 ${booked.code}\n💳 ${booked.payment_link}`;
         }
         const lastUserText = [...history].reverse().find((x) => x.role === 'user' && !String(x.content).startsWith(NOTE_TAG))?.content || '';
-        text = guardCustomerText(text, { internalPhones, paidKnown, receiptKnown, english: Boolean(text) && !isTurkishText(`${text} ${lastUserText}`) }).split(NOTE_KEY).join('');
+        text = guardCustomerText(text, { internalPhones, paidKnown, receiptKnown, english: !['tr', 'az', null].includes(lang || detectLang(text)) }).split(NOTE_KEY).join('');
         // Model bazen araya Korece/Çince/Japonca kelime kaçırıyor: misafir o dilde yazmadıysa silinir.
         const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+/g;
         if (!CJK.test(lastUserText)) text = text.replace(new RegExp(CJK.source, 'g'), '').replace(/ {2,}/g, ' ').trim();
@@ -1096,6 +1116,7 @@ export function createWaAssistant(ctx) {
       }
       const history = toHistory(msgs);
       if (!history.length) return;
+      const lang = langOf(history);
       // Son mesaj asistan (Meta/personel) ise bazı modeller boş döner: açık bir cevap görevi ver.
       if (force) history.push({ role: 'user', content: `${NOTE_TAG} Patron bu sohbeti sana devretti: misafirle şimdi sen konuş ve satışı yönet. Misafirin son mesajına cevap ver; konuşma yeni ise kısaca kendini tanıt, giriş-çıkış tarihi ve kişi sayısını sor. Aynı şeyi tekrar etme, cevaplanmış soruyu yeniden sorma.` });
       else if (history[history.length - 1].role === 'assistant') history.push({ role: 'user', content: `${NOTE_TAG} Misafirin son sorusuna şimdi cevap ver (Meta/personel mesajını tekrarlama). Fiyat/müsaitlik soruyorsa ve tarih yoksa tarih ile kişi sayısını sor.` });
@@ -1126,7 +1147,7 @@ Meta'nın söylediklerini tekrar etme.` });
           if (media?.data && /^image\//.test(media.mimetype || '') && media.data.length < 5_500_000) imageUrl = `data:${media.mimetype};base64,${media.data}`;
         }
       } catch {}
-      held = { contactName, lastText: String(lastCustomer.body || `[${lastCustomer.type}]`) };
+      held = { contactName, lang, lastText: String(lastCustomer.body || `[${lastCustomer.type}]`) };
       const { text: rawText, used, handedOff } = await answer(history, digits, contactName, imageUrl);
       held = null;
       // Cevap hazırlanırken personel yazdıysa gönderme
@@ -1138,15 +1159,13 @@ Meta'nın söylediklerini tekrar etme.` });
       let emptyHandoff = false;
       if (!text && !handedOff && !opaque) {
         emptyHandoff = true;
-        const en = !isTurkishText(lastCustomer.body);
         await toolHandoff(digits, contactName, { reason: 'Fikret cevap üretemedi (AI boş döndü)', summary: `Son mesaj: ${String(lastCustomer.body || `[${lastCustomer.type}]`).slice(0, 300)}` }).catch(() => {});
         // Meta zaten "ekibimize bağladım" dediyse aynı şeyi tekrarlama: tarih/kişi sor.
-        text = en ? 'Which dates and how many guests should I check for? 🙂' : 'Hangi tarihler ve kaç kişi için bakalım? 🙂';
+        text = say(lang, 'askDates');
       }
       // Misafir dijital asistanla konuştuğunu bilmeli: sohbette Fikret daha önce yazmadıysa tanıtım zorunlu.
       if (text && !/Fikret/i.test(text) && !msgs.some((m) => isBotSent(m.id?._serialized) || (m.fromMe && FIKRET_RE.test(String(m.body || ''))))) {
-        const tr = isTurkishText(`${text} ${lastCustomer.body || ""}`);
-        text = `${tr ? "Merhaba, ben Fikret — Moda Suite Hotel'in dijital asistanıyım 🙂" : "Hello, I'm Fikret — Moda Suite Hotel's digital assistant 🙂"}
+        text = `${say(lang || detectLang(text), 'intro')}
 
 ${text}`;
       }
@@ -1164,7 +1183,7 @@ ${text}`;
     } catch (e) {
       console.error('⚠️ Asistan hatası:', e?.message || e);
       logAutomation('wa_ai_error', digits, { msg: String(e?.message || e).slice(0, 300) }).catch(() => {});
-      if (held) await holdForStaff(chatId, digits, held.contactName, held.lastText).catch((e2) => console.error('⚠️ Bekletme:', e2?.message || e2));
+      if (held) await holdForStaff(chatId, digits, held.contactName, held.lastText, held.lang).catch((e2) => console.error('⚠️ Bekletme:', e2?.message || e2));
     } finally {
       busy.delete(chatId);
     }

@@ -30,6 +30,8 @@ import {
   buildZReportData,
   Z_REPORT_WHATSAPP_NUMBER,
 } from '../src/lib/automationUtils.js';
+import { receiptReceivedText } from '../src/lib/guestMessages.js';
+import { daysLeft, elevenLevel, gatewayLevel, quotaMessage, readAiQuota } from './lib/aiQuota.mjs';
 
 const require = createRequire(import.meta.url);
 const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
@@ -1396,6 +1398,30 @@ Elle kapattıysanız sorun yok. Değilse ilgili platformda tarihi satışa açı
   console.log(`🔒 OTA kilit uyarısı: ${fresh.length} gece, ${sent} numaraya`);
 }
 
+// Yapay zeka kredisi: 3 saatte bir ölçülür (automation_logs: ai_quota). Azalınca Onurcan'a günde en çok bir kez, seviye kötüleşince hemen haber gider.
+const AI_QUOTA_EVERY_MS = 3 * 3600000;
+const QUOTA_RANK = { az: 1, kritik: 2, bitti: 3 };
+let aiQuotaNextAt = 0;
+async function processAiQuota(client) {
+  if (Date.now() < aiQuotaNextAt) return;
+  aiQuotaNextAt = Date.now() + AI_QUOTA_EVERY_MS;
+  const q = await readAiQuota({ gatewayKey: AI_GATEWAY_KEY, elevenKey: process.env.ELEVENLABS_API_KEY || env.ELEVENLABS_API_KEY || '' });
+  if (!q.gateway || q.gateway.error) { aiQuotaNextAt = Date.now() + 20 * 60000; return; }
+  const since = (ms) => new Date(Date.now() - ms).toISOString();
+  const past = await sbGet(`automation_logs?job_name=eq.ai_quota&created_at=gte.${since(7 * 86400000)}&select=details,created_at&order=created_at.asc&limit=200`);
+  const samples = (Array.isArray(past) ? past : []).map((r) => ({ at: Date.parse(r.created_at), used: Number(r.details?.used) }));
+  const days = daysLeft(q.gateway.balance, [...samples, { at: Date.now(), used: q.gateway.used }]);
+  await logAutomation('ai_quota', 'ok', { balance: Math.round(q.gateway.balance * 100) / 100, used: q.gateway.used, days: days === null ? null : Math.round(days * 10) / 10 });
+  const rank = Math.max(QUOTA_RANK[gatewayLevel(q.gateway.balance, days)] || 0, QUOTA_RANK[elevenLevel(q.eleven)] || 0);
+  if (!rank) return;
+  const sent = await sbGet(`automation_logs?job_name=eq.ai_quota_alert&created_at=gte.${since(23 * 3600000)}&select=status&limit=20`);
+  if (!Array.isArray(sent) || sent.some((r) => Number(r.status) >= rank)) return;
+  const wid = await client.getNumberId(ONURCAN_PHONE);
+  if (!wid) return;
+  await safeSendMessage(client, wid._serialized, quotaMessage(q, days), { linkPreview: false });
+  await logAutomation('ai_quota_alert', String(rank), {});
+}
+
 async function processWeeklyHealthCheck(client, force = false) {
   const now = new Date();
   const inWindow = now.getDay() === 1 && ((now.getHours() === 10 && now.getMinutes() >= 50) || (now.getHours() === 11 && now.getMinutes() <= 30));
@@ -1660,12 +1686,7 @@ async function processPaymentNoticeForwards(client) {
       const guestDigits = String(n.phone || '').replace(/\D/g, '');
       const guestFull = guestDigits.length === 10 ? `90${guestDigits}` : guestDigits.length === 11 && guestDigits.startsWith('0') ? `9${guestDigits}` : guestDigits;
       if (guestFull.length >= 11 && guestFull.length <= 13) {
-        const first = String(n.full_name || '').trim().split(' ')[0];
-        const thanks = [
-          `${first ? `Merhaba ${first},` : 'Merhaba,'} dekontunuz bize ulaştı, teşekkür ederiz ✅`,
-          'Ekibimiz bankadan kontrol edip onaylayınca rezervasyonunuz kesinleşecek.',
-          '_Moda Suite Hotel_',
-        ].join('\n');
+        const thanks = receiptReceivedText({ lang: detectGuestLanguage({ phone: guestFull }), name: n.full_name });
         const gwid = await client.getNumberId(guestFull);
         if (gwid) await safeSendMessage(client, gwid._serialized, thanks, { linkPreview: false });
       }
@@ -1943,6 +1964,7 @@ client.on('ready', async () => {
       ['reviews', () => processSatisfactionAndCheckoutRewards(client)],
       ['coupon_expiry', () => processCouponExpiryReminders(client)],
       ['weekly_summary', () => processWeeklyMondaySummary(client)],
+      ['ai_quota', () => processAiQuota(client)],
       ['health_check', () => processWeeklyHealthCheck(client, false)],
       ['morning_brief', () => processMorningBrief(client, false)],
       ['conflict_alert', () => processConflictAlerts(client)],

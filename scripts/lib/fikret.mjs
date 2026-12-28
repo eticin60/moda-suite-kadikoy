@@ -18,6 +18,8 @@
 import { loadEmptyShares } from './pazarlik.mjs';
 import { KNOWLEDGE, FIKRET_ACTOR, cleanLine, createFikretLogger, isValidTckn, isValidYmd, phoneDigits, quoteStay, wrapUntrusted } from './waAssistant.mjs';
 import { isHolidayDate } from '../../src/utils/pricing.js';
+import { detectGuestLanguage } from '../../src/lib/automationUtils.js';
+import { fikretBookedText } from '../../src/lib/guestMessages.js';
 
 // Vercel AI Gateway ücretsiz katmanı Claude modellerini açmıyor (23 Ara 2026); kredi alınırsa env ile değiştirilir.
 const MODEL = process.env.FIKRET_MODEL || 'openai/gpt-5';
@@ -1076,22 +1078,8 @@ export function createFikret(ctx) {
     }
     // 3) En son adım: misafir kendi telefonunu verdiyse, ona DOĞRUDAN (resepsiyonist değil, Fikret'ten) onay + "dijital otel" mesajı.
     if (d.phone) {
-      const first = d.guest_name.split(/\s+/)[0] || '';
-      const stayLine = d.short ? 'kısa konaklama' : `${d.nights} gece`;
-      await safeSendMessage(`${d.phone}@c.us`, [
-        `${first ? `Merhaba ${first},` : 'Merhaba,'} ben Fikret 🌿 Moda Suite Hotel'in yapay zekâ rezervasyon asistanıyım.`,
-        `Rezervasyonunuzu az önce ben işledim, hiçbir insan eli değmeden ✅`,
-        '┈┈┈┈┈┈┈┈┈┈┈┈┈┈',
-        `🔖 Kod: ${code}`,
-        `🏨 Oda ${d.room}`,
-        `📅 ${d.check_in} (${stayLine})`,
-        '┈┈┈┈┈┈┈┈┈┈┈┈┈┈',
-        '',
-        `Rezervasyon durumunuzu dilediğiniz an kontrol edin: https://www.modasuitehotel.com/?durum=${encodeURIComponent(code)}`,
-        '',
-        'Moda Suite Hotel olarak Türkiye\'de ilk otellerden biri olarak satışı uçtan uca bir yapay zekâ asistanıyla yapıyoruz — sizi ağırlamak için sabırsızlanıyoruz 🌿',
-        '_Fikret · Moda Suite Hotel Dijital Asistanı_',
-      ].join('\n'), { linkPreview: true }).catch(() => {});
+      const lang = detectGuestLanguage({ phone: d.phone });
+      await safeSendMessage(`${d.phone}@c.us`, fikretBookedText({ lang, name: d.guest_name, code, roomNo: d.room, checkIn: d.check_in, nights: d.nights, short: d.short }), { linkPreview: true }).catch(() => {});
     }
     // 4) Ekip kutlaması en sona: önce misafire gerçek onay gitsin, sonra ekip moral mesajı.
     celebrateSale({ room: d.room, code, checkIn: d.check_in, guestName: d.guest_name, staffName, isFirstSale }).catch(() => {});

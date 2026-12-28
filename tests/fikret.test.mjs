@@ -282,3 +282,16 @@ test('müdüre sormadan "soruyorum" denmez: araç çağrılır, ekibe gider', as
   const { db, w } = makeW(); let n = 0; db.ai = () => { n += 1; return n === 1 ? { content: 'Müdürümüze soruyorum, birkaç dakika içinde geri döneceğim.' } : n === 2 ? tool('ask_manager', { summary: 'Oda 5, 3000 istiyor', customer_offer: 3000 }) : { content: 'Ben Fikret, müdürümüze sordum, birkaç dakika içinde dönüyoruz.' }; };
   const a = await w._answer([{ role: 'user', content: '3000 yapalım' }], GUEST, 'Ali'); assert.ok(a.handedOff); assert.ok(db.sent.some((s) => /pazarlık onayı/.test(s.text)));
 });
+
+test('müşteri: İngilizce yazana Türkçe cevap gitmez; çeviri tutmazsa hazır İngilizce cümle gider', async () => {
+  const Q = "Hey good morning! I'm having issues with warm water in the shower, room 9. Can anything be done?";
+  const TRK = "Merhaba, ben Fikret. Talebinizi personelimize ilettim, kısa süre içinde Oda 9'a ekip gönderilecek.";
+  const EN = "Hello, I'm Fikret. I've passed your request to our team; they will come to room 9 shortly.";
+  const last = (db) => db.sent.filter((s) => s.id.startsWith(GUEST)).at(-1).text;
+  const a = makeW(); chatOf(a.db, Q); let n = 0; a.db.ai = () => { n += 1; return { content: n === 1 ? TRK : EN }; };
+  await a.w._handle(`${GUEST}@c.us`, GUEST, 'force'); assert.equal(last(a.db), EN);
+  const b = makeW(); chatOf(b.db, Q); b.db.ai = () => ({ content: TRK });
+  await b.w._handle(`${GUEST}@c.us`, GUEST, 'force'); assert.match(last(b.db), /Hello, I'm Fikret/); assert.ok(!/ilettim|Merhaba/.test(last(b.db)));
+  const c = makeW(); chatOf(c.db, 'sıcak su gelmiyor oda 9'); let k = 0; c.db.ai = () => { k += 1; return { content: TRK }; };
+  await c.w._handle(`${GUEST}@c.us`, GUEST, 'force'); assert.equal(last(c.db), TRK); assert.equal(k, 1); // Türkçe misafirde ek çağrı yok
+});

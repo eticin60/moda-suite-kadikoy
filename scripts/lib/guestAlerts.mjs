@@ -20,6 +20,10 @@ const REQUEST_RE = new RegExp(
     'odaya .*(getir|gönder|lazım)', 'odamız', 'odamda', 'odadan', 'oda \\d+', '\\d+ numara',
     'towel', 'sheet', 'blanket', 'pillow', 'clean', 'hot water', 'heating', 'air ?con', 'broken', 'not working',
     'password', 'remote', 'shower', 'toilet', 'key', 'our room', 'my room',
+    'warm water', 'no water', 'cold', 'leak', 'heater', 'electric', 'light', 'smell', 'noise', 'noisy', 'issue', 'problem', "doesn.?t work", 'room \\d+',
+    'handtuch', 'handtücher', 'warmes wasser', 'heizung', 'kaputt', 'funktioniert nicht', 'passwort', 'im zimmer',
+    'полотен', 'горяч\\S* вод', 'нет воды', 'холодно', 'не работает', 'сломан', 'пароль', 'в номере',
+    'منشف', 'ماء ساخن', 'الماء', 'لا يعمل', 'كلمة المرور', 'التكييف', 'التدفئة',
   ].join('|'),
   'i',
 );
