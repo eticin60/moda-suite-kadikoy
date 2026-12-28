@@ -278,7 +278,9 @@ export default function KameralarApp() {
 
   const kSuffix = camKey ? `&k=${encodeURIComponent(camKey)}` : '';
   const needsKey = cleanBase.includes('cam.modasuitehotel.com') && !camKey;
-  const getStreamUrl = (ch) => `${cleanBase}/stream.html?src=cam${ch}&mode=webrtc,mse,hls${kSuffix}`;
+  // Tünelden (otel dışından) WebRTC doğrudan bağlantı kuramayıp siyah kalabiliyor; dışarıda yalnız tünelden akan yöntemler.
+  const streamModes = /^https?:\/\/(localhost|127\.|192\.168\.|10\.)/i.test(cleanBase) ? 'webrtc,mse,hls' : 'mse,hls,mjpeg';
+  const getStreamUrl = (ch) => `${cleanBase}/stream.html?src=cam${ch}&mode=${streamModes}${kSuffix}`;
   const getSnapshotUrl = (ch) => `${cleanBase}/api/frame.jpeg?src=cam${ch}&t=${snapTick}_${nonce}${kSuffix}`;
 
   const downloadSnapshot = (cam) => {

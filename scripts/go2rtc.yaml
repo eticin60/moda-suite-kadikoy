@@ -8,28 +8,38 @@ api:
 rtsp:
   listen: "127.0.0.1:8554"
 
+# Kayıt cihazı H.265 yayınlıyor; çoğu tarayıcı açamaz ("codecs not matched: H265 => H264").
+# Son satır yedektir: yalnızca H.265 açamayan bir tarayıcı izlerken görüntü H.264'e çevrilir (ffmpeg gerekir).
 streams:
   cam1:
     - dvrip://NVR_USER:NVR_PASS@192.168.1.31:34567?channel=0&subtype=1
     - rtsp://NVR_USER:NVR_PASS@192.168.1.31:554/user=NVR_USER&password=NVR_PASS&channel=1&stream=1.sdp?
+    - "ffmpeg:cam1#video=h264"
   cam2:
     - dvrip://NVR_USER:NVR_PASS@192.168.1.31:34567?channel=1&subtype=1
     - rtsp://NVR_USER:NVR_PASS@192.168.1.31:554/user=NVR_USER&password=NVR_PASS&channel=2&stream=1.sdp?
+    - "ffmpeg:cam2#video=h264"
   cam3:
     - dvrip://NVR_USER:NVR_PASS@192.168.1.31:34567?channel=2&subtype=1
     - rtsp://NVR_USER:NVR_PASS@192.168.1.31:554/user=NVR_USER&password=NVR_PASS&channel=3&stream=1.sdp?
+    - "ffmpeg:cam3#video=h264"
   cam4:
     - dvrip://NVR_USER:NVR_PASS@192.168.1.31:34567?channel=3&subtype=1
     - rtsp://NVR_USER:NVR_PASS@192.168.1.31:554/user=NVR_USER&password=NVR_PASS&channel=4&stream=1.sdp?
+    - "ffmpeg:cam4#video=h264"
   cam5:
     - dvrip://NVR_USER:NVR_PASS@192.168.1.31:34567?channel=4&subtype=1
     - rtsp://NVR_USER:NVR_PASS@192.168.1.31:554/user=NVR_USER&password=NVR_PASS&channel=5&stream=1.sdp?
+    - "ffmpeg:cam5#video=h264"
   cam6:
     - dvrip://NVR_USER:NVR_PASS@192.168.1.31:34567?channel=5&subtype=1
     - rtsp://NVR_USER:NVR_PASS@192.168.1.31:554/user=NVR_USER&password=NVR_PASS&channel=6&stream=1.sdp?
+    - "ffmpeg:cam6#video=h264"
   cam7:
     - dvrip://NVR_USER:NVR_PASS@192.168.1.31:34567?channel=6&subtype=1
     - rtsp://NVR_USER:NVR_PASS@192.168.1.31:554/user=NVR_USER&password=NVR_PASS&channel=7&stream=1.sdp?
+    - "ffmpeg:cam7#video=h264"
   cam8:
     - dvrip://NVR_USER:NVR_PASS@192.168.1.31:34567?channel=7&subtype=1
     - rtsp://NVR_USER:NVR_PASS@192.168.1.31:554/user=NVR_USER&password=NVR_PASS&channel=8&stream=1.sdp?
+    - "ffmpeg:cam8#video=h264"
