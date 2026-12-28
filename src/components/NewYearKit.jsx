@@ -297,7 +297,7 @@ export const NewYearGarland = () => {
       const p = Math.min(1, (window.scrollY || 0) / 140);
       el.style.opacity = String(1 - p);
       el.style.transform = `translateY(${-14 * p}px)`;
-      el.style.visibility = p >= 1 ? 'hidden' : 'visible';
+      el.style.display = p >= 1 ? 'none' : ''; // görünmezken ampuller katman tutmasın
     };
     const onScroll = () => {
       if (ticking) return;
@@ -315,12 +315,12 @@ export const NewYearGarland = () => {
       <svg viewBox="0 0 1100 26" preserveAspectRatio="none" className="absolute inset-0 w-full h-full">
         <path d={GARLAND.d} fill="none" stroke="rgba(41,30,16,0.8)" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
       </svg>
-      {GARLAND.bulbs.map((b) => (
-        <span
-          key={b.i}
-          className="winter-bulb"
-          style={{ left: `${b.left}%`, top: `${b.top}px`, '--bulb': NY_WARM[b.i % NY_WARM.length], animationDelay: `${((b.i * 0.37) % 2.4).toFixed(2)}s` }}
-        />
+      {[0, 1, 2].map((g) => (
+        <div key={g} className="ny-lights" style={{ animationDelay: `${g * 0.8}s` }}>
+          {GARLAND.bulbs.filter((b) => b.i % 3 === g).map((b) => (
+            <span key={b.i} className="winter-bulb" style={{ left: `${b.left}%`, top: `${b.top}px`, '--bulb': NY_WARM[b.i % NY_WARM.length] }} />
+          ))}
+        </div>
       ))}
       {HANGERS.map((hg) => (
         <span
@@ -433,12 +433,12 @@ export const NewYearCardLights = () => {
       <svg viewBox="0 0 1100 14" preserveAspectRatio="none" className="absolute inset-0 w-full h-full">
         <path d={CARD_WIRE.d} fill="none" stroke="rgba(15,23,42,0.7)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
       </svg>
-      {CARD_WIRE.bulbs.map((b) => (
-        <span
-          key={b.i}
-          className="ny-fairy"
-          style={{ left: `${b.left}%`, top: `${b.top}px`, '--bulb': NY_WARM[(b.i + 1) % 4], animationDelay: `${((b.i * 0.43) % 2.6).toFixed(2)}s` }}
-        />
+      {[0, 1].map((g) => (
+        <div key={g} className="ny-lights" style={{ animationDelay: `${g * 1.3}s` }}>
+          {CARD_WIRE.bulbs.filter((b) => b.i % 2 === g).map((b) => (
+            <span key={b.i} className="ny-fairy" style={{ left: `${b.left}%`, top: `${b.top}px`, '--bulb': NY_WARM[(b.i + 1) % 4] }} />
+          ))}
+        </div>
       ))}
     </div>
   );

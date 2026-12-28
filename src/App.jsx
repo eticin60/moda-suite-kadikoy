@@ -68,8 +68,10 @@ import { SUITES_DATA } from './data/suites.js';
 import { HOLIDAY_RATE, holidayLabel, isHolidayNight, isWeekendNight } from './utils/pricing';
 import PaymentPanel from './components/PaymentPanel';
 import ReservationStatusPanel from './components/ReservationStatusPanel';
+import { IS_LITE, scrollState, stageGate } from './utils/perfGate';
 import NewYearSplash from './components/NewYearSplash';
 import InstagramTablet from './components/InstagramTablet';
+import BookingGuide, { FikretNudge } from './components/BookingGuide';
 import {
   isNewYearSeason,
   NewYearGarland,
@@ -575,7 +577,7 @@ const SpatialWebGLWorld = ({ scrollProgress, mediaMap, customImages }) => {
     const animate = (now = 0) => {
       animationFrameId = requestAnimationFrame(animate);
       // Sekme arka plandayken çizme; telefonda 30 fps yeterli
-      if (document.hidden || (isMobile && now - lastFrame < 32)) return;
+      if (document.hidden || stageGate.covered || (isMobile && now - lastFrame < 32)) return;
       lastFrame = now;
       const t = clock.getElapsedTime();
       const p = scrollProgress.get();
@@ -642,7 +644,7 @@ const SpatialWebGLWorld = ({ scrollProgress, mediaMap, customImages }) => {
 };
 
 // --- 3D İNTERAKTİF PERSPEKTİF CAM KART ---
-const SpatialGlassCard = ({ children, className = '', accent = 'rgba(251,191,36,0.22)' }) => {
+const TiltGlassCard = ({ children, className = '', accent = 'rgba(251,191,36,0.22)' }) => {
   const cardRef = useRef(null);
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
@@ -704,6 +706,22 @@ const SpatialGlassCard = ({ children, className = '', accent = 'rgba(251,191,36,
     </div>
   );
 };
+
+// Dokunmatik ekranda fare yok: aynı görünüm, eğilme ve ek 3D katmanlar olmadan.
+const FlatGlassCard = ({ children, className = '' }) => (
+  <div className="relative w-full h-full">
+    <canvas
+      data-snow-cap
+      aria-hidden="true"
+      className="pointer-events-none absolute -top-[15px] left-0 right-0 w-full h-[38px] z-30"
+    />
+    <div className={`relative liquid-glass-card ${className}`}>
+      <div className="winter-frost-corners" aria-hidden="true" />
+      <div className="relative z-10 h-full">{children}</div>
+    </div>
+  </div>
+);
+const SpatialGlassCard = IS_LITE ? FlatGlassCard : TiltGlassCard;
 
 // --- KIŞ SAHNESİ: GERÇEKÇİ KAR YAĞIŞI, KUTULARIN ÜSTÜNDE BİRİKEN & ERİYEN KAR ---
 const WinterSnowCanvas = () => {
@@ -770,27 +788,19 @@ const WinterSnowCanvas = () => {
             capCanvas.height = ch;
           }
         }
-        next.push({ el, capCanvas, radius, pile, left: rect.left, right: rect.right, top: rect.top, width: rect.width });
+        next.push({ el, capCanvas, radius, pile, left: rect.left, top: rect.top, docTop: rect.top + scrollState.y, height: rect.height, width: rect.width });
       });
       boxes = next;
     };
     refreshBoxes();
 
-    let scrolling = false;
-    const onScroll = () => {
-      if (scrolling) return;
-      scrolling = true;
-      requestAnimationFrame(() => {
-        refreshBoxes();
-        scrolling = false;
-      });
-    };
+    // Kaydırma sürerken kart ölçülmez; durunca bir kez, uzun kaydırmada en çok 400 ms'de bir.
+    let measured = 0;
     const onResize = () => {
       fit();
       refreshBoxes();
     };
     window.addEventListener('resize', onResize);
-    window.addEventListener('scroll', onScroll, { passive: true });
 
     const count = lite ? Math.min(70, Math.max(40, Math.floor((w * h) / 9000))) : Math.min(150, Math.max(90, Math.floor((w * h) / 9000)));
     const mkFlake = (randomY) => {
@@ -833,9 +843,15 @@ const WinterSnowCanvas = () => {
       lastDraw = now;
       t += lite ? 0.032 : 0.016;
       frame += 1;
-      if (frame % 30 === 0) refreshBoxes();
+      if (now - measured > (now - scrollState.at < 200 ? 400 : 900)) {
+        measured = now;
+        refreshBoxes();
+      }
       if (frame % 240 === 0) windTarget = (Math.random() - 0.5) * 1.4;
       wind += (windTarget - wind) * 0.01;
+
+      const sy = scrollState.y;
+      for (let b = 0; b < boxes.length; b++) boxes[b].top = boxes[b].docTop - sy;
 
       ctx.clearRect(0, 0, w, h);
 
@@ -895,12 +911,7 @@ const WinterSnowCanvas = () => {
       // 2) Kutuların üstünde biriken, yayılan ve eriyen kar (her karede anlık koordinat — kaydırmada sıfır gecikme)
       for (let b = 0; b < boxes.length; b++) {
         const box = boxes[b];
-        const liveRect = box.el.getBoundingClientRect();
-        if (liveRect.bottom < -20 || liveRect.top > h + 20) continue;
-        box.left = liveRect.left;
-        box.right = liveRect.right;
-        box.top = liveRect.top;
-        box.width = liveRect.width;
+        if (box.top + box.height < -20 || box.top > h + 20) continue;
         const cols = box.pile.cols;
         const n = cols.length;
         let maxH = 0;
@@ -997,8 +1008,8 @@ const WinterSnowCanvas = () => {
           const si = Math.floor(Math.random() * n);
           const sx = Math.min(box.width, si * STEP);
           if (sx > inset && sx < box.width - inset && cols[si] > 2.2) {
-            const sy = BASE - cols[si] * edgeTaper(sx) - 1;
-            puffs.push({ x: box.left + sx, y: box.top + (sy - BASE), vx: 0, vy: 0, r: 1.1, life: 0.9, twinkle: true });
+            const capY = BASE - cols[si] * edgeTaper(sx) - 1;
+            puffs.push({ x: box.left + sx, y: box.top + (capY - BASE), vx: 0, vy: 0, r: 1.1, life: 0.9, twinkle: true });
           }
         }
       }
@@ -1043,7 +1054,6 @@ const WinterSnowCanvas = () => {
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
-      window.removeEventListener('scroll', onScroll);
     };
   }, []);
 
@@ -2003,16 +2013,6 @@ export default function App() {
   });
 
   const scrollVelocity = useVelocity(scrollY);
-  const rawFocusOpacity = useTransform(
-    scrollVelocity,
-    [-3400, -1100, 0, 1100, 3400],
-    [0.18, 0.94, 1, 0.94, 0.18]
-  );
-  const contentFocusOpacity = useSpring(rawFocusOpacity, {
-    stiffness: 150,
-    damping: 26,
-    mass: 0.4,
-  });
   const rawBgBoost = useTransform(
     scrollVelocity,
     [-3400, -1100, 0, 1100, 3400],
@@ -2443,7 +2443,9 @@ export default function App() {
   useEffect(() => {
     trackSiteEvent('page_view', { path: window.location.pathname, title: document.title.slice(0, 60) }, lang);
     const firedDepths = new Set();
-    const onScrollDepth = () => {
+    let depthTimer = 0;
+    const measureDepth = () => {
+      depthTimer = 0;
       const docH = document.documentElement.scrollHeight - window.innerHeight;
       if (docH <= 200) return;
       const pct = Math.round((window.scrollY / docH) * 100);
@@ -2454,8 +2456,10 @@ export default function App() {
         }
       }
     };
+    // Sayfa yüksekliğini okumak pahalı: kaydırma sırasında en çok 600 ms'de bir
+    const onScrollDepth = () => { if (!depthTimer) depthTimer = setTimeout(measureDepth, 600); };
     window.addEventListener('scroll', onScrollDepth, { passive: true });
-    return () => window.removeEventListener('scroll', onScrollDepth);
+    return () => { clearTimeout(depthTimer); window.removeEventListener('scroll', onScrollDepth); };
   }, []);
 
   useEffect(() => {
@@ -2666,9 +2670,9 @@ export default function App() {
             y: worldBgY,
             x: worldBgX,
             rotate: worldBgRotate,
-            opacity: bgBoostOpacity,
+            opacity: IS_LITE ? 0.4 : bgBoostOpacity,
           }}
-          className="w-full h-full object-cover object-center saturate-115 contrast-105 will-change-transform"
+          className={`w-full h-full object-cover object-center will-change-transform ${IS_LITE ? '' : 'saturate-115 contrast-105'}`}
         />
       </div>
       <div className="fixed inset-0 pointer-events-none z-0 bg-gradient-to-b from-[#0b1324]/45 via-[#0e172e]/35 to-[#080e1c]/65" />
@@ -2969,7 +2973,7 @@ export default function App() {
         </div>
       </aside>
 
-      <motion.main style={{ opacity: contentFocusOpacity }}>
+      <main>
       {/* =====================================================================
           BÖLÜM 1: HERO — KADIKÖY GÜN BATIMI & 3D DOLLY ZOOM
       ===================================================================== */}
@@ -4373,7 +4377,7 @@ export default function App() {
       {/* --- INSTAGRAM EKRANI (kapıdaki neon ekranın dijitali) --- */}
       <NewYearDivider />
       <section id="instagram" className="relative z-20 py-10 sm:py-16 px-4 sm:px-8">
-        <InstagramTablet lang={lang} instagramUrl={HOTEL_INFO.instagramUrl} googleUrl={HOTEL_INFO.googleProfileUrl} />
+        <InstagramTablet lang={lang} instagramUrl={HOTEL_INFO.instagramUrl} />
       </section>
 
       {/* --- SIKÇA SORULAN SORULAR (GÖRÜNÜR SSS / FAQ BÖLÜMÜ) --- */}
@@ -4772,9 +4776,10 @@ export default function App() {
           </div>
         </div>
       </footer>
-      </motion.main>
+      </main>
 
       {/* --- YÜZEN ARAMA, BİLDİRİM & WHATSAPP WEB BALONCUKLARI --- */}
+      <FikretNudge lang={lang} blocked={Boolean(bookingModalOpen || inspectSuite || legalModal || paymentModalOpen)} onStart={() => openBookingFor(null)} />
       <div className={`fixed bottom-4 sm:bottom-6 right-4 sm:right-6 z-40 flex flex-col items-end gap-2 transition-all duration-300 ${headerHidden ? 'opacity-75 scale-95' : 'opacity-100 scale-100'}`}>
         
         <a
@@ -5611,6 +5616,18 @@ export default function App() {
                 aria-hidden="true"
                 className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.24] saturate-115"
               />
+              <BookingGuide
+                lang={lang}
+                confirmed={bookingConfirmed}
+                available={selectedAvailability.isAvailable}
+                freeCount={selectedAvailability.isAvailable ? 0 : SUITES_DATA.filter((s) => s.id !== bookingSuite.id && isRoomAvailable(s.roomNum, checkInDate, nights, syncedBookings).isAvailable).length}
+                checkIn={checkInDate}
+                checkOut={checkOutDate}
+                nights={nights}
+                total={discountedTotal}
+                name={guestName}
+                phone={guestPhone}
+              />
               <div tabIndex={-1} className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain overflow-x-hidden p-3.5 sm:p-7 outline-none">
               {!bookingConfirmed ? (
                 <form onSubmit={handleBookingSubmit} className="space-y-4">
@@ -5663,7 +5680,7 @@ export default function App() {
                       <span className="text-lg leading-none shrink-0">🎁</span>
                     </div>
                   )}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
+                    <div data-guide="dates" className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
                       <GlassSelect
                         className="col-span-2 sm:col-span-3"
                         value={bookingSuite.id}
@@ -5739,7 +5756,7 @@ export default function App() {
                       (s) => s.id !== bookingSuite.id && isRoomAvailable(s.roomNum, checkInDate, nights, syncedBookings).isAvailable
                     );
                     return (
-                      <div className="rounded-2xl bg-gradient-to-br from-rose-950/85 via-[#2a1324] to-[#1a1026] border border-rose-400/60 p-3.5 sm:p-4 space-y-2.5 shadow-xl">
+                      <div data-guide="alts" className="rounded-2xl bg-gradient-to-br from-rose-950/85 via-[#2a1324] to-[#1a1026] border border-rose-400/60 p-3.5 sm:p-4 space-y-2.5 shadow-xl">
                         <div className="flex items-start gap-2.5">
                           <span className="w-8 h-8 rounded-xl bg-rose-500/25 border border-rose-400/50 flex items-center justify-center text-base shrink-0">⚠️</span>
                           <div className="min-w-0">
@@ -5787,6 +5804,7 @@ export default function App() {
                     <label className="block text-xs text-stone-300 mb-1">{t.booking.fullName}</label>
                     <input
                       type="text"
+                      data-guide="name"
                       required
                       placeholder={t.booking.fullName}
                       value={guestName}
@@ -5810,6 +5828,7 @@ export default function App() {
                       </div>
                       <input
                         type="tel"
+                        data-guide="phone"
                         required
                         placeholder={guestCountryCode === 'other' ? '+_ _ _ ...' : '5XX XXX XX XX'}
                         value={guestCountryCode === 'other' ? guestPhone : guestPhoneLocal}
@@ -5972,6 +5991,7 @@ export default function App() {
                   <div className="flex flex-col sm:flex-row gap-2.5">
                     <button
                       type="submit"
+                      data-guide="submit"
                       disabled={!selectedAvailability.isAvailable}
                       className={`flex-1 py-3.5 rounded-xl font-bold text-sm shadow-lg transition-all ${
                         selectedAvailability.isAvailable

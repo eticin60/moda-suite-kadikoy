@@ -176,7 +176,17 @@ body {
   background: radial-gradient(circle at 35% 30%, #fff 0%, var(--bulb) 55%, rgba(0, 0, 0, 0.35) 100%);
   box-shadow: 0 0 9px 2px var(--bulb), 0 0 22px 4px color-mix(in srgb, var(--bulb) 45%, transparent);
   transform: translate(-50%, 0);
-  animation: winterTwinkle 2.4s ease-in-out infinite;
+}
+
+/* Ampuller tek tek değil grup hâlinde yanıp söner: 22 yerine 3, kart başına 10 yerine 2 katman */
+@keyframes nyLights {
+  0%, 100% { opacity: 1; }
+  45% { opacity: 0.35; }
+}
+.ny-lights {
+  position: absolute;
+  inset: 0;
+  animation: nyLights 2.6s ease-in-out infinite;
 }
 
 .winter-countdown {
@@ -185,7 +195,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .winter-bulb { animation: none; }
+  .ny-lights { animation: none; }
 }
 
 /* === YILBAŞI 2027: sarkan süsler, peri ışıkları, açılış ekranı (yalnız transform/opacity) === */
@@ -208,7 +218,6 @@ body {
   background: radial-gradient(circle at 35% 30%, #fff 0%, var(--bulb) 60%, rgba(0, 0, 0, 0.3) 100%);
   box-shadow: 0 0 6px 1px var(--bulb);
   transform: translate(-50%, 0);
-  animation: winterTwinkle 2.6s ease-in-out infinite;
 }
 
 @keyframes nyBulbOn {
@@ -271,7 +280,7 @@ body {
 
 /* Hareket azaltma: ışıklar yanık, her şey sabit; ekran yalnızca kısa bir solma ile açılır */
 @media (prefers-reduced-motion: reduce) {
-  .ny-hang, .ny-fairy, .ny-star, .ny-sweep { animation: none; }
+  .ny-hang, .ny-star, .ny-sweep { animation: none; }
   .ny-splash-bulb { animation: none; opacity: 1; }
   .ny-year-wrap, .ny-greet, .ny-sub { animation: nyFadeUp 0.4s ease-out both; }
   .ny-progress { animation: nyProgress var(--ny-dur, 1500ms) linear forwards; }
