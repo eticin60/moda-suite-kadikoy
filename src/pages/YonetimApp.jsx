@@ -34,6 +34,7 @@ import { HOLIDAY_RATE, nightlyPrice } from '../utils/pricing';
 import { formatPhoneDisplay } from '../utils/phone';
 import { BANK_ACCOUNT } from '../components/PaymentPanel';
 import PaymentNoticesPanel from '../components/PaymentNoticesPanel';
+import { paymentApprovedText, receiptRejectedText } from '../lib/guestMessages';
 import ReceiptPreview from '../components/ReceiptPreview';
 import PaymentLinkTool from '../components/PaymentLinkTool';
 import RoomExtrasPanel from '../components/RoomExtrasPanel';
@@ -1570,7 +1571,6 @@ export default function YonetimApp() {
   const approvePaymentNotice = async (n) => {
     const amt = Number(n.amount || 0);
     const res = n.reservations;
-    const first = String(n.full_name || '').trim().split(' ')[0];
     if (!res || amt <= 0) {
       await supabase.from('payment_notices').update({ status: 'approved', reviewed_at: new Date().toISOString() }).eq('id', n.id);
       await loadPaymentNotices();
@@ -1608,36 +1608,20 @@ export default function YonetimApp() {
     setReservations((prev) => prev.map((r) => (r.id === res.id ? { ...r, ...patch } : r)));
     await loadPaymentNotices();
     await recordStaffAction('DEKONT_ONAY', res.reservation_code, `₺${amt.toLocaleString('tr-TR')} onaylandı, kasaya ve rezervasyona işlendi`);
-    await queueGuestWaMessage(n.phone, [
-      '🌿 *MODA SUITE HOTEL*', '',
-      `${first ? `Merhaba ${first},` : 'Merhaba,'} ödemeniz onaylandı, rezervasyonunuz kesinleşti ✅`,
-      '┈┈┈┈┈┈┈┈┈┈┈┈┈┈',
-      `🔖 Rezervasyon kodu: ${res.reservation_code}`,
-      `🏨 ${res.rooms?.name || `Oda ${roomNo}`}`,
-      `📅 ${res.check_in} → ${res.check_out}`,
-      `💳 Bu ödeme: ₺${amt.toLocaleString('tr-TR')}`,
-      !fullyPaid ? `💰 Kalan bakiye: ₺${remainingAfter.toLocaleString('tr-TR')}` : '✅ Toplam bakiye kapandı',
-      '┈┈┈┈┈┈┈┈┈┈┈┈┈┈', '',
-      `Rezervasyon durumunuzu dilediğiniz zaman kontrol edin: https://www.modasuitehotel.com/?durum=${encodeURIComponent(res.reservation_code)}`,
-      '', 'Sizi ağırlamayı sabırsızlıkla bekliyoruz 🌿', '_Moda Suite Hotel_',
-    ].join('\n'));
+    await queueGuestWaMessage(n.phone, paymentApprovedText({
+      lang: detectGuestLanguage({ phone: n.phone }), name: n.full_name, amount: amt, code: res.reservation_code,
+      roomName: res.rooms?.name, roomNo, checkIn: res.check_in, checkOut: res.check_out, remaining: fullyPaid ? 0 : remainingAfter,
+    }));
     setStatusMsg(`✅ ₺${amt.toLocaleString('tr-TR')} kasaya ve ${res.reservation_code} rezervasyonuna işlendi.`);
   };
 
   // "Dekont Reddi": dekontu reddeder, misafire NEDEN belirterek bilgilendirme gönderir (doğru dekont/tutar isteği).
   const rejectPaymentNotice = async (n, reason) => {
     const res = n.reservations;
-    const first = String(n.full_name || '').trim().split(' ')[0];
     await supabase.from('payment_notices').update({ status: 'rejected', reviewed_at: new Date().toISOString(), note: reason ? `${n.note || ''}\n[RED: ${reason}]` : n.note }).eq('id', n.id);
     await loadPaymentNotices();
     await recordStaffAction('DEKONT_RED', res?.reservation_code || n.id, reason || 'Dekont reddedildi');
-    await queueGuestWaMessage(n.phone, [
-      `${first ? `Merhaba ${first},` : 'Merhaba,'} yüklediğiniz dekontu inceledik ama onaylayamadık ❌`,
-      reason ? `Sebep: ${reason}` : 'Dekont bilgileri (tutar/hesap) rezervasyonla eşleşmedi.',
-      res?.reservation_code ? `Lütfen doğru dekontu ${res.reservation_code} kodlu rezervasyonunuz için tekrar yükleyin.` : 'Lütfen doğru dekontu tekrar yükleyin.',
-      res?.reservation_code ? `https://www.modasuitehotel.com/?odeme=${encodeURIComponent(res.reservation_code)}` : '',
-      '', 'Sorularınız için bize yazabilirsiniz. _Moda Suite Hotel_',
-    ].filter(Boolean).join('\n'));
+    await queueGuestWaMessage(n.phone, receiptRejectedText({ lang: detectGuestLanguage({ phone: n.phone }), name: n.full_name, reason, code: res?.reservation_code }));
     setStatusMsg('Dekont reddedildi, misafire bilgi gönderildi.');
   };
 
