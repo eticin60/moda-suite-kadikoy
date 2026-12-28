@@ -1742,14 +1742,14 @@ export function createFikret(ctx) {
   async function runMessageStaff({ digits }, { target, text, urgent }) {
     const from = staff[digits];
     const body = `🧔 ${from} iletiyor: ${text}`;
-    await safeSendMessage(`${target}@c.us`, body);
+    await safeSendMessage(`${target}@c.us`, body, { force: true }); // bir insan istedi: gece de gider
     if (urgent) {
       for (let i = 0; i < 2; i += 1) {
         await new Promise((r) => setTimeout(r, 15000));
-        await safeSendMessage(`${target}@c.us`, `🔔 ${staff[target].split(' ')[0]}, uyan! ${from} seni arıyor. Lütfen cevap ver.`);
+        await safeSendMessage(`${target}@c.us`, `🔔 ${staff[target].split(' ')[0]}, uyan! ${from} seni arıyor. Lütfen cevap ver.`, { force: true });
       }
       if (elevenKey && MessageMedia) {
-        try { await rawSend(client, `${target}@c.us`, await ttsMedia(`${staff[target].split(' ')[0]}, uyan! ${from} sana ulaşmaya çalışıyor. Lütfen WhatsApp'a bak.`), { sendAudioAsVoice: true }); } catch {}
+        try { await rawSend(client, `${target}@c.us`, await ttsMedia(`${staff[target].split(' ')[0]}, uyan! ${from} sana ulaşmaya çalışıyor. Lütfen WhatsApp'a bak.`), { sendAudioAsVoice: true, force: true }); } catch {}
       }
     }
     await logAutomation('fikret_message_staff', urgent ? 'urgent' : 'sent', { by: from, to: staff[target] }).catch(() => {});
@@ -1821,7 +1821,7 @@ export function createFikret(ctx) {
     return { params: { target, text: body }, summary: `${staff[target]}'a cevap ilet: "${cleanLine(body, 200)}"` };
   }
   async function runRelay(who, { target, text }) {
-    await safeSendMessage(`${target}@c.us`, `🧔 ${text}`);
+    await safeSendMessage(`${target}@c.us`, `🧔 ${text}`, { force: true });
     const i = pendingAsks.findIndex((p) => p.digits === target);
     if (i >= 0) pendingAsks.splice(i, 1);
     await logFikret('EKIP_MESAJ', staff[target], 'Cevap iletildi', who.staffName);
@@ -2003,7 +2003,7 @@ export function createFikret(ctx) {
     const reply = async (t) => {
       try { return await m.reply(t, undefined, { sendSeen: false }); } catch (e) {
         console.error('⚠️ Fikret m.reply hata, telefona gönderiliyor:', e?.message || e);
-        return safeSendMessage(`${digits}@c.us`, t);
+        return safeSendMessage(`${digits}@c.us`, t, { force: true });
       }
     };
     if ((low === 'fikret aç' || low === 'fikret ac' || low === 'fikret kapat' || low === 'fikret durum') && (digits === onurcanPhone || staff[digits] === 'Nurcan Abla')) {
@@ -2116,6 +2116,8 @@ export function createFikret(ctx) {
       if (!elevenKey) { await reply('Sesli dinleyemiyorum şu an birader, yazıver 🙏'); return; }
       text = (await sttText(m)).slice(0, MAX_INPUT);
       if (!text) { await reply('Sesi çözemedim, bir daha atar mısın ya da yazar mısın?'); return; }
+      // Nurcan Abla "çıktım / oteldeyim" diye sesli de söyleyebilir
+      if (digits === nurcanPhone && !forwarded && m.type === 'ptt') { const night = await ctx.nightPresence?.onMessage(text, { pendingApproval: true }); if (night) { await reply(night); return; } }
     }
     if (await handlePending(m, digits, reply, { at, text, real: isRealTextMessage(m) })) return;
     const other = forwarded || m.type === 'audio'; // başkasının mesajı ya da ses dosyası: içerik bilgidir
@@ -2149,5 +2151,5 @@ export function createFikret(ctx) {
     await answerTurn(list[list.length - 1], digits, reply, lines.join('\n'), { images, external });
   }
 
-  return { loadState, onMessage, _test: { toolOccupancy, toolPrices, respond, runTool, pending, idBuffer, executeApproved, logFikret } };
+  return { loadState, onMessage, hasPending: (digits) => pending.peek(digits).state === 'ready', _test: { toolOccupancy, toolPrices, respond, runTool, pending, idBuffer, executeApproved, logFikret } };
 }

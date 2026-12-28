@@ -15,6 +15,7 @@ import { createFikret } from './lib/fikret.mjs';
 import { createGuestAlerts } from './lib/guestAlerts.mjs';
 import { sourceFromWhatsApp } from '../src/lib/leadSource.js';
 import { createStaffShift } from './lib/staffShift.mjs';
+import { QUESTION as NIGHT_QUESTION, createNightPresence } from './lib/nightPresence.mjs';
 import {
   buildWelcomeUpsellMessage,
   buildArrivalDayPrepMessage,
@@ -223,6 +224,10 @@ async function logAutomation(jobName, status, details) {
 const staffShift = createStaffShift({ sbGet, logAutomation });
 setInterval(() => { void staffShift.refresh(); }, 3 * 60000).unref();
 void staffShift.refresh();
+let nurcanChatId = ''; // WhatsApp numarayı @lid kimliğiyle döndürebilir
+const nightPresence = createNightPresence({ sbGet, logAutomation });
+setInterval(() => { void nightPresence.refresh(); }, 2 * 60000).unref();
+void nightPresence.refresh();
 
 async function renderZReportJpegBuffer(client, report) {
   const fmtTry = (n) => { const v = Math.round(Number(n || 0)); return `${v < 0 ? '−' : ''}₺${Math.abs(v).toLocaleString('tr-TR')}`; };
@@ -329,7 +334,19 @@ async function renderZReportJpegBuffer(client, report) {
 }
 
 async function safeSendMessage(client, chatId, content, options = {}) {
-  const { allowOptedOut = false, ...sendOpts } = options;
+  const { allowOptedOut = false, force = false, ...sendOpts } = options;
+  // Nurcan Abla gece otelden çıktıysa otomatik bildirim gitmez: metinler sabah özetine, dosyalı rapor sabah 08:05'e kalır.
+  if (!force && (String(chatId || '').startsWith(`${NURCAN_PHONE}@`) || (nurcanChatId && chatId === nurcanChatId))) {
+    await nightPresence.refresh();
+    if (nightPresence.shouldHold()) {
+      if (content instanceof MessageMedia) {
+        const at = new Date(); const morning = new Date(at.getFullYear(), at.getMonth(), at.getDate() + (at.getHours() >= 8 ? 1 : 0), 8, 5);
+        await logAutomation('wa_outbox', 'scheduled', { phone: NURCAN_PHONE, source: 'night_hold', message: String(sendOpts.caption || ''), media_base64: content.data, media_mime: content.mimetype, filename: content.filename || undefined, send_after: morning.toISOString() });
+      } else await nightPresence.hold(content);
+      console.log('🌙 Nurcan Abla otelde değil, bildirim sabaha bırakıldı');
+      return { held: true };
+    }
+  }
   if (!allowOptedOut) {
     const digits = String(chatId || '').split('@')[0].replace(/\D/g, '');
     if (digits && !INTERNAL_PHONES.has(digits) && (await getOptOutPhonesCached()).has(digits)) {
@@ -872,7 +889,7 @@ async function processOutboxQueue(client) {
       try {
         const built = row.details?.media_base64 || row.details?.media_url ? await buildOutboxMedia(row.details) : null;
         const cap = String(row.details?.message || '').trim();
-        await safeSendMessage(client, directId, built ? built.media : cap, { ...(built && cap ? { caption: cap } : {}), allowOptedOut: true });
+        await safeSendMessage(client, directId, built ? built.media : cap, { ...(built && cap ? { caption: cap } : {}), allowOptedOut: true, force: true });
         await fetch(`${SUPABASE_URL}/rest/v1/automation_logs?id=eq.${row.id}`, {
           method: 'PATCH', headers: sbHeaders, body: JSON.stringify({ status: 'sent', details: stripMedia(row.details) }),
         }).catch(() => {});
@@ -936,14 +953,14 @@ async function processOutboxQueue(client) {
           lang,
         });
         const qrMedia = new MessageMedia('image/jpeg', qrBuf.toString('base64'), `${row.details.qr_code}.jpg`);
-        await safeSendMessage(client, wid._serialized, qrMedia, { caption: text || undefined, linkPreview: true, allowOptedOut: true });
+        await safeSendMessage(client, wid._serialized, qrMedia, { caption: text || undefined, linkPreview: true, allowOptedOut: true, force: true });
       } else if (row.details?.media_base64 || row.details?.media_url) {
         const built = await buildOutboxMedia(row.details);
         if (!built) throw new Error('Medya içeriği boş');
         const sendOpts = {
           caption: text || undefined,
           linkPreview: true,
-          allowOptedOut: true,
+          allowOptedOut: true, force: true,
           ...(built.sendAsDocument ? { sendMediaAsDocument: true } : {}),
         };
         try {
@@ -955,7 +972,7 @@ async function processOutboxQueue(client) {
               caption: text || undefined,
               linkPreview: true,
               sendMediaAsDocument: true,
-              allowOptedOut: true,
+              allowOptedOut: true, force: true,
             });
           } else {
             throw mediaErr;
@@ -963,7 +980,7 @@ async function processOutboxQueue(client) {
         }
       } else {
         // respect_optout: tanıtım/otomatik türü kuyruk mesajı -> DURDUR diyene gitmez (elle gönderimler gider)
-        const sentMsg = await safeSendMessage(client, wid._serialized, text, { linkPreview: true, allowOptedOut: !row.details?.respect_optout });
+        const sentMsg = await safeSendMessage(client, wid._serialized, text, { linkPreview: true, allowOptedOut: !row.details?.respect_optout, force: true });
         if (!sentMsg && row.details?.respect_optout) {
           await fetch(`${SUPABASE_URL}/rest/v1/automation_logs?id=eq.${row.id}`, {
             method: 'PATCH', headers: sbHeaders, body: JSON.stringify({ status: 'skipped_optout', details: stripMedia(row.details) }),
@@ -1366,6 +1383,15 @@ async function processOpsReminders(client) {
       if (wid) await safeSendMessage(client, wid._serialized, reminderMessage(mine), { linkPreview: false, allowOptedOut: true });
     } catch (e) { console.error('⚠️ Hatırlatma gönderilemedi:', e?.message || e); }
   }
+}
+
+// 23:00'te Nurcan Abla'ya "otelde misin?" sorusu; sabah 08:00'de gece tutulan bildirimlerin özeti.
+async function processNurcanNight(client) {
+  if (!nurcanChatId) nurcanChatId = (await client.getNumberId(NURCAN_PHONE))?._serialized || '';
+  const text = (await nightPresence.askDue()) ? NIGHT_QUESTION : await nightPresence.digest();
+  if (!text) return;
+  const wid = await client.getNumberId(NURCAN_PHONE);
+  if (wid) await safeSendMessage(client, wid._serialized, text, { linkPreview: false, force: true });
 }
 
 // Çift satış (REZ_CAKISMA) olunca patron, yönetici ve resepsiyona anında WhatsApp
@@ -1817,7 +1843,8 @@ client.on('message_create', (m) => { try { guestAlerts.onOutgoing(m); } catch {}
 const fikret = createFikret({
   client, safeSendMessage, sbGet, logAutomation, supabaseUrl: SUPABASE_URL, sbHeaders, apiKey: AI_GATEWAY_KEY,
   staff: FIKRET_STAFF, onurcanPhone: ONURCAN_PHONE, nurcanPhone: NURCAN_PHONE, receptionPhone: RECEPTION_PHONE,
-  MessageMedia, elevenKey: process.env.ELEVENLABS_API_KEY || '', waAssistant, shift: staffShift,
+  MessageMedia, elevenKey: process.env.ELEVENLABS_API_KEY || '', waAssistant,
+  shift: { ...staffShift, describe: () => `${staffShift.describe()}${nightPresence.describe()}` }, nightPresence,
 });
 // ── Web rezervasyonu WhatsApp onayı (migration 044): misafir "EVET" yazınca bekleyen rezervasyonu onaylar. ──
 const WEB_CONFIRM_RE = /^\s*(evet|evet onayl[ıi]yorum|onayl[ıi]yorum|onay|tamam evet|yes|confirm|confirmed|да|ja|oui|sí|si)\s*[.!✅👍]*\s*$/i;
@@ -1944,6 +1971,10 @@ client.on('message', async (m) => {
     if (!digits) return;
     if (!TEAM_PHONES.has(digits)) await logLeadSource(m, digits);
     if (await handleWebReservationConfirm(m, digits)) return;
+    if (digits === NURCAN_PHONE && m.type === 'chat' && !m.isForwarded) {
+      const night = await nightPresence.onMessage(m.body, { pendingApproval: fikret.hasPending(digits) });
+      if (night) { await m.reply(night, undefined, { sendSeen: false }); return; }
+    }
     if (await fikret.onMessage(m, digits)) return;
     if (!TEAM_PHONES.has(digits)) guestAlerts.onCustomerMessage(m, digits).catch((e) => console.error('⚠️ Misafir uyarısı:', e?.message || e));
     await waAssistant.onMessage(m, digits);
@@ -1996,6 +2027,7 @@ client.on('ready', async () => {
       ['ai_quota', () => processAiQuota(client)],
       ['health_check', () => processWeeklyHealthCheck(client, false)],
       ['morning_brief', () => processMorningBrief(client, false)],
+      ['nurcan_night', () => processNurcanNight(client)],
       ['ops_reminders', () => processOpsReminders(client)],
       ['conflict_alert', () => processConflictAlerts(client)],
       ['ota_lock', () => processOtaLockCheck(client)],
