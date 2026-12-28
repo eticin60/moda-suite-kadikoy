@@ -21,6 +21,7 @@ import {
 import jsQR from 'jsqr';
 import QRCode from 'qrcode';
 import { supabase } from '../lib/supabaseClient';
+import LeadSourcesCard from './LeadSourcesCard';
 
 const COUPON_API = 'https://panel.modasuitehotel.com/api/coupon';
 // Personel işlemleri doğrulama ister: patron oturumu (Bearer) veya PIN bilgisi (apiAuth üst bileşenden gelir).
@@ -1002,6 +1003,8 @@ export function SiteAnalyticsPanel({ rooms = [] }) {
         </div>
       </div>
 
+      <LeadSourcesCard />
+
       {/* TELEFON & WHATSAPP TIKLAMALARI (Google Ads dönüşümleriyle aynı tıklamalar) */}
       {(() => {
         const contact = events.filter((e) => e.status === 'site_click' && ['phone', 'whatsapp'].includes(e.details?.meta?.type));
@@ -1033,7 +1036,7 @@ export function SiteAnalyticsPanel({ rooms = [] }) {
               <div>
                 <div className="text-gray-400 font-bold mb-1">Nereden geldiler? (seçili dönem)</div>
                 {bySource.length === 0 ? <div className="text-gray-500">Henüz tıklama yok</div> : bySource.map(([k, v]) => (
-                  <div key={k} className="flex justify-between border-b border-white/5 py-0.5"><span className={k === 'Google Reklam' ? 'text-amber-300 font-bold' : 'text-gray-200'}>{k}</span><span className="text-white font-bold">{v}</span></div>
+                  <div key={k} className="flex justify-between border-b border-white/5 py-0.5"><span className={/Reklam$/.test(k) ? 'text-amber-300 font-bold' : 'text-gray-200'}>{k}</span><span className="text-white font-bold">{v}</span></div>
                 ))}
               </div>
               <div>

@@ -1,7 +1,10 @@
 // KVKK Uyumlu Çerez Onayı & Detaylı Müşteri Davranış Analitiği (PII içermez)
+import { sourceFrom } from '../lib/leadSource.js';
+
 const CONSENT_KEY = 'modasuite_cookie_consent_v1';
 const VISITOR_KEY = 'modasuite_visitor_id_v1';
 const SESSION_KEY = 'modasuite_session_id_v1';
+const AD_KEY = 'modasuite_ad_source_v1';
 const TRACK_URL = 'https://panel.modasuitehotel.com/api/track';
 
 function randomId(prefix) {
@@ -66,48 +69,38 @@ function detectClientEnv() {
   return { device: isMobile ? 'mobile' : 'desktop', os, browser, screenRes, tz };
 }
 
+// Kaynak oturum boyunca saklanır; reklam tıklaması eskisinin üstüne yazar.
+// Tam çerez onayı varsa reklam kaynağı 30 gün hatırlanır (bugün gören, yarın ayırtan misafir).
 function detectSourceChannel() {
-  if (typeof window === 'undefined') return { source: 'direct', referrer: 'direct', utm: {} };
+  if (typeof window === 'undefined') return { source: 'Direkt', campaign: '', referrer: 'direct', utm: {} };
   const params = new URLSearchParams(window.location.search);
-  const utm_source = params.get('utm_source') || '';
-  const utm_medium = params.get('utm_medium') || '';
-  const utm_campaign = params.get('utm_campaign') || '';
   const rawRef = document.referrer || '';
-  const combined = `${utm_source} ${rawRef}`.toLowerCase();
-
-  let source = 'Direkt';
-  const isAdClick = params.has('gclid') || params.has('gbraid') || params.has('wbraid') || utm_medium.toLowerCase() === 'cpc';
-  let stored = '';
-  try { stored = sessionStorage.getItem('ms_src') || ''; } catch {}
-  if (isAdClick) source = 'Google Reklam';
-  else if (stored) source = stored;
-  else if (/google\./i.test(combined) || utm_source.toLowerCase() === 'google') source = 'Google';
-  else if (/instagram\.com|l\.instagram/i.test(combined) || utm_source.toLowerCase() === 'instagram') source = 'Instagram';
-  else if (/tiktok\.com/i.test(combined)) source = 'TikTok';
-  else if (/whatsapp|wa\.me/i.test(combined)) source = 'WhatsApp';
-  else if (/facebook\.com|fb\.com/i.test(combined)) source = 'Facebook';
-  else if (/airbnb/i.test(combined)) source = 'Airbnb';
-  else if (/booking|expedia/i.test(combined)) source = 'OTA';
-  else if (utm_source) source = utm_source;
-  else if (rawRef && !rawRef.includes('modasuitehotel.com')) {
-    try {
-      source = new URL(rawRef).hostname.replace(/^www\./, '');
-    } catch {
-      source = 'Dış Link';
+  const found = sourceFrom(window.location.search, rawRef, navigator.userAgent || '');
+  let result = found;
+  try {
+    const stored = sessionStorage.getItem('ms_src') || '';
+    if (!found.paid && stored) result = { source: stored, campaign: sessionStorage.getItem('ms_cmp') || '' };
+    if (getCookieConsent() === 'all') {
+      if (/Reklam$/.test(result.source)) {
+        localStorage.setItem(AD_KEY, JSON.stringify({ source: result.source, campaign: result.campaign, at: Date.now() }));
+      } else {
+        const past = JSON.parse(localStorage.getItem(AD_KEY) || 'null');
+        if (past && Date.now() - past.at < 30 * 86400000) result = past;
+      }
     }
-  }
-
-  try { if (!stored || isAdClick) sessionStorage.setItem('ms_src', source); } catch {}
-  return {
-    source,
-    referrer: rawRef || utm_source || 'direct',
-    utm: {
-      ...(utm_source ? { utm_source } : {}),
-      ...(utm_medium ? { utm_medium } : {}),
-      ...(utm_campaign ? { utm_campaign } : {}),
-    },
-  };
+    sessionStorage.setItem('ms_src', result.source);
+    sessionStorage.setItem('ms_cmp', result.campaign || '');
+  } catch {}
+  const utm = {};
+  ['utm_source', 'utm_medium', 'utm_campaign'].forEach((k) => { if (params.get(k)) utm[k] = params.get(k); });
+  return { source: result.source, campaign: result.campaign || '', referrer: rawRef || params.get('utm_source') || 'direct', utm };
 }
+
+/** Rezervasyon notuna ve WhatsApp mesajına yazılacak kaynak. */
+export const getBookingSource = () => {
+  const { source, campaign } = detectSourceChannel();
+  return { source, campaign };
+};
 
 export function getCookieConsent() {
   try {

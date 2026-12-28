@@ -1,3 +1,5 @@
+import { sourceNote } from '../lib/leadSource.js';
+import { getBookingSource } from './siteAnalytics.js';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../lib/supabaseClient';
 
 export const SYNC_STORAGE_KEY = 'modasuite_sync_v1';
@@ -174,7 +176,7 @@ export function createWebReservation({ suiteId, roomNum, suiteName, checkIn, nig
     guests: Number(guests),
     // Kuponlu toplamı yuvarlamadan gönder: gece ortalaması × gece, %5 indirimi kuruşla aşıp sunucuda tam fiyata dönüyordu
     rate: Number(total) > 0 ? Math.round(Number(total)) : Number(rate) * Number(nights),
-    note: `${suiteName}${includeArkaBahce ? ' + Arka Bahçe VIP Masa' : ''}`,
+    note: [sourceNote(getBookingSource()), `${suiteName}${includeArkaBahce ? ' + Arka Bahçe VIP Masa' : ''}`].filter(Boolean).join(' • '),
     source: 'web',
     createdAt: new Date().toISOString(),
   };

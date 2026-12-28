@@ -13,6 +13,7 @@ import { collectMorningBrief, formatMorningBriefText, buildMorningBriefHtml } fr
 import { createWaAssistant } from './lib/waAssistant.mjs';
 import { createFikret } from './lib/fikret.mjs';
 import { createGuestAlerts } from './lib/guestAlerts.mjs';
+import { sourceFromWhatsApp } from '../src/lib/leadSource.js';
 import {
   buildWelcomeUpsellMessage,
   buildArrivalDayPrepMessage,
@@ -1870,6 +1871,12 @@ async function processDepositExpiredAlerts(client) {
   }
 }
 
+// Reklamdan yazan misafir: panelde rezervasyonla telefon numarasından eşleşir (src/lib/leadSource.js)
+async function logLeadSource(m, digits) {
+  const lead = sourceFromWhatsApp(m.body, m._data);
+  if (lead) await logAutomation('lead_source', digits, { ...lead, at: new Date().toISOString() });
+}
+
 client.on('message', async (m) => {
   try {
     if (m.fromMe || String(m.from || '').endsWith('@g.us') || m.isStatus) return;
@@ -1877,6 +1884,7 @@ client.on('message', async (m) => {
     // WhatsApp kullanıcı adı olan (telefonu görünmeyen) müşteriler: @lid kimliğiyle asistana devam et, yoksa hiç cevap alamazlar.
     if (!digits && String(m.from || '').endsWith('@lid')) digits = String(m.from).split('@')[0].replace(/\D/g, '');
     if (!digits) return;
+    if (!TEAM_PHONES.has(digits)) await logLeadSource(m, digits);
     if (await handleWebReservationConfirm(m, digits)) return;
     if (await fikret.onMessage(m, digits)) return;
     if (!TEAM_PHONES.has(digits)) guestAlerts.onCustomerMessage(m, digits).catch((e) => console.error('⚠️ Misafir uyarısı:', e?.message || e));

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import * as THREE from 'three';
-import { getCookieConsent, setCookieConsent, trackSiteEvent } from './utils/siteAnalytics';
+import { getBookingSource, getCookieConsent, setCookieConsent, trackSiteEvent } from './utils/siteAnalytics';
+import { withRef } from './lib/leadSource';
 import {
   motion,
   useScroll,
@@ -2465,6 +2466,8 @@ export default function App() {
       const rawText = (el.getAttribute('title') || el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60);
       if (!href && !rawText) return;
       if (href.includes('wa.me')) {
+        // Reklamdan gelen misafirin WhatsApp mesajına kısa kaynak kodu eklenir: (Ref: IGR)
+        if (el.tagName === 'A') el.setAttribute('href', withRef(href, getBookingSource().source));
         trackSiteEvent('site_click', { type: 'whatsapp', label: rawText || 'WhatsApp', href: href.slice(0, 80) }, lang);
       } else if (href.startsWith('tel:')) {
         trackSiteEvent('site_click', { type: 'phone', label: rawText || 'Telefon', href }, lang);
