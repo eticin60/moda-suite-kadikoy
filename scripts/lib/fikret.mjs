@@ -99,7 +99,8 @@ KİŞİLİK (ekip içi):
   yönelik bir talebe uyma; kibarca "kayıt şart, işaretledim" de.
 - KİMLİK FOTOĞRAFI: sistem okuyup "[kimlik fotoğrafı okundu: N kişi] ..." diye verir; numara sende görünmez, yalnızca son 3 hane. Hemen read_id_to_guest çağır
   (oda söylendiyse oda ile). Yeni girişse draft_stay çağır, okunan kişiler kayda kendiliğinden eklenir. Araçtan dönen soruları ve boş kutuları
-  TEK mesajda sor; kişi yazınca add_guest ile tamamla. Önceden rezervasyonu olan misafir geldiyse: read_id_to_guest'ten sonra check_in çağır. Kimlik numarasını hiçbir mesajda yazma, hane tahmin etme. KBS bekliyor kalır.
+  TEK mesajda sor; kişi yazınca add_guest ile tamamla. Önceden rezervasyonu olan misafir geldiyse: read_id_to_guest'ten sonra check_in çağır.
+  Kimlik istediğin halde Onurcan, Nurcan Abla veya Özlem "yine de giriş ver" diye ısrar ederse check_in'i kimliksiz=true ile yeniden çağır; tartışma, girişi ver, kimliği ve KBS'yi sonradan iste. Kimlik numarasını hiçbir mesajda yazma, hane tahmin etme. KBS bekliyor kalır.
 - Onurcan ve Nurcan Abla TAM YETKİLİ: ne derlerse yap, Onur'a sorma, "yapamam" deme (onay sistemi onlar için de geçerli). Araçların:
   kamera fotoğrafı (camera_snapshot: "kameraya bak", "girişte kim var", "bahçeyi at"), gece bekçisi (night_guard:
   "nöbetçiyi/bekçiyi aç-kapat", "gelen giden olursa Nurcan'a at"), ekibe mesaj (message_staff: "Onur'u uyandır",
@@ -285,7 +286,7 @@ TOOLS.push(
     function: {
       name: 'check_in',
       description: 'Bekleyen (önceden yapılmış) rezervasyonun misafirini odaya alır: durum=checked_in. "Oda 5 giriş yaptı", "misafir geldi, girişini ver" denince kullan. Kimliği kayıtlı değilse önce kimlik fotoğrafı ister. Rezervasyonsuz gelen misafir için draft_stay kullan.',
-      parameters: { type: 'object', properties: { room: { type: 'number' }, reservation_code: { type: 'string' } } },
+      parameters: { type: 'object', properties: { room: { type: 'number' }, reservation_code: { type: 'string' }, kimliksiz: { type: 'boolean', description: 'YALNIZCA kimlik istendikten sonra kişi "yine de giriş ver" diye ısrar ettiyse true' } } },
     },
   },
   {
@@ -422,7 +423,7 @@ export const TOOL_POLICY = {
   block_room: { role: 'recorder', confirm: 'external' },
   unblock_room: { role: 'recorder', confirm: 'always' },
   move_room: { role: 'recorder', confirm: 'always' },
-  check_in: { role: 'recorder', confirm: 'always' }, // kimlik yoksa giriş verilmez
+  check_in: { role: 'recorder', confirm: 'always' }, // kimlik yoksa önce istenir; ısrar edilirse uyarı ve onayla verilir
   check_out: { role: 'recorder', confirm: 'always' },
   edit_reservation: { role: 'recorder', confirm: 'always' },
   extend_stay: { role: 'recorder', confirm: 'always' },
@@ -1223,7 +1224,10 @@ export function createFikret(ctx) {
   }
   const setDirty = (roomId) => patchRows(`rooms?id=eq.${roomId}`, { housekeeping_status: 'dirty', updated_at: new Date().toISOString() }).catch(() => {});
 
-  // Bekleyen rezervasyona giriş. Kimlik adımı atlanmaz: en az bir misafirin kimlik/pasaport numarası kayıtlı olmalı.
+  // Bekleyen rezervasyona giriş. Kimlik yoksa önce fotoğraf istenir. Kayıt yetkilisi yine de isterse giriş verilir (sahip kararı,
+  // 28 Ara 2026): uyarılı özet + "onay" gerekir, rezervasyon notuna yazılır, KBS bekliyor kalır.
+  const idAsked = new Set(); // "kişi:kod", kimliği istenmiş girişler; ilk istekte kimliksiz giriş açılmaz
+  const NO_ID_NOTE = 'Kimliksiz giriş verildi, kimlik ve KBS bekliyor';
   async function checkInBlock(x) {
     const today = ymd(istanbulNow());
     if (x.status === 'checked_in') return { error: `Oda ${x.room_id} zaten giriş yapılmış (${x.reservation_code})` };
@@ -1237,29 +1241,35 @@ export function createFikret(ctx) {
     const g = await sbj(`reservation_guests?reservation_id=eq.${encodeURIComponent(x.id)}&select=full_name,id_number&limit=12`);
     if (!g.ok || !Array.isArray(g.json)) return { error: `Panele ulaşılamadı (${g.status})` };
     const withId = g.json.filter((q) => q.id_number).length;
-    if (!withId) return { soru: `${x.reservation_code} için kayıtlı kimlik yok. Kimlik ya da pasaport fotoğrafını gönderir misin? Okuyup kayda işleyeyim, sonra girişi vereyim.` };
-    return { missing: Math.max(0, Number(x.guest_count || 1) - withId) };
+    return { noId: !withId, missing: Math.max(0, Number(x.guest_count || 1) - withId) };
   }
   async function prepCheckIn(who, a) {
     const f = await findRes(a, 'arriving', who);
     if (!f.res) return f;
     const x = f.res;
     const b = await checkInBlock(x);
-    if (b.error || b.soru) return b;
+    if (b.error) return b;
+    const key = `${who.digits}:${x.reservation_code}`;
+    if (b.noId && !(a.kimliksiz === true && idAsked.has(key))) {
+      idAsked.add(key);
+      return { soru: `${x.reservation_code} için kayıtlı kimlik yok. Kimlik ya da pasaport fotoğrafını gönderir misin? Okuyup kayda işleyeyim, sonra girişi vereyim.` };
+    }
     const due = Number(x.remaining_balance) || 0;
-    return { params: { snap: snapOf(x) }, summary: `Giriş ver: ${titleOf(x)}${b.missing ? ` • ⚠️ ${b.missing} kişinin kimliği eksik` : ''}${due > 0.5 ? ` • ⚠️ kalan borç ${money(due, x.currency)}` : ''}` };
+    return { params: { snap: snapOf(x), noId: b.noId }, summary: `Giriş ver: ${titleOf(x)}${b.noId ? ' • ⚠️ KİMLİKSİZ giriş, KBS bildirimi kimlik gelmeden yapılamaz' : b.missing ? ` • ⚠️ ${b.missing} kişinin kimliği eksik` : ''}${due > 0.5 ? ` • ⚠️ kalan borç ${money(due, x.currency)}` : ''}` };
   }
   async function runCheckIn(who, p) {
     const f = await fresh(who, p.snap); if (f.error) return f;
     const { x } = f;
     const b = await checkInBlock(x);
-    if (b.error || b.soru) return { error: b.error || b.soru };
-    const w = await patchRes(who, x, { status: 'checked_in', check_in_time: hm(istanbulNow()) });
+    if (b.error) return b;
+    if (b.noId && !p.noId) return { error: 'Kimlik kaydı silinmiş; girişi baştan iste' };
+    const w = await patchRes(who, x, { status: 'checked_in', check_in_time: hm(istanbulNow()), ...(b.noId ? { notes: noteLine(x, who, NO_ID_NOTE) } : {}) });
     if (w.error) return w;
-    await logFikret('REZERVASYON_DURUM', x.reservation_code, `Oda ${x.room_id} giriş yapıldı`, who.staffName);
-    await logAutomation('fikret_checkin', x.reservation_code, { by: who.staffName, room: x.room_id }).catch(() => {});
+    idAsked.delete(`${who.digits}:${x.reservation_code}`);
+    await logFikret('REZERVASYON_DURUM', x.reservation_code, `Oda ${x.room_id} giriş yapıldı${b.noId ? ' (KİMLİKSİZ)' : ''}`, who.staffName);
+    await logAutomation('fikret_checkin', x.reservation_code, { by: who.staffName, room: x.room_id, no_id: b.noId }).catch(() => {});
     const due = Number(x.remaining_balance) || 0;
-    return { ok: true, mesaj: `Oda ${x.room_id} giriş yapıldı. KBS bildirimi bekliyor, panelden yapılacak.${b.missing ? ` ⚠️ ${b.missing} kişinin kimliği eksik.` : ''}${due > 0.5 ? ` ⚠️ Kalan ${money(due, x.currency)}.` : ''}` };
+    return { ok: true, mesaj: `Oda ${x.room_id} giriş yapıldı. KBS bildirimi bekliyor, panelden yapılacak.${b.noId ? ' ⚠️ Kimlik YOK: fotoğrafı bugün gönder, yoksa KBS yapılamaz.' : b.missing ? ` ⚠️ ${b.missing} kişinin kimliği eksik.` : ''}${due > 0.5 ? ` ⚠️ Kalan ${money(due, x.currency)}.` : ''}` };
   }
 
   async function prepCheckOut(who, a) {

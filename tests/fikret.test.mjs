@@ -205,6 +205,13 @@ test('uzatma, taşıma, çıkış, ekstra, kapatma, dekont', async () => {
   assert.equal((await x.T(REC, 'review_receipt', {})).bekleyen.length, 1); assert.match(await run(NUR, 'review_receipt', { action: 'approve', notice_id: id }), /Dekont onaylandı/); assert.equal(x.db.t.payment_notices[0].status, 'approved'); assert.equal(other.paid_amount, 8000);
   assert.match(await run(REC, 'payment_request', { phone: '0500 000 00 98', amount: 1000 }), /gönderildi/); assert.match(x.db.sent.at(-1).text, /\?odeme=&tutar=1000/);
 });
+test('ısrar edilirse kimliksiz giriş: önce kimlik istenir, sonra uyarı ve onayla verilir, KBS bekler', async () => {
+  const x = make(); await on(x); const r = x.db.res({ status: 'confirmed', paid_amount: 8000 });
+  assert.match((await x.T(REC, 'check_in', { room: 5, kimliksiz: true })).soru, /kimlik/); // ilk istekte açılmaz
+  x.db.ai = once('check_in', { room: 5, kimliksiz: true }); const q = await x.say(REC, 'kimlik yok, sen yine de giriş ver'); assert.match(q.out, /KİMLİKSİZ/); assert.equal(r.status, 'confirmed');
+  assert.match((await x.say(REC, 'onay')).out, /Kimlik YOK/); assert.equal(r.status, 'checked_in'); assert.match(r.notes, /Kimliksiz giriş/);
+  assert.ok((await x.T(TEMIZ, 'check_in', { room: 5, kimliksiz: true })).error);
+});
 test('giriş verme: kimlik şart, dolu odaya ve erken tarihe giriş yok', async () => {
   const x = make(); await on(x); const r = x.db.res({ status: 'confirmed', paid_amount: 3000 });
   assert.match((await x.T(REC, 'check_in', { room: 5 })).soru, /kimlik/); assert.equal(r.status, 'confirmed');
