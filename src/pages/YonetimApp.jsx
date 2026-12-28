@@ -20,7 +20,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import { supabase, setPortalCreds } from '../lib/supabaseClient';
-import { netOfReservation, savedFx } from '../lib/kasaMath';
+import { cashDueOn, netOfReservation, savedFx } from '../lib/kasaMath';
 import { LiveClock, FreezeWhile } from '../components/PanelPerf';
 import { scanIdDocument, scanIdDocuments, parseGuestImages } from '../lib/idScanner';
 import { downloadCsv, printHtmlReport } from '../lib/exportUtils';
@@ -5764,7 +5764,7 @@ export default function YonetimApp() {
                 </tbody>
                 <tfoot className="border-t-2 border-emerald-400/25 bg-white/[0.06] text-[10px]">
                   <tr>
-                    <td className="py-2.5 pr-4 font-bold text-amber-300 sticky left-0 z-10 bg-[#182a50]">📊 Günlük Doluluk % &amp; Gelir</td>
+                    <td className="py-2.5 pr-4 font-bold text-amber-300 sticky left-0 z-10 bg-[#182a50]">📊 Doluluk &amp; oda değeri<div className="font-normal text-[10px] text-gray-300">₺: o gecenin oda payı, kasaya giren para değil</div><div className="font-normal text-[10px] text-sky-200">💵 o gün gelmesi beklenen para</div></td>
                     {ganttDays.map((d) => {
                       const dayStays = reservations.filter((r) => isResOccupyingDate(r, d));
                       const occCnt = new Set(dayStays.filter((r) => r.status !== 'blocked').map((r) => r.room_id)).size;
@@ -5773,15 +5773,18 @@ export default function YonetimApp() {
                       const pct = Math.round((occCnt / sellable) * 100);
                       // Expedia gibi € / $ kayıtlar güncel kurla ₺'ye çevrilir; net = komisyon sonrası otele kalan
                       const paidStays = dayStays.filter((r) => r.status !== 'blocked');
-                      const perNight = (r, v) => (v * (r.currency === 'EUR' ? Number(fxRates.EUR || 0) : r.currency === 'USD' ? Number(fxRates.USD || 0) : 1)) / Math.max(1, Math.round((new Date(r.check_out) - new Date(r.check_in)) / 86400000));
+                      const toTry = (r, v) => v * (r.currency === 'EUR' ? Number(fxRates.EUR || 0) : r.currency === 'USD' ? Number(fxRates.USD || 0) : 1);
+                      const perNight = (r, v) => toTry(r, v) / Math.max(1, Math.round((new Date(r.check_out) - new Date(r.check_in)) / 86400000));
                       const expNet = paidStays.reduce((s, r) => s + perNight(r, netOfReservation(r)), 0);
                       const expGross = paidStays.reduce((s, r) => s + perNight(r, Number(r.guest_paid_total || 0)), 0);
+                      const cashDue = d < todayStr ? 0 : reservations.reduce((s, r) => s + toTry(r, cashDueOn(r, d, todayStr)), 0);
                       const noPrice = paidStays.filter((r) => !(Number(r.guest_paid_total) > 0)).length;
                       return (
                         <td key={`ft-${d}`} className="py-2 px-1.5 text-center">
                           <div className="font-bold text-emerald-300">%{pct} ({occCnt}/{sellable})</div>
                           <div className="text-amber-200/90 font-mono" title="Otele kalan net tutar">₺{Math.round(expNet).toLocaleString('tr-TR')}</div>
                           <div className="text-[10px] text-gray-400 font-mono" title="Misafirin ödediği toplam">satış ₺{Math.round(expGross).toLocaleString('tr-TR')}</div>
+                          {cashDue > 0 && <div className="text-[11px] font-bold text-sky-200 font-mono" title="Airbnb ödemesi + otelde alınacak kalanlar">💵 ₺{Math.round(cashDue).toLocaleString('tr-TR')}</div>}
                           {noPrice > 0 && <div className="text-[10px] font-bold text-rose-300">{noPrice} odada fiyat yok</div>}
                         </td>
                       );

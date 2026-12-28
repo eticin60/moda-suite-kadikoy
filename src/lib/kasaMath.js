@@ -215,6 +215,19 @@ function otaMoneyMonths(r, src, net, paid) {
   const inv = r.payment_breakdown?.expedia_invoice_date;
   return { [inv ? addDaysIso(inv, EXPEDIA_DAYS).slice(0, 7) : 'talep']: net };
 }
+/**
+ * Bir günde gelmesi beklenen para (kendi para biriminde).
+ * Airbnb girişten bir gün sonra gönderir; otelde ödenecek kalan, girişte (giriş geçtiyse bugün) alınır.
+ * Expedia/Booking ödemesi talep tarihine bağlıdır, burada sayılmaz.
+ */
+export function cashDueOn(r, d, today) {
+  if (['cancelled', 'no_show', 'blocked', 'checked_out'].includes(r.status)) return 0;
+  if (/airbnb/.test(`${r.payment_collector || ''} ${r.channel || ''}`)) return addDaysIso(String(r.check_in).slice(0, 10), 1) === d ? netOfReservation(r) : 0;
+  if (isOta(r)) return 0;
+  const from = String(r.check_in).slice(0, 10) < today ? today : String(r.check_in).slice(0, 10);
+  return from === d ? Math.max(0, Number(r.remaining_balance || 0)) : 0;
+}
+
 const sourceOfCollector = (r) => (/airbnb/.test(r.payment_collector) ? 'airbnb' : /expedia/.test(r.payment_collector) ? 'expedia' : 'booking');
 
 // OTA denetimi: her konaklamanın parası nerede? sorun: true olanlar yapılacak iş ister.

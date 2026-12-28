@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTutar, periodRange, ciroSummary, periodReport, airbnbPaidMap, monthStatement, otaAudit, payTrail } from '../src/lib/kasaMath.js';
+import { cashDueOn, parseTutar, periodRange, ciroSummary, periodReport, airbnbPaidMap, monthStatement, otaAudit, payTrail } from '../src/lib/kasaMath.js';
 
 test('tutar okuma: Türkçe ve İngilizce klavye', () => {
   const cases = { '2500': 2500, '2.500': 2500, '2,500': 2500, '2500.50': 2500.5, '2500,5': 2500.5, '2.500,75': 2500.75, '2,500.75': 2500.75, '1.234.567': 1234567, '₺ 4.000': 4000, '0,125': 0.125, '': 0, 'abc': 0 };
@@ -124,4 +124,15 @@ test('ödeme hareketleri: parça parça kalan, mahsup ve avans türü', () => {
     { id: 3, entry_date: '2026-12-20', amount: 50, description: 'Kira (kredi kartı nakit avans)' },
   ]);
   assert.deepEqual(r.map((x) => [x.row.id, x.tur, x.kalan]), [[1, 'Düşüldü', 80], [2, 'Avans', 50], [3, 'Ödeme', 0]]);
+});
+
+test('O gün gelmesi beklenen para, gecelik oda payından ayrıdır', () => {
+  const a = { channel: 'airbnb', payment_collector: 'airbnb_payout', status: 'confirmed', check_in: '2026-12-28', guest_paid_total: 3800, net_payout_to_hotel: 3093, remaining_balance: 0 };
+  assert.equal(cashDueOn(a, '2026-12-28', '2026-12-28'), 0);
+  assert.equal(cashDueOn(a, '2026-12-29', '2026-12-28'), 3093);
+  const h = { channel: 'expedia', payment_collector: 'hotel', status: 'checked_in', check_in: '2026-12-26', remaining_balance: 350.95 };
+  assert.equal(cashDueOn(h, '2026-12-28', '2026-12-28'), 350.95); // girmiş ama ödememiş: bugün istenir
+  assert.equal(cashDueOn(h, '2026-12-29', '2026-12-28'), 0);
+  assert.equal(cashDueOn({ ...h, payment_collector: 'expedia_payout' }, '2026-12-28', '2026-12-28'), 0);
+  assert.equal(cashDueOn({ ...h, status: 'cancelled' }, '2026-12-28', '2026-12-28'), 0);
 });
