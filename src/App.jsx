@@ -3046,6 +3046,18 @@ export default function App() {
             </div>
             )}
 
+            {/* Rezervasyonu olan misafir ilk ekranda görsün */}
+            <div className="mb-3 flex justify-center">
+              <button
+                type="button"
+                onClick={() => { setStatusPrefillCode(''); setStatusModalOpen(true); }}
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2 rounded-full bg-emerald-600/70 hover:bg-emerald-500/80 border border-emerald-200/70 text-white text-sm font-bold shadow-lg transition active:scale-95"
+              >
+                <Search className="w-4 h-4 shrink-0" />
+                <span>{lang === 'tr' ? 'Rezervasyonumu Sorgula' : lang === 'de' ? 'Meine Buchung prüfen' : lang === 'ru' ? 'Проверить бронь' : 'Check my booking'}</span>
+              </button>
+            </div>
+
             <motion.h1
               initial={{ opacity: 0, y: 36 }}
               animate={{ opacity: 1, y: 0 }}
