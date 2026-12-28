@@ -51,3 +51,18 @@ test('gece gece boş oran takvimden okunur, okunamazsa yedek', async () => {
   const o = { checkIn: '2027-02-09', nights: 2, sellableIds: [2, 3, 4, 5], fallback: 0.3 };
   assert.deepEqual(await loadEmptyShares(async () => rows, o), [0.5, 0.75]); assert.deepEqual(await loadEmptyShares(async () => { throw new Error('x'); }, o), [0.3, 0.3]);
 });
+test('uzun konaklama: 14 geceden önce kural değişmez, aylıkta iner, doldukça az iner', () => {
+  const o = { checkIn: '2027-01-15', today: '2026-12-28' };
+  assert.equal(q({ ...o, nights: 13 }).longStay, undefined);
+  let prev = 0;
+  for (const empty of [0.8, 0.5, 0.3, 0.1]) {
+    const r = q({ ...o, nights: 30, empty });
+    assert.ok(r.longStay && r.list < r.siteList && r.cashFloor <= r.cardFloor && r.cardFloor <= r.list, String(empty));
+    assert.ok(r.cashFloor >= r.siteList * 0.55 && r.cashFloor > prev); prev = r.cashFloor;
+    for (const n of [r.list, r.cashFloor, r.cardFloor]) assert.equal(n % 1000, 0);
+  }
+  const a = q({ ...o, nights: 14, empty: 0.8 }); assert.ok(a.cashFloor >= a.siteList * 0.72);
+  const m = q({ ...o, nights: 30, empty: 0.8 }); let state = null;
+  for (let i = 0; i < 6; i += 1) state = negotiate({ quote: m, method: 'cash', state }).state;
+  assert.equal(state.price, m.cashFloor);
+});

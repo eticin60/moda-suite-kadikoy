@@ -12,12 +12,20 @@ export const DISCOUNT_TIERS = [
   { empty: 0.2, cash: 0.05, card: 0.03 },
   { empty: 0, cash: 0, card: 0 },
 ];
+// Uzun konaklama (14+ gece): gecelik liste × 30 misafiri kaçırıyor. Süre indirimi burada; boş otelde tamamı, doldukça azı geçerli.
+// Bu tutarlarla Fikret kayıt AÇMAZ, kesin teklifi ekip verir. cardGap: kart/havalede bu kadar az iner. open: ilk söylenen fiyattaki pay.
+export const LONG_STAY = {
+  minNights: 14, cardGap: 0.03, open: 0.85,
+  byNights: [{ nights: 28, cash: 0.45 }, { nights: 14, cash: 0.28 }],
+  byEmpty: [{ empty: 0.6, k: 1 }, { empty: 0.4, k: 0.8 }, { empty: 0.2, k: 0.55 }, { empty: 0, k: 0.3 }],
+};
 const EARLY_DAYS = 14; // bundan ileri geceler nasılsa boş görünür: bir basamak az indirim
 const LATE_HOUR = 17; // bugünkü gece bu saatten sonra hâlâ boşsa bir basamak fazla indirim
 const OPEN_FROM = 0.10; // nakit payı en az bu kadarsa ilk mesajda nakit fiyatı kendiliğinden söylenir
 
 const down100 = (n) => Math.floor(n / 100) * 100;
 const up100 = (n) => Math.ceil(n / 100 - 1e-9) * 100;
+const up1000 = (n) => Math.ceil(n / 1000 - 1e-9) * 1000;
 const dayDiff = (a, b) => Math.round((new Date(`${a}T12:00:00Z`) - new Date(`${b}T12:00:00Z`)) / 86400000);
 const addDay = (s, n) => { const d = new Date(`${s}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
@@ -48,6 +56,14 @@ export function quoteStay({ weekday, weekend, checkIn, nights, empty = 0, today 
     if (isHolidayDate(d)) holidayNights += 1;
     if (isWeekendDate(d)) weekendNights += 1;
     perNight.push({ date: d, price: p });
+  }
+  if (nights >= LONG_STAY.minNights) {
+    const avg = Array.isArray(empty) ? empty.reduce((s, e) => s + Number(e || 0), 0) / (empty.length || 1) : Number(empty);
+    const d = LONG_STAY.byNights.find((t) => nights >= t.nights).cash * LONG_STAY.byEmpty.find((t) => avg >= t.empty - 1e-9).k;
+    const longList = up1000(raw * (1 - d * LONG_STAY.open));
+    const cashFloor = Math.min(longList, up1000(raw * (1 - d)));
+    const cardFloor = Math.min(longList, up1000(raw * (1 - d + LONG_STAY.cardGap)));
+    return { list: longList, siteList: raw, cashFloor, cardFloor, cashSteps: stepsFor(longList, cashFloor), cardSteps: stepsFor(longList, cardFloor), openCash: null, holidayNights, weekendNights, perNight, longStay: true };
   }
   const list = down100(raw);
   const cashFloor = Math.min(list, up100(cash));

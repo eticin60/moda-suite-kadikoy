@@ -1848,7 +1848,7 @@ export function createFikret(ctx) {
           kisa_konaklama: { nakit_baslangic: minShortStayPrice(no) + 500, nakit_taban: minShortStayPrice(no), kart_taban: minShortStayPrice(no, 'card') },
         };
       });
-    return { giris: d0, gece: n, yilbasi_donemi: isHolidayDate(new Date(`${d0}T12:00:00`)), bos_oda_orani: empty.map((e) => `%${Math.round(e * 100)}`), not: 'İndirim payı geceye göre: otel %60+ boşsa nakit en çok %15 / kart %12; doldukça azalır, doluysa yok. Yılbaşı ve hafta sonu kapora alınır.', odalar: list };
+    return { giris: d0, gece: n, yilbasi_donemi: isHolidayDate(new Date(`${d0}T12:00:00`)), bos_oda_orani: empty.map((e) => `%${Math.round(e * 100)}`), not: 'İndirim payı geceye göre: otel %60+ boşsa nakit en çok %15 / kart %12; doldukça azalır, doluysa yok. 14+ gecede uzun konaklama fiyatı (yaklaşık, ekip kesinleştirir). Yılbaşı ve hafta sonu kapora alınır.', odalar: list };
   }
 
   // ── Araç yürütücü: yetki, doğrulama ve gerekiyorsa onay bekletme burada ──
