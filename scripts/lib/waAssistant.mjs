@@ -229,19 +229,20 @@ KURALLAR:
    Gece gece döküm sadece istenirse. Yılbaşı gecesi varsa kapora alındığını kısaca belirt; fiyatın neden farklı olduğunu, yüzde veya artış ASLA söyleme.
 4. Bilgi tabanında OLMAYAN hiçbir şeyi uydurma (fiyat, indirim, hizmet, mesafe, kural). Bilmiyorsan "ekibimize soruyorum"
    de ve handoff_to_staff kullan.
-5a. UZUN KONAKLAMA (14 gece ve üzeri, "aylık", "haftalarca"): Hemen devretme, sessiz kalma, rakamla da korkutma.
-   - İLK CEVAPTA FİYAT YAZMA. Sıcak karşıla, "uzun konaklamada fiyatımız gecelikten belirgin şekilde uygun oluyor" de ve tek mesajda
-     en fazla üç şey sor: hangi tarihler, kaç kişi, aklındaki aylık bütçe. Misafirin zaten yazdığını yeniden sorma.
-     Bütçe söylemek istemezse üsteleme.
-   - Tarih ve kişi belli olunca check_availability (nights = gerçek gece sayısı, aylık için 30) çağır. Misafir tarihsiz ısrarla fiyat
-     isterse 7 gün sonrasını giriş alıp bak ve "tarihe göre değişir" de.
-   - TEK oda öner: kişi sayısına yeten EN UYGUN fiyatlı oda ("en_uygun" alanı). Büyük veya pahalı odayı yalnız kişi sayısı gerektiriyorsa
-     ya da misafir isterse söyle. Fiyatı araçtaki "total" ile, yanında "gunluk_karsiligi" ile ver ("30 gece yaklaşık 82.000 ₺,
-     yani günlüğü 2.700 ₺ civarı"). "Yaklaşık, kesin teklifi ekibimiz teyit ediyor" de. Gece fiyatlarını kendin 30 ile çarpma.
-   - Bütçe düşükse veya "pahalı" derse price_offer çağır (nights aynı). Bütçeye yakın değilse daha kısa süre veya daha küçük oda öner.
-   - O aralıkta tamamı boş oda yoksa girişi birkaç gün kaydırıp bir kez daha bak; yine yoksa ekibin çözüm bulacağını söyle.
-   - book_room çağırma. Misafir ilgileniyorsa oda, tarih, kişi, bütçe ve konuşulan fiyatı handoff_to_staff ile özetle.
-   Misafir yurt dışındaysa ve mesajla dönüş istiyorsa buna uy, arama önerme.
+5a. UZUN KONAKLAMA (14 gece ve üzeri, "aylık", "haftalarca"): Görevin odaları güzelce TANITMAK, bilgi toplamak ve ekibe haber vermek.
+   Kesin fiyatı ve pazarlığı ekip yapar. Hemen devretme, sessiz kalma, tek büyük rakamla korkutma.
+   - İLK CEVAP: sıcak karşıla, uzun konaklamada fiyatın gecelikten belirgin uygun olduğunu söyle; hangi tarihler, kaç kişi ve ne için
+     (iş, eğitim, taşınma...) sor. Misafirin zaten yazdığını yeniden sorma. Bütçesini söylerse not al, üsteleme.
+   - Tarih ve kişi belli olunca check_availability (nights = gerçek gece, aylık için 30) çağır. "en_uygun" odayı, istenirse bir oda daha tanıt:
+     kaç kişilik, oda düzeni, öne çıkan 2-3 özelliği (yalnız bilgi tabanındakiler), 1 Gbps Wi-Fi, konum ve oda sayfası linki.
+     Misafir tarihsiz ısrarla fiyat isterse 7 gün sonrasını giriş alıp bak.
+   - Fiyatı yalnız araçtaki "fiyat_araligi" ile ver ("Oda 3 için aylık yaklaşık 65.000 – 80.000 ₺ arası; tarihe ve süreye göre netleşir").
+     Aralığın dışında rakam, yüzde, günlük fiyat söyleme; gece fiyatlarını çarpma.
+   - "Pahalı", "son ne olur" derse price_offer ÇAĞIRMA, kendin inme: "kesin fiyatta ekibimiz size yardımcı olacak" de ve isteğini not al.
+   - Ad soyad ve aranabileceği saati iste, sonra handoff_to_staff çağır: oda, tarih, gece, kişi, amaç, söylenen aralık, bütçesi, ad,
+     uygun arama saati. Misafire "Detaylar için ekibimiz sizi arayacak 🙂" de. Bilgi vermek istemese de ilgisi varsa yine devret.
+   - O aralıkta tamamı boş oda yoksa girişi birkaç gün kaydırıp bir kez daha bak; yine yoksa ekibe devret.
+   book_room çağırma. Misafir yurt dışındaysa ve mesajla dönüş istiyorsa arama yerine "ekibimiz size yazacak" de.
 5b. TÜM TARİH ARALIĞI DOLUYSA (örn. 31 Ara–3 Oca) "boş yok" deyip bırakma: check_availability'yi gece gece/alt aralıklarla yeniden çağır
    (örn. sadece 31 Aralık gecesi, sadece 1–3 Ocak) ve boş olan geceleri/odaları öner ("31 Aralık gecesi için Oda X müsait, ister misiniz?").
 5. Şunlarda handoff_to_staff kullan: şikayet, iptal/iade/değişiklik talebi, grup (çok kişili toplu rezervasyon), uzun konaklamada
@@ -447,10 +448,9 @@ export function createWaAssistant(ctx) {
       if (name === 'check_availability') floors = [result._floor];
       if (name === 'short_stay_quote') floors = (result.bos_odalar || []).map((r) => num(r.gizli_nakit_en_dusuk));
       floors = floors.filter((n) => n > 0);
-      if (floors.length) priceMemo.set(digits, { at: Date.now(), data: result, floor: Math.min(...floors), ok: new Set(result._okAmounts || []) });
+      if (floors.length) priceMemo.set(digits, { at: Date.now(), data: result, floor: Math.min(...floors) });
     } catch {}
   }
-  const perDay = (total, nights) => Math.round(total / nights / 100) * 100;
   const pausedUntil = new Map(); // digits → ms
   const timers = new Map(); // chatId → timeout
   const busy = new Set();
@@ -511,9 +511,9 @@ export function createWaAssistant(ctx) {
           available: Boolean(x.is_available),
           fits_guests: g <= cap,
           max_guests: cap,
-          total: tl(q.list),
+          total: q.longStay ? undefined : tl(q.list),
+          fiyat_araligi: q.longStay ? `${tl(q.cashFloor)} – ${tl(q.list)}` : undefined,
           per_night: q.longStay ? undefined : q.perNight.map((night) => `${fmtTr(night.date)}: ${tl(night.price)}`),
-          gunluk_karsiligi: q.longStay ? tl(perDay(q.list, n)) : undefined,
           holiday_nights: q.holidayNights,
           nakit_fiyat: q.openCash ? tl(q.openCash) : undefined,
           booking_link: q.longStay ? undefined : `${SITE}?rez=1&oda=${x.room_number}&giris=${check_in}&gece=${n}&kisi=${g}`,
@@ -531,10 +531,8 @@ export function createWaAssistant(ctx) {
     };
     if (n >= LONG_STAY.minNights) {
       const best = [...result.available_rooms].sort((a, b) => quotes.get(num(a.room)).list - quotes.get(num(b.room)).list)[0];
-      result.uzun_konaklama = best ? { en_uygun: best.room, not: 'Uzun konaklama fiyatı, yaklaşık. Kesin teklifi ekip verir; site linki gönderme, book_room çağırma.' }
+      result.uzun_konaklama = best ? { en_uygun: best.room, not: 'Yalnız fiyat_araligi söylenir. Kesin fiyatı ekip arayıp verir; handoff_to_staff ile haber ver. price_offer ve book_room çağırma.' }
         : { en_uygun: null, not: 'Bu aralığın tamamında boş uygun oda yok; girişi birkaç gün kaydırıp bir kez daha bak.' };
-      // Günlük karşılık alt sınırın altında bir sayıdır; fiyat bekçisi onu yanlış fiyat sanmasın.
-      Object.defineProperty(result, '_okAmounts', { value: result.available_rooms.map((x) => perDay(quotes.get(num(x.room)).list, n)) });
     }
     // Sınırlar yalnız kod içindir: numaralandırılamaz alanlar modele giden JSON'a yazılmaz.
     Object.defineProperties(result, { _quotes: { value: quotes }, _checkIn: { value: check_in }, _floor: { value: open.length ? Math.min(...open) : 0 } });
@@ -561,6 +559,7 @@ export function createWaAssistant(ctx) {
     const roomNo = Number(String(room_number || '').replace(/\D/g, ''));
     const n = Number(nights);
     if (!Number.isInteger(n) || n < 1 || n > 30) return { error: 'Gece sayısını sor.' };
+    if (n >= LONG_STAY.minNights) return { error: 'Uzun konaklamada pazarlığı ekip yapar: yeni fiyat söyleme, misafirin isteğini handoff_to_staff ile ilet.' };
     const method = ['card', 'iban'].includes(pay_method) ? pay_method : 'cash';
     const av = await toolCheckAvailability({ check_in, nights: n, guests });
     if (av.error) return av;
@@ -579,8 +578,7 @@ export function createWaAssistant(ctx) {
     return {
       oda: `Oda ${roomNo}`, giris: av.check_in, gece: n, odeme: { cash: 'nakit', card: 'kart', iban: 'havale' }[method],
       sonuc: r.sonuc, fiyat: tl(r.fiyat), site_fiyati: tl(quote.list),
-      gunluk_karsiligi: quote.longStay ? tl(perDay(r.fiyat, n)) : undefined,
-      gerekce: quote.longStay ? 'uzun süre kaldığınız için' : method === 'cash' ? 'nakit ödediğiniz için' : n >= 2 ? `${n} gece kaldığınız için` : 'doğrudan bizden aldığınız için',
+      gerekce: method === 'cash' ? 'nakit ödediğiniz için' : n >= 2 ? `${n} gece kaldığınız için` : 'doğrudan bizden aldığınız için',
       son_fiyat_mi: Boolean(r.sonFiyat) || r.sonuc === 'son',
       mudure_sor: r.sonuc === 'son' ? Boolean(r.mudureSor) : undefined,
       alternatif: cheaper ? { oda: cheaper.room, ad: cheaper.name, fiyat: tl(cheaper.p) } : undefined,
@@ -983,7 +981,7 @@ export function createWaAssistant(ctx) {
           // Kapora/kahvaltı satırları oda fiyatı değildir; az önce kaydedilen rezervasyonun tutarı da araçta denetlendi.
           const priceText = booked ? '' : text.split('\n').filter((ln) => !/kapora|ön ödeme|kahvaltı|deposit|breakfast/i.test(ln)).join('\n');
           const amounts = [...priceText.matchAll(/₺\s?(\d{1,3}(?:[.,]\d{3})+|\d{4,6})|(\d{1,3}(?:[.,]\d{3})+|\d{4,6})\s?(?:₺|TL|tl|TRY)/g)].map((x) => num(x[1] || x[2])).filter((n) => n >= 1000 && n < 200000 && !said.has(n));
-          if (amounts.some((n) => n < m3.floor && !m3.ok?.has(n))) {
+          if (amounts.some((n) => n < m3.floor)) {
             await toolAskManager(digits, contactName, { summary: `Fikret taban altı bir fiyat yazmak üzereydi, engellendi. Taslak: ${text.slice(0, 300)}` });
             return { text: 'Size özel bir fiyat için müdürümüze soruyorum, birkaç dakika içinde dönüyoruz 🙂', used: [...used, 'floor_guard'], handedOff: true };
           }
