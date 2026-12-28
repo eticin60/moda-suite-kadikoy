@@ -52,6 +52,7 @@ import {
   Download,
   Smartphone,
   Share2,
+  Search,
 } from 'lucide-react';
 import {
   loadSyncedBookings,
@@ -2830,7 +2831,7 @@ export default function App() {
               rel="noreferrer"
               title="Facebook @modasuitehotel"
               aria-label="Facebook @modasuitehotel"
-              className="hidden sm:flex items-center justify-center w-7 h-7 rounded-full bg-white/[0.06] hover:bg-blue-500/20 border border-white/15 hover:border-blue-400/40 text-blue-300 transition-all shrink-0"
+              className="hidden sm:flex lg:hidden xl:flex items-center justify-center w-7 h-7 rounded-full bg-white/[0.06] hover:bg-blue-500/20 border border-white/15 hover:border-blue-400/40 text-blue-300 transition-all shrink-0"
             >
               <svg viewBox="0 0 24 24" fill="currentColor" className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true">
                 <path d="M13.5 9H16V6h-2.5C11.57 6 10 7.57 10 9.5V11H8v3h2v7h3v-7h2.4l.6-3H13v-1.5c0-.28.22-.5.5-.5z" />
@@ -2841,7 +2842,7 @@ export default function App() {
               target="_blank"
               rel="noreferrer"
               title="TikTok @moda.suite"
-              className="hidden sm:flex items-center justify-center w-7 h-7 rounded-full bg-white/[0.06] hover:bg-cyan-500/20 border border-white/15 hover:border-cyan-400/40 text-cyan-200 transition-all shrink-0"
+              className="hidden sm:flex lg:hidden xl:flex items-center justify-center w-7 h-7 rounded-full bg-white/[0.06] hover:bg-cyan-500/20 border border-white/15 hover:border-cyan-400/40 text-cyan-200 transition-all shrink-0"
             >
               <svg viewBox="0 0 24 24" fill="currentColor" className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true">
                 <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
@@ -2855,6 +2856,17 @@ export default function App() {
               <span>🏨</span>
               <span className="hidden sm:inline">Misafir Girişi</span>
             </a>
+
+            <button
+              type="button"
+              onClick={() => { setStatusPrefillCode(''); setStatusModalOpen(true); }}
+              title={lang === 'tr' ? 'Rezervasyonumu sorgula' : 'Check my booking'}
+              aria-label={lang === 'tr' ? 'Rezervasyonumu sorgula' : 'Check my booking'}
+              className="flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-300/35 text-emerald-200 text-[11px] font-semibold whitespace-nowrap transition-all"
+            >
+              <Search className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden xl:inline">{lang === 'tr' ? 'Rezervasyon Sorgula' : 'My booking'}</span>
+            </button>
 
             <button
               onClick={() => setPhotoManagerOpen(true)}
@@ -2886,7 +2898,7 @@ export default function App() {
               className="px-3 py-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-stone-950 font-semibold text-[11px] whitespace-nowrap shadow-lg shadow-amber-500/25 hover:brightness-110 active:scale-95 transition-all flex items-center gap-1"
             >
               <span>{t.nav.cta}</span>
-              <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+              <ArrowUpRight className="hidden sm:block w-3.5 h-3.5 shrink-0" />
             </button>
           </div>
         </div>
@@ -4185,6 +4197,14 @@ export default function App() {
                       <ArrowUpRight className="w-4 h-4" />
                     </button>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => { setStatusPrefillCode(''); setStatusModalOpen(true); }}
+                    className="mt-3 w-full min-h-[44px] rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-emerald-300/35 text-emerald-200 font-semibold text-xs flex items-center justify-center gap-2 transition"
+                  >
+                    <Search className="w-4 h-4 shrink-0" />
+                    <span>{lang === 'tr' ? 'Rezervasyonunuz var mı? Durumunu sorgulayın' : 'Already booked? Check your booking'}</span>
+                  </button>
                   {/* Alt Boşluğu Tam Dolduran Direkt Rezervasyon Kuralları & Hızlı Hatlar */}
                   <div className="pt-4 mt-auto border-t border-white/10 space-y-3">
                     <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
