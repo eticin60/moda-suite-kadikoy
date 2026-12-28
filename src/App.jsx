@@ -68,6 +68,7 @@ import { HOLIDAY_RATE, holidayLabel, isHolidayNight, isWeekendNight } from './ut
 import PaymentPanel from './components/PaymentPanel';
 import ReservationStatusPanel from './components/ReservationStatusPanel';
 import NewYearSplash from './components/NewYearSplash';
+import InstagramTablet from './components/InstagramTablet';
 import {
   isNewYearSeason,
   NewYearGarland,
@@ -4366,6 +4367,12 @@ export default function App() {
         </div>
       </section>
 
+      {/* --- INSTAGRAM EKRANI (kapıdaki neon ekranın dijitali) --- */}
+      <NewYearDivider />
+      <section id="instagram" className="relative z-20 py-10 sm:py-16 px-4 sm:px-8">
+        <InstagramTablet lang={lang} instagramUrl={HOTEL_INFO.instagramUrl} googleUrl={HOTEL_INFO.googleProfileUrl} />
+      </section>
+
       {/* --- SIKÇA SORULAN SORULAR (GÖRÜNÜR SSS / FAQ BÖLÜMÜ) --- */}
       <NewYearDivider />
       <section id="sss" className="relative z-20 py-10 sm:py-14 px-4 sm:px-8">
@@ -5316,12 +5323,15 @@ export default function App() {
 
                 <div>
                   <h4 className="text-xs uppercase tracking-widest text-emerald-300 font-semibold mb-2">
-                    {t.galleryModal.bahceHeading} ({ARKA_BAHCE_GALLERY.length + 4})
+                    {t.galleryModal.bahceHeading} ({ARKA_BAHCE_GALLERY.length + (isNewYearSeason() ? 7 : 6)})
                   </h4>
                   {(() => {
                     const galleryPhotos = [
                       { src: 'assets/hotel/photo_02.jpg', label: 'Moda Suite & Nostaljik Tramvay' },
-                      { src: 'assets/yilbasi/cephe-gece.webp', label: 'Moda Suite Hotel Gece Cephesi' },
+                      { src: 'assets/yilbasi/cephe-gece-2027.webp', label: 'Moda Suite Hotel Gece Cephesi' },
+                      { src: 'assets/yilbasi/kirmizi-kapi.webp', label: 'Kırmızı Kapı & Neon Ekran' },
+                      { src: 'assets/yilbasi/gul-tabela.webp', label: 'Işıklı Tabelamız' },
+                      ...(isNewYearSeason() ? [{ src: 'assets/yilbasi/mutlu-yillar-2027.webp', label: '2027 Mutlu Yıllar' }] : []),
                       { src: 'assets/manzara1.webp', label: 'Kadıköy & Marmara Manzarası' },
                       { src: 'assets/manzara2.webp', label: 'Moda Sahil & Gün Batımı' },
                       ...ARKA_BAHCE_GALLERY.map((src, idx) => ({
