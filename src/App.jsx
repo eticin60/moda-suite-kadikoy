@@ -3227,8 +3227,10 @@ export default function App() {
           <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
             <div className="lg:col-span-5 flex">
               <SpatialGlassCard className="w-full h-full rounded-3xl overflow-hidden border border-white/20 bg-[#141f38]/35 backdrop-blur-lg shadow-[0_24px_60px_rgba(0,0,0,0.45)]">
-                <div className="relative h-full min-h-[520px] lg:min-h-[600px] w-full overflow-hidden">
-                  <motion.div style={{ y: streetParallaxY }} className="w-full h-[120%] -mt-[10%]">
+                {/* Telefon/tablet: yazı kutusu fotoğrafın ALTINDA (resmi kapatmasın). lg ve üstü: fotoğrafın üzerinde. */}
+                <div className="relative h-full lg:min-h-[600px] w-full overflow-hidden flex flex-col lg:block">
+                <div className="relative h-[340px] sm:h-[440px] shrink-0 overflow-hidden lg:absolute lg:inset-0 lg:h-auto">
+                  <motion.div style={{ y: streetParallaxY }} className="w-full h-[calc(100%+136px)] -mt-[68px] lg:h-[120%] lg:-mt-[10%]">
                     <SmartPhoto
                       mediaItem={INITIAL_MEDIA.tramDay}
                       directSrc={
@@ -3248,14 +3250,15 @@ export default function App() {
 
                   <div className="absolute top-5 left-5 right-5 flex items-center justify-between gap-2">
                     <span className="px-3 py-1.5 rounded-full bg-black/45 backdrop-blur-md border border-white/20 text-[11px] text-amber-300 font-medium flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 shrink-0" /> Rıza Paşa Sok. No:33
+                      <MapPin className="w-3.5 h-3.5 shrink-0" /> <span className="whitespace-nowrap">Rıza Paşa Sok. No:33</span>
                     </span>
-                    <span className="px-3 py-1.5 rounded-full bg-amber-400/20 backdrop-blur-md border border-amber-400/35 text-[10px] text-amber-200 font-mono">
+                    <span className="hidden sm:inline-block px-3 py-1.5 rounded-full bg-amber-400/20 backdrop-blur-md border border-amber-400/35 text-[10px] text-amber-200 font-mono">
                       {selectedStop.coords}
                     </span>
                   </div>
+                </div>
 
-                  <div className="absolute bottom-4 left-4 right-4 rounded-2xl bg-white/[0.12] backdrop-blur-md border border-white/25 p-4 shadow-[0_8px_32px_rgba(0,0,0,0.25)]">
+                  <div className="relative flex-1 m-3 lg:m-0 lg:absolute lg:bottom-4 lg:left-4 lg:right-4 rounded-2xl bg-white/[0.12] backdrop-blur-md border border-white/25 p-4 shadow-[0_8px_32px_rgba(0,0,0,0.25)]">
                     <div className="flex items-center justify-between mb-1">
                       <span className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
                         {t.rota.stops[selectedStop.id]?.tag || selectedStop.tag}
@@ -5254,6 +5257,32 @@ export default function App() {
               <div className="space-y-4">
                 <div>
                   <h4 className="text-xs uppercase tracking-widest text-amber-300 font-semibold mb-2">
+                    {{ tr: 'Kısa Videolar', en: 'Short Videos', ru: 'Короткие видео', de: 'Kurzvideos' }[lang] || 'Short Videos'}
+                  </h4>
+                  {/* preload="none": oynatılana kadar yalnız kapak resmi iner */}
+                  <div className="grid sm:grid-cols-[1fr_auto] gap-2.5">
+                    {[
+                      { id: 'oda-turu', label: 'Moda Suite Hotel oda turu', cls: 'w-full aspect-video sm:h-64 sm:aspect-auto' },
+                      { id: 'moda-suite-gece', label: 'Moda Suite Hotel gece cephesi', cls: 'mx-auto h-72 sm:h-64 aspect-[9/16]' },
+                    ].map((v) => (
+                      <video
+                        key={v.id}
+                        src={`assets/video/${v.id}.mp4`}
+                        poster={`assets/video/${v.id}.webp`}
+                        aria-label={v.label}
+                        controls
+                        muted
+                        loop
+                        playsInline
+                        preload="none"
+                        className={`rounded-2xl border border-white/20 bg-black/40 object-cover ${v.cls}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <h4 className="text-xs uppercase tracking-widest text-amber-300 font-semibold mb-2">
                     {t.galleryModal.suitesHeading}
                   </h4>
                   <div className="grid sm:grid-cols-3 gap-2.5">
@@ -5287,11 +5316,12 @@ export default function App() {
 
                 <div>
                   <h4 className="text-xs uppercase tracking-widest text-emerald-300 font-semibold mb-2">
-                    {t.galleryModal.bahceHeading} ({ARKA_BAHCE_GALLERY.length + 3})
+                    {t.galleryModal.bahceHeading} ({ARKA_BAHCE_GALLERY.length + 4})
                   </h4>
                   {(() => {
                     const galleryPhotos = [
                       { src: 'assets/hotel/photo_02.jpg', label: 'Moda Suite & Nostaljik Tramvay' },
+                      { src: 'assets/yilbasi/cephe-gece.webp', label: 'Moda Suite Hotel Gece Cephesi' },
                       { src: 'assets/manzara1.webp', label: 'Kadıköy & Marmara Manzarası' },
                       { src: 'assets/manzara2.webp', label: 'Moda Sahil & Gün Batımı' },
                       ...ARKA_BAHCE_GALLERY.map((src, idx) => ({

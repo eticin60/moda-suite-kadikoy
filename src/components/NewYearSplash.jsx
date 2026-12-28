@@ -103,9 +103,11 @@ const NewYearSplash = ({ lang = 'tr', onDone, durationMs = 3000 }) => {
 
       <div className="relative z-10 flex flex-col items-center gap-2.5 text-center">
         <img
-          src="assets/glass-emblem-logo.jpg"
+          src="assets/yilbasi/logo-yilbasi.webp"
           alt="Moda Suite Hotel"
-          className="w-24 h-24 rounded-full object-cover border-2 border-amber-400/70 shadow-[0_10px_34px_rgba(245,158,11,0.32)]"
+          width="480"
+          height="480"
+          className="w-40 h-40 sm:w-44 sm:h-44 rounded-[28px] object-cover border-2 border-amber-400/70 shadow-[0_10px_34px_rgba(245,158,11,0.32)]"
         />
         <div className="font-serif text-xl sm:text-2xl font-bold tracking-[0.22em] text-white">MODA SUITE HOTEL</div>
 
