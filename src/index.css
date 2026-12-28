@@ -436,7 +436,7 @@ body {
    kutunun bulunduğu sütuna sığmasını, uzun metnin kırpılmasını/kırılmasını sağlar. */
 .pms-shell .grid > *,
 .pms-shell .flex > .truncate,
-.pms-shell .flex > .flex-1,
+.pms-shell .flex > .flex-1:not([class*='min-w-[']),
 .pms-shell .flex > .min-w-0,
 .pms-shell [class*="col-span-"] {
   min-width: 0;

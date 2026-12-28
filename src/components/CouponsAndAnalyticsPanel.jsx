@@ -645,7 +645,7 @@ export function CouponsPanel({ staffName = 'Personel', reservations = [], rooms 
           <input
             value={searchCode}
             onChange={(e) => setSearchCode(e.target.value)}
-            placeholder="Kupon kodu (MS-VIP-...), misafir adı, oda adı/no, TC/Pasaport veya telefon ara..."
+            placeholder="Kupon, isim, oda ara" aria-label="Kupon kodu (MS-VIP-...), misafir adı, oda adı/no, TC/Pasaport veya telefon ara"
             className="w-full rounded-xl bg-black/45 border border-white/15 pl-10 pr-3 py-2 text-white"
           />
         </div>

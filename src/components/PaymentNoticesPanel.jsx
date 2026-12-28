@@ -20,6 +20,8 @@ export default function PaymentNoticesPanel({ onPosted, apiAuth } = {}) {
   const [showAll, setShowAll] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [info, setInfo] = useState('');
+  const [checked, setChecked] = useState({}); // dekont kontrol sonuçları {id: {verdict, checks}}
+  const onResult = useCallback((id, j) => setChecked((c) => ({ ...c, [id]: j })), []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -71,6 +73,12 @@ export default function PaymentNoticesPanel({ onPosted, apiAuth } = {}) {
   // Kod eşleşmediyse yalnızca dekontu onaylar; tutarı rezervasyon kartından girmeniz istenir.
   const approve = async (r) => {
     if (busyId) return;
+    const k = checked[r.id];
+    if (k?.verdict !== 'ok') {
+      const bad = (k?.checks || []).filter((c) => c.ok !== true).map((c) => `• ${c.label}: ${c.text}`);
+      const text = bad.length ? `Dekontta uyuşmayan veya emin olunamayan bilgi var:\n${bad.join('\n')}` : 'Dekont otomatik kontrol edilemedi.';
+      if (!window.confirm(`${text}\n\nPara bankaya GERÇEKTEN geldi mi? Yine de onaylansın mı?`)) return;
+    }
     setBusyId(r.id);
     setError('');
     setInfo('');
@@ -166,7 +174,7 @@ export default function PaymentNoticesPanel({ onPosted, apiAuth } = {}) {
               <div key={r.id} className="rounded-2xl bg-black/25 border border-white/10 p-3 text-xs space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-sm font-bold text-white truncate">{r.full_name}</div>
+                    <div className="text-sm font-bold text-white break-words">{r.full_name}</div>
                     <div className="text-gray-400">
                       {new Date(r.created_at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })} • {r.phone}
                     </div>
@@ -184,11 +192,11 @@ export default function PaymentNoticesPanel({ onPosted, apiAuth } = {}) {
                   </span>
                 </div>
                 {r.note && <div className="text-gray-400">Not: {r.note}</div>}
-                <ReceiptDetails noticeId={r.id} apiAuth={apiAuth} auto={r.status === 'pending'} />
+                <ReceiptDetails noticeId={r.id} apiAuth={apiAuth} auto={r.status === 'pending'} onResult={onResult} />
                 <ReceiptPreview path={r.receipt_path} defaultOpen={r.status === 'pending'} />
                 <div className="flex flex-wrap gap-2 pt-1">
                   {r.status !== 'approved' && (
-                    <button type="button" disabled={busyId === r.id} onClick={() => approve(r)} className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold disabled:opacity-50">
+                    <button type="button" disabled={busyId === r.id} onClick={() => approve(r)} className="min-h-[44px] px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold disabled:opacity-50">
                       {busyId === r.id ? 'İşleniyor…' : r.reservation_id ? 'Ödeme geldi • kasaya işle' : 'Ödeme geldi'}
                     </button>
                   )}
@@ -200,7 +208,7 @@ export default function PaymentNoticesPanel({ onPosted, apiAuth } = {}) {
                         if (reason === null) return;
                         rejectNotice(r, reason);
                       }}
-                      className="px-3 py-1.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/35 text-rose-100 font-semibold"
+                      className="min-h-[44px] px-3 py-1.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/35 text-rose-100 font-semibold"
                     >
                       Ödeme yok / Reddet
                     </button>
@@ -211,7 +219,7 @@ export default function PaymentNoticesPanel({ onPosted, apiAuth } = {}) {
           })}
         </div>
       )}
-      <p className="text-[10px] text-gray-500">
+      <p className="text-[11px] text-gray-400">
         Kodu eşleşen dekontta &quot;Ödeme geldi&quot; tutarı rezervasyona ve Kasa Defteri&apos;ne (IBAN Gulex) işler. Kodu eşleşmeyenlerde tutarı rezervasyon kartından girin.
       </p>
     </div>

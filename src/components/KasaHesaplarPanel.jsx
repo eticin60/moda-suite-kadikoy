@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
-import { parseTutar, periodRange, ciroSummary, periodReport, addDaysIso, airbnbPaidMap, monthStatement, otaAudit, payTrail } from '../lib/kasaMath';
+import { parseTutar, periodRange, ciroSummary, periodReport, addDaysIso, airbnbPaidMap, monthStatement, otaAudit, payTrail, accountOfLedger, posSettlements, companySources } from '../lib/kasaMath';
 
 // Kasa = paranın NEREDE durduğu. Her hareket bir hesaba yazılır:
 //   finance_ledger (gelir/gider)  +  kasa_hareket (borç, borç ödeme, virman, sayım, açılış)
@@ -8,37 +8,29 @@ import { parseTutar, periodRange, ciroSummary, periodReport, addDaysIso, airbnbP
 // 15.12.2026 akşamı (kira ödemesi) tüm hesaplar sıfırlandı (sahibi bildirdi 21.12) → hesap bakiyeleri 16.12'den başlar.
 // Daha eski hareketler silinmedi; sabit ödemeler / borçlar bölümünde ve kasa defterinde görünmeye devam eder.
 const START = '2026-12-16';
-const RESET_NOTE = '15 Aralık akşamı kira ödemesiyle tüm hesaplar sıfırlandı; bakiyeler 16 Aralık\'tan itibaren hesaplanır.';
+const RESET_NOTE = '15 Aralık akşamı kira ödemesiyle tüm hesaplar sıfırlandı; bakiyeler 16 Aralık\'tan itibaren hesaplanır. Aktarımlar toplama eklenmez.';
 const LEDGER_FROM = '2026-12-01';
 
 export const ACCOUNTS = [
   { key: 'nakit_try', label: 'Nakit Kasa (₺)', icon: '💵', cur: 'TRY' },
   { key: 'nakit_eur', label: 'Nakit Kasa (€)', icon: '💶', cur: 'EUR' },
-  { key: 'pos', label: 'POS / Kart (banka)', icon: '💳', cur: 'TRY' },
-  { key: 'gulex', label: 'Gulex Şirket IBAN', icon: '🏦', cur: 'TRY', hint: 'Airbnb ödemeleri buraya yatar' },
+  { key: 'gulex', label: 'Gulex Şirket hesabı', icon: '🏦', cur: 'TRY', hint: 'POS, Airbnb ve şirket IBAN’ına gelen havaleler burada toplanır' },
+  { key: 'gulex_eur', label: 'Gulex Şirket hesabı (€)', icon: '🏦', cur: 'EUR', hint: 'Expedia ödemeleri' },
+  { key: 'pos', label: 'POS, yolda', icon: '💳', cur: 'TRY', hint: 'Çekildiği günün ertesi günü şirket hesabına geçer' },
   { key: 'nurcan', label: 'Nurcan IBAN', icon: '👤', cur: 'TRY' },
   { key: 'onur', label: 'Onurcan (IBAN / kart)', icon: '📣', cur: 'TRY', hint: 'Reklam bütçesi buradan ödenir' },
   { key: 'belirsiz', label: 'Hesabı belirtilmemiş', icon: '❓', cur: 'TRY' },
 ];
 const ACC = Object.fromEntries(ACCOUNTS.map((a) => [a.key, a]));
 const REAL_ACCOUNTS = ACCOUNTS.filter((a) => a.key !== 'belirsiz');
+// POS bir cep değil, yoldaki paradır: harcama ve aktarım şirket hesabından yapılır
+const SPEND_ACCOUNTS = REAL_ACCOUNTS.filter((a) => a.key !== 'pos');
 
 const ledgerCur = (l) => (/\[EUR\]/i.test(l.payment_method || '') ? 'EUR' : /\[USD\]/i.test(l.payment_method || '') ? 'USD' : 'TRY');
-export function accountOfLedger(l) {
-  const m = String(l.payment_method || '').toLowerCase();
-  const cur = ledgerCur(l);
-  if (/karma|belirsiz/.test(m)) return 'belirsiz';
-  if (/airbnb|expedia|booking/.test(m)) return 'gulex';
-  if (/nakit|cash/.test(m)) return cur === 'EUR' ? 'nakit_eur' : 'nakit_try';
-  if (/\bonur(can)?\b/.test(m)) return 'onur';
-  if (/nurcan|şahıs|sahis/.test(m)) return 'nurcan';
-  if (/pos|kart|card/.test(m)) return 'pos';
-  if (/gulex|şirket|sirket|iban|havale|eft/.test(m)) return 'gulex';
-  return 'belirsiz';
-}
+export { accountOfLedger };
 // Dip not açıklamanın sonunda " 📝 " ile durur (ayrı sütun yok); ekranda kendi satırında gösterilir.
 export const splitNote = (d) => { const s = String(d || ''); const i = s.indexOf('📝'); return i < 0 ? [s, ''] : [s.slice(0, i).trim(), s.slice(i + 2).trim()]; };
-export const METHOD_OF = { nakit_try: 'Nakit [TRY]', nakit_eur: 'Nakit [EUR]', pos: 'POS [TRY]', gulex: 'IBAN (Gulex Şirket) [TRY]', nurcan: 'IBAN (Nurcan) [TRY]', onur: 'Onur [TRY]' };
+export const METHOD_OF = { nakit_try: 'Nakit [TRY]', nakit_eur: 'Nakit [EUR]', pos: 'POS [TRY]', gulex: 'IBAN (Gulex Şirket) [TRY]', gulex_eur: 'IBAN (Gulex Şirket) [EUR]', nurcan: 'IBAN (Nurcan) [TRY]', onur: 'Onur [TRY]' };
 
 const KIND_LABEL = { gelir: 'Gelir', gider: 'Gider', avans_maas: 'Maaş/Avans', borc_alindi: 'Borç alındı', borc_odeme: 'Borç ödendi', virman: 'Virman', sayim: 'Kasa sayımı', acilis: 'Açılış' };
 const KIND_TONE = { gelir: 'text-emerald-300', gider: 'text-rose-300', avans_maas: 'text-rose-300', borc_alindi: 'text-sky-300', borc_odeme: 'text-amber-300', virman: 'text-violet-300', sayim: 'text-gray-300', acilis: 'text-gray-300' };
@@ -141,6 +133,12 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
       } else {
         out.push({ ...base, id: `M-${m.id}`, account: m.to_account || 'belirsiz', amount: Number(m.amount), desc: `${who}${m.kind === 'borc_alindi' ? 'borç alındı' : 'açılış bakiyesi'}${m.note ? ` • ${m.note}` : ''}` });
       }
+    });
+    posSettlements(ledger, START, todayIst()).forEach((p) => {
+      const base = { src: 'auto', row: {}, date: p.date, at: '', kind: 'virman', cur: 'TRY', category: 'POS' };
+      const what = `${fmtDate(p.day)} çekimleri (${p.count} işlem)`;
+      out.push({ ...base, id: `P-${p.day}-o`, account: 'pos', amount: -p.amount, desc: `Şirket hesabına geçti • ${what}` });
+      out.push({ ...base, id: `P-${p.day}-i`, account: 'gulex', amount: p.amount, desc: `POS’tan geldi • ${what}` });
     });
     out.sort((a, b) => (a.date === b.date ? String(a.at).localeCompare(String(b.at)) : a.date < b.date ? -1 : 1));
     // hesap bazlı yürüyen bakiye
@@ -282,7 +280,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
     if (['borc_alindi', 'borc_odeme'].includes(f.kind) && !String(f.counterparty || '').trim()) { setStatusMsg?.('Kimden / kime? (kişi adı) girin.'); return; }
     if (f.kind === 'virman' && (!f.from_account || !f.to_account || f.from_account === f.to_account)) { setStatusMsg?.('Virman için iki farklı hesap seçin.'); return; }
     const row = {
-      move_date: f.date || todayIst(), kind: f.kind, amount, currency: f.account === 'nakit_eur' || f.from_account === 'nakit_eur' ? 'EUR' : 'TRY',
+      move_date: f.date || todayIst(), kind: f.kind, amount, currency: /_eur$/.test(f.kind === 'virman' ? f.from_account : f.account) ? 'EUR' : 'TRY',
       counterparty: String(f.counterparty || '').trim() || null, note: String(f.note || '').trim() || null, created_by: staffName,
       from_account: f.kind === 'virman' || f.kind === 'borc_odeme' ? (f.kind === 'virman' ? f.from_account : f.account) : null,
       to_account: f.kind === 'virman' ? f.to_account : f.kind === 'borc_odeme' ? null : f.account,
@@ -363,24 +361,26 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
   // ── 1) Para şu an nerede: hesap başına Aralık toplamı + 16.12'den bu yana giren/çıkan + şu an ──
   const today = todayIst();
   const acct = useMemo(() => {
-    const blank = () => ({ totalIn: 0, inNow: 0, outNow: 0, now: 0, airbnbIn: 0 });
+    const blank = () => ({ totalIn: 0, inNow: 0, outNow: 0, inReal: 0, outReal: 0, now: 0 });
     const r = {};
     ACCOUNTS.forEach((a) => { r[a.key] = blank(); });
     ledger.filter((l) => l.entry_type === 'gelir' && String(l.entry_date || '') >= LEDGER_FROM && String(l.entry_date || '') <= today).forEach((l) => {
       const k = accountOfLedger(l);
       const t = r[k] || (r[k] = blank());
       t.totalIn += Number(l.amount || 0);
-      if (/airbnb/i.test(String(l.payment_method || ''))) t.airbnbIn += Number(l.amount || 0);
     });
     lines.filter((x) => x.date <= today).forEach((x) => {
       const t = r[x.account] || (r[x.account] = blank());
       if (x.amount >= 0) t.inNow += x.amount; else t.outNow += -x.amount;
+      if (x.kind !== 'virman') { if (x.amount >= 0) t.inReal += x.amount; else t.outReal += -x.amount; }
       t.now += x.amount;
     });
     return r;
   }, [ledger, lines, today]);
-  const acctKeys = ACCOUNTS.filter((a) => a.key !== 'belirsiz' || Math.abs(acct.belirsiz?.now || 0) > 0.5 || acct.belirsiz?.totalIn > 0).map((a) => a.key);
+  const acctKeys = ACCOUNTS.filter((a) => !['belirsiz', 'gulex_eur'].includes(a.key) || Math.abs(acct[a.key]?.now || 0) > 0.5 || acct[a.key]?.totalIn > 0).map((a) => a.key);
   const tryKeys = acctKeys.filter((k) => ACC[k].cur === 'TRY');
+  const eurNow = (acct.nakit_eur?.now || 0) + (acct.gulex_eur?.now || 0);
+  const company = useMemo(() => companySources(lines, today), [lines, today]);
   const sumKey = (f) => tryKeys.reduce((t, k) => t + (acct[k]?.[f] || 0), 0);
 
   // ── 2) Gelecek para: Airbnb / Expedia / misafir — bu ay, gelecek ay, sonrası ──
@@ -515,7 +515,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
 
       {/* 0) Ciro: alınan / alınacak / toplam */}
       <div className="rounded-2xl bg-black/25 border border-white/10 p-3 space-y-3">
-        <div className="flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Dönem">
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Dönem">
           {PERIODS.map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={period === k} onClick={() => setPeriod(k)} className={`shrink-0 min-h-[40px] px-3.5 rounded-xl text-[12.5px] font-bold border ${period === k ? 'bg-amber-400 text-black border-amber-300' : 'bg-white/5 text-gray-200 border-white/15'}`}>{l}</button>
           ))}
@@ -598,7 +598,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
       {/* Hızlı işlemler */}
       <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
         {Object.entries(formTitle).map(([k, t]) => (
-          <button key={k} type="button" onClick={() => setForm({ kind: k, date: todayIst(), account: ['sayim', 'gelir', 'gider'].includes(k) ? 'nakit_try' : 'belirsiz', category: k === 'gider' ? 'tedarik' : 'konaklama', from_account: 'pos', to_account: 'gulex' })} className={`min-h-[44px] px-3 rounded-xl border font-bold text-[12.5px] ${k === 'gelir' ? 'bg-emerald-500 text-black border-emerald-300' : k === 'gider' ? 'bg-rose-500 text-white border-rose-300' : 'bg-white/10 text-white border-white/15'}`}>{t}</button>
+          <button key={k} type="button" onClick={() => setForm({ kind: k, date: todayIst(), account: ['sayim', 'gelir', 'gider'].includes(k) ? 'nakit_try' : 'belirsiz', category: k === 'gider' ? 'tedarik' : 'konaklama', from_account: 'gulex', to_account: 'nakit_try' })} className={`min-h-[44px] px-3 rounded-xl border font-bold text-[12.5px] ${k === 'gelir' ? 'bg-emerald-500 text-black border-emerald-300' : k === 'gider' ? 'bg-rose-500 text-white border-rose-300' : 'bg-white/10 text-white border-white/15'}`}>{t}</button>
         ))}
       </div>
       {form && (
@@ -609,11 +609,11 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
             <label className="space-y-1"><span>{form.kind === 'sayim' ? 'Sayılan tutar' : 'Tutar'}</span><input inputMode="decimal" className={inputCls} value={form.amount || ''} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0" /></label>
             {form.kind === 'virman' ? (
               <>
-                <label className="space-y-1"><span>Nereden</span><select className={inputCls} value={form.from_account} onChange={(e) => setForm({ ...form, from_account: e.target.value })}>{REAL_ACCOUNTS.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
-                <label className="space-y-1"><span>Nereye</span><select className={inputCls} value={form.to_account} onChange={(e) => setForm({ ...form, to_account: e.target.value })}>{REAL_ACCOUNTS.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
+                <label className="space-y-1"><span>Nereden</span><select className={inputCls} value={form.from_account} onChange={(e) => setForm({ ...form, from_account: e.target.value })}>{SPEND_ACCOUNTS.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
+                <label className="space-y-1"><span>Nereye</span><select className={inputCls} value={form.to_account} onChange={(e) => setForm({ ...form, to_account: e.target.value })}>{SPEND_ACCOUNTS.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
               </>
             ) : (
-              <label className="space-y-1"><span>{form.kind === 'borc_odeme' || form.kind === 'gider' ? 'Hangi hesaptan çıktı' : form.kind === 'gelir' ? 'Hangi hesaba girdi' : form.kind === 'sayim' ? 'Sayılan hesap' : 'Hangi hesaba girdi'}</span><select className={inputCls} value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value })}>{(form.kind === 'gelir' || form.kind === 'gider' ? REAL_ACCOUNTS : ACCOUNTS).map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
+              <label className="space-y-1"><span>{form.kind === 'borc_odeme' || form.kind === 'gider' ? 'Hangi hesaptan çıktı' : form.kind === 'gelir' ? 'Hangi hesaba girdi' : form.kind === 'sayim' ? 'Sayılan hesap' : 'Hangi hesaba girdi'}</span><select className={inputCls} value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value })}>{(form.kind === 'gelir' ? REAL_ACCOUNTS : form.kind === 'gider' ? SPEND_ACCOUNTS : ACCOUNTS.filter((a) => a.key !== 'pos')).map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
             )}
             {(form.kind === 'gelir' || form.kind === 'gider') && (
               <label className="space-y-1"><span>Ne için</span><select className={inputCls} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{(form.kind === 'gelir' ? [['konaklama', 'Konaklama'], ['bahce', 'Arka Bahçe'], ['oda_ekstra', 'Oda ekstrası'], ['genel', 'Diğer']] : [['tedarik', 'Market / mutfak'], ['temizlik', 'Temizlik'], ['bakim', 'Bakım / onarım'], ['fatura', 'Fatura'], ['reklam', 'Reklam'], ['maas', 'Maaş / avans'], ['genel', 'Diğer']]).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
@@ -634,39 +634,57 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
 
       {/* 1) Para şu an nerede */}
       <div className={box}>
-        <div className={boxHead}><span className="font-bold text-white text-[13px]">Para şu an nerede: {money(sumKey('now'))}{acct.nakit_eur?.now ? ` + ${money(acct.nakit_eur.now, 'EUR')}` : ''}</span><span className="text-[10.5px] text-gray-400">{RESET_NOTE}</span></div>
+        <div className={boxHead}><span className="font-bold text-white text-[13px]">Para şu an nerede: {money(sumKey('now'))}{eurNow ? ` + ${money(eurNow, 'EUR')}` : ''}</span><span className="text-[10.5px] text-gray-400">{RESET_NOTE}</span></div>
         <div className="overflow-x-auto">
           <table className="w-full text-[12px]">
-            <thead><tr className="border-b border-white/10"><th className={`${thL}`}>Hesap</th><th className={`${th} hidden sm:table-cell`}>Toplam giren</th><th className={th}>Giren</th><th className={th}>Çıkan</th><th className={`${th} text-white`}>Şu an</th></tr></thead>
+            <thead><tr className="border-b border-white/10"><th className={`${thL}`}>Hesap</th><th className={`${th} hidden sm:table-cell`}>Toplam giren</th><th className={`${th} hidden sm:table-cell`}>Giren</th><th className={`${th} hidden sm:table-cell`}>Çıkan</th><th className={`${th} text-white`}>Şu an</th></tr></thead>
             <tbody>
               {acctKeys.map((k) => {
                 const a = ACC[k]; const t = acct[k];
                 return (
                   <tr key={k} onClick={() => setAccFilter(accFilter === k ? 'all' : k)} className={`border-b border-white/5 cursor-pointer ${accFilter === k ? 'bg-sky-500/10' : 'hover:bg-white/[0.03]'} ${k === 'belirsiz' ? 'bg-amber-500/10' : ''}`}>
                     <td className="px-2 py-1.5 text-gray-100">
-                      <div className="font-semibold whitespace-nowrap">{a.icon} {a.label}</div>
-                      <div className="sm:hidden text-[10px] text-gray-500 tabular-nums">toplam {money(t.totalIn, a.cur)}</div>
-                      {t.airbnbIn > 0 && <div className="text-[10px] text-rose-300/80">içinde Airbnb {money(t.airbnbIn)}</div>}
+                      <div className="font-semibold">{a.icon} {a.label}</div>
+                      <div className="sm:hidden text-[12px] tabular-nums"><span className="text-emerald-300">+{money(t.inNow, a.cur)}</span> <span className="text-rose-300">−{money(t.outNow, a.cur)}</span></div>
+                      {a.hint && <div className="text-[11px] text-gray-400 max-w-[260px]">{a.hint}</div>}
                     </td>
                     <td className={`${td} text-gray-300 hidden sm:table-cell`}>{money(t.totalIn, a.cur)}</td>
-                    <td className={`${td} text-emerald-300`}>{t.inNow ? `+${money(t.inNow, a.cur)}` : '—'}</td>
-                    <td className={`${td} text-rose-300`}>{t.outNow ? `−${money(t.outNow, a.cur)}` : '—'}</td>
+                    <td className={`${td} text-emerald-300 hidden sm:table-cell`}>{t.inNow ? `+${money(t.inNow, a.cur)}` : '—'}</td>
+                    <td className={`${td} text-rose-300 hidden sm:table-cell`}>{t.outNow ? `−${money(t.outNow, a.cur)}` : '—'}</td>
                     <td className={`${td} font-bold ${t.now < 0 ? 'text-rose-300' : 'text-white'}`}>{money(t.now, a.cur)}</td>
                   </tr>
                 );
               })}
             </tbody>
-            <tfoot><tr className="bg-white/[0.05] font-bold"><td className="px-2 py-1.5 text-white">Toplam (₺)</td><td className={`${td} text-gray-200 hidden sm:table-cell`}>{money(sumKey('totalIn'))}</td><td className={`${td} text-emerald-300`}>+{money(sumKey('inNow'))}</td><td className={`${td} text-rose-300`}>−{money(sumKey('outNow'))}</td><td className={`${td} text-white`}>{money(sumKey('now'))}</td></tr></tfoot>
+            <tfoot><tr className="bg-white/[0.05] font-bold"><td className="px-2 py-1.5 text-white">Toplam (₺)</td><td className={`${td} text-gray-200 hidden sm:table-cell`}>{money(sumKey('totalIn'))}</td><td className={`${td} text-emerald-300 hidden sm:table-cell`}>+{money(sumKey('inReal'))}</td><td className={`${td} text-rose-300 hidden sm:table-cell`}>−{money(sumKey('outReal'))}</td><td className={`${td} text-white`}>{money(sumKey('now'))}</td></tr></tfoot>
           </table>
         </div>
       </div>
+
+      {/* 1b) Şirket hesabı: nereden geldi, nereye gitti */}
+      <details className={box}>
+        <summary className="cursor-pointer select-none px-3 py-2.5 text-[13px] font-bold text-white">🏦 Şirket hesabında olması gereken: <span className="tabular-nums text-emerald-300">{money(acct.gulex?.now || 0)}</span></summary>
+        <div className="grid gap-3 border-t border-white/10 p-3 text-[12.5px] sm:grid-cols-2">
+          {[['Gelen', company.in, 'text-emerald-300', '+'], ['Harcanan', company.out, 'text-rose-300', '−']].map(([title, list, tone, sign]) => (
+            <div key={title}>
+              <h3 className="mb-1 font-bold text-gray-200">{title}</h3>
+              {list.length === 0 && <p className="text-gray-400">Kayıt yok.</p>}
+              {list.map((x) => <div key={x.label} className="flex justify-between gap-3 border-b border-white/5 py-1.5"><span className="min-w-0 break-words text-gray-100">{x.label}{x.count > 1 ? <span className="text-gray-400"> ({x.count})</span> : null}</span><b className={`shrink-0 tabular-nums ${tone}`}>{sign}{money(x.amount)}</b></div>)}
+            </div>
+          ))}
+          <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[12px] text-gray-300">Banka POS komisyonunu keserse gerçek bakiye biraz düşük olur. Bankadaki rakamı girin, fark ayrıca yazılır.</p>
+            <button type="button" onClick={() => setForm({ kind: 'sayim', date: todayIst(), account: 'gulex', note: 'Banka bakiyesi' })} className="min-h-[44px] rounded-xl bg-white/10 px-3 font-bold text-white hover:bg-white/20">Bankadaki bakiyeyi gir</button>
+          </div>
+        </div>
+      </details>
 
       {unassigned.length > 0 && (
         <div className="rounded-2xl bg-amber-500/10 border border-amber-400/50 p-2.5 space-y-1.5">
           <div className="font-bold text-amber-200 text-[12px]">⚠️ Hesabı belli olmayan {unassigned.length} hareket — dağıtınca bakiyeler doğru çıkar</div>
           {unassigned.map((x) => (
             <div key={x.id} className="flex items-center gap-2 rounded-lg bg-black/30 px-2.5 py-1.5 text-[11.5px]">
-              <span className="text-gray-100 min-w-0 flex-1 truncate"><b className="tabular-nums">{fmtDate(x.date)}</b> • {x.desc}</span>
+              <span className="text-gray-100 min-w-0 flex-1 break-words"><b className="tabular-nums">{fmtDate(x.date)}</b> • {x.desc}</span>
               <b className={`tabular-nums ${x.amount < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>{money(x.amount)}</b>
               <button type="button" onClick={() => setSplit({ row: x, parts: {} })} className="px-2 py-1 rounded-md bg-amber-400 text-black font-bold text-[11px] shrink-0">Dağıt</button>
             </div>
@@ -677,7 +695,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
         <div className="rounded-2xl bg-black/40 border border-amber-400/50 p-3 space-y-2">
           <div className="font-bold text-white text-[12.5px]">Dağıt: {split.row.desc.slice(0, 80)} — <span className="tabular-nums">{money(Math.abs(split.row.amount))}</span></div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {REAL_ACCOUNTS.filter((a) => a.cur === 'TRY').map((a) => (
+            {SPEND_ACCOUNTS.filter((a) => a.cur === 'TRY').map((a) => (
               <label key={a.key} className="text-[11px] text-gray-300 space-y-1"><span>{a.icon} {a.label}</span>
                 <input inputMode="decimal" className={inputCls} value={split.parts[a.key] || ''} onChange={(e) => setSplit((sp) => ({ ...sp, parts: { ...sp.parts, [a.key]: e.target.value } }))} placeholder="0" />
               </label>
@@ -845,7 +863,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
               <label className="space-y-1"><span>Dönem (ay)</span><input type="month" className={inputCls} value={obForm.period} onChange={(e) => setObForm({ ...obForm, period: e.target.value || curPeriod })} /></label>
               <label className="space-y-1"><span>Ödeme tarihi</span><input type="date" className={inputCls} value={obForm.date} onChange={(e) => setObForm({ ...obForm, date: e.target.value })} /></label>
               <label className="space-y-1"><span>Tutar</span><input inputMode="decimal" className={inputCls} value={obForm.amount || ''} onChange={(e) => setObForm({ ...obForm, amount: e.target.value })} placeholder="0" /></label>
-              <label className="space-y-1"><span>Hangi hesaptan</span><select className={inputCls} value={obForm.account} onChange={(e) => setObForm({ ...obForm, account: e.target.value })}>{REAL_ACCOUNTS.filter((a) => a.cur === 'TRY').map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
+              <label className="space-y-1"><span>Hangi hesaptan</span><select className={inputCls} value={obForm.account} onChange={(e) => setObForm({ ...obForm, account: e.target.value })}>{SPEND_ACCOUNTS.filter((a) => a.cur === 'TRY').map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
               <label className="flex items-center gap-2 min-h-[36px] sm:self-end"><input type="checkbox" className="h-4 w-4" checked={!!obForm.avans} onChange={(e) => setObForm({ ...obForm, avans: e.target.checked })} /><span>Avans</span></label>
               <label className="space-y-1 col-span-2 sm:col-span-4"><span>Not</span><input className={inputCls} value={obForm.note || ''} onChange={(e) => setObForm({ ...obForm, note: e.target.value })} placeholder="ör. 1. parça" /></label>
               <div className="flex items-end justify-end gap-2 col-span-2 sm:col-span-1"><button type="button" onClick={() => setObForm(null)} className="px-3 py-2 rounded-lg bg-white/10 text-white">Vazgeç</button><button type="button" disabled={busy} onClick={saveObPay} className="px-3 py-2 rounded-lg bg-emerald-500 text-black font-bold disabled:opacity-50">Kaydet</button></div>
@@ -886,7 +904,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
             <select value={accFilter} onChange={(e) => setAccFilter(e.target.value)} className="rounded-md bg-black/40 border border-white/15 px-1.5 py-1 text-white"><option value="all">Tüm hesaplar</option>{ACCOUNTS.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select>
             <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)} className="rounded-md bg-black/40 border border-white/15 px-1.5 py-1 text-white"><option value="all">Tüm hareketler</option><option value="gelir">Gelir</option><option value="gider">Gider</option><option value="borc_alindi">Borç alındı</option><option value="borc_odeme">Borç ödendi</option><option value="virman">Aktarım</option><option value="sayim">Sayım</option></select>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ara: oda, isim, kira…" className="flex-1 min-w-[120px] rounded-md bg-black/40 border border-white/15 px-2 py-1 text-white" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ara" aria-label="Ara: oda, isim, kira" className="flex-1 min-w-[120px] rounded-md bg-black/40 border border-white/15 px-2 py-1 text-white" />
           </div>
           <div className="rounded-xl border border-white/10 overflow-hidden">
             <div className="overflow-x-auto max-h-[520px] overflow-y-auto">
@@ -907,7 +925,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
                               {x.src === 'ledger' && splitNote(x.desc)[1] && noteEdit?.id !== x.id && <div className="text-amber-200">📝 {splitNote(x.desc)[1]}</div>}
                               {noteEdit?.id === x.id ? (
                                 <div className="mt-1 flex flex-wrap gap-1.5"><input autoFocus aria-label="Dip not" className={`${inputCls} flex-1 min-w-[160px]`} value={noteEdit.text} onChange={(e) => setNoteEdit({ id: x.id, text: e.target.value })} placeholder="ör. para Onurcan'ın hesabına geçti" /><button type="button" disabled={busy} onClick={() => saveNote(x)} className="min-h-[44px] px-3 rounded-lg bg-emerald-500 text-black font-bold disabled:opacity-50">Kaydet</button><button type="button" onClick={() => setNoteEdit(null)} className="min-h-[44px] px-3 rounded-lg bg-white/10 text-white">Vazgeç</button></div>
-                              ) : (x.src === 'ledger' || x.kind !== 'sayim') && <button type="button" onClick={() => setNoteEdit({ id: x.id, text: x.src === 'ledger' ? splitNote(x.desc)[1] : x.row.note || '' })} className="block py-1.5 text-[11px] text-sky-300 underline underline-offset-2">{(x.src === 'ledger' ? splitNote(x.desc)[1] : x.row.note) ? 'Notu düzenle' : 'Dip not ekle'}</button>}
+                              ) : x.src !== 'auto' && (x.src === 'ledger' || x.kind !== 'sayim') && <button type="button" onClick={() => setNoteEdit({ id: x.id, text: x.src === 'ledger' ? splitNote(x.desc)[1] : x.row.note || '' })} className="block py-1.5 text-[11px] text-sky-300 underline underline-offset-2">{(x.src === 'ledger' ? splitNote(x.desc)[1] : x.row.note) ? 'Notu düzenle' : 'Dip not ekle'}</button>}
                               <div className="sm:hidden text-[10px] text-gray-500">{ACC[x.account]?.label || x.account}</div></td>
                             <td className={`px-2 py-1 whitespace-nowrap hidden sm:table-cell ${x.account === 'belirsiz' ? 'text-amber-300 font-bold' : 'text-gray-300'}`}>{ACC[x.account]?.icon} {ACC[x.account]?.label || x.account}</td>
                             <td className={`px-2 py-1 text-right font-bold tabular-nums whitespace-nowrap ${x.amount < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>{x.amount > 0 ? '+' : ''}{money(x.amount, x.cur)}</td>

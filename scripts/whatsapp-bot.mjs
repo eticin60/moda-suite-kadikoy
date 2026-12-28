@@ -1722,6 +1722,7 @@ async function processPaymentNoticeForwards(client) {
       n.note ? `📝 ${String(n.note).slice(0, 200)}` : null,
       ...(read.rows?.length ? ['', '🔍 *Dekontta yazan:*', ...read.rows.map(([k, v]) => `${k}: ${v}`)] : []),
       ...(read.warnings || []).map((w) => `⚠️ ${w}`),
+      read.verdict ? { ok: '✅ *Bütün bilgiler uyuyor.* Yalnız bankaya bakın.', check: '🔎 *Uyuşmayan yok, yukarıdaki noktaya bakın.*', bad: '⛔ *BİLGİLER UYUŞMUYOR.* Çözülmeden onaylamayın.' }[read.verdict] : '🔎 Dekont otomatik kontrol edilemedi, elle bakın.',
       '',
       '➡️ Bankadan kontrol edip panelde "💳 Dekontlar" listesinden "Ödeme geldi" işaretleyin.',
     ].filter((x) => x != null).join('\n');

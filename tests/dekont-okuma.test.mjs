@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readReceipt, receiptSummary, whichAccount } from '../api/_lib/receiptRead.js';
+import { readReceipt, receiptSummary, sameReceipt, whichAccount } from '../api/_lib/receiptRead.js';
 import { BANK_ACCOUNT } from '../src/lib/bankAccount.js';
 
 const row = (r, k) => r.rows.find(([x]) => x === k)?.[1];
@@ -45,4 +45,28 @@ test('saklanan sonuç varsa yapay zekâ çağrılmaz; yabancı IBAN tam saklanma
     assert.ok(!saved.includes('TR0000') && saved.includes('***1234'));
     assert.equal((await readReceipt({ ...p, noticeId: 'x' })).status, 400);
   } finally { globalThis.fetch = real; }
+});
+
+test('kontrol: kalan borç, tarih, tekrar, iptal ve gönderen', () => {
+  const n = { full_name: 'Ali Veli', amount: 6750, status: 'pending', created_at: '2026-12-27T20:15:00Z', reservation_id: 'r', reservation_code: 'K1', reservations: { status: 'confirmed', currency: 'TRY', remaining_balance: 13500, created_at: '2026-12-27T19:00:00Z' } };
+  const st = (r, k) => r.checks.find((c) => c.label === k)?.ok;
+  const ok = receiptSummary(base, n, false);
+  assert.equal(ok.verdict, 'ok');
+  assert.match(ok.checks.find((c) => c.label === 'Kalan borç').text, /6\.750/);
+  assert.equal(st(receiptSummary(base, { ...n, reservations: { ...n.reservations, remaining_balance: 1000 } }, false), 'Kalan borç'), false);
+  assert.equal(st(receiptSummary({ ...base, date: '2026-12-20' }, n, false), 'Tarih'), false);
+  assert.equal(st(receiptSummary({ ...base, date: '2026-12-29' }, n, false), 'Tarih'), false);
+  assert.equal(receiptSummary(base, n, { reservation_code: 'K0' }).verdict, 'bad');
+  assert.equal(receiptSummary(base, { ...n, reservation_id: null, reservations: null }, false).verdict, 'bad');
+  assert.equal(receiptSummary(base, { ...n, reservations: { ...n.reservations, status: 'cancelled' } }, false).verdict, 'bad');
+  assert.equal(receiptSummary({ ...base, sender_name: 'Can Yılmaz' }, n, false).verdict, 'check');
+  assert.equal(receiptSummary({ ...base, recipient_name: 'Can Yılmaz' }, n, false).verdict, 'bad');
+  assert.equal(receiptSummary({ is_receipt: false }, n).verdict, 'bad');
+});
+
+test('aynı dekont: işlem numarası ya da tutar, saat ve gönderen', () => {
+  assert.equal(sameReceipt({ ...base, reference: 'ABC-123456' }, { ...base, time: '', reference: 'abc123456' }), true);
+  assert.equal(sameReceipt({ ...base, reference: '111111' }, { ...base, reference: '222222' }), false);
+  assert.equal(sameReceipt(base, base), true);
+  assert.equal(sameReceipt(base, { ...base, time: '15:00' }), false);
 });

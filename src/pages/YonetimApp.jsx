@@ -206,6 +206,24 @@ export function getOtaMoney(r) {
   };
 }
 
+const NAV_TABS = [
+  { id: 'rezervasyon', label: '📅 Çizelge', roles: ['patron', 'reception', 'technical'] },
+  { id: 'pms', label: '🏨 Otel Yönetimi (PMS)', roles: ['patron', 'reception', 'technical'] },
+  { id: 'kbs', label: '👮‍♂️ Emniyet KBS', roles: ['patron', 'reception', 'technical'] },
+  { id: 'history', label: '🗂️ Misafir Geçmişi', roles: ['patron', 'reception', 'technical'] },
+  { id: 'kds', label: '👨‍🍳 Mutfak & Menü', roles: ['patron', 'kitchen', 'technical'] },
+  { id: 'hk', label: '🧹 Temizlik', roles: ['patron', 'housekeeping', 'technical'] },
+  { id: 'import', label: '📥 Aktarım & WA', roles: ['patron'] },
+  { id: 'marketing', label: '📱 QR & Sosyal', roles: ['patron'] },
+  { id: 'coupons', label: '🎁 Kuponlar & Analitik', roles: ['patron', 'developer', 'reception'] },
+  { id: 'coworking', label: '💼 Coworking', roles: ['patron'] },
+  { id: 'cameras', label: '📹 Kameralar', roles: ['patron', 'technical'] },
+  { id: 'wifi', label: '📶 Wi-Fi & Cihazlar', roles: ['patron', 'technical'] },
+  { id: 'staff', label: '👥 Personel & Log', roles: ['patron'] },
+  { id: 'rooms_mgmt', label: '🛏️ Odalar & Fiyatlar', roles: ['patron'] },
+  { id: 'kasa', label: '💰 Kasa & Ciro', roles: ['patron'] },
+];
+
 export default function YonetimApp() {
   const portalParam = new URLSearchParams(window.location.search).get('portal');
   const expectedStaffRole =
@@ -259,6 +277,7 @@ export default function YonetimApp() {
   }, []);
   const [mobileGanttDay, setMobileGanttDay] = useState(() => localYmd(new Date()));
   const [kasaSec, setKasaSec] = useState('hesaplar');
+  const [navOpen, setNavOpen] = useState(false); // telefonda bölüm listesi
   const [activeTab, setActiveTab] = useState(
     expectedStaffRole === 'kitchen' ? 'kds' : expectedStaffRole === 'housekeeping' ? 'hk' : 'pms'
   );
@@ -4002,40 +4021,38 @@ export default function YonetimApp() {
           </div>
         </div>
 
-        <nav className="w-full flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-3">
-          {[
-            { id: 'rezervasyon', label: '📅 Çizelge', roles: ['patron', 'reception', 'technical'] },
-            { id: 'pms', label: '🏨 Otel Yönetimi (PMS)', roles: ['patron', 'reception', 'technical'] },
-            { id: 'kbs', label: '👮‍♂️ Emniyet KBS', roles: ['patron', 'reception', 'technical'] },
-            { id: 'history', label: '🗂️ Misafir Geçmişi', roles: ['patron', 'reception', 'technical'] },
-            { id: 'kds', label: '👨‍🍳 Mutfak & Menü', roles: ['patron', 'kitchen', 'technical'] },
-            { id: 'hk', label: '🧹 Temizlik', roles: ['patron', 'housekeeping', 'technical'] },
-            { id: 'import', label: '📥 Aktarım & WA', roles: ['patron'] },
-            { id: 'marketing', label: '📱 QR & Sosyal', roles: ['patron'] },
-            { id: 'coupons', label: '🎁 Kuponlar & Analitik', roles: ['patron', 'developer', 'reception'] },
-            { id: 'coworking', label: '💼 Coworking', roles: ['patron'] },
-            { id: 'cameras', label: '📹 Kameralar', roles: ['patron', 'technical'] },
-            { id: 'wifi', label: '📶 Wi-Fi & Cihazlar', roles: ['patron', 'technical'] },
-            { id: 'staff', label: '👥 Personel & Log', roles: ['patron'] },
-            { id: 'rooms_mgmt', label: '🛏️ Odalar & Fiyatlar', roles: ['patron'] },
-            { id: 'kasa', label: '💰 Kasa & Ciro', roles: ['patron'] },
-          ]
-            .filter((t) => isPatron || t.roles.includes(effectiveRole))
-            .map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`pms-nav-pill px-3 py-1.5 rounded-xl text-[11px] whitespace-nowrap shrink-0 ${
-                activeTab === t.id
-                  ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-stone-950 font-bold shadow-md shadow-amber-500/25'
-                  : 'bg-white/[0.07] border border-white/15 text-stone-200 hover:text-white hover:bg-white/[0.14] hover:border-amber-400/40 font-medium'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </nav>
+        {(() => {
+          const tabs = NAV_TABS.filter((t) => isPatron || t.roles.includes(effectiveRole));
+          const current = tabs.find((t) => t.id === activeTab);
+          return (
+            <>
+              {/* Telefonda sekmeler yana kayıp yarım görünmesin: tek düğme, açılınca iki sütun */}
+              {tabs.length > 1 && (
+                <button type="button" aria-expanded={navOpen} aria-controls="panel-bolumler" onClick={() => setNavOpen((v) => !v)} className="sm:hidden mt-2 flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3 text-left text-[13px] font-bold text-amber-100">
+                  <span className="min-w-0 break-words">{current?.label || 'Bölüm seç'}</span>
+                  <span className="shrink-0">{navOpen ? 'Kapat ▴' : 'Bölümler ▾'}</span>
+                </button>
+              )}
+              <nav id="panel-bolumler" aria-label="Bölümler" className={`${navOpen || tabs.length < 2 ? 'grid' : 'hidden'} max-h-[62vh] w-full grid-cols-2 gap-1.5 overflow-y-auto pt-2 sm:flex sm:max-h-none sm:flex-wrap sm:items-center sm:overflow-visible sm:pt-3`}>
+                {tabs.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    aria-current={activeTab === t.id ? 'page' : undefined}
+                    onClick={() => { setActiveTab(t.id); setNavOpen(false); }}
+              className={`pms-nav-pill min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-xl text-left text-[11px] sm:whitespace-nowrap sm:shrink-0 ${
+                      activeTab === t.id
+                        ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-stone-950 font-bold shadow-md shadow-amber-500/25'
+                        : 'bg-white/[0.07] border border-white/15 text-stone-200 hover:text-white hover:bg-white/[0.14] hover:border-amber-400/40 font-medium'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </nav>
+            </>
+          );
+        })()}
       </header>
 
       <main className="relative z-10 w-full max-w-full px-2.5 sm:px-6 pt-4 sm:pt-6 space-y-5 overflow-x-hidden">
@@ -4469,7 +4486,7 @@ export default function YonetimApp() {
                       <input
                         value={dispatchForm.note}
                         onChange={(e) => setDispatchForm((prev) => ({ ...prev, note: e.target.value }))}
-                        placeholder="Ek detay / adet / not yazın (ör. 2 ekstra yastık + sıcak su)..."
+                        placeholder="Adet veya not yazın" aria-label="Ek detay / adet / not yazın (ör. 2 ekstra yastık + sıcak su)"
                         className="sm:col-span-6 rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white"
                       />
                       <button
@@ -5063,7 +5080,7 @@ export default function YonetimApp() {
                             {renderRoomThumb(rm.room_number || rm.id, 'w-12 h-12')}
                             <div className="min-w-0">
                               <div className="font-serif font-bold text-white text-base sm:text-lg leading-snug">{rm.name || `Oda ${rm.room_number}`}</div>
-                              <div className="text-[11px] text-gray-200">Kapasite: {rm.capacity} Kişi • <strong className="text-amber-300">₺{getNightlyPriceForDate(rm, todayStr).toLocaleString('tr-TR')}/gece</strong></div>
+                              <div className="text-[11px] text-gray-200">Kapasite: {rm.capacity} Kişi • <strong className="whitespace-nowrap text-amber-300">₺{getNightlyPriceForDate(rm, todayStr).toLocaleString('tr-TR')}/gece</strong></div>
                               {receiptPill(rm.id)}
                             </div>
                           </div>
@@ -5415,7 +5432,7 @@ export default function YonetimApp() {
               </div>
               {/* MOBİL GÜNLÜK ODA KARTLARI (md:hidden) */}
               <div className="md:hidden space-y-3">
-                <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                <div className="flex flex-wrap gap-1.5 pb-1">
                   {ganttDays.map((d) => {
                     const activeD = ganttDays.includes(mobileGanttDay) ? mobileGanttDay : ganttDays[0];
                     const isSel = d === activeD;
@@ -5522,7 +5539,7 @@ export default function YonetimApp() {
               </div>
 
               <div ref={ganttScrollRef} className={`hidden md:block overflow-x-auto pb-2 ${ganttFullscreen ? 'max-h-[86vh] overflow-y-auto' : ''}`}>
-              <table className={`w-full text-left text-xs border-collapse ${ganttDays.length > 1 ? 'table-fixed' : ''}`}>
+              <table data-kart="yok" className={`w-full text-left text-xs border-collapse ${ganttDays.length > 1 ? 'table-fixed' : ''}`}>
                 <thead className="sticky top-0 z-30 bg-[#16274a] shadow-md">
                   <tr className="border-b border-white/15">
                     <th className="py-3 pr-4 w-[185px] text-gray-300 font-semibold sticky top-0 left-0 z-40 bg-[#16274a] shadow-[4px_0_12px_rgba(0,0,0,0.45)]">Oda</th>
@@ -5829,7 +5846,7 @@ export default function YonetimApp() {
                 return (
               <div className={`${showNewBookingForm ? 'lg:col-span-8' : 'lg:col-span-12'} rounded-3xl bg-[#182a50]/85 border border-white/10 p-4 sm:p-5 space-y-3`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-serif text-lg font-bold text-white flex items-center gap-2">
+                  <h2 className="font-serif text-lg font-bold text-white flex flex-wrap items-center gap-2">
                     <Calendar className="w-4 h-4 text-emerald-400" />
                     <span>Rezervasyonlar</span>
                     <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-mono">
@@ -5884,7 +5901,7 @@ export default function YonetimApp() {
                       <option value="phone">Tel/Rez</option>
                       <option value="direct">Otel Müşterisi (Direkt)</option>
                     </select>
-                    <input placeholder="İsim / Oda / Not ara..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white w-40" />
+                    <input placeholder="İsim, oda ara" aria-label="İsim / Oda / Not ara" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white w-40" />
                   </div>
                 </div>
 
@@ -6336,7 +6353,7 @@ export default function YonetimApp() {
               <input
                 value={kbsSearch}
                 onChange={(e) => setKbsSearch(e.target.value)}
-                placeholder="🔍 Ad Soyad, TC/Pasaport, Uyruk, Oda, Telefon veya Plaka ara..."
+                placeholder="🔍 İsim, kimlik, oda ara" aria-label="Ad Soyad, TC/Pasaport, Uyruk, Oda, Telefon veya Plaka ara"
                 className="flex-1 min-w-[200px] rounded-xl bg-white/[0.07] border border-white/15 px-3 py-1.5 text-white"
               />
               <div className="flex flex-wrap items-center gap-1.5">
@@ -6642,7 +6659,7 @@ export default function YonetimApp() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-[11px]">
                       <input
-                        placeholder="🔍 Portföyde ara (ad, tel, tarih, uyruk, oda)..."
+                        placeholder="🔍 İsim, telefon, oda ara" aria-label="Portföyde ara (ad, tel, tarih, uyruk, oda)"
                         value={portfolioQuery}
                         onChange={(e) => setPortfolioQuery(e.target.value)}
                         className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1 text-white w-64"
@@ -6711,7 +6728,7 @@ export default function YonetimApp() {
                                 )}
                               </div>
                             </td>
-                            <td className="py-2.5 px-2 text-gray-300 max-w-[180px] truncate">{Array.from(p.coGuests).join(', ') || 'Tek'}</td>
+                            <td className="py-2.5 px-2 text-gray-300 max-w-[180px]">{Array.from(p.coGuests).join(', ') || 'Tek'}</td>
                             <td className="py-2.5 px-3 text-right whitespace-nowrap">
                               <span className="px-2.5 py-1 rounded-lg bg-amber-400/15 border border-amber-400/30 text-amber-200 text-[11px] font-bold">
                                 Profil →
@@ -7399,7 +7416,7 @@ export default function YonetimApp() {
               <input
                 value={dispatchForm.note}
                 onChange={(e) => setDispatchForm((prev) => ({ ...prev, note: e.target.value }))}
-                placeholder="Not (ör. Oda 4 tepsi toplama)..."
+                placeholder="Not" aria-label="Not (ör. Oda 4 tepsi toplama)"
                 className="flex-1 min-w-[160px] rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white"
               />
               <button type="submit" className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">
@@ -7509,7 +7526,7 @@ export default function YonetimApp() {
                 </select>
                 <input required placeholder="Ürün Adı" value={newMenuItem.name} onChange={(e) => setNewMenuItem({ ...newMenuItem, name: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-2 text-white" />
                 <input required type="number" step="0.01" placeholder="Fiyat (₺)" value={newMenuItem.price} onChange={(e) => setNewMenuItem({ ...newMenuItem, price: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-2 text-white" />
-                <input placeholder="Etiket (Örn: İmza, Sıcak)" value={newMenuItem.tag} onChange={(e) => setNewMenuItem({ ...newMenuItem, tag: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-2 text-white" />
+                <input placeholder="Etiket" aria-label="Etiket (Örn: İmza, Sıcak)" value={newMenuItem.tag} onChange={(e) => setNewMenuItem({ ...newMenuItem, tag: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-2 text-white" />
                 <input placeholder="Açıklama" value={newMenuItem.description} onChange={(e) => setNewMenuItem({ ...newMenuItem, description: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-2 text-white" />
                 <button type="submit" className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2">+ Ürün Ekle</button>
               </form>
@@ -7929,7 +7946,7 @@ export default function YonetimApp() {
                   </div>
 
                   <input
-                    placeholder={isEn ? 'Add missing item, maintenance or cleaning note (optional)...' : 'Eksik, arıza veya temizlik notu ekle (opsiyonel)...'}
+                    placeholder={isEn ? 'Note (optional)' : 'Not ekle (isteğe bağlı)'}
                     value={qcForm.note}
                     onChange={(e) => setQcForm({ ...qcForm, note: e.target.value })}
                     className="w-full rounded-2xl bg-white/[0.07] border border-white/15 px-3.5 py-2.5 text-xs text-white"
@@ -8117,7 +8134,7 @@ export default function YonetimApp() {
         {/* TAB 4B: KASA GELİR / GİDER / KÂR DEFTERİ (PATRON) */}
         {activeTab === 'kasa' && isPatron && (
           <div className="space-y-6">
-            <div className="sticky top-0 z-20 -mx-1 px-1 py-1.5 bg-[#0b1733]/95 backdrop-blur flex gap-1.5 overflow-x-auto" role="tablist">
+            <div className="sm:sticky sm:top-0 z-20 -mx-1 px-1 py-1.5 bg-[#0b1733]/95 backdrop-blur flex flex-wrap gap-1.5" role="tablist">
               {[['hesaplar','💼 Kasa & hesaplar'],['reklam','📣 Reklam'],['ozet','📈 Genel özet'],['rapor','📊 Raporlar'],['ekle','➕ Kayıt ekle'],['kaynak','🏠 Gelir kaynakları'],['defter','📒 Kasa defteri'],['fatura','🧾 Fatura dökümü']].map(([k, t]) => (
                 <button key={k} type="button" role="tab" aria-selected={kasaSec === k} onClick={() => setKasaSec(k)} className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] font-bold border ${kasaSec === k ? 'bg-amber-400 text-black border-amber-300' : 'bg-white/5 text-gray-200 border-white/15 hover:bg-white/10'}`}>{t}</button>
               ))}
@@ -9243,7 +9260,7 @@ export default function YonetimApp() {
                   <option value="Expedia">Expedia</option>
                 </select>
                 <input required type="number" step="0.01" placeholder="Tutar" value={ledgerForm.amount} onChange={(e) => setLedgerForm({ ...ledgerForm, amount: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-2 text-white" />
-                <input required placeholder="Açıklama (ör. Oda 4 / Bahçe)" value={ledgerForm.description} onChange={(e) => setLedgerForm({ ...ledgerForm, description: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-2 text-white" />
+                <input required placeholder="Açıklama" aria-label="Açıklama (ör. Oda 4 / Bahçe)" value={ledgerForm.description} onChange={(e) => setLedgerForm({ ...ledgerForm, description: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-2 text-white" />
                 <button type="submit" className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2">+ Kasa Kaydı Ekle</button>
               </form>
               </div></div>)}
@@ -9435,7 +9452,7 @@ export default function YonetimApp() {
                   <input
                     value={ledgerSearch}
                     onChange={(e) => setLedgerSearch(e.target.value)}
-                    placeholder="🔍 Oda no, misafir adı, rezervasyon kodu, kahve/bahçe, yöntem veya açıklama ara..."
+                    placeholder="🔍 Oda, isim, kod ara" aria-label="Oda no, misafir adı, rezervasyon kodu, kahve/bahçe, yöntem veya açıklama ara"
                     className="flex-1 min-w-[220px] rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-xs text-white"
                   />
                   {ledgerSearch && (
@@ -9975,7 +9992,7 @@ export default function YonetimApp() {
                       type="search"
                       value={invoiceSearch}
                       onChange={(e) => setInvoiceSearch(e.target.value)}
-                      placeholder="🔍 İsim, TC/Pasaport, Oda, Kod veya Ödeme ara..."
+                      placeholder="🔍 İsim, oda, kod ara" aria-label="İsim, TC/Pasaport, Oda, Kod veya Ödeme ara"
                       className="flex-1 min-w-[220px] rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-white placeholder-gray-400"
                     />
                     {[
@@ -10163,7 +10180,7 @@ export default function YonetimApp() {
                   <select value={qrType} onChange={(e) => setQrType(e.target.value)} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
                     <option value="table">🌿 Bahçe Masası QR</option><option value="room">🛎️ Moda Suite Oda QR</option><option value="wifi">📶 Fiber Wi-Fi QR</option><option value="review">⭐ Google Yorum QR</option>
                   </select>
-                  <input placeholder="No (04 veya 6)" value={qrUnit} onChange={(e) => setQrUnit(e.target.value)} className="rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
+                  <input placeholder="No (04)" aria-label="No (04 veya 6)" value={qrUnit} onChange={(e) => setQrUnit(e.target.value)} className="rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
                 </div>
                 <div className="flex items-center gap-4 bg-white/[0.06] p-3 rounded-2xl">
                   <div className="w-24 h-24 rounded-xl bg-white p-1.5 shrink-0" dangerouslySetInnerHTML={{ __html: qrSvg }} />
@@ -10259,7 +10276,7 @@ export default function YonetimApp() {
                 <select value={newFeed.channel} onChange={(e) => setNewFeed({ ...newFeed, channel: e.target.value })} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
                   <option value="airbnb">Airbnb</option><option value="expedia">Expedia</option><option value="booking">Booking.com</option>
                 </select>
-                <input required type="url" placeholder="Airbnb/Expedia .ics içe aktarma linki..." value={newFeed.feed_url} onChange={(e) => setNewFeed({ ...newFeed, feed_url: e.target.value })} className="col-span-2 rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
+                <input required type="url" placeholder="Airbnb/Expedia .ics linki" aria-label="Airbnb/Expedia .ics içe aktarma linki" value={newFeed.feed_url} onChange={(e) => setNewFeed({ ...newFeed, feed_url: e.target.value })} className="col-span-2 rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
                 <button type="submit" className="col-span-2 py-2 rounded-xl bg-emerald-500 text-black font-bold">+ Dış Kanal Takvimini Bağla</button>
               </form>
               {icalFeeds.map((f) => (
@@ -10343,8 +10360,8 @@ function syncModaSuiteOtaEmails() {
                   }}
                   className="grid grid-cols-2 gap-1.5"
                 >
-                  <input required placeholder="Platform (Mi Stick / Netflix)" value={newAcc.service_name} onChange={(e) => setNewAcc({ ...newAcc, service_name: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
-                  <input required placeholder="E-posta / Kullanıcı" value={newAcc.account_email} onChange={(e) => setNewAcc({ ...newAcc, account_email: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
+                  <input required placeholder="Platform" aria-label="Platform (Mi Stick / Netflix)" value={newAcc.service_name} onChange={(e) => setNewAcc({ ...newAcc, service_name: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
+                  <input required placeholder="Kullanıcı" aria-label="E-posta / Kullanıcı" value={newAcc.account_email} onChange={(e) => setNewAcc({ ...newAcc, account_email: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
                   <input required placeholder="Şifre / PIN" value={newAcc.account_secret} onChange={(e) => setNewAcc({ ...newAcc, account_secret: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-1.5 text-white" />
                   <label className="flex items-center gap-1.5 text-gray-300 px-2"><input type="checkbox" checked={newAcc.share_with_checked_in} onChange={(e) => setNewAcc({ ...newAcc, share_with_checked_in: e.target.checked })} /> Misafire göster</label>
                   <button type="submit" className="col-span-2 py-1.5 rounded-lg bg-amber-400 text-black font-bold">Kasaya Kaydet</button>
@@ -10506,7 +10523,7 @@ function syncModaSuiteOtaEmails() {
                 <p className="text-gray-300 mt-1">Tüm kameralar, izole departman bağlantıları ve canlı sistem &amp; otomasyon günlüğü tek ekranda.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <input placeholder="Dış Ağ / Mobil Tünel URL" value={camBridgeBase} onChange={(e) => { setCamBridgeBase(e.target.value); localStorage.setItem('ms_cam_bridge', e.target.value); }} className="rounded-full bg-white/[0.07] border border-white/15 px-3 py-1.5 text-white w-56" />
+                <input placeholder="Mobil tünel URL" aria-label="Dış Ağ / Mobil Tünel URL" value={camBridgeBase} onChange={(e) => { setCamBridgeBase(e.target.value); localStorage.setItem('ms_cam_bridge', e.target.value); }} className="rounded-full bg-white/[0.07] border border-white/15 px-3 py-1.5 text-white w-56" />
                 <button type="button" onClick={() => setCamNonce((n) => n + 1)} className="px-3 py-1.5 rounded-full bg-amber-400 text-black font-bold flex items-center gap-1"><RefreshCw className="w-3.5 h-3.5" /> Yeniden Bağlan</button>
                 <a href="./kameralar.html" onClick={(e) => openInApp(e, './kameralar.html', 'Kameralar')} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-full bg-sky-500 text-black font-bold">📹 Ayrı Kamera Uygulaması ↗</a>
                 <button type="button" onClick={loadAll} className="px-3 py-1.5 rounded-full bg-emerald-500 text-black font-bold">⚡ Canlı Sistemi Test Et</button>
@@ -10607,7 +10624,7 @@ function syncModaSuiteOtaEmails() {
               >
                 <h2 className="font-serif text-lg font-bold text-white">👥 Çalışan Ekle (ID + İsim + PIN)</h2>
                 <div className="grid grid-cols-2 gap-2">
-                  <input required placeholder="Çalışan ID (Örn: RS-01)" value={newStaff.staff_code} onChange={(e) => setNewStaff({ ...newStaff, staff_code: e.target.value })} className="rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
+                  <input required placeholder="Çalışan ID" aria-label="Çalışan ID (Örn: RS-01)" value={newStaff.staff_code} onChange={(e) => setNewStaff({ ...newStaff, staff_code: e.target.value })} className="rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
                   <input required placeholder="Ad Soyad" value={newStaff.full_name} onChange={(e) => setNewStaff({ ...newStaff, full_name: e.target.value })} className="rounded-xl bg-white/[0.07] border border-white/15 px-3 py-2 text-white" />
                   <select value={newStaff.role} onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value })} className="rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-white">
                     <option value="reception">Resepsiyonist</option><option value="kitchen">Mutfak Görevlisi</option><option value="housekeeping">Oda Görevlisi</option><option value="technical">Teknik Ekip</option><option value="developer">Yazılımcı (Tam Yetki)</option><option value="patron">Yönetici</option>
@@ -11206,10 +11223,10 @@ function syncModaSuiteOtaEmails() {
                 >
                   <div className="font-bold text-emerald-300 text-sm">➕ Tek Cihaz / Misafir Eşleştir</div>
                   <div className="grid grid-cols-2 gap-2">
-                    <input required placeholder="Cihaz / Sahibi (ör. Ahmet iPhone)" value={wifiManual.name} onChange={(e) => setWifiManual({ ...wifiManual, name: e.target.value })} className="rounded-xl bg-black/35 border border-white/15 px-2.5 py-1.5 text-white" />
-                    <input placeholder="Model (ör. iPhone 15 Pro)" value={wifiManual.model} onChange={(e) => setWifiManual({ ...wifiManual, model: e.target.value })} className="rounded-xl bg-black/35 border border-white/15 px-2.5 py-1.5 text-white" />
-                    <input placeholder="Oda / Misafir (ör. Oda 4)" value={wifiManual.guest_room} onChange={(e) => setWifiManual({ ...wifiManual, guest_room: e.target.value })} className="rounded-xl bg-black/35 border border-white/15 px-2.5 py-1.5 text-white" />
-                    <input placeholder="IP Adresi (192.168.1.x)" value={wifiManual.ip} onChange={(e) => setWifiManual({ ...wifiManual, ip: e.target.value })} className="rounded-xl bg-black/35 border border-white/15 px-2.5 py-1.5 text-white font-mono" />
+                    <input required placeholder="Cihaz / sahibi" aria-label="Cihaz / Sahibi (ör. Ahmet iPhone)" value={wifiManual.name} onChange={(e) => setWifiManual({ ...wifiManual, name: e.target.value })} className="rounded-xl bg-black/35 border border-white/15 px-2.5 py-1.5 text-white" />
+                    <input placeholder="Model" aria-label="Model (ör. iPhone 15 Pro)" value={wifiManual.model} onChange={(e) => setWifiManual({ ...wifiManual, model: e.target.value })} className="rounded-xl bg-black/35 border border-white/15 px-2.5 py-1.5 text-white" />
+                    <input placeholder="Oda / misafir" aria-label="Oda / Misafir (ör. Oda 4)" value={wifiManual.guest_room} onChange={(e) => setWifiManual({ ...wifiManual, guest_room: e.target.value })} className="rounded-xl bg-black/35 border border-white/15 px-2.5 py-1.5 text-white" />
+                    <input placeholder="IP adresi" aria-label="IP Adresi (192.168.1.x)" value={wifiManual.ip} onChange={(e) => setWifiManual({ ...wifiManual, ip: e.target.value })} className="rounded-xl bg-black/35 border border-white/15 px-2.5 py-1.5 text-white font-mono" />
                     <input placeholder="MAC (AA:BB:CC:DD:EE:FF)" value={wifiManual.mac} onChange={(e) => setWifiManual({ ...wifiManual, mac: e.target.value })} className="col-span-2 rounded-xl bg-black/35 border border-white/15 px-2.5 py-1.5 text-white font-mono" />
                   </div>
                   <button type="submit" className="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">

@@ -19,7 +19,8 @@ import { loadEmptyShares } from './pazarlik.mjs';
 import { KNOWLEDGE, FIKRET_ACTOR, cleanLine, createFikretLogger, isValidTckn, isValidYmd, phoneDigits, quoteStay, wrapUntrusted } from './waAssistant.mjs';
 import { isHolidayDate } from '../../src/utils/pricing.js';
 import { detectGuestLanguage } from '../../src/lib/automationUtils.js';
-import { fikretBookedText } from '../../src/lib/guestMessages.js';
+import { fikretBookedText, paymentApprovedText } from '../../src/lib/guestMessages.js';
+import { receiptSummary } from '../../api/_lib/receiptRead.js';
 
 // Vercel AI Gateway ücretsiz katmanı Claude modellerini açmıyor (23 Ara 2026); kredi alınırsa env ile değiştirilir.
 const MODEL = process.env.FIKRET_MODEL || 'openai/gpt-5';
@@ -1473,6 +1474,14 @@ export function createFikret(ctx) {
 
   // Bekleyen havale/EFT dekontları. Fikret listeler; onay/ret kararı yalnızca tam yetkili kişinindir ve ayrıca yazılı onay ister.
   const NOTICE_SEL = `id,created_at,reservation_code,full_name,phone,amount,note,status,reservations(${RES_SEL.replace(',reservation_guests(full_name)', '')})`;
+  // Botun dekontu okuyup sakladığı sonuç, şimdiki rezervasyon bilgisiyle yeniden karşılaştırılır
+  async function receiptState(n) {
+    const l = await sbj(`automation_logs?job_name=eq.receipt_ai&status=eq.${n.id}&select=details&order=created_at.desc&limit=1`).catch(() => null);
+    const d = l?.json?.[0]?.details;
+    if (!d) return { verdict: null, text: 'otomatik kontrol yapılamadı' };
+    const s = receiptSummary(d, { ...n, reservation_id: n.reservations?.id || null });
+    return { verdict: s.verdict, text: s.verdict === 'ok' ? 'bilgiler uyuyor' : s.warnings.join(' ') };
+  }
   async function prepReceipt(who, a) {
     if (!a.action || a.action === 'list') return { params: { list: true } };
     if (!['approve', 'reject'].includes(a.action)) return { error: 'action: list, approve ya da reject' };
@@ -1488,7 +1497,8 @@ export function createFikret(ctx) {
     if (!['pending', 'confirmed', 'checked_in', 'checked_out'].includes(x.status)) return { error: `Rezervasyon durumu ${x.status}; panelden bakın` };
     const c = checkPayment({ amount: amt, remaining: x.remaining_balance });
     if (!c.ok) return { error: `${c.reason} Panelden elle girin.` };
-    return { params: { id: n.id, action: 'approve', amount: amt, snap: snapOf(x) }, key: `notice:${n.id}`, summary: `Dekontu ONAYLA: ${who2} • Oda ${x.room_id} • banka hesabında paranın geldiğini SİZ kontrol ettiniz sayılır • kasaya ve rezervasyona işlenir, misafire bilgi gider` };
+    const k = await receiptState(n);
+    return { params: { id: n.id, action: 'approve', amount: amt, snap: snapOf(x) }, key: `notice:${n.id}`, summary: `Dekontu ONAYLA: ${who2} • Oda ${x.room_id} • ${k.verdict === 'ok' ? '✅' : k.verdict === 'bad' ? '⛔ UYUŞMUYOR:' : '🔎'} ${k.text} • banka hesabında paranın geldiğini SİZ kontrol ettiniz sayılır • kasaya ve rezervasyona işlenir, misafire bilgi gider` };
   }
   const queueGuest = (phone, message) => { const p = phoneDigits(phone); return p ? logAutomation('wa_outbox', 'pending', { phone: p, source: 'payment_review', message }).catch(() => {}) : null; };
   async function runReceipt(who, p) {
@@ -1520,9 +1530,10 @@ export function createFikret(ctx) {
     const w = await patchRes(who, x, { paid_amount: Number(x.paid_amount || 0) + p.amount, payment_status: left <= 0.5 ? 'paid' : 'partial', deposit_status: 'paid' }).catch((e) => ({ error: String(e?.message || e) }));
     if (w.error) { const undone = await ledgerUndo(led.id); if (undone) await back(); return { error: undone ? 'Rezervasyona işlenemedi; kasa satırını geri aldım, dekont yine beklemede.' : `Rezervasyona işlenemedi, kasa satırı geri alınamadı! Panelden ${x.reservation_code} kaydını düzeltin.` }; }
     await logFikret('DEKONT_ONAY', x.reservation_code, `${money(p.amount)} onaylandı, kasaya ve rezervasyona işlendi`, who.staffName);
-    const first = cleanLine(n.full_name, 60).split(' ')[0];
-    await queueGuest(n.phone, ['🌿 *MODA SUITE HOTEL*', '', `${first ? `Merhaba ${first},` : 'Merhaba,'} ödemeniz onaylandı, rezervasyonunuz kesinleşti ✅`, '┈┈┈┈┈┈┈┈┈┈┈┈┈┈', `🔖 Rezervasyon kodu: ${x.reservation_code}`, `🏨 Oda ${x.room_id}`, `📅 ${x.check_in} → ${x.check_out}`,
-      `💳 Bu ödeme: ${money(p.amount)}`, left > 0.5 ? `💰 Kalan bakiye: ${money(left)}` : '✅ Toplam bakiye kapandı', '┈┈┈┈┈┈┈┈┈┈┈┈┈┈', '', `Rezervasyon durumunuzu dilediğiniz zaman kontrol edin: https://www.modasuitehotel.com/?durum=${encodeURIComponent(x.reservation_code)}`, '', 'Sizi ağırlamayı sabırsızlıkla bekliyoruz 🌿', '_Moda Suite Hotel_'].join('\n'));
+    await queueGuest(n.phone, paymentApprovedText({
+      lang: detectGuestLanguage({ phone: n.phone }), name: cleanLine(n.full_name, 60), amount: p.amount, code: x.reservation_code,
+      roomNo: x.room_id, checkIn: x.check_in, checkOut: x.check_out, remaining: left > 0.5 ? left : 0,
+    }));
     return { ok: true, mesaj: `Dekont onaylandı: ${money(p.amount)} kasaya ve ${x.reservation_code} kaydına işlendi. Kalan ${money(left)}.` };
   }
 

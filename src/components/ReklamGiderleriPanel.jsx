@@ -62,7 +62,7 @@ export default function ReklamGiderleriPanel({ setStatusMsg, recordStaffAction, 
         <h2 className="font-serif text-lg sm:text-xl font-bold text-white">📣 Reklam giderleri</h2>
         <button type="button" onClick={() => setForm(form ? null : { date: t, platform: 'meta', account: 'onur', amount: '', note: '' })} className="min-h-[44px] px-3 rounded-xl bg-rose-500 text-white text-[12.5px] font-bold">➖ Reklam gideri ekle</button>
       </header>
-      <div className="flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Reklam platformu">
+      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Reklam platformu">
         {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-[44px] shrink-0 px-3 rounded-xl text-[12.5px] font-bold ${tab === k ? 'bg-amber-400 text-black' : 'bg-white/10 text-white'}`}>{l}</button>)}
       </div>
       {form && (

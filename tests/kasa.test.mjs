@@ -136,3 +136,14 @@ test('O gün gelmesi beklenen para, gecelik oda payından ayrıdır', () => {
   assert.equal(cashDueOn({ ...h, payment_collector: 'expedia_payout' }, '2026-12-28', '2026-12-28'), 0);
   assert.equal(cashDueOn({ ...h, status: 'cancelled' }, '2026-12-28', '2026-12-28'), 0);
 });
+
+test('POS ertesi gün şirket hesabına geçer, harcama şirket hesabından düşer', async () => {
+  const K = await import(new URL('../src/lib/kasaMath.js', import.meta.url).href);
+  const g = (entry_date, amount, payment_method, entry_type = 'gelir') => ({ entry_date, amount, payment_method, entry_type });
+  const L = [g('2026-12-15', 999, 'POS [TRY]'), g('2026-12-27', 2500, 'POS [TRY]'), g('2026-12-27', 500, 'POS [TRY]'), g('2026-12-28', 13500, 'POS [TRY]'), g('2026-12-28', 100, 'POS [TRY]', 'gider')];
+  assert.deepEqual(K.posSettlements(L, '2026-12-16', '2026-12-28'), [{ day: '2026-12-27', date: '2026-12-28', amount: 3000, count: 2 }]);
+  assert.equal(K.accountOfLedger(L[4]), 'gulex');
+  assert.equal(K.accountOfLedger(g('', 1, 'Expedia [EUR]')), 'gulex_eur');
+  assert.equal(K.accountOfLedger(g('', 1, 'Airbnb [TRY]')), 'gulex');
+  assert.equal(K.accountOfLedger(g('', 1, 'IBAN (Nurcan) [TRY]')), 'nurcan');
+});

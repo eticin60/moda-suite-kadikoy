@@ -194,7 +194,7 @@ export default function GuestDirectoryPanel({ rooms = [], fallbackReservations =
           type="search"
           value={q}
           onChange={(e) => { setQ(e.target.value); setLimit(30); }}
-          placeholder="Ara: isim, TC/pasaport, telefon, e-posta, plaka, oda 4, airbnb, rezervasyon kodu, tarih (2026-12-12)…"
+          placeholder="İsim, telefon, oda, kod ara" aria-label="Ara: isim, TC/pasaport, telefon, e-posta, plaka, oda 4, airbnb, rezervasyon kodu, tarih (2026-12-12)"
           className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.06] border border-white/15 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:border-sky-400/60"
         />
         <div className="flex flex-wrap gap-1.5">
@@ -223,7 +223,7 @@ export default function GuestDirectoryPanel({ rooms = [], fallbackReservations =
                     <div className="font-bold text-white text-sm">
                       {p.name || 'İsimsiz'}
                       {p.visits >= 2 && <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-200 text-[10px]">🔁 {p.visits}. ziyaret</span>}
-                      {p.inHouse && <span className="ml-1 px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200 text-[10px]">Otelde</span>}
+                      {p.inHouse && <span className="ml-1 inline-block whitespace-nowrap px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200 text-[10px]">Otelde</span>}
                     </div>
                     <div className="text-[11px] text-gray-400">
                       {p.nationality || 'Uyruk ?'} • {p.idType || 'kimlik'} {p.ids.size ? maskId([...p.ids][0]) : <span className="text-amber-300">yok</span>}

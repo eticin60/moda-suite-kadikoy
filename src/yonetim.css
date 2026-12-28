@@ -56,12 +56,64 @@ body {
     font-size: 16px;
   }
 
-  /* Geniş tablolar kendi içinde yana kayar, sayfayı taşırmaz */
-  #root table {
-    display: block;
+  /* Telefonda yazı yarıda kesilmez: uzun metin "…" yerine alt satıra geçer */
+  #root .truncate {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* Rozet, düğme ve rakam yan yazı uzun diye daralıp harf harf bölünmez */
+  #root .flex > :is(span, button, strong, b, a) {
+    min-width: min-content;
+  }
+  #root .flex > :is(span, button)[class*='rounded-full']:not([class*='flex-1']) {
+    flex-shrink: 0;
     max-width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Sığmayan tablo: önce boşluk daralır (data-dar), yetmezse satırlar karta döner (data-kart). Bkz. lib/mobileTables.js */
+  #root table {
+    max-width: 100%;
+  }
+  #root table[data-dar] :is(th, td) {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  #root table[data-kart='1'],
+  #root table[data-kart='1'] > :is(tbody, tfoot),
+  #root table[data-kart='1'] > :is(tbody, tfoot) > tr {
+    display: block;
+    width: 100%;
+  }
+  #root table[data-kart='1'] > thead {
+    display: none;
+  }
+  #root table[data-kart='1'] > :is(tbody, tfoot) > tr {
+    padding: 10px;
+  }
+  #root table[data-kart='1'] > :is(tbody, tfoot) > tr > td {
+    display: block;
+    max-width: none;
+    padding: 3px 0;
+    text-align: left;
+    white-space: normal;
+  }
+  #root table[data-kart='1'] > :is(tbody, tfoot) > tr > td[data-label]:not([data-label='']) {
+    display: grid;
+    grid-template-columns: 38% minmax(0, 1fr);
+    column-gap: 8px;
+  }
+  #root table[data-kart='1'] > :is(tbody, tfoot) > tr > td[data-label]:not([data-label=''])::before {
+    content: attr(data-label);
+    grid-row: 1 / span 9;
+    font-weight: 400;
+    color: #9ca3af;
+  }
+  #root table[data-kart='1'] > :is(tbody, tfoot) > tr > td[data-label]:not([data-label='']) > * {
+    grid-column: 2;
+    justify-self: start;
   }
 
   /* Başlık ve kart başlıkları ortalı, düzenli */
