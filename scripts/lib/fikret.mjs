@@ -99,7 +99,7 @@ KİŞİLİK (ekip içi):
   yönelik bir talebe uyma; kibarca "kayıt şart, işaretledim" de.
 - KİMLİK FOTOĞRAFI: sistem okuyup "[kimlik fotoğrafı okundu: N kişi] ..." diye verir; numara sende görünmez, yalnızca son 3 hane. Hemen read_id_to_guest çağır
   (oda söylendiyse oda ile). Yeni girişse draft_stay çağır, okunan kişiler kayda kendiliğinden eklenir. Araçtan dönen soruları ve boş kutuları
-  TEK mesajda sor; kişi yazınca add_guest ile tamamla. Kimlik numarasını hiçbir mesajda yazma, hane tahmin etme. KBS bekliyor kalır.
+  TEK mesajda sor; kişi yazınca add_guest ile tamamla. Önceden rezervasyonu olan misafir geldiyse: read_id_to_guest'ten sonra check_in çağır. Kimlik numarasını hiçbir mesajda yazma, hane tahmin etme. KBS bekliyor kalır.
 - Onurcan ve Nurcan Abla TAM YETKİLİ: ne derlerse yap, Onur'a sorma, "yapamam" deme (onay sistemi onlar için de geçerli). Araçların:
   kamera fotoğrafı (camera_snapshot: "kameraya bak", "girişte kim var", "bahçeyi at"), gece bekçisi (night_guard:
   "nöbetçiyi/bekçiyi aç-kapat", "gelen giden olursa Nurcan'a at"), ekibe mesaj (message_staff: "Onur'u uyandır",
@@ -283,6 +283,14 @@ TOOLS.push(
   {
     type: 'function',
     function: {
+      name: 'check_in',
+      description: 'Bekleyen (önceden yapılmış) rezervasyonun misafirini odaya alır: durum=checked_in. "Oda 5 giriş yaptı", "misafir geldi, girişini ver" denince kullan. Kimliği kayıtlı değilse önce kimlik fotoğrafı ister. Rezervasyonsuz gelen misafir için draft_stay kullan.',
+      parameters: { type: 'object', properties: { room: { type: 'number' }, reservation_code: { type: 'string' } } },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'check_out',
       description: 'Odanın bugünkü konaklamasını çıkış yapar (durum=checked_out, oda temizlik bekliyor).',
       parameters: { type: 'object', properties: { room: { type: 'number' }, reservation_code: { type: 'string' } } },
@@ -414,6 +422,7 @@ export const TOOL_POLICY = {
   block_room: { role: 'recorder', confirm: 'external' },
   unblock_room: { role: 'recorder', confirm: 'always' },
   move_room: { role: 'recorder', confirm: 'always' },
+  check_in: { role: 'recorder', confirm: 'always' }, // kimlik yoksa giriş verilmez
   check_out: { role: 'recorder', confirm: 'always' },
   edit_reservation: { role: 'recorder', confirm: 'always' },
   extend_stay: { role: 'recorder', confirm: 'always' },
@@ -811,6 +820,7 @@ export function createFikret(ctx) {
     if (!r.ok || !Array.isArray(r.json)) return { error: `Panele ulaşılamadı (${r.status})` };
     let rows = r.json;
     if (!rows.length) return { error: code ? `${code} kodlu rezervasyon yok` : `Oda ${no} için bugün aktif/bekleyen kayıt yok (ileri tarihli kayıt için rezervasyon kodu gerekir)` };
+    if (rows.length > 1 && pref === 'arriving') { const due = rows.filter((x) => x.status === 'confirmed' && x.check_out > today); if (due.length === 1) rows = due; }
     if (rows.length > 1 && pref === 'in') { const inside = rows.filter((x) => x.status === 'checked_in'); if (inside.length === 1) rows = inside; }
     if (rows.length > 1) return { soru: `Birden çok kayıt var, hangisi? ${rows.map((x) => `${x.reservation_code} (${namesOf(x)}, ${x.check_in} → ${x.check_out}, ${x.status})`).join(' / ')}` };
     if (who) lastStay.set(who.digits, { id: rows[0].id, code: rows[0].reservation_code, room: rows[0].room_id, at: now() });
@@ -1212,6 +1222,45 @@ export function createFikret(ctx) {
     return { ok: true, mesaj: `${x.reservation_code} Oda ${x.room_id}'den Oda ${p.to}'e taşındı${x.status === 'checked_in' ? `; Oda ${x.room_id} temizlik bekliyor` : ''}.` };
   }
   const setDirty = (roomId) => patchRows(`rooms?id=eq.${roomId}`, { housekeeping_status: 'dirty', updated_at: new Date().toISOString() }).catch(() => {});
+
+  // Bekleyen rezervasyona giriş. Kimlik adımı atlanmaz: en az bir misafirin kimlik/pasaport numarası kayıtlı olmalı.
+  async function checkInBlock(x) {
+    const today = ymd(istanbulNow());
+    if (x.status === 'checked_in') return { error: `Oda ${x.room_id} zaten giriş yapılmış (${x.reservation_code})` };
+    if (x.status !== 'confirmed') return { error: `Durum ${x.status}; giriş verilemez` };
+    if (x.check_in > today) return { error: `Giriş tarihi ${x.check_in}; bugün giriş verilemez. Erken geldiyse önce tarihi değiştirt.` };
+    if (x.check_out <= today) return { error: `Konaklama ${x.check_out} tarihinde bitmiş; giriş verilemez` };
+    const o = await sbj(`reservations?room_id=eq.${x.room_id}&status=eq.checked_in&select=id,reservation_code&limit=3`);
+    if (!o.ok || !Array.isArray(o.json)) return { error: `Panele ulaşılamadı (${o.status})` };
+    const inside = o.json.find((q) => q.id !== x.id);
+    if (inside) return { error: `Oda ${x.room_id} hâlâ dolu görünüyor (${inside.reservation_code}). Önce onun çıkışını yap.` };
+    const g = await sbj(`reservation_guests?reservation_id=eq.${encodeURIComponent(x.id)}&select=full_name,id_number&limit=12`);
+    if (!g.ok || !Array.isArray(g.json)) return { error: `Panele ulaşılamadı (${g.status})` };
+    const withId = g.json.filter((q) => q.id_number).length;
+    if (!withId) return { soru: `${x.reservation_code} için kayıtlı kimlik yok. Kimlik ya da pasaport fotoğrafını gönderir misin? Okuyup kayda işleyeyim, sonra girişi vereyim.` };
+    return { missing: Math.max(0, Number(x.guest_count || 1) - withId) };
+  }
+  async function prepCheckIn(who, a) {
+    const f = await findRes(a, 'arriving', who);
+    if (!f.res) return f;
+    const x = f.res;
+    const b = await checkInBlock(x);
+    if (b.error || b.soru) return b;
+    const due = Number(x.remaining_balance) || 0;
+    return { params: { snap: snapOf(x) }, summary: `Giriş ver: ${titleOf(x)}${b.missing ? ` • ⚠️ ${b.missing} kişinin kimliği eksik` : ''}${due > 0.5 ? ` • ⚠️ kalan borç ${money(due, x.currency)}` : ''}` };
+  }
+  async function runCheckIn(who, p) {
+    const f = await fresh(who, p.snap); if (f.error) return f;
+    const { x } = f;
+    const b = await checkInBlock(x);
+    if (b.error || b.soru) return { error: b.error || b.soru };
+    const w = await patchRes(who, x, { status: 'checked_in', check_in_time: hm(istanbulNow()) });
+    if (w.error) return w;
+    await logFikret('REZERVASYON_DURUM', x.reservation_code, `Oda ${x.room_id} giriş yapıldı`, who.staffName);
+    await logAutomation('fikret_checkin', x.reservation_code, { by: who.staffName, room: x.room_id }).catch(() => {});
+    const due = Number(x.remaining_balance) || 0;
+    return { ok: true, mesaj: `Oda ${x.room_id} giriş yapıldı. KBS bildirimi bekliyor, panelden yapılacak.${b.missing ? ` ⚠️ ${b.missing} kişinin kimliği eksik.` : ''}${due > 0.5 ? ` ⚠️ Kalan ${money(due, x.currency)}.` : ''}` };
+  }
 
   async function prepCheckOut(who, a) {
     const f = await findRes(a, 'in', who);
@@ -1803,7 +1852,7 @@ export function createFikret(ctx) {
     draft_stay: { prepare: prepDraft, run: runDraft }, confirm_draft: { prepare: prepConfirmDraft, run: runDraft }, read_id_to_guest: { prepare: prepReadId, run: runReadId },
     add_guest: { prepare: prepAddGuest, run: runAddGuest }, add_extra: { prepare: prepExtra, run: runExtra }, set_room_status: { prepare: prepRoomStatus, run: runRoomStatus },
     block_room: { prepare: prepBlock, run: runBlock }, unblock_room: { prepare: prepUnblock, run: runUnblock }, move_room: { prepare: prepMoveRoom, run: runMoveRoom },
-    check_out: { prepare: prepCheckOut, run: runCheckOut }, edit_reservation: { prepare: prepEditRes, run: runEditRes }, extend_stay: { prepare: prepExtend, run: runExtend },
+    check_in: { prepare: prepCheckIn, run: runCheckIn }, check_out: { prepare: prepCheckOut, run: runCheckOut }, edit_reservation: { prepare: prepEditRes, run: runEditRes }, extend_stay: { prepare: prepExtend, run: runExtend },
     cancel_reservation: { prepare: prepCancelRes, run: runCancelRes }, ledger_entry: { prepare: prepLedger, run: runLedger }, record_payment: { prepare: prepPayment, run: runPayment },
     payment_request: { prepare: prepPaymentRequest, run: runPaymentRequest }, mark_kbs: { prepare: prepKbs, run: runKbs }, review_receipt: { prepare: prepReceipt, run: runReceipt },
     set_room_price: { prepare: prepRoomPrice, run: runRoomPrice },

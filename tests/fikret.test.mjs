@@ -205,6 +205,16 @@ test('uzatma, taşıma, çıkış, ekstra, kapatma, dekont', async () => {
   assert.equal((await x.T(REC, 'review_receipt', {})).bekleyen.length, 1); assert.match(await run(NUR, 'review_receipt', { action: 'approve', notice_id: id }), /Dekont onaylandı/); assert.equal(x.db.t.payment_notices[0].status, 'approved'); assert.equal(other.paid_amount, 8000);
   assert.match(await run(REC, 'payment_request', { phone: '0500 000 00 98', amount: 1000 }), /gönderildi/); assert.match(x.db.sent.at(-1).text, /\?odeme=&tutar=1000/);
 });
+test('giriş verme: kimlik şart, dolu odaya ve erken tarihe giriş yok', async () => {
+  const x = make(); await on(x); const r = x.db.res({ status: 'confirmed', paid_amount: 3000 });
+  assert.match((await x.T(REC, 'check_in', { room: 5 })).soru, /kimlik/); assert.equal(r.status, 'confirmed');
+  x.db.t.reservation_guests.push({ id: 'g1', reservation_id: r.id, full_name: 'Ali Veli', id_number: TC, kbs_reported: false });
+  const other = x.db.res({ check_in: plus(-1), check_out: today }); assert.match((await x.T(REC, 'check_in', { reservation_code: r.reservation_code })).error, /dolu/); other.status = 'checked_out';
+  const later = x.db.res({ room_id: 6, status: 'confirmed', check_in: plus(2), check_out: plus(4) }); assert.match((await x.T(REC, 'check_in', { reservation_code: later.reservation_code })).error, /bugün giriş verilemez/);
+  x.db.ai = once('check_in', { room: 5 }); const q = await x.say(REC, 'oda 5 geldi, girişini ver'); assert.match(q.out, /Onay bekliyor/); assert.match(q.out, /1 kişinin kimliği eksik/); assert.ok(!q.out.includes(TC)); assert.equal(r.status, 'confirmed');
+  assert.match((await x.say(REC, 'onay')).out, /giriş yapıldı/); assert.equal(r.status, 'checked_in'); assert.equal(x.db.t.reservation_guests[0].kbs_reported, false);
+  assert.ok((await x.T(TEMIZ, 'check_in', { room: 5 })).error);
+});
 test('okuma araçları ve KBS', async () => {
   const x = make(); await on(x); const r = x.db.res({}); const T = (n, a) => x.T(OWNER, n, a);
   x.db.t.reservation_guests.push({ id: 'g1', reservation_id: r.id, full_name: 'Ali Veli', phone: '+90 500 000 00 99', id_number: TC, kbs_reported: false });
