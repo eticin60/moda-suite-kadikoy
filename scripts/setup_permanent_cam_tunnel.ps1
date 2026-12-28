@@ -42,4 +42,7 @@ Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyCon
 Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$startScript`"" -WindowStyle Hidden
 Start-Process -FilePath $nodeExe -ArgumentList "`"$proxyScript`"" -RedirectStandardError $proxyErrLog -WindowStyle Hidden
 Start-Sleep -Seconds 2
-& $cfPath tunnel run --url http://127.0.0.1:1985 modasuite-cam
+# Gizli pencerede hata gorunmez: tunel kaydi dosyaya da yazilir (her baslatmada sifirlanir).
+$cfLog = Join-Path $scriptDir "cloudflared.log"
+Remove-Item $cfLog -Force -ErrorAction SilentlyContinue
+& $cfPath tunnel --logfile $cfLog run --url http://127.0.0.1:1985 modasuite-cam

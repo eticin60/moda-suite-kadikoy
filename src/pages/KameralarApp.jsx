@@ -181,8 +181,10 @@ export default function KameralarApp() {
     if (!isAuthorized) return;
     setOnlineStatus('checking');
     try {
-      await fetch(`${cleanBase}/api/streams${camKey ? `?k=${encodeURIComponent(camKey)}` : ''}`, { mode: 'no-cors' });
-      setOnlineStatus('online');
+      // no-cors modunda Cloudflare'in "tünel kapalı" sayfası da başarılı sayılır; uzak köprüde gerçek cevabı oku.
+      const remote = cleanBase.startsWith('https://');
+      const r = await fetch(`${cleanBase}/api/streams${camKey ? `?k=${encodeURIComponent(camKey)}` : ''}`, { mode: remote ? 'cors' : 'no-cors' });
+      setOnlineStatus(!remote || r.ok ? 'online' : r.status === 403 && !camKey ? 'checking' : 'offline');
     } catch {
       setOnlineStatus('offline');
     }
@@ -611,6 +613,11 @@ export default function KameralarApp() {
       </header>
 
       <main className="relative z-10 max-w-[1600px] mx-auto px-3 sm:px-6 pt-5 space-y-4">
+        {onlineStatus === 'offline' && (
+          <div role="alert" className="rounded-2xl bg-rose-500/20 border border-rose-400/50 p-3.5 text-sm text-rose-100">
+            <strong>Otel bilgisayarındaki kamera köprüsüne ulaşılamıyor.</strong> Bilgisayar açık ve internete bağlı mı bakın. Açıksa kamera köprüsünü yeniden başlatın, sonra Yenile’ye basın.
+          </div>
+        )}
         {(guardOpen || guardActive || sirenRinging) && (
           <div className={`rounded-3xl border p-4 sm:p-5 space-y-3 shadow-2xl ${sirenRinging ? 'bg-rose-950/85 border-rose-400 animate-pulse' : 'bg-[#101c38]/90 border-indigo-400/35'}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
