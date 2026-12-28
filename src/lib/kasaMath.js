@@ -277,8 +277,8 @@ export function payTrail(due, pays = []) {
   });
 }
 
-// Hangi hesaba girdi / hangi hesaptan çıktı. POS geliri önce "yolda" durur, ertesi gün şirket hesabına geçer (posSettlements);
-// kartla veya POS parasıyla yapılan harcama doğrudan şirket hesabından düşer.
+// Hangi hesaba girdi / hangi hesaptan çıktı. POS ayrı bir hesap değildir: çekilen para şirket hesabınındır,
+// kartla yapılan harcama da oradan düşer. Banka parayı ertesi gün yatırır (posDays → arrived).
 export function accountOfLedger(l) {
   const m = String(l?.payment_method || '').toLowerCase();
   const eur = currencyOf(l) === 'EUR';
@@ -287,33 +287,52 @@ export function accountOfLedger(l) {
   if (/nakit|cash/.test(m)) return eur ? 'nakit_eur' : 'nakit_try';
   if (/\bonur(can)?\b/.test(m)) return 'onur';
   if (/nurcan|şahıs|sahis/.test(m)) return 'nurcan';
-  if (/pos|kart|card/.test(m)) return l?.entry_type === 'gelir' ? 'pos' : 'gulex';
-  if (/gulex|şirket|sirket|iban|havale|eft/.test(m)) return eur ? 'gulex_eur' : 'gulex';
+  if (/pos|kart|card|gulex|şirket|sirket|iban|havale|eft/.test(m)) return eur ? 'gulex_eur' : 'gulex';
   return 'belirsiz';
 }
 
-// POS çekimleri ertesi gün şirket hesabına geçer: her çekim günü için bir geçiş satırı
+const isPos = (l) => /pos|kart|card/i.test(l?.payment_method || '') && ['gulex', 'gulex_eur'].includes(accountOfLedger(l));
+
+// POS çekimleri gün gün: ne çekildi, banka ne kadar keser, para bankaya ne zaman düşer. rate: kesinti yüzdesi
 export const POS_BANK_DAYS = 1;
-export function posSettlements(ledger = [], from, today) {
+export function posDays(ledger = [], from, today, rate = 0) {
   const byDay = {};
   ledger.forEach((l) => {
-    if (l.entry_type !== 'gelir' || !(l.entry_date >= from) || accountOfLedger(l) !== 'pos' || !(Number(l.amount) > 0)) return;
+    if (l.entry_type !== 'gelir' || !(l.entry_date >= from) || l.entry_date > today || currencyOf(l) !== 'TRY' || !isPos(l) || !(Number(l.amount) > 0)) return;
     const d = byDay[l.entry_date] || (byDay[l.entry_date] = { amount: 0, count: 0 });
     d.amount += Number(l.amount); d.count += 1;
   });
-  return Object.entries(byDay).map(([day, v]) => ({ day, date: addDaysIso(day, POS_BANK_DAYS), ...v })).filter((x) => x.date <= today).sort((a, b) => (a.date < b.date ? -1 : 1));
+  return Object.entries(byDay).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([day, v]) => {
+    const fee = Math.round(v.amount * Number(rate || 0)) / 100;
+    const date = addDaysIso(day, POS_BANK_DAYS);
+    return { day, date, ...v, fee, net: v.amount - fee, arrived: date <= today };
+  });
+}
+
+// Bankanın kestiği POS komisyonu: kasa defterine yazılmaz, her çekim günü için gider satırı olarak hesaplanır
+export const posFeeRows = (days = []) => days.filter((d) => d.fee > 0).map((d) => ({
+  id: `pos-kesinti-${d.day}`, auto: true, entry_date: d.day, entry_type: 'gider', category: 'pos_komisyon', amount: d.fee,
+  payment_method: 'IBAN (Gulex Şirket) [TRY]', description: 'Banka POS kesintisi',
+}));
+
+// Çekilen tutar ve bankaya yatan tutardan kesinti yüzdesi; anlamsızsa null
+export function posRateFrom(gross, net) {
+  const g = Number(gross); const n = Number(net);
+  if (!(g > 0) || !(n > 0) || n > g) return null;
+  const r = Math.round((1 - n / g) * 10000) / 100;
+  return r <= 10 ? r : null;
 }
 
 // Şirket hesabının dökümü: gelen para kaynağa göre toplanır, harcamalar tek tek listelenir
 export function companySources(lines = [], today) {
-  const inn = {}; const out = [];
+  const inn = {}; const out = []; const fee = { label: 'Banka POS kesintisi', amount: 0, count: 0 };
   lines.filter((x) => x.account === 'gulex' && x.date <= today).forEach((x) => {
     const m = String(x.row?.payment_method || '').toLowerCase();
     if (x.amount > 0) {
-      const label = x.src === 'auto' ? 'POS (kart çekimleri)' : /airbnb/.test(m) ? 'Airbnb' : /expedia/.test(m) ? 'Expedia' : /booking/.test(m) ? 'Booking' : x.kind === 'gelir' ? 'Havale / EFT' : 'Diğer (borç, aktarım, düzeltme)';
+      const label = /pos|kart|card/.test(m) ? 'POS (kart çekimleri)' : /airbnb/.test(m) ? 'Airbnb' : /expedia/.test(m) ? 'Expedia' : /booking/.test(m) ? 'Booking' : x.kind === 'gelir' ? 'Havale / EFT' : 'Diğer (borç, aktarım, düzeltme)';
       const t = inn[label] || (inn[label] = { label, amount: 0, count: 0 });
       t.amount += x.amount; t.count += 1;
-    } else if (x.amount < 0) out.push({ label: `${x.date.slice(8, 10)}.${x.date.slice(5, 7)} ${String(x.desc || '').split('📝')[0].trim()}`, amount: -x.amount, count: 1 });
+    } else if (x.src === 'auto') { fee.amount -= x.amount; fee.count += 1; } else if (x.amount < 0) out.push({ label: `${x.date.slice(8, 10)}.${x.date.slice(5, 7)} ${String(x.desc || '').split('📝')[0].trim()}`, amount: -x.amount, count: 1 });
   });
-  return { in: Object.values(inn).sort((a, b) => b.amount - a.amount), out: out.reverse() };
+  return { in: Object.values(inn).sort((a, b) => b.amount - a.amount), out: [...(fee.count ? [fee] : []), ...out.reverse()] };
 }

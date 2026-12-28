@@ -9228,7 +9228,7 @@ export default function YonetimApp() {
                 className="grid grid-cols-2 sm:grid-cols-8 gap-2 rounded-2xl bg-white/[0.06] border border-white/10 p-3 text-xs"
               >
                 <input type="date" value={ledgerForm.entry_date || todayStr} onChange={(e) => setLedgerForm({ ...ledgerForm, entry_date: e.target.value })} className="rounded-lg bg-black/60 border border-sky-400/35 px-2.5 py-2 text-sky-200 font-semibold" title="İşlem / Ödeme Tarihi" />
-                <select value={ledgerForm.entry_type} onChange={(e) => setLedgerForm({ ...ledgerForm, entry_type: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-2 text-white">
+                <select value={ledgerForm.entry_type} onChange={(e) => setLedgerForm({ ...ledgerForm, entry_type: e.target.value, payment_method: e.target.value === 'gelir' ? 'Nakit' : 'IBAN (Gulex Şirket)', category: e.target.value === 'gelir' ? 'konaklama' : e.target.value === 'gider' ? 'tedarik' : 'maas' })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-2 text-white">
                   <option value="gelir">Gelir (+)</option>
                   <option value="gider">Gider (-)</option>
                   <option value="avans_maas">Avans / Maaş (-)</option>
@@ -9253,11 +9253,11 @@ export default function YonetimApp() {
                   <option value="USD">$ USD (Dolar)</option>
                 </select>
                 <select value={ledgerForm.payment_method} onChange={(e) => setLedgerForm({ ...ledgerForm, payment_method: e.target.value })} className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-2 text-white">
-                  <option value="Nakit">Nakit</option>
-                  <option value="POS">POS / Kart</option>
-                  <option value="IBAN (Gulex Şirket)">🏢 Şirket IBAN</option><option value="IBAN (Nurcan)">👤 Şahıs IBAN</option>
-                  <option value="Airbnb">Airbnb</option>
-                  <option value="Expedia">Expedia</option>
+                  {ledgerForm.entry_type === 'gelir' ? (
+                    <><option value="Nakit">Nakit</option><option value="POS">POS / Kart (Gulex’e yatar)</option><option value="IBAN (Gulex Şirket)">🏢 Şirket IBAN</option><option value="IBAN (Nurcan)">👤 Şahıs IBAN</option><option value="Airbnb">Airbnb</option><option value="Expedia">Expedia</option></>
+                  ) : (
+                    <><option value="IBAN (Gulex Şirket)">🏦 Şirket hesabından (kart / havale)</option><option value="Nakit">Nakit kasadan</option><option value="IBAN (Nurcan)">👤 Nurcan IBAN’dan</option><option value="Onur">👤 Onurcan’dan</option></>
+                  )}
                 </select>
                 <input required type="number" step="0.01" placeholder="Tutar" value={ledgerForm.amount} onChange={(e) => setLedgerForm({ ...ledgerForm, amount: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-2 text-white" />
                 <input required placeholder="Açıklama" aria-label="Açıklama (ör. Oda 4 / Bahçe)" value={ledgerForm.description} onChange={(e) => setLedgerForm({ ...ledgerForm, description: e.target.value })} className="rounded-lg bg-white/[0.07] border border-white/15 px-2.5 py-2 text-white" />
@@ -9787,7 +9787,7 @@ export default function YonetimApp() {
                           <input type="date" value={editLedgerDraft.entry_date} onChange={(e) => setEditLedgerDraft({ ...editLedgerDraft, entry_date: e.target.value })} className="rounded-lg bg-[#101c36] border border-white/15 px-2 py-1.5 text-amber-200" />
                           <select value={editLedgerDraft.method} onChange={(e) => setEditLedgerDraft({ ...editLedgerDraft, method: e.target.value })} className="rounded-lg bg-[#101c36] border border-white/15 px-2 py-1.5 text-white">
                             <option value="Nakit">Nakit</option>
-                            <option value="POS">POS / Kart</option>
+                            {(l.entry_type === 'gelir' || editLedgerDraft.method === 'POS') && <option value="POS">POS / Kart</option>}
                             <option value="IBAN (Gulex Şirket)">🏢 Şirket IBAN</option><option value="IBAN (Nurcan)">👤 Şahıs IBAN</option>
                             <option value="Airbnb">Airbnb</option>
                             <option value="Expedia">Expedia</option>

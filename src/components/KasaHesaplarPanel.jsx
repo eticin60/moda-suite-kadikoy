@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
-import { parseTutar, periodRange, ciroSummary, periodReport, addDaysIso, airbnbPaidMap, monthStatement, otaAudit, payTrail, accountOfLedger, posSettlements, companySources } from '../lib/kasaMath';
+import { parseTutar, periodRange, ciroSummary, periodReport, addDaysIso, airbnbPaidMap, monthStatement, otaAudit, payTrail, accountOfLedger, posDays, posFeeRows, posRateFrom, companySources } from '../lib/kasaMath';
 
 // Kasa = paranın NEREDE durduğu. Her hareket bir hesaba yazılır:
 //   finance_ledger (gelir/gider)  +  kasa_hareket (borç, borç ödeme, virman, sayım, açılış)
@@ -14,17 +14,16 @@ const LEDGER_FROM = '2026-12-01';
 export const ACCOUNTS = [
   { key: 'nakit_try', label: 'Nakit Kasa (₺)', icon: '💵', cur: 'TRY' },
   { key: 'nakit_eur', label: 'Nakit Kasa (€)', icon: '💶', cur: 'EUR' },
-  { key: 'gulex', label: 'Gulex Şirket hesabı', icon: '🏦', cur: 'TRY', hint: 'POS, Airbnb ve şirket IBAN’ına gelen havaleler burada toplanır' },
+  { key: 'gulex', label: 'Gulex Şirket hesabı', icon: '🏦', cur: 'TRY', hint: 'POS, Airbnb ve havaleler burada; kartla harcama buradan düşer' },
   { key: 'gulex_eur', label: 'Gulex Şirket hesabı (€)', icon: '🏦', cur: 'EUR', hint: 'Expedia ödemeleri' },
-  { key: 'pos', label: 'POS, yolda', icon: '💳', cur: 'TRY', hint: 'Çekildiği günün ertesi günü şirket hesabına geçer' },
   { key: 'nurcan', label: 'Nurcan IBAN', icon: '👤', cur: 'TRY' },
   { key: 'onur', label: 'Onurcan (IBAN / kart)', icon: '📣', cur: 'TRY', hint: 'Reklam bütçesi buradan ödenir' },
   { key: 'belirsiz', label: 'Hesabı belirtilmemiş', icon: '❓', cur: 'TRY' },
 ];
 const ACC = Object.fromEntries(ACCOUNTS.map((a) => [a.key, a]));
 const REAL_ACCOUNTS = ACCOUNTS.filter((a) => a.key !== 'belirsiz');
-// POS bir cep değil, yoldaki paradır: harcama ve aktarım şirket hesabından yapılır
-const SPEND_ACCOUNTS = REAL_ACCOUNTS.filter((a) => a.key !== 'pos');
+// POS ayrı hesap değildir; yalnız gelir girerken "karttan çekildi" diye işaretlenir (banka kesintisi hesaplansın)
+const INCOME_ACCOUNTS = REAL_ACCOUNTS.flatMap((a) => (a.key === 'gulex' ? [{ key: 'pos', label: 'Gulex (POS’tan çekildi)' }, { ...a, label: 'Gulex (havale / EFT)' }] : [a]));
 
 const ledgerCur = (l) => (/\[EUR\]/i.test(l.payment_method || '') ? 'EUR' : /\[USD\]/i.test(l.payment_method || '') ? 'USD' : 'TRY');
 export { accountOfLedger };
@@ -51,7 +50,11 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
   // Kasa defterini panelin genel önbelleğine bırakmadan doğrudan DB'den çek (eski/kısmi önbellek eksik veri gösteriyordu).
   const [freshLedger, setFreshLedger] = useState(null);
   // Boş gelen yanıt doğru veriyi asla ezmez (mobil PIN girişinde kasa bu yüzden 0 görünüyordu)
-  const ledger = freshLedger?.length ? freshLedger : ledgerProp;
+  const book = freshLedger?.length ? freshLedger : ledgerProp;
+  const [posRate, setPosRate] = useState(0); // bankanın POS kesintisi, yüzde (kasa_yukumluluk: pos_komisyon)
+  const [posNet, setPosNet] = useState('');
+  const pos = useMemo(() => posDays(book, START, todayIst(), posRate), [book, posRate]);
+  const ledger = useMemo(() => [...book, ...posFeeRows(pos)], [book, pos]);
   const [loadState, setLoadState] = useState('loading'); // loading | ok | error
   const [period, setPeriod] = useState('month');
   const [custom, setCustom] = useState({ from: LEDGER_FROM, to: todayIst() });
@@ -82,13 +85,16 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
     const [mv, lg, ob, rs, op] = await Promise.all([
       supabase.from('kasa_hareket').select('*').order('move_date').order('created_at'),
       supabase.from('finance_ledger').select('*').gte('entry_date', LEDGER_FROM).order('entry_date').order('created_at').range(0, 4999),
-      supabase.from('kasa_yukumluluk').select('*').eq('active', true).order('sort'),
+      supabase.from('kasa_yukumluluk').select('*').order('sort'),
       supabase.from('reservations').select('id,channel,payment_collector,check_in,check_out,status,currency,guest_paid_total,net_payout_to_hotel,remaining_balance,external_reservation_id,reservation_code,payment_breakdown,notes,rooms(room_number)').gte('check_out', LEDGER_FROM).order('check_in').range(0, 1999),
       supabase.from('ota_payouts').select('confirmation_code,line_type,payout_ref,line_date,arrival_date,paid_out,amount').eq('channel', 'airbnb').range(0, 4999),
     ]);
     if (!mv.error) setMoves(mv.data || []);
     if (!lg.error && Array.isArray(lg.data)) setFreshLedger(lg.data);
-    if (!ob.error) setObligations(ob.data || []);
+    if (!ob.error) {
+      setObligations((ob.data || []).filter((o) => o.active));
+      setPosRate(Number((ob.data || []).find((o) => o.key === 'pos_komisyon')?.monthly_amount || 0));
+    }
     if (!rs.error) setResList((rs.data || []).filter((r) => !['cancelled', 'no_show', 'blocked'].includes(r.status)));
     if (!op.error) {
       setPayoutRows(op.data || []);
@@ -114,7 +120,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
     ledger.filter((l) => String(l.entry_date || '') >= START).forEach((l) => {
       const isIn = l.entry_type === 'gelir';
       out.push({
-        id: `L-${l.id}`, src: 'ledger', row: l, date: l.entry_date, at: l.created_at || '', kind: l.entry_type,
+        id: `L-${l.id}`, src: l.auto ? 'auto' : 'ledger', row: l, date: l.entry_date, at: l.created_at || '', kind: l.entry_type,
         account: accountOfLedger(l), cur: ledgerCur(l), amount: Number(l.amount || 0) * (isIn ? 1 : -1),
         desc: l.description || l.category || '', category: l.category || '',
       });
@@ -133,12 +139,6 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
       } else {
         out.push({ ...base, id: `M-${m.id}`, account: m.to_account || 'belirsiz', amount: Number(m.amount), desc: `${who}${m.kind === 'borc_alindi' ? 'borç alındı' : 'açılış bakiyesi'}${m.note ? ` • ${m.note}` : ''}` });
       }
-    });
-    posSettlements(ledger, START, todayIst()).forEach((p) => {
-      const base = { src: 'auto', row: {}, date: p.date, at: '', kind: 'virman', cur: 'TRY', category: 'POS' };
-      const what = `${fmtDate(p.day)} çekimleri (${p.count} işlem)`;
-      out.push({ ...base, id: `P-${p.day}-o`, account: 'pos', amount: -p.amount, desc: `Şirket hesabına geçti • ${what}` });
-      out.push({ ...base, id: `P-${p.day}-i`, account: 'gulex', amount: p.amount, desc: `POS’tan geldi • ${what}` });
     });
     out.sort((a, b) => (a.date === b.date ? String(a.at).localeCompare(String(b.at)) : a.date < b.date ? -1 : 1));
     // hesap bazlı yürüyen bakiye
@@ -286,7 +286,8 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
       to_account: f.kind === 'virman' ? f.to_account : f.kind === 'borc_odeme' ? null : f.account,
     };
     if (f.kind === 'sayim') {
-      const sys = summary[f.account]?.close || 0;
+      // Banka ekranında bugünkü POS henüz görünmez; sayım bankada olması gerekenle karşılaştırılır
+      const sys = sysNow(f.account);
       const diff = amount - sys;
       if (Math.abs(diff) < 1) { setStatusMsg?.(`Sayım tutuyor: ${money(amount)} ✓`); setForm(null); return; }
       row.amount = Math.abs(diff);
@@ -377,6 +378,21 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
     });
     return r;
   }, [ledger, lines, today]);
+  const posWait = pos.filter((p) => !p.arrived).reduce((t, p) => t + p.net, 0); // yarın bankaya düşecek
+  const sysNow = (key) => (acct[key]?.now || 0) - (key === 'gulex' ? posWait : 0);
+  const lastPos = pos.filter((p) => p.arrived).pop();
+  const savePosRate = async () => {
+    const rate = posRateFrom(lastPos?.amount, parseTutar(posNet));
+    if (rate === null) { setStatusMsg?.(`Bankaya yatan tutarı girin (en çok ${money(lastPos?.amount)}).`); return; }
+    setBusy(true);
+    const { error } = await supabase.from('kasa_yukumluluk').upsert({ key: 'pos_komisyon', label: 'Banka POS kesintisi (%)', monthly_amount: rate, start_period: START.slice(0, 7), active: false, sort: 99 }, { onConflict: 'key' });
+    setBusy(false);
+    if (error) { setStatusMsg?.(`❌ Kaydedilmedi: ${error.message}`); return; }
+    void recordStaffAction?.('POS_KESINTI', `%${rate}`, `${fmtDate(lastPos.day)} çekilen ${money(lastPos.amount)}, yatan ${money(parseTutar(posNet))}`);
+    setStatusMsg?.(`✅ POS kesintisi %${String(rate).replace('.', ',')} olarak kaydedildi.`);
+    setPosNet('');
+    await loadMoves();
+  };
   const acctKeys = ACCOUNTS.filter((a) => !['belirsiz', 'gulex_eur'].includes(a.key) || Math.abs(acct[a.key]?.now || 0) > 0.5 || acct[a.key]?.totalIn > 0).map((a) => a.key);
   const tryKeys = acctKeys.filter((k) => ACC[k].cur === 'TRY');
   const eurNow = (acct.nakit_eur?.now || 0) + (acct.gulex_eur?.now || 0);
@@ -598,7 +614,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
       {/* Hızlı işlemler */}
       <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
         {Object.entries(formTitle).map(([k, t]) => (
-          <button key={k} type="button" onClick={() => setForm({ kind: k, date: todayIst(), account: ['sayim', 'gelir', 'gider'].includes(k) ? 'nakit_try' : 'belirsiz', category: k === 'gider' ? 'tedarik' : 'konaklama', from_account: 'gulex', to_account: 'nakit_try' })} className={`min-h-[44px] px-3 rounded-xl border font-bold text-[12.5px] ${k === 'gelir' ? 'bg-emerald-500 text-black border-emerald-300' : k === 'gider' ? 'bg-rose-500 text-white border-rose-300' : 'bg-white/10 text-white border-white/15'}`}>{t}</button>
+          <button key={k} type="button" onClick={() => setForm({ kind: k, date: todayIst(), account: k === 'gider' ? 'gulex' : ['sayim', 'gelir'].includes(k) ? 'nakit_try' : 'belirsiz', category: k === 'gider' ? 'tedarik' : 'konaklama', from_account: 'gulex', to_account: 'nakit_try' })} className={`min-h-[44px] px-3 rounded-xl border font-bold text-[12.5px] ${k === 'gelir' ? 'bg-emerald-500 text-black border-emerald-300' : k === 'gider' ? 'bg-rose-500 text-white border-rose-300' : 'bg-white/10 text-white border-white/15'}`}>{t}</button>
         ))}
       </div>
       {form && (
@@ -609,11 +625,11 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
             <label className="space-y-1"><span>{form.kind === 'sayim' ? 'Sayılan tutar' : 'Tutar'}</span><input inputMode="decimal" className={inputCls} value={form.amount || ''} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0" /></label>
             {form.kind === 'virman' ? (
               <>
-                <label className="space-y-1"><span>Nereden</span><select className={inputCls} value={form.from_account} onChange={(e) => setForm({ ...form, from_account: e.target.value })}>{SPEND_ACCOUNTS.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
-                <label className="space-y-1"><span>Nereye</span><select className={inputCls} value={form.to_account} onChange={(e) => setForm({ ...form, to_account: e.target.value })}>{SPEND_ACCOUNTS.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
+                <label className="space-y-1"><span>Nereden</span><select className={inputCls} value={form.from_account} onChange={(e) => setForm({ ...form, from_account: e.target.value })}>{REAL_ACCOUNTS.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
+                <label className="space-y-1"><span>Nereye</span><select className={inputCls} value={form.to_account} onChange={(e) => setForm({ ...form, to_account: e.target.value })}>{REAL_ACCOUNTS.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
               </>
             ) : (
-              <label className="space-y-1"><span>{form.kind === 'borc_odeme' || form.kind === 'gider' ? 'Hangi hesaptan çıktı' : form.kind === 'gelir' ? 'Hangi hesaba girdi' : form.kind === 'sayim' ? 'Sayılan hesap' : 'Hangi hesaba girdi'}</span><select className={inputCls} value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value })}>{(form.kind === 'gelir' ? REAL_ACCOUNTS : form.kind === 'gider' ? SPEND_ACCOUNTS : ACCOUNTS.filter((a) => a.key !== 'pos')).map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
+              <label className="space-y-1"><span>{form.kind === 'borc_odeme' || form.kind === 'gider' ? 'Hangi hesaptan çıktı' : form.kind === 'gelir' ? 'Hangi hesaba girdi' : form.kind === 'sayim' ? 'Sayılan hesap' : 'Hangi hesaba girdi'}</span><select className={inputCls} value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value })}>{(form.kind === 'gelir' ? INCOME_ACCOUNTS : form.kind === 'gider' ? REAL_ACCOUNTS : ACCOUNTS).map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
             )}
             {(form.kind === 'gelir' || form.kind === 'gider') && (
               <label className="space-y-1"><span>Ne için</span><select className={inputCls} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{(form.kind === 'gelir' ? [['konaklama', 'Konaklama'], ['bahce', 'Arka Bahçe'], ['oda_ekstra', 'Oda ekstrası'], ['genel', 'Diğer']] : [['tedarik', 'Market / mutfak'], ['temizlik', 'Temizlik'], ['bakim', 'Bakım / onarım'], ['fatura', 'Fatura'], ['reklam', 'Reklam'], ['maas', 'Maaş / avans'], ['genel', 'Diğer']]).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
@@ -624,7 +640,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
             <label className="space-y-1 col-span-2 sm:col-span-4"><span>Not</span><input className={inputCls} value={form.note || ''} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder={form.kind === 'gelir' ? 'ör. Oda 4 minibar' : form.kind === 'gider' ? 'ör. market alışverişi' : 'Açıklama'} /></label>
           </div>
           <datalist id="kasa-debtors">{debts.map((d) => <option key={d.name} value={d.name} />)}</datalist>
-          {form.kind === 'sayim' && <div className="text-[11px] text-gray-300">Sistem bakiyesi: <b className="tabular-nums">{money(acct[form.account]?.now || 0, ACC[form.account]?.cur)}</b> — farkı otomatik kaydederim.</div>}
+          {form.kind === 'sayim' && <div className="text-[11px] text-gray-300">{form.account === 'gulex' ? 'Bankada olması gereken' : 'Sistem bakiyesi'}: <b className="tabular-nums">{money(sysNow(form.account), ACC[form.account]?.cur)}</b> — farkı otomatik kaydederim.</div>}
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setForm(null)} className="px-3 py-1.5 rounded-lg bg-white/10 text-white text-xs">Vazgeç</button>
             <button type="button" disabled={busy} onClick={saveMove} className="px-4 py-1.5 rounded-lg bg-emerald-500 text-black font-bold text-xs disabled:opacity-50">Kaydet</button>
@@ -647,6 +663,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
                       <div className="font-semibold">{a.icon} {a.label}</div>
                       <div className="sm:hidden text-[12px] tabular-nums"><span className="text-emerald-300">+{money(t.inNow, a.cur)}</span> <span className="text-rose-300">−{money(t.outNow, a.cur)}</span></div>
                       {a.hint && <div className="text-[11px] text-gray-400 max-w-[260px]">{a.hint}</div>}
+                      {k === 'gulex' && posWait > 0 && <div className="text-[11px] text-amber-200">{money(posWait)} yarın bankaya düşecek (bugünkü POS)</div>}
                     </td>
                     <td className={`${td} text-gray-300 hidden sm:table-cell`}>{money(t.totalIn, a.cur)}</td>
                     <td className={`${td} text-emerald-300 hidden sm:table-cell`}>{t.inNow ? `+${money(t.inNow, a.cur)}` : '—'}</td>
@@ -663,8 +680,9 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
 
       {/* 1b) Şirket hesabı: nereden geldi, nereye gitti */}
       <details className={box}>
-        <summary className="cursor-pointer select-none px-3 py-2.5 text-[13px] font-bold text-white">🏦 Şirket hesabında olması gereken: <span className="tabular-nums text-emerald-300">{money(acct.gulex?.now || 0)}</span></summary>
+        <summary className="cursor-pointer select-none px-3 py-2.5 text-[13px] font-bold text-white">🏦 Şirket hesabı: <span className="tabular-nums text-emerald-300">{money(acct.gulex?.now || 0)}</span></summary>
         <div className="grid gap-3 border-t border-white/10 p-3 text-[12.5px] sm:grid-cols-2">
+          <p className="sm:col-span-2 text-gray-200">Bugün bankada görünmesi gereken: <b className="tabular-nums text-white">{money(sysNow('gulex'))}</b>{posWait > 0 && <> • yarın düşecek POS: <b className="tabular-nums text-amber-200">{money(posWait)}</b></>}</p>
           {[['Gelen', company.in, 'text-emerald-300', '+'], ['Harcanan', company.out, 'text-rose-300', '−']].map(([title, list, tone, sign]) => (
             <div key={title}>
               <h3 className="mb-1 font-bold text-gray-200">{title}</h3>
@@ -673,9 +691,18 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
             </div>
           ))}
           <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[12px] text-gray-300">Banka POS komisyonunu keserse gerçek bakiye biraz düşük olur. Bankadaki rakamı girin, fark ayrıca yazılır.</p>
+            <p className="text-[12px] text-gray-300">Bankadaki rakam farklıysa girin, fark ayrıca yazılır.</p>
             <button type="button" onClick={() => setForm({ kind: 'sayim', date: todayIst(), account: 'gulex', note: 'Banka bakiyesi' })} className="min-h-[44px] rounded-xl bg-white/10 px-3 font-bold text-white hover:bg-white/20">Bankadaki bakiyeyi gir</button>
           </div>
+          {lastPos && (
+            <div className="sm:col-span-2 space-y-2 rounded-xl border border-white/10 bg-black/25 p-2.5">
+              <p className="text-gray-100"><b>Banka POS kesintisi: {posRate > 0 ? `%${String(posRate).replace('.', ',')}` : 'girilmedi'}</b>{posRate > 0 ? ' • her çekimden kendiliğinden düşülür' : ' • girilene kadar POS tam tutarıyla sayılır'}</p>
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="min-w-[170px] flex-1 space-y-1 text-[12px] text-gray-300"><span>{fmtDate(lastPos.day)} günü {money(lastPos.amount)} çekildi. Bankaya kaç yattı?</span><input inputMode="decimal" className={inputCls} value={posNet} onChange={(e) => setPosNet(e.target.value)} /></label>
+                <button type="button" disabled={busy || !posNet} onClick={savePosRate} className="min-h-[44px] rounded-xl bg-emerald-500 px-4 font-bold text-black disabled:opacity-50">Kaydet</button>
+              </div>
+            </div>
+          )}
         </div>
       </details>
 
@@ -695,7 +722,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
         <div className="rounded-2xl bg-black/40 border border-amber-400/50 p-3 space-y-2">
           <div className="font-bold text-white text-[12.5px]">Dağıt: {split.row.desc.slice(0, 80)} — <span className="tabular-nums">{money(Math.abs(split.row.amount))}</span></div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {SPEND_ACCOUNTS.filter((a) => a.cur === 'TRY').map((a) => (
+            {REAL_ACCOUNTS.filter((a) => a.cur === 'TRY').map((a) => (
               <label key={a.key} className="text-[11px] text-gray-300 space-y-1"><span>{a.icon} {a.label}</span>
                 <input inputMode="decimal" className={inputCls} value={split.parts[a.key] || ''} onChange={(e) => setSplit((sp) => ({ ...sp, parts: { ...sp.parts, [a.key]: e.target.value } }))} placeholder="0" />
               </label>
@@ -863,7 +890,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
               <label className="space-y-1"><span>Dönem (ay)</span><input type="month" className={inputCls} value={obForm.period} onChange={(e) => setObForm({ ...obForm, period: e.target.value || curPeriod })} /></label>
               <label className="space-y-1"><span>Ödeme tarihi</span><input type="date" className={inputCls} value={obForm.date} onChange={(e) => setObForm({ ...obForm, date: e.target.value })} /></label>
               <label className="space-y-1"><span>Tutar</span><input inputMode="decimal" className={inputCls} value={obForm.amount || ''} onChange={(e) => setObForm({ ...obForm, amount: e.target.value })} placeholder="0" /></label>
-              <label className="space-y-1"><span>Hangi hesaptan</span><select className={inputCls} value={obForm.account} onChange={(e) => setObForm({ ...obForm, account: e.target.value })}>{SPEND_ACCOUNTS.filter((a) => a.cur === 'TRY').map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
+              <label className="space-y-1"><span>Hangi hesaptan</span><select className={inputCls} value={obForm.account} onChange={(e) => setObForm({ ...obForm, account: e.target.value })}>{REAL_ACCOUNTS.filter((a) => a.cur === 'TRY').map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
               <label className="flex items-center gap-2 min-h-[36px] sm:self-end"><input type="checkbox" className="h-4 w-4" checked={!!obForm.avans} onChange={(e) => setObForm({ ...obForm, avans: e.target.checked })} /><span>Avans</span></label>
               <label className="space-y-1 col-span-2 sm:col-span-4"><span>Not</span><input className={inputCls} value={obForm.note || ''} onChange={(e) => setObForm({ ...obForm, note: e.target.value })} placeholder="ör. 1. parça" /></label>
               <div className="flex items-end justify-end gap-2 col-span-2 sm:col-span-1"><button type="button" onClick={() => setObForm(null)} className="px-3 py-2 rounded-lg bg-white/10 text-white">Vazgeç</button><button type="button" disabled={busy} onClick={saveObPay} className="px-3 py-2 rounded-lg bg-emerald-500 text-black font-bold disabled:opacity-50">Kaydet</button></div>

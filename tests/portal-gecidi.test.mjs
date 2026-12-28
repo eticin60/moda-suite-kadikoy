@@ -67,3 +67,12 @@ test('mesaj kuyruğu ve dekont', () => {
   no('kitchen', 'GET', '/rest/v1/payment_notices?select=*');
   no('patron', 'POST', '/storage/v1/object/sign/id_documents/x.jpg', {});
 });
+
+test('Sabit ödeme tanımları korunur, yalnız POS kesinti yüzdesi yazılabilir', () => {
+  const p = '/rest/v1/kasa_yukumluluk?on_conflict=key';
+  const row = { key: 'pos_komisyon', active: false, monthly_amount: 2 };
+  assert.equal(checkRequest('patron', 'POST', p, row).ok, true);
+  assert.ok(!checkRequest('patron', 'POST', p, { ...row, key: 'kira_net' }).ok);
+  assert.ok(!checkRequest('patron', 'POST', p, { ...row, monthly_amount: 60 }).ok);
+  assert.ok(!checkRequest('reception', 'POST', p, row).ok);
+});

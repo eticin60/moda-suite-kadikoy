@@ -137,13 +137,30 @@ test('O gün gelmesi beklenen para, gecelik oda payından ayrıdır', () => {
   assert.equal(cashDueOn({ ...h, status: 'cancelled' }, '2026-12-28', '2026-12-28'), 0);
 });
 
-test('POS ertesi gün şirket hesabına geçer, harcama şirket hesabından düşer', async () => {
+test('POS parası şirket hesabınındır; banka kesintisi düşülür, ertesi gün bankaya geçer', async () => {
   const K = await import(new URL('../src/lib/kasaMath.js', import.meta.url).href);
   const g = (entry_date, amount, payment_method, entry_type = 'gelir') => ({ entry_date, amount, payment_method, entry_type });
-  const L = [g('2026-12-15', 999, 'POS [TRY]'), g('2026-12-27', 2500, 'POS [TRY]'), g('2026-12-27', 500, 'POS [TRY]'), g('2026-12-28', 13500, 'POS [TRY]'), g('2026-12-28', 100, 'POS [TRY]', 'gider')];
-  assert.deepEqual(K.posSettlements(L, '2026-12-16', '2026-12-28'), [{ day: '2026-12-27', date: '2026-12-28', amount: 3000, count: 2 }]);
-  assert.equal(K.accountOfLedger(L[4]), 'gulex');
+  const L = [g('2026-12-15', 999, 'POS [TRY]'), g('2026-12-27', 2500, 'POS [TRY]'), g('2026-12-27', 500, 'POS [TRY]'), g('2026-12-28', 13500, 'POS [TRY]'), g('2026-12-28', 100, 'POS [TRY]', 'gider'), g('2026-12-28', 50, 'Expedia [EUR]')];
+  const days = K.posDays(L, '2026-12-16', '2026-12-28', 2);
+  assert.deepEqual(days, [
+    { day: '2026-12-27', date: '2026-12-28', amount: 3000, count: 2, fee: 60, net: 2940, arrived: true },
+    { day: '2026-12-28', date: '2026-12-29', amount: 13500, count: 1, fee: 270, net: 13230, arrived: false },
+  ]);
+  const fees = K.posFeeRows(days);
+  assert.deepEqual(fees.map((x) => [x.entry_type, x.amount, K.accountOfLedger(x)]), [['gider', 60, 'gulex'], ['gider', 270, 'gulex']]);
+  assert.equal(K.posFeeRows(K.posDays(L, '2026-12-16', '2026-12-28')).length, 0); // oran girilmediyse kesinti yok
+  assert.equal(K.posRateFrom(2500, 2450), 2);
+  assert.equal(K.posRateFrom(2500, 2600), null);
+  assert.equal(K.posRateFrom(2500, 250), null);
+  assert.equal(K.accountOfLedger(L[1]), 'gulex'); // çekilen
+  assert.equal(K.accountOfLedger(L[4]), 'gulex'); // kartla harcanan
   assert.equal(K.accountOfLedger(g('', 1, 'Expedia [EUR]')), 'gulex_eur');
   assert.equal(K.accountOfLedger(g('', 1, 'Airbnb [TRY]')), 'gulex');
   assert.equal(K.accountOfLedger(g('', 1, 'IBAN (Nurcan) [TRY]')), 'nurcan');
+  const c = K.companySources([
+    { account: 'gulex', date: '2026-12-27', amount: 2500, kind: 'gelir', src: 'ledger', row: L[1] },
+    { account: 'gulex', date: '2026-12-27', amount: -60, kind: 'gider', src: 'auto', row: fees[0] },
+    { account: 'gulex', date: '2026-12-28', amount: -100, kind: 'gider', src: 'ledger', desc: 'Market 📝 not', row: L[4] },
+  ], '2026-12-28');
+  assert.deepEqual(c, { in: [{ label: 'POS (kart çekimleri)', amount: 2500, count: 1 }], out: [{ label: 'Banka POS kesintisi', amount: 60, count: 1 }, { label: '28.12 Market', amount: 100, count: 1 }] });
 });

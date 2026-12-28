@@ -6,7 +6,7 @@ import { createHash } from 'crypto';
 // tablo + işlem listesi geçer. staff_members bilerek yoktur (PIN yönetimi yalnız e-posta girişiyle).
 const MANAGER = {
   reservations: 'SIU', reservation_guests: 'SIUD', reservation_extras: 'SIUD', rooms: 'SU',
-  finance_ledger: 'SIUD', kasa_hareket: 'SIU', kasa_yukumluluk: 'S', ota_payouts: 'SIU', payment_notices: 'SU',
+  finance_ledger: 'SIUD', kasa_hareket: 'SIU', kasa_yukumluluk: 'SI', ota_payouts: 'SIU', payment_notices: 'SU',
   folio_orders: 'SU', folio_order_items: 'S', table_reservations: 'SU', garden_tables: 'S',
   cafe_menu_items: 'SIUD', cafe_inventory: 'SIU', housekeeping_logs: 'SI', ical_feeds: 'SIUD',
   social_posts_queue: 'SIU', hotel_digital_accounts: 'SIU', cafe_customers: 'SU', cameras: 'S', automation_logs: 'SI',
@@ -87,6 +87,8 @@ export function checkRequest(role, method, path, body) {
       if (!manager && rows.some((r) => r.entry_type !== 'gelir')) return deny('Gider kaydını yalnız yönetici girebilir');
     }
     if (table === 'kasa_hareket' && rows.some((r) => !(Number(r.amount) > 0))) return deny('Tutar 0’dan büyük olmalı', 400);
+    // Sabit ödeme tanımları panelden değişmez; yalnız bankanın POS kesinti yüzdesi yazılır
+    if (table === 'kasa_yukumluluk' && rows.some((r) => r.key !== 'pos_komisyon' || r.active !== false || !(Number(r.monthly_amount) >= 0 && Number(r.monthly_amount) <= 10))) return deny('Bu kayıt türüne izin yok');
     if (table === 'automation_logs' && rows.some((r) => !LOG_JOBS_INSERT.has(r.job_name))) return deny('Bu kayıt türüne izin yok');
   }
   if (table === 'automation_logs' && op === 'S' && !manager) {
