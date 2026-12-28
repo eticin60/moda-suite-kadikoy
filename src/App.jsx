@@ -2871,7 +2871,7 @@ export default function App() {
             <button
               onClick={() => setPhotoManagerOpen(true)}
               title={t.galleryModal.title}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-amber-400/30 text-amber-300 text-[11px] font-medium whitespace-nowrap transition-all"
+              className="flex max-[359px]:hidden items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-amber-400/30 text-amber-300 text-[11px] font-medium whitespace-nowrap transition-all"
             >
               <ImageIcon className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">{t.nav.galeri}</span>
@@ -4649,7 +4649,7 @@ export default function App() {
                   <a href={`mailto:${HOTEL_INFO.contactEmail}`} className="hover:text-amber-300 flex items-center justify-center gap-2">
                     <Mail className="w-3.5 h-3.5 text-stone-400" /> {HOTEL_INFO.contactEmail}
                   </a>
-                  <div className="flex items-center justify-center gap-4 pt-0.5">
+                  <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 pt-0.5">
                     <a
                       href={HOTEL_INFO.instagramUrl}
                       target="_blank"
