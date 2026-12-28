@@ -1526,6 +1526,13 @@ export default function YonetimApp() {
     if (!error && data) setPaymentNotices(data);
   };
 
+  // Oda kartında/çizelgede "bu odada onay bekleyen dekont var" işareti
+  const receiptPill = (roomId) => {
+    const n = paymentNotices.filter((x) => (x.status || 'pending') === 'pending' && Number(x.reservations?.room_id) === Number(roomId)).length;
+    if (!n) return null;
+    return <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-extrabold whitespace-nowrap">💳 Dekont onay bekliyor{n > 1 ? ` (${n})` : ''}</span>;
+  };
+
   const getReceiptSignedUrl = async (path) => {
     const { data, error } = await supabase.storage.from('payment_receipts').createSignedUrl(path, 300);
     if (error || !data?.signedUrl) { setStatusMsg('Dekont açılamadı.'); return null; }
@@ -5086,6 +5093,7 @@ export default function YonetimApp() {
                             <div className="min-w-0">
                               <div className="font-serif font-bold text-white text-base sm:text-lg leading-snug">{rm.name || `Oda ${rm.room_number}`}</div>
                               <div className="text-[11px] text-gray-200">Kapasite: {rm.capacity} Kişi • <strong className="text-amber-300">₺{getNightlyPriceForDate(rm, todayStr).toLocaleString('tr-TR')}/gece</strong></div>
+                              {receiptPill(rm.id)}
                             </div>
                           </div>
                           <div className="flex flex-col items-end gap-1 shrink-0">
@@ -5529,6 +5537,7 @@ export default function YonetimApp() {
                             <div className="min-w-0">
                               <div className="text-xs font-bold text-white truncate">{rm.name || `Oda ${rm.room_number}`}</div>
                               <div className="text-[11px] text-gray-300 truncate">{detailLine}</div>
+                              {receiptPill(rm.id)}
                             </div>
                           </div>
                           <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border shrink-0 ${badgeCls}`}>
@@ -5592,6 +5601,7 @@ export default function YonetimApp() {
                             {renderRoomThumb(rm.room_number || rm.id, 'w-8 h-8')}
                             <div className="font-bold text-white text-sm truncate" title={rm.name}>{rm.name || `Oda ${rm.room_number}`}</div>
                           </div>
+                          {receiptPill(rm.id)}
                           {todayRes && todayMini ? (
                             <div className="space-y-0.5 mt-0.5">
                               <div className="text-[11px] font-semibold text-emerald-300 truncate">{todayMini.who}</div>
@@ -11299,6 +11309,73 @@ function syncModaSuiteOtaEmails() {
         const upcomingRes = reservations.filter((r) => r.room_id === selectedRoomModal && r.status !== 'cancelled' && r.check_in > todayStr && r.id !== focusedRes?.id).slice(0, 8);
         const sym = activeRes ? currencySymbol(activeRes.currency) : '₺';
         const nights = activeRes ? Math.max(1, Math.round((new Date(activeRes.check_out) - new Date(activeRes.check_in)) / 86400000)) : 1;
+        // Dekont kartı: onay bekleyenler kutunun EN ÜSTÜNDE, sonuçlananlar rezervasyonun altında listelenir.
+        const renderReceiptCard = (n) => {
+          const st = n.status || 'pending';
+          const idNo = String(n.id_number || '').replace(/\s/g, '');
+          const masked = idNo.length > 4 ? `${'•'.repeat(Math.min(7, idNo.length - 4))}${idNo.slice(-4)}` : '—';
+          return (
+            <div key={n.id} className="rounded-lg bg-black/30 border border-white/10 p-2.5 space-y-1.5 text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <span className="text-gray-300">{new Date(n.created_at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })} • {n.full_name} • {n.phone}</span>
+                <span className={`px-2 py-0.5 rounded-full font-bold ${st === 'approved' ? 'bg-emerald-500/20 text-emerald-200' : st === 'rejected' ? 'bg-rose-500/20 text-rose-200' : 'bg-amber-400/20 text-amber-200'}`}>
+                  {st === 'approved' ? 'Onaylandı' : st === 'rejected' ? 'Reddedildi' : 'Bekliyor'}
+                </span>
+              </div>
+              <div className="text-gray-400">💰 ₺{Number(n.amount || 0).toLocaleString('tr-TR')} • 🪪 {masked}</div>
+              {(() => {
+                const ai = aiReceiptChecks[n.id];
+                if (!ai) return null;
+                if (ai.busy) return <div className="text-amber-200">🔍 AI dekontu okuyor…</div>;
+                if (ai.error) return <div className="text-rose-300">⚠️ {ai.error}</div>;
+                const r = ai.result;
+                if (r?.skipped === 'pdf') return <div className="text-amber-200">ℹ️ {r.note}</div>;
+                const { matches = {}, warnings = [] } = r || {};
+                const badge = (ok, label) => ok == null ? null : (
+                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-200' : 'bg-rose-500/20 text-rose-200'}`}>{ok ? '✓' : '✗'} {label}</span>
+                );
+                return (
+                  <div className="rounded-lg bg-black/40 border border-white/10 p-2 space-y-1">
+                    <div className="flex flex-wrap gap-1.5">
+                      {badge(matches.amount, 'Tutar')}
+                      {badge(matches.recipient, 'Alıcı')}
+                      {badge(matches.sender_vs_guest, 'Gönderen=Misafir')}
+                    </div>
+                    {warnings.length > 0 && <div className="text-rose-200">{warnings.map((w, i) => <div key={i}>⚠️ {w}</div>)}</div>}
+                    {r?.extracted && <div className="text-gray-500">Dekonttaki: {r.extracted.sender_name} → {r.extracted.recipient_name} • ₺{r.extracted.amount}</div>}
+                  </div>
+                );
+              })()}
+              <ReceiptPreview path={n.receipt_path} defaultOpen={st === 'pending'} />
+              <div className="flex flex-wrap gap-1.5">
+                {st === 'pending' && (
+                  <button type="button" disabled={aiReceiptChecks[n.id]?.busy} onClick={() => checkReceiptWithAi(n)} className="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 font-semibold disabled:opacity-50">🔍 AI ile Kontrol Et</button>
+                )}
+                {st === 'pending' && (
+                  <>
+                    <button type="button" onClick={() => approvePaymentNotice(n)} className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold">✓ Onayla</button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const reason = typeof window !== 'undefined' ? window.prompt('Red sebebi (misafire bu şekilde iletilecek):', 'Dekont tutarı / bilgileri eşleşmedi') : '';
+                        if (reason === null) return;
+                        rejectPaymentNotice(n, reason);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-rose-500/25 hover:bg-rose-500/35 text-rose-100 font-semibold"
+                    >
+                      ✗ Reddet
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          );
+        };
+        const roomReceipts = paymentNotices.filter((n) => {
+          const linked = n.reservations?.room_id ? n.reservations : reservations.find((r) => r.reservation_code && r.reservation_code === n.reservation_code);
+          return Number(linked?.room_id) === Number(selectedRoomModal);
+        });
+        const waitingReceipts = roomReceipts.filter((n) => (n.status || 'pending') === 'pending');
         return (
           <div
             onClick={(e) => { if (e.target === e.currentTarget) { setSelectedRoomModal(null); setFocusedResId(null); } }}
@@ -11337,6 +11414,31 @@ function syncModaSuiteOtaEmails() {
                 </div>
                 <button type="button" onClick={() => { setEditingGuestId(null); setFocusedResId(null); setRoomPriceEdit({ open: false, total: '', currency: 'TRY', notes: '' }); setSelectedRoomModal(null); }} className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-500/30 text-white font-bold flex items-center justify-center shrink-0 transition" aria-label="Kapat">✕</button>
               </div>
+
+              {waitingReceipts.length > 0 && (
+                <section aria-label="Onay bekleyen dekontlar" className="rounded-2xl bg-amber-400/10 border-2 border-amber-400/60 p-3.5 space-y-2.5">
+                  <h4 className="text-sm font-bold text-amber-200">💳 Dekont onayınızı bekliyor ({waitingReceipts.length})</h4>
+                  {waitingReceipts.map((n) => {
+                    const r = n.reservations || reservations.find((x) => x.reservation_code === n.reservation_code);
+                    return (
+                      <div key={n.id} className="space-y-1">
+                        {r && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-200">
+                            <span>
+                              <strong className="font-mono text-emerald-300">{r.reservation_code}</strong> • {r.check_in} → {r.check_out}
+                              {Number(r.remaining_balance) > 0 && <> • Kalan: <strong>{currencySymbol(r.currency)}{Number(r.remaining_balance).toLocaleString('tr-TR')}</strong></>}
+                            </span>
+                            {r.id !== activeRes?.id && (
+                              <button type="button" onClick={() => setFocusedResId(r.id)} className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold">Rezervasyonu aç</button>
+                            )}
+                          </div>
+                        )}
+                        {renderReceiptCard(n)}
+                      </div>
+                    );
+                  })}
+                </section>
+              )}
 
               {focusedRes && (
                 <div className="rounded-2xl bg-amber-400/15 border border-amber-400/40 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -11450,72 +11552,12 @@ function syncModaSuiteOtaEmails() {
                       );
                     })()}
                     {(() => {
-                      const notices = paymentNotices.filter((n) => n.reservations?.id === activeRes.id || n.reservation_code === activeRes.reservation_code);
+                      const notices = paymentNotices.filter((n) => (n.status || 'pending') !== 'pending' && (n.reservations?.id === activeRes.id || n.reservation_code === activeRes.reservation_code));
                       if (!notices.length) return null;
                       return (
                         <div className="rounded-xl bg-white/[0.04] border border-emerald-400/25 p-3 space-y-2">
-                          <div className="text-xs font-bold text-emerald-200">💳 Dekontlar ({notices.length})</div>
-                          {notices.map((n) => {
-                            const st = n.status || 'pending';
-                            const idNo = String(n.id_number || '').replace(/\s/g, '');
-                            const masked = idNo.length > 4 ? `${'•'.repeat(Math.min(7, idNo.length - 4))}${idNo.slice(-4)}` : '—';
-                            return (
-                              <div key={n.id} className="rounded-lg bg-black/30 border border-white/10 p-2.5 space-y-1.5 text-[11px]">
-                                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                                  <span className="text-gray-300">{new Date(n.created_at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })} • {n.full_name} • {n.phone}</span>
-                                  <span className={`px-2 py-0.5 rounded-full font-bold ${st === 'approved' ? 'bg-emerald-500/20 text-emerald-200' : st === 'rejected' ? 'bg-rose-500/20 text-rose-200' : 'bg-amber-400/20 text-amber-200'}`}>
-                                    {st === 'approved' ? 'Onaylandı' : st === 'rejected' ? 'Reddedildi' : 'Bekliyor'}
-                                  </span>
-                                </div>
-                                <div className="text-gray-400">💰 ₺{Number(n.amount || 0).toLocaleString('tr-TR')} • 🪪 {masked}</div>
-                                {(() => {
-                                  const ai = aiReceiptChecks[n.id];
-                                  if (!ai) return null;
-                                  if (ai.busy) return <div className="text-amber-200">🔍 AI dekontu okuyor…</div>;
-                                  if (ai.error) return <div className="text-rose-300">⚠️ {ai.error}</div>;
-                                  const r = ai.result;
-                                  if (r?.skipped === 'pdf') return <div className="text-amber-200">ℹ️ {r.note}</div>;
-                                  const { matches = {}, warnings = [] } = r || {};
-                                  const badge = (ok, label) => ok == null ? null : (
-                                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-200' : 'bg-rose-500/20 text-rose-200'}`}>{ok ? '✓' : '✗'} {label}</span>
-                                  );
-                                  return (
-                                    <div className="rounded-lg bg-black/40 border border-white/10 p-2 space-y-1">
-                                      <div className="flex flex-wrap gap-1.5">
-                                        {badge(matches.amount, 'Tutar')}
-                                        {badge(matches.recipient, 'Alıcı')}
-                                        {badge(matches.sender_vs_guest, 'Gönderen=Misafir')}
-                                      </div>
-                                      {warnings.length > 0 && <div className="text-rose-200">{warnings.map((w, i) => <div key={i}>⚠️ {w}</div>)}</div>}
-                                      {r?.extracted && <div className="text-gray-500">Dekonttaki: {r.extracted.sender_name} → {r.extracted.recipient_name} • ₺{r.extracted.amount}</div>}
-                                    </div>
-                                  );
-                                })()}
-                                <ReceiptPreview path={n.receipt_path} defaultOpen={st === 'pending'} />
-                                <div className="flex flex-wrap gap-1.5">
-                                  {st === 'pending' && (
-                                    <button type="button" disabled={aiReceiptChecks[n.id]?.busy} onClick={() => checkReceiptWithAi(n)} className="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 font-semibold disabled:opacity-50">🔍 AI ile Kontrol Et</button>
-                                  )}
-                                  {st === 'pending' && (
-                                    <>
-                                      <button type="button" onClick={() => approvePaymentNotice(n)} className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold">✓ Onayla</button>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          const reason = typeof window !== 'undefined' ? window.prompt('Red sebebi (misafire bu şekilde iletilecek):', 'Dekont tutarı / bilgileri eşleşmedi') : '';
-                                          if (reason === null) return;
-                                          rejectPaymentNotice(n, reason);
-                                        }}
-                                        className="px-2.5 py-1 rounded-lg bg-rose-500/25 hover:bg-rose-500/35 text-rose-100 font-semibold"
-                                      >
-                                        ✗ Reddet
-                                      </button>
-                                    </>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
+                          <div className="text-xs font-bold text-emerald-200">💳 Sonuçlanan dekontlar ({notices.length})</div>
+                          {notices.map(renderReceiptCard)}
                         </div>
                       );
                     })()}
