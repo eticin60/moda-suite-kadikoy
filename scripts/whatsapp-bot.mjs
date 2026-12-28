@@ -31,6 +31,7 @@ import {
   Z_REPORT_WHATSAPP_NUMBER,
 } from '../src/lib/automationUtils.js';
 import { receiptReceivedText } from '../src/lib/guestMessages.js';
+import { dueReminders, istanbulClock, reminderMessage } from './lib/opsReminders.mjs';
 import { daysLeft, elevenLevel, gatewayLevel, quotaMessage, readAiQuota } from './lib/aiQuota.mjs';
 
 const require = createRequire(import.meta.url);
@@ -1339,6 +1340,34 @@ async function processMorningBrief(client, force = false) {
   console.log(`☀️ Sabah özeti gönderildi (${today}) -> ${sent} kişi`);
 }
 
+// Yaklaşan giriş / gelmeyen misafir / geciken çıkış / tahsil edilmemiş borç / bekleyen dekont → nöbetçiye WhatsApp (5 dk'da bir bakılır).
+let opsReminderNextAt = 0;
+async function processOpsReminders(client) {
+  if (Date.now() < opsReminderNextAt) return;
+  opsReminderNextAt = Date.now() + 5 * 60000;
+  const { day } = istanbulClock();
+  const [reservations, notices, done] = await Promise.all([
+    sbGet(`reservations?or=(and(status.eq.confirmed,check_in.lte.${day},check_out.gte.${day}),status.eq.checked_in)&select=id,room_id,reservation_code,status,check_in,check_out,check_in_time,check_out_time,late_checkout_at,remaining_balance,currency,rooms(room_number,housekeeping_status),reservation_guests(full_name,id_number)&order=check_in.asc&limit=60`),
+    sbGet('payment_notices?status=eq.pending&select=id,full_name,amount,reservation_code,created_at&limit=20'),
+    sbGet(`automation_logs?job_name=eq.wa_ops_reminder&created_at=gte.${new Date(Date.now() - 36 * 3600000).toISOString()}&select=status&limit=1000`),
+  ]);
+  if (!Array.isArray(reservations) || !Array.isArray(done)) return; // okunamadıysa tekrar mesaj atma riski alma
+  const list = dueReminders({ reservations, notices: Array.isArray(notices) ? notices : [], sent: new Set(done.map((d) => d.status)) });
+  if (!list.length) return;
+  for (const x of list) await logAutomation('wa_ops_reminder', x.key, {}); // önce işaretle: iki kez gitmesin
+  await staffShift.refresh();
+  const duty = staffShift.receptionOnDuty() ? [RECEPTION_PHONE] : [ONURCAN_PHONE, NURCAN_PHONE];
+  const forOwner = list.filter((x) => x.level === 'owner');
+  for (const phone of new Set([...duty, ONURCAN_PHONE])) {
+    const mine = duty.includes(phone) ? list : forOwner;
+    if (!mine.length) continue;
+    try {
+      const wid = await client.getNumberId(phone);
+      if (wid) await safeSendMessage(client, wid._serialized, reminderMessage(mine), { linkPreview: false, allowOptedOut: true });
+    } catch (e) { console.error('⚠️ Hatırlatma gönderilemedi:', e?.message || e); }
+  }
+}
+
 // Çift satış (REZ_CAKISMA) olunca patron, yönetici ve resepsiyona anında WhatsApp
 async function processConflictAlerts(client) {
   const since = new Date(Date.now() - 6 * 3600000).toISOString();
@@ -1967,6 +1996,7 @@ client.on('ready', async () => {
       ['ai_quota', () => processAiQuota(client)],
       ['health_check', () => processWeeklyHealthCheck(client, false)],
       ['morning_brief', () => processMorningBrief(client, false)],
+      ['ops_reminders', () => processOpsReminders(client)],
       ['conflict_alert', () => processConflictAlerts(client)],
       ['ota_lock', () => processOtaLockCheck(client)],
       ['zreport', () => processNightlyZReport(client, false)],
