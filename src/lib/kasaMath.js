@@ -1,3 +1,5 @@
+import { airbnbArrivalDate } from './otaPayouts.js';
+
 // Kasa hesapları (saf fonksiyonlar — ekrandan bağımsız test edilebilir).
 
 // "2.500" → 2500 • "2.500,50" → 2500.5 • "2500.50" → 2500.5 • "2,500.75" → 2500.75
@@ -94,10 +96,11 @@ export function airbnbPaidMap(rows = [], today = '') {
   const m = {};
   rows.forEach((x) => {
     if (x.line_type === 'payout' || !x.confirmation_code) return;
-    const o = m[String(x.confirmation_code).toUpperCase()] || (m[String(x.confirmation_code).toUpperCase()] = { net: 0, gelen: 0, son: '', eksik: false });
+    const o = m[String(x.confirmation_code).toUpperCase()] || (m[String(x.confirmation_code).toUpperCase()] = { net: 0, gelen: 0, son: '', eksik: false, aylar: {} });
     if (x.amount === null || x.amount === undefined) o.eksik = true;
     o.net += Number(x.amount || 0);
     if (x.arrival_date && x.arrival_date <= today) o.gelen += Number(x.amount || 0);
+    if (x.arrival_date) o.aylar[x.arrival_date.slice(0, 7)] = (o.aylar[x.arrival_date.slice(0, 7)] || 0) + Number(x.amount || 0);
     if (x.arrival_date > o.son) o.son = x.arrival_date;
   });
   return m;
@@ -166,7 +169,7 @@ export function monthStatement({ ledger = [], reservations = [], paid = {}, from
   const months = {};
   const blank = () => ({ satis: 0, alinan: 0, alacak: 0, ileri: 0, adet: 0 });
   const add = (o, x) => { Object.keys(x).forEach((k) => { o[k] += x[k]; }); };
-  const M = (k) => months[k] || (months[k] = { key: k, ...blank(), gider: 0, borc: 0, ekstra: 0, kaynak: {} });
+  const M = (k) => months[k] || (months[k] = { key: k, ...blank(), gider: 0, borc: 0, kaynak: {}, sonra: {}, onceki: 0 });
   const last = reservations.reduce((m, r) => (r.check_in > m ? r.check_in : m), today).slice(0, 7);
   nextMonths(from.slice(0, 7), last).forEach(M);
   reservations.forEach((r) => {
@@ -185,6 +188,15 @@ export function monthStatement({ ledger = [], reservations = [], paid = {}, from
     const m = M(r.check_in.slice(0, 7));
     add(m, x);
     add(m.kaynak[src] || (m.kaynak[src] = blank()), x);
+    // Bu ayın konaklaması, parası sonraki ayda girecek (Airbnb birkaç gün, Expedia ~38 gün sonra öder)
+    if (src !== 'otel') {
+      Object.entries(otaMoneyMonths(r, src, net, paid)).forEach(([ay, v]) => {
+        if (ay === m.key || !(v > 0.5)) return;
+        const k = `${ay}|${src}`;
+        m.sonra[k] = (m.sonra[k] || 0) + v;
+        if (/^\d{4}-\d{2}$/.test(ay)) M(ay).onceki += v;
+      });
+    }
   });
   ledger.forEach((l) => {
     if (!l.entry_date || l.entry_date < from || l.entry_type === 'gelir') return;
@@ -192,6 +204,16 @@ export function monthStatement({ ledger = [], reservations = [], paid = {}, from
     if (l.category === 'borc_odeme') M(l.entry_date.slice(0, 7)).borc += v; else M(l.entry_date.slice(0, 7)).gider += v;
   });
   return Object.values(months).sort((a, b) => (a.key < b.key ? -1 : 1));
+}
+// OTA parasının gireceği ay(lar): { '2027-01': tutar } | 'talep': ödeme talebi henüz yok
+function otaMoneyMonths(r, src, net, paid) {
+  if (src === 'airbnb') {
+    const p = paid[airbnbCode(r)];
+    if (p && !p.eksik && Object.keys(p.aylar || {}).length) return p.aylar;
+    return { [airbnbArrivalDate(addDaysIso(r.check_in, 1)).slice(0, 7)]: net };
+  }
+  const inv = r.payment_breakdown?.expedia_invoice_date;
+  return { [inv ? addDaysIso(inv, EXPEDIA_DAYS).slice(0, 7) : 'talep']: net };
 }
 const sourceOfCollector = (r) => (/airbnb/.test(r.payment_collector) ? 'airbnb' : /expedia/.test(r.payment_collector) ? 'expedia' : 'booking');
 
@@ -230,4 +252,14 @@ export function otaAudit({ reservations = [], paid = {}, today, from }) {
     out.push(row);
   });
   return out.sort((a, b) => (a.sorun === b.sorun ? (a.r.check_in < b.r.check_in ? 1 : -1) : a.sorun ? -1 : 1));
+}
+
+// Aylık ödemenin (kira, stopaj, maaş, Ferhat Gül) hareketleri: her satırdan sonra ne kaldı?
+export function payTrail(due, pays = []) {
+  let left = Number(due || 0);
+  return [...pays].sort((a, b) => (a.entry_date === b.entry_date ? String(a.created_at || '').localeCompare(String(b.created_at || '')) : a.entry_date < b.entry_date ? -1 : 1)).map((l) => {
+    left -= Number(l.amount || 0);
+    const d = String(l.description || '');
+    return { row: l, amount: Number(l.amount || 0), tur: /mahsup|düşüldü/i.test(d) ? 'Düşüldü' : /(^|• )avans/i.test(d) ? 'Avans' : 'Ödeme', kalan: left };
+  });
 }

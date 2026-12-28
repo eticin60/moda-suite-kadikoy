@@ -20,7 +20,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import { supabase, setPortalCreds } from '../lib/supabaseClient';
-import { savedFx } from '../lib/kasaMath';
+import { netOfReservation, savedFx } from '../lib/kasaMath';
 import { LiveClock, FreezeWhile } from '../components/PanelPerf';
 import { scanIdDocument, scanIdDocuments, parseGuestImages } from '../lib/idScanner';
 import { downloadCsv, printHtmlReport } from '../lib/exportUtils';
@@ -5771,16 +5771,18 @@ export default function YonetimApp() {
                       const blkCnt = new Set(dayStays.filter((r) => r.status === 'blocked').map((r) => r.room_id)).size;
                       const sellable = Math.max(1, (rooms.length || 10) - blkCnt);
                       const pct = Math.round((occCnt / sellable) * 100);
-                      const expTry = dayStays
-                        .filter((r) => r.status !== 'blocked' && r.currency !== 'EUR' && r.currency !== 'USD')
-                        .reduce((s, r) => {
-                          const n = Math.max(1, Math.round((new Date(r.check_out) - new Date(r.check_in)) / 86400000));
-                          return s + Number(r.guest_paid_total || 0) / n;
-                        }, 0);
+                      // Expedia gibi € / $ kayıtlar güncel kurla ₺'ye çevrilir; net = komisyon sonrası otele kalan
+                      const paidStays = dayStays.filter((r) => r.status !== 'blocked');
+                      const perNight = (r, v) => (v * (r.currency === 'EUR' ? Number(fxRates.EUR || 0) : r.currency === 'USD' ? Number(fxRates.USD || 0) : 1)) / Math.max(1, Math.round((new Date(r.check_out) - new Date(r.check_in)) / 86400000));
+                      const expNet = paidStays.reduce((s, r) => s + perNight(r, netOfReservation(r)), 0);
+                      const expGross = paidStays.reduce((s, r) => s + perNight(r, Number(r.guest_paid_total || 0)), 0);
+                      const noPrice = paidStays.filter((r) => !(Number(r.guest_paid_total) > 0)).length;
                       return (
                         <td key={`ft-${d}`} className="py-2 px-1.5 text-center">
                           <div className="font-bold text-emerald-300">%{pct} ({occCnt}/{sellable})</div>
-                          <div className="text-amber-200/90 font-mono">₺{Math.round(expTry).toLocaleString('tr-TR')}</div>
+                          <div className="text-amber-200/90 font-mono" title="Otele kalan net tutar">₺{Math.round(expNet).toLocaleString('tr-TR')}</div>
+                          <div className="text-[10px] text-gray-400 font-mono" title="Misafirin ödediği toplam">satış ₺{Math.round(expGross).toLocaleString('tr-TR')}</div>
+                          {noPrice > 0 && <div className="text-[10px] font-bold text-rose-300">{noPrice} odada fiyat yok</div>}
                         </td>
                       );
                     })}

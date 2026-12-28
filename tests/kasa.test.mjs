@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTutar, periodRange, ciroSummary, periodReport, airbnbPaidMap, monthStatement, otaAudit } from '../src/lib/kasaMath.js';
+import { parseTutar, periodRange, ciroSummary, periodReport, airbnbPaidMap, monthStatement, otaAudit, payTrail } from '../src/lib/kasaMath.js';
 
 test('tutar okuma: Türkçe ve İngilizce klavye', () => {
   const cases = { '2500': 2500, '2.500': 2500, '2,500': 2500, '2500.50': 2500.5, '2500,5': 2500.5, '2.500,75': 2500.75, '2,500.75': 2500.75, '1.234.567': 1234567, '₺ 4.000': 4000, '0,125': 0.125, '': 0, 'abc': 0 };
@@ -100,4 +100,28 @@ test('Airbnb iptal edip parayı geri aldıysa satış sayılmaz; aylık döküm 
   assert.deepEqual([jan.satis, jan.ileri], [0, 300]);
   const a = Object.fromEntries(otaAudit({ reservations, paid, today, from: '2026-12-01' }).map((x) => [x.id, [x.durum, x.sorun]]));
   assert.deepEqual(a, { 1: ['iptal', false], 2: ['geldi', false], 3: ['yolda', false], 5: ['talep', true], 7: ['gecikti', true] });
+});
+
+test('ay geçişi: Aralık konaklamasının Ocak/Şubat parası iki ayda da görünür', () => {
+  const base = { status: 'confirmed', currency: 'TRY', channel: 'airbnb', payment_collector: 'airbnb_payout', check_in: '2026-12-27', check_out: '2026-12-28', guest_paid_total: 610, net_payout_to_hotel: 500 };
+  const paid = airbnbPaidMap([{ line_type: 'reservation', confirmation_code: 'HMBBBBBBB1', amount: 500, arrival_date: '2027-01-04' }], '2026-12-28');
+  const m = monthStatement({ from: '2026-12-01', today: '2026-12-28', paid, reservations: [
+    { ...base, id: 1, external_reservation_id: 'HMBBBBBBB1' },
+    { ...base, id: 2, external_reservation_id: 'HMBBBBBBB2', check_in: '2026-12-31', check_out: '2027-01-01' },
+    { ...base, id: 3, channel: 'expedia', payment_collector: 'expedia_payout', payment_breakdown: { expedia_invoice_date: '2026-12-25' } },
+    { ...base, id: 4, channel: 'expedia', payment_collector: 'expedia_payout' },
+  ] });
+  const by = Object.fromEntries(m.map((x) => [x.key, x]));
+  assert.deepEqual(by['2026-12'].sonra, { '2027-01|airbnb': 1000, '2027-02|expedia': 500, 'talep|expedia': 500 });
+  assert.equal(by['2027-01'].onceki, 1000);
+  assert.equal(by['2027-02'].onceki, 500);
+});
+
+test('ödeme hareketleri: parça parça kalan, mahsup ve avans türü', () => {
+  const r = payTrail(100, [
+    { id: 2, entry_date: '2026-12-19', amount: 30, description: 'Kirve maaşı — Aralık 2026 • Avans • nakit' },
+    { id: 1, entry_date: '2026-12-15', amount: 20, description: 'X — Aralık ödemesinden mahsup' },
+    { id: 3, entry_date: '2026-12-20', amount: 50, description: 'Kira (kredi kartı nakit avans)' },
+  ]);
+  assert.deepEqual(r.map((x) => [x.row.id, x.tur, x.kalan]), [[1, 'Düşüldü', 80], [2, 'Avans', 50], [3, 'Ödeme', 0]]);
 });
