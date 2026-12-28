@@ -12,11 +12,14 @@ $templatePath = Join-Path $scriptDir "go2rtc.yaml"
 $localConfigPath = Join-Path $scriptDir "go2rtc.local.yaml"
 $exePath = Join-Path $scriptDir "go2rtc.exe"
 
+$nvrHostHint = "192.168.1.31"
+
 # .env.local dosyasından NVR_USER ve NVR_PASS oku
 $envPath = Join-Path $rootDir ".env.local"
 if (Test-Path $envPath) {
     foreach ($line in Get-Content $envPath) {
         if ($line -match '^\s*NVR_USER\s*=\s*(.+)$' -and -not $NvrUser) { $NvrUser = $Matches[1].Trim().Trim('"').Trim("'") }
+        if ($line -match '^\s*NVR_HOST\s*=\s*(.+)$') { $nvrHostHint = $Matches[1].Trim().Trim('"').Trim("'") }
         if ($line -match '^\s*NVR_PASS\s*=\s*(.+)$' -and -not $NvrPass) { $NvrPass = $Matches[1].Trim().Trim('"').Trim("'") }
     }
 }
@@ -29,6 +32,28 @@ if (-not $NvrUser -or -not $NvrPass) {
 $encodedUser = [System.Uri]::EscapeDataString($NvrUser)
 $encodedPass = [System.Uri]::EscapeDataString($NvrPass)
 $yamlContent = (Get-Content $templatePath -Raw) -replace 'NVR_USER', $encodedUser -replace 'NVR_PASS', $encodedPass
+
+# Kayit cihazinin adresi modem yeniden baslayinca degisebilir: once bilinen adres, olmazsa ag taranir (yaklasik 5 sn).
+# Son bulunan adres nvr-host.txt'de durur; watchdog.ps1 de onu kullanir.
+$nvrHostFile = Join-Path $scriptDir "nvr-host.txt"
+if (Test-Path $nvrHostFile) { $last = (Get-Content $nvrHostFile -Raw).Trim(); if ($last -match '^\d+\.\d+\.\d+\.\d+$') { $nvrHostHint = $last } }
+$nodeForNvr = Get-Command node -ErrorAction SilentlyContinue
+$nodeForNvr = if ($nodeForNvr) { $nodeForNvr.Source } else { "C:\Program Files\nodejs\node.exe" }
+$nvrHost = $null
+if (Test-Path $nodeForNvr) {
+    $ErrorActionPreference = "Continue"
+    $nvrHost = & $nodeForNvr (Join-Path $scriptDir "find-nvr.mjs") $nvrHostHint | Select-Object -Last 1
+    $ErrorActionPreference = "Stop"
+}
+if ($nvrHost -match '^\d+\.\d+\.\d+\.\d+$') {
+    Write-Host "Kamera kayit cihazi: $nvrHost" -ForegroundColor Green
+} else {
+    $nvrHost = $nvrHostHint
+    Write-Host "UYARI: kamera kayit cihazi agda bulunamadi, son adres deneniyor: $nvrHost" -ForegroundColor Red
+}
+# Cihaz simdi kapali olsa bile yazilir: bekci (watchdog) acildiginda yeni adresi fark edip kopruyu yeniler.
+Set-Content -Path $nvrHostFile -Value $nvrHost -Encoding ASCII
+$yamlContent = $yamlContent.Replace('192.168.1.31', $nvrHost)
 
 # ffmpeg: go2rtc'nin /api/frame.jpeg (anlik kare, Gece Bekcisi insan tespiti) icin ZORUNLU.
 # Yoksa her kare istegi "HTTP 500 exec: ffmpeg not found" doner.

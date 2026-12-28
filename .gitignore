@@ -30,6 +30,7 @@ belgeler-resmi/
 
 # yerel/özel dosyalar (parola, büyük ikili) — asla commit etme
 scripts/go2rtc.local.yaml
+scripts/nvr-host.txt
 scripts/cloudflared.exe
 scripts/go2rtc.exe
 scripts/instagram-grid/
