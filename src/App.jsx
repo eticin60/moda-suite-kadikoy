@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { getBookingSource, getCookieConsent, setCookieConsent, trackSiteEvent } from './utils/siteAnalytics';
@@ -71,6 +71,7 @@ import ReservationStatusPanel from './components/ReservationStatusPanel';
 import { IS_LITE, scrollState, stageGate } from './utils/perfGate';
 import NewYearSplash from './components/NewYearSplash';
 import InstagramTablet from './components/InstagramTablet';
+import NewYearStory, { NewYearEvents, nightLabel } from './components/NewYearStory';
 import BookingGuide, { FikretNudge } from './components/BookingGuide';
 import {
   isNewYearSeason,
@@ -2003,6 +2004,10 @@ const ARKA_BAHCE_HIGHLIGHTS = [
   },
 ];
 
+// İstanbul gününe göre bugün ve gün ekleme (YYYY-AA-GG)
+const istToday = () => new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10);
+const plusDays = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
 export default function App() {
   const containerRef = useRef(null);
   const ambienceRef = useRef(null);
@@ -2316,6 +2321,8 @@ export default function App() {
   );
 
   useEffect(() => {
+    // Metre ve bölüm göstergesi yalnız geniş ekrandaki alt menüde var; telefonda tüm sayfayı boşuna yeniden çizdirmesin
+    if (window.innerWidth < 1024) return undefined;
     const unsubscribe = smoothProgress.on('change', (v) => {
       const nextMeters = Math.round((v * 850) / 20) * 20;
       setScrollMeters((prev) => (prev === nextMeters ? prev : nextMeters));
@@ -2487,6 +2494,28 @@ export default function App() {
     return () => document.removeEventListener('click', onDocClick);
   }, [lang]);
 
+  // Bir odanın önümüzdeki 30 gündeki ilk boş gecesi ('' = yok)
+  const firstFreeNight = useCallback((roomNum) => {
+    const start = istToday();
+    for (let i = 0; i < 30; i += 1) {
+      const d = plusDays(start, i);
+      if (isRoomAvailable(roomNum, d, 1, syncedBookings).isAvailable) return d;
+    }
+    return '';
+  }, [syncedBookings]);
+  // Yılbaşı düğmeleri dolu geceye göndermesin: 31 Aralık boşsa o gece, değilse en yakın boş gece
+  const newYearNight = useMemo(() => {
+    const nye = '2026-12-31';
+    if (istToday() <= nye && SUITES_DATA.some((x) => isRoomAvailable(x.roomNum, nye, 1, syncedBookings).isAvailable)) return nye;
+    return SUITES_DATA.map((x) => firstFreeNight(x.roomNum)).filter(Boolean).sort()[0] || '';
+  }, [syncedBookings, firstFreeNight]);
+  const openBookingAt = (suite, night) => {
+    if (night) { setCheckInDate(night); setNights(1); }
+    setBookingSuite(suite || SUITES_DATA.find((x) => night && isRoomAvailable(x.roomNum, night, 1, syncedBookings).isAvailable) || SUITES_DATA[0]);
+    setBookingConfirmed(false);
+    setBookingModalOpen(true);
+  };
+
   const openBookingFor = (suite) => {
     setBookingError('');
     const d = new Date();
@@ -2657,7 +2686,7 @@ export default function App() {
   return (
     <div
       ref={containerRef}
-      className="relative min-h-screen bg-[#0c1427] text-stone-100 selection:bg-amber-400 selection:text-stone-950 overflow-x-hidden font-sans"
+      className="relative min-h-screen bg-[#0c1427] text-stone-100 selection:bg-amber-400 selection:text-stone-950 page-clip font-sans"
     >
       {/* 3D SİNEMATİK MARVEL GEÇİŞLİ TÜM SİTE ARKA PLANI (assets/69258.jpg) */}
       <div className="fixed inset-[-8%] pointer-events-none z-0 overflow-hidden">
@@ -2666,13 +2695,9 @@ export default function App() {
           alt=""
           aria-hidden="true"
           style={{
-            scale: worldBgScale,
-            y: worldBgY,
-            x: worldBgX,
-            rotate: worldBgRotate,
-            opacity: IS_LITE ? 0.4 : bgBoostOpacity,
+            ...(IS_LITE ? { scale: 1.16, opacity: 0.4 } : { scale: worldBgScale, y: worldBgY, x: worldBgX, rotate: worldBgRotate, opacity: bgBoostOpacity }),
           }}
-          className={`w-full h-full object-cover object-center will-change-transform ${IS_LITE ? '' : 'saturate-115 contrast-105'}`}
+          className={`w-full h-full object-cover object-center ${IS_LITE ? '' : 'will-change-transform saturate-115 contrast-105'}`}
         />
       </div>
       <div className="fixed inset-0 pointer-events-none z-0 bg-gradient-to-b from-[#0b1324]/45 via-[#0e172e]/35 to-[#080e1c]/65" />
@@ -2979,15 +3004,12 @@ export default function App() {
       ===================================================================== */}
       <section id="hero" className="relative h-[122vh] w-full">
         <div
-          className="sticky top-0 min-h-screen w-full overflow-hidden flex items-start justify-center pt-36 sm:pt-36 lg:pt-36 pb-8"
+          className="relative min-h-screen w-full overflow-hidden flex items-start justify-center pt-36 sm:pt-36 lg:pt-36 pb-8"
           style={{ perspective: 1400 }}
         >
           <motion.div
             style={{
-              scale: heroScale,
-              rotateY: heroRotateY,
-              x: heroPanX,
-              opacity: heroOpacity,
+              ...(IS_LITE ? { scale: 1.04 } : { scale: heroScale, rotateY: heroRotateY, x: heroPanX, opacity: heroOpacity }),
               WebkitMaskImage: 'linear-gradient(to bottom, black 50%, rgba(0,0,0,0.5) 78%, transparent 100%)',
               maskImage: 'linear-gradient(to bottom, black 50%, rgba(0,0,0,0.5) 78%, transparent 100%)',
             }}
@@ -3003,7 +3025,7 @@ export default function App() {
           </motion.div>
 
           <motion.div
-            style={{ y: heroTextY, z: heroTextZ }}
+            style={IS_LITE ? undefined : { y: heroTextY, z: heroTextZ }}
             className="relative z-20 max-w-4xl mx-auto px-4 sm:px-8 text-center"
           >
             <div className="relative overflow-hidden rounded-3xl bg-[#091122]/22 backdrop-blur-sm border border-amber-300/35 px-5 py-5 sm:px-9 sm:py-6 shadow-[0_18px_50px_rgba(0,0,0,0.38)]">
@@ -3037,18 +3059,11 @@ export default function App() {
             <div className="mb-3 flex justify-center">
               <button
                 type="button"
-                onClick={() => {
-                  setCheckInDate('2026-12-31');
-                  setNights(1);
-                  const firstFree = SUITES_DATA.find((s) => isRoomAvailable(s.roomNum, '2026-12-31', 1, syncedBookings).isAvailable);
-                  setBookingSuite(firstFree || SUITES_DATA[0]);
-                  setBookingConfirmed(false);
-                  setBookingModalOpen(true);
-                }}
+                onClick={() => openBookingAt(null, newYearNight)}
                 className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gradient-to-r from-rose-600/35 via-amber-500/25 to-emerald-600/35 hover:brightness-115 border border-amber-300/55 text-amber-100 text-xs font-bold shadow-lg transition active:scale-95"
               >
                 <span>🎄</span>
-                <span>🎅 Yılbaşı Gecesi Özel • 31 Aralık Süitlerini Gör</span>
+                <span>{newYearNight === '2026-12-31' || !newYearNight ? (lang === 'tr' ? '🎅 Yılbaşı Gecesi Özel • 31 Aralık Süitlerini Gör' : '🎅 New Year’s Eve • See rooms for 31 December') : (lang === 'tr' ? `🎅 Yılbaşı haftası • ${nightLabel(newYearNight, lang)} için boş odalar` : `🎅 New Year week • Free rooms for ${nightLabel(newYearNight, lang)}`)}</span>
                 <ArrowUpRight className="w-3.5 h-3.5 text-amber-300" />
               </button>
             </div>
@@ -3230,6 +3245,12 @@ export default function App() {
           BÖLÜM 2: İSTANBUL & KADIKÖY ŞEHİR YOLCULUĞU
       ===================================================================== */}
       <NewYearDivider />
+      <NewYearEvents
+        lang={lang}
+        firstFree={firstFreeNight}
+        onRoom={(room, night) => openBookingAt(SUITES_DATA.find((x) => String(x.roomNum) === room), night)}
+        onGarden={() => document.getElementById('arkabahce')?.scrollIntoView({ behavior: 'smooth' })}
+      />
       <section id="rota" className="relative pt-10 pb-8 sm:pt-14 sm:pb-10 px-4 sm:px-8 z-20">
         <div className="max-w-7xl mx-auto">
           <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
@@ -3238,7 +3259,7 @@ export default function App() {
                 {/* Telefon/tablet: yazı kutusu fotoğrafın ALTINDA (resmi kapatmasın). lg ve üstü: fotoğrafın üzerinde. */}
                 <div className="relative h-full lg:min-h-[600px] w-full overflow-hidden flex flex-col lg:block">
                 <div className="relative h-[340px] sm:h-[440px] shrink-0 overflow-hidden lg:absolute lg:inset-0 lg:h-auto">
-                  <motion.div style={{ y: streetParallaxY }} className="w-full h-[calc(100%+136px)] -mt-[68px] lg:h-[120%] lg:-mt-[10%]">
+                  <motion.div style={IS_LITE ? undefined : { y: streetParallaxY }} className="w-full h-[calc(100%+136px)] -mt-[68px] lg:h-[120%] lg:-mt-[10%]">
                     <SmartPhoto
                       mediaItem={INITIAL_MEDIA.tramDay}
                       directSrc={
@@ -3690,7 +3711,7 @@ export default function App() {
       {/* =====================================================================
           BÖLÜM 4: ARKA BAHÇE KAFE & AVLU RESTORAN (ODALARIN HEMEN ALTINDA)
       ===================================================================== */}
-      <NewYearDivider />
+      <NewYearStory lang={lang} offerNight={newYearNight} onOffer={() => openBookingAt(null, newYearNight)} />
       <section id="arkabahce" className="relative pt-2 pb-16 sm:pt-4 sm:pb-20 px-4 sm:px-8 z-20">
         <div className="max-w-7xl mx-auto">
           <div className="relative rounded-[2rem] overflow-hidden border border-emerald-400/30 bg-white/[0.06] backdrop-blur-xl shadow-[0_30px_100px_rgba(16,185,129,0.16)]">

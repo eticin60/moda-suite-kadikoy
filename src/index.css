@@ -461,3 +461,49 @@ body {
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+
+/* ── Sayfa yatay taşması. "hidden" yapışkan (sticky) bölümleri bozar, "clip" bozmaz ── */
+.page-clip { overflow-x: hidden; }
+@supports (overflow-x: clip) { .page-clip { overflow-x: clip; } }
+
+/* ── Yılbaşı hikâyesi (NewYearStory.jsx): kare başına iş yok, yalnız opacity/transform ── */
+.nys { background: linear-gradient(180deg, #0c1427 0, #120b0d 12svh, #120b0d calc(100% - 12svh), #0c1427 100%); }
+.nys-stage { position: relative; display: grid; justify-items: center; align-content: center; gap: 14px; padding: 88px 16px 28px; overflow: hidden; }
+.nys-pin { position: sticky; top: 0; height: 100vh; height: 100svh; contain: layout paint; }
+.nys-text { width: 100%; max-width: 34rem; text-align: center; display: grid; justify-items: center; gap: 12px; }
+.nys-line { min-height: 2.5em; display: grid; place-items: center; color: #fff6e6; font-weight: 700; font-size: clamp(1.45rem, 6.2vw, 1.9rem); line-height: 1.22; text-wrap: balance; animation: nysLine 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+.nys-film { position: relative; margin: 0 -16px; aspect-ratio: 3 / 4; width: min(100vw, calc((100vh - 292px) * 0.75)); width: min(100vw, calc((100svh - 292px) * 0.75)); }
+/* Kenar yumuşatma: telefonda maske yerine üst katman (maske her karede yeniden hesaplanır) */
+.nys-film::after { content: ''; position: absolute; inset: -1px; background: linear-gradient(180deg, #120b0d 0, transparent 10%, transparent 85%, #120b0d 100%); }
+.nys-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 0.34s ease-out, visibility 0s linear 0s; }
+/* 108px: köşedeki telefon/WhatsApp düğmelerinin ve geri sayımın üstünde kalsın */
+.nys-cta { position: absolute; bottom: 108px; opacity: 0; transform: translateY(14px); transition: opacity 0.35s ease-out, transform 0.35s ease-out; z-index: 3; }
+.nys-cta.is-on { opacity: 1; transform: none; }
+.nys-foot { display: flex; align-items: center; justify-content: center; gap: 14px; height: 44px; }
+.nys-bar { width: 120px; height: 3px; border-radius: 9px; background: rgb(255 255 255 / 0.18); overflow: hidden; }
+.nys-bar b { display: block; height: 100%; background: #fbbf24; transform-origin: 0 50%; transition: transform 0.34s ease-out; }
+@keyframes nysLine { from { opacity: 0; transform: translateY(12px); } }
+@media (min-width: 900px) {
+  .nys-film::after { content: none; }
+  .nys-stage { grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; gap: 0 5vw; padding: 84px max(5vw, calc((100vw - 1200px) / 2)) 24px; }
+  .nys-text { text-align: left; justify-items: start; gap: 26px; }
+  .nys-line { place-items: center start; font-size: clamp(2.4rem, 4.2vw, 3.7rem); line-height: 1.1; min-height: 3.3em; }
+  .nys-film { margin: 0; width: calc((100svh - 116px) * 0.75); mask-image: linear-gradient(90deg, transparent 0, #000 8%, #000 92%, transparent 100%); -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 8%, #000 92%, transparent 100%); }
+  .nys-cta { position: static; }
+  .nys-foot { position: absolute; left: max(5vw, calc((100vw - 1200px) / 2)); bottom: 88px; }
+}
+.nys-stage:not(.nys-pin) .nys-cta { position: static; opacity: 1; transform: none; }
+
+/* Kırmızı yılbaşı kartları */
+.nye-row { display: grid; grid-auto-flow: column; grid-auto-columns: min(62vw, 250px); gap: 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-left: 16px; padding: 4px 16px 12px; scrollbar-width: none; }
+.nye-row::-webkit-scrollbar { display: none; }
+.nye-card { scroll-snap-align: start; opacity: 0; transform: translateY(46px) rotate(-3deg); transform-origin: 50% 0; }
+.nye-card:nth-child(even) { transform: translateY(46px) rotate(3deg); }
+.nye.is-on .nye-card { opacity: 1; transform: none; transition: opacity 0.5s ease-out, transform 0.75s cubic-bezier(0.22, 1.2, 0.36, 1); transition-delay: calc(var(--i) * 90ms); }
+@media (min-width: 900px) { .nye-row { grid-auto-flow: row; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; padding: 4px 32px 8px; overflow: visible; } }
+@media (hover: hover) { .nye-card img { transition: transform 0.3s ease-out; } .nye-card button:hover img { transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .nys-line { animation: none; }
+  .nys-frame, .nys-cta, .nys-bar b, .nye-card, .nye.is-on .nye-card { transition: none; }
+  .nye-card, .nye-card:nth-child(even) { opacity: 1; transform: none; }
+}
