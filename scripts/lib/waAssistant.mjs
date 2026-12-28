@@ -816,7 +816,8 @@ export function createWaAssistant(ctx) {
   const heldAt = new Map(); // digits → ms
   function onDutyPhones() {
     const h = istanbulNow().getHours();
-    return h >= 9 && h < 18 && ctx.receptionPhone ? [ctx.receptionPhone] : [ownerPhone, ...(notifyPhones || [])];
+    const onDuty = ctx.shift ? ctx.shift.receptionOnDuty() : h >= 9 && h < 18;
+    return onDuty && ctx.receptionPhone ? [ctx.receptionPhone] : [ownerPhone, ...(notifyPhones || [])];
   }
   async function holdForStaff(chatId, digits, contactName, lastText) {
     if (Date.now() - (heldAt.get(digits) || 0) < HOLDING_EVERY_MS) return false;

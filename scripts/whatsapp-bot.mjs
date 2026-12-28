@@ -14,6 +14,7 @@ import { createWaAssistant } from './lib/waAssistant.mjs';
 import { createFikret } from './lib/fikret.mjs';
 import { createGuestAlerts } from './lib/guestAlerts.mjs';
 import { sourceFromWhatsApp } from '../src/lib/leadSource.js';
+import { createStaffShift } from './lib/staffShift.mjs';
 import {
   buildWelcomeUpsellMessage,
   buildArrivalDayPrepMessage,
@@ -214,6 +215,11 @@ async function logAutomation(jobName, status, details) {
     body: JSON.stringify({ job_name: jobName, status, details }),
   }).catch(() => {});
 }
+
+// Özlem Pazartesi, Kirve Çarşamba izinli; tek günlük değişiklikler tablodan okunur (scripts/lib/staffShift.mjs)
+const staffShift = createStaffShift({ sbGet, logAutomation });
+setInterval(() => { void staffShift.refresh(); }, 3 * 60000).unref();
+void staffShift.refresh();
 
 async function renderZReportJpegBuffer(client, report) {
   const fmtTry = (n) => { const v = Math.round(Number(n || 0)); return `${v < 0 ? '−' : ''}₺${Math.abs(v).toLocaleString('tr-TR')}`; };
@@ -1273,7 +1279,9 @@ async function processWeeklyMondaySummary(client) {
 // Haftalık sistem sağlık kontrolü — Pazartesi 10:50-11:30, +90 544 715 82 00 (yalnızca okur, kayıt değiştirmez)
 async function sendToOpsPhones(client, text, media = null) {
   let sent = 0;
+  await staffShift.refresh();
   for (const phone of OPS_ALERT_PHONES) {
+    if (phone === RECEPTION_PHONE && !staffShift.works('Özlem')) continue; // izin günü
     try {
       const wid = await client.getNumberId(phone);
       if (!wid) continue;
@@ -1616,9 +1624,9 @@ async function processPaymentNoticeForwards(client) {
       n.note ? `📝 ${String(n.note).slice(0, 200)}` : null,
       '➡️ Bankadan kontrol edip panelde "💳 Dekontlar" listesinden "Ödeme geldi" işaretleyin.',
     ].filter(Boolean).join('\n');
-    // Alıcılar: Nurcan Abla + Onurcan (9850, yazılımcı) her zaman; Özlem yalnızca mesai saatinde (09:00-18:00).
-    const nowHour = new Date().getHours();
-    const recipientPhones = [NURCAN_PHONE, ONURCAN_PHONE, ...(nowHour >= 9 && nowHour < 18 ? [RECEPTION_PHONE] : [])];
+    // Alıcılar: Nurcan Abla + Onurcan (9850, yazılımcı) her zaman; Özlem yalnızca çalıştığı gün mesai saatinde (09:00-18:00).
+    await staffShift.refresh();
+    const recipientPhones = [NURCAN_PHONE, ONURCAN_PHONE, ...(staffShift.receptionOnDuty() ? [RECEPTION_PHONE] : [])];
     let media = null;
     try {
       const res = await fetch(`${SUPABASE_URL}/storage/v1/object/payment_receipts/${n.receipt_path}`, {
@@ -1747,19 +1755,19 @@ client.on('message', async (m) => {
 // ── Yapay zeka WhatsApp asistanı (scripts/lib/waAssistant.mjs). Varsayılan kapalı; patron "asistan aç" yazar. ──
 const waAssistant = createWaAssistant({
   client, safeSendMessage, sbGet, logAutomation, supabaseUrl: SUPABASE_URL, sbHeaders, apiKey: AI_GATEWAY_KEY,
-  ownerPhone: NURCAN_PHONE, receptionPhone: RECEPTION_PHONE, notifyPhones: [ONURCAN_PHONE], internalPhones: TEAM_PHONES, ownerPhones: INTERNAL_PHONES, isOptOutText, markBotSent, isBotSent,
+  ownerPhone: NURCAN_PHONE, receptionPhone: RECEPTION_PHONE, notifyPhones: [ONURCAN_PHONE], internalPhones: TEAM_PHONES, ownerPhones: INTERNAL_PHONES, isOptOutText, markBotSent, isBotSent, shift: staffShift,
 });
 // Fikret (scripts/lib/fikret.mjs): ekip içi yönetici. v1 testte yalnızca Onurcan; varsayılan kapalı ("fikret aç").
 const FIKRET_STAFF = TEAM;
 const guestAlerts = createGuestAlerts({
   client, safeSendMessage, teamPhones: TEAM_PHONES, onurcanPhone: ONURCAN_PHONE, nurcanPhone: NURCAN_PHONE,
-  receptionPhone: RECEPTION_PHONE, isBotSent, logAutomation,
+  receptionPhone: RECEPTION_PHONE, isBotSent, logAutomation, shift: staffShift,
 });
 client.on('message_create', (m) => { try { guestAlerts.onOutgoing(m); } catch {} try { waAssistant.onOutgoing(m); } catch {} });
 const fikret = createFikret({
   client, safeSendMessage, sbGet, logAutomation, supabaseUrl: SUPABASE_URL, sbHeaders, apiKey: AI_GATEWAY_KEY,
   staff: FIKRET_STAFF, onurcanPhone: ONURCAN_PHONE, nurcanPhone: NURCAN_PHONE, receptionPhone: RECEPTION_PHONE,
-  MessageMedia, elevenKey: process.env.ELEVENLABS_API_KEY || '', waAssistant,
+  MessageMedia, elevenKey: process.env.ELEVENLABS_API_KEY || '', waAssistant, shift: staffShift,
 });
 // ── Web rezervasyonu WhatsApp onayı (migration 044): misafir "EVET" yazınca bekleyen rezervasyonu onaylar. ──
 const WEB_CONFIRM_RE = /^\s*(evet|evet onayl[ıi]yorum|onayl[ıi]yorum|onay|tamam evet|yes|confirm|confirmed|да|ja|oui|sí|si)\s*[.!✅👍]*\s*$/i;

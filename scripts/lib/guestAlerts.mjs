@@ -3,7 +3,7 @@
 // Ne yapar: Müşteri numarasından "havlu", "sıcak su yok", "klima çalışmıyor", "wifi şifresi" gibi oda içi bir istek
 // gelirse nöbetçi ekibe hemen haber verir. 10 dakika içinde o sohbete bir İNSAN cevap yazmazsa bir kez daha hatırlatır
 // ve Onurcan'ı da ekler.
-// Nöbet: 09:00–18:00 Özlem (resepsiyon); diğer saatler Onurcan + Nurcan Abla.
+// Nöbet: 09:00–18:00 Özlem (resepsiyon); diğer saatler ve Özlem'in izin günü Onurcan + Nurcan Abla (staffShift.mjs).
 // Bot/asistan mesajları (markBotSent) "cevaplandı" sayılmaz; yalnızca personelin kendi yazdığı mesaj sayılır.
 
 const REMIND_AFTER_MS = 10 * 60000;
@@ -24,16 +24,13 @@ const REQUEST_RE = new RegExp(
   'i',
 );
 
-const istanbulHour = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', hour: '2-digit', hour12: false }).format(new Date()));
-
 export function createGuestAlerts(ctx) {
-  const { client, safeSendMessage, teamPhones, onurcanPhone, nurcanPhone, receptionPhone, isBotSent, logAutomation } = ctx;
+  const { client, safeSendMessage, teamPhones, onurcanPhone, nurcanPhone, receptionPhone, isBotSent, logAutomation, shift } = ctx;
   const pending = new Map(); // chatId → { timer, at }
   const lastAlert = new Map(); // chatId → ms
 
   const onDuty = () => {
-    const h = istanbulHour();
-    return h >= 9 && h < 18 ? [receptionPhone] : [onurcanPhone, nurcanPhone];
+    return shift.receptionOnDuty() ? [receptionPhone] : [onurcanPhone, nurcanPhone];
   };
   const send = (phone, text) => safeSendMessage(client, `${phone}@c.us`, text).catch((e) => console.error('⚠️ Misafir uyarısı gönderilemedi:', e?.message || e));
 
@@ -53,6 +50,7 @@ export function createGuestAlerts(ctx) {
     lastAlert.set(chatId, Date.now());
     const who = await label(m, digits);
     const quote = body.slice(0, 300);
+    await shift.refresh();
     const duty = onDuty();
     for (const p of duty) await send(p, `🔔 *Misafir isteği* — Fikret\n${who}:\n“${quote}”\n\nBakabilir misin? 10 dk içinde cevap yazılmazsa tekrar hatırlatırım.`);
     clearTimeout(pending.get(chatId)?.timer);

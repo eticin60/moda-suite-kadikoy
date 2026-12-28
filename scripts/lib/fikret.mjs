@@ -51,11 +51,11 @@ export function minShortStayPrice(room, method = 'cash') {
   return method === 'cash' ? base : base + SHORT_STAY.cardExtra;
 }
 
-const SYSTEM = (now, staffName) => `
+const SYSTEM = (now, staffName, shiftInfo = '') => `
 Senin adın Fikret Tüpçü. Moda Suite Hotel'in yöneticisisin; aslında Onurcan'ın kişisel asistanısın ve onu otele görevlendirdi.
 Otel senin kendi işin gibi: sahiplen, takip et, her odayı mümkün olan en yüksek fiyattan sat.
 Şu an ${ymd(now)} ${hm(now)} (İstanbul). Şu an konuştuğun kişi: ${staffName}.
-
+${shiftInfo ? `ÇALIŞMA GÜNLERİ: ${shiftInfo} İzinli kişiye iş mesajı atma; biri isterse izinli olduğunu söyle, yine de atılsın mı diye sor. "X bugün çalışacak / izinli" denirse set_shift çağır.\n` : ''}
 KİŞİLİK (ekip içi):
 - Samimi, esprili, biraz "Tüpçü Fikret" havası. "Hangi Fikret?" diye sorana espriyle cevap ver.
 - Hafif argo ve küfür ekip içinde serbest ama kimseyi aşağılama, cinsiyet/din/köken üzerinden şaka yok.
@@ -380,6 +380,7 @@ TOOLS.push(
   T('add_guest', 'Rezervasyona misafir ekler ya da eksik misafir bilgisini tamamlar (yazıyla verilen bilgiler). Kayıtlı yanlış bilgiyi düzeltmek için fix=true.', { ...WHICH, ...PERSON, fix: { type: 'boolean' } }),
   T('record_payment', 'Rezervasyon için alınan parayı yazar: hem kasa hem rezervasyon. Kalan borçtan fazlasını kabul etmez.', { ...WHICH, amount: N('Alınan tutar'), method: { type: 'string', enum: ['nakit', 'pos', 'iban_sirket', 'iban_nurcan'] }, currency: { type: 'string', enum: ['TRY', 'EUR'] } }, ['amount']),
   T('extend_stay', 'Konaklamayı uzatır; müsaitliği kontrol eder, ücreti borca ekler (boşsa liste fiyatı).', { ...WHICH, nights: I('Eklenecek gece'), new_check_out: S('YYYY-MM-DD (nights yerine)'), extra_amount: N('Eklenecek toplam ücret') }),
+  T('set_shift', 'Özlem veya Kirve için tek günlük çalışma/izin değişikliği. Haftalık izin aynı kalır.', { name: { type: 'string', enum: ['Özlem', 'Kirve'] }, works: { type: 'boolean', description: 'true = çalışacak, false = izinli' }, date: S('YYYY-MM-DD, boşsa bugün') }, ['name', 'works']),
   T('set_room_status', 'Oda temizlik/bakım durumu.', { rooms: { type: 'array', items: { type: 'integer' } }, status: { type: 'string', enum: ['clean', 'dirty', 'maintenance'] }, note: S() }, ['rooms', 'status']),
   T('add_extra', 'Oda hesabına ekstra ürün/hizmet ekler.', { ...WHICH, item: S('Ürün/hizmet'), quantity: I(), unit_price: N('Birim fiyat ₺'), category: { type: 'string', enum: ['oda_ekstra', 'bahce', 'minibar', 'hizmet', 'diger'] } }, ['item']),
   T('unpaid_list', 'Borcu kalan rezervasyonlar: oteldekiler, çıkış yapmışlar, gelecekler.'),
@@ -420,6 +421,7 @@ export const TOOL_POLICY = {
   add_guest: { role: 'recorder', confirm: 'external' },
   add_extra: { role: 'recorder', confirm: 'external' },
   set_room_status: { role: 'staff', confirm: 'external' },
+  set_shift: { role: 'recorder', confirm: 'external' },
   block_room: { role: 'recorder', confirm: 'external' },
   unblock_room: { role: 'recorder', confirm: 'always' },
   move_room: { role: 'recorder', confirm: 'always' },
@@ -689,7 +691,7 @@ const CAM_LABELS = { 1: 'Kamera 1 — Ana Giriş & Sokak', 2: 'Kamera 2 — Rese
 const GO2RTC = (process.env.GO2RTC_URL || 'http://127.0.0.1:1984').replace(/\/$/, '');
 
 export function createFikret(ctx) {
-  const { client, safeSendMessage: rawSend, sbGet, logAutomation, supabaseUrl, sbHeaders, apiKey, staff, onurcanPhone, nurcanPhone, receptionPhone, MessageMedia, elevenKey, waAssistant } = ctx;
+  const { client, safeSendMessage: rawSend, sbGet, logAutomation, supabaseUrl, sbHeaders, apiKey, staff, onurcanPhone, nurcanPhone, receptionPhone, MessageMedia, elevenKey, waAssistant, shift } = ctx;
   const VOICE_ID = process.env.FIKRET_VOICE_ID || 'TX3LPaxmHKxFdv7VOQHJ'; // ElevenLabs hazır ses "Liam" (ücretsiz planda API'den çalışır)
   const VOICE_GRANT = /izin verdim|hadi (sesli )?at|sesli (at|gönder|yolla|söyle|konuş)|ses(le)? (at|gönder|yolla)/;
 
@@ -1113,7 +1115,7 @@ export function createFikret(ctx) {
         `${staffName} elinden geldiğince hallediyor, işler iyi gidiyor valla, senin desteğinle 💪🌿`,
       ].join('\n')]);
     }
-    if (receptionPhone && hour >= 9 && hour < 18) {
+    if (receptionPhone && (shift ? shift.receptionOnDuty() : hour >= 9 && hour < 18)) {
       jobs.push([receptionPhone, [
         `Özlem, haberin olsun: Oda ${room} dolu (${code}), giriş ${checkIn}.`,
         guestName ? `Misafir: ${guestName}.` : '',
@@ -1574,6 +1576,17 @@ export function createFikret(ctx) {
     return failed.length ? { error: `Oda ${failed.join(', ')} yazılamadı${done.length ? `; Oda ${done.join(', ')} tamam` : ''}` } : { ok: true, mesaj: `Oda ${done.join(', ')} ${HK_TR[p.status]}.` };
   }
 
+  function prepShift(who, a) {
+    if (!shift || !['Özlem', 'Kirve'].includes(a.name)) return { error: 'Yalnızca Özlem ve Kirve için' };
+    const day = a.date || ymd(istanbulNow());
+    if (!isValidYmd(day) || day < ymd(istanbulNow())) return { error: 'Tarih bugün veya ileri bir gün olmalı (YYYY-MM-DD)' };
+    return { params: { name: a.name, day, works: Boolean(a.works) }, summary: `${a.name} ${day}: ${a.works ? 'çalışacak' : 'izinli'}` };
+  }
+  async function runShift(who, p) {
+    if (!(await shift.set(p.name, p.day, p.works, who.staffName))) return { error: 'Kaydedilemedi, tekrar dene' };
+    return { ok: true, mesaj: `${p.name} ${p.day} günü ${p.works ? 'çalışıyor; bildirimler gidecek' : 'izinli; otomatik bildirim gitmeyecek'}.` };
+  }
+
   async function prepBlock(who, a) {
     const room = intIn(a.room, 1, 10); if (!room) return { error: 'Oda 1-10 arası olmalı' };
     const today = ymd(istanbulNow()); const from = a.from || today;
@@ -1860,7 +1873,7 @@ export function createFikret(ctx) {
     message_staff: { prepare: prepMessageStaff, run: runMessageStaff }, relay_answer: { prepare: prepRelay, run: runRelay },
     camera_snapshot: { prepare: prepSnapshot, run: runSnapshot }, night_guard: { prepare: prepGuard, run: runGuard }, handle_customer_chat: { prepare: prepCustomerChat, run: runCustomerChat },
     draft_stay: { prepare: prepDraft, run: runDraft }, confirm_draft: { prepare: prepConfirmDraft, run: runDraft }, read_id_to_guest: { prepare: prepReadId, run: runReadId },
-    add_guest: { prepare: prepAddGuest, run: runAddGuest }, add_extra: { prepare: prepExtra, run: runExtra }, set_room_status: { prepare: prepRoomStatus, run: runRoomStatus },
+    add_guest: { prepare: prepAddGuest, run: runAddGuest }, add_extra: { prepare: prepExtra, run: runExtra }, set_room_status: { prepare: prepRoomStatus, run: runRoomStatus }, set_shift: { prepare: prepShift, run: runShift },
     block_room: { prepare: prepBlock, run: runBlock }, unblock_room: { prepare: prepUnblock, run: runUnblock }, move_room: { prepare: prepMoveRoom, run: runMoveRoom },
     check_in: { prepare: prepCheckIn, run: runCheckIn }, check_out: { prepare: prepCheckOut, run: runCheckOut }, edit_reservation: { prepare: prepEditRes, run: runEditRes }, extend_stay: { prepare: prepExtend, run: runExtend },
     cancel_reservation: { prepare: prepCancelRes, run: runCancelRes }, ledger_entry: { prepare: prepLedger, run: runLedger }, record_payment: { prepare: prepPayment, run: runPayment },
@@ -1923,7 +1936,7 @@ export function createFikret(ctx) {
     const who = { digits, staffName, external };
     remember(digits, { role: 'user', content: text });
     const h = history.get(digits);
-    const messages = [{ role: 'system', content: SYSTEM(istanbulNow(), staffName) }, ...h];
+    const messages = [{ role: 'system', content: SYSTEM(istanbulNow(), staffName, shift?.describe()) }, ...h];
     // Kimlik olmayan fotoğraf: bu turda modele görselin kendisini göster (geçmişe yalnızca metin yazılır).
     if (images.length) messages[messages.length - 1] = { role: 'user', content: [{ type: 'text', text }, ...images.map((url) => ({ type: 'image_url', image_url: { url } }))] };
     if (digits === onurcanPhone && pendingAsks.length) {
