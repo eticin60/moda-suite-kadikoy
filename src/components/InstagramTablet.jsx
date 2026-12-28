@@ -65,7 +65,10 @@ const GoogleG = () => (
   </svg>
 );
 
-export default function InstagramTablet({ lang, instagramUrl, googleUrl }) {
+// Google yorum formuna yönlendiren kendi kısa adresimiz (public/yorum/index.html)
+const REVIEW_URL = 'https://www.modasuitehotel.com/yorum';
+
+export default function InstagramTablet({ lang, instagramUrl }) {
   const l = TEXT[pickLang(lang)];
   const [view, setView] = useState('post');
   const [index, setIndex] = useState(0);
@@ -159,7 +162,7 @@ export default function InstagramTablet({ lang, instagramUrl, googleUrl }) {
             <div className="shrink-0 text-center">
               <span className="block text-[9px] font-bold leading-none">{l.tap}</span>
               <span className="mt-1 flex justify-end gap-1">
-                <a href={googleUrl} target="_blank" rel="noreferrer" className="flex min-w-[46px] flex-col items-center gap-0.5 rounded-lg bg-white/60 px-1 py-1 text-[9px] font-semibold leading-none hover:bg-white">
+                <a href={REVIEW_URL} target="_blank" rel="noreferrer" className="flex min-w-[46px] flex-col items-center gap-0.5 rounded-lg bg-white/60 px-1 py-1 text-[9px] font-semibold leading-none hover:bg-white">
                   <GoogleG />{l.review}
                 </a>
                 <a href={instagramUrl} target="_blank" rel="noreferrer" className="flex min-w-[46px] flex-col items-center gap-0.5 rounded-lg bg-white/60 px-1 py-1 text-[9px] font-semibold leading-none hover:bg-white">
