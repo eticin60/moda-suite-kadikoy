@@ -34,6 +34,7 @@ import { HOLIDAY_RATE, nightlyPrice } from '../utils/pricing';
 import { formatPhoneDisplay } from '../utils/phone';
 import { BANK_ACCOUNT } from '../components/PaymentPanel';
 import PaymentNoticesPanel from '../components/PaymentNoticesPanel';
+import ReceiptPreview from '../components/ReceiptPreview';
 import PaymentLinkTool from '../components/PaymentLinkTool';
 import RoomExtrasPanel from '../components/RoomExtrasPanel';
 import AirbnbPayoutsPanel from '../components/AirbnbPayoutsPanel';
@@ -1555,11 +1556,6 @@ export default function YonetimApp() {
     } catch (e) {
       setAiReceiptChecks((prev) => ({ ...prev, [n.id]: { error: e?.message || 'Kontrol başarısız.' } }));
     }
-  };
-
-  const openReceiptPreview = async (path) => {
-    const url = await getReceiptSignedUrl(path);
-    if (url && typeof window !== 'undefined') window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   // Misafire dekont onayı/reddi sonrası giden bildirim mesajını kuyruğa yazar (bot gönderir).
@@ -11506,8 +11502,8 @@ function syncModaSuiteOtaEmails() {
                                     </div>
                                   );
                                 })()}
+                                <ReceiptPreview path={n.receipt_path} defaultOpen={st === 'pending'} />
                                 <div className="flex flex-wrap gap-1.5">
-                                  <button type="button" onClick={() => openReceiptPreview(n.receipt_path)} className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-white font-semibold">Dekontu Önizle</button>
                                   {st === 'pending' && (
                                     <button type="button" disabled={aiReceiptChecks[n.id]?.busy} onClick={() => checkReceiptWithAi(n)} className="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 font-semibold disabled:opacity-50">🔍 AI ile Kontrol Et</button>
                                   )}

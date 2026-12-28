@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { BANK_ACCOUNT } from './PaymentPanel';
+import ReceiptPreview from './ReceiptPreview';
 
 // Patron paneli: misafirlerin siteden yüklediği havale/EFT dekontları (tablo: payment_notices, bucket: payment_receipts).
 // Yalnızca patron oturumu (authenticated) okuyabilir; PIN'li personel göremez.
@@ -54,12 +55,6 @@ export default function PaymentNoticesPanel({ onPosted, apiAuth } = {}) {
   useEffect(() => {
     load();
   }, [load]);
-
-  const openReceipt = async (path) => {
-    const { data, error: err } = await supabase.storage.from('payment_receipts').createSignedUrl(path, 300);
-    if (err || !data?.signedUrl) return setError('Dekont açılamadı.');
-    window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
-  };
 
   const setStatus = async (id, status) => {
     const { error: err } = await supabase
@@ -258,10 +253,8 @@ export default function PaymentNoticesPanel({ onPosted, apiAuth } = {}) {
                     </div>
                   );
                 })()}
+                <ReceiptPreview path={r.receipt_path} defaultOpen={r.status === 'pending'} />
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <button type="button" onClick={() => openReceipt(r.receipt_path)} className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold">
-                    Dekontu aç
-                  </button>
                   {r.status === 'pending' && (
                     <button type="button" disabled={aiChecks[r.id]?.busy} onClick={() => checkReceiptWithAi(r)} className="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 font-semibold disabled:opacity-50">
                       🔍 AI ile Kontrol Et
