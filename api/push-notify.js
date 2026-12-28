@@ -1,5 +1,6 @@
 import { verifyStaff } from './_lib/auth.js';
 import { handlePortalRest } from './_lib/portalRest.js';
+import { handleGuestPush } from './_lib/guestPush.js';
 const VAPID_PUBLIC = process.env.VITE_VAPID_PUBLIC_KEY || 'BCvvdcplMA3UFfZqV9NyQ0w5ow5R_mYkSzjJlhvoQuOF6h8vqxJkDdnE3HusZT4i2ha19FzncQWx4NrwweEhjVM';
 const VAPID_PRIVATE = process.env.VAPID_PRIVATE_KEY || '';
 
@@ -17,6 +18,14 @@ export default async function handler(req, res) {
 
   // PIN'li portal için rol sınırlı veritabanı geçidi (12-fonksiyon limiti nedeniyle burada)
   if (req.body?.action === 'portal_rest') return handlePortalRest(req, res, baseUrl, headers);
+
+  // Site ziyaretçisi bildirimleri (izin, kampanya, yılbaşı kutlaması)
+  if (/^guest_/.test(String(req.body?.action || ''))) {
+    if (!VAPID_PRIVATE) return res.status(503).json({ error: 'Bildirim anahtarı eksik' });
+    const wp = await import('web-push').then((m) => m.default || m);
+    wp.setVapidDetails('mailto:rezervasyon@modasuitehotel.com', VAPID_PUBLIC, VAPID_PRIVATE);
+    return handleGuestPush(req, res, { baseUrl, headers, webpush: wp });
+  }
 
   const { action = 'send', subscription, role: reqRole = 'patron', targetRoles = ['patron', 'developer'], title: rawTitle = 'Moda Suite PMS', body: rawBody = '', url: rawUrl = '/yonetim.html', tag: rawTag = 'modasuite', staff_code = '', pin_code = '' } = req.body || {};
   const STAFF_ROLES = ['patron', 'developer', 'reception', 'kitchen', 'housekeeping', 'technical'];

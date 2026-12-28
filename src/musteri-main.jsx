@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import MusteriApp from './pages/MusteriApp.jsx';
 import { supabase } from './lib/supabaseClient';
 import './index.css';
+import { keepFullscreen } from './lib/appShell';
 
 // BAKIM EKRANI (16.12.2026, sahibi istedi): üye/misafir girişi, yeni giriş sistemi veritabanına kurulana kadar kapalı.
 // 052_after_publish_guest_sessions.sql çalışınca guest_session_info bulunur ve sayfa kendiliğinden açılır.
@@ -40,6 +41,7 @@ function Portal() {
   return state === 'closed' ? <Maintenance /> : <MusteriApp />;
 }
 
+keepFullscreen();
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <Portal />

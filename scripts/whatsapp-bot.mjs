@@ -32,6 +32,7 @@ import {
   Z_REPORT_WHATSAPP_NUMBER,
 } from '../src/lib/automationUtils.js';
 import { receiptReceivedText } from '../src/lib/guestMessages.js';
+import { readReceipt } from '../api/_lib/receiptRead.js';
 import { dueReminders, istanbulClock, reminderMessage } from './lib/opsReminders.mjs';
 import { daysLeft, elevenLevel, gatewayLevel, quotaMessage, readAiQuota } from './lib/aiQuota.mjs';
 
@@ -1385,6 +1386,16 @@ async function processOpsReminders(client) {
   }
 }
 
+// Yılbaşı gecesi 00:00'da sitede bildirime izin verenlere kutlama. Metni ve tek seferliği sunucu sağlar (api/_lib/guestPush.js).
+let newYearPushDone = 0;
+async function processNewYearPush() {
+  const ist = new Date(Date.now() + 3 * 3600000);
+  if (ist.getUTCMonth() !== 0 || ist.getUTCDate() !== 1 || ist.getUTCHours() !== 0 || ist.getUTCMinutes() >= 30 || newYearPushDone === ist.getUTCFullYear()) return;
+  const r = await fetch('https://panel.modasuitehotel.com/api/push-notify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'guest_newyear' }) });
+  const j = await r.json().catch(() => ({}));
+  if (r.ok && j.ok) { newYearPushDone = ist.getUTCFullYear(); console.log('🎆 Yılbaşı bildirimi:', JSON.stringify(j)); }
+}
+
 // 23:00'te Nurcan Abla'ya "otelde misin?" sorusu; sabah 08:00'de gece tutulan bildirimlerin özeti.
 async function processNurcanNight(client) {
   if (!nurcanChatId) nurcanChatId = (await client.getNumberId(NURCAN_PHONE))?._serialized || '';
@@ -1693,6 +1704,12 @@ async function processPaymentNoticeForwards(client) {
     const idNo = String(n.id_number || '').replace(/\s/g, '');
     const masked = idNo.length > 4 ? `${'•'.repeat(Math.min(7, idNo.length - 4))}${idNo.slice(-4)}` : '—';
     const stay = n.reservations;
+    // Dekontta yazanlar (hangi hesabımıza yatmış, gönderen, tarih). Okunamazsa mesaj eskisi gibi gider.
+    const read = AI_GATEWAY_KEY ? await readReceipt({
+      noticeId: n.id, baseUrl: SUPABASE_URL, headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+      llm: (body) => fetch('https://ai-gateway.vercel.sh/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(30000), headers: { Authorization: `Bearer ${AI_GATEWAY_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    }).catch((e) => ({ error: e?.message })) : {};
+    if (read.error) console.error('⚠️ Dekont okunamadı:', read.error);
     const caption = [
       '💳 *Yeni dekont yüklendi*',
       `👤 ${n.full_name}`,
@@ -1703,8 +1720,11 @@ async function processPaymentNoticeForwards(client) {
       stay ? `🏨 ${stay.rooms?.name || `Oda ${stay.room_id}`}` : null,
       stay ? `📅 ${stay.check_in} → ${stay.check_out}` : null,
       n.note ? `📝 ${String(n.note).slice(0, 200)}` : null,
+      ...(read.rows?.length ? ['', '🔍 *Dekontta yazan:*', ...read.rows.map(([k, v]) => `${k}: ${v}`)] : []),
+      ...(read.warnings || []).map((w) => `⚠️ ${w}`),
+      '',
       '➡️ Bankadan kontrol edip panelde "💳 Dekontlar" listesinden "Ödeme geldi" işaretleyin.',
-    ].filter(Boolean).join('\n');
+    ].filter((x) => x != null).join('\n');
     // Alıcılar: Nurcan Abla + Onurcan (9850, yazılımcı) her zaman; Özlem yalnızca çalıştığı gün mesai saatinde (09:00-18:00).
     await staffShift.refresh();
     const recipientPhones = [NURCAN_PHONE, ONURCAN_PHONE, ...(staffShift.receptionOnDuty() ? [RECEPTION_PHONE] : [])];
@@ -1741,9 +1761,9 @@ async function processPaymentNoticeForwards(client) {
       const guestDigits = String(n.phone || '').replace(/\D/g, '');
       const guestFull = guestDigits.length === 10 ? `90${guestDigits}` : guestDigits.length === 11 && guestDigits.startsWith('0') ? `9${guestDigits}` : guestDigits;
       if (guestFull.length >= 11 && guestFull.length <= 13) {
-        const thanks = receiptReceivedText({ lang: detectGuestLanguage({ phone: guestFull }), name: n.full_name });
+        const thanks = receiptReceivedText({ lang: detectGuestLanguage({ phone: guestFull }), name: n.full_name, code: n.reservation_id ? n.reservation_code : '' });
         const gwid = await client.getNumberId(guestFull);
-        if (gwid) await safeSendMessage(client, gwid._serialized, thanks, { linkPreview: false });
+        if (gwid) await safeSendMessage(client, gwid._serialized, thanks, { linkPreview: true });
       }
     } catch (e) { console.error('⚠️ Dekont teşekkür mesajı gönderilemedi:', e?.message || e); }
   }
@@ -2028,6 +2048,7 @@ client.on('ready', async () => {
       ['health_check', () => processWeeklyHealthCheck(client, false)],
       ['morning_brief', () => processMorningBrief(client, false)],
       ['nurcan_night', () => processNurcanNight(client)],
+      ['yilbasi_bildirim', processNewYearPush],
       ['ops_reminders', () => processOpsReminders(client)],
       ['conflict_alert', () => processConflictAlerts(client)],
       ['ota_lock', () => processOtaLockCheck(client)],

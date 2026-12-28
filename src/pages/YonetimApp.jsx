@@ -32,15 +32,18 @@ import { parseIdText, parseIdTexts } from '../lib/idTextParser';
 import * as XLSX from 'xlsx';
 import { HOLIDAY_RATE, nightlyPrice } from '../utils/pricing';
 import { formatPhoneDisplay } from '../utils/phone';
-import { BANK_ACCOUNT } from '../components/PaymentPanel';
 import PaymentNoticesPanel from '../components/PaymentNoticesPanel';
+import { openInApp } from '../lib/appShell';
 import { paymentApprovedText, receiptRejectedText } from '../lib/guestMessages';
 import ReceiptPreview from '../components/ReceiptPreview';
+import ReceiptDetails from '../components/ReceiptDetails';
 import PaymentLinkTool from '../components/PaymentLinkTool';
 import RoomExtrasPanel from '../components/RoomExtrasPanel';
 import AirbnbPayoutsPanel from '../components/AirbnbPayoutsPanel';
 import GuestDirectoryPanel from '../components/GuestDirectoryPanel';
 import KasaHesaplarPanel from '../components/KasaHesaplarPanel';
+import ReklamGiderleriPanel from '../components/ReklamGiderleriPanel';
+import GuestCampaignPanel from '../components/GuestCampaignPanel';
 
 function parseWhatsAppQuickNote(text, rooms) {
   const roomMatch = text.match(/(?:oda\s*#?|room\s*)(\d{1,2})/i) || text.match(/\b([2-9]|10)\s*(?:nolu|numara|numaralı)/i);
@@ -244,6 +247,7 @@ export default function YonetimApp() {
   });
   const effectiveRole = expectedStaffRole || (staffSession?.role ? staffSession.role : (session ? roleView : 'reception'));
   const isPatron = !expectedStaffRole && (effectiveRole === 'patron' || effectiveRole === 'developer');
+  const canReviewReceipts = isPatron || effectiveRole === 'reception'; // resepsiyon da dekont onaylar/reddeder
   // PIN girişinde tablo istekleri sunucudaki PIN doğrulamalı geçitten gider (bkz. lib/supabaseClient.js)
   setPortalCreds(!session && staffSession?.staff_code && (staffPinRef.current || staffPin)
     ? { staff_code: staffSession.staff_code, pin_code: staffPinRef.current || staffPin }
@@ -314,7 +318,6 @@ export default function YonetimApp() {
   const [kbsCustomDate, setKbsCustomDate] = useState(localYmd(new Date()));
   const [guests, setGuests] = useState([]);
   const [paymentNotices, setPaymentNotices] = useState([]);
-  const [aiReceiptChecks, setAiReceiptChecks] = useState({}); // { [notice.id]: {busy, result, error} }
   const [orders, setOrders] = useState([]);
   const [inventory, setInventory] = useState([]);
   const [ledger, setLedger] = useState([]);
@@ -1345,7 +1348,7 @@ export default function YonetimApp() {
     let signalLive = false;
     const signalChannel = supabase
       .channel('pms-signal')
-      .on('broadcast', { event: 'changed' }, () => scheduleLoadAll())
+      .on('broadcast', { event: 'changed' }, () => { scheduleLoadAll(); if (staffSession && !session) loadPaymentNotices(); }) // PIN girişinde canlı tablo dinlemesi yok
       .subscribe((st) => {
         const wasLive = signalLive;
         signalLive = st === 'SUBSCRIBED';
@@ -1533,39 +1536,6 @@ export default function YonetimApp() {
     return <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-extrabold whitespace-nowrap">💳 Dekont onay bekliyor{n > 1 ? ` (${n})` : ''}</span>;
   };
 
-  const getReceiptSignedUrl = async (path) => {
-    const { data, error } = await supabase.storage.from('payment_receipts').createSignedUrl(path, 300);
-    if (error || !data?.signedUrl) { setStatusMsg('Dekont açılamadı.'); return null; }
-    return data.signedUrl;
-  };
-
-  // Dekont otomatik kontrolü: tutar, alıcı (bizim IBAN/ünvan) ve gönderen adı misafir/rezervasyon adıyla uyuşuyor mu.
-  // SADECE işaretler — onay/red kararını hâlâ insan verir (owner'ın standing kuralı değişmedi).
-  const checkReceiptWithAi = async (n) => {
-    setAiReceiptChecks((prev) => ({ ...prev, [n.id]: { busy: true } }));
-    try {
-      const url = await getReceiptSignedUrl(n.receipt_path);
-      if (!url) { setAiReceiptChecks((prev) => ({ ...prev, [n.id]: { error: 'Dekont açılamadı.' } })); return; }
-      const { headers, creds } = await staffApiAuth();
-      const res = await fetch(window.location.hostname.includes('vercel.app') ? '/api/ai-parse' : 'https://panel.modasuitehotel.com/api/ai-parse', {
-        method: 'POST', headers,
-        body: JSON.stringify({
-          mode: 'receipt_check', receipt_url: url, ...creds,
-          expected: {
-            amount: Number(n.amount || 0),
-            guest_name: n.full_name,
-            bank_holder: BANK_ACCOUNT.holder,
-          },
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || data?.error) { setAiReceiptChecks((prev) => ({ ...prev, [n.id]: { error: data?.error || 'Kontrol başarısız.' } })); return; }
-      setAiReceiptChecks((prev) => ({ ...prev, [n.id]: { result: data } }));
-    } catch (e) {
-      setAiReceiptChecks((prev) => ({ ...prev, [n.id]: { error: e?.message || 'Kontrol başarısız.' } }));
-    }
-  };
-
   // Misafire dekont onayı/reddi sonrası giden bildirim mesajını kuyruğa yazar (bot gönderir).
   const queueGuestWaMessage = async (phone, message) => {
     const digits = String(phone || '').replace(/\D/g, '');
@@ -1582,6 +1552,7 @@ export default function YonetimApp() {
       await supabase.from('payment_notices').update({ status: 'approved', reviewed_at: new Date().toISOString() }).eq('id', n.id);
       await loadPaymentNotices();
       await recordStaffAction('DEKONT_ONAY', n.reservation_code || n.id, `${n.full_name} dekontu onaylandı (rezervasyon eşleşmedi, tutar elle girilecek)`);
+      await queueGuestWaMessage(n.phone, paymentApprovedText({ lang: detectGuestLanguage({ phone: n.phone }), name: n.full_name, amount: amt }));
       setStatusMsg('Dekont onaylandı. Rezervasyon kodu eşleşmediği için tutarı rezervasyon kartından girin.');
       return;
     }
@@ -5815,7 +5786,7 @@ export default function YonetimApp() {
               );
             })()}
             {(activeTab === 'pms' || activeTab === 'rezervasyon') && <PaymentLinkTool rooms={rooms} />}
-            {(activeTab === 'pms' || activeTab === 'rezervasyon') && isPatron && <PaymentNoticesPanel apiAuth={staffApiAuth} onPosted={() => { void loadAll(); }} />}
+            {(activeTab === 'pms' || activeTab === 'rezervasyon') && canReviewReceipts && <PaymentNoticesPanel apiAuth={staffApiAuth} onPosted={() => { void loadAll(); }} />}
 
             {/* Rezervasyon Listesi (Hem 1. Rezervasyon Çizelgesi hem 2. PMS & Doluluk sekmesinde görünür) */}
             {(activeTab === 'pms' || activeTab === 'rezervasyon') && (
@@ -8147,10 +8118,11 @@ export default function YonetimApp() {
         {activeTab === 'kasa' && isPatron && (
           <div className="space-y-6">
             <div className="sticky top-0 z-20 -mx-1 px-1 py-1.5 bg-[#0b1733]/95 backdrop-blur flex gap-1.5 overflow-x-auto" role="tablist">
-              {[['hesaplar','💼 Kasa & hesaplar'],['ozet','📈 Genel özet'],['rapor','📊 Raporlar'],['ekle','➕ Kayıt ekle'],['kaynak','🏠 Gelir kaynakları'],['defter','📒 Kasa defteri'],['fatura','🧾 Fatura dökümü']].map(([k, t]) => (
+              {[['hesaplar','💼 Kasa & hesaplar'],['reklam','📣 Reklam'],['ozet','📈 Genel özet'],['rapor','📊 Raporlar'],['ekle','➕ Kayıt ekle'],['kaynak','🏠 Gelir kaynakları'],['defter','📒 Kasa defteri'],['fatura','🧾 Fatura dökümü']].map(([k, t]) => (
                 <button key={k} type="button" role="tab" aria-selected={kasaSec === k} onClick={() => setKasaSec(k)} className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] font-bold border ${kasaSec === k ? 'bg-amber-400 text-black border-amber-300' : 'bg-white/5 text-gray-200 border-white/15 hover:bg-white/10'}`}>{t}</button>
               ))}
             </div>
+            {kasaSec === 'reklam' && <ReklamGiderleriPanel setStatusMsg={setStatusMsg} recordStaffAction={recordStaffAction} onReload={() => loadAll()} />}
             {kasaSec === 'hesaplar' && <KasaHesaplarPanel ledger={ledger} fxRates={fxRates} setStatusMsg={setStatusMsg} recordStaffAction={recordStaffAction} onReload={() => loadAll()} staffName={staffSession?.full_name || session?.user?.email || 'Yönetici'} />}
             <div className="space-y-2">
               
@@ -10175,6 +10147,7 @@ export default function YonetimApp() {
               onCouponChanged={loadActiveCoupons}
               apiAuth={staffApiAuth}
             />
+            {isPatron && <GuestCampaignPanel apiAuth={staffApiAuth} setStatusMsg={setStatusMsg} recordStaffAction={recordStaffAction} />}
             {isPatron && <SiteAnalyticsPanel rooms={rooms} />}
           </div>
         )}
@@ -10535,7 +10508,7 @@ function syncModaSuiteOtaEmails() {
               <div className="flex flex-wrap items-center gap-2">
                 <input placeholder="Dış Ağ / Mobil Tünel URL" value={camBridgeBase} onChange={(e) => { setCamBridgeBase(e.target.value); localStorage.setItem('ms_cam_bridge', e.target.value); }} className="rounded-full bg-white/[0.07] border border-white/15 px-3 py-1.5 text-white w-56" />
                 <button type="button" onClick={() => setCamNonce((n) => n + 1)} className="px-3 py-1.5 rounded-full bg-amber-400 text-black font-bold flex items-center gap-1"><RefreshCw className="w-3.5 h-3.5" /> Yeniden Bağlan</button>
-                <a href="./kameralar.html" target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-full bg-sky-500 text-black font-bold">📹 Ayrı Kamera Uygulaması ↗</a>
+                <a href="./kameralar.html" onClick={(e) => openInApp(e, './kameralar.html', 'Kameralar')} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-full bg-sky-500 text-black font-bold">📹 Ayrı Kamera Uygulaması ↗</a>
                 <button type="button" onClick={loadAll} className="px-3 py-1.5 rounded-full bg-emerald-500 text-black font-bold">⚡ Canlı Sistemi Test Et</button>
               </div>
             </div>
@@ -11323,34 +11296,9 @@ function syncModaSuiteOtaEmails() {
                 </span>
               </div>
               <div className="text-gray-400">💰 ₺{Number(n.amount || 0).toLocaleString('tr-TR')} • 🪪 {masked}</div>
-              {(() => {
-                const ai = aiReceiptChecks[n.id];
-                if (!ai) return null;
-                if (ai.busy) return <div className="text-amber-200">🔍 AI dekontu okuyor…</div>;
-                if (ai.error) return <div className="text-rose-300">⚠️ {ai.error}</div>;
-                const r = ai.result;
-                if (r?.skipped === 'pdf') return <div className="text-amber-200">ℹ️ {r.note}</div>;
-                const { matches = {}, warnings = [] } = r || {};
-                const badge = (ok, label) => ok == null ? null : (
-                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-200' : 'bg-rose-500/20 text-rose-200'}`}>{ok ? '✓' : '✗'} {label}</span>
-                );
-                return (
-                  <div className="rounded-lg bg-black/40 border border-white/10 p-2 space-y-1">
-                    <div className="flex flex-wrap gap-1.5">
-                      {badge(matches.amount, 'Tutar')}
-                      {badge(matches.recipient, 'Alıcı')}
-                      {badge(matches.sender_vs_guest, 'Gönderen=Misafir')}
-                    </div>
-                    {warnings.length > 0 && <div className="text-rose-200">{warnings.map((w, i) => <div key={i}>⚠️ {w}</div>)}</div>}
-                    {r?.extracted && <div className="text-gray-500">Dekonttaki: {r.extracted.sender_name} → {r.extracted.recipient_name} • ₺{r.extracted.amount}</div>}
-                  </div>
-                );
-              })()}
+              {canReviewReceipts && <ReceiptDetails noticeId={n.id} apiAuth={staffApiAuth} auto={st === 'pending'} />}
               <ReceiptPreview path={n.receipt_path} defaultOpen={st === 'pending'} />
               <div className="flex flex-wrap gap-1.5">
-                {st === 'pending' && (
-                  <button type="button" disabled={aiReceiptChecks[n.id]?.busy} onClick={() => checkReceiptWithAi(n)} className="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 font-semibold disabled:opacity-50">🔍 AI ile Kontrol Et</button>
-                )}
                 {st === 'pending' && (
                   <>
                     <button type="button" onClick={() => approvePaymentNotice(n)} className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold">✓ Onayla</button>

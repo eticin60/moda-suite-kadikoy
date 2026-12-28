@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { openInApp } from '../lib/appShell';
 import {
   Camera,
   Maximize2,
@@ -551,7 +552,7 @@ export default function KameralarApp() {
       <header className="sticky top-0 z-40 bg-[#0e1934]/85 backdrop-blur-2xl border-b border-white/15 px-3 sm:px-6 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] shadow-2xl">
         <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <a href="./yonetim.html" className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-gray-100 text-xs font-bold flex items-center gap-1.5 transition">
+            <a href="./yonetim.html" onClick={(e) => openInApp(e, './yonetim.html', 'Yönetim')} className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-gray-100 text-xs font-bold flex items-center gap-1.5 transition">
               <ArrowLeft className="w-4 h-4 text-amber-300" />
               <span className="hidden sm:inline">PMS</span>
             </a>

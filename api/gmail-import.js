@@ -1,3 +1,4 @@
+import { adLedgerRow, adSender, parseAdReceipt } from '../src/lib/reklamMakbuz.js';
 import { parseAirbnbPayoutMail, payoutRowsFromMail, samePayout } from '../src/lib/otaPayouts.js';
 
 // Airbnb / Expedia / Booking.com / Hotels.com onay e-postalarını ayrıştırıp Supabase'e işler
@@ -251,6 +252,18 @@ export default async function handler(req, res) {
   const baseUrl = process.env.VITE_SUPABASE_URL;
   const secret = process.env.SUPABASE_SECRET_KEY;
   const headers = { apikey: secret, Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' };
+
+  // Google Ads / Instagram ödeme makbuzu → kasaya reklam gideri (aynı makbuz ikinci kez yazılmaz). Rezervasyon ayrıştırmasına girmez.
+  if (adSender(from)) {
+    const day = /^20\d\d-\d\d-\d\d$/.test(String(req.body?.date || '')) ? req.body.date : new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+    const receipt = parseAdReceipt({ subject, body: rawBody, from, messageId: String(messageId).slice(0, 60), sentOn: day });
+    if (!receipt) return res.status(200).json({ ok: true, messageId, action: 'ad_mail_skipped' });
+    const ins = await fetch(`${baseUrl}/rest/v1/finance_ledger?on_conflict=external_uid`, {
+      method: 'POST', headers: { ...headers, Prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify(adLedgerRow(receipt)),
+    });
+    if (!ins.ok) return res.status(502).json({ ok: false, error: `Reklam gideri yazılamadı (HTTP ${ins.status})` });
+    return res.status(200).json({ ok: true, messageId, action: 'ad_expense', amount: receipt.amount });
+  }
 
   const parsed = parseOtaEmail(subject, body);
   let resAction = 'logged_only';

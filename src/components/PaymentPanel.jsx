@@ -1,13 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Copy, CreditCard, Landmark, Lock, Upload, FileText, Loader2 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
+import { BANK_ACCOUNT } from '../lib/bankAccount';
 
 // Havale/EFT hesap bilgisi — sitede herkese açık gösterilen alıcı hesabı (otelin kendi hesabı).
-export const BANK_ACCOUNT = {
-  holder: 'Gulex Turizm Otelcilik Limited Şirketi',
-  iban: 'TR740001500158007334965174',
-  ibanEur: 'TR810001500158048024412431',
-};
+export { BANK_ACCOUNT };
 const formatIban = (iban) => iban.replace(/(.{4})/g, '$1 ').trim();
 
 const TEXT = {

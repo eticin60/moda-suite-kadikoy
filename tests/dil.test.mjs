@@ -41,7 +41,7 @@ test('hazır cümleler kendi dilinde; bilinmeyen dilde İngilizce', () => {
 test('ödeme ve kayıt mesajları misafirin dilinde', () => {
   const a = { name: 'Andrew Hu', amount: 3300, code: 'MS-1', roomName: 'Oda 9 — Süit', roomNo: 9, checkIn: '2026-12-26', checkOut: '2026-12-31', remaining: 500 };
   const en = M.paymentApprovedText({ lang: 'en', ...a });
-  assert.match(en, /Hello Andrew/); assert.match(en, /₺3,300/); assert.match(en, /Remaining balance: ₺500/); assert.ok(!/[ğşı]|ödeme/i.test(en.replace(/\?durum=\S+/, '')));
+  assert.match(en, /Hello Andrew/); assert.match(en, /₺3,300/); assert.match(en, /Remaining balance: ₺500/); assert.ok(!/[ğşı]|ödeme/i.test(en.replace(/\?durum=\S+/, '').replace(/📍.*/, '')));
   assert.match(M.paymentApprovedText({ lang: 'tr', ...a }), /ödemeniz onaylandı, rezervasyonunuz kesinleşti[\s\S]*Oda 9 — Süit[\s\S]*₺3\.300/);
   for (const lang of ['en', 'de', 'ru', 'ar']) for (const t of [M.receiptReceivedText({ lang, name: 'A' }), M.receiptRejectedText({ lang, name: 'A', code: 'X' }), M.paymentApprovedText({ lang, name: 'A', amount: 1 }), M.fikretBookedText({ lang, name: 'A', code: 'X', roomNo: 5, checkIn: '2026-12-31', nights: 2 })]) {
     assert.ok(!/undefined|null|Merhaba|gece/.test(t), t);

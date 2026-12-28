@@ -5,6 +5,7 @@ const LINE = '┈┈┈┈┈┈┈┈┈┈┈┈┈┈';
 const SITE = 'https://www.modasuitehotel.com/';
 const T = {
   tr: {
+    times: 'Giriş 12:00 • Çıkış 11:00', where: 'Konum',
     hi: (n) => (n ? `Merhaba ${n},` : 'Merhaba,'), loc: 'tr-TR',
     gotReceipt: 'dekontunuz bize ulaştı, teşekkür ederiz ✅', willCheck: 'Ekibimiz bankadan kontrol edip onaylayınca rezervasyonunuz kesinleşecek.',
     paid: 'ödemeniz onaylandı ✅', paidBooked: 'ödemeniz onaylandı, rezervasyonunuz kesinleşti ✅',
@@ -16,6 +17,7 @@ const T = {
     nights: (n) => `${n} gece`, short: 'kısa konaklama', sign: '_Fikret · Moda Suite Hotel Dijital Asistanı_',
   },
   en: {
+    times: 'Check-in 12:00 • Check-out 11:00', where: 'Location',
     hi: (n) => (n ? `Hello ${n},` : 'Hello,'), loc: 'en-US',
     gotReceipt: 'we have received your payment receipt, thank you ✅', willCheck: 'Your booking will be confirmed once our team has checked it with the bank.',
     paid: 'your payment has been approved ✅', paidBooked: 'your payment has been approved and your booking is confirmed ✅',
@@ -27,6 +29,7 @@ const T = {
     nights: (n) => `${n} ${Number(n) === 1 ? 'night' : 'nights'}`, short: 'short stay', sign: '_Fikret · Moda Suite Hotel Digital Assistant_',
   },
   ru: {
+    times: 'Заезд 12:00 • Выезд 11:00', where: 'Адрес',
     hi: (n) => (n ? `Здравствуйте, ${n}!` : 'Здравствуйте!'), loc: 'ru-RU',
     gotReceipt: 'Мы получили вашу квитанцию об оплате, спасибо ✅', willCheck: 'Бронирование будет подтверждено, когда наша команда проверит платёж в банке.',
     paid: 'Ваш платёж подтверждён ✅', paidBooked: 'Ваш платёж подтверждён, бронирование подтверждено ✅',
@@ -38,6 +41,7 @@ const T = {
     nights: (n) => `ночей: ${n}`, short: 'короткое пребывание', sign: '_Fikret · цифровой ассистент Moda Suite Hotel_',
   },
   de: {
+    times: 'Check-in 12:00 • Check-out 11:00', where: 'Adresse',
     hi: (n) => (n ? `Hallo ${n},` : 'Hallo,'), loc: 'de-DE',
     gotReceipt: 'wir haben Ihren Zahlungsbeleg erhalten, vielen Dank ✅', willCheck: 'Ihre Buchung wird bestätigt, sobald unser Team die Zahlung bei der Bank geprüft hat.',
     paid: 'Ihre Zahlung wurde bestätigt ✅', paidBooked: 'Ihre Zahlung wurde bestätigt, Ihre Buchung ist fest ✅',
@@ -49,6 +53,7 @@ const T = {
     nights: (n) => `${n} ${Number(n) === 1 ? 'Nacht' : 'Nächte'}`, short: 'Kurzaufenthalt', sign: '_Fikret · Digitaler Assistent des Moda Suite Hotel_',
   },
   ar: {
+    times: 'تسجيل الوصول 12:00 • المغادرة 11:00', where: 'الموقع',
     hi: (n) => (n ? `مرحبًا ${n}،` : 'مرحبًا،'), loc: 'en-US',
     gotReceipt: 'لقد وصلنا إيصال الدفع، شكرًا لك ✅', willCheck: 'سيتم تأكيد حجزك بعد أن يتحقق فريقنا من الدفع لدى البنك.',
     paid: 'تمت الموافقة على دفعتك ✅', paidBooked: 'تمت الموافقة على دفعتك وتم تأكيد حجزك ✅',
@@ -61,13 +66,16 @@ const T = {
   },
 };
 const pick = (lang) => T[lang] || T.en;
+const day = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d.split('-').reverse().join('.') : d);
+const MAP = 'Caferağa Mah. Rıza Paşa Sok. No:33, Moda, Kadıköy • https://share.google/1x5O0dVjI0omEJDDd';
+const statusLine = (t, code) => `🔎 ${t.status}: ${SITE}?durum${code ? `=${encodeURIComponent(code)}` : ''}`;
 const firstName = (s) => String(s || '').trim().split(/\s+/)[0] || '';
 const tl = (t, n) => `₺${Number(n || 0).toLocaleString(t.loc)}`;
 const join = (rows) => rows.filter((x) => x !== null).join('\n');
 
-export function receiptReceivedText({ lang, name }) {
+export function receiptReceivedText({ lang, name, code }) {
   const t = pick(lang);
-  return join([`${t.hi(firstName(name))} ${t.gotReceipt}`, t.willCheck, '_Moda Suite Hotel_']);
+  return join([`${t.hi(firstName(name))} ${t.gotReceipt}`, t.willCheck, '', statusLine(t, code), '', '_Moda Suite Hotel_']);
 }
 
 export function receiptRejectedText({ lang, name, reason, code }) {
@@ -82,17 +90,19 @@ export function receiptRejectedText({ lang, name, reason, code }) {
 
 export function paymentApprovedText({ lang, name, amount, code, roomName, roomNo, checkIn, checkOut, remaining = 0 }) {
   const t = pick(lang);
-  if (!code) return join(['🌿 *MODA SUITE HOTEL*', '', `${t.hi(firstName(name))} ${t.paid}`, `💳 ${t.amount}: ${tl(t, amount)}`, '', t.bye, '_Moda Suite Hotel_']);
+  if (!code) return join(['🌿 *MODA SUITE HOTEL*', '', `${t.hi(firstName(name))} ${t.paid}`, `💳 ${t.amount}: ${tl(t, amount)}`, '', statusLine(t, ''), '', t.bye, '_Moda Suite Hotel_']);
   return join([
     '🌿 *MODA SUITE HOTEL*', '',
     `${t.hi(firstName(name))} ${t.paidBooked}`, LINE,
     `🔖 ${t.code}: ${code}`,
     `🏨 ${lang === 'tr' && roomName ? roomName : `${t.room} ${roomNo}`}`,
-    `📅 ${checkIn} → ${checkOut}`,
+    `📅 ${day(checkIn)} → ${day(checkOut)}`,
+    checkIn === checkOut ? null : `🕛 ${t.times}`,
     `💳 ${t.thisPay}: ${tl(t, amount)}`,
     remaining > 0 ? `💰 ${t.left}: ${tl(t, remaining)}` : `✅ ${t.closed}`,
     LINE, '',
-    `${t.status}: ${SITE}?durum=${encodeURIComponent(code)}`, '',
+    statusLine(t, code),
+    `📍 ${t.where}: ${MAP}`, '',
     t.bye, '_Moda Suite Hotel_',
   ]);
 }

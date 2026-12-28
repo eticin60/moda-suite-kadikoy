@@ -467,15 +467,35 @@ body {
 @supports (overflow-x: clip) { .page-clip { overflow-x: clip; } }
 
 /* ── Yılbaşı hikâyesi (NewYearStory.jsx): kare başına iş yok, yalnız opacity/transform ── */
-.nys { background: linear-gradient(180deg, #0c1427 0, #120b0d 12svh, #120b0d calc(100% - 12svh), #0c1427 100%); }
-.nys-stage { position: relative; display: grid; justify-items: center; align-content: center; gap: 14px; padding: 88px 16px 28px; overflow: hidden; }
+/* Zemin yok: sitenin arka planı hep görünür. Sahne kaydırdıkça belirir, biterken geriye doğru eriyip gider. */
+.nys { view-timeline: --nys block; }
+.nys-scene { display: contents; }
+.nys-pin .nys-scene { z-index: 0; position: absolute; inset: 0; display: grid; justify-items: center; align-content: center; gap: 14px; padding: 88px 16px 28px; transition: opacity 0.6s ease-out; }
+.nys-pin:not(.is-in) .nys-scene { opacity: 0; }
+@supports (animation-timeline: view()) {
+  .nys-pin .nys-scene, .nys-pin:not(.is-in) .nys-scene { opacity: 1; transition: none; animation: nysIn linear both, nysOut linear forwards; animation-timeline: --nys, --nys; animation-range: entry 20% entry 100%, exit 0% exit 80%; }
+}
+@keyframes nysIn { from { opacity: 0; transform: scale(1.16); } 60% { opacity: 0.85; } to { opacity: 1; transform: none; } }
+@keyframes nysOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.88) translateY(-4%); } }
+.nys-amb { z-index: -1; position: absolute; inset: 0; pointer-events: none; }
+.nys-amb img { position: absolute; left: 50%; top: 50%; width: max(140vw, 120svh); height: 130svh; max-width: none; margin: -65svh 0 0 calc(max(140vw, 120svh) / -2); transition: opacity 1.1s ease-out; }
+.nys-amb b { position: absolute; left: 0; right: 0; top: 8svh; text-align: center; font-family: 'Playfair Display', Georgia, serif; font-size: min(41vw, 60svh); line-height: 1; letter-spacing: -0.03em; color: rgb(255 226 170 / 0.09); opacity: 0; transform: translateY(18%) scale(0.9); transition: opacity 0.8s ease-out, transform 1.2s cubic-bezier(0.22, 1, 0.36, 1); }
+.nys-amb b.is-on { opacity: 1; transform: none; }
+.nys-amb b.is-gone { transform: translateY(-14%) scale(1.12); }
+.nys-amb i { position: absolute; bottom: -12px; width: 5px; height: 5px; border-radius: 50%; background: radial-gradient(circle, #ffe9b8 0, rgb(251 191 36 / 0.7) 45%, transparent 72%); opacity: 0; animation: nysEmber var(--d) linear var(--w) infinite; animation-play-state: paused; }
+.is-in .nys-amb i { animation-play-state: running; }
+.nys-amb u { position: absolute; inset: -20% 0; width: 46vw; background: linear-gradient(90deg, transparent, rgb(255 236 190 / 0.26), transparent); animation: nysBeam 1.25s cubic-bezier(0.45, 0, 0.2, 1) both; }
+@keyframes nysEmber { 0% { opacity: 0; transform: scale(var(--s)); } 14% { opacity: 0.9; } 78% { opacity: 0.5; } 100% { opacity: 0; transform: translate(var(--x), -88svh) scale(calc(var(--s) * 0.5)); } }
+@keyframes nysBeam { from { transform: translateX(-110%) skewX(-16deg); } to { transform: translateX(260%) skewX(-16deg); } }
+.nys-stage { isolation: isolate; position: relative; display: grid; justify-items: center; align-content: center; gap: 14px; padding: 88px 16px 28px; overflow: hidden; }
 .nys-pin { position: sticky; top: 0; height: 100vh; height: 100svh; contain: layout paint; }
 .nys-text { width: 100%; max-width: 34rem; text-align: center; display: grid; justify-items: center; gap: 12px; }
-.nys-line { min-height: 2.5em; display: grid; place-items: center; color: #fff6e6; font-weight: 700; font-size: clamp(1.45rem, 6.2vw, 1.9rem); line-height: 1.22; text-wrap: balance; animation: nysLine 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+/* Metin sitenin arka planı üstünde durur: gölge okunurluğu korur */
+.nys-line { text-shadow: 0 2px 18px rgb(6 10 22 / 0.75), 0 1px 3px rgb(6 10 22 / 0.6); min-height: 2.5em; display: grid; place-items: center; color: #fff6e6; font-weight: 700; font-size: clamp(1.45rem, 6.2vw, 1.9rem); line-height: 1.22; text-wrap: balance; animation: nysLine 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
 .nys-film { position: relative; margin: 0 -16px; aspect-ratio: 3 / 4; width: min(100vw, calc((100vh - 292px) * 0.75)); width: min(100vw, calc((100svh - 292px) * 0.75)); }
-/* Kenar yumuşatma: telefonda maske yerine üst katman (maske her karede yeniden hesaplanır) */
-.nys-film::after { content: ''; position: absolute; inset: -1px; background: linear-gradient(180deg, #120b0d 0, transparent 10%, transparent 85%, #120b0d 100%); }
-.nys-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 0.34s ease-out, visibility 0s linear 0s; }
+/* Kareler kenarları saydam gelir. Yeni kare öne gelirken eski kare altta bekler, sonra silinir (arada karanlık olmaz). */
+.nys-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; visibility: hidden; transform: scale(1.03); transition: opacity 0.4s ease-in 0.3s, transform 0s linear 0.7s, visibility 0s linear 0.7s; }
+.nys-frame.is-on { opacity: 1; visibility: visible; transform: none; z-index: 1; transition: opacity 0.45s ease-out, transform 0.8s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s; }
 /* 108px: köşedeki telefon/WhatsApp düğmelerinin ve geri sayımın üstünde kalsın */
 .nys-cta { position: absolute; bottom: 108px; opacity: 0; transform: translateY(14px); transition: opacity 0.35s ease-out, transform 0.35s ease-out; z-index: 3; }
 .nys-cta.is-on { opacity: 1; transform: none; }
@@ -484,26 +504,47 @@ body {
 .nys-bar b { display: block; height: 100%; background: #fbbf24; transform-origin: 0 50%; transition: transform 0.34s ease-out; }
 @keyframes nysLine { from { opacity: 0; transform: translateY(12px); } }
 @media (min-width: 900px) {
-  .nys-film::after { content: none; }
-  .nys-stage { grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; gap: 0 5vw; padding: 84px max(5vw, calc((100vw - 1200px) / 2)) 24px; }
+  .nys-stage:not(.nys-pin), .nys-pin .nys-scene { grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; gap: 0 5vw; padding: 84px max(5vw, calc((100vw - 1200px) / 2)) 24px; }
   .nys-text { text-align: left; justify-items: start; gap: 26px; }
   .nys-line { place-items: center start; font-size: clamp(2.4rem, 4.2vw, 3.7rem); line-height: 1.1; min-height: 3.3em; }
-  .nys-film { margin: 0; width: calc((100svh - 116px) * 0.75); mask-image: linear-gradient(90deg, transparent 0, #000 8%, #000 92%, transparent 100%); -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 8%, #000 92%, transparent 100%); }
+  .nys-film { margin: 0; width: calc((100svh - 96px) * 0.75); }
   .nys-cta { position: static; }
+  .nys-amb b { right: 40vw; top: 26svh; font-size: min(25vw, 52svh); }
   .nys-foot { position: absolute; left: max(5vw, calc((100vw - 1200px) / 2)); bottom: 88px; }
 }
 .nys-stage:not(.nys-pin) .nys-cta { position: static; opacity: 1; transform: none; }
 
+/* Gece yarısı (NewYearFinale.jsx): saydam katman, site arkada görünür */
+.nyf { position: fixed; inset: 0; z-index: 110; pointer-events: none; display: grid; place-content: center; justify-items: center; text-align: center; background: radial-gradient(ellipse at center, rgb(6 10 22 / 0.8) 0, rgb(6 10 22 / 0.5) 45%, rgb(6 10 22 / 0.12) 100%); animation: nyfIn 1.4s ease-out both; }
+.nyf.is-out { opacity: 0; transition: opacity 1.5s ease-in; }
+.nyf-num { position: relative; font-family: 'Playfair Display', Georgia, serif; font-weight: 700; font-size: min(48vw, 46svh); line-height: 1; font-variant-numeric: lining-nums tabular-nums; color: rgb(255 244 214 / 0.92); text-shadow: 0 0 60px rgb(251 191 36 / 0.45), 0 4px 24px rgb(6 10 22 / 0.7); animation: nyfTick 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.nyf.is-last .nyf-num { color: #ffd873; }
+.nyf-year { font-size: min(34vw, 46svh); animation: nyfYear 2.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.nyf-sub { position: relative; font-size: clamp(1.1rem, 4.6vw, 2rem); font-weight: 700; color: #fff6e6; text-shadow: 0 2px 14px rgb(6 10 22 / 0.85); }
+.nyf-ring { position: absolute; left: 50%; top: 50%; width: min(96vw, 80svh); aspect-ratio: 1; margin: calc(min(96vw, 80svh) / -2) 0 0 calc(min(96vw, 80svh) / -2); border-radius: 50%; border: 2px solid rgb(251 191 36 / 0.5); animation: nyfRing 1s ease-out both; }
+.nyf-x { position: absolute; right: max(12px, env(safe-area-inset-right)); top: max(76px, calc(env(safe-area-inset-top) + 12px)); width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.3); background: rgb(6 10 22 / 0.55); color: #fff; pointer-events: auto; }
+.nyf-card { position: fixed; z-index: 39; left: 50%; top: calc(env(safe-area-inset-top) + 180px); translate: -50% 0; display: grid; justify-items: center; gap: 6px; padding: 14px 52px 16px; border-radius: 22px; border: 1px solid rgb(255 255 255 / 0.24); background: rgb(12 20 39 / 0.72); box-shadow: 0 18px 50px rgb(0 0 0 / 0.35); animation: nyfCard 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes nyfIn { from { opacity: 0; } }
+@keyframes nyfTick { from { opacity: 0; transform: scale(1.45); } 35% { opacity: 1; } }
+@keyframes nyfYear { from { opacity: 0; transform: scale(2.2); letter-spacing: 0.12em; } }
+@keyframes nyfRing { from { opacity: 0.9; transform: scale(0.35); } to { opacity: 0; transform: scale(1.08); } }
+@keyframes nyfCard { from { opacity: 0; transform: translateY(-24px) scale(0.94); } }
+.gpush { animation: nyfCard 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
 /* Kırmızı yılbaşı kartları */
-.nye-row { display: grid; grid-auto-flow: column; grid-auto-columns: min(62vw, 250px); gap: 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-left: 16px; padding: 4px 16px 12px; scrollbar-width: none; }
-.nye-row::-webkit-scrollbar { display: none; }
-.nye-card { scroll-snap-align: start; opacity: 0; transform: translateY(46px) rotate(-3deg); transform-origin: 50% 0; }
+.nye-glide { overflow: hidden; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.nye-glide:active { cursor: grabbing; }
+.nye-glide .nye-row { width: max-content; will-change: transform; }
+.nye-scroll { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.nye-scroll::-webkit-scrollbar { display: none; }
+.nye-row { display: grid; grid-auto-flow: column; grid-auto-columns: min(62vw, 250px); gap: 14px; padding: 4px 16px 12px; position: relative; }
+.nye-card { opacity: 0; transform: translateY(46px) rotate(-3deg); transform-origin: 50% 0; }
 .nye-card:nth-child(even) { transform: translateY(46px) rotate(3deg); }
 .nye.is-on .nye-card { opacity: 1; transform: none; transition: opacity 0.5s ease-out, transform 0.75s cubic-bezier(0.22, 1.2, 0.36, 1); transition-delay: calc(var(--i) * 90ms); }
-@media (min-width: 900px) { .nye-row { grid-auto-flow: row; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; padding: 4px 32px 8px; overflow: visible; } }
+@media (min-width: 900px) { .nye-row { grid-auto-columns: 250px; gap: 18px; padding: 4px 32px 8px; } }
 @media (hover: hover) { .nye-card img { transition: transform 0.3s ease-out; } .nye-card button:hover img { transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) {
-  .nys-line { animation: none; }
-  .nys-frame, .nys-cta, .nys-bar b, .nye-card, .nye.is-on .nye-card { transition: none; }
+  .nys-line, .nyf, .nyf-num, .nyf-card, .gpush { animation: none; }
+  .nys-frame, .nys-amb img, .nys-amb b, .nys-cta, .nys-bar b, .nye-card, .nye.is-on .nye-card { transition: none; }
   .nye-card, .nye-card:nth-child(even) { opacity: 1; transform: none; }
 }

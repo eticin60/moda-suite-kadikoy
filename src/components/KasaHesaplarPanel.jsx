@@ -17,6 +17,7 @@ export const ACCOUNTS = [
   { key: 'pos', label: 'POS / Kart (banka)', icon: '💳', cur: 'TRY' },
   { key: 'gulex', label: 'Gulex Şirket IBAN', icon: '🏦', cur: 'TRY', hint: 'Airbnb ödemeleri buraya yatar' },
   { key: 'nurcan', label: 'Nurcan IBAN', icon: '👤', cur: 'TRY' },
+  { key: 'onur', label: 'Onurcan (IBAN / kart)', icon: '📣', cur: 'TRY', hint: 'Reklam bütçesi buradan ödenir' },
   { key: 'belirsiz', label: 'Hesabı belirtilmemiş', icon: '❓', cur: 'TRY' },
 ];
 const ACC = Object.fromEntries(ACCOUNTS.map((a) => [a.key, a]));
@@ -29,12 +30,15 @@ export function accountOfLedger(l) {
   if (/karma|belirsiz/.test(m)) return 'belirsiz';
   if (/airbnb|expedia|booking/.test(m)) return 'gulex';
   if (/nakit|cash/.test(m)) return cur === 'EUR' ? 'nakit_eur' : 'nakit_try';
+  if (/\bonur(can)?\b/.test(m)) return 'onur';
   if (/nurcan|şahıs|sahis/.test(m)) return 'nurcan';
   if (/pos|kart|card/.test(m)) return 'pos';
   if (/gulex|şirket|sirket|iban|havale|eft/.test(m)) return 'gulex';
   return 'belirsiz';
 }
-const METHOD_OF = { nakit_try: 'Nakit [TRY]', nakit_eur: 'Nakit [EUR]', pos: 'POS [TRY]', gulex: 'IBAN (Gulex Şirket) [TRY]', nurcan: 'IBAN (Nurcan) [TRY]' };
+// Dip not açıklamanın sonunda " 📝 " ile durur (ayrı sütun yok); ekranda kendi satırında gösterilir.
+export const splitNote = (d) => { const s = String(d || ''); const i = s.indexOf('📝'); return i < 0 ? [s, ''] : [s.slice(0, i).trim(), s.slice(i + 2).trim()]; };
+export const METHOD_OF = { nakit_try: 'Nakit [TRY]', nakit_eur: 'Nakit [EUR]', pos: 'POS [TRY]', gulex: 'IBAN (Gulex Şirket) [TRY]', nurcan: 'IBAN (Nurcan) [TRY]', onur: 'Onur [TRY]' };
 
 const KIND_LABEL = { gelir: 'Gelir', gider: 'Gider', avans_maas: 'Maaş/Avans', borc_alindi: 'Borç alındı', borc_odeme: 'Borç ödendi', virman: 'Virman', sayim: 'Kasa sayımı', acilis: 'Açılış' };
 const KIND_TONE = { gelir: 'text-emerald-300', gider: 'text-rose-300', avans_maas: 'text-rose-300', borc_alindi: 'text-sky-300', borc_odeme: 'text-amber-300', virman: 'text-violet-300', sayim: 'text-gray-300', acilis: 'text-gray-300' };
@@ -70,6 +74,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
   const [form, setForm] = useState(null); // {kind,...}
   const [split, setSplit] = useState(null); // {row, parts:{acc:amount}}
   const [busy, setBusy] = useState(false);
+  const [noteEdit, setNoteEdit] = useState(null); // {id, text}
   const [resList, setResList] = useState([]);
   const [paidCodes, setPaidCodes] = useState(() => new Set());
   const [openExp, setOpenExp] = useState(null);
@@ -296,6 +301,20 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
     void recordStaffAction?.('KASA_HAREKET', KIND_LABEL[row.kind], `${money(row.amount, row.currency)} ${row.counterparty || ''} ${row.note || ''}`.trim());
     setStatusMsg?.(`✅ ${KIND_LABEL[row.kind]} kaydedildi.`);
     setForm(null);
+    await loadMoves();
+  };
+
+  // Dip not: tutara, tarihe, hesaba dokunmaz
+  const saveNote = async (x) => {
+    const text = noteEdit.text.trim();
+    const ledgerRow = x.src === 'ledger';
+    const next = ledgerRow ? `${splitNote(x.row.description)[0]}${text ? ` 📝 ${text}` : ''}` : text || null;
+    setBusy(true);
+    const r = await supabase.from(ledgerRow ? 'finance_ledger' : 'kasa_hareket').update(ledgerRow ? { description: next } : { note: next }).eq('id', x.row.id).select('id');
+    setBusy(false);
+    if (r.error || !r.data?.length) { setStatusMsg?.(`❌ Not kaydedilmedi: ${r.error?.message || 'oturumu yenileyin'}`); return; }
+    void recordStaffAction?.('KASA_NOT', x.desc.slice(0, 60), text || 'not silindi');
+    setNoteEdit(null);
     await loadMoves();
   };
 
@@ -597,7 +616,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
               <label className="space-y-1"><span>{form.kind === 'borc_odeme' || form.kind === 'gider' ? 'Hangi hesaptan çıktı' : form.kind === 'gelir' ? 'Hangi hesaba girdi' : form.kind === 'sayim' ? 'Sayılan hesap' : 'Hangi hesaba girdi'}</span><select className={inputCls} value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value })}>{(form.kind === 'gelir' || form.kind === 'gider' ? REAL_ACCOUNTS : ACCOUNTS).map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
             )}
             {(form.kind === 'gelir' || form.kind === 'gider') && (
-              <label className="space-y-1"><span>Ne için</span><select className={inputCls} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{(form.kind === 'gelir' ? [['konaklama', 'Konaklama'], ['bahce', 'Arka Bahçe'], ['oda_ekstra', 'Oda ekstrası'], ['genel', 'Diğer']] : [['tedarik', 'Market / mutfak'], ['temizlik', 'Temizlik'], ['bakim', 'Bakım / onarım'], ['fatura', 'Fatura'], ['maas', 'Maaş / avans'], ['genel', 'Diğer']]).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+              <label className="space-y-1"><span>Ne için</span><select className={inputCls} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{(form.kind === 'gelir' ? [['konaklama', 'Konaklama'], ['bahce', 'Arka Bahçe'], ['oda_ekstra', 'Oda ekstrası'], ['genel', 'Diğer']] : [['tedarik', 'Market / mutfak'], ['temizlik', 'Temizlik'], ['bakim', 'Bakım / onarım'], ['fatura', 'Fatura'], ['reklam', 'Reklam'], ['maas', 'Maaş / avans'], ['genel', 'Diğer']]).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
             )}
             {['borc_alindi', 'borc_odeme'].includes(form.kind) && (
               <label className="space-y-1"><span>Kişi</span><input className={inputCls} list="kasa-debtors" value={form.counterparty || ''} onChange={(e) => setForm({ ...form, counterparty: e.target.value })} placeholder="ör. Bilal abi" /></label>
@@ -884,7 +903,12 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
                         <tr className="bg-white/[0.06]"><td colSpan={4} className="px-2 py-1 text-gray-200 font-bold">{fmtDate(d)} <span className="font-normal text-gray-400">• +<b className="text-emerald-300 tabular-nums">{money(dIn)}</b> • −<b className="text-rose-300 tabular-nums">{money(dOut)}</b></span></td></tr>
                         {rows.map((x) => (
                           <tr key={x.id} className="border-t border-white/5 align-top">
-                            <td className="px-2 py-1 text-gray-100 break-words"><span className={`font-semibold ${KIND_TONE[x.kind] || 'text-gray-200'}`}>{KIND_LABEL[x.kind] || x.kind}</span> • {x.desc}<div className="sm:hidden text-[10px] text-gray-500">{ACC[x.account]?.label || x.account}</div></td>
+                            <td className="px-2 py-1 text-gray-100 break-words"><span className={`font-semibold ${KIND_TONE[x.kind] || 'text-gray-200'}`}>{KIND_LABEL[x.kind] || x.kind}</span> • {x.src === 'ledger' ? splitNote(x.desc)[0] : x.desc}
+                              {x.src === 'ledger' && splitNote(x.desc)[1] && noteEdit?.id !== x.id && <div className="text-amber-200">📝 {splitNote(x.desc)[1]}</div>}
+                              {noteEdit?.id === x.id ? (
+                                <div className="mt-1 flex flex-wrap gap-1.5"><input autoFocus aria-label="Dip not" className={`${inputCls} flex-1 min-w-[160px]`} value={noteEdit.text} onChange={(e) => setNoteEdit({ id: x.id, text: e.target.value })} placeholder="ör. para Onurcan'ın hesabına geçti" /><button type="button" disabled={busy} onClick={() => saveNote(x)} className="min-h-[44px] px-3 rounded-lg bg-emerald-500 text-black font-bold disabled:opacity-50">Kaydet</button><button type="button" onClick={() => setNoteEdit(null)} className="min-h-[44px] px-3 rounded-lg bg-white/10 text-white">Vazgeç</button></div>
+                              ) : (x.src === 'ledger' || x.kind !== 'sayim') && <button type="button" onClick={() => setNoteEdit({ id: x.id, text: x.src === 'ledger' ? splitNote(x.desc)[1] : x.row.note || '' })} className="block py-1.5 text-[11px] text-sky-300 underline underline-offset-2">{(x.src === 'ledger' ? splitNote(x.desc)[1] : x.row.note) ? 'Notu düzenle' : 'Dip not ekle'}</button>}
+                              <div className="sm:hidden text-[10px] text-gray-500">{ACC[x.account]?.label || x.account}</div></td>
                             <td className={`px-2 py-1 whitespace-nowrap hidden sm:table-cell ${x.account === 'belirsiz' ? 'text-amber-300 font-bold' : 'text-gray-300'}`}>{ACC[x.account]?.icon} {ACC[x.account]?.label || x.account}</td>
                             <td className={`px-2 py-1 text-right font-bold tabular-nums whitespace-nowrap ${x.amount < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>{x.amount > 0 ? '+' : ''}{money(x.amount, x.cur)}</td>
                             <td className="px-2 py-1 text-right text-gray-400 tabular-nums whitespace-nowrap hidden sm:table-cell">{money(x.balance, x.cur)}</td>

@@ -25,7 +25,12 @@ export const newYearTargetYear = () => {
 };
 
 // Yılbaşı gece yarısı (İstanbul 00:00) epoch ms
-export const newYearTargetMs = () => Date.UTC(newYearTargetYear(), 0, 1, 0, 0, 0) - IST_OFFSET;
+// Deneme: ?sayac=70 → sayfa açıldıktan 70 sn sonra yılbaşı gibi davranır (yalnız o pencerede)
+const TEST_MS = (() => {
+  const s = typeof window === 'undefined' ? 0 : Number(new URLSearchParams(window.location.search).get('sayac'));
+  return s > 0 && s <= 3700 ? Date.now() + s * 1000 : 0;
+})();
+export const newYearTargetMs = () => TEST_MS || Date.UTC(newYearTargetYear(), 0, 1, 0, 0, 0) - IST_OFFSET;
 
 export const prefersReducedMotion = () =>
   typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -52,7 +57,7 @@ const buildWire = (segments, sag) => {
 export const NY_WARM = ['#fff1c2', '#fbbf24', '#fb923c', '#fde68a', '#fecaca', '#f59e0b'];
 
 // ---------------------------------------------------------------------------
-// Havai fişek / kar tuvali (tek canvas). mode: 'splash' (kar + havai fişek) | 'burst' (yalnız havai fişek)
+// Havai fişek / kar tuvali (tek canvas). mode: 'splash' (kar + havai fişek) | 'burst' (kısa havai fişek) | 'finale' (gece yarısı, uzun)
 // ---------------------------------------------------------------------------
 const SPARK_COLORS = ['#fbbf24', '#fde68a', '#fff7e0', '#fda4af', '#bae6fd', '#fcd34d'];
 
@@ -81,7 +86,8 @@ export const NewYearCanvas = ({ mode = 'burst', duration = 3000, onEnd, classNam
     fit();
     window.addEventListener('resize', fit);
 
-    const perBurst = small ? 22 : 40;
+    const big = mode === 'finale';
+    const perBurst = big ? (small ? 38 : 72) : small ? 22 : 40;
     const sparks = [];
     const rockets = [];
     const flakes = [];
@@ -101,7 +107,9 @@ export const NewYearCanvas = ({ mode = 'burst', duration = 3000, onEnd, classNam
 
     // Fırlatma zamanları (ms, simülasyon saati)
     const schedule =
-      mode === 'splash' ? [850, 1350, 1800, 2300] : [0, 380, 820, 1300, 1900];
+      mode === 'splash' ? [850, 1350, 1800, 2300]
+        : mode === 'finale' ? Array.from({ length: Math.floor(duration / 420) }, (_, i) => i * 420 + (i % 3) * 90)
+          : [0, 380, 820, 1300, 1900];
     let nextShot = 0;
 
     const launch = () => {
@@ -110,7 +118,7 @@ export const NewYearCanvas = ({ mode = 'burst', duration = 3000, onEnd, classNam
         x,
         y: h + 8,
         vy: -(6 + Math.random() * 2),
-        ty: h * (0.16 + Math.random() * 0.24),
+        ty: h * (big ? 0.1 + Math.random() * 0.45 : 0.16 + Math.random() * 0.24),
         color: SPARK_COLORS[Math.floor(Math.random() * SPARK_COLORS.length)],
       });
     };
@@ -118,7 +126,7 @@ export const NewYearCanvas = ({ mode = 'burst', duration = 3000, onEnd, classNam
     const explode = (x, y, color) => {
       for (let i = 0; i < perBurst; i++) {
         const a = (i / perBurst) * Math.PI * 2 + Math.random() * 0.2;
-        const sp = 1.1 + Math.random() * 2.6;
+        const sp = (1.1 + Math.random() * 2.6) * (big ? 1.7 : 1);
         sparks.push({
           x,
           y,
@@ -126,7 +134,7 @@ export const NewYearCanvas = ({ mode = 'burst', duration = 3000, onEnd, classNam
           vy: Math.sin(a) * sp,
           life: 1,
           decay: 0.011 + Math.random() * 0.009,
-          r: 1 + Math.random() * 1.1,
+          r: (1 + Math.random() * 1.1) * (big ? 1.5 : 1),
           color: Math.random() < 0.65 ? color : SPARK_COLORS[Math.floor(Math.random() * SPARK_COLORS.length)],
         });
       }
@@ -219,7 +227,7 @@ export const NewYearCanvas = ({ mode = 'burst', duration = 3000, onEnd, classNam
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
 
-      if (mode === 'burst' && simMs > duration && !sparks.length && !rockets.length) {
+      if (mode !== 'splash' && simMs > duration && !sparks.length && !rockets.length) {
         finish();
         return;
       }
@@ -236,7 +244,7 @@ export const NewYearCanvas = ({ mode = 'burst', duration = 3000, onEnd, classNam
     rafId = requestAnimationFrame(tick);
 
     // Güvenlik: burst modu en geç duration + 4 sn sonra kapanır
-    const safety = mode === 'burst' ? setTimeout(finish, duration + 4000) : 0;
+    const safety = mode !== 'splash' ? setTimeout(finish, duration + 4000) : 0;
 
     return () => {
       finished = true;
@@ -493,7 +501,7 @@ const countText = (lang, rem) => {
   return big ? `${a}h ${b}m until New Year` : `${a}m ${b}s until New Year`;
 };
 
-const happyText = (lang, year) => {
+export const happyText = (lang, year) => {
   const L = pickLang(lang);
   if (L === 'tr') return `Mutlu Yıllar ${year}`;
   if (L === 'ru') return `С Новым ${year} годом`;
@@ -501,11 +509,11 @@ const happyText = (lang, year) => {
   return `Happy New Year ${year}`;
 };
 
-const countdownState = () => {
+export const countdownState = () => {
   if (!isNewYearSeason()) return { mode: 'off' };
   const rem = newYearTargetMs() - Date.now();
   if (rem > 0) return { mode: 'count', rem };
-  return istanbulParts().d <= 2 ? { mode: 'happy', rem: 0 } : { mode: 'off', rem: 0 };
+  return TEST_MS || istanbulParts().d <= 2 ? { mode: 'happy', rem: 0 } : { mode: 'off', rem: 0 };
 };
 
 export const NewYearCountdown = ({ lang }) => {
@@ -532,7 +540,7 @@ export const NewYearCountdown = ({ lang }) => {
     return () => clearTimeout(timer);
   }, []);
 
-  // Gece yarısı geçişi (canlı) veya Ocak'ta ilk açılış (oturumda bir kez) -> kısa havai fişek
+  // Ocak'ta ilk açılış (oturumda bir kez) -> kısa havai fişek. Gece yarısının kendisi: NewYearFinale.jsx
   useEffect(() => {
     if (prefersReducedMotion()) {
       prevMode.current = st.mode;
@@ -552,8 +560,6 @@ export const NewYearCountdown = ({ lang }) => {
         }
         if (!seen) t = setTimeout(() => setBurst(true), 3400); // açılış ekranı bittikten sonra
       }
-    } else if (prevMode.current === 'count' && st.mode === 'happy') {
-      setBurst(true);
     }
     prevMode.current = st.mode;
     return () => clearTimeout(t);

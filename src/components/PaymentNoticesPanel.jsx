@@ -1,12 +1,12 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
-import { BANK_ACCOUNT } from './PaymentPanel';
 import ReceiptPreview from './ReceiptPreview';
+import ReceiptDetails from './ReceiptDetails';
 import { detectGuestLanguage } from '../lib/automationUtils';
 import { paymentApprovedText, receiptRejectedText } from '../lib/guestMessages';
 
 // Patron paneli: misafirlerin siteden yüklediği havale/EFT dekontları (tablo: payment_notices, bucket: payment_receipts).
-// Yalnızca patron oturumu (authenticated) okuyabilir; PIN'li personel göremez.
+// Patron oturumu veya PIN'li yönetici/resepsiyon görür (yetki: api/_lib/portalRest.js).
 const STATUS = {
   pending: { label: 'Kontrol bekliyor', cls: 'bg-amber-400/15 text-amber-200 border-amber-400/40' },
   approved: { label: 'Onaylandı', cls: 'bg-emerald-500/15 text-emerald-200 border-emerald-400/40' },
@@ -20,26 +20,6 @@ export default function PaymentNoticesPanel({ onPosted, apiAuth } = {}) {
   const [showAll, setShowAll] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [info, setInfo] = useState('');
-  const [aiChecks, setAiChecks] = useState({}); // { [id]: {busy, result, error} } — dekont otomatik kontrolü, karar vermez
-
-  const checkReceiptWithAi = async (r) => {
-    setAiChecks((prev) => ({ ...prev, [r.id]: { busy: true } }));
-    try {
-      const { data: signed, error: sErr } = await supabase.storage.from('payment_receipts').createSignedUrl(r.receipt_path, 300);
-      if (sErr || !signed?.signedUrl) { setAiChecks((prev) => ({ ...prev, [r.id]: { error: 'Dekont açılamadı.' } })); return; }
-      const { headers = { 'Content-Type': 'application/json' }, creds = {} } = apiAuth ? await apiAuth() : {};
-      const res = await fetch(window.location.hostname.includes('vercel.app') ? '/api/ai-parse' : 'https://panel.modasuitehotel.com/api/ai-parse', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ ...creds, mode: 'receipt_check', receipt_url: signed.signedUrl, expected: { amount: Number(r.amount || 0), guest_name: r.full_name, bank_holder: BANK_ACCOUNT.holder } }),
-      });
-      const data = await res.json();
-      if (!res.ok || data?.error) { setAiChecks((prev) => ({ ...prev, [r.id]: { error: data?.error || 'Kontrol başarısız.' } })); return; }
-      setAiChecks((prev) => ({ ...prev, [r.id]: { result: data } }));
-    } catch (e) {
-      setAiChecks((prev) => ({ ...prev, [r.id]: { error: e?.message || 'Kontrol başarısız.' } }));
-    }
-  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -49,7 +29,7 @@ export default function PaymentNoticesPanel({ onPosted, apiAuth } = {}) {
       .select('id, created_at, reservation_code, reservation_id, full_name, phone, id_number, amount, receipt_path, note, status')
       .order('created_at', { ascending: false })
       .limit(50);
-    if (err) setError('Dekontlar yüklenemedi. Patron hesabıyla giriş yaptığınızdan emin olun.');
+    if (err) setError('Dekontlar yüklenemedi. Oturumu kapatıp tekrar giriş yapın.');
     setRows(data || []);
     setLoading(false);
   }, []);
@@ -204,35 +184,9 @@ export default function PaymentNoticesPanel({ onPosted, apiAuth } = {}) {
                   </span>
                 </div>
                 {r.note && <div className="text-gray-400">Not: {r.note}</div>}
-                {(() => {
-                  const ai = aiChecks[r.id];
-                  if (!ai) return null;
-                  if (ai.busy) return <div className="text-amber-200">🔍 AI dekontu okuyor…</div>;
-                  if (ai.error) return <div className="text-rose-300">⚠️ {ai.error}</div>;
-                  const res = ai.result;
-                  if (res?.skipped === 'pdf') return <div className="text-amber-200">ℹ️ {res.note}</div>;
-                  const { matches = {}, warnings = [] } = res || {};
-                  const badge = (ok, label) => ok == null ? null : (
-                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-200' : 'bg-rose-500/20 text-rose-200'}`}>{ok ? '✓' : '✗'} {label}</span>
-                  );
-                  return (
-                    <div className="rounded-lg bg-black/30 border border-white/10 p-2 space-y-1">
-                      <div className="flex flex-wrap gap-1.5">
-                        {badge(matches.amount, 'Tutar')}
-                        {badge(matches.recipient, 'Alıcı')}
-                        {badge(matches.sender_vs_guest, 'Gönderen=Misafir')}
-                      </div>
-                      {warnings.map((w, i) => <div key={i} className="text-rose-200">⚠️ {w}</div>)}
-                    </div>
-                  );
-                })()}
+                <ReceiptDetails noticeId={r.id} apiAuth={apiAuth} auto={r.status === 'pending'} />
                 <ReceiptPreview path={r.receipt_path} defaultOpen={r.status === 'pending'} />
                 <div className="flex flex-wrap gap-2 pt-1">
-                  {r.status === 'pending' && (
-                    <button type="button" disabled={aiChecks[r.id]?.busy} onClick={() => checkReceiptWithAi(r)} className="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 font-semibold disabled:opacity-50">
-                      🔍 AI ile Kontrol Et
-                    </button>
-                  )}
                   {r.status !== 'approved' && (
                     <button type="button" disabled={busyId === r.id} onClick={() => approve(r)} className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold disabled:opacity-50">
                       {busyId === r.id ? 'İşleniyor…' : r.reservation_id ? 'Ödeme geldi • kasaya işle' : 'Ödeme geldi'}

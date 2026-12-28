@@ -70,6 +70,9 @@ import PaymentPanel from './components/PaymentPanel';
 import ReservationStatusPanel from './components/ReservationStatusPanel';
 import { IS_LITE, scrollState, stageGate } from './utils/perfGate';
 import NewYearSplash from './components/NewYearSplash';
+import NewYearFinale from './components/NewYearFinale';
+import { GuestPushPrompt, GuestPushToggle } from './components/GuestPush';
+import CookieBanner from './components/CookieBanner';
 import InstagramTablet from './components/InstagramTablet';
 import NewYearStory, { NewYearEvents, nightLabel } from './components/NewYearStory';
 import BookingGuide, { FikretNudge } from './components/BookingGuide';
@@ -2718,6 +2721,15 @@ export default function App() {
       )}
       <NewYearGarland />
       <NewYearCountdown lang={lang} />
+      <NewYearFinale
+        lang={lang}
+        blocked={Boolean(bookingModalOpen || inspectSuite || legalModal || paymentModalOpen || showSplash)}
+        onMidnight={() => { // sitede olanlar tetikler, sunucu saati denetler ve yılda bir kez gönderir
+          if (new URLSearchParams(window.location.search).has('sayac')) return;
+          setTimeout(() => { fetch('https://panel.modasuitehotel.com/api/push-notify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'guest_newyear' }) }).catch(() => {}); }, 2000 + Math.random() * 15000);
+        }}
+      />
+      <GuestPushPrompt lang={lang} ready={Boolean(cookieConsent) && !showSplash} blocked={Boolean(bookingModalOpen || inspectSuite || legalModal || paymentModalOpen)} />
 
       {/* 3 Saniyelik Liquid Glass Açılış Animasyonu */}
       {showSplash && nySplash && <NewYearSplash lang={lang} onDone={() => setShowSplash(false)} />}
@@ -4977,6 +4989,7 @@ export default function App() {
                       >
                         Çerez Tercihlerini Değiştir
                       </button>
+                      <GuestPushToggle lang={lang} className="inline-flex items-center px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/[0.06] border border-white/10 text-stone-200 hover:bg-white/[0.12] transition" />
                       </div>
                     </li>
                   </ol>
@@ -6354,53 +6367,17 @@ export default function App() {
 
       {/* KVKK Uyumlu Çerez & Analitik Onay Banner'ı */}
       {!cookieConsent && (
-        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-md z-[60] rounded-2xl bg-[#0e172c]/95 backdrop-blur-xl border border-amber-400/35 p-4 shadow-2xl text-xs text-stone-200 space-y-3">
-          <div className="font-semibold text-amber-300 flex items-center gap-1.5">
-            <span>🍪</span> Çerezler &amp; Deneyim İyileştirme
-          </div>
-          <p className="text-[11px] text-stone-300 leading-relaxed">
-            Zorunlu çerezler sitenin çalışması içindir. Analitik ve reklam (Google) çerezleri yalnızca onayınızla kullanılır; onayı dilediğiniz zaman geri alabilirsiniz. <a href="/kvkk-aydinlatma-metni.html" target="_blank" rel="noopener noreferrer" className="underline text-amber-300">Aydınlatma Metni</a>
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={async () => {
-                setCookieConsent('all');
-                setCookieConsentState('all');
-                if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
-                  window.gtag('consent', 'update', {
-                    ad_storage: 'granted',
-                    ad_user_data: 'granted',
-                    ad_personalization: 'granted',
-                    analytics_storage: 'granted',
-                  });
-                }
-                trackSiteEvent('cookie_accept_all', {}, lang);
-              }}
-              className="flex-1 py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-bold"
-            >
-              Tüm Çerezleri Kabul Et
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setCookieConsent('essential_only');
-                setCookieConsentState('essential_only');
-                if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
-                  window.gtag('consent', 'update', {
-                    ad_storage: 'denied',
-                    ad_user_data: 'denied',
-                    ad_personalization: 'denied',
-                    analytics_storage: 'denied',
-                  });
-                }
-              }}
-              className="flex-1 py-2 px-3 rounded-xl bg-stone-100 hover:bg-white text-stone-950 font-bold"
-            >
-              Sadece Zorunlu Çerezler
-            </button>
-          </div>
-        </div>
+        <CookieBanner
+          lang={lang}
+          onChoose={(all) => {
+            const v = all ? 'all' : 'essential_only';
+            setCookieConsent(v);
+            setCookieConsentState(v);
+            const g = all ? 'granted' : 'denied';
+            window.gtag?.('consent', 'update', { ad_storage: g, ad_user_data: g, ad_personalization: g, analytics_storage: g });
+            if (all) trackSiteEvent('cookie_accept_all', {}, lang);
+          }}
+        />
       )}
     </div>
   );

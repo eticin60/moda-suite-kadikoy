@@ -26,9 +26,9 @@ test('personel PIN tablosu ve bilinmeyen tablolar herkese kapalı', () => {
 
 test('gömülü ilişkiyle izinsiz tabloya sızılamaz', () => {
   no('reception', 'GET', '/rest/v1/rooms?select=*,staff_members(*)');
-  no('reception', 'GET', '/rest/v1/reservations?select=*,payment_notices(*)');
-  no('reception', 'GET', '/rest/v1/reservations?select=id,x:payment_notices!fk_x(*)');
-  no('reception', 'GET', '/rest/v1/reservations?select=id,...payment_notices(id)');
+  no('technical', 'GET', '/rest/v1/reservations?select=*,payment_notices(*)');
+  no('technical', 'GET', '/rest/v1/reservations?select=id,x:payment_notices!fk_x(*)');
+  no('reception', 'GET', '/rest/v1/reservations?select=id,...ota_payouts(id)');
   no('patron', 'GET', '/rest/v1/reservations?select=%22staff_members%22(*)');
   ok('patron', 'GET', '/rest/v1/reservations?select=*,rooms(room_number),reservation_guests(*)');
   assert.deepEqual(embeddedNames('*, rooms(room_number), y:folio_order_items!a!inner(*)'), ['rooms', 'folio_order_items']);
@@ -57,6 +57,13 @@ test('mesaj kuyruğu ve dekont', () => {
   no('patron', 'POST', '/rest/v1/automation_logs', { job_name: 'push_subscription' });
   assert.match(checkRequest('patron', 'GET', '/rest/v1/automation_logs?select=*').path, /not\.like\.push_/);
   ok('patron', 'POST', '/storage/v1/object/sign/payment_receipts/receipts/a-1.jpg', {});
-  no('reception', 'POST', '/storage/v1/object/sign/payment_receipts/receipts/a-1.jpg', {});
+  ok('reception', 'POST', '/storage/v1/object/sign/payment_receipts/receipts/a-1.jpg', {});
+  no('technical', 'POST', '/storage/v1/object/sign/payment_receipts/receipts/a-1.jpg', {});
+  ok('reception', 'GET', '/rest/v1/payment_notices?select=*,reservations(id,rooms(room_number,name))&limit=200');
+  ok('reception', 'PATCH', '/rest/v1/payment_notices?id=eq.a&status=eq.pending&select=id', { status: 'approved', reviewed_at: 'x' });
+  no('reception', 'PATCH', '/rest/v1/payment_notices?id=eq.a', { amount: 1 });
+  no('reception', 'PATCH', '/rest/v1/payment_notices?id=eq.a', { status: 'paid' });
+  no('reception', 'DELETE', '/rest/v1/payment_notices?id=eq.a');
+  no('kitchen', 'GET', '/rest/v1/payment_notices?select=*');
   no('patron', 'POST', '/storage/v1/object/sign/id_documents/x.jpg', {});
 });

@@ -17,10 +17,13 @@ const FRONT = {
   finance_ledger: 'I', folio_orders: 'S', folio_order_items: 'S', table_reservations: 'SU', garden_tables: 'S',
   cafe_menu_items: 'S', cafe_inventory: 'S', housekeeping_logs: 'SI', cameras: 'S', automation_logs: 'SI',
 };
+// Resepsiyon dekontları görür, onaylar veya reddeder (sahibinin kararı, 28.12.2026). Tutar ve kişi bilgisi değiştirilemez.
+const RECEPTION = { ...FRONT, payment_notices: 'SU' };
+const NOTICE_FIELDS = new Set(['status', 'reviewed_at', 'note']);
 const RULES = {
   patron: MANAGER,
   developer: MANAGER,
-  reception: FRONT,
+  reception: RECEPTION,
   technical: FRONT,
   kitchen: { rooms: 'S', folio_orders: 'S', folio_order_items: 'S', cafe_menu_items: 'SIU', cafe_inventory: 'SU' },
   housekeeping: { rooms: 'S', housekeeping_logs: 'S' },
@@ -51,9 +54,10 @@ export function checkRequest(role, method, path, body) {
   const rules = RULES[String(role || '').toLowerCase()];
   if (!rules) return deny('Bu işlem için yetkiniz yok');
   const manager = rules === MANAGER;
+  const receipts = String(rules.payment_notices || '').includes('S');
 
   if (/^\/storage\/v1\/object\/sign\/payment_receipts\/receipts\/[A-Za-z0-9._\-/]+$/.test(u.pathname) && m === 'POST') {
-    return manager ? { ok: true, path: u.pathname, body: { expiresIn: 300 } } : deny('Dekontları yalnız yönetici açabilir');
+    return receipts ? { ok: true, path: u.pathname, body: { expiresIn: 300 } } : deny('Dekontları yalnız yönetici ve resepsiyon açabilir');
   }
   if (u.pathname === '/rest/v1/rpc/sync_ota_payouts_to_ledger' && m === 'POST') {
     return manager ? { ok: true, path: u.pathname, body: {} } : deny('Bu işlem için yetkiniz yok');
@@ -70,6 +74,10 @@ export function checkRequest(role, method, path, body) {
   if (op === 'U' || op === 'D') {
     const target = [...u.searchParams.entries()].some(([k, v]) => /^(id|reservation_id|order_id|room_id|external_uid)$/.test(k) && /^(eq|in)\./.test(v));
     if (!target) return deny('Hangi kaydın değişeceği belirtilmeli', 400);
+  }
+  if (table === 'payment_notices' && op === 'U' && !manager) {
+    const row = body && typeof body === 'object' && !Array.isArray(body) ? body : null;
+    if (!row || Object.keys(row).some((k) => !NOTICE_FIELDS.has(k)) || (row.status && !['pending', 'approved', 'rejected'].includes(row.status))) return deny('Dekontta yalnız onay durumu değiştirilebilir');
   }
   if (op === 'I') {
     const rows = Array.isArray(body) ? body : [body];
