@@ -133,3 +133,54 @@ export function airbnbNetByCode(rows) {
   }
   return m;
 }
+
+// ── "… tutarında bir ödeme gönderdik" maili → ota_payouts ──
+// Airbnb parayı gönderimden 7 gün sonra geçirir; hafta sonuna denk gelirse önceki cuma (Aralık 2026: 21/21 ödemede tuttu).
+const shiftDay = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export function airbnbArrivalDate(sentIso) {
+  const d = shiftDay(sentIso, 7);
+  const w = new Date(`${d}T12:00:00Z`).getUTCDay();
+  return w === 6 ? shiftDay(d, -1) : w === 0 ? shiftDay(d, -2) : d;
+}
+
+export function parseAirbnbPayoutMail(subject = '', body = '') {
+  if (!/ödeme\s*gönderdik|sent\s*you\s*a\s*payout|payout\s*(?:of|was\s*sent|sent)/i.test(subject)) return null;
+  const m = String(subject).match(/\d{1,3}(?:[.,]\d{3})*[.,]\d{2}(?!\d)/);
+  if (!m) return null;
+  // Son ayraç kuruş ayracıdır: "9.279,60" ve "9,279.60"
+  const amount = Number(`${m[0].slice(0, -3).replace(/[.,]/g, '')}.${m[0].slice(-2)}`);
+  if (!(amount > 0)) return null;
+  const currency = /€|\bEUR\b/i.test(subject) ? 'EUR' : /\$|\bUSD\b/i.test(subject) ? 'USD' : 'TRY';
+  const codes = [...new Set(String(body).toUpperCase().match(/\bHM[A-Z0-9]{8}\b/g) || [])];
+  return { amount, currency, codes };
+}
+
+// nets: { onay kodu: beklenen net }. Birden çok konaklamalı ödemede pay, ancak beklenenlerin toplamı ödemeyi tutuyorsa yazılır.
+export function payoutRowsFromMail({ mail, messageId, sentOn, reservations = {}, nets = {} }) {
+  const ref = `MAIL-${messageId}`;
+  const base = { channel: 'airbnb', payout_ref: ref, line_date: sentOn, arrival_date: airbnbArrivalDate(sentOn), currency: mail.currency, imported_by: 'gmail' };
+  const sum = mail.codes.reduce((t, c) => t + Number(nets[c] || 0), 0);
+  const known = mail.codes.length > 1 && Math.abs(sum - mail.amount) < 1;
+  return [
+    { ...base, line_type: 'payout', line_key: `payout:${ref}`, confirmation_code: null, reservation_id: null, amount: mail.amount, paid_out: mail.amount },
+    ...mail.codes.map((c) => ({
+      ...base, line_type: 'reservation', line_key: `reservation:${c}:${ref}`, confirmation_code: c, reservation_id: reservations[c] || null,
+      amount: mail.codes.length === 1 ? mail.amount : known ? Number(nets[c]) : null, paid_out: null,
+    })),
+  ];
+}
+
+const dayGap = (a, b) => Math.abs(Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) / 86400000;
+export const samePayout = (a, b) => Math.abs(Number(a.paid_out ?? a.amount ?? 0) - Number(b.paid_out ?? b.amount ?? 0)) < 0.01
+  && a.line_date && b.line_date && dayGap(a.line_date, b.line_date) <= 3;
+
+// Resmî dosya (CSV) sonradan gelince mailden açılan geçici ödeme onunla değiştirilir; kasaya ikinci kez yazılmaz.
+export function mailPayoutTwins(existing, csvLines) {
+  const mails = (existing || []).filter((x) => x.line_type === 'payout' && String(x.payout_ref || '').startsWith('MAIL-'));
+  const out = [];
+  (csvLines || []).filter((x) => x.line_type === 'payout' && x.payout_ref).forEach((c) => {
+    const i = mails.findIndex((m) => samePayout(m, c));
+    if (i >= 0) out.push({ mailRef: mails.splice(i, 1)[0].payout_ref, ref: c.payout_ref });
+  });
+  return out;
+}

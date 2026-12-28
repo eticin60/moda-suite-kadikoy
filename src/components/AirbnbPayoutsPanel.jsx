@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
-import { TAKEOVER_DATE, airbnbNetByCode, parseAirbnbPayoutCsv, reservationAirbnbCode, toPayoutDbRow } from '../lib/otaPayouts';
+import { mailPayoutTwins, TAKEOVER_DATE, airbnbNetByCode, parseAirbnbPayoutCsv, reservationAirbnbCode, toPayoutDbRow } from '../lib/otaPayouts';
 
 // Kasa & Ciro → Airbnb Ödemeleri: Airbnb'nin bankaya yatırdığı paralar, rezervasyon bazında komisyon/net
 // ve panel kayıtlarıyla mutabakat (tutar farkı, iptal/geri alınan ödeme, ödemesi görünmeyen rezervasyon).
@@ -122,6 +122,15 @@ export default function AirbnbPayoutsPanel({ onOpenRoom, setStatusMsg, setConfir
       const { lines, skipped } = parseAirbnbPayoutCsv(await f.text());
       const payload = lines.map((l) => toPayoutDbRow(l, { reservation_id: (l.confirmation_code && resByCode.get(l.confirmation_code)?.id) || null, imported_by: staffName }));
       if (!payload.length) throw new Error('Dosyada aktarılacak satır bulunamadı.');
+      // Mailden açılmış geçici ödemeler resmî referansa çevrilir (kasada çift kayıt olmasın)
+      const { data: mailRows, error: mailErr } = await supabase.from('ota_payouts').select('line_type,payout_ref,line_date,paid_out,amount').eq('channel', 'airbnb').eq('line_type', 'payout').like('payout_ref', 'MAIL-%');
+      if (mailErr) throw mailErr;
+      for (const t of mailPayoutTwins(mailRows, lines)) {
+        const u = await supabase.from('finance_ledger').update({ external_uid: `airbnb-payout:${t.ref}` }).eq('external_uid', `airbnb-payout:${t.mailRef}`);
+        if (u.error) throw u.error;
+        const d = await supabase.from('ota_payouts').delete().eq('channel', 'airbnb').eq('payout_ref', t.mailRef);
+        if (d.error) throw d.error;
+      }
       const { error } = await supabase.from('ota_payouts').upsert(payload, { onConflict: 'channel,line_key' });
       if (error) throw error;
       await recordStaffAction?.('OTA_ODEME_AKTARIM', 'AIRBNB', `${payload.length} satır aktarıldı (${skipped.length} devir öncesi atlandı) • ${f.name}`);

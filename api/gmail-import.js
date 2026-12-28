@@ -1,3 +1,5 @@
+import { parseAirbnbPayoutMail, payoutRowsFromMail, samePayout } from '../src/lib/otaPayouts.js';
+
 // Airbnb / Expedia / Booking.com / Hotels.com onay e-postalarını ayrıştırıp Supabase'e işler
 const MONTHS = {
   oca: '01', ocak: '01', jan: '01', january: '01',
@@ -212,6 +214,24 @@ async function upsertPrimaryGuest(baseUrl, headers, reservationId, name) {
   }
 }
 
+// Aynı ödeme daha önce (CSV veya ekrandan) girildiyse ikinci kez yazılmaz.
+async function savePayoutMail({ baseUrl, headers, mail, messageId }) {
+  const sentOn = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+  const get = async (q) => { const r = await fetch(`${baseUrl}/rest/v1/${q}`, { headers }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
+  const same = await get(`ota_payouts?channel=eq.airbnb&line_type=eq.payout&paid_out=eq.${mail.amount}&select=payout_ref,line_date,paid_out`);
+  const dup = same.find((x) => samePayout(x, { paid_out: mail.amount, line_date: sentOn }));
+  if (dup) return `zaten var: ${dup.payout_ref}`;
+  const res = mail.codes.length ? await get(`reservations?external_reservation_id=in.(${mail.codes.join(',')})&status=neq.cancelled&select=id,external_reservation_id,net_payout_to_hotel`) : [];
+  const rows = payoutRowsFromMail({
+    mail, messageId, sentOn,
+    reservations: Object.fromEntries(res.map((r) => [r.external_reservation_id, r.id])),
+    nets: Object.fromEntries(res.map((r) => [r.external_reservation_id, Number(r.net_payout_to_hotel || 0)])),
+  });
+  const ins = await fetch(`${baseUrl}/rest/v1/ota_payouts?on_conflict=channel,line_key`, { method: 'POST', headers: { ...headers, Prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify(rows) });
+  if (!ins.ok) throw new Error(`HTTP ${ins.status}`);
+  return `yazıldı: ${rows.length} satır`;
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -234,6 +254,16 @@ export default async function handler(req, res) {
 
   const parsed = parseOtaEmail(subject, body);
   let resAction = 'logged_only';
+
+  // Airbnb "ödeme gönderdik" maili: ödeme ota_payouts'a yazılır, bankaya geçtiği gün kasaya kendiliğinden işlenir.
+  const payoutMail = parsed.channel === 'airbnb' && messageId ? parseAirbnbPayoutMail(subject, body) : null;
+  let payoutAction = null;
+  if (payoutMail && baseUrl && secret) {
+    try { payoutAction = await savePayoutMail({ baseUrl, headers, mail: payoutMail, messageId: String(messageId).slice(0, 60) }); } catch (e) { payoutAction = `hata: ${String(e?.message || e).slice(0, 120)}`; }
+    // Tek konaklamalı ödemede konu satırındaki tutar kesindir; metinden tahmin edilen tutarın yerine geçer.
+    parsed.amount = payoutMail.amount;
+    parsed.currency = payoutMail.currency;
+  }
 
   const hasStay = Boolean(parsed.check_in && parsed.check_out && parsed.check_out > parsed.check_in);
   // Misafir mesajlaşma zincirleri ("YNT: …", "RE: …"): içindeki "iptal" vb. kelimeler misafirin yazısıdır,
@@ -265,7 +295,7 @@ export default async function handler(req, res) {
       const byStay = await byStayResp.json().catch(() => []);
       existing = Array.isArray(byStay) && byStay.length === 1 ? byStay : [];
     }
-    if (Array.isArray(existing) && existing.length > 0) {
+    if (Array.isArray(existing) && existing.length > 0 && !(payoutMail && payoutMail.codes.length > 1)) {
       const ex = existing[0];
       // Notlar ASLA ezilmez: yeni bilgi mevcut notun sonuna eklenir (oda siparişleri, ekstralar korunur).
       const appendNote = (add) => {
@@ -433,7 +463,7 @@ export default async function handler(req, res) {
     body: JSON.stringify({
       job_name: 'gmail-import',
       status: resAction,
-      details: { messageId, subject, parsed },
+      details: { messageId, subject, parsed, ...(payoutAction ? { payout: payoutAction } : {}) },
     }),
   });
 

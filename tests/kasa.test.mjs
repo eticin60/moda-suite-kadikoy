@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTutar, periodRange, ciroSummary, periodReport } from '../src/lib/kasaMath.js';
+import { parseTutar, periodRange, ciroSummary, periodReport, airbnbPaidMap, monthStatement, otaAudit } from '../src/lib/kasaMath.js';
 
 test('tutar okuma: Türkçe ve İngilizce klavye', () => {
   const cases = { '2500': 2500, '2.500': 2500, '2,500': 2500, '2500.50': 2500.5, '2500,5': 2500.5, '2.500,75': 2500.75, '2,500.75': 2500.75, '1.234.567': 1234567, '₺ 4.000': 4000, '0,125': 0.125, '': 0, 'abc': 0 };
@@ -72,4 +72,32 @@ test('dönem raporu: gecelik ciro gecelere bölünür, para girdiği günde gör
   assert.deepEqual(week.map((x) => [x.from, x.to, x.gecelik]), [['2026-12-26', '2026-12-27', 1100], ['2026-12-28', '2026-12-29', 550]]);
   assert.deepEqual(periodRange('last7', '2026-12-28'), { from: '2026-12-22', to: '2026-12-28' });
   assert.deepEqual(periodRange('yesterday', '2027-01-01'), { from: '2026-12-31', to: '2026-12-31' });
+});
+
+test('Airbnb iptal edip parayı geri aldıysa satış sayılmaz; aylık döküm alınan + alacak', () => {
+  const today = '2026-12-28';
+  const paid = airbnbPaidMap([
+    { line_type: 'reservation', confirmation_code: 'HM9B4AK3NM', amount: 7733.17, arrival_date: '2026-12-16' },
+    { line_type: 'adjustment', confirmation_code: 'HM9B4AK3NM', amount: -7733.17, arrival_date: '2026-12-18' },
+    { line_type: 'reservation', confirmation_code: 'HMAAAAAAA1', amount: 900, arrival_date: '2026-12-20' },
+    { line_type: 'reservation', confirmation_code: 'HMAAAAAAA2', amount: 500, arrival_date: '2027-01-04' },
+  ], today);
+  const R = (o) => ({ status: 'checked_out', currency: 'TRY', check_out: '2026-12-15', payment_collector: 'airbnb_payout', channel: 'airbnb', ...o });
+  const reservations = [
+    R({ id: 1, external_reservation_id: 'HM9B4AK3NM', check_in: '2026-12-08', guest_paid_total: 9500 }),
+    R({ id: 2, external_reservation_id: 'HMAAAAAAA1', check_in: '2026-12-12', guest_paid_total: 1100, net_payout_to_hotel: 900 }),
+    R({ id: 3, external_reservation_id: 'HMAAAAAAA2', check_in: '2026-12-27', check_out: '2026-12-28', guest_paid_total: 610, net_payout_to_hotel: 500 }),
+    R({ id: 4, external_reservation_id: 'HMAAAAAAA3', check_in: '2027-01-02', check_out: '2027-01-03', guest_paid_total: 370, net_payout_to_hotel: 300 }),
+    R({ id: 5, channel: 'expedia', payment_collector: 'expedia_payout', currency: 'EUR', check_in: '2026-12-25', check_out: '2026-12-27', guest_paid_total: 12, net_payout_to_hotel: 10 }),
+    R({ id: 6, channel: 'direct', payment_collector: 'hotel_cash', check_in: '2026-12-20', check_out: '2026-12-21', guest_paid_total: 2000, remaining_balance: 500 }),
+    R({ id: 7, external_reservation_id: 'HMAAAAAAA7', check_in: '2026-12-20', check_out: '2026-12-21', guest_paid_total: 1000, net_payout_to_hotel: 800 }),
+  ];
+  const [dec, jan] = monthStatement({ reservations, paid, from: '2026-12-01', today, fx: { EUR: 50 }, ledger: [{ entry_date: '2026-12-15', entry_type: 'gider', amount: 700, payment_method: 'Nakit [TRY]' }] });
+  assert.equal(dec.satis, 900 + 500 + 500 + 2000 + 800);
+  assert.equal(dec.alinan, 900 + 1500);
+  assert.equal(dec.alacak, 500 + 500 + 500 + 800);
+  assert.equal(dec.gider, 700);
+  assert.deepEqual([jan.satis, jan.ileri], [0, 300]);
+  const a = Object.fromEntries(otaAudit({ reservations, paid, today, from: '2026-12-01' }).map((x) => [x.id, [x.durum, x.sorun]]));
+  assert.deepEqual(a, { 1: ['iptal', false], 2: ['geldi', false], 3: ['yolda', false], 5: ['talep', true], 7: ['gecikti', true] });
 });

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
-import { parseTutar, periodRange, ciroSummary, periodReport, addDaysIso } from '../lib/kasaMath';
+import { parseTutar, periodRange, ciroSummary, periodReport, addDaysIso, airbnbPaidMap, monthStatement, otaAudit } from '../lib/kasaMath';
 
 // Kasa = paranın NEREDE durduğu. Her hareket bir hesaba yazılır:
 //   finance_ledger (gelir/gider)  +  kasa_hareket (borç, borç ödeme, virman, sayım, açılış)
@@ -73,6 +73,9 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
   const [paidCodes, setPaidCodes] = useState(() => new Set());
   const [openExp, setOpenExp] = useState(null);
   const [payoutsOnWay, setPayoutsOnWay] = useState([]);
+  const [payoutRows, setPayoutRows] = useState([]);
+  const [openMonth, setOpenMonth] = useState('');
+  const [auditAll, setAuditAll] = useState(false);
   const eurRate = Number(fxRates.EUR || 0) || 0;
 
   const loadMoves = useCallback(async () => {
@@ -90,6 +93,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
     if (!ob.error) setObligations(ob.data || []);
     if (!rs.error) setResList((rs.data || []).filter((r) => !['cancelled', 'no_show', 'blocked'].includes(r.status)));
     if (!op.error) {
+      setPayoutRows(op.data || []);
       setPaidCodes(new Set((op.data || []).filter((x) => x.line_type !== 'payout' && x.confirmation_code).map((x) => String(x.confirmation_code).toUpperCase())));
       setPayoutsOnWay((op.data || []).filter((x) => x.line_type === 'payout' && x.arrival_date && x.arrival_date > todayIst() && Number(x.paid_out ?? x.amount ?? 0) > 0));
     }
@@ -429,10 +433,20 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
   }), [ledger, expected, period, custom, today, eurRate]);
   // Gün / hafta / ay raporu: geçmiş dönemde bugüne kadar, gelecek dönemde rezervasyonlara göre
   const repRange = { from: activeRange.from < LEDGER_FROM ? LEDGER_FROM : activeRange.from, to: activeRange.from > today ? activeRange.to : activeRange.to < today ? activeRange.to : today };
+  const paid = useMemo(() => airbnbPaidMap(payoutRows, today), [payoutRows, today]);
   const report = useMemo(() => periodReport({
-    ledger, reservations: resList, range: repRange, group: repGroup, fx: { EUR: eurRate, USD: Number(fxRates.USD || 0) },
+    ledger, reservations: resList, range: repRange, group: repGroup, fx: { EUR: eurRate, USD: Number(fxRates.USD || 0) }, paid,
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [ledger, resList, repRange.from, repRange.to, repGroup, eurRate]);
+  }), [ledger, resList, repRange.from, repRange.to, repGroup, eurRate, paid]);
+  const statement = useMemo(() => monthStatement({
+    ledger, reservations: resList, paid, from: LEDGER_FROM, today, fx: { EUR: eurRate, USD: Number(fxRates.USD || 0) },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [ledger, resList, paid, today, eurRate]);
+  const audit = useMemo(() => otaAudit({ reservations: resList, paid, today, from: LEDGER_FROM }), [resList, paid, today]);
+  const auditBad = audit.filter((x) => x.sorun);
+  const AUDIT_TONE = { geldi: 'text-emerald-300', yolda: 'text-sky-300', bekliyor: 'text-gray-300', toplu: 'text-gray-300', iptal: 'text-gray-400', fark: 'text-amber-300', talep: 'text-amber-300', gecikti: 'text-rose-300', kod: 'text-rose-300' };
+  const AUDIT_LABEL = { geldi: '✅ Geldi', yolda: '🚚 Yolda', bekliyor: '⏳ Bekliyor', toplu: '📦 Toplu ödeme', iptal: '↩️ İptal', fark: '⚠️ Fark', talep: '📨 Talep gönder', gecikti: '⛔ Gecikti', kod: '❓ Kod yok' };
+  const trDates = (s) => s.replace(/(\d{4})-(\d{2})-(\d{2})/g, '$3.$2.$1');
   const repSum = report.reduce((t, x) => ({ dolu: t.dolu + x.dolu, gecelik: t.gecelik + x.gecelik, giren: t.giren + x.giren, gider: t.gider + x.gider + x.borc }), { dolu: 0, gecelik: 0, giren: 0, gider: 0 });
   const DAYS_TR = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
   const repLabel = (x) => (repGroup === 'month' ? `${mName(x.key)} ${x.key.slice(0, 4)}` : repGroup === 'week' ? `${fmtDate(x.from).slice(0, 5)} – ${fmtDate(x.to).slice(0, 5)}` : `${fmtDate(x.key).slice(0, 5)} ${DAYS_TR[new Date(`${x.key}T12:00:00Z`).getUTCDay()]}`);
@@ -647,7 +661,59 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
         </div>
       )}
 
-      {/* 2) Gelecek para */}
+      {/* 2) Ay ay döküm */}
+      {statement.length > 0 && (
+        <div className={box}>
+          <div className={boxHead}><span className="font-bold text-white text-[13px]">🗓️ Ay ay döküm</span><span className="text-[10.5px] text-gray-400">o ay giriş yapan misafirlerin parası • aya dokun → kaynaklar</span></div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-[12px]">
+              <thead><tr className="border-b border-white/10"><th className={thL}>Ay</th><th className={`${th} text-white`}>Satış</th><th className={th}>Aldık</th><th className={th}>Alacağız</th><th className={th}>İleri</th><th className={th}>Gider</th></tr></thead>
+              <tbody>
+                {statement.filter((m) => m.satis || m.ileri || m.gider || m.borc).map((m) => (
+                  <React.Fragment key={m.key}>
+                    <tr onClick={() => setOpenMonth(openMonth === m.key ? '' : m.key)} className="border-b border-white/5 cursor-pointer hover:bg-white/[0.03]">
+                      <td className="px-2 py-2 text-gray-100 font-semibold whitespace-nowrap">{openMonth === m.key ? '▾' : '▸'} {mName(m.key)} {m.key.slice(0, 4)}</td>
+                      <td className={`${td} font-bold text-white`}>{m.satis ? money(m.satis) : '—'}</td>
+                      <td className={`${td} text-emerald-300`}>{m.alinan ? money(m.alinan) : '—'}</td>
+                      <td className={`${td} text-amber-300`}>{m.alacak > 0.5 ? money(m.alacak) : '—'}</td>
+                      <td className={`${td} text-gray-400`}>{m.ileri ? money(m.ileri) : '—'}</td>
+                      <td className={`${td} text-rose-300`}>{m.gider + m.borc ? money(m.gider + m.borc) : '—'}</td>
+                    </tr>
+                    {openMonth === m.key && Object.entries(m.kaynak).map(([k, v]) => (
+                      <tr key={k} className="bg-black/30 text-[11.5px]">
+                        <td className="pl-6 pr-2 py-1.5 text-gray-300">{SRC_LABEL[k] || k}{v.adet ? <span className="text-gray-500"> ({v.adet})</span> : null}</td>
+                        <td className={`${td} text-gray-100`}>{v.satis ? money(v.satis) : '—'}</td><td className={`${td} text-emerald-300`}>{v.alinan ? money(v.alinan) : '—'}</td><td className={`${td} text-amber-300`}>{v.alacak > 0.5 ? money(v.alacak) : '—'}</td><td className={`${td} text-gray-400`}>{v.ileri ? money(v.ileri) : '—'}</td><td className={td} />
+                      </tr>
+                    ))}
+                  </React.Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="px-3 py-1.5 text-[10.5px] text-gray-400 border-t border-white/10">Satış = aldık + alacağız (otele kalan net, ekstralar hariç). İleri: misafir henüz gelmedi, iptal olabilir.</div>
+        </div>
+      )}
+
+      {/* 2b) Airbnb / Expedia denetimi */}
+      {audit.length > 0 && (
+        <div className={box}>
+          <div className={boxHead}>
+            <span className="font-bold text-white text-[13px]">🔎 Airbnb & Expedia takibi {auditBad.length ? <span className="text-amber-300 font-semibold">• {auditBad.length} iş var</span> : <span className="text-emerald-300 font-semibold">• sorun yok</span>}</span>
+            <button type="button" onClick={() => setAuditAll(!auditAll)} className="min-h-[36px] px-2.5 rounded-lg bg-white/10 text-gray-100 font-bold text-[11px]">{auditAll ? 'Yalnız sorunlar' : `Hepsini göster (${audit.length})`}</button>
+          </div>
+          <div className="px-3 py-1.5 text-[11.5px] text-gray-300 flex flex-wrap gap-x-3 gap-y-1">{['geldi', 'yolda', 'bekliyor', 'iptal'].map((k) => { const n = audit.filter((x) => x.durum === k).length; return n ? <span key={k} className={AUDIT_TONE[k]}>{AUDIT_LABEL[k]}: <b>{n}</b></span> : null; })}</div>
+          <div className="max-h-[360px] overflow-y-auto divide-y divide-white/5">
+            {(auditAll ? audit : auditBad).map((x) => (
+              <div key={x.id} className="flex items-center justify-between gap-2 px-3 py-2 text-[12px]">
+                <div className="min-w-0"><div className="text-gray-100">{x.src === 'airbnb' ? '🏠' : '✈️'} Oda {x.r.rooms?.room_number || '?'} • {fmtDate(x.r.check_in).slice(0, 5)}–{fmtDate(x.r.check_out).slice(0, 5)} <span className="text-gray-500">{x.r.external_reservation_id || x.r.reservation_code}</span></div><div className="text-[11px] text-gray-400">{trDates(x.metin)}</div></div>
+                <div className="shrink-0 text-right"><div className={`font-bold ${AUDIT_TONE[x.durum]}`}>{AUDIT_LABEL[x.durum]}</div><div className="tabular-nums text-gray-200">{money(x.gelen ?? x.beklenen, x.cur)}</div></div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 2c) Gelecek para */}
       {expected.length > 0 && (
         <div id="kasa-gelecek" className={`${box} scroll-mt-24`}>
           <div className={boxHead}><span className="font-bold text-white text-[13px]">Alınacak para (ayrıntı)</span><span className="text-[10.5px] text-gray-400">ödeme gününe göre • satıra dokun → liste{expected.some((g) => g.est) ? ' • ~ tahmini net' : ''}</span></div>

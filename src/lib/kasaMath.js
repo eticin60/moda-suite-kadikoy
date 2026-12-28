@@ -83,7 +83,30 @@ export function ciroSummary({ ledger = [], expected = [], range, today, fx = {} 
 // Gecelik ciro: rezervasyonun otele kalan neti, kalınan gecelere eşit bölünür. Para ne zaman yatarsa yatsın
 // o günün gerçek satışını gösterir (Airbnb parası 1 hafta, Expedia ~1 ay sonra gelir).
 const AIRBNB_NET = 0.814; // net bilinmiyorsa: %18,6 Airbnb kesintisi
-export function netOfReservation(r) {
+export const airbnbCode = (r) => {
+  const d = String(r.external_reservation_id || '').toUpperCase();
+  if (/^HM[A-Z0-9]{6,12}$/.test(d)) return d;
+  return (String(r.reservation_code || '').toUpperCase().match(/HM[A-Z0-9]{8}/) || [''])[0];
+};
+
+// Airbnb ödeme satırları → { onay kodu: { net, gelen, son, eksik } }. gelen: bankaya geçen kısım; eksik: payı bilinmeyen satır var.
+export function airbnbPaidMap(rows = [], today = '') {
+  const m = {};
+  rows.forEach((x) => {
+    if (x.line_type === 'payout' || !x.confirmation_code) return;
+    const o = m[String(x.confirmation_code).toUpperCase()] || (m[String(x.confirmation_code).toUpperCase()] = { net: 0, gelen: 0, son: '', eksik: false });
+    if (x.amount === null || x.amount === undefined) o.eksik = true;
+    o.net += Number(x.amount || 0);
+    if (x.arrival_date && x.arrival_date <= today) o.gelen += Number(x.amount || 0);
+    if (x.arrival_date > o.son) o.son = x.arrival_date;
+  });
+  return m;
+}
+
+// paid verilirse Airbnb'nin GERÇEKTEN ödediği tutar esas alınır (Airbnb iptal edip geri aldıysa 0).
+export function netOfReservation(r, paid = {}) {
+  const p = r.channel === 'airbnb' ? paid[airbnbCode(r)] : null;
+  if (p && !p.eksik) return Math.max(0, p.net);
   const gross = Number(r.guest_paid_total || 0); const net = Number(r.net_payout_to_hotel || 0);
   if (gross <= 0) return 0;
   if (net > 0) return net;
@@ -93,7 +116,7 @@ export function netOfReservation(r) {
 const mondayOf = (d) => addDaysIso(d, -((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7));
 
 // Gün / hafta / ay raporu: [{ key, from, to, dolu, gecelik, giren, gider, borc }]. Boş günler de listelenir.
-export function periodReport({ ledger = [], reservations = [], range, group = 'day', fx = {} }) {
+export function periodReport({ ledger = [], reservations = [], range, group = 'day', fx = {}, paid = {} }) {
   const rate = (cur) => (!cur || cur === 'TRY' ? 1 : Number(fx[cur] || 0));
   const days = {};
   for (let d = range.from, i = 0; d <= range.to && i < 1100; d = addDaysIso(d, 1), i += 1) days[d] = { rooms: new Set(), gecelik: 0, giren: 0, gider: 0, borc: 0 };
@@ -105,7 +128,7 @@ export function periodReport({ ledger = [], reservations = [], range, group = 'd
   reservations.forEach((r) => {
     if (!r.check_in || !r.check_out) return;
     const nights = Math.max(1, Math.round((Date.parse(`${r.check_out}T12:00:00Z`) - Date.parse(`${r.check_in}T12:00:00Z`)) / 86400000));
-    const per = (netOfReservation(r) * rate(r.currency)) / nights;
+    const per = (netOfReservation(r, paid) * rate(r.currency)) / nights;
     for (let i = 0; i < nights; i += 1) {
       const t = days[addDaysIso(r.check_in, i)];
       if (t) { t.gecelik += per; t.rooms.add(r.rooms?.room_number ?? r.room_id ?? r.id); }
@@ -131,4 +154,80 @@ export function savedFx() {
     if (Number(x?.EUR) > 0 && Number(x?.USD) > 0) return { EUR: Number(x.EUR), USD: Number(x.USD), live: true };
   } catch { /* depolama kapalı */ }
   return { EUR: 55, USD: 51.5, live: false }; // yalnız ekran için yaklaşık değer (Aralık 2026)
+}
+
+const isOta = (r) => /airbnb_payout|expedia_payout|booking_payout/.test(String(r.payment_collector || ''));
+const nextMonths = (from, to) => { const out = []; let [y, m] = from.split('-').map(Number); for (let i = 0; i < 60; i += 1) { const k = `${y}-${String(m).padStart(2, '0')}`; out.push(k); if (k >= to) break; m += 1; if (m > 12) { m = 1; y += 1; } } return out; };
+
+// Ay ay döküm: o ay GİRİŞ yapan misafirlerin parası (satış = alınan + alacak) + o ayın gideri.
+// ileri: misafir henüz gelmedi; satışa katılmaz.
+export function monthStatement({ ledger = [], reservations = [], paid = {}, from, today, fx = {} }) {
+  const rate = (cur) => (!cur || cur === 'TRY' ? 1 : Number(fx[cur] || 0));
+  const months = {};
+  const blank = () => ({ satis: 0, alinan: 0, alacak: 0, ileri: 0, adet: 0 });
+  const add = (o, x) => { Object.keys(x).forEach((k) => { o[k] += x[k]; }); };
+  const M = (k) => months[k] || (months[k] = { key: k, ...blank(), gider: 0, borc: 0, ekstra: 0, kaynak: {} });
+  const last = reservations.reduce((m, r) => (r.check_in > m ? r.check_in : m), today).slice(0, 7);
+  nextMonths(from.slice(0, 7), last).forEach(M);
+  reservations.forEach((r) => {
+    if (!r.check_in || r.check_in < from) return;
+    const net = netOfReservation(r, paid) * rate(r.currency);
+    if (net <= 0) return;
+    const src = isOta(r) ? sourceOfCollector(r) : 'otel';
+    let got;
+    if (src === 'airbnb') got = Number(paid[airbnbCode(r)]?.gelen || 0);
+    else if (src !== 'otel') got = r.payment_breakdown?.ota_payout_received ? net : 0;
+    else got = net - Number(r.remaining_balance || 0) * rate(r.currency);
+    got = Math.min(net, Math.max(0, got));
+    const x = r.check_in > today
+      ? { satis: 0, alinan: 0, alacak: 0, ileri: net, adet: 0 }
+      : { satis: net, alinan: got, alacak: net - got, ileri: 0, adet: 1 };
+    const m = M(r.check_in.slice(0, 7));
+    add(m, x);
+    add(m.kaynak[src] || (m.kaynak[src] = blank()), x);
+  });
+  ledger.forEach((l) => {
+    if (!l.entry_date || l.entry_date < from || l.entry_type === 'gelir') return;
+    const v = Number(l.amount || 0) * rate(currencyOf(l));
+    if (l.category === 'borc_odeme') M(l.entry_date.slice(0, 7)).borc += v; else M(l.entry_date.slice(0, 7)).gider += v;
+  });
+  return Object.values(months).sort((a, b) => (a.key < b.key ? -1 : 1));
+}
+const sourceOfCollector = (r) => (/airbnb/.test(r.payment_collector) ? 'airbnb' : /expedia/.test(r.payment_collector) ? 'expedia' : 'booking');
+
+// OTA denetimi: her konaklamanın parası nerede? sorun: true olanlar yapılacak iş ister.
+export const EXPEDIA_DAYS = 38;
+export function otaAudit({ reservations = [], paid = {}, today, from }) {
+  const out = [];
+  reservations.forEach((r) => {
+    if (!isOta(r) || !(Number(r.guest_paid_total) > 0) || r.check_in > today || (from && r.check_in < from)) return;
+    const src = sourceOfCollector(r);
+    const cur = r.currency || 'TRY';
+    const beklenen = netOfReservation(r);
+    const row = { id: r.id, r, src, cur, beklenen, gelen: null, durum: '', metin: '', sorun: false };
+    const set = (durum, metin, sorun = false) => { row.durum = durum; row.metin = metin; row.sorun = sorun; };
+    if (src === 'airbnb') {
+      const code = airbnbCode(r); const p = paid[code];
+      if (!code) set('kod', 'Airbnb onay kodu yok, ödeme eşleşemez', true);
+      else if (!p) {
+        if (addDaysIso(r.check_in, 3) <= today) set('gecikti', 'girişten 3 gün geçti, Airbnb ödemesi görünmüyor', true);
+        else set('bekliyor', 'Airbnb girişten 1 gün sonra gönderir');
+      } else if (p.eksik) { row.gelen = null; set('toplu', 'toplu ödemenin içinde, payı ödeme dosyasıyla netleşir'); }
+      else {
+        row.gelen = p.net;
+        if (p.net < 1) set('iptal', 'Airbnb iptal etti, parayı geri aldı');
+        else if (Math.abs(p.net - beklenen) > 5) set('fark', `beklenenden ${p.net > beklenen ? 'fazla' : 'eksik'} geldi`, p.net < beklenen);
+        else if (p.son > today) set('yolda', `${p.son} günü bankada`);
+        else set('geldi', 'bankaya geçti');
+      }
+    } else if (r.payment_breakdown?.ota_payout_received) set('geldi', 'ödeme geldi');
+    else if (src === 'expedia') {
+      const inv = r.payment_breakdown?.expedia_invoice_date;
+      if (inv) { const due = addDaysIso(inv, EXPEDIA_DAYS); if (due < today) set('gecikti', `${due} günü gelmeliydi`, true); else set('yolda', `talep ${inv}, beklenen ${due}`); }
+      else if (r.check_out <= today) set('talep', 'ödeme talebi gönderilmedi', true);
+      else set('bekliyor', 'çıkıştan sonra talep gönderilecek');
+    } else if (r.check_out <= today) set('talep', 'ödeme takip edilmiyor', true); else set('bekliyor', 'konaklıyor');
+    out.push(row);
+  });
+  return out.sort((a, b) => (a.sorun === b.sorun ? (a.r.check_in < b.r.check_in ? 1 : -1) : a.sorun ? -1 : 1));
 }
