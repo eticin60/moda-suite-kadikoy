@@ -128,18 +128,19 @@ export default function InstagramTablet({ lang, instagramUrl }) {
   return (
     <div className="mx-auto grid max-w-7xl items-center gap-8 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-12">
       <style>{`
-        .ig-stage{--w:min(300px,calc(100vw - 88px));--pw:calc(var(--w) * 2.262);--top:64px;--left:14px;width:100%;
-          height:calc(var(--w) * 2.221 + var(--top) + 56px)}
-        .ig-photo{width:var(--pw);max-width:none;left:calc(var(--left) - var(--pw) * .0446);top:calc(var(--top) - var(--pw) * .5462)}
+        .ig-stage{--w:min(310px,calc(100vw - 72px));--pw:calc(var(--w) * 2.262);--top:44px;--left:calc(50% - var(--w) / 2);width:100%;
+          height:calc(var(--w) * 2.221 + var(--top) + 48px)}
+        .ig-photo{display:none;width:var(--pw);max-width:none;left:calc(var(--left) - var(--pw) * .0446);top:calc(var(--top) - var(--pw) * .5462)}
         .ig-tablet{width:var(--w);height:calc(var(--w) * 2.221);left:var(--left);top:var(--top);border-radius:calc(var(--w) * .15);
           background:linear-gradient(180deg,#ffc9f1,#ffdff7 22%,#ffd3f3 70%,#ff9fe6);color:#2a0522;
           box-shadow:0 0 0 4px #ff4df0,0 0 0 6px #ffb8f8,0 0 34px 8px rgba(255,46,226,.75),0 0 90px 24px rgba(255,46,226,.35)}
         .ig-track{scrollbar-width:none}.ig-track::-webkit-scrollbar{display:none}
         @media(min-width:1024px){.ig-stage{--w:310px;--top:120px;--left:calc(var(--pw) * .0446);width:calc(var(--pw) * .985);
-          height:calc(var(--w) * 2.221 + var(--top) + 64px)}}
+          height:calc(var(--w) * 2.221 + var(--top) + 64px)}
+          .ig-photo{display:block}}
       `}</style>
 
-      <div className="ig-stage relative overflow-hidden rounded-3xl border border-white/15 bg-black shadow-2xl">
+      <div className="ig-stage relative lg:overflow-hidden lg:rounded-3xl lg:border lg:border-white/15 lg:bg-black lg:shadow-2xl">
         <img src="assets/yilbasi/kirmizi-kapi.webp" alt="" loading="lazy" className="ig-photo pointer-events-none absolute select-none" />
         <div className="ig-tablet absolute flex flex-col overflow-hidden px-3 pb-2 pt-2.5" role="region" aria-label={l.region}>
           <div className="relative flex h-6 shrink-0 items-center justify-between px-4 text-[11px] font-bold" aria-hidden="true">
