@@ -373,6 +373,11 @@ export default function PaymentPanel({ reservationCode = '', total = 0, defaultN
             <p className="text-xs text-stone-200 mt-1 leading-relaxed">
               {T.doneText}
             </p>
+            {form.code.trim() && (
+              <a href={`/?durum=${encodeURIComponent(form.code.trim())}`} className="inline-block mt-2 text-xs font-semibold text-amber-300 underline underline-offset-4">
+                {lang === 'tr' ? 'Rezervasyon durumunu gör' : 'See booking status'}
+              </a>
+            )}
           </div>
         </div>
       ) : (

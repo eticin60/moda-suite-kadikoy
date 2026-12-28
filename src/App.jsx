@@ -4543,6 +4543,14 @@ export default function App() {
                   <span>{t.footer.exploreLinks.reserve}</span>
                   <ChevronRight className="w-3.5 h-3.5 text-amber-400" />
                 </a>
+                <button
+                  type="button"
+                  onClick={() => { setStatusPrefillCode(''); setStatusModalOpen(true); }}
+                  className="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-stone-200 hover:text-amber-300 transition flex items-center justify-between"
+                >
+                  <span>{lang === 'tr' ? 'Rezervasyonumu sorgula' : 'Check my booking'}</span>
+                  <ChevronRight className="w-3.5 h-3.5 text-amber-400" />
+                </button>
                 <a
                   href="musteri.html"
                   className="px-3 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/25 text-emerald-200 transition flex items-center justify-between"
@@ -5935,6 +5943,13 @@ export default function App() {
                   >
                     {lang === 'tr' ? 'Daha önce rezervasyon yaptınız mı? Ödeme bilgileri ve dekont yükleme' : 'Already booked? Payment details and receipt upload'}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => { setStatusPrefillCode(''); setStatusModalOpen(true); }}
+                    className="w-full text-center text-xs text-amber-200 hover:text-amber-100 underline underline-offset-4 py-1"
+                  >
+                    {lang === 'tr' ? 'Rezervasyonumu sorgula' : 'Check my booking'}
+                  </button>
                 </form>
               ) : (
                 <div className="py-4 space-y-4">
@@ -6123,7 +6138,11 @@ export default function App() {
                 </button>
               </div>
               <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6">
-                <ReservationStatusPanel prefillCode={statusPrefillCode} lang={lang} />
+                <ReservationStatusPanel
+                  prefillCode={statusPrefillCode}
+                  lang={lang}
+                  onPay={(code, total) => { setStatusModalOpen(false); setPaymentPrefillCode(code); setPaymentPrefillTotal(total); setPaymentModalOpen(true); }}
+                />
               </div>
             </motion.div>
           </motion.div>
