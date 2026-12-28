@@ -29,6 +29,8 @@ export const nextMonth = (ym) => { const [y, m] = ym.split('-').map(Number); ret
 export function periodRange(key, today, from) {
   const ym = today.slice(0, 7);
   if (key === 'today') return { from: today, to: today };
+  if (key === 'yesterday') { const y = addDaysIso(today, -1); return { from: y, to: y }; }
+  if (key === 'last7') return { from: addDaysIso(today, -6), to: today };
   if (key === 'week') { const wd = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7; const mon = addDaysIso(today, -wd); return { from: mon, to: addDaysIso(mon, 6) }; }
   if (key === 'next') { const n = nextMonth(ym); return { from: `${n}-01`, to: monthEnd(n) }; }
   if (key === 'all') return { from, to: '9999-12-31' };
@@ -44,14 +46,16 @@ export function sourceOf(l) {
   return 'otel';
 }
 
-// Alınan ciro (kasa defterindeki gelir) + alınacak ciro (beklenen ödemeler) = toplam ciro.
-// expected: [{ source, date, amount(₺) }] — tarihi geçmiş alacaklar "bugün" sayılır.
+// Alınan ciro (kasa defterindeki gelir) + alacak (konaklaması başlamış, parası bekleniyor) = toplam ciro.
+// expected: [{ source, date, amount(₺), earned }] — tarihi geçmiş alacaklar "bugün" sayılır.
+// earned === false: misafir henüz gelmedi (iptal olabilir) → "ileri" toplanır, ciroya KATILMAZ.
+// Borç ödemesi (category borc_odeme) işletme gideri değildir; ayrı gösterilir ama kalandan düşülür.
 export function ciroSummary({ ledger = [], expected = [], range, today, fx = {} }) {
   const toTry = (amt, cur) => (cur === 'TRY' ? amt : amt * Number(fx[cur] || 0));
   const inR = (d) => d >= range.from && d <= range.to;
   const src = {};
-  const row = (k) => src[k] || (src[k] = { alinan: 0, alinacak: 0 });
-  const out = { alinan: 0, alinacak: 0, gider: 0, eur: 0, usd: 0, kurEksik: false, kaynak: src };
+  const row = (k) => src[k] || (src[k] = { alinan: 0, alinacak: 0, ileri: 0 });
+  const out = { alinan: 0, alinacak: 0, ileri: 0, gider: 0, borc: 0, eur: 0, usd: 0, kurEksik: false, kaynak: src };
   ledger.forEach((l) => {
     const d = String(l.entry_date || '');
     if (!inR(d) || d > today) return;
@@ -62,16 +66,59 @@ export function ciroSummary({ ledger = [], expected = [], range, today, fx = {} 
       out.alinan += t; row(sourceOf(l)).alinan += t;
       if (cur === 'EUR') out.eur += amt;
       if (cur === 'USD') out.usd += amt;
-    } else out.gider += t;
+    } else if (l.category === 'borc_odeme') out.borc += t;
+    else out.gider += t;
   });
   expected.forEach((e) => {
     const d = e.date < today ? today : e.date;
     if (!inR(d)) return;
-    out.alinacak += Number(e.amount || 0); row(e.source).alinacak += Number(e.amount || 0);
+    const k = e.earned === false ? 'ileri' : 'alinacak';
+    out[k] += Number(e.amount || 0); row(e.source)[k] += Number(e.amount || 0);
   });
   out.toplam = out.alinan + out.alinacak;
-  out.net = out.alinan - out.gider;
+  out.net = out.alinan - out.gider - out.borc;
   return out;
+}
+
+// Gecelik ciro: rezervasyonun otele kalan neti, kalınan gecelere eşit bölünür. Para ne zaman yatarsa yatsın
+// o günün gerçek satışını gösterir (Airbnb parası 1 hafta, Expedia ~1 ay sonra gelir).
+const AIRBNB_NET = 0.814; // net bilinmiyorsa: %18,6 Airbnb kesintisi
+export function netOfReservation(r) {
+  const gross = Number(r.guest_paid_total || 0); const net = Number(r.net_payout_to_hotel || 0);
+  if (gross <= 0) return 0;
+  if (net > 0) return net;
+  return r.channel === 'airbnb' ? gross * AIRBNB_NET : gross;
+}
+
+const mondayOf = (d) => addDaysIso(d, -((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7));
+
+// Gün / hafta / ay raporu: [{ key, from, to, dolu, gecelik, giren, gider, borc }]. Boş günler de listelenir.
+export function periodReport({ ledger = [], reservations = [], range, group = 'day', fx = {} }) {
+  const rate = (cur) => (!cur || cur === 'TRY' ? 1 : Number(fx[cur] || 0));
+  const days = {};
+  for (let d = range.from, i = 0; d <= range.to && i < 1100; d = addDaysIso(d, 1), i += 1) days[d] = { rooms: new Set(), gecelik: 0, giren: 0, gider: 0, borc: 0 };
+  ledger.forEach((l) => {
+    const t = days[l.entry_date]; if (!t) return;
+    const v = Number(l.amount || 0) * rate(currencyOf(l));
+    if (l.entry_type === 'gelir') t.giren += v; else if (l.category === 'borc_odeme') t.borc += v; else t.gider += v;
+  });
+  reservations.forEach((r) => {
+    if (!r.check_in || !r.check_out) return;
+    const nights = Math.max(1, Math.round((Date.parse(`${r.check_out}T12:00:00Z`) - Date.parse(`${r.check_in}T12:00:00Z`)) / 86400000));
+    const per = (netOfReservation(r) * rate(r.currency)) / nights;
+    for (let i = 0; i < nights; i += 1) {
+      const t = days[addDaysIso(r.check_in, i)];
+      if (t) { t.gecelik += per; t.rooms.add(r.rooms?.room_number ?? r.room_id ?? r.id); }
+    }
+  });
+  const out = {};
+  Object.entries(days).forEach(([d, t]) => {
+    const key = group === 'month' ? d.slice(0, 7) : group === 'week' ? mondayOf(d) : d;
+    const o = out[key] || (out[key] = { key, from: d, to: d, dolu: 0, gecelik: 0, giren: 0, gider: 0, borc: 0 });
+    o.to = d; o.dolu += t.rooms.size;
+    ['gecelik', 'giren', 'gider', 'borc'].forEach((k) => { o[k] += t[k]; });
+  });
+  return Object.values(out);
 }
 
 // Panelin en son çektiği canlı kur. Hiç çekilmediyse live=false döner; o durumda dövizli tahsilat çevrilmez.

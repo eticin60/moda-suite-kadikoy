@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
-import { parseTutar, periodRange, ciroSummary } from '../lib/kasaMath';
+import { parseTutar, periodRange, ciroSummary, periodReport, addDaysIso } from '../lib/kasaMath';
 
 // Kasa = paranın NEREDE durduğu. Her hareket bir hesaba yazılır:
 //   finance_ledger (gelir/gider)  +  kasa_hareket (borç, borç ödeme, virman, sayım, açılış)
@@ -58,6 +58,8 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
   const ledger = freshLedger?.length ? freshLedger : ledgerProp;
   const [loadState, setLoadState] = useState('loading'); // loading | ok | error
   const [period, setPeriod] = useState('month');
+  const [custom, setCustom] = useState({ from: LEDGER_FROM, to: todayIst() });
+  const [repGroup, setRepGroup] = useState('day'); // day | week | month
   const [obligations, setObligations] = useState([]);
   const [obForm, setObForm] = useState(null);
   const [range, setRange] = useState({ from: START, to: todayIst() });
@@ -367,17 +369,17 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
       return m ? m[0] : '';
     };
     const roomOf = (r) => r.rooms?.room_number || '?';
-    const item = (r, date, amount, est, extra = '') => ({ id: r.id, date, amount, est, text: `Oda ${roomOf(r)} • ${fmtDate(r.check_in)} → ${fmtDate(r.check_out)}${extra}` });
+    const item = (r, date, amount, est, extra = '') => ({ id: r.id, date, amount, est, earned: r.check_in <= today, text: `Oda ${roomOf(r)} • ${fmtDate(r.check_in)} → ${fmtDate(r.check_out)}${extra}` });
     const groups = [
       { key: 'airbnb_banka', label: '🏠 Airbnb — gönderildi, bankaya geçecek', hint: 'Airbnb dosyasındaki "hesaba geçeceği tarih"', items: [] },
       { key: 'airbnb_yolda', label: '🏠 Airbnb — konaklama başladı, ödeme bekleniyor', hint: 'Airbnb girişten ~1 gün sonra gönderir, bankaya ~1 hafta içinde geçer', items: [] },
       { key: 'airbnb_ileri', label: '🏠 Airbnb — ileri rezervasyonlar', hint: 'giriş ayına yazılır', items: [] },
-      { key: 'expedia', label: '✈️ Expedia (sanal kart) — POS’tan çekilecek', hint: 'Expedia sanal kartla ödüyor: kart girişte aktif olur, POS’tan çekilince para gelir', items: [] },
+      { key: 'expedia', label: '✈️ Expedia — şirket euro IBAN’ına yatacak', hint: 'çıkıştan sonra ödeme talebi gönderilir, para talepten ~38 gün sonra gelir', items: [] },
       { key: 'misafir', label: '🧾 Misafirlerden alınacak (geçmiş)', hint: 'çıkış yapmış / konaklayan, ödenmemiş', items: [] },
       { key: 'otel_ileri', label: '🏨 Otelde tahsil edilecek (ileri)', hint: 'girişte alınacak kalan', items: [] },
     ];
     const G = Object.fromEntries(groups.map((g) => [g.key, g]));
-    payoutsOnWay.forEach((p) => G.airbnb_banka.items.push({ id: p.payout_ref || p.line_date, date: p.arrival_date, amount: Number(p.paid_out ?? p.amount ?? 0), est: false, text: `Ödeme ${p.payout_ref || ''} • gönderim ${fmtDate(p.line_date)}` }));
+    payoutsOnWay.forEach((p) => G.airbnb_banka.items.push({ id: p.payout_ref || p.line_date, date: p.arrival_date, amount: Number(p.paid_out ?? p.amount ?? 0), est: false, earned: true, text: `Ödeme ${p.payout_ref || ''} • gönderim ${fmtDate(p.line_date)}` }));
     resList.forEach((r) => {
       const fx = fxOf(r.currency);
       const gross = Number(r.guest_paid_total || 0);
@@ -391,10 +393,11 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
         return;
       }
       if (r.channel === 'expedia' && r.payment_collector === 'expedia_payout' && gross > 0 && !r.payment_breakdown?.ota_payout_received) {
-        const inv = r.payment_breakdown?.expedia_invoice_date; // EFT'ye geçilirse: fatura + 38 gün
-        const due = inv ? addDays(inv, EXPEDIA_PAY_DAYS) : (r.check_in < today ? addDays(today, 1) : r.check_in); // VCC: giriş günü aktif
+        // 21.12.2026'dan beri sanal kart yok, EFT var: çıkıştan sonra talep gönderilir, talep + 38 gün
+        const inv = r.payment_breakdown?.expedia_invoice_date;
+        const due = addDays(inv || (r.check_out > today ? r.check_out : today), EXPEDIA_PAY_DAYS);
         const amt = (Number(r.net_payout_to_hotel || 0) > 0 ? Number(r.net_payout_to_hotel) : gross) * fx;
-        G.expedia.items.push(item(r, due, amt, false, inv ? ` • fatura ${fmtDate(inv)}` : r.payment_breakdown?.expedia_eft_requested ? ` • kart çekilmedi, EFT bekleniyor${r.payment_breakdown?.expedia_eft_case ? ` (vaka ${r.payment_breakdown.expedia_eft_case})` : ''}` : r.check_in <= today ? ' • ⚠️ kart çekildi mi?' : ' • girişte kartı çek'));
+        G.expedia.items.push(item(r, due, amt, false, inv ? ` • talep ${fmtDate(inv)}` : r.check_out <= today ? ' • ⚠️ ödeme talebi gönderilmedi' : ' • çıkıştan sonra talep gönder'));
         return;
       }
       const rem = Number(r.remaining_balance || 0);
@@ -416,19 +419,39 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
 
   // ── Ciro: alınan + alınacak = toplam ──
   const SRC_OF_GROUP = { airbnb_banka: 'airbnb', airbnb_yolda: 'airbnb', airbnb_ileri: 'airbnb', expedia: 'expedia', misafir: 'otel', otel_ileri: 'otel' };
-  const PERIODS = [['today', 'Bugün'], ['week', 'Bu hafta'], ['month', mName(curM)], ['next', mName(nextM)], ['all', 'Tümü']];
+  const PERIODS = [['today', 'Bugün'], ['yesterday', 'Dün'], ['last7', 'Son 7 gün'], ['month', mName(curM)], ['next', mName(nextM)], ['all', 'Başından beri'], ['custom', '📅 Tarih seç']];
+  const activeRange = period === 'custom' ? { from: custom.from, to: custom.to < custom.from ? custom.from : custom.to } : periodRange(period, today, LEDGER_FROM);
   const ciro = useMemo(() => ciroSummary({
     ledger: ledger.filter((l) => String(l.entry_date || '') >= LEDGER_FROM),
-    expected: expected.flatMap((g) => g.items.map((it) => ({ source: SRC_OF_GROUP[g.key] || 'otel', date: it.date, amount: it.amount }))),
-    range: periodRange(period, today, LEDGER_FROM), today, fx: { EUR: eurRate, USD: Number(fxRates.USD || 0) },
+    expected: expected.flatMap((g) => g.items.map((it) => ({ source: SRC_OF_GROUP[g.key] || 'otel', date: it.date, amount: it.amount, earned: it.earned }))),
+    range: activeRange, today, fx: { EUR: eurRate, USD: Number(fxRates.USD || 0) },
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [ledger, expected, period, today, eurRate]);
+  }), [ledger, expected, period, custom, today, eurRate]);
+  // Gün / hafta / ay raporu: geçmiş dönemde bugüne kadar, gelecek dönemde rezervasyonlara göre
+  const repRange = { from: activeRange.from < LEDGER_FROM ? LEDGER_FROM : activeRange.from, to: activeRange.from > today ? activeRange.to : activeRange.to < today ? activeRange.to : today };
+  const report = useMemo(() => periodReport({
+    ledger, reservations: resList, range: repRange, group: repGroup, fx: { EUR: eurRate, USD: Number(fxRates.USD || 0) },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [ledger, resList, repRange.from, repRange.to, repGroup, eurRate]);
+  const repSum = report.reduce((t, x) => ({ dolu: t.dolu + x.dolu, gecelik: t.gecelik + x.gecelik, giren: t.giren + x.giren, gider: t.gider + x.gider + x.borc }), { dolu: 0, gecelik: 0, giren: 0, gider: 0 });
+  const DAYS_TR = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+  const repLabel = (x) => (repGroup === 'month' ? `${mName(x.key)} ${x.key.slice(0, 4)}` : repGroup === 'week' ? `${fmtDate(x.from).slice(0, 5)} – ${fmtDate(x.to).slice(0, 5)}` : `${fmtDate(x.key).slice(0, 5)} ${DAYS_TR[new Date(`${x.key}T12:00:00Z`).getUTCDay()]}`);
+  const downloadReport = () => {
+    const rows = [['Dönem', 'Dolu oda-gece', 'Gecelik ciro (₺)', 'Kasaya giren (₺)', 'Çıkan (₺)'], ...report.map((x) => [repLabel(x), x.dolu, Math.round(x.gecelik), Math.round(x.giren), Math.round(x.gider + x.borc)]), ['Toplam', repSum.dolu, Math.round(repSum.gecelik), Math.round(repSum.giren), Math.round(repSum.gider)]];
+    const url = URL.createObjectURL(new Blob([`\ufeff${rows.map((r) => r.join(';')).join('\r\n')}`], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = `kasa-rapor-${repRange.from}_${repRange.to}.csv`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+  // Gider yazılmadıysa "kalan" olduğundan yüksek görünür → uyar
+  const lastExpense = ledger.reduce((m, l) => (l.entry_type !== 'gelir' && l.entry_date <= today && l.entry_date > m ? l.entry_date : m), '');
+  const expenseGap = lastExpense ? Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${lastExpense}T12:00:00Z`)) / 86400000) : 0;
   const ciroPct = ciro.toplam > 0 ? Math.round((ciro.alinan / ciro.toplam) * 100) : 0;
   const SRC_LABEL = { otel: '🏨 Otel (nakit, POS, havale)', airbnb: '🏠 Airbnb', expedia: '✈️ Expedia', booking: '🅱️ Booking' };
   const lateCount = expected.find((g) => g.key === 'misafir')?.items.length || 0;
   const firstLoad = loadState === 'loading' && !ledger.length;
 
   const th = 'px-2 py-1.5 font-semibold text-gray-400 text-right whitespace-nowrap';
+  const thL = th.replace('text-right', 'text-left');
   const td = 'px-2 py-1.5 text-right tabular-nums whitespace-nowrap';
   const box = 'rounded-2xl bg-black/25 border border-white/10 overflow-hidden';
   const boxHead = 'flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white/[0.04] border-b border-white/10';
@@ -451,6 +474,12 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
             <button key={k} type="button" role="tab" aria-selected={period === k} onClick={() => setPeriod(k)} className={`shrink-0 min-h-[40px] px-3.5 rounded-xl text-[12.5px] font-bold border ${period === k ? 'bg-amber-400 text-black border-amber-300' : 'bg-white/5 text-gray-200 border-white/15'}`}>{l}</button>
           ))}
         </div>
+        {period === 'custom' && (
+          <div className="grid grid-cols-2 gap-2 text-[11px] text-gray-300 max-w-md">
+            <label className="space-y-1"><span>Başlangıç</span><input type="date" className={inputCls} min={LEDGER_FROM} value={custom.from} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value || LEDGER_FROM }))} /></label>
+            <label className="space-y-1"><span>Bitiş</span><input type="date" className={inputCls} min={custom.from} value={custom.to} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value || today }))} /></label>
+          </div>
+        )}
         {firstLoad ? (
           <div className="py-8 text-center text-gray-300 text-[13px]">Kasa yükleniyor…</div>
         ) : (
@@ -462,33 +491,59 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
                 <div className="text-[11px] text-emerald-200/80">kasaya / bankaya giren</div>
               </div>
               <div className="rounded-xl bg-amber-500/15 border border-amber-400/40 p-3">
-                <div className="text-[12px] font-semibold text-amber-200">Alınacak ciro</div>
+                <div className="text-[12px] font-semibold text-amber-200">Alacak</div>
                 <div className="text-lg sm:text-2xl font-bold text-white tabular-nums leading-tight mt-0.5">{money(ciro.alinacak)}</div>
-                <div className="text-[11px] text-amber-200/80">beklenen ödemeler</div>
+                <div className="text-[11px] text-amber-200/80">misafir geldi, para bekleniyor</div>
               </div>
               <div className="col-span-2 sm:col-span-1 rounded-xl bg-sky-500/15 border border-sky-400/40 p-3">
                 <div className="text-[12px] font-semibold text-sky-200">Toplam ciro</div>
                 <div className="text-xl sm:text-2xl font-bold text-white tabular-nums leading-tight mt-0.5">{money(ciro.toplam)}</div>
-                <div className="text-[11px] text-sky-200/80">alınan + alınacak</div>
+                <div className="text-[11px] text-sky-200/80">alınan + alacak</div>
               </div>
             </div>
             <div className="h-2.5 rounded-full bg-amber-400/30 overflow-hidden" role="img" aria-label={`Cironun yüzde ${ciroPct} kadarı alındı`}><div className="h-full bg-emerald-400" style={{ width: `${ciroPct}%` }} /></div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-gray-200 tabular-nums">
               <span>Alınan: <b className="text-emerald-300">%{ciroPct}</b></span>
               <span>Gider: <b className="text-rose-300">{money(ciro.gider)}</b></span>
-              <span>Kalan (alınan − gider): <b className={ciro.net >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{money(ciro.net)}</b></span>
+              {ciro.borc > 0 && <span>Borç ödemesi: <b className="text-rose-300">{money(ciro.borc)}</b></span>}
+              <span>Kalan (alınan − çıkan): <b className={ciro.net >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{money(ciro.net)}</b></span>
               {ciro.eur > 0 && <span className="text-gray-400">alınanın {money(ciro.eur, 'EUR')} kadarı euro</span>}
             </div>
+            {ciro.ileri > 0 && (
+              <div className="rounded-xl bg-white/[0.04] border border-dashed border-white/20 px-3 py-2 text-[12px] text-gray-200">📅 İleri rezervasyonlar: <b className="text-white tabular-nums">{money(ciro.ileri)}</b> <span className="text-gray-400">• misafir henüz gelmedi, iptal olabilir; ciroya katılmaz</span></div>
+            )}
+            {expenseGap >= 3 && activeRange.from <= today && activeRange.to >= addDaysIso(lastExpense, 1) && <div className="rounded-xl bg-amber-500/10 border border-amber-400/40 px-3 py-2 text-[12px] text-amber-100">⚠️ Son gider kaydı {fmtDate(lastExpense)}. {expenseGap} gündür gider yazılmadı; “kalan” gerçekte daha düşük olabilir.</div>}
             {ciro.kurEksik && <div className="text-[11px] text-amber-300">Euro/dolar kuru yüklenmedi; dövizli tahsilatlar ₺ toplamına katılmadı.</div>}
             <table className="w-full text-[12px]">
-              <thead><tr className="border-b border-white/10"><th className="px-1.5 py-1.5 text-left font-semibold text-gray-400">Nereden</th><th className="px-1.5 py-1.5 text-right font-semibold text-emerald-300">Alınan</th><th className="px-1.5 py-1.5 text-right font-semibold text-amber-300">Alınacak</th><th className="px-1.5 py-1.5 text-right font-semibold text-white">Toplam</th></tr></thead>
+              <thead><tr className="border-b border-white/10"><th className="px-1.5 py-1.5 text-left font-semibold text-gray-400">Nereden</th><th className="px-1.5 py-1.5 text-right font-semibold text-emerald-300">Alınan</th><th className="px-1.5 py-1.5 text-right font-semibold text-amber-300">Alacak</th><th className="px-1.5 py-1.5 text-right font-semibold text-white">Toplam</th><th className="px-1.5 py-1.5 text-right font-semibold text-gray-400">İleri</th></tr></thead>
               <tbody>
                 {Object.entries(SRC_LABEL).filter(([k]) => ciro.kaynak[k]).map(([k, l]) => (
-                  <tr key={k} className="border-b border-white/5"><td className="px-1.5 py-2 text-gray-100">{l}</td><td className="px-1.5 py-2 text-right tabular-nums text-gray-100">{ciro.kaynak[k].alinan ? money(ciro.kaynak[k].alinan) : '—'}</td><td className="px-1.5 py-2 text-right tabular-nums text-gray-100">{ciro.kaynak[k].alinacak ? money(ciro.kaynak[k].alinacak) : '—'}</td><td className="px-1.5 py-2 text-right tabular-nums font-bold text-white">{money(ciro.kaynak[k].alinan + ciro.kaynak[k].alinacak)}</td></tr>
+                  <tr key={k} className="border-b border-white/5"><td className="px-1.5 py-2 text-gray-100">{l}</td><td className="px-1.5 py-2 text-right tabular-nums text-gray-100">{ciro.kaynak[k].alinan ? money(ciro.kaynak[k].alinan) : '—'}</td><td className="px-1.5 py-2 text-right tabular-nums text-gray-100">{ciro.kaynak[k].alinacak ? money(ciro.kaynak[k].alinacak) : '—'}</td><td className="px-1.5 py-2 text-right tabular-nums font-bold text-white">{money(ciro.kaynak[k].alinan + ciro.kaynak[k].alinacak)}</td><td className="px-1.5 py-2 text-right tabular-nums text-gray-400">{ciro.kaynak[k].ileri ? money(ciro.kaynak[k].ileri) : '—'}</td></tr>
                 ))}
-                {!Object.keys(ciro.kaynak).length && <tr><td colSpan={4} className="px-1.5 py-3 text-center text-gray-400">Bu dönemde kayıt yok.</td></tr>}
+                {!Object.keys(ciro.kaynak).length && <tr><td colSpan={5} className="px-1.5 py-3 text-center text-gray-400">{period === 'today' ? 'Bugün kasaya henüz para girişi yazılmadı.' : 'Bu dönemde kayıt yok.'}</td></tr>}
               </tbody>
             </table>
+            <div className="rounded-xl border border-white/10 overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 bg-white/[0.04] border-b border-white/10">
+                <span className="font-bold text-white text-[12.5px]">📊 Dönem raporu</span>
+                <span className="flex items-center gap-1.5">
+                  {[['day', 'Gün'], ['week', 'Hafta'], ['month', 'Ay']].map(([k, l]) => <button key={k} type="button" aria-pressed={repGroup === k} onClick={() => setRepGroup(k)} className={`min-h-[36px] px-2.5 rounded-lg text-[11.5px] font-bold ${repGroup === k ? 'bg-sky-400 text-black' : 'bg-white/10 text-gray-200'}`}>{l}</button>)}
+                  <button type="button" onClick={downloadReport} className="min-h-[36px] px-2.5 rounded-lg text-[11.5px] font-bold bg-emerald-500/20 border border-emerald-400/40 text-emerald-200">Excel</button>
+                </span>
+              </div>
+              <div className="max-h-[380px] overflow-y-auto">
+                <table className="w-full text-[12px]">
+                  <thead className="sticky top-0 bg-[#0f1c3a]"><tr><th className={`${thL}`}>{repGroup === 'day' ? 'Gün' : repGroup === 'week' ? 'Hafta' : 'Ay'}</th><th className={th}>{repGroup === 'day' ? 'Oda' : 'Gece'}</th><th className={th}>Gecelik ciro</th><th className={th}>Giren</th><th className={th}>Çıkan</th></tr></thead>
+                  <tbody>
+                    {[...report].reverse().map((x) => (
+                      <tr key={x.key} className="border-t border-white/5"><td className="px-2 py-1.5 text-gray-100 whitespace-nowrap">{repLabel(x)}</td><td className={`${td} text-gray-300`}>{x.dolu || '—'}</td><td className={`${td} font-bold text-white`}>{x.gecelik ? money(x.gecelik) : '—'}</td><td className={`${td} text-emerald-300`}>{x.giren ? money(x.giren) : '—'}</td><td className={`${td} text-rose-300`}>{x.gider + x.borc ? money(x.gider + x.borc) : '—'}</td></tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="sticky bottom-0 bg-[#16264d]"><tr className="font-bold"><td className="px-2 py-1.5 text-white">Toplam</td><td className={`${td} text-gray-200`}>{repSum.dolu}</td><td className={`${td} text-white`}>{money(repSum.gecelik)}</td><td className={`${td} text-emerald-300`}>{money(repSum.giren)}</td><td className={`${td} text-rose-300`}>{money(repSum.gider)}</td></tr></tfoot>
+                </table>
+              </div>
+              <div className="px-2.5 py-1.5 text-[10.5px] text-gray-400 border-t border-white/10">Gecelik ciro: o gece kalan misafirlerin otele kalan neti (Airbnb/Expedia dahil, ekstralar hariç). Giren: o gün kasaya veya bankaya giren para.</div>
+            </div>
             {lateCount > 0 && <button type="button" onClick={() => { setOpenExp('misafir'); document.getElementById('kasa-gelecek')?.scrollIntoView({ behavior: 'smooth' }); }} className="w-full min-h-[40px] text-left rounded-xl bg-rose-500/10 border border-rose-400/40 px-3 text-[12px] text-rose-100">⚠️ {lateCount} konaklamanın ödemesi eksik. Listeyi göster</button>}
           </>
         )}
@@ -536,7 +591,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
         <div className={boxHead}><span className="font-bold text-white text-[13px]">Para şu an nerede: {money(sumKey('now'))}{acct.nakit_eur?.now ? ` + ${money(acct.nakit_eur.now, 'EUR')}` : ''}</span><span className="text-[10.5px] text-gray-400">{RESET_NOTE}</span></div>
         <div className="overflow-x-auto">
           <table className="w-full text-[12px]">
-            <thead><tr className="border-b border-white/10"><th className={`${th} text-left`}>Hesap</th><th className={`${th} hidden sm:table-cell`}>Toplam giren</th><th className={th}>Giren</th><th className={th}>Çıkan</th><th className={`${th} text-white`}>Şu an</th></tr></thead>
+            <thead><tr className="border-b border-white/10"><th className={`${thL}`}>Hesap</th><th className={`${th} hidden sm:table-cell`}>Toplam giren</th><th className={th}>Giren</th><th className={th}>Çıkan</th><th className={`${th} text-white`}>Şu an</th></tr></thead>
             <tbody>
               {acctKeys.map((k) => {
                 const a = ACC[k]; const t = acct[k];
@@ -598,7 +653,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
           <div className={boxHead}><span className="font-bold text-white text-[13px]">Alınacak para (ayrıntı)</span><span className="text-[10.5px] text-gray-400">ödeme gününe göre • satıra dokun → liste{expected.some((g) => g.est) ? ' • ~ tahmini net' : ''}</span></div>
           <div className="overflow-x-auto">
             <table className="w-full text-[12px]">
-              <thead><tr className="border-b border-white/10"><th className={`${th} text-left`}>Kaynak</th><th className={th}>{mName(curM)}</th><th className={th}>{mName(nextM)}</th><th className={th}>Sonrası</th><th className={`${th} text-white`}>Toplam</th></tr></thead>
+              <thead><tr className="border-b border-white/10"><th className={`${thL}`}>Kaynak</th><th className={th}>{mName(curM)}</th><th className={th}>{mName(nextM)}</th><th className={th}>Sonrası</th><th className={`${th} text-white`}>Toplam</th></tr></thead>
               <tbody>
                 {expected.map((g) => (
                   <React.Fragment key={g.key}>
@@ -640,7 +695,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-[12px]">
-              <thead><tr className="border-b border-white/10"><th className={`${th} text-left`}>Ödeme</th><th className={`${th} hidden sm:table-cell`}>Tutar</th><th className={th}>Ödenen</th><th className={th}>Kalan</th><th className={`${th} text-left`}>Durum</th></tr></thead>
+              <thead><tr className="border-b border-white/10"><th className={`${thL}`}>Ödeme</th><th className={`${th} hidden sm:table-cell`}>Tutar</th><th className={th}>Ödenen</th><th className={th}>Kalan</th><th className={`${thL}`}>Durum</th></tr></thead>
               <tbody>
                 {obRows.map((r) => (
                   <tr key={`${r.o.key}-${r.period}`} className="border-b border-white/5 align-top">
@@ -673,7 +728,7 @@ export default function KasaHesaplarPanel({ ledger: ledgerProp = [], fxRates = {
         <div className={box}>
           <div className={boxHead}><span className="font-bold text-white text-[13px]">🤝 Borçlarımız {debts.some((d) => d.left > 0) && <span className="text-amber-300 font-semibold">• kalan {money(debts.reduce((t, d) => t + Math.max(0, d.left), 0))}</span>}</span><span className="text-[10.5px] text-gray-400">gelir değildir, geri ödenecek</span></div>
           <table className="w-full text-[12px]">
-            <thead><tr className="border-b border-white/10"><th className={`${th} text-left`}>Kişi</th><th className={th}>Alınan</th><th className={th}>Ödenen</th><th className={`${th} text-white`}>Kalan</th></tr></thead>
+            <thead><tr className="border-b border-white/10"><th className={`${thL}`}>Kişi</th><th className={th}>Alınan</th><th className={th}>Ödenen</th><th className={`${th} text-white`}>Kalan</th></tr></thead>
             <tbody>
               {debts.map((d) => (
                 <tr key={d.name} className="border-b border-white/5"><td className="px-2 py-1.5 text-gray-100 font-semibold">{d.name}</td><td className={`${td} text-gray-300`}>{money(d.taken)}</td><td className={`${td} text-emerald-300`}>{money(d.paid)}</td><td className={`${td} font-bold ${d.left > 0 ? 'text-amber-300' : 'text-emerald-300'}`}>{money(d.left)}</td></tr>
