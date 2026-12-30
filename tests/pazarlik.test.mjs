@@ -63,3 +63,8 @@ test('uzun konaklama: 14 geceden önce kural değişmez; aylıkta aralık verili
   }
   const a = q({ ...o, nights: 14, empty: 0.8 }); assert.ok(a.cashFloor < a.list && a.list < a.siteList);
 });
+
+test('hafta sonu indirimi daha az: 5.000 liste, nakit en az 4.000', () => {
+  const r = q({ checkIn: '2027-01-09', nights: 1, empty: 0.8, today: '2026-12-31' });
+  assert.deepEqual([r.list, r.cashFloor, r.openCash], [5000, 4000, 4400]);
+});

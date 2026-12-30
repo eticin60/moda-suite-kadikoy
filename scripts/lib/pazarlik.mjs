@@ -13,6 +13,13 @@ export const DISCOUNT_TIERS = [
   { empty: 0.2, cash: 0.27, card: 0.03 },
   { empty: 0, cash: 0, card: 0 },
 ];
+// Hafta sonu geceleri (Cuma, Cumartesi, Pazar) talep yüksek: indirim yarıdan az (sahip kararı 31.12).
+export const WEEKEND_TIERS = [
+  { empty: 0.6, cash: 0.20, card: 0.07 },
+  { empty: 0.4, cash: 0.15, card: 0.05 },
+  { empty: 0.2, cash: 0.10, card: 0 },
+  { empty: 0, cash: 0, card: 0 },
+];
 const MIN_NIGHT = 2500;
 // Uzun konaklama (14+ gece): tek fiyat yok, ARALIK var (sahip kararı 28.12: "oda 3-4 için 65.000 – 80.000 arası"). Fikret pazarlık
 // yapmaz, kayıt açmaz; kesin fiyatı ekip arayıp verir. low/high: liste toplamından düşülen pay; otel doldukça azalır (k). step: yuvarlama.
@@ -30,12 +37,13 @@ const up100 = (n) => Math.ceil(n / 100 - 1e-9) * 100;
 const dayDiff = (a, b) => Math.round((new Date(`${a}T12:00:00Z`) - new Date(`${b}T12:00:00Z`)) / 86400000);
 const addDay = (s, n) => { const d = new Date(`${s}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
-export function tierFor(emptyShare, { leadDays = 1, hour = 12 } = {}) {
-  let i = DISCOUNT_TIERS.findIndex((t) => emptyShare >= t.empty - 1e-9);
-  if (i < 0) i = DISCOUNT_TIERS.length - 1;
-  if (leadDays > EARLY_DAYS) i = Math.min(DISCOUNT_TIERS.length - 1, i + 1);
+export function tierFor(emptyShare, { leadDays = 1, hour = 12, weekend = false } = {}) {
+  const tiers = weekend ? WEEKEND_TIERS : DISCOUNT_TIERS;
+  let i = tiers.findIndex((t) => emptyShare >= t.empty - 1e-9);
+  if (i < 0) i = tiers.length - 1;
+  if (leadDays > EARLY_DAYS) i = Math.min(tiers.length - 1, i + 1);
   else if (leadDays <= 0 && hour >= LATE_HOUR) i = Math.max(0, i - 1);
-  return DISCOUNT_TIERS[i];
+  return tiers[i];
 }
 
 // İki ara adım + son fiyat; hepsi listenin altında, tekrar yok.
@@ -52,7 +60,7 @@ export function quoteStay({ weekday, weekend, checkIn, nights, empty = 0, today 
     const d = new Date(`${day}T12:00:00`);
     const p = nightlyPrice(weekday, weekend, d);
     const share = Array.isArray(empty) ? Number(empty[i] ?? 0) : Number(empty);
-    const t = tierFor(share, { leadDays: today ? dayDiff(day, today) : 1, hour });
+    const t = tierFor(share, { leadDays: today ? dayDiff(day, today) : 1, hour, weekend: isWeekendDate(d) });
     raw += p; cash += p * (1 - t.cash); card += p * (1 - t.card);
     if (isHolidayDate(d)) holidayNights += 1;
     if (isWeekendDate(d)) weekendNights += 1;
