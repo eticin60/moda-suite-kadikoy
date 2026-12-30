@@ -560,6 +560,19 @@ export function createWaAssistant(ctx) {
     ].join('\n'));
   }
 
+  // whatsapp-web.js link önizlemesi çoğu zaman boş çıkıyor: site linki olan cevap görselli (oda fotoğrafı ya da logo kartı) gider.
+  // Gönderilemezse null döner ve düz metin yollanır.
+  async function sendAsCard(chatId, text) {
+    if (!ctx.MessageMedia || !text.includes('modasuitehotel.com') || text.length > 1000) return null;
+    const rooms = [...new Set([...text.matchAll(/(?:[?&]oda=|odalar\/oda-)(\d+)/g)].map((m) => m[1]))];
+    const suite = rooms.length === 1 ? SUITES_DATA.find((s) => String(s.roomNum) === rooms[0]) : null;
+    const photo = [suite?.cover, ...(suite?.gallery || [])].find((x) => /\.jpe?g$/i.test(x || '')) || 'og-preview.jpg';
+    try {
+      const media = await ctx.MessageMedia.fromUrl(new URL(photo, SITE).href, { unsafeMime: true });
+      return await safeSendMessage(client, chatId, media, { caption: text });
+    } catch (e) { console.error('⚠️ Görselli cevap gönderilemedi:', e?.message || e); return null; }
+  }
+
   // ── Araçlar ──
   async function toolCheckAvailability({ check_in, nights, guests, room_number }) {
     const n = Math.max(1, Math.min(30, Math.trunc(Number(nights)) || 1));
@@ -1277,7 +1290,7 @@ ${text}`;
       }
       if (text) {
         // linkPreview:true — ödeme/durum linki yollarsak WhatsApp'ta site logosu/önizlemesi görünsün (index.html OG etiketleri).
-        const sent = await safeSendMessage(client, chatId, text, { linkPreview: true });
+        const sent = (await sendAsCard(chatId, text)) || await safeSendMessage(client, chatId, text, { linkPreview: true });
         if (sent?.id?._serialized) markBotSent(sent.id._serialized);
       }
       await logAutomation('wa_ai_reply', digits, { tools: used, handed_off: handedOff || emptyHandoff, empty_ai: emptyHandoff, chars: (rawText || '').length, via: handoff ? 'meta_handoff' : opaque ? 'meta_opaque' : 'fallback' });
