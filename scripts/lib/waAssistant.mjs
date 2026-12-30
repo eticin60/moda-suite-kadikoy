@@ -61,7 +61,7 @@ const AI_TIMEOUT_MS = 120000;
 const HOLDING_EVERY_MS = 12 * 3600000; // aynı misafire bekletme mesajı ve ekibe uyarı en fazla bu aralıkla bir kez
 
 // WhatsApp'tan rezervasyon sınırları (book_room)
-const BOOK = { maxNights: 13, maxDaysAhead: 60, maxOpenUnpaid: 2, depositRate: 0.35, depositDays: 7 };
+const BOOK = { maxNights: 13, maxDaysAhead: 60, maxOpenUnpaid: 2, depositRate: 0.35, holidayDepositRate: 0.5, depositDays: 7 };
 
 // Geceleme pazarlığı scripts/lib/pazarlik.mjs içindedir (doluluğa göre indirim). Kısa konaklamanın kademeleri burada.
 const roundUp250 = (n) => Math.ceil(n / 250) * 250;
@@ -72,8 +72,8 @@ const ladder = (list, floor) => {
   return { t1, t2, f };
 };
 
-// Kapora: toplamın en az %35'i, 500'ün katına yuvarlanır, toplamı geçmez.
-export const depositFor = (total) => Math.min(total, Math.ceil((total * BOOK.depositRate) / 500) * 500);
+// Kapora: yılbaşı gecesi içeren konaklamada %50, diğerlerinde %35; 500'ün katına yuvarlanır, toplamı geçmez.
+export const depositFor = (total, rate = BOOK.depositRate) => Math.min(total, Math.ceil((total * rate) / 500) * 500);
 
 // ── Güvenilmeyen metin yardımcıları (fikret.mjs de kullanır) ──
 export const isValidYmd = (s) => {
@@ -859,7 +859,7 @@ export function createWaAssistant(ctx) {
     const total = price.total;
     // Yılbaşı, hafta sonu ve ileri tarihli konaklamada kapora beklenir (telefonla satılan rezervasyonlarla aynı alanlar).
     const needDeposit = !short && (quote.holidayNights > 0 || quote.weekendNights > 0 || a.check_in > today);
-    const deposit = needDeposit ? depositFor(total) : 0;
+    const deposit = needDeposit ? depositFor(total, quote.holidayNights > 0 ? BOOK.holidayDepositRate : BOOK.depositRate) : 0;
     const soon = (new Date(`${a.check_in}T12:00:00Z`) - new Date(`${today}T12:00:00Z`)) / 86400000 <= BOOK.depositDays; // girişe 7 günden az varsa "7 gün içinde" denmez
     const tag = name.split(' ')[0].toLocaleUpperCase('tr-TR').replace(/[ÇĞİÖŞÜ]/g, (c) => ({ Ç: 'C', Ğ: 'G', İ: 'I', Ö: 'O', Ş: 'S', Ü: 'U' })[c]).replace(/[^A-Z]/g, '').slice(0, 10) || 'WA';
     const code = `MS-${a.check_in.replace(/-/g, '')}-R${roomNo}-${tag}${Math.floor(Math.random() * 900 + 100)}`;
