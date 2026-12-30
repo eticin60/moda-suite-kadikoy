@@ -278,6 +278,12 @@ test('price_offer: tek fiyat döner, sınır ve doluluk sızmaz; verilen fiyatla
   db.busy = [2, 3, 4, 6, 7, 8, 9, 10]; const r = await w._test.toolBookRoom(GUEST, { ...book, agreed_total: n(o2) }); assert.ok(r.ok, r.error);
   assert.equal(db.t.reservations[0].guest_paid_total, n(o2));
 });
+test('kısa konaklama: Fikret kaydeder, taban altı yazılmaz, kapora istenmez', async () => {
+  const { db, w } = makeW(); const a = { ...book, room_number: '3', check_in: plus(0), pay_method: 'cash', short_stay: true };
+  const low = await w._test.toolBookRoom(GUEST, { ...a, agreed_total: 1000 }); assert.ok(low.error);
+  const ok = await w._test.toolBookRoom(GUEST, { ...a, agreed_total: 3500 }); assert.ok(ok.ok, ok.error); assert.equal(ok.deposit, undefined);
+  assert.match(db.t.reservations[0].notes, /KISA KONAKLAMA/);
+});
 test('müdüre sormadan "soruyorum" denmez: araç çağrılır, ekibe gider', async () => {
   const { db, w } = makeW(); let n = 0; db.ai = () => { n += 1; return n === 1 ? { content: 'Müdürümüze soruyorum, birkaç dakika içinde geri döneceğim.' } : n === 2 ? tool('ask_manager', { summary: 'Oda 5, 3000 istiyor', customer_offer: 3000 }) : { content: 'Ben Fikret, müdürümüze sordum, birkaç dakika içinde dönüyoruz.' }; };
   const a = await w._answer([{ role: 'user', content: '3000 yapalım' }], GUEST, 'Ali'); assert.ok(a.handedOff); assert.ok(db.sent.some((s) => /pazarlık onayı/.test(s.text)));

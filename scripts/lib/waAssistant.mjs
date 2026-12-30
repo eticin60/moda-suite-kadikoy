@@ -287,7 +287,7 @@ KURALLAR:
    Geliş saati, kaç kişi ve yaklaşık süre öğren. İlk rakamı "2.500 ₺'den başlayan fiyatlarla" diye yumuşak ver; oda ve saat
    netleşince nakit_baslangic / kart_baslangic fiyatını söyle; pazarlıkta price_offer
    DEĞİL bu aracın gizli kademelerini sırayla kullan (gizli_nakit_teklif_1 → _2 → en_dusuk), altını isterse ask_manager. Çok yardımcı ve hızlı ol: bu misafirler
-   acele eder. Kısa konaklamada site linki gönderme; oda seçilince ad soyad + geliş saati al, handoff_to_staff ile ekibe ilet.
+   acele eder. Kısa konaklamada site linki gönderme; misafir kabul edince ad soyad + geliş saati al ve book_room çağır (short_stay true).
    Kimlik ibrazı şart (herkes için), bunu nazikçe hatırlat.
 9. Dijital asistan olduğunu gizleme; sorulursa "Ben Fikret, Moda Suite'in dijital asistanıyım; istediğiniz an ekibimiz devreye girer" de.
 10. Başka otelleri kötüleme; konu dışı (siyaset vb.) sohbetlere girme, nazikçe otele dön.
@@ -365,6 +365,7 @@ const TOOLS = [
           full_name: { type: 'string', description: 'Misafirin ad ve soyadı' },
           pay_method: { type: 'string', enum: ['cash', 'card', 'iban'], description: 'Nakit / kart / havale' },
           agreed_total: { type: 'number', description: 'Pazarlıkta anlaşılan TOPLAM tutar ₺; pazarlık yoksa boş bırak (liste fiyatı)' },
+          short_stay: { type: 'boolean', description: 'Aynı gün kısa konaklama ise true; agreed_total zorunlu, nights 1 gönder' },
           phone: { type: 'string', description: 'Yalnızca sistem telefonu göremiyorsa misafirin yazdığı numara' },
           arrival_time: { type: 'string', description: 'Tahmini geliş HH:MM (varsa)' },
         },
@@ -683,7 +684,7 @@ export function createWaAssistant(ctx) {
     const holiday = isHolidayDate(d);
     return {
       tarih: res.check_in,
-      not: 'Kısa konaklama: aynı gün birkaç saat. "Saatlik" deme. gizli_* rakamları misafire söyleme. Kimlik şart. Kısa konaklamada site linki YOK: oda + ad soyad + geliş saati alıp handoff_to_staff ile ekibe ilet.',
+      not: 'Kısa konaklama: aynı gün birkaç saat. "Saatlik" deme. gizli_* rakamları misafire söyleme. Kimlik şart. Kısa konaklamada site linki YOK: misafir kabul edince ad soyad + geliş saati alıp book_room çağır (short_stay true, nights 1, agreed_total).',
       bos_odalar: res.available_rooms.map((r) => {
         const no = Number(String(r.room).replace(/\D/g, ''));
         const t = SHORT.cheapRooms.includes(no) ? SHORT.cheap : SHORT.other;
@@ -792,13 +793,25 @@ export function createWaAssistant(ctx) {
     }
   }
 
+  // Kısa konaklamada anlaşılan tutar kurala uyuyor mu? (taban: short_stay_quote ile aynı)
+  function checkShortPrice(roomNo, a, today) {
+    const t = SHORT.cheapRooms.includes(roomNo) ? SHORT.cheap : SHORT.other;
+    const d = new Date(`${a.check_in}T12:00:00`);
+    const bump = isHolidayDate(d) ? 1000 : 0;
+    const n = Math.round(Number(a.agreed_total));
+    const floor = (a.pay_method === 'cash' ? t.cashFloor : t.cardFloor) + bump;
+    if (!(n >= floor) || n > t.cardStart + SHORT.weekendExtra + bump || a.check_in < today) return { ok: false, reason: 'below_floor' };
+    return { ok: true, total: n, discounted: false };
+  }
+
   // Rezervasyonu misafir adına kaydeder. Tutar, taban, müsaitlik, süre ve kişi sayısı burada yeniden hesaplanır.
   async function toolBookRoom(digits, a, { dry = false } = {}) {
     const roomNo = Number(String(a.room_number || '').replace(/\D/g, ''));
     const suite = SUITES_DATA.find((s) => Number(s.roomNum) === roomNo);
     if (!suite || roomNo < 2 || roomNo > 10) return { error: 'Oda numarası geçersiz.' };
     if (!isValidYmd(a.check_in)) return { error: 'Giriş tarihi geçersiz (YYYY-MM-DD).' };
-    const nights = Number(a.nights); const guests = Number(a.guests);
+    const short = a.short_stay === true; // kısa konaklama: takvimde o gün kapanır, panelden çıkış yapılınca oda yeniden satılır
+    const nights = short ? 1 : Number(a.nights); const guests = Number(a.guests);
     if (!Number.isInteger(nights) || nights < 1 || nights > BOOK.maxNights) return { error: `Buradan en fazla ${BOOK.maxNights} gece kaydedilebilir; daha uzunu için handoff_to_staff kullan.` };
     if (!Number.isInteger(guests) || guests < 1) return { error: 'Kişi sayısını sor.' };
     if (guests > maxGuests(suite)) return { error: `Bu oda en fazla ${maxGuests(suite)} kişilik; uygun başka oda öner.` };
@@ -839,13 +852,13 @@ export function createWaAssistant(ctx) {
     const empty = await loadEmptyShares(sbGet, { checkIn: a.check_in, nights, sellableIds: sellable.map((x) => Number(x.room_number)), fallback: sellable.filter((x) => x.is_available).length / sellable.length });
     const quote = quoteStay({ weekday: row.weekday_price, weekend: row.weekend_price, checkIn: a.check_in, nights, empty, today, hour: now.getHours() });
     const promised = await negoState(digits, negoKey(roomNo, a.check_in, nights, a.pay_method)); // verdiğimiz söz doluluk değişse de geçerli
-    const price = checkAgreedPrice(quote, a.agreed_total, a.pay_method, promised?.price);
+    const price = short ? checkShortPrice(roomNo, a, today) : checkAgreedPrice(quote, a.agreed_total, a.pay_method, promised?.price);
     if (!price.ok) {
       return { error: price.reason === 'below_floor' ? 'Bu tutarla kaydedilemez. Misafire rakam/alt sınır söyleme; price_offer ile fiyatı yeniden al.' : 'Tutar geçersiz; check_availability ile fiyatı yeniden al.' };
     }
     const total = price.total;
     // Yılbaşı, hafta sonu ve ileri tarihli konaklamada kapora beklenir (telefonla satılan rezervasyonlarla aynı alanlar).
-    const needDeposit = quote.holidayNights > 0 || quote.weekendNights > 0 || a.check_in > today;
+    const needDeposit = !short && (quote.holidayNights > 0 || quote.weekendNights > 0 || a.check_in > today);
     const deposit = needDeposit ? depositFor(total) : 0;
     const soon = (new Date(`${a.check_in}T12:00:00Z`) - new Date(`${today}T12:00:00Z`)) / 86400000 <= BOOK.depositDays; // girişe 7 günden az varsa "7 gün içinde" denmez
     const tag = name.split(' ')[0].toLocaleUpperCase('tr-TR').replace(/[ÇĞİÖŞÜ]/g, (c) => ({ Ç: 'C', Ğ: 'G', İ: 'I', Ö: 'O', Ş: 'S', Ü: 'U' })[c]).replace(/[^A-Z]/g, '').slice(0, 10) || 'WA';
@@ -866,9 +879,9 @@ export function createWaAssistant(ctx) {
         reservation_code: code, room_id: roomNo, check_in: a.check_in, check_out: checkOut, check_in_time: '12:00', check_out_time: '11:00',
         channel: 'whatsapp', status: 'confirmed', guest_count: guests, guest_paid_total: total, paid_amount: 0, payment_status: 'unpaid',
         payment_collector: 'unpaid', currency: 'TRY',
-        payment_breakdown: { source: 'fikret', sold_via: 'whatsapp', kbs_pending: true, invoice_pending: true, id_received: false, pay_method: a.pay_method, list_total: quote.list },
+        payment_breakdown: { source: 'fikret', sold_via: 'whatsapp', short_stay: short, kbs_pending: true, invoice_pending: true, id_received: false, pay_method: a.pay_method, list_total: quote.list },
         ...(deposit ? { deposit_status: 'pending', deposit_due_at: new Date(Date.now() + BOOK.depositDays * 86400000).toISOString() } : {}),
-        notes: [`${nights} gece`, name, `${guests} kişi`, `${tl(total)} ${methodTr}`, arrival ? `Tahmini geliş ${arrival}` : '', 'KBS bekliyor', 'Fatura bekliyor', 'Fikret (AI) • WhatsApp satışı'].filter(Boolean).join(' • '),
+        notes: [short ? 'KISA KONAKLAMA (çıkışta panelden çıkış yapın, oda yeniden satışa açılır)' : `${nights} gece`, name, `${guests} kişi`, `${tl(total)} ${methodTr}`, arrival ? `Tahmini geliş ${arrival}` : '', 'KBS bekliyor', 'Fatura bekliyor', 'Fikret (AI) • WhatsApp satışı'].filter(Boolean).join(' • '),
       }),
     });
     if (!ins.ok) {
