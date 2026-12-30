@@ -224,7 +224,8 @@ KURALLAR:
    samimi bir dille sor: hangi gün, gece mi kalacak yoksa birkaç saat mi, kaç kişi, ne için geliyor. Bilgi tamamlanınca fiyat ver.
    Misafir bilgi vermeden ısrarla fiyat sorarsa: kısa konaklama için "2.500 ₺'den başlayan fiyatlarla" de; gecelik için fiyatın
    güne ve odaya göre değiştiğini, nakitte avantaj yapabildiğimizi söyle ve tarihi sor. Toplu fiyat listesi verme.
-   Müsaitlik/fiyat için MUTLAKA check_availability aracını kullan.
+   Müsaitlik/fiyat için MUTLAKA check_availability aracını kullan. Bir oda önerirken send_room_photo ile fotoğrafını gönder.
+   Akşam 19.00'dan sonra gelecek kısa konaklama misafirinde geliş saatini short_stay_quote aracına arrival_hour olarak ver.
    FİYAT SÖYLEME: Araç "nakit_fiyat" verdiyse iki fiyatı birlikte, doğal bir cümleyle söyle ("Oda 6 iki gece 11.200 ₺; nakit öderseniz
    sizin için 10.300 ₺ yapabilirim 🙂"). Vermediyse yalnız toplamı söyle. Ödeme yöntemi belli değilse tek cümleyle sor.
    "Bu hafta sonu", "yarın", "31'inde" gibi ifadeleri bugünün tarihine göre hesapla; yıl belirtilmezse en yakın gelecek tarihi al.
@@ -310,6 +311,14 @@ ${KNOWLEDGE}
 `.trim();
 
 const TOOLS = [
+  {
+    type: 'function',
+    function: {
+      name: 'send_room_photo',
+      description: 'Önerdiğin odanın fotoğrafını misafire gönderir. Bir odayı ilk kez önerirken veya fiyatını söylerken bir kez çağır.',
+      parameters: { type: 'object', properties: { room_number: { type: 'string' } }, required: ['room_number'] },
+    },
+  },
   {
     type: 'function',
     function: {
@@ -462,6 +471,7 @@ export function createWaAssistant(ctx) {
   const pausedUntil = new Map(); // digits → ms
   const timers = new Map(); // chatId → timeout
   const busy = new Set();
+  const chatOf = new Map(); // digits → chatId (fotoğraf göndermek için)
   const counters = { day: '', total: 0, perChat: new Map() };
 
   async function loadState() {
@@ -480,6 +490,73 @@ export function createWaAssistant(ctx) {
     counters.total += 1;
     counters.perChat.set(digits, c + 1);
     return true;
+  }
+
+  // Oda fotoğrafı: aynı sohbete aynı oda 24 saatte bir kez gider.
+  const photoSent = new Map();
+  async function toolRoomPhoto(digits, { room_number }, { dry = false } = {}) {
+    const no = String(room_number || '').replace(/\D/g, '');
+    const suite = SUITES_DATA.find((s) => String(s.roomNum) === no);
+    const chatId = chatOf.get(digits);
+    const photo = [suite?.cover, ...(suite?.gallery || [])].find((x) => /\.jpe?g$/i.test(x || '')); // WhatsApp avif açamaz
+    if (!photo || !chatId || !ctx.MessageMedia || dry) return { ok: false, note: 'Fotoğraf gönderilemedi; metinle devam et.' };
+    const key = `:`;
+    if (Date.now() - (photoSent.get(key) || 0) < 86400000) return { ok: true, note: 'Bu odanın fotoğrafı zaten gönderildi.' };
+    const media = await ctx.MessageMedia.fromUrl(new URL(photo, SITE).href, { unsafeMime: true });
+    const sent = await client.sendMessage(chatId, media, { caption: `Oda  — `, sendSeen: false });
+    if (sent?.id?._serialized) markBotSent(sent.id._serialized);
+    photoSent.set(key, Date.now());
+    return { ok: true, note: 'Fotoğraf gitti; yazılı cevabında fotoğrafı tekrar anlatma.' };
+  }
+
+  // Ertesi gün tek takip mesajı + pazartesi özeti. whatsapp-bot.mjs saatte bir çağırır.
+  async function tick(now = istanbulNow()) {
+    if (!enabled) return { followed: 0 };
+    const h = now.getHours();
+    let followed = 0;
+    if (h >= 12 && h < 19) {
+      const from = new Date(Date.now() - 44 * 3600000).toISOString();
+      const to = new Date(Date.now() - 20 * 3600000).toISOString();
+      const rows = await sbGet(`automation_logs?job_name=eq.wa_ai_reply&created_at=gte.${from}&created_at=lte.${to}&select=status,details&order=created_at.desc&limit=200`).catch(() => []);
+      const quoted = [...new Set((Array.isArray(rows) ? rows : []).filter((x) => /check_availability|price_offer|short_stay_quote/.test(JSON.stringify(x.details || '')) && !/book_room|handoff|ask_manager/.test(JSON.stringify(x.details || ''))).map((x) => x.status))];
+      for (const digits of quoted) {
+        if (followed >= 5) break;
+        if ((pausedUntil.get(digits) || 0) > Date.now() || internalPhones.has(digits)) continue;
+        try {
+          const prior = await sbGet(`automation_logs?job_name=eq.wa_ai_follow&status=eq.${encodeURIComponent(digits)}&created_at=gte.${new Date(Date.now() - 30 * 86400000).toISOString()}&select=id&limit=1`);
+          if (!Array.isArray(prior) || prior.length) continue;
+          const chat = await client.getChatById(`@${digits.length > 13 ? 'lid' : 'c.us'}`);
+          const msgs = await chat.fetchMessages({ limit: 8 });
+          const last = msgs[msgs.length - 1];
+          // Yalnız son söz Fikret'teyse ve misafir 20 saattir susuyorsa.
+          if (!last?.fromMe || !isBotSent(last.id?._serialized) || Date.now() - last.timestamp * 1000 < 20 * 3600000) continue;
+          const theirs = msgs.filter((m) => !m.fromMe);
+          if (!theirs.length || theirs.some((m) => isOptOutText(m.body))) continue;
+          await logAutomation('wa_ai_follow', digits, {});
+          const sent = await safeSendMessage(client, chat.id._serialized, say(detectLang(String(theirs[theirs.length - 1].body || '')), 'follow'), { linkPreview: false });
+          if (sent?.id?._serialized) markBotSent(sent.id._serialized);
+          followed += 1;
+        } catch (e) { console.error('⚠️ Takip mesajı:', e?.message || e); }
+      }
+    }
+    if (now.getDay() === 1 && h >= 11 && h < 13) await weeklyReport(now).catch((e) => console.error('⚠️ Haftalık özet:', e?.message || e));
+    return { followed };
+  }
+  async function weeklyReport(now) {
+    const today = ymd(now);
+    const done = await sbGet(`automation_logs?job_name=eq.wa_ai_weekly&status=eq.${today}&select=id&limit=1`);
+    if (!Array.isArray(done) || done.length) return;
+    const since = new Date(Date.now() - 7 * 86400000).toISOString();
+    const rows = await sbGet(`automation_logs?job_name=in.(wa_ai_reply,wa_ai_follow)&created_at=gte.${since}&select=job_name,status,details&limit=1000`);
+    const who = (re) => new Set(rows.filter((x) => x.job_name === 'wa_ai_reply' && re.test(JSON.stringify(x.details || ''))).map((x) => x.status)).size;
+    const asked = who(/./); const priced = who(/check_availability|price_offer|short_stay_quote/); const booked = who(/book_room/);
+    await logAutomation('wa_ai_weekly', today, { asked, priced, booked });
+    await notifyList([ownerPhone, ...(notifyPhones || [])], [
+      '📊 *Fikret haftalık özet (son 7 gün)*',
+      `👥 Yazışılan misafir: ${asked}`, `💰 Fiyat verilen: ${priced}`, `✅ Rezervasyon adımına gelen: ${booked}`,
+      `🚪 Fiyat alıp ilerlemeyen: ${Math.max(0, priced - booked)}`,
+      `🔁 Takip mesajı: ${rows.filter((x) => x.job_name === 'wa_ai_follow').length}`,
+    ].join('\n'));
   }
 
   // ── Araçlar ──
@@ -594,13 +671,15 @@ export function createWaAssistant(ctx) {
     };
   }
 
-  async function toolShortStay({ date, guests }) {
+  async function toolShortStay({ date, guests, arrival_hour }) {
     if (date && !isValidYmd(date)) return { error: 'Tarih geçerli ve YYYY-MM-DD biçiminde olmalı' };
     const day = date ? String(date) : ymd(istanbulNow());
     const res = await toolCheckAvailability({ check_in: day, nights: 1, guests });
     if (res.error) return res;
     const d = new Date(`${day}T12:00:00`);
     const extra = isWeekendDate(d) ? SHORT.weekendExtra : 0;
+    // Akşam 19.00'dan sonraki gelişte nakit başlangıç 500 ₺ düşer (tabanın altına inmez).
+    const evening = Number(arrival_hour) >= 19 || (day === ymd(istanbulNow()) && istanbulNow().getHours() >= 19) ? 500 : 0;
     const holiday = isHolidayDate(d);
     return {
       tarih: res.check_in,
@@ -611,8 +690,8 @@ export function createWaAssistant(ctx) {
         const bump = holiday ? 1000 : 0; // yılbaşı döneminde kısa konaklama da daha yüksek
         return {
           oda: r.room, ad: r.name, sayfa: r.room_page, en_fazla_kisi: r.max_guests,
-          nakit_baslangic: tl(t.cashStart + extra + bump), kart_baslangic: tl(t.cardStart + extra + bump),
-          ...(() => { const L = ladder(t.cashStart + extra + bump, t.cashFloor + (holiday ? bump : 0)); return { gizli_nakit_teklif_1: tl(L.t1), gizli_nakit_teklif_2: tl(L.t2), gizli_nakit_en_dusuk: tl(L.f) }; })(),
+          nakit_baslangic: tl(t.cashStart - evening + extra + bump), kart_baslangic: tl(t.cardStart + extra + bump),
+          ...(() => { const L = ladder(t.cashStart - evening + extra + bump, t.cashFloor + (holiday ? bump : 0)); return { gizli_nakit_teklif_1: tl(L.t1), gizli_nakit_teklif_2: tl(L.t2), gizli_nakit_en_dusuk: tl(L.f) }; })(),
           gizli_kart_en_dusuk: tl(t.cardFloor + (holiday ? bump : 0)),
         };
       }),
@@ -1040,6 +1119,7 @@ export function createWaAssistant(ctx) {
           else if (name === 'price_offer') result = await toolPriceOffer(digits, args, { dry });
           else if (name === 'my_reservation') { result = await toolMyReservation(digits); noteReservation(result); }
           else if (name === 'book_room') { result = await toolBookRoom(digits, args, { dry }); if (result.ok) booked = result; }
+          else if (name === 'send_room_photo') result = await toolRoomPhoto(digits, args, { dry });
           else if (name === 'short_stay_quote') { result = await toolShortStay(args); rememberPrices(digits, name, result); }
           else if (name === 'ask_manager') { result = await toolAskManager(digits, contactName, args); handedOff = true; }
           else if (name === 'handoff_to_staff') { result = await toolHandoff(digits, contactName, args); handedOff = true; }
@@ -1085,6 +1165,7 @@ export function createWaAssistant(ctx) {
   async function handleChat(chatId, digits, mode = 'normal') {
     if (busy.has(chatId)) { schedule(chatId, digits, DEBOUNCE_MS, mode); return; }
     busy.add(chatId);
+    chatOf.set(digits, chatId);
     let held = null; // yapay zeka cevap veremezse bekletme mesajı için gereken bilgiler
     try {
       const force = mode === 'force'; // patron/Fikret "bu müşteriyle konuş" dedi: açma/duraklatma/personel-yazdı kontrolleri atlanır
@@ -1283,5 +1364,5 @@ ${text}`;
     return sent ? { sent: true, text: String(sent.body || '').slice(0, 500) } : { sent: false };
   }
 
-  return { loadState, onMessage, onOutgoing, catchUp, engage, isEnabled: () => enabled, setOnSale: (fn) => { onSale = fn; }, _test: { HANDOFF_RE, toolBookRoom, toolPriceOffer, toolCheckAvailability, toolPaymentInfo, toHistory, holdForStaff }, _handle: handleChat, _answer: answer };
+  return { loadState, tick, onMessage, onOutgoing, catchUp, engage, isEnabled: () => enabled, setOnSale: (fn) => { onSale = fn; }, _test: { HANDOFF_RE, toolBookRoom, toolPriceOffer, toolCheckAvailability, toolPaymentInfo, toHistory, holdForStaff }, _handle: handleChat, _answer: answer };
 }

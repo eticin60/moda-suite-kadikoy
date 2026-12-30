@@ -22,7 +22,7 @@ export const LONG_STAY = {
   byEmpty: [{ empty: 0.6, k: 1 }, { empty: 0.4, k: 0.8 }, { empty: 0.2, k: 0.55 }, { empty: 0, k: 0.3 }],
 };
 const EARLY_DAYS = 14; // bundan ileri geceler nasılsa boş görünür: bir basamak az indirim
-const LATE_HOUR = 17; // bugünkü gece bu saatten sonra hâlâ boşsa bir basamak fazla indirim
+const LATE_HOUR = 19; // bu akşam 19.00'dan sonraki girişte bir basamak fazla indirim (sahip kararı 31.12)
 const OPEN_FROM = 0.10; // nakit payı en az bu kadarsa ilk mesajda nakit fiyatı kendiliğinden söylenir
 
 const down100 = (n) => Math.floor(n / 100) * 100;
@@ -34,7 +34,7 @@ export function tierFor(emptyShare, { leadDays = 1, hour = 12 } = {}) {
   let i = DISCOUNT_TIERS.findIndex((t) => emptyShare >= t.empty - 1e-9);
   if (i < 0) i = DISCOUNT_TIERS.length - 1;
   if (leadDays > EARLY_DAYS) i = Math.min(DISCOUNT_TIERS.length - 1, i + 1);
-  else if (leadDays <= 0 && hour >= LATE_HOUR && emptyShare >= 0.2) i = Math.max(0, i - 1);
+  else if (leadDays <= 0 && hour >= LATE_HOUR) i = Math.max(0, i - 1);
   return DISCOUNT_TIERS[i];
 }
 

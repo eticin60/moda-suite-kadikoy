@@ -23,7 +23,7 @@ test('yılbaşı: otel boşsa iner, doluysa inmez', () => {
 });
 test('ileri tarihte bir basamak az, bu akşam boşsa bir basamak fazla', () => {
   assert.equal(tierFor(0.9, { leadDays: 30 }).cash, 0.33); assert.equal(tierFor(0.45, { leadDays: 0, hour: 19 }).cash, 0.40);
-  assert.equal(tierFor(0.45, { leadDays: 0, hour: 11 }).cash, 0.33); assert.equal(tierFor(0.1, { leadDays: 0, hour: 22 }).cash, 0);
+  assert.equal(tierFor(0.45, { leadDays: 0, hour: 11 }).cash, 0.33); assert.equal(tierFor(0.1, { leadDays: 0, hour: 22 }).cash, 0.27); assert.equal(tierFor(0.1, { leadDays: 0, hour: 18 }).cash, 0);
 });
 test('gece gece hesap: dolu gece indirim almaz', () => {
   const r = q({ empty: [0.7, 0] }); assert.equal(r.cashFloor, 6400);

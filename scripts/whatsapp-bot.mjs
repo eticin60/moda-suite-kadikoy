@@ -1852,7 +1852,7 @@ client.on('message', async (m) => {
 // ── Yapay zeka WhatsApp asistanı (scripts/lib/waAssistant.mjs). Varsayılan kapalı; patron "asistan aç" yazar. ──
 const waAssistant = createWaAssistant({
   client, safeSendMessage, sbGet, logAutomation, supabaseUrl: SUPABASE_URL, sbHeaders, apiKey: AI_GATEWAY_KEY,
-  ownerPhone: NURCAN_PHONE, receptionPhone: RECEPTION_PHONE, notifyPhones: [ONURCAN_PHONE], internalPhones: TEAM_PHONES, ownerPhones: INTERNAL_PHONES, isOptOutText, markBotSent, isBotSent, shift: staffShift,
+  ownerPhone: NURCAN_PHONE, receptionPhone: RECEPTION_PHONE, notifyPhones: [ONURCAN_PHONE], internalPhones: TEAM_PHONES, ownerPhones: INTERNAL_PHONES, isOptOutText, markBotSent, isBotSent, shift: staffShift, MessageMedia,
 });
 // Fikret (scripts/lib/fikret.mjs): ekip içi yönetici. v1 testte yalnızca Onurcan; varsayılan kapalı ("fikret aç").
 const FIKRET_STAFF = TEAM;
@@ -2008,6 +2008,7 @@ client.on('ready', async () => {
   await fikret.loadState().catch((e) => console.error('⚠️ Fikret durumu okunamadı:', e?.message || e));
   setTimeout(() => { waAssistant.catchUp(resolveSenderPhone).then((n) => n && console.log(`🤖 Açılışta ${n} cevapsız sohbet kuyruğa alındı`)); }, 30000);
   console.log('🚀 Kadıköy Moda Suite WhatsApp Web Köprüsü AKTİF!');
+  setInterval(() => waAssistant.tick().catch((e) => console.error('⚠️ Takip/özet:', e?.message || e)), 60 * 60 * 1000);
   repairLidOptOuts();
   setInterval(repairLidOptOuts, 10 * 60 * 1000);
   expireWebReservations();
