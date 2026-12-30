@@ -67,7 +67,7 @@ const T = {
 };
 const pick = (lang) => T[lang] || T.en;
 const day = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d.split('-').reverse().join('.') : d);
-const MAP = 'Caferağa Mah. Rıza Paşa Sok. No:33, Moda, Kadıköy • https://share.google/1x5O0dVjI0omEJDDd';
+const MAP = 'Caferağa Mah. Rıza Paşa Sok. No:33, Moda, Kadıköy • https://maps.app.goo.gl/u4JCWSmk3KDNT2WeA';
 const statusLine = (t, code) => `🔎 ${t.status}: ${SITE}?durum${code ? `=${encodeURIComponent(code)}` : ''}`;
 const firstName = (s) => String(s || '').trim().split(/\s+/)[0] || '';
 const tl = (t, n) => `₺${Number(n || 0).toLocaleString(t.loc)}`;

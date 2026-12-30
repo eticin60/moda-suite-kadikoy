@@ -172,7 +172,7 @@ const ROOMS_TEXT = SUITES_DATA.map(
 
 export const KNOWLEDGE = `
 OTEL: Moda Suite Hotel & Arka Bahçe — Kadıköy/Moda'da butik otel (yasal unvan: Gulex Turizm Otelcilik Ltd. Şti.).
-Adres: Caferağa Mah. Rıza Paşa Sok. No:33, Moda – Kadıköy, İstanbul 34710. Harita: https://share.google/1x5O0dVjI0omEJDDd
+Adres: Caferağa Mah. Rıza Paşa Sok. No:33, Moda – Kadıköy, İstanbul 34710. Harita: https://maps.app.goo.gl/u4JCWSmk3KDNT2WeA
 Telefon: +90 544 715 82 00 · WhatsApp: +90 535 020 90 63 · E-posta: rezervasyon@modasuitehotel.com · Site: ${SITE}
 Instagram: @modasuitehotel · Google puanı 4,0 (379 yorum).
 

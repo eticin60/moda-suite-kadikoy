@@ -103,7 +103,7 @@ const HOTEL_INFO = {
   email: 'rezervasyon@modasuitehotel.com',
   contactEmail: 'iletisim@modasuitehotel.com',
   mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Kad%C4%B1k%C3%B6y+Moda+Suite+Cafera%C4%9Fa+R%C4%B1za+Pa%C5%9Fa+Sok+33+Moda+Kad%C4%B1k%C3%B6y',
-  googleProfileUrl: 'https://share.google/1x5O0dVjI0omEJDDd',
+  googleProfileUrl: 'https://maps.app.goo.gl/u4JCWSmk3KDNT2WeA',
   airbnbUrl: 'https://www.airbnb.com.tr/users/show/1779634924903614075',
   instagramUrl: 'https://www.instagram.com/modasuitehotel/',
   facebookUrl: 'https://www.facebook.com/modasuitehotel/',

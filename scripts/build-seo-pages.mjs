@@ -27,7 +27,7 @@ const H = {
   mail: 'rezervasyon@modasuitehotel.com',
   lat: 40.9850,
   lng: 29.0218,
-  maps: 'https://share.google/1x5O0dVjI0omEJDDd',
+  maps: 'https://maps.app.goo.gl/u4JCWSmk3KDNT2WeA',
   reviewUrl: 'https://g.page/r/CYG73DeQQ_LWEBM/review',
   rating: '4,0',
   reviews: 379,
