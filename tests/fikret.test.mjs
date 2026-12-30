@@ -274,7 +274,7 @@ test('price_offer: tek fiyat döner, sınır ve doluluk sızmaz; verilen fiyatla
   const av = await w._test.toolCheckAvailability({ check_in: plus(wd), nights: 1, guests: 2 }); const j = JSON.stringify(av);
   assert.ok(!/en_dusuk|floor|bos_oda|steps/i.test(j)); assert.ok(av._floor > 0); assert.ok(av.available_rooms[0].nakit_fiyat);
   const o1 = await w._test.toolPriceOffer(GUEST, A); const o2 = await w._test.toolPriceOffer(GUEST, A); const n = (x) => Number(x.fiyat.replace(/\D/g, ''));
-  assert.ok(n(o2) <= n(o1) && n(o1) < 4000 && n(o2) >= 3400); assert.ok(!/floor|en_dusuk|doluluk/i.test(JSON.stringify(o1)));
+  assert.ok(n(o2) <= n(o1) && n(o1) < 4000 && n(o2) >= 2500); assert.ok(!/floor|en_dusuk|doluluk/i.test(JSON.stringify(o1)));
   db.busy = [2, 3, 4, 6, 7, 8, 9, 10]; const r = await w._test.toolBookRoom(GUEST, { ...book, agreed_total: n(o2) }); assert.ok(r.ok, r.error);
   assert.equal(db.t.reservations[0].guest_paid_total, n(o2));
 });

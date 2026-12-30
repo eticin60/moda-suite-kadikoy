@@ -1,17 +1,19 @@
 // Fikret'in pazarlık aklı (sahip kararı, 28 Ara 2026). Saf hesap: ağ ve yapay zeka yok, testleri tests/pazarlik.test.mjs.
 //
 // Fikir: indirim payını GECENİN DOLULUĞU belirler. Otel boşsa iner, doluysa inmez. Yılbaşı zamlı geceler de aynı kurala
-// uyar. Nakitte en çok %15, kart ve havalede en çok %12. Fiyatlar 100'ün katıdır (küsurat yok).
+// uyar. Nakitte en çok %40 (sahip kararı 31.12: 7.500'lük oda nakit 5.500 → 5.000 → 4.500), kart ve havalede en çok %12.
+// Gece fiyatı indirimle 2.500'ün altına inmez. Fiyatlar 100'ün katıdır (küsurat yok).
 // Yapay zeka alt sınırı hiç görmez; her adımda koddan yalnız TEK bir fiyat alır.
 import { nightlyPrice, isHolidayDate, isWeekendDate } from '../../src/utils/pricing.js';
 
 // Oranları değiştirmek için yalnız bu tablo: o gece satılabilir odaların en az "empty" kadarı boşsa bu indirim payı geçerli.
 export const DISCOUNT_TIERS = [
-  { empty: 0.6, cash: 0.15, card: 0.12 },
-  { empty: 0.4, cash: 0.10, card: 0.07 },
-  { empty: 0.2, cash: 0.05, card: 0.03 },
+  { empty: 0.6, cash: 0.40, card: 0.12 },
+  { empty: 0.4, cash: 0.33, card: 0.07 },
+  { empty: 0.2, cash: 0.27, card: 0.03 },
   { empty: 0, cash: 0, card: 0 },
 ];
+const MIN_NIGHT = 2500;
 // Uzun konaklama (14+ gece): tek fiyat yok, ARALIK var (sahip kararı 28.12: "oda 3-4 için 65.000 – 80.000 arası"). Fikret pazarlık
 // yapmaz, kayıt açmaz; kesin fiyatı ekip arayıp verir. low/high: liste toplamından düşülen pay; otel doldukça azalır (k). step: yuvarlama.
 export const LONG_STAY = {
@@ -39,7 +41,7 @@ export function tierFor(emptyShare, { leadDays = 1, hour = 12 } = {}) {
 // İki ara adım + son fiyat; hepsi listenin altında, tekrar yok.
 function stepsFor(list, floor) {
   const gap = list - floor;
-  return [...new Set([up100(list - gap * 0.5), up100(list - gap * 0.8), floor])].filter((n) => n < list && n >= floor).sort((a, b) => b - a);
+  return [...new Set([up100(list - gap * 0.67), up100(list - gap * 0.85), floor])].filter((n) => n < list && n >= floor).sort((a, b) => b - a);
 }
 
 // Bir konaklamanın fiyatı. empty: gece gece boş oda oranı (dizi) ya da tek oran. today/hour: İstanbul.
@@ -66,8 +68,8 @@ export function quoteStay({ weekday, weekend, checkIn, nights, empty = 0, today 
     return { list: high, siteList: raw, cashFloor: low, cardFloor: low, cashSteps: [], cardSteps: [], openCash: null, holidayNights, weekendNights, perNight, longStay: true };
   }
   const list = down100(raw);
-  const cashFloor = Math.min(list, up100(cash));
-  const cardFloor = Math.min(list, up100(card));
+  const cashFloor = Math.min(list, Math.max(MIN_NIGHT * nights, up100(cash)));
+  const cardFloor = Math.min(list, Math.max(MIN_NIGHT * nights, up100(card)));
   const cashSteps = stepsFor(list, cashFloor);
   const openCash = list > 0 && 1 - cash / raw >= OPEN_FROM - 1e-9 && cashSteps.length ? cashSteps[0] : null;
   return { list, siteList: raw, cashFloor, cardFloor, cashSteps, cardSteps: stepsFor(list, cardFloor), openCash, holidayNights, weekendNights, perNight };

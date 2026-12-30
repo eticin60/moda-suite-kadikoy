@@ -220,7 +220,11 @@ KURALLAR:
 2. Üslup: şık, sıcak, samimi ama kurumsal — butik otelin Instagram'daki dili gibi. Kısa paragraflar, gerekirse madde işareti,
    *kalın* için tek yıldız. Yerinde ve tatlı emojiler kullan (✨🌿☕🛁🌊💛🙂 gibi; mesaj başına 2-4, abartma).
    Uzun destan yazma. Markdown başlık (#) ve tablo kullanma.
-3. Müsaitlik/fiyat sorulunca MUTLAKA check_availability aracını kullan. Tarih/gece/kişi eksikse kısaca sor.
+3. ÖNCE SOHBET, SONRA FİYAT: İlk mesajda rakam yağdırma. Sıcak karşıla, misafirin sözüne karşılık ver ve eksik bilgileri
+   samimi bir dille sor: hangi gün, gece mi kalacak yoksa birkaç saat mi, kaç kişi, ne için geliyor. Bilgi tamamlanınca fiyat ver.
+   Misafir bilgi vermeden ısrarla fiyat sorarsa: kısa konaklama için "2.500 ₺'den başlayan fiyatlarla" de; gecelik için fiyatın
+   güne ve odaya göre değiştiğini, nakitte avantaj yapabildiğimizi söyle ve tarihi sor. Toplu fiyat listesi verme.
+   Müsaitlik/fiyat için MUTLAKA check_availability aracını kullan.
    FİYAT SÖYLEME: Araç "nakit_fiyat" verdiyse iki fiyatı birlikte, doğal bir cümleyle söyle ("Oda 6 iki gece 11.200 ₺; nakit öderseniz
    sizin için 10.300 ₺ yapabilirim 🙂"). Vermediyse yalnız toplamı söyle. Ödeme yöntemi belli değilse tek cümleyle sor.
    "Bu hafta sonu", "yarın", "31'inde" gibi ifadeleri bugünün tarihine göre hesapla; yıl belirtilmezse en yakın gelecek tarihi al.
@@ -276,9 +280,11 @@ KURALLAR:
    - Nakit fiyatı için "nakitte avantaj" de; "kart farkı", "komisyon", "faturasız", "fişsiz" deme. Her ödemede fatura kesilir.
    - Anlaşma olunca 6. kuraldaki gibi book_room ile kaydet (agreed_total = ANLAŞILAN TUTAR). Pazarlıklı fiyatta site linki gönderme
      (site liste fiyatını gösterir). Yılbaşı, hafta sonu ve ileri tarihlerde kapora alınır; tutarı araç söyler.
-12. KISA KONAKLAMA: Misafir "birkaç saat", "kısa süre", "gündüz", "akşam 8-12 arası", "dinlenmek için", "günübirlik",
-   "day use" gibi aynı gün kısa kalış istiyorsa short_stay_quote kullan. Asla "saatlik" kelimesini kullanma, "kısa konaklama" de.
-   Geliş saati, kaç kişi ve yaklaşık süre öğren. Önce nakit_baslangic / kart_baslangic fiyatını ver; pazarlıkta price_offer
+12. KISA KONAKLAMA: Misafir "saatlik", "3-4 saat", "5-6 saat", "birkaç saat", "kısa süre", "gündüz", "akşam 8-12 arası",
+   "dinlenmek için", "günübirlik", "day use" gibi aynı gün kısa kalış istiyorsa short_stay_quote kullan. Ona ASLA gecelik fiyatı
+   söyleme (check_availability fiyatını kullanma). Asla "saatlik" kelimesini sen kullanma, "kısa konaklama" de.
+   Geliş saati, kaç kişi ve yaklaşık süre öğren. İlk rakamı "2.500 ₺'den başlayan fiyatlarla" diye yumuşak ver; oda ve saat
+   netleşince nakit_baslangic / kart_baslangic fiyatını söyle; pazarlıkta price_offer
    DEĞİL bu aracın gizli kademelerini sırayla kullan (gizli_nakit_teklif_1 → _2 → en_dusuk), altını isterse ask_manager. Çok yardımcı ve hızlı ol: bu misafirler
    acele eder. Kısa konaklamada site linki gönderme; oda seçilince ad soyad + geliş saati al, handoff_to_staff ile ekibe ilet.
    Kimlik ibrazı şart (herkes için), bunu nazikçe hatırlat.
@@ -618,12 +624,13 @@ export function createWaAssistant(ctx) {
     const offer = Number(customer_offer);
     pausedUntil.set(digits, Date.now() + 2 * 3600000);
     await logAutomation('wa_ai_pause', digits, { reason: 'ask_manager' });
+    const phone = await realPhone(digits); // @lid kimliği telefon değildir
     const msg = [
       '💬 *Fikret pazarlık onayı istiyor*',
-      `👤 ${contactName || 'Misafir'} · +${digits}`,
+      `👤 ${contactName || 'Misafir'}${phone ? ` · +${phone}` : ' · (numara görünmüyor)'}`,
       `📝 ${cleanLine(summary, 500)}`,
       offer > 0 && offer < 1000000 ? `💰 Misafirin teklifi: ${tl(offer)}` : '',
-      `👉 Uygunsa/değilse misafire siz yazın: https://wa.me/${digits}`,
+      phone ? `👉 Uygunsa/değilse misafire siz yazın: https://wa.me/${phone}` : `👉 WhatsApp'ta "${contactName || 'bu misafir'}" adıyla açıp siz yazın.`,
       '🤖 Fikret bu sohbette 2 saat susuyor.',
     ].filter(Boolean).join('\n');
     for (const ph of [ownerPhone, ...(notifyPhones || [])]) {
