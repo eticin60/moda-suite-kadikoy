@@ -251,10 +251,10 @@
 
     <div class="ikram-banner">
       <div class="ikram-left">
-        <span class="ikram-pill" data-i18n="freePill">ÜCRETSİZ İKRAM</span>
+        <span class="ikram-pill" data-i18n="freePill">ÜCRETSİZ İKRAMLAR</span>
         <div>
-          <div class="ikram-title" data-i18n="ikramTitle">Çiğ Köfte &amp; Ruffles Sade Patates Cipsi</div>
-          <div class="ikram-desc" data-i18n="ikramDesc">Kadıköy Moda Suite misafirlerimize özel ikramımızdır. Afiyet olsun!</div>
+          <div class="ikram-title" data-i18n="ikramTitle">Ruffles · Meyve Tabağı · Çerez Tabağı · Çikolata · Su · Çiğ Köfte</div>
+          <div class="ikram-desc" data-i18n="ikramDesc">Kadıköy Moda Suite misafirlerimize özel 6 çeşit ücretsiz ikram. Afiyet olsun!</div>
         </div>
       </div>
       <div style="font-weight:800;color:#34D399;font-size:15px;" data-i18n="freePrice">0 ₺ (İkram)</div>
@@ -281,28 +281,34 @@
   </div>
 
   <script>
-    // İkramlar en başta, ardından Atıştırmalık & Tatlı, Soğuk İçecekler, Alkollü İçecekler
+    // ÜCRETSİZ İKRAMLAR önce, ardından Tatlı, Soğuk İçecekler, Alkollü İçecekler
     const ITEMS = [
-      { id: 'cigkofte', cat: 'ikram', price: 0, img: '/minibar/cigkofte.jpg',
-        tr: { name: 'Çiğ Köfte (İkram)', desc: 'Taze yeşillik, limon ve nar ekşisi ile misafirlerimize ücretsiz ikramımız' },
-        en: { name: 'Çiğ Köfte (Complimentary)', desc: 'Complimentary Turkish specialty with fresh greens & lemon' } },
+      // ✦ ÜCRETSİZ İKRAMLAR (6 adet)
       { id: 'ruffles', cat: 'ikram', price: 0, img: '/minibar/ruffles.jpg',
-        tr: { name: 'Ruffles Sade Cips (İkram)', desc: 'Misafirlerimize ücretsiz ikramımızdır' },
-        en: { name: 'Ruffles Original Chips (Complimentary)', desc: 'Complimentary crispy ridged potato chips for our guests' } },
-
-      { id: 'meyve', cat: 'snack', price: 600, img: '/minibar/meyve.jpg',
-        tr: { name: 'Karışık Meyve Tabağı', desc: 'Taze mevsim meyveleri, peynir, zeytin ve atıştırmalık eşlikçiler' },
-        en: { name: 'Mixed Fruit & Gourmet Plate', desc: 'Fresh seasonal fruits, cheese, olives and savory bites' } },
-      { id: 'cerez', cat: 'snack', price: 250, img: '/minibar/cerez.jpg',
-        tr: { name: 'Çerez Tabağı', desc: 'Kaju, badem, fındık ve seçkin karışık kuruyemiş' },
+        tr: { name: 'Ruffles Patates Cipsi', desc: 'Çıtır tırtıklı orijinal patates cipsi' },
+        en: { name: 'Ruffles Potato Chips', desc: 'Crispy original ridged potato chips' } },
+      { id: 'meyve', cat: 'ikram', price: 0, img: '/minibar/meyve.jpg',
+        tr: { name: 'Meyve & Peynir Tabağı', desc: 'Taze mevsim meyveleri, peynir çeşitleri ve zeytin' },
+        en: { name: 'Fruit & Cheese Plate', desc: 'Fresh seasonal fruits, cheese selection and olives' } },
+      { id: 'cerez', cat: 'ikram', price: 0, img: '/minibar/cerez.jpg',
+        tr: { name: 'Çerez Tabağı', desc: 'Kaju, badem, fındık ve karışık kuruyemiş' },
         en: { name: 'Mixed Nuts Bowl', desc: 'Cashews, almonds, hazelnuts and roasted nuts' } },
+      { id: 'cikolata', cat: 'ikram', price: 0, img: '/minibar/cikolata.jpg',
+        tr: { name: 'Ülker Sütlü Çikolata', desc: 'Klasik Türk sütlü çikolatası' },
+        en: { name: 'Ülker Milk Chocolate', desc: 'Classic Turkish milk chocolate bar' } },
+      { id: 'su', cat: 'ikram', price: 0, img: '/minibar/su.jpg',
+        tr: { name: 'Abant Şişe Su', desc: 'Doğal kaynak suyu (500 ml)' },
+        en: { name: 'Abant Bottled Water', desc: 'Natural spring water (500 ml)' } },
+      { id: 'cigkofte', cat: 'ikram', price: 0, img: '/minibar/cigkofte.jpg',
+        tr: { name: 'Çiğ Köfte', desc: 'Taze yeşillik, limon ve nar ekşisi ile' },
+        en: { name: 'Çiğ Köfte', desc: 'Turkish specialty with fresh greens & lemon' } },
+
+      // ✦ TATLI
       { id: 'trilece', cat: 'snack', price: 250, img: '/minibar/trilece.jpg',
         tr: { name: 'Trileçe Tatlı', desc: 'Karamel soslu günlük taze sütlü trileçe' },
         en: { name: 'Trileçe Dessert', desc: 'Fresh caramel milk sponge cake' } },
-      { id: 'cikolata', cat: 'snack', price: 100, img: '/minibar/cikolata.jpg',
-        tr: { name: 'Ülker Sütlü Çikolata', desc: 'Klasik sütlü kare çikolata (33g)' },
-        en: { name: 'Ülker Milk Chocolate', desc: 'Classic Turkish milk chocolate bar' } },
 
+      // ✦ SOĞUK İÇECEKLER
       { id: 'redbull', cat: 'drink', price: 150, img: '/minibar/redbull.jpg',
         tr: { name: 'Red Bull', desc: 'Soğuk enerji içeceği (250 ml)' },
         en: { name: 'Red Bull Energy', desc: 'Chilled energy drink (250 ml)' } },
@@ -315,10 +321,8 @@
       { id: 'soda', cat: 'drink', price: 50, img: '/minibar/soda.jpg',
         tr: { name: 'Beypazarı Soda', desc: 'Doğal maden suyu (200 ml)' },
         en: { name: 'Mineral Water (Soda)', desc: 'Natural sparkling mineral water (200 ml)' } },
-      { id: 'su', cat: 'drink', price: 50, img: '/minibar/su.jpg',
-        tr: { name: 'Abant Şişe Su', desc: 'Doğal kaynak suyu (500 ml)' },
-        en: { name: 'Bottled Spring Water', desc: 'Natural spring water (500 ml)' } },
 
+      // ✦ ALKOLLÜ İÇECEKLER
       { id: 'viski', cat: 'alcohol', price: 2000, img: '/minibar/viski.jpg',
         tr: { name: 'Viski (Chivas Regal 12)', desc: 'Chivas Regal 12 Years Blended Scotch Whisky (35 cl)' },
         en: { name: 'Whisky (Chivas Regal 12)', desc: 'Chivas Regal 12 Years Blended Scotch Whisky (35 cl)' } },
@@ -340,16 +344,16 @@
         sub: 'Oda Minibar & İkramlar', posterBtn: '🖼️ Afiş Görseli', printBtn: '🖨️ Yazdır / PDF',
         eyebrow: '24 Saat Oda İçi Konfor', heroTitle: 'Oda Minibar Menüsü',
         heroDesc: 'Tüketimleriniz çıkışta oda hesabınıza eklenir. İstediğiniz ürünleri seçerek resepsiyona WhatsApp üzerinden anında bildirebilirsiniz.',
-        freePill: 'ÜCRETSİZ İKRAM', ikramTitle: 'Çiğ Köfte & Ruffles Sade Patates Cipsi',
-        ikramDesc: 'Kadıköy Moda Suite misafirlerimize özel ikramımızdır. Afiyet olsun!', freePrice: '0 ₺ (İkram)',
+        freePill: 'ÜCRETSİZ İKRAMLAR', ikramTitle: 'Ruffles · Meyve Tabağı · Çerez Tabağı · Çikolata · Su · Çiğ Köfte',
+        ikramDesc: 'Kadıköy Moda Suite misafirlerimize özel 6 çeşit ücretsiz ikram. Afiyet olsun!', freePrice: '0 ₺ (İkram)',
         totalLabel: 'Seçilen Toplam', waBtn: 'WhatsApp ile Bildir', freeBadge: 'İKRAM'
       },
       en: {
         sub: 'In-Room Minibar & Treats', posterBtn: '🖼️ Poster Image', printBtn: '🖨️ Print / PDF',
         eyebrow: '24/7 In-Room Comfort', heroTitle: 'In-Room Minibar Menu',
         heroDesc: 'Items consumed are added to your room folio at checkout. Select items below to notify reception instantly via WhatsApp.',
-        freePill: 'COMPLIMENTARY', ikramTitle: 'Çiğ Köfte & Ruffles Original Chips',
-        ikramDesc: 'Complimentary treats for our Kadıköy Moda Suite guests. Enjoy!', freePrice: 'Free (Treat)',
+        freePill: 'COMPLIMENTARY', ikramTitle: 'Ruffles · Fruit Plate · Nuts · Chocolate · Water · Çiğ Köfte',
+        ikramDesc: '6 complimentary treats for our Kadıköy Moda Suite guests. Enjoy!', freePrice: 'Free',
         totalLabel: 'Selected Total', waBtn: 'Send via WhatsApp', freeBadge: 'FREE'
       }
     };
