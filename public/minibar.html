@@ -5,18 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Kadıköy Moda Suite — Oda Minibar Menüsü</title>
   <meta name="description" content="Kadıköy Moda Suite oda içi minibar menüsü, ücretsiz ikramlar ve anlık WhatsApp sipariş." />
-  <meta name="theme-color" content="#070B12" />
+  <meta name="theme-color" content="#0c1427" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #070B12;
-      --surface: rgba(14, 21, 32, 0.78);
-      --gold: #D4AF37;
-      --gold-soft: #F3E2A3;
+      /* Ana site ile uyumlu renkler */
+      --bg: #0c1427;
+      --surface: rgba(15, 26, 51, 0.85);
+      --gold: #fbbf24;
+      --gold-soft: #fef3c7;
       --emerald: #10B981;
-      --border: rgba(212, 175, 55, 0.22);
+      --border: rgba(251, 191, 36, 0.22);
       --text: #F8FAFC;
       --muted: #94A3B8;
     }
@@ -25,7 +26,7 @@
       font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       background:
         radial-gradient(ellipse 90% 45% at 50% -10%, rgba(16, 185, 129, 0.14), transparent 60%),
-        radial-gradient(ellipse 60% 35% at 92% 8%, rgba(212, 175, 55, 0.12), transparent 55%),
+        radial-gradient(ellipse 60% 35% at 92% 8%, rgba(251, 191, 36, 0.12), transparent 55%),
         var(--bg);
       color: var(--text);
       min-height: 100vh;
@@ -44,7 +45,7 @@
     .brand { display: flex; align-items: center; gap: 12px; }
     .brand-mark {
       width: 44px; height: 44px; border-radius: 13px;
-      background: linear-gradient(135deg, rgba(212,175,55,0.24), rgba(16,185,129,0.20));
+      background: linear-gradient(135deg, rgba(251,191,36,0.24), rgba(16,185,129,0.20));
       border: 1px solid var(--border);
       display: grid; place-items: center; color: var(--gold-soft); font-weight: 700; font-size: 20px;
     }
@@ -60,8 +61,8 @@
     }
     .btn:hover { border-color: var(--gold); transform: translateY(-1px); }
     .btn-gold {
-      background: linear-gradient(135deg, #E0BD4B, #B88E1E); color: #070B12; border-color: transparent;
-      box-shadow: 0 6px 20px rgba(212,175,55,0.22);
+      background: linear-gradient(135deg, #fbbf24, #d97706); color: #0c1427; border-color: transparent;
+      box-shadow: 0 6px 20px rgba(251,191,36,0.25);
     }
     .btn-gold:hover { filter: brightness(1.07); }
 
@@ -71,7 +72,7 @@
       display: inline-flex; align-items: center; gap: 8px;
       padding: 6px 14px; border-radius: 999px; font-size: 11px; font-weight: 700;
       letter-spacing: 0.16em; text-transform: uppercase;
-      background: rgba(212,175,55,0.10); border: 1px solid var(--border); color: var(--gold-soft);
+      background: rgba(251,191,36,0.10); border: 1px solid var(--border); color: var(--gold-soft);
       margin-bottom: 12px;
     }
     .hero h1 { font-size: clamp(34px, 5.5vw, 56px); font-weight: 600; line-height: 1.05; color: #fff; }
@@ -80,7 +81,7 @@
     /* Complimentary Banner */
     .ikram-banner {
       margin: 14px 0 24px; padding: 16px 20px; border-radius: 18px;
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(212, 175, 55, 0.13));
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(251, 191, 36, 0.13));
       border: 1px solid rgba(52, 211, 153, 0.35);
       display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
       box-shadow: 0 14px 36px rgba(0,0,0,0.28);
@@ -97,7 +98,7 @@
     /* Filter Pills */
     .filters-wrap {
       position: sticky; top: 0; z-index: 30;
-      background: linear-gradient(to bottom, rgba(7,11,18,0.96) 75%, transparent);
+      background: linear-gradient(to bottom, rgba(12,20,39,0.96) 75%, transparent);
       padding: 10px 0 14px; margin-bottom: 10px;
     }
     .filters {
@@ -110,7 +111,7 @@
       color: var(--muted); cursor: pointer; white-space: nowrap; transition: all .2s;
     }
     .pill.active {
-      background: rgba(212,175,55,0.20); border-color: var(--gold); color: var(--gold-soft);
+      background: rgba(251,191,36,0.20); border-color: var(--gold); color: var(--gold-soft);
     }
 
     /* Section Headings */
@@ -123,7 +124,7 @@
     }
     .section-line {
       height: 1px; flex: 1;
-      background: linear-gradient(90deg, rgba(212,175,55,0.38), transparent);
+      background: linear-gradient(90deg, rgba(251,191,36,0.38), transparent);
     }
 
     /* Grid */
@@ -141,7 +142,7 @@
       backdrop-filter: blur(16px); transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
     }
     .card:hover {
-      transform: translateY(-4px); border-color: rgba(212,175,55,0.45);
+      transform: translateY(-4px); border-color: rgba(251,191,36,0.45);
       box-shadow: 0 18px 36px rgba(0,0,0,0.42);
     }
     .card.is-ikram {
@@ -153,7 +154,7 @@
     }
     .card-media::after {
       content: ''; position: absolute; inset: 0;
-      background: linear-gradient(to top, rgba(7,11,18,0.65) 0%, transparent 45%);
+      background: linear-gradient(to top, rgba(12,20,39,0.65) 0%, transparent 45%);
       pointer-events: none;
     }
     .card-media img {
@@ -164,7 +165,7 @@
     .cat-tag {
       position: absolute; top: 12px; left: 12px; z-index: 2;
       padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
-      background: rgba(7, 11, 18, 0.78); border: 1px solid rgba(255,255,255,0.16); color: #E2E8F0;
+      background: rgba(12, 20, 39, 0.78); border: 1px solid rgba(255,255,255,0.16); color: #E2E8F0;
       backdrop-filter: blur(8px);
     }
     .free-tag {
@@ -190,7 +191,7 @@
       background: rgba(255,255,255,0.06); color: #fff; font-size: 18px; font-weight: 700;
       cursor: pointer; display: grid; place-items: center; transition: background .15s, border-color .15s;
     }
-    .qty-btn:hover { background: rgba(212,175,55,0.22); border-color: var(--gold); }
+    .qty-btn:hover { background: rgba(251,191,36,0.22); border-color: var(--gold); }
     .qty-val { min-width: 24px; text-align: center; font-weight: 700; font-size: 15px; }
 
     /* Sticky Cart Bar */
@@ -199,7 +200,7 @@
       transform: translateX(-50%);
       width: calc(100% - 24px); max-width: 900px;
       background: rgba(10, 16, 26, 0.94); backdrop-filter: blur(20px);
-      border: 1px solid rgba(212,175,55,0.40); border-radius: 18px;
+      border: 1px solid rgba(251,191,36,0.40); border-radius: 18px;
       padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
       box-shadow: 0 22px 55px rgba(0,0,0,0.65); z-index: 50; flex-wrap: wrap;
     }
@@ -221,7 +222,7 @@
     @media print {
       body { background: #0B1210 !important; color: #fff !important; padding-bottom: 0; }
       .topbar .actions, .filters-wrap, .qty-row, .cart-bar { display: none !important; }
-      .card { break-inside: avoid; border-color: rgba(212,175,55,0.35); }
+      .card { break-inside: avoid; border-color: rgba(251,191,36,0.35); }
       .card-media { aspect-ratio: 16 / 10; }
     }
   </style>
