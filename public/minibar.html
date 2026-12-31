@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Kadıköy Moda Suite — Oda Minibar Menüsü</title>
+  <meta name="description" content="Kadıköy Moda Suite oda içi minibar menüsü, ikramlar ve anlık WhatsApp sipariş." />
+  <meta name="theme-color" content="#070B12" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #070B12;
+      --surface: rgba(15, 23, 34, 0.72);
+      --surface-solid: #0E1520;
+      --emerald: #0E2922;
+      --gold: #D4AF37;
+      --gold-soft: #F2DF9F;
+      --border: rgba(212, 175, 55, 0.22);
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --accent-green: #10B981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(16, 185, 129, 0.14), transparent 60%),
+        radial-gradient(ellipse 60% 40% at 90% 10%, rgba(212, 175, 55, 0.10), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+      padding-bottom: 110px;
+    }
+    .serif { font-family: 'Cormorant Garamond', Georgia, serif; }
+    .container { max-width: 1080px; margin: 0 auto; padding: 20px 18px; }
+
+    /* Top Bar */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 0 20px; border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: linear-gradient(135deg, rgba(212,175,55,0.22), rgba(16,185,129,0.18));
+      border: 1px solid var(--border);
+      display: grid; place-items: center; color: var(--gold-soft); font-weight: 700; font-size: 18px;
+    }
+    .brand-title { font-size: 19px; font-weight: 700; letter-spacing: 0.08em; color: var(--gold-soft); }
+    .brand-sub { font-size: 11px; color: var(--muted); letter-spacing: 0.14em; text-transform: uppercase; }
+    .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 600;
+      cursor: pointer; border: 1px solid var(--border); background: var(--surface);
+      color: var(--text); text-decoration: none; transition: all .2s ease;
+      backdrop-filter: blur(12px);
+    }
+    .btn:hover { border-color: var(--gold); transform: translateY(-1px); }
+    .btn-gold {
+      background: linear-gradient(135deg, #D4AF37, #B58E24); color: #070B12; border-color: transparent;
+    }
+    .btn-gold:hover { filter: brightness(1.08); }
+
+    /* Hero */
+    .hero { text-align: center; padding: 34px 12px 24px; }
+    .hero-eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      letter-spacing: 0.16em; text-transform: uppercase;
+      background: rgba(212,175,55,0.10); border: 1px solid var(--border); color: var(--gold-soft);
+      margin-bottom: 14px;
+    }
+    .hero h1 { font-size: clamp(36px, 6vw, 54px); font-weight: 600; line-height: 1.05; color: #fff; }
+    .hero p { max-width: 560px; margin: 12px auto 0; color: var(--muted); font-size: 14.5px; }
+
+    /* Complimentary Banner */
+    .ikram-banner {
+      margin: 18px 0 26px; padding: 18px 22px; border-radius: 18px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(212, 175, 55, 0.12));
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.28);
+    }
+    .ikram-left { display: flex; align-items: center; gap: 14px; }
+    .ikram-pill {
+      padding: 6px 12px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      background: var(--gold); color: #070B12; white-space: nowrap;
+    }
+    .ikram-title { font-size: 16px; font-weight: 700; color: #fff; }
+    .ikram-desc { font-size: 13px; color: #CBD5E1; }
+
+    /* Filter Pills */
+    .filters {
+      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 22px;
+      scrollbar-width: none;
+    }
+    .filters::-webkit-scrollbar { display: none; }
+    .pill {
+      padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 600;
+      border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04);
+      color: var(--muted); cursor: pointer; white-space: nowrap; transition: all .2s;
+    }
+    .pill.active {
+      background: rgba(212,175,55,0.18); border-color: var(--gold); color: var(--gold-soft);
+    }
+
+    /* Grid */
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 18px; overflow: hidden; display: flex; flex-direction: column;
+      backdrop-filter: blur(16px); transition: transform .22s ease, border-color .22s ease;
+    }
+    .card:hover { transform: translateY(-3px); border-color: rgba(212,175,55,0.4); }
+    .card-media {
+      position: relative; height: 190px; background: #0B121D; overflow: hidden;
+    }
+    .card-media img {
+      width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease;
+    }
+    .card:hover .card-media img { transform: scale(1.04); }
+    .card-media.placeholder {
+      display: grid; place-items: center;
+      background: radial-gradient(circle at center, rgba(212,175,55,0.16), rgba(14,41,34,0.65));
+      font-size: 46px;
+    }
+    .cat-tag {
+      position: absolute; top: 12px; left: 12px;
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: rgba(7, 11, 18, 0.78); border: 1px solid rgba(255,255,255,0.14); color: #E2E8F0;
+      backdrop-filter: blur(8px);
+    }
+    .free-tag {
+      position: absolute; top: 12px; right: 12px;
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: var(--accent-green); color: #052e16;
+    }
+    .card-body { padding: 16px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .card-title { font-size: 16.5px; font-weight: 700; color: #fff; }
+    .card-price {
+      font-size: 17px; font-weight: 700; color: var(--gold-soft); white-space: nowrap;
+    }
+    .card-price.free { color: #34D399; }
+    .card-desc { font-size: 13px; color: var(--muted); flex: 1; }
+    .qty-row {
+      display: flex; align-items: center; justify-content: space-between; padding-top: 8px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .qty-ctrl { display: flex; align-items: center; gap: 10px; }
+    .qty-btn {
+      width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border);
+      background: rgba(255,255,255,0.05); color: #fff; font-size: 18px; font-weight: 600;
+      cursor: pointer; display: grid; place-items: center; transition: background .15s;
+    }
+    .qty-btn:hover { background: rgba(212,175,55,0.22); }
+    .qty-val { min-width: 22px; text-align: center; font-weight: 700; font-size: 15px; }
+
+    /* Sticky Cart Bar */
+    .cart-bar {
+      position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
+      width: calc(100% - 28px); max-width: 860px;
+      background: rgba(11, 18, 28, 0.92); backdrop-filter: blur(18px);
+      border: 1px solid rgba(212,175,55,0.38); border-radius: 18px;
+      padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.55); z-index: 50; flex-wrap: wrap;
+    }
+    .cart-info { display: flex; align-items: center; gap: 14px; }
+    .cart-total { font-size: 20px; font-weight: 800; color: var(--gold-soft); }
+    .room-input {
+      width: 112px; padding: 9px 12px; border-radius: 10px; font-size: 13px;
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16); color: #fff;
+      outline: none;
+    }
+    .room-input:focus { border-color: var(--gold); }
+
+    @media print {
+      body { background: #0B1210 !important; color: #fff !important; padding-bottom: 0; }
+      .topbar .actions, .filters, .qty-row, .cart-bar { display: none !important; }
+      .card { break-inside: avoid; border-color: rgba(212,175,55,0.35); }
+      .card-media { height: 120px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark serif">M</div>
+        <div>
+          <div class="brand-title serif">KADIKÖY MODA SUITE</div>
+          <div class="brand-sub" data-i18n="sub">Oda Minibar &amp; İkramlar</div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="langBtn" type="button">EN / TR</button>
+        <a class="btn" href="/minibar/afis.jpg" target="_blank" rel="noopener" data-i18n="posterBtn">🖼️ Afiş Görseli</a>
+        <button class="btn btn-gold" onclick="window.print()" type="button" data-i18n="printBtn">🖨️ Yazdır / PDF</button>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-eyebrow" data-i18n="eyebrow">24 Saat Oda İçi Konfor</div>
+      <h1 class="serif" data-i18n="heroTitle">Oda Minibar Menüsü</h1>
+      <p data-i18n="heroDesc">Tüketimleriniz çıkışta oda hesabınıza eklenir. İstediğiniz ürünleri seçerek resepsiyona WhatsApp üzerinden anında bildirebilirsiniz.</p>
+    </section>
+
+    <div class="ikram-banner">
+      <div class="ikram-left">
+        <span class="ikram-pill" data-i18n="freePill">ÜCRETSİZ İKRAM</span>
+        <div>
+          <div class="ikram-title" data-i18n="ikramTitle">Çiğ Köfte &amp; Ruffles Sade Patates Cipsi</div>
+          <div class="ikram-desc" data-i18n="ikramDesc">Kadıköy Moda Suite misafirlerimize özel ikramımızdır. Afiyet olsun!</div>
+        </div>
+      </div>
+      <div style="font-weight:700;color:#34D399;font-size:15px;" data-i18n="freePrice">0 ₺ (İkram)</div>
+    </div>
+
+    <div class="filters" id="filters"></div>
+    <main class="grid" id="grid"></main>
+  </div>
+
+  <div class="cart-bar" id="cartBar">
+    <div class="cart-info">
+      <div>
+        <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;" data-i18n="totalLabel">Seçilen Toplam</div>
+        <div class="cart-total" id="cartTotal">0 ₺</div>
+      </div>
+      <div style="font-size:12.5px;color:#CBD5E1;" id="cartCount">0 ürün</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <input class="room-input" id="roomNo" type="text" placeholder="Oda No (örn. 4)" />
+      <button class="btn btn-gold" id="waSendBtn" type="button" data-i18n="waBtn">WhatsApp ile Bildir</button>
+    </div>
+  </div>
+
+  <script>
+    const ITEMS = [
+      { id: 'meyve', cat: 'snack', price: 600, img: '/minibar/meyve.jpg',
+        tr: { name: 'Karışık Meyve Tabağı', desc: 'Taze mevsim meyveleri, peynir, zeytin ve atıştırmalık eşlikçiler' },
+        en: { name: 'Mixed Fruit & Gourmet Plate', desc: 'Fresh seasonal fruits, cheese, olives and savory bites' } },
+      { id: 'cerez', cat: 'snack', price: 250, img: '/minibar/cerez.jpg',
+        tr: { name: 'Çerez Tabağı', desc: 'Kaju, badem, fındık ve seçkin karışık kuruyemiş' },
+        en: { name: 'Mixed Nuts Bowl', desc: 'Cashews, almonds, hazelnuts and roasted nuts' } },
+      { id: 'trilece', cat: 'snack', price: 250, emoji: '🍮',
+        tr: { name: 'Trileçe Tatlı', desc: 'Karamel soslu günlük taze sütlü trileçe' },
+        en: { name: 'Trileçe Dessert', desc: 'Fresh caramel milk sponge cake' } },
+      { id: 'cikolata', cat: 'snack', price: 100, img: '/minibar/cikolata.jpg',
+        tr: { name: 'Ülker Sütlü Çikolata', desc: 'Klasik sütlü kare çikolata (33g)' },
+        en: { name: 'Ülker Milk Chocolate', desc: 'Classic Turkish milk chocolate bar' } },
+      { id: 'redbull', cat: 'drink', price: 150, img: '/minibar/icecekler.jpg',
+        tr: { name: 'Red Bull', desc: 'Soğuk enerji içeceği (250 ml)' },
+        en: { name: 'Red Bull Energy', desc: 'Chilled energy drink (250 ml)' } },
+      { id: 'kola', cat: 'drink', price: 120, img: '/minibar/icecekler.jpg',
+        tr: { name: 'Coca-Cola', desc: 'Orijinal tat kutu kola (330 ml)' },
+        en: { name: 'Coca-Cola', desc: 'Original taste can (330 ml)' } },
+      { id: 'meyvesuyu', cat: 'drink', price: 100, img: '/minibar/icecekler.jpg',
+        tr: { name: 'Cappy Meyve Suyu', desc: 'Soğuk vişne / karışık meyve suyu (330 ml)' },
+        en: { name: 'Cappy Fruit Juice', desc: 'Chilled cherry / fruit juice (330 ml)' } },
+      { id: 'soda', cat: 'drink', price: 50, img: '/minibar/alkol-soda.jpg',
+        tr: { name: 'Beypazarı Soda', desc: 'Doğal maden suyu (200 ml)' },
+        en: { name: 'Mineral Water (Soda)', desc: 'Natural sparkling mineral water (200 ml)' } },
+      { id: 'su', cat: 'drink', price: 50, img: '/minibar/su.jpg',
+        tr: { name: 'Abant Şişe Su', desc: 'Doğal kaynak suyu (500 ml)' },
+        en: { name: 'Bottled Spring Water', desc: 'Natural spring water (500 ml)' } },
+      { id: 'viski', cat: 'alcohol', price: 2000, img: '/minibar/alkol-soda.jpg',
+        tr: { name: 'Viski (Chivas Regal 12)', desc: 'Chivas Regal 12 Years Blended Scotch Whisky (35 cl)' },
+        en: { name: 'Whisky (Chivas Regal 12)', desc: 'Chivas Regal 12 Years Blended Scotch Whisky (35 cl)' } },
+      { id: 'bira', cat: 'alcohol', price: 220, img: '/minibar/alkol-soda.jpg',
+        tr: { name: 'Bira (Tuborg Gold)', desc: '%100 Malt soğuk kutu bira (50 cl)' },
+        en: { name: 'Beer (Tuborg Gold)', desc: '100% Malt chilled lager can (50 cl)' } },
+      { id: 'cigkofte', cat: 'ikram', price: 0, emoji: '🌯',
+        tr: { name: 'Çiğ Köfte (İkram)', desc: 'Misafirlerimize ücretsiz ikramımızdır' },
+        en: { name: 'Çiğ Köfte (Complimentary)', desc: 'Complimentary treat for our guests' } },
+      { id: 'ruffles', cat: 'ikram', price: 0, img: '/minibar/ruffles.jpg',
+        tr: { name: 'Ruffles Sade Cips (İkram)', desc: 'Misafirlerimize ücretsiz ikramımızdır' },
+        en: { name: 'Ruffles Original Chips (Complimentary)', desc: 'Complimentary treat for our guests' } }
+    ];
+
+    const CATS = [
+      { id: 'all', tr: 'Tümü', en: 'All' },
+      { id: 'snack', tr: 'Atıştırmalık & Tatlı', en: 'Snacks & Dessert' },
+      { id: 'drink', tr: 'Soğuk İçecekler', en: 'Soft Drinks' },
+      { id: 'alcohol', tr: 'Alkollü İçecekler', en: 'Spirits & Beer' },
+      { id: 'ikram', tr: 'İkramlar', en: 'Complimentary' }
+    ];
+
+    const I18N = {
+      tr: {
+        sub: 'Oda Minibar & İkramlar', posterBtn: '🖼️ Afiş Görseli', printBtn: '🖨️ Yazdır / PDF',
+        eyebrow: '24 Saat Oda İçi Konfor', heroTitle: 'Oda Minibar Menüsü',
+        heroDesc: 'Tüketimleriniz çıkışta oda hesabınıza eklenir. İstediğiniz ürünleri seçerek resepsiyona WhatsApp üzerinden anında bildirebilirsiniz.',
+        freePill: 'ÜCRETSİZ İKRAM', ikramTitle: 'Çiğ Köfte & Ruffles Sade Patates Cipsi',
+        ikramDesc: 'Kadıköy Moda Suite misafirlerimize özel ikramımızdır. Afiyet olsun!', freePrice: '0 ₺ (İkram)',
+        totalLabel: 'Seçilen Toplam', waBtn: 'WhatsApp ile Bildir', freeBadge: 'İKRAM'
+      },
+      en: {
+        sub: 'In-Room Minibar & Treats', posterBtn: '🖼️ Poster Image', printBtn: '🖨️ Print / PDF',
+        eyebrow: '24/7 In-Room Comfort', heroTitle: 'In-Room Minibar Menu',
+        heroDesc: 'Items consumed are added to your room folio at checkout. Select items below to notify reception instantly via WhatsApp.',
+        freePill: 'COMPLIMENTARY', ikramTitle: 'Çiğ Köfte & Ruffles Original Chips',
+        ikramDesc: 'Complimentary treats for our Kadıköy Moda Suite guests. Enjoy!', freePrice: 'Free (Treat)',
+        totalLabel: 'Selected Total', waBtn: 'Send via WhatsApp', freeBadge: 'FREE'
+      }
+    };
+
+    let lang = 'tr';
+    let activeCat = 'all';
+    const qty = {};
+
+    function render() {
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const k = el.getAttribute('data-i18n');
+        if (I18N[lang][k]) el.textContent = I18N[lang][k];
+      });
+      document.getElementById('roomNo').placeholder = lang === 'tr' ? 'Oda No (örn. 4)' : 'Room No (e.g. 4)';
+
+      const filtersEl = document.getElementById('filters');
+      filtersEl.innerHTML = CATS.map(c =>
+        `<button class="pill ${activeCat === c.id ? 'active' : ''}" onclick="setCat('${c.id}')">${c[lang]}</button>`
+      ).join('');
+
+      const list = activeCat === 'all' ? ITEMS : ITEMS.filter(i => i.cat === activeCat);
+      const gridEl = document.getElementById('grid');
+      gridEl.innerHTML = list.map(item => {
+        const t = item[lang];
+        const catName = CATS.find(c => c.id === item.cat)?.[lang] || '';
+        const count = qty[item.id] || 0;
+        const priceHtml = item.price === 0
+          ? `<span class="card-price free">${lang === 'tr' ? 'İkram' : 'Free'}</span>`
+          : `<span class="card-price">${item.price.toLocaleString('tr-TR')} ₺</span>`;
+        const mediaHtml = item.img
+          ? `<div class="card-media"><img src="${item.img}" alt="${t.name}" loading="lazy" /><span class="cat-tag">${catName}</span>${item.price === 0 ? `<span class="free-tag">${I18N[lang].freeBadge}</span>` : ''}</div>`
+          : `<div class="card-media placeholder"><span>${item.emoji}</span><span class="cat-tag">${catName}</span>${item.price === 0 ? `<span class="free-tag">${I18N[lang].freeBadge}</span>` : ''}</div>`;
+
+        return `
+          <article class="card">
+            ${mediaHtml}
+            <div class="card-body">
+              <div class="card-top">
+                <h2 class="card-title">${t.name}</h2>
+                ${priceHtml}
+              </div>
+              <p class="card-desc">${t.desc}</p>
+              <div class="qty-row">
+                <span style="font-size:12px;color:var(--muted);">${lang === 'tr' ? 'Adet Seç' : 'Quantity'}</span>
+                <div class="qty-ctrl">
+                  <button class="qty-btn" type="button" onclick="chg('${item.id}', -1)">−</button>
+                  <span class="qty-val">${count}</span>
+                  <button class="qty-btn" type="button" onclick="chg('${item.id}', 1)">+</button>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      let total = 0, totalItems = 0;
+      ITEMS.forEach(i => { const c = qty[i.id] || 0; total += c * i.price; totalItems += c; });
+      document.getElementById('cartTotal').textContent = `${total.toLocaleString('tr-TR')} ₺`;
+      document.getElementById('cartCount').textContent = lang === 'tr' ? `${totalItems} ürün` : `${totalItems} items`;
+    }
+
+    window.setCat = (c) => { activeCat = c; render(); };
+    window.chg = (id, d) => { qty[id] = Math.max(0, (qty[id] || 0) + d); render(); };
+
+    document.getElementById('langBtn').addEventListener('click', () => {
+      lang = lang === 'tr' ? 'en' : 'tr';
+      render();
+    });
+
+    document.getElementById('waSendBtn').addEventListener('click', () => {
+      const room = (document.getElementById('roomNo').value || '').trim();
+      const picked = ITEMS.filter(i => (qty[i.id] || 0) > 0);
+      if (!picked.length) {
+        alert(lang === 'tr' ? 'Lütfen en az 1 ürün seçin.' : 'Please select at least 1 item.');
+        return;
+      }
+      let total = 0;
+      const lines = [
+        room ? `Oda ${room} — Minibar Bildirimi:` : 'Minibar Bildirimi:',
+        ...picked.map(i => {
+          const c = qty[i.id];
+          total += c * i.price;
+          return `• ${c}× ${i[lang].name} (${i.price === 0 ? 'İkram' : (c * i.price) + ' ₺'})`;
+        }),
+        `Toplam: ${total.toLocaleString('tr-TR')} ₺`
+      ];
+      window.open(`https://wa.me/905350209063?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener');
+    });
+
+    render();
+  </script>
+</body>
+</html>
