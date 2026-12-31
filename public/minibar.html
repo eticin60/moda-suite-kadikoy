@@ -36,21 +36,26 @@
     .serif { font-family: 'Cormorant Garamond', Georgia, serif; }
     .container { max-width: 1200px; margin: 0 auto; padding: 18px 18px; }
 
-    /* Top Bar */
+    /* Top Bar — Ana site liquid glass stili */
     .topbar {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 10px 0 18px; border-bottom: 1px solid rgba(255,255,255,0.07);
+      padding: 14px 20px; border-radius: 18px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(251,191,36,0.35);
+      backdrop-filter: blur(16px);
+      box-shadow: 0 12px 35px rgba(0,0,0,0.32);
       flex-wrap: wrap;
+      margin-bottom: 20px;
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-mark {
-      width: 44px; height: 44px; border-radius: 13px;
-      background: linear-gradient(135deg, rgba(251,191,36,0.24), rgba(16,185,129,0.20));
-      border: 1px solid var(--border);
-      display: grid; place-items: center; color: var(--gold-soft); font-weight: 700; font-size: 20px;
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand-logo {
+      width: 48px; height: 48px; border-radius: 50%;
+      border: 2px solid rgba(251,191,36,0.6);
+      box-shadow: 0 8px 20px rgba(251,191,36,0.25);
+      object-fit: cover;
     }
-    .brand-title { font-size: 20px; font-weight: 700; letter-spacing: 0.08em; color: var(--gold-soft); }
-    .brand-sub { font-size: 11px; color: var(--muted); letter-spacing: 0.14em; text-transform: uppercase; }
+    .brand-title { font-size: 18px; font-weight: 700; letter-spacing: 0.18em; color: #fff; }
+    .brand-sub { font-size: 10px; color: rgba(251,191,36,0.9); letter-spacing: 0.16em; text-transform: uppercase; margin-top: 2px; }
     .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -194,6 +199,39 @@
     .qty-btn:hover { background: rgba(251,191,36,0.22); border-color: var(--gold); }
     .qty-val { min-width: 24px; text-align: center; font-weight: 700; font-size: 15px; }
 
+    /* Footer — Ana site stili */
+    .minibar-footer {
+      margin-top: 40px; padding: 24px 20px 100px; /* 100px: cart-bar için yer */
+      border-top: 1px solid rgba(251,191,36,0.2);
+      text-align: center;
+    }
+    .footer-content {
+      max-width: 500px; margin: 0 auto;
+      display: flex; flex-direction: column; gap: 16px; align-items: center;
+    }
+    .footer-brand {
+      display: flex; align-items: center; gap: 12px;
+    }
+    .footer-logo {
+      width: 44px; height: 44px; border-radius: 50%;
+      border: 2px solid rgba(251,191,36,0.5);
+      object-fit: cover;
+    }
+    .footer-title { font-size: 16px; font-weight: 700; letter-spacing: 0.16em; color: #fff; }
+    .footer-sub { font-size: 10px; color: rgba(251,191,36,0.85); letter-spacing: 0.14em; text-transform: uppercase; }
+    .footer-contact {
+      display: flex; gap: 16px; flex-wrap: wrap; justify-content: center;
+    }
+    .footer-link {
+      color: var(--gold-soft); text-decoration: none; font-size: 13px;
+      padding: 6px 12px; border-radius: 8px;
+      background: rgba(251,191,36,0.1); border: 1px solid rgba(251,191,36,0.25);
+      transition: all .2s;
+    }
+    .footer-link:hover { background: rgba(251,191,36,0.2); border-color: var(--gold); }
+    .footer-address { font-size: 12px; color: var(--muted); line-height: 1.5; }
+    .footer-legal { font-size: 11px; color: #64748B; }
+
     /* Sticky Cart Bar */
     .cart-bar {
       position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
@@ -224,6 +262,8 @@
       .topbar .actions, .filters-wrap, .qty-row, .cart-bar { display: none !important; }
       .card { break-inside: avoid; border-color: rgba(251,191,36,0.35); }
       .card-media { aspect-ratio: 16 / 10; }
+      .minibar-footer { padding-bottom: 20px; margin-top: 30px; }
+      .footer-contact { display: none; }
     }
   </style>
 </head>
@@ -231,10 +271,10 @@
   <div class="container">
     <header class="topbar">
       <div class="brand">
-        <div class="brand-mark serif">M</div>
+        <img src="/assets/glass-emblem-logo.jpg" alt="Moda Suite Hotel" class="brand-logo" />
         <div>
-          <div class="brand-title serif">KADIKÖY MODA SUITE</div>
-          <div class="brand-sub" data-i18n="sub">Oda Minibar &amp; İkramlar</div>
+          <div class="brand-title serif">MODA SUITE</div>
+          <div class="brand-sub" data-i18n="sub">Boutique Suites &amp; Arka Bahçe</div>
         </div>
       </div>
       <div class="actions">
@@ -254,8 +294,8 @@
       <div class="ikram-left">
         <span class="ikram-pill" data-i18n="freePill">ÜCRETSİZ İKRAMLAR</span>
         <div>
-          <div class="ikram-title" data-i18n="ikramTitle">Ruffles · Meyve Tabağı · Çerez Tabağı · Çikolata · Su · Çiğ Köfte</div>
-          <div class="ikram-desc" data-i18n="ikramDesc">Kadıköy Moda Suite misafirlerimize özel 6 çeşit ücretsiz ikram. Afiyet olsun!</div>
+          <div class="ikram-title" data-i18n="ikramTitle">Ruffles Patates Cipsi · Çiğ Köfte</div>
+          <div class="ikram-desc" data-i18n="ikramDesc">Kadıköy Moda Suite misafirlerimize özel 2 çeşit ücretsiz ikram. Afiyet olsun!</div>
         </div>
       </div>
       <div style="font-weight:800;color:#34D399;font-size:15px;" data-i18n="freePrice">0 ₺ (İkram)</div>
@@ -266,6 +306,29 @@
     </div>
     <main id="menuRoot"></main>
   </div>
+
+  <!-- Footer — Ana site ile uyumlu -->
+  <footer class="minibar-footer">
+    <div class="footer-content">
+      <div class="footer-brand">
+        <img src="/assets/glass-emblem-logo.jpg" alt="Moda Suite Hotel" class="footer-logo" />
+        <div>
+          <div class="footer-title serif">MODA SUITE</div>
+          <div class="footer-sub">Boutique Suites & Arka Bahçe</div>
+        </div>
+      </div>
+      <div class="footer-contact">
+        <a href="tel:+902163369039" class="footer-link">📞 +90 216 336 90 39</a>
+        <a href="https://wa.me/905350209063" target="_blank" rel="noopener" class="footer-link">💬 WhatsApp</a>
+      </div>
+      <div class="footer-address">
+        Caferağa Mah. Rızapaşa Sk. No:33/1, Kadıköy/İstanbul
+      </div>
+      <div class="footer-legal">
+        © 2026 Moda Suite Hotel · Gulex Turizm Otelcilik Ltd. Şti.
+      </div>
+    </div>
+  </footer>
 
   <div class="cart-bar" id="cartBar">
     <div class="cart-info">
@@ -284,25 +347,29 @@
   <script>
     // ÜCRETSİZ İKRAMLAR önce, ardından Tatlı, Soğuk İçecekler, Alkollü İçecekler
     const ITEMS = [
-      // ✦ ÜCRETSİZ İKRAMLAR (6 adet)
+      // ✦ ÜCRETSİZ İKRAMLAR (2 adet: sadece çiğ köfte ve ruffles)
       { id: 'ruffles', cat: 'ikram', price: 0, img: '/minibar/ruffles.jpg',
         tr: { name: 'Ruffles Patates Cipsi', desc: 'Çıtır tırtıklı orijinal patates cipsi' },
         en: { name: 'Ruffles Potato Chips', desc: 'Crispy original ridged potato chips' } },
-      { id: 'meyve', cat: 'ikram', price: 0, img: '/minibar/meyve.jpg',
-        tr: { name: 'Meyve & Peynir Tabağı', desc: 'Taze mevsim meyveleri, peynir çeşitleri ve zeytin' },
-        en: { name: 'Fruit & Cheese Plate', desc: 'Fresh seasonal fruits, cheese selection and olives' } },
-      { id: 'cerez', cat: 'ikram', price: 0, img: '/minibar/cerez.jpg',
-        tr: { name: 'Çerez Tabağı', desc: 'Kaju, badem, fındık ve karışık kuruyemiş' },
-        en: { name: 'Mixed Nuts Bowl', desc: 'Cashews, almonds, hazelnuts and roasted nuts' } },
-      { id: 'cikolata', cat: 'ikram', price: 0, img: '/minibar/cikolata.jpg',
-        tr: { name: 'Ülker Sütlü Çikolata', desc: 'Klasik Türk sütlü çikolatası' },
-        en: { name: 'Ülker Milk Chocolate', desc: 'Classic Turkish milk chocolate bar' } },
-      { id: 'su', cat: 'ikram', price: 0, img: '/minibar/su.jpg',
-        tr: { name: 'Abant Şişe Su', desc: 'Doğal kaynak suyu (500 ml)' },
-        en: { name: 'Abant Bottled Water', desc: 'Natural spring water (500 ml)' } },
       { id: 'cigkofte', cat: 'ikram', price: 0, img: '/minibar/cigkofte.jpg',
         tr: { name: 'Çiğ Köfte', desc: 'Taze yeşillik, limon ve nar ekşisi ile' },
         en: { name: 'Çiğ Köfte', desc: 'Turkish specialty with fresh greens & lemon' } },
+
+      // ✦ ATIŞTIIRMALIKLAR
+      { id: 'cerez', cat: 'snack', price: 250, img: '/minibar/cerez.jpg',
+        tr: { name: 'Çerez Tabağı', desc: 'Kaju, badem, fındık ve karışık kuruyemiş' },
+        en: { name: 'Mixed Nuts Bowl', desc: 'Cashews, almonds, hazelnuts and roasted nuts' } },
+      { id: 'meyve', cat: 'snack', price: 600, img: '/minibar/meyve.jpg',
+        tr: { name: 'Karışık Meyve Tabağı', desc: 'Taze mevsim meyveleri' },
+        en: { name: 'Mixed Fruit Plate', desc: 'Fresh seasonal fruits' } },
+      { id: 'cikolata', cat: 'snack', price: 100, img: '/minibar/cikolata.jpg',
+        tr: { name: 'Ülker Sütlü Çikolata', desc: 'Klasik Türk sütlü çikolatası' },
+        en: { name: 'Ülker Milk Chocolate', desc: 'Classic Turkish milk chocolate bar' } },
+
+      // ✦ SOĞUK İÇECEKLER
+      { id: 'su', cat: 'drink', price: 50, img: '/minibar/su.jpg',
+        tr: { name: 'Şişe Su', desc: 'Doğal kaynak suyu (500 ml)' },
+        en: { name: 'Bottled Water', desc: 'Natural spring water (500 ml)' } },
 
       // ✦ TATLI
       { id: 'trilece', cat: 'snack', price: 250, img: '/minibar/trilece.jpg',
@@ -345,16 +412,16 @@
         sub: 'Oda Minibar & İkramlar', posterBtn: '🖼️ Afiş Görseli', printBtn: '🖨️ Yazdır / PDF',
         eyebrow: '24 Saat Oda İçi Konfor', heroTitle: 'Oda Minibar Menüsü',
         heroDesc: 'Tüketimleriniz çıkışta oda hesabınıza eklenir. İstediğiniz ürünleri seçerek resepsiyona WhatsApp üzerinden anında bildirebilirsiniz.',
-        freePill: 'ÜCRETSİZ İKRAMLAR', ikramTitle: 'Ruffles · Meyve Tabağı · Çerez Tabağı · Çikolata · Su · Çiğ Köfte',
-        ikramDesc: 'Kadıköy Moda Suite misafirlerimize özel 6 çeşit ücretsiz ikram. Afiyet olsun!', freePrice: '0 ₺ (İkram)',
+        freePill: 'ÜCRETSİZ İKRAMLAR', ikramTitle: 'Ruffles Patates Cipsi · Çiğ Köfte',
+        ikramDesc: 'Kadıköy Moda Suite misafirlerimize özel 2 çeşit ücretsiz ikram. Afiyet olsun!', freePrice: '0 ₺ (İkram)',
         totalLabel: 'Seçilen Toplam', waBtn: 'WhatsApp ile Bildir', freeBadge: 'İKRAM'
       },
       en: {
         sub: 'In-Room Minibar & Treats', posterBtn: '🖼️ Poster Image', printBtn: '🖨️ Print / PDF',
         eyebrow: '24/7 In-Room Comfort', heroTitle: 'In-Room Minibar Menu',
         heroDesc: 'Items consumed are added to your room folio at checkout. Select items below to notify reception instantly via WhatsApp.',
-        freePill: 'COMPLIMENTARY', ikramTitle: 'Ruffles · Fruit Plate · Nuts · Chocolate · Water · Çiğ Köfte',
-        ikramDesc: '6 complimentary treats for our Kadıköy Moda Suite guests. Enjoy!', freePrice: 'Free',
+        freePill: 'COMPLIMENTARY', ikramTitle: 'Ruffles Potato Chips · Çiğ Köfte',
+        ikramDesc: '2 complimentary treats for our Kadıköy Moda Suite guests. Enjoy!', freePrice: 'Free',
         totalLabel: 'Selected Total', waBtn: 'Send via WhatsApp', freeBadge: 'FREE'
       }
     };
@@ -445,20 +512,52 @@
     document.getElementById('waSendBtn').addEventListener('click', () => {
       const room = (document.getElementById('roomNo').value || '').trim();
       const picked = ITEMS.filter(i => (qty[i.id] || 0) > 0);
+      if (!room) {
+        alert(lang === 'tr' ? 'Lütfen oda numaranızı girin.' : 'Please enter your room number.');
+        return;
+      }
       if (!picked.length) {
         alert(lang === 'tr' ? 'Lütfen en az 1 ürün seçin.' : 'Please select at least 1 item.');
         return;
       }
+      // Tarih ve saat
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const timeStr = now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+
       let total = 0;
+      let ikramCount = 0;
+      let ucretliCount = 0;
+      picked.forEach(i => {
+        const c = qty[i.id];
+        total += c * i.price;
+        if (i.price === 0) ikramCount += c;
+        else ucretliCount += c;
+      });
+
       const lines = [
-        room ? `Oda ${room} — Minibar Bildirimi:` : 'Minibar Bildirimi:',
+        `🏨 *MODA SUITE HOTEL — MİNİBAR BİLDİRİMİ*`,
+        ``,
+        `📍 *Oda No:* ${room}`,
+        `📅 *Tarih:* ${dateStr}`,
+        `⏰ *Saat:* ${timeStr}`,
+        ``,
+        `📋 *Sipariş Detayı:*`,
         ...picked.map(i => {
           const c = qty[i.id];
-          total += c * i.price;
-          return `• ${c}× ${i[lang].name} (${i.price === 0 ? 'İkram' : (c * i.price) + ' ₺'})`;
+          if (i.price === 0) {
+            return `   • ${c}× ${i.tr.name} — İKRAM`;
+          } else {
+            return `   • ${c}× ${i.tr.name} — ${(c * i.price).toLocaleString('tr-TR')} ₺`;
+          }
         }),
-        `Toplam: ${total.toLocaleString('tr-TR')} ₺`
-      ];
+        ``,
+        `💰 *Toplam Tutar:* ${total.toLocaleString('tr-TR')} ₺`,
+        ikramCount > 0 ? `🎁 *İkram Ürün:* ${ikramCount} adet` : '',
+        ``,
+        `✅ Çıkışta oda hesabına eklenecektir.`
+      ].filter(l => l !== '');
+
       window.open(`https://wa.me/905350209063?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener');
     });
 
