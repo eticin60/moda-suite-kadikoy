@@ -4,9 +4,9 @@
 
 // Yılbaşı dönemi: 28 Aralık – 3 Ocak arasındaki her gece (3 Ocak gecesi dahil) baz fiyat +%35.
 export const HOLIDAY_RATE = 1.35;
-export const HOLIDAY_LABEL = 'Yılbaşı dönemi (28 Ara – 3 Oca) +%35';
+export const HOLIDAY_LABEL = 'Yılbaşı dönemi tarifesi (28 Ara – 3 Oca)';
 export const holidayLabel = (lang) =>
-  lang === 'tr' ? HOLIDAY_LABEL : 'New Year period (28 Dec – 3 Jan) +35%';
+  lang === 'tr' ? HOLIDAY_LABEL : 'New Year period rate (28 Dec – 3 Jan)';
 
 const toDate = (dateStr, offsetDays = 0) => {
   const d = dateStr ? new Date(`${dateStr}T12:00:00`) : new Date();
