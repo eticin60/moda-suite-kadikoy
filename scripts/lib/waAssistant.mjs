@@ -35,7 +35,9 @@ const BANK = { holder: 'Gulex Turizm Otelcilik Limited Şirketi' };
 // Önce Meta'nın WhatsApp yapay zekası genel bilgiyi verir. Meta "resepsiyonumuz / dijital asistanımız size dönecek" deyince
 // (HANDOFF_RE) Fikret ~45 sn sonra devreye girer: kendini tanıtır, canlı takvimden net fiyat + müsaitlik verir.
 // Yedek: müşterinin son mesajı 10 dk kimseden cevap almazsa da Fikret girer.
-const HANDOFF_RE = /(resepsiyon(umuz)?|ekibimiz|dijital asistan(ımız)?|asistanımız|yetkili(miz)?|arkadaşlarımız)[^.!?\n]{0,60}(dön(üş)?|ulaş|iletişime geç|yazacak|bilgi verecek|yardımcı olacak|paylaşacak|bilgilendirecek)|(ekibimize|resepsiyona|yetkilimize) bağla(dım|ndı)|(reception|our team|assistant)[^.!?\n]{0,40}(get back|contact you|reach out|follow up)/i;
+const HANDOFF_RE = /(resepsiyon(umuz)?|ekibimiz|dijital asistan(ımız)?|asistanımız|yetkili(miz)?|arkadaşlarımız)[^.!?\n]{0,60}(dön(üş)?|ulaş|iletişime geç|yazacak|bilgi verecek|yardımcı olacak|paylaşacak|bilgilendirecek)|(ekibimize|resepsiyona|yetkilimize) bağla(dım|ndı)|(reception|our team|assistant)[^.!?\n]{0,40}(get back|contact you|reach out|follow up)|maalesef bu konuda (size )?yardımcı olam[ıi]yorum|(sorry|unfortunately)[^.!?\n]{0,20}(can(no|['’])t|unable to|not able to) (help|assist)( you)? with (that|this)/i;
+// Meta'nın fiyat sorusunu reddetmesi ("Maalesef bu konuda yardımcı olamıyorum") de devir sayılır: yoksa
+// personel yazdı sanılıyor, Fikret 3 saat susuyor ve misafir cevapsız kalıyordu.
 const HANDOFF_DELAY_MS = 45000;
 const OPAQUE_DELAY_MS = 120000;
 // Meta Business Agent mesajları WhatsApp Web'de "desteklenmiyor" olarak gelebilir (gövde boş). Bunlara "opak" deriz.
