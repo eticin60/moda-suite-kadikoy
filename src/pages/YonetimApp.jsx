@@ -1919,6 +1919,15 @@ export default function YonetimApp() {
   const portalExec = async (action, payload) => {
     const activePin = staffPinRef.current || staffPin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('ms_staff_pin') || '' : '');
     if (session || !staffSession || !activePin) return null;
+    // Saatlik/aynı gün konaklama: DB çıkışın girişten SONRA olmasını ister (chk_valid_dates). Botla aynı kural: ertesi gün.
+    if (action === 'update_res_details' && payload.check_out) {
+      const checkIn = payload.check_in || reservations.find((r) => r.id === payload.reservation_id)?.check_in;
+      if (checkIn && payload.check_out <= checkIn) {
+        const next = new Date(`${checkIn}T12:00:00Z`);
+        next.setUTCDate(next.getUTCDate() + 1);
+        payload = { ...payload, check_out: next.toISOString().slice(0, 10) };
+      }
+    }
     bumpDataEpoch();
     const { data, error } = await supabase.rpc('portal_perform_action', {
       p_staff_code: staffSession.staff_code,

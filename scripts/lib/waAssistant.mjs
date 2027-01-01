@@ -16,6 +16,8 @@
 // - Yapay zeka hizmeti cevap vermezse misafire bir kez kısa bekletme mesajı gider, nöbetçi ekip bir kez uyarılır.
 
 import { randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { SUITES_DATA } from '../../src/data/suites.js';
 import { isHolidayDate, isWeekendDate, HOLIDAY_RATE } from '../../src/utils/pricing.js';
 import { LANG_NAMES, detectLang, guestLang, isWrongLang, say } from './guestLang.mjs';
@@ -39,6 +41,10 @@ const OPAQUE_DELAY_MS = 120000;
 // Meta Business Agent mesajları WhatsApp Web'de "desteklenmiyor" olarak gelebilir (gövde boş). Bunlara "opak" deriz.
 const KNOWN_TYPES = new Set(['chat', 'image', 'video', 'ptt', 'audio', 'document', 'sticker', 'location', 'vcard', 'multi_vcard', 'revoked']);
 const isOpaque = (m) => !String(m?.body || '').trim() && !m?.hasMedia && !KNOWN_TYPES.has(m?.type);
+// WhatsApp'ın kendi sistem bildirimleri (güvenlik kodu değişti, arama kaydı vb.) mesaj gibi gelir; gövdeleri "…@lid"
+// olabilir. Bunlar müşteri mesajı DEĞİLDİR: cevap yazılmaz, sohbet geçmişine girmez.
+const SYSTEM_TYPES = new Set(['e2e_notification', 'notification', 'notification_template', 'gp2', 'call_log', 'protocol', 'broadcast_notification']);
+export const isSystemNotice = (m) => m?.type === 'e2e_notification' || (!m?.fromMe && SYSTEM_TYPES.has(m?.type));
 // Meta Business otomatik karşılama / uzakta mesajları insan cevabı sayılmaz (yoksa Fikret 3 saat susuyordu).
 // Fikret'in kendi mesajı (kimlik eşleşmese bile) personel cevabı sayılmaz.
 const FIKRET_RE = /(ben Fikret|I'm Fikret|bin Fikret|я Fikret|أنا Fikret|Fikret —)/i;
@@ -226,8 +232,10 @@ KURALLAR:
    güne ve odaya göre değiştiğini, nakitte avantaj yapabildiğimizi söyle ve tarihi sor. Toplu fiyat listesi verme.
    Müsaitlik/fiyat için MUTLAKA check_availability aracını kullan. Bir oda önerirken send_room_photo ile fotoğrafını gönder.
    Akşam 19.00'dan sonra gelecek kısa konaklama misafirinde geliş saatini short_stay_quote aracına arrival_hour olarak ver.
-   FİYAT SÖYLEME: Araç "nakit_fiyat" verdiyse iki fiyatı birlikte, doğal bir cümleyle söyle ("Oda 6 iki gece 11.200 ₺; nakit öderseniz
-   sizin için 10.300 ₺ yapabilirim 🙂"). Vermediyse yalnız toplamı söyle. Ödeme yöntemi belli değilse tek cümleyle sor.
+   FİYAT SÖYLEME: Bir mesajda TEK fiyat yaz; iki rakamı yan yana ASLA yazma (büyük fark misafiri ürkütür). İlk teklifte yalnız
+   toplamı söyle; araç "nakit_fiyat" verdiyse sonuna rakamsız ekle: "Nakit ödemede size ayrıca bir indirim yapabilirim 🙂".
+   Misafir nakit öderim derse, indirimi sorarsa ya da pahalı bulursa yalnız nakit rakamını "sizin için … ₺ yapabilirim" diye söyle;
+   ilk fiyatı tekrar etme. Ödeme yöntemi belli değilse tek cümleyle sor.
    "Bu hafta sonu", "yarın", "31'inde" gibi ifadeleri bugünün tarihine göre hesapla; yıl belirtilmezse en yakın gelecek tarihi al.
    SATIŞ: Önce ihtiyacı anla (kaç kişi, ne için geliyor, önemli olan ne: jakuzi, sessizlik, bütçe). Bilinen bilgiyi yeniden sorma.
    Sonra TEK net öneri yap ve nedenini misafirin söylediğine bağla; en fazla BİR alternatif ekle. Toplam fiyatı yaz, sonunda tek bir
@@ -285,7 +293,7 @@ KURALLAR:
    "dinlenmek için", "günübirlik", "day use" gibi aynı gün kısa kalış istiyorsa short_stay_quote kullan. Ona ASLA gecelik fiyatı
    söyleme (check_availability fiyatını kullanma). Asla "saatlik" kelimesini sen kullanma, "kısa konaklama" de.
    Geliş saati, kaç kişi ve yaklaşık süre öğren. İlk rakamı "2.500 ₺'den başlayan fiyatlarla" diye yumuşak ver; oda ve saat
-   netleşince nakit_baslangic / kart_baslangic fiyatını söyle; pazarlıkta price_offer
+   netleşince TEK fiyat söyle (kart_baslangic; misafir nakit derse yalnız nakit_baslangic — ikisini yan yana yazma); pazarlıkta price_offer
    DEĞİL bu aracın gizli kademelerini sırayla kullan (gizli_nakit_teklif_1 → _2 → en_dusuk), altını isterse ask_manager. Çok yardımcı ve hızlı ol: bu misafirler
    acele eder. Kısa konaklamada site linki gönderme; misafir kabul edince ad soyad + geliş saati al ve book_room çağır (short_stay true).
    Kimlik ibrazı şart (herkes için), bunu nazikçe hatırlat.
@@ -493,18 +501,28 @@ export function createWaAssistant(ctx) {
     return true;
   }
 
-  // Oda fotoğrafı: aynı sohbete aynı oda 24 saatte bir kez gider.
+  // Oda kartı (WhatsApp katalog kapağı stili, public/assets/oda-kartlari). Kart yoksa odanın jpg fotoğrafı.
+  async function roomMedia(suite) {
+    const card = new URL(`../../public/assets/oda-kartlari/oda-${suite.roomNum}-kapak.jpg`, import.meta.url);
+    if (existsSync(card)) return ctx.MessageMedia.fromFilePath(fileURLToPath(card));
+    const photo = [suite.cover, ...(suite.gallery || [])].find((x) => /\.jpe?g$/i.test(x || '')); // WhatsApp avif açamaz
+    return photo ? ctx.MessageMedia.fromUrl(new URL(photo, SITE).href, { unsafeMime: true }) : null;
+  }
+
+  // Oda kartı: aynı sohbete aynı oda 24 saatte bir kez gider.
   const photoSent = new Map();
   async function toolRoomPhoto(digits, { room_number }, { dry = false } = {}) {
     const no = String(room_number || '').replace(/\D/g, '');
     const suite = SUITES_DATA.find((s) => String(s.roomNum) === no);
     const chatId = chatOf.get(digits);
-    const photo = [suite?.cover, ...(suite?.gallery || [])].find((x) => /\.jpe?g$/i.test(x || '')); // WhatsApp avif açamaz
-    if (!photo || !chatId || !ctx.MessageMedia || dry) return { ok: false, note: 'Fotoğraf gönderilemedi; metinle devam et.' };
-    const key = `:`;
+    if (!suite || !chatId || !ctx.MessageMedia || dry) return { ok: false, note: 'Fotoğraf gönderilemedi; metinle devam et.' };
+    const key = `${chatId}:${no}`;
     if (Date.now() - (photoSent.get(key) || 0) < 86400000) return { ok: true, note: 'Bu odanın fotoğrafı zaten gönderildi.' };
-    const media = await ctx.MessageMedia.fromUrl(new URL(photo, SITE).href, { unsafeMime: true });
-    const sent = await client.sendMessage(chatId, media, { caption: `Oda  — `, sendSeen: false });
+    const media = await roomMedia(suite);
+    if (!media) return { ok: false, note: 'Fotoğraf gönderilemedi; metinle devam et.' };
+    const name = suite.name.split('—')[1]?.trim() || suite.name;
+    const caption = `*Oda ${no} — ${name}*\n${suite.area} · ${suite.capacity}\n${SITE}odalar/${suite.id}/`;
+    const sent = await client.sendMessage(chatId, media, { caption, sendSeen: false, sendMediaAsHd: true });
     if (sent?.id?._serialized) markBotSent(sent.id._serialized);
     photoSent.set(key, Date.now());
     return { ok: true, note: 'Fotoğraf gitti; yazılı cevabında fotoğrafı tekrar anlatma.' };
@@ -526,7 +544,7 @@ export function createWaAssistant(ctx) {
         try {
           const prior = await sbGet(`automation_logs?job_name=eq.wa_ai_follow&status=eq.${encodeURIComponent(digits)}&created_at=gte.${new Date(Date.now() - 30 * 86400000).toISOString()}&select=id&limit=1`);
           if (!Array.isArray(prior) || prior.length) continue;
-          const chat = await client.getChatById(`@${digits.length > 13 ? 'lid' : 'c.us'}`);
+          const chat = await client.getChatById(`${digits}@${digits.length > 13 ? 'lid' : 'c.us'}`);
           const msgs = await chat.fetchMessages({ limit: 8 });
           const last = msgs[msgs.length - 1];
           // Yalnız son söz Fikret'teyse ve misafir 20 saattir susuyorsa.
@@ -566,10 +584,13 @@ export function createWaAssistant(ctx) {
     if (!ctx.MessageMedia || !text.includes('modasuitehotel.com') || text.length > 1000) return null;
     const rooms = [...new Set([...text.matchAll(/(?:[?&]oda=|odalar\/oda-)(\d+)/g)].map((m) => m[1]))];
     const suite = rooms.length === 1 ? SUITES_DATA.find((s) => String(s.roomNum) === rooms[0]) : null;
-    const photo = [suite?.cover, ...(suite?.gallery || [])].find((x) => /\.jpe?g$/i.test(x || '')) || 'og-preview.jpg';
+    // Kart az önce gittiyse aynı görseli ikinci kez yollama: metin tek başına gider.
+    if (suite && Date.now() - (photoSent.get(`${chatId}:${suite.roomNum}`) || 0) < 86400000) return null;
     try {
-      const media = await ctx.MessageMedia.fromUrl(new URL(photo, SITE).href, { unsafeMime: true });
-      return await safeSendMessage(client, chatId, media, { caption: text });
+      const media = (suite && await roomMedia(suite)) || await ctx.MessageMedia.fromUrl(new URL('og-preview.jpg', SITE).href, { unsafeMime: true });
+      const sent = await safeSendMessage(client, chatId, media, { caption: text });
+      if (suite && sent) photoSent.set(`${chatId}:${suite.roomNum}`, Date.now());
+      return sent;
     } catch (e) { console.error('⚠️ Görselli cevap gönderilemedi:', e?.message || e); return null; }
   }
 
@@ -1198,7 +1219,7 @@ export function createWaAssistant(ctx) {
       if (!enabled && !force) return;
       if (!force && (pausedUntil.get(digits) || 0) > Date.now()) return;
       const chat = await client.getChatById(chatId);
-      const msgs = await chat.fetchMessages({ limit: 16 });
+      const msgs = (await chat.fetchMessages({ limit: 16 })).filter((m) => !isSystemNotice(m));
       if (!msgs.length) return;
       const last = msgs[msgs.length - 1];
       // Meta Agent "ekibimiz size dönecek" dediyse devral. message_create kaçsa bile (normal moddan) yakalanır; son 30 dk.

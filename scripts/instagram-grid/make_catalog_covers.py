@@ -40,13 +40,13 @@ for n, r in M.ROOMS.items():
     if only and n not in only:
         continue
     img, pos = r['A']
-    price = '<div class="p"><b>2.500₺</b> başlayan fiyatlarla</div>' if n in M.PRICE_ROOMS else ''
+    price = '<div class="p"><b>2.500₺</b> başlayan fiyatlarla</div>' if n in M.PRICE_ROOMS and not os.environ.get('NO_PRICE') else ''
     html = (f'<!doctype html><html lang="tr"><head><meta charset="utf-8"><style>{CSS}</style></head><body>'
             f'<div class="s" style="--img:url(\'{uri(M.prep(img))}\');--pos:{pos}"><div class="logo"></div>'
             f'<div class="cap"><div class="k">ODA {n}</div><div class="t">{r["name"].replace("&", "&amp;")}</div>'
             f'<div class="d">{r["area"]} · {r["cap"]}</div>{price}<div class="r"></div></div></div></body></html>')
     p = OUT / f'_oda-{n}.html'; p.write_text(html, encoding='utf-8'); png = OUT / f'oda-{n}.png'
-    subprocess.run([CHROME, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', '--allow-file-access-from-files',
+    subprocess.run([CHROME, '--headless=new', '--disable-gpu', '--hide-scrollbars', f"--force-device-scale-factor={os.environ.get('SCALE') or 1}", '--allow-file-access-from-files',
                     '--virtual-time-budget=4000', f'--window-size={S},{HH}', f'--screenshot={png.resolve()}', p.resolve().as_uri()], check=True, capture_output=True)
     p.unlink()
     Image.open(png).convert('RGB').save(OUT / f'oda-{n}{SUF}.jpg', quality=92); png.unlink()

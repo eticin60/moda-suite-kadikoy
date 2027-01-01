@@ -4793,6 +4793,21 @@ export default function App() {
                 Kurumsal &amp; E-Fatura
               </button>
             </div>
+            {/* Tourist.com onaylı işletme rozeti (görsel Tourist.com'dan gelir) */}
+            <a
+              href="https://tourist.com/p/148246"
+              target="_blank"
+              rel="noopener"
+              className="mx-auto block w-fit"
+            >
+              <img
+                src={`https://partners.tourist.com/badge/148246.svg?variant=featured&theme=dark&msg=offers&lang=${lang === 'tr' ? 'tr' : lang === 'de' ? 'de' : 'en'}&v=2`}
+                alt="Moda Suite Hotel — Tourist.com"
+                width="209"
+                height="60"
+                loading="lazy"
+              />
+            </a>
             <div className="space-y-1 text-center">
               <p className="text-[11px] text-amber-200/90 leading-relaxed">
                 T.C. Kültür ve Turizm Bakanlığı Turizm İşletmesi Belge No: <strong>27443</strong> (T-1: 028569) • Kadıköy Bld. Ruhsat No: <strong>2026/12</strong> • Tesis: Moda Pansiyon (Pansiyon, 9 Oda / 18 Yatak) • Gulex Turizm Otelcilik Ltd. Şti. (Kadıköy V.D. • VKN: 4111098671) • Caferağa Mah. Rızapaşa Sk. No:33 İç Kapı No:1 Kadıköy/İstanbul

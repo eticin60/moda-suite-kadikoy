@@ -10,7 +10,7 @@ import QRCode from 'qrcode';
 import { runHealthCheck, formatHealthMessage } from './lib/healthCheck.mjs';
 import { findOrphanOtaLocks, summarizeOrphans } from './lib/otaLockCheck.mjs';
 import { collectMorningBrief, formatMorningBriefText, buildMorningBriefHtml } from './lib/morningBrief.mjs';
-import { createWaAssistant } from './lib/waAssistant.mjs';
+import { createWaAssistant, isSystemNotice } from './lib/waAssistant.mjs';
 import { createFikret } from './lib/fikret.mjs';
 import { createGuestAlerts } from './lib/guestAlerts.mjs';
 import { sourceFromWhatsApp } from '../src/lib/leadSource.js';
@@ -1985,7 +1985,7 @@ async function logLeadSource(m, digits) {
 
 client.on('message', async (m) => {
   try {
-    if (m.fromMe || String(m.from || '').endsWith('@g.us') || m.isStatus) return;
+    if (m.fromMe || String(m.from || '').endsWith('@g.us') || m.isStatus || isSystemNotice(m)) return;
     let digits = await resolveSenderPhone(m);
     // WhatsApp kullanıcı adı olan (telefonu görünmeyen) müşteriler: @lid kimliğiyle asistana devam et, yoksa hiç cevap alamazlar.
     if (!digits && String(m.from || '').endsWith('@lid')) digits = String(m.from).split('@')[0].replace(/\D/g, '');

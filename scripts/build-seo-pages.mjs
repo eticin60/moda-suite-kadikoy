@@ -214,7 +214,12 @@ const boxify = (html) => {
 
 function layout({ path, lang = 'tr', title, desc, h1, crumbs = [], heroImg, ogImg = null, lead, body, ld = [], alternates, noindex = false, badge = '', book = '/', heroExtra = '' }) {
   const canon = SITE + path;
-  const resolvedOg = (ogImg && /\.(jpe?g|png)$/i.test(ogImg))
+  // Oda sayfası paylaşılınca katalog kartı görünsün (WhatsApp link önizlemesi).
+  const cardNo = path.match(/^\/odalar\/oda-(\d+)\/$/)?.[1];
+  const card = cardNo && `/assets/oda-kartlari/oda-${cardNo}-og.jpg`; // küçük kopya: WhatsApp büyük og görselini göstermeyebiliyor
+  const resolvedOg = (card && existsSync(join(ROOT, 'public', card)))
+    ? `${SITE}${card}`
+    : (ogImg && /\.(jpe?g|png)$/i.test(ogImg))
     ? `${SITE}${img(ogImg)}`
     : (heroImg && /\.(jpe?g|png)$/i.test(heroImg))
       ? `${SITE}${img(heroImg)}`
@@ -279,6 +284,7 @@ function layout({ path, lang = 'tr', title, desc, h1, crumbs = [], heroImg, ogIm
 <div class="bar2">${esc(F.hoursBar)}</div><a class="waw" href="${wa(waText)}" rel="nofollow">💬 ${esc(F.waWrite)}</a></div></div>
 <nav class="pg" aria-label="Sayfalar">${pages.map(([h, t]) => `<a href="${h}">${esc(t)}</a>`).join(' • ')}</nav>
 <div class="lg"><div>${legal.map(([h, t]) => `<a href="${h}">${esc(t)}</a>`).join(' • ')}</div>
+<a href="https://tourist.com/p/148246" target="_blank" rel="noopener" style="display:block;width:fit-content;margin:12px auto"><img src="https://partners.tourist.com/badge/148246.svg?variant=featured&amp;theme=dark&amp;msg=offers&amp;lang=${['tr', 'de'].includes(lang) ? lang : 'en'}&amp;v=2" alt="Moda Suite Hotel — Tourist.com" width="209" height="60" loading="lazy"></a>
 <p class="lic">T.C. Kültür ve Turizm Bakanlığı Turizm İşletmesi Belge No: <strong>27443</strong> (T-1: 028569) • Kadıköy Bld. Ruhsat No: <strong>2026/12</strong> • Tesis: Moda Pansiyon (Pansiyon, 9 Oda / 18 Yatak) • Gulex Turizm Otelcilik Ltd. Şti. (Kadıköy V.D. • VKN: 4111098671) • Caferağa Mah. Rızapaşa Sk. No:33 İç Kapı No:1 Kadıköy/İstanbul</p>
 <p class="cp">© ${new Date().getFullYear()} ${esc(cp[0])}</p>${cp.length > 1 ? `<p style="margin:2px 0 0">${esc(cp.slice(1).join('. '))}</p>` : ''}</div></div></footer>`;
   const dock = `<aside class="dock" id="dock" aria-label="Bölümler"><div class="st"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36z"/></svg><span id="dm">0m</span>/ 850m <span style="color:#a8a29e">•</span> <span id="dt"></span></div><div class="ch" id="dch"></div></aside><div class="ny" id="ny" hidden>🎄 <span></span> ✨</div>`;
