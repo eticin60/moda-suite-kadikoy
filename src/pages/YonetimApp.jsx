@@ -646,6 +646,7 @@ export default function YonetimApp() {
   };
   const lastChatMsgIdRef = useRef(null);
   const [lastCollectedUndo, setLastCollectedUndo] = useState(null);
+  const [lastCheckoutUndo, setLastCheckoutUndo] = useState(null);
   const payBusyRef = useRef(false); // tahsilat butonlarında çift tıklama = çift kasa kaydını engeller
   const [confirmAction, setConfirmAction] = useState(null);
   const [focusedResId, setFocusedResId] = useState(null);
@@ -2152,6 +2153,18 @@ export default function YonetimApp() {
     }
 
     const patch = { status: nextStatus };
+    const checkoutSnap = nextStatus === 'checked_out' ? {
+      id: resRow.id,
+      reservation_code: resRow.reservation_code,
+      room_id: resRow.room_id,
+      roomNum,
+      guestLabel: (resRow.reservation_guests || []).map((g) => g.full_name).filter(Boolean).join(', ') || resRow.reservation_code,
+      prevStatus: resRow.status || 'checked_in',
+      prevCheckOut: resRow.check_out,
+      prevCheckOutTime: resRow.check_out_time || '11:00',
+      prevBreakdown: resRow.payment_breakdown || {},
+      prevRoomHk: targetRm?.housekeeping_status || 'clean',
+    } : null;
     // A1: Erken çıkışta kalan gelecek günleri takvimde boşa düşür ve gerçek çıkış saatini kaydet
     if (nextStatus === 'checked_out') {
       patch.check_out_time = `${String(nowLocal.getHours()).padStart(2, '0')}:${String(nowLocal.getMinutes()).padStart(2, '0')}`;
@@ -2234,15 +2247,62 @@ export default function YonetimApp() {
         onConfirm: () => exportKbsCsv(resGuests.map((g) => ({ ...g, reservations: resRow })), `oda-${roomNum}`),
       });
     } else if (nextStatus === 'checked_out') {
+      if (checkoutSnap) setLastCheckoutUndo(checkoutSnap);
       setConfirmAction({
-        title: `🚪 Çıkış Yapıldı — KBS Çıkış Hatırlatması (Oda ${roomNum})`,
-        message: `Oda ${roomNum} çıkış (Check-out) yapıldı ve oda temizliğe alındı. Emniyet KBS sisteminden de çıkış bildirimini yapmayı unutmayın!`,
-        details: `${resGuests.map((g) => g.full_name).join(', ') || resRow.reservation_code}`,
-        confirmLabel: 'KBS Çıkışı Tamam / Sekmeye Git',
+        title: `🚪 Çıkış Yapıldı — Oda ${roomNum}`,
+        message: `${resGuests.map((g) => g.full_name).join(', ') || resRow.reservation_code} çıkış (Check-out) yapıldı ve oda temizliğe alındı. Yanlışlıkla bastıysanız hemen tek tuşla geri alabilirsiniz.`,
+        details: 'Emniyet KBS sisteminden de çıkış bildirimini yapmayı unutmayın.',
         tone: 'rose',
-        onConfirm: () => setActiveTab('kbs'),
+        choices: [
+          {
+            label: '↩️ Yanlışlıkla Çıkış Verdim — Geri Al',
+            cls: 'bg-amber-400 hover:bg-amber-300 text-black',
+            onSelect: () => { if (checkoutSnap) void undoLastCheckout(checkoutSnap); },
+          },
+          {
+            label: '🚔 KBS Çıkışına Git',
+            cls: 'bg-rose-500 hover:bg-rose-400 text-white',
+            onSelect: () => setActiveTab('kbs'),
+          },
+        ],
       });
     }
+  };
+
+  const undoLastCheckout = async (snapArg = null) => {
+    const u = snapArg || lastCheckoutUndo;
+    if (!u) return;
+    setLastCheckoutUndo(null);
+    const restorePatch = {
+      status: u.prevStatus,
+      check_out: u.prevCheckOut,
+      check_out_time: u.prevCheckOutTime,
+      payment_breakdown: u.prevBreakdown,
+    };
+    setReservations((prev) => prev.map((row) => (row.id === u.id ? { ...row, ...restorePatch } : row)));
+    if (u.room_id && u.prevRoomHk) {
+      setRooms((prev) => prev.map((rm) => (Number(rm.id) === Number(u.room_id) ? { ...rm, housekeeping_status: u.prevRoomHk } : rm)));
+    }
+    const pRes = await portalExec('res_status', {
+      reservation_id: u.id,
+      status: u.prevStatus,
+      check_out: u.prevCheckOut,
+      check_out_time: u.prevCheckOutTime,
+      mark_clean: u.prevRoomHk === 'clean',
+    });
+    if (pRes) {
+      await portalExec('update_res_details', { reservation_id: u.id, payment_breakdown: u.prevBreakdown });
+      if (pRes.error) { setStatusMsg(`Geri alma hatası: ${pRes.error.message}`); void loadAll(); return; }
+    } else {
+      const { error } = await supabase.from('reservations').update(restorePatch).eq('id', u.id);
+      if (error) { setStatusMsg(`Geri alma hatası: ${error.message}`); void loadAll(); return; }
+      if (u.room_id && u.prevRoomHk) {
+        await supabase.from('rooms').update({ housekeeping_status: u.prevRoomHk, updated_at: new Date().toISOString() }).eq('id', u.room_id);
+      }
+      await recordStaffAction('CIKIS_GERI_AL', u.reservation_code, `Yanlış çıkış geri alındı (Oda ${u.roomNum}: ${u.guestLabel} → ${u.prevStatus})`);
+    }
+    setStatusMsg(`↩️ Oda ${u.roomNum} (${u.guestLabel}) çıkışı geri alındı (${u.prevStatus}).`);
+    void loadAll();
   };
 
   const [histFixRoomMap, setHistFixRoomMap] = useState({});
@@ -4144,18 +4204,29 @@ export default function YonetimApp() {
             </div>
           </div>
         )}
-        {statusMsg && (
+        {(statusMsg || lastCollectedUndo || lastCheckoutUndo) && (
           <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-3.5 text-xs text-emerald-200 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 shrink-0" /> {statusMsg}</div>
-            {lastCollectedUndo && (
-              <button
-                type="button"
-                onClick={undoLastCollection}
-                className="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11px] shadow"
-              >
-                ↩️ Son Tahsilatı Geri Al ({currencySymbol(lastCollectedUndo.cur)}{lastCollectedUndo.addedAmt})
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {lastCheckoutUndo && (
+                <button
+                  type="button"
+                  onClick={() => undoLastCheckout()}
+                  className="px-3 py-1 rounded-lg bg-rose-500 hover:bg-rose-400 text-white font-extrabold text-[11px] shadow"
+                >
+                  ↩️ Yanlış Çıkışı Geri Al (Oda {lastCheckoutUndo.roomNum} • {lastCheckoutUndo.guestLabel})
+                </button>
+              )}
+              {lastCollectedUndo && (
+                <button
+                  type="button"
+                  onClick={undoLastCollection}
+                  className="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11px] shadow"
+                >
+                  ↩️ Son Tahsilatı Geri Al ({currencySymbol(lastCollectedUndo.cur)}{lastCollectedUndo.addedAmt})
+                </button>
+              )}
+            </div>
           </div>
         )}
 
